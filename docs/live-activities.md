@@ -142,7 +142,7 @@ activities without an alert.
 
 - Items: `schedule.live_activity_audience = true`, live for their audience
   with the same rule as the audience-aware schedule feed (`visibility =
-  'shown'`, `publish_at` unset or past, at least one audience tag), starting
+  'shown'`, `publish_at` unset or past; an empty audience means every attendee), starting
   within the configured lead time or still running. `phase` is `upcoming`
   before `starts_at` and `live` until `ends_at`, when it ends.
 - Audience: `attendeeScheduleAudiencesForUsers` (logistics/schedule.ts), the
@@ -311,12 +311,9 @@ summary. The editor shows the kind's description, the read-only
 shown-at-once limit, the lead time ("Show before start", minutes, 0–240, with a
 reset to the deployment default) and every kind share one draft; the deadline and accreditation editors also carry their own timing fields (deadline: appears before the deadline, urgent when time left; accreditation: opens before the event, open after hacking starts), each with inline range validation and a "Default (N min)" reset. They and the category's single
 Save footer and unsaved-changes guard, sent as one `PUT`. Per schedule item,
-the item editor's "Show Live Activity to audience" switch (web and mobile; only
-for items with an audience) sets `liveActivityAudience`, and the schedule
+the item editor's "Show Live Activity to audience" switch (web and mobile) sets `liveActivityAudience`, and the schedule
 roster's "Live Activity" column is an inline checkbox like "Scannable" (same
-`PATCH /api/schedule/:id`, disabled while the item has no audience and for
-`schedule:read`-only viewers; clearing the last audience also clears the
-opt-in).
+`PATCH /api/schedule/:id`, disabled for `schedule:read`-only viewers).
 
 ### Ranking and the per-device limit
 
@@ -368,7 +365,7 @@ rank above it.
 | --- | --- |
 | `PUT /api/me/live-activities/device` | Upsert this install: `deviceId`, `platform`, `pushToStartToken` (iOS 17.2+), `expoPushToken` (Android), `language`, `enabled`. Omitted fields keep their value; `null` clears it. A token belongs to one device: registering it clears it from any other row (a reinstall). A `deviceId` registered by another account moves to the caller; its ended sessions are dropped, and the open ones stay so the worker updates them for the caller or ends them. |
 | `PUT /api/me/live-activities/sessions` | `{deviceId, kind, subject, activityPushToken}`. Registers a running activity right after a local start (token omitted until iOS has one) and the iOS per-activity token after a local start, a remote start, or a token rotation. Re-registering a dismissed activity reopens it. |
-| `DELETE /api/me/live-activities/sessions` | `{deviceId, kind, subject, phase?}`. The user swiped it away, or the app ended it locally. `phase` is the phase it showed; without it the server uses the last phase it sent, or records the next one it computes. |
+| `DELETE /api/me/live-activities/sessions` | `{deviceId, kind, subject, phase?}`. The user swiped it away, or the app ended it locally. `phase` is the phase it showed; without it the server keeps an already recorded dismissal phase, uses the last phase it sent, or records the next one it computes. |
 | `POST /api/me/live-activities/dismissals/reopen` | `{deviceId}`, sent by the app on launch and foreground. Every `dismissed` session of the device becomes `finished` (startable); returns `{status, reopened}`. Idempotent. Background pushes never do this. |
 | `GET /api/me/live-activities[?language=][&deviceId=]` | `MyLiveActivities` for the caller. With `deviceId`, also opens the device's 30 s foreground window (below). |
 | `GET /api/me/live-activities/preferences` | `MyLiveActivityPreferences`: `{ kinds: [{ kind, enabled }], customOrder }`, the kinds the caller may receive in their priority order (see [Preferences](#preferences)). |

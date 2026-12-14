@@ -195,6 +195,17 @@ one row per member challenge, while separate queues remain separate rows.
 Reviews use the same one-row-per-queue rule and additionally return the
 complete list of member challenges that project applied to, so the queue name
 and application context are both visible without duplicating the review.
+`GET /api/queue/reviews` returns every row without `limit`; with `limit` (1-200)
+and `offset` it returns one page ordered by queue name, project and entry, plus
+`total` for the filtered set and `counts` (`submitted`, `draft`, `none`) for the
+rows matching every filter except `status`. Filters are `queueGroupId`,
+`challengeId`, `roomId`, `judgeId`, `status` and `q` (accent-insensitive words
+over queue, challenges, project, room and judges); `sort` takes comma-separated
+`key:asc|desc` terms (`challenge`, `room`, `project`, `status`, `nota`).
+`GET /api/queue/reviews/facets` lists the queues, challenges, rooms and judges
+available as filter choices inside the caller's scope. The CSV export is never
+paged and honours the same filters and `sort`. The web screen requests one page
+at a time (H46).
 
 ### Room assignment
 
@@ -351,3 +362,8 @@ challenge id** and uses that challenge's limit. That is a product decision, not
 a gap: limits are **never** summed, averaged, or otherwise combined across a
 group's challenges. If a merged group ever needs a single number, it picks one
 member's — don't replace this with anything computed from the set.
+
+Queue generation reads eligible project–challenge pairs in one batch. Pausing a
+room and clearing a group batch entry updates and preserve one history and one
+audit record per transition. Queue broadcast marker checks classify requested
+groups together and fail each inconsistent graph closed.

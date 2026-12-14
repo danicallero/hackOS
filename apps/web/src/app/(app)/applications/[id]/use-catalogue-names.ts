@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import type { ResponseRow, TemplateField } from "@/lib/applications";
+import type { TemplateField } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { answerValues } from "./response-filters";
 
-/** `university:<id>` / `degree:<id>` -> catalog name, for every id the loaded answers mention. */
+/** `university:<id>` / `degree:<id>` -> catalog name, for every id the answer facets mention. */
 export function useCatalogueNames(
-  rows: ResponseRow[],
+  facetValues: Record<string, string[]>,
   template: TemplateField[] | null,
 ): Record<string, string> {
   const { t } = useLocale();
@@ -20,13 +19,7 @@ export function useCatalogueNames(
       await Promise.all(
         (["university", "degree"] as const).map(async (kind) => {
           const fields = (template ?? []).filter((field) => field.kind === kind);
-          const ids = [
-            ...new Set(
-              rows.flatMap((row) =>
-                fields.flatMap((field) => answerValues(row.responses[field.key])),
-              ),
-            ),
-          ];
+          const ids = [...new Set(fields.flatMap((field) => facetValues[field.key] ?? []))];
           const key = kind === "university" ? "universities" : "degrees";
           // H13: bounded batches also resolve historical catalog selections.
           for (let start = 0; start < ids.length; start += 100) {
@@ -46,6 +39,6 @@ export function useCatalogueNames(
     return () => {
       active = false;
     };
-  }, [rows, template, t]);
+  }, [facetValues, template, t]);
   return names;
 }

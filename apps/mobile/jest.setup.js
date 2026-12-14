@@ -4,6 +4,7 @@ jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock
 jest.mock("react-native-reanimated", () => ({
   ...require("react-native-reanimated/mock"),
   useReducedMotion: () => false,
+  LayoutAnimationConfig: ({ children }) => children,
 }));
 
 // Real gesture recognition and worklet scheduling aren't meaningful under

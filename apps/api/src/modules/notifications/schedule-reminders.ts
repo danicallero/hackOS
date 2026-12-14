@@ -5,7 +5,7 @@ import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { translateEmail } from "../../lib/i18n.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
-import { attendeeScheduleAudiencesForUsers, type ScheduleAudience } from "../logistics/schedule.js";
+import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
 import { readNotificationAutomationSettings } from "./automation-settings.js";
 import {
   DEFAULT_CHANNELS,
@@ -24,32 +24,6 @@ const QUEUE_NAME = "schedule-reminders";
 
 /** A device report older than this is ignored, so a stale device falls back to the server push. */
 const LOCAL_REMINDER_FRESH_HOURS = 48;
-
-async function usersCoveredByLocalReminders(
-  client: Queryable,
-  userIds: number[],
-  itemId: number,
-  startsAtMs: number,
-  leadMinutes: number,
-): Promise<Set<number>> {
-  if (userIds.length === 0) return new Set();
-  const { rows } = await client.query<{ user_id: number }>(
-    `SELECT user_id FROM push_tokens
-      WHERE user_id = ANY($1::int[])
-      GROUP BY user_id
-     HAVING bool_and(
-              local_reminders_synced_at > now() - make_interval(hours => $2)
-              AND local_reminders_lead_minutes = $3
-              AND local_reminders @> $4::jsonb)`,
-    [
-      userIds,
-      LOCAL_REMINDER_FRESH_HOURS,
-      leadMinutes,
-      JSON.stringify([{ id: itemId, startsAtMs }]),
-    ],
-  );
-  return new Set(rows.map((row) => row.user_id));
-}
 
 interface DueScheduleRow {
   id: number;
@@ -73,28 +47,40 @@ function formatStartsAt(startsAt: Date, timezone: string, language: Language): s
   }).format(startsAt);
 }
 
-async function visibleAudienceLanguages(
+interface ReminderAudience {
+  schedule_id: number;
+  user_id: number;
+}
+
+async function dueAudiences(
   client: Queryable,
-  userIds: number[],
-  itemAudiences: string[],
-): Promise<Map<number, Language>> {
-  if (userIds.length === 0) return new Map();
-  const { rows } = await client.query<{ id: number; language: string | null; staff: boolean }>(
-    `SELECT u.id, u.language,
-            EXISTS (SELECT 1 FROM user_effective_capabilities uec
-                     WHERE uec.user_id = u.id AND uec.capability = ANY($2::text[])) AS staff
-       FROM users u WHERE u.id = ANY($1::int[])`,
-    [userIds, [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE, CAPABILITIES.ADMIN_ALL]],
+  items: DueScheduleRow[],
+): Promise<ReminderAudience[]> {
+  const { rows } = await client.query<ReminderAudience>(
+    `WITH due AS (
+       SELECT id, item_category, kind_category
+         FROM unnest($1::int[], $2::text[], $3::text[]) AS t(id, item_category, kind_category)
+     ), item_pref AS (
+       SELECT d.id, p.user_id, bool_or(p.enabled) AS item_enabled
+         FROM due d JOIN notification_preferences p ON p.category = d.item_category
+        GROUP BY d.id, p.user_id
+     )
+     SELECT p.id AS schedule_id, p.user_id
+       FROM item_pref p JOIN users u ON u.id = p.user_id
+      WHERE p.item_enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL
+     UNION
+     SELECT d.id AS schedule_id, p.user_id
+       FROM due d JOIN notification_preferences p ON p.category = d.kind_category
+       JOIN users u ON u.id = p.user_id
+      WHERE p.enabled AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM item_pref i WHERE i.id = d.id AND i.user_id = p.user_id)`,
+    [
+      items.map((item) => item.id),
+      items.map((item) => `schedule:${item.id}`),
+      items.map((item) => (item.type ? `schedule:type:${item.type}` : null)),
+    ],
   );
-  const audiences = await attendeeScheduleAudiencesForUsers(userIds, client);
-  return new Map(
-    rows
-      .filter(
-        (u) =>
-          u.staff || itemAudiences.some((a) => audiences.get(u.id)?.has(a as ScheduleAudience)),
-      )
-      .map((u) => [u.id, normalizeLanguage(u.language)]),
-  );
+  return rows;
 }
 
 export async function runScheduleRemindersOnce(): Promise<{ reminded: number; notified: number }> {
@@ -124,90 +110,98 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
       );
       const timezone: string = eventRows[0]?.timezone || "UTC";
 
-      // No JS-side window re-check: the claim query above already gated on the
-      // DB clock (see announcements-publisher.ts for the same reasoning).
-      for (const row of rows as DueScheduleRow[]) {
-        const category = `schedule:${row.id}`;
-        const kindCategory = row.type ? `schedule:type:${row.type}` : null;
-        // An item-level row, when present, always wins over the kind-level
-        // one instead of the two being OR'd — otherwise muting a single
-        // entry inside an otherwise-subscribed kind (H59 mobile bell UX)
-        // couldn't actually suppress that entry's reminder.
-        const { rows: audienceRows } = await client.query(
-          `WITH item_pref AS (
-             SELECT user_id, bool_or(enabled) AS item_enabled
-             FROM notification_preferences
-             WHERE category = $1
-             GROUP BY user_id
-           )
-           SELECT np.user_id
-             FROM item_pref np
-             JOIN users u ON u.id = np.user_id
-            WHERE np.item_enabled = true
-              AND u.account_state = 'active' AND u.anonymized_at IS NULL
-           UNION
-           SELECT p.user_id
-             FROM notification_preferences p
-             JOIN users u ON u.id = p.user_id
-            WHERE $2::text IS NOT NULL AND p.category = $2 AND p.enabled = true
-              AND p.user_id NOT IN (SELECT user_id FROM item_pref)
-              AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
-          [category, kindCategory],
+      const items = rows as DueScheduleRow[];
+      const candidates = await dueAudiences(client, items);
+      const userIds = [...new Set(candidates.map((candidate) => candidate.user_id))];
+      const itemById = new Map(items.map((item) => [item.id, item]));
+      const { rows: people } = await client.query<{
+        id: number;
+        language: string | null;
+        staff: boolean;
+      }>(
+        `SELECT u.id, u.language,
+                EXISTS (SELECT 1 FROM user_effective_capabilities uec
+                         WHERE uec.user_id = u.id AND uec.capability = ANY($2::text[])) AS staff
+           FROM users u WHERE u.id = ANY($1::int[])`,
+        [
+          userIds,
+          [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE, CAPABILITIES.ADMIN_ALL],
+        ],
+      );
+      const peopleById = new Map(people.map((person) => [person.id, person]));
+      const audiences = await attendeeScheduleAudiencesForUsers(userIds, client);
+      const visible = candidates.filter((candidate) => {
+        const person = peopleById.get(candidate.user_id);
+        const item = itemById.get(candidate.schedule_id);
+        return (
+          person &&
+          item &&
+          (person.staff || audienceReaches(item.audiences, audiences.get(person.id)))
         );
-
-        const covered = await usersCoveredByLocalReminders(
-          client,
-          (audienceRows as { user_id: number }[]).map((audience) => audience.user_id),
-          row.id,
-          row.starts_at.getTime(),
+      });
+      const visibleUserIds = [...new Set(visible.map((candidate) => candidate.user_id))];
+      const resolved = await resolveChannelsMany(
+        client,
+        visibleUserIds.map((userId) => ({
+          userId,
+          category: REMINDER_CHANNEL_CATEGORY,
+          candidates: DEFAULT_CHANNELS,
+        })),
+      );
+      const channelsByUser = new Map(
+        visibleUserIds.map((userId, index) => [userId, resolved[index] ?? []]),
+      );
+      const { rows: covered } = await client.query<{ schedule_id: number; user_id: number }>(
+        `SELECT pair.schedule_id, pair.user_id FROM unnest($1::int[], $2::int[], $3::jsonb[])
+           AS pair(schedule_id, user_id, reminder)
+         JOIN push_tokens t ON t.user_id = pair.user_id
+         GROUP BY pair.schedule_id, pair.user_id, pair.reminder
+         HAVING bool_and(t.local_reminders_synced_at > now() - make_interval(hours => $4)
+                    AND t.local_reminders_lead_minutes = $5 AND t.local_reminders @> pair.reminder)`,
+        [
+          visible.map((candidate) => candidate.schedule_id),
+          visible.map((candidate) => candidate.user_id),
+          visible.map((candidate) => {
+            const item = itemById.get(candidate.schedule_id) as DueScheduleRow;
+            return JSON.stringify([{ id: item.id, startsAtMs: item.starts_at.getTime() }]);
+          }),
+          LOCAL_REMINDER_FRESH_HOURS,
           automation.scheduleReminderLeadMinutes,
-        );
-        const locationSuffix = row.location ? ` · ${row.location}` : "";
-        const languages = await visibleAudienceLanguages(
-          client,
-          (audienceRows as { user_id: number }[]).map((a) => a.user_id),
-          row.audiences,
-        );
-        const audienceIds = [...languages.keys()];
-        const resolvedByUser = await resolveChannelsMany(
-          client,
-          audienceIds.map((userId) => ({
-            userId,
-            category: REMINDER_CHANNEL_CATEGORY,
-            candidates: DEFAULT_CHANNELS,
-          })),
-        );
-        const reminders: NotifyOptions[] = [];
-        audienceIds.forEach((userId, idx) => {
-          const resolved = resolvedByUser[idx] ?? [];
-          // The phone fires this reminder itself, also offline (H51).
-          const channels = covered.has(userId)
-            ? resolved.filter((channel) => channel !== "push")
-            : resolved;
-          if (channels.length === 0) return;
-          const language = languages.get(userId) as Language;
-          reminders.push({
-            userId,
-            category,
-            channels,
-            payload: {
-              template: "schedule.reminder",
-              vars: {
-                title: row.title_i18n?.[language] || row.title_i18n?.en || row.title,
-                locationLine: row.location
-                  ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location: row.location })}`
-                  : "",
-                locationSuffix,
-                startsAtLabel: formatStartsAt(row.starts_at, timezone, language),
-              },
+        ],
+      );
+      const locallyCovered = new Set(covered.map((row) => `${row.schedule_id}:${row.user_id}`));
+      const reminders: NotifyOptions[] = [];
+      for (const candidate of visible) {
+        const row = itemById.get(candidate.schedule_id) as DueScheduleRow;
+        const person = peopleById.get(candidate.user_id) as (typeof people)[number];
+        const language = normalizeLanguage(person.language);
+        const resolvedChannels = channelsByUser.get(candidate.user_id) ?? [];
+        const channels = locallyCovered.has(`${row.id}:${candidate.user_id}`)
+          ? resolvedChannels.filter((channel) => channel !== "push")
+          : resolvedChannels;
+        if (!channels.length) continue;
+        reminders.push({
+          userId: candidate.user_id,
+          category: `schedule:${row.id}`,
+          channels,
+          payload: {
+            template: "schedule.reminder",
+            vars: {
+              title: row.title_i18n?.[language] || row.title_i18n?.en || row.title,
+              locationLine: row.location
+                ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location: row.location })}`
+                : "",
+              locationSuffix: row.location ? ` · ${row.location}` : "",
+              startsAtLabel: formatStartsAt(row.starts_at, timezone, language),
             },
-          });
+          },
         });
-        await notifyMany(client, reminders);
-        notified += reminders.length;
-
-        await client.query(`UPDATE schedule SET reminded_at = now() WHERE id = $1`, [row.id]);
       }
+      await notifyMany(client, reminders);
+      notified = reminders.length;
+      await client.query(`UPDATE schedule SET reminded_at = now() WHERE id = ANY($1::int[])`, [
+        items.map((item) => item.id),
+      ]);
     }
     return { reminded: rows.length, notified };
   });

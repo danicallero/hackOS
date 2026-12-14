@@ -78,6 +78,7 @@ export default async function ProjectGalleryPage({ params }: { params: Promise<{
           language={language}
           labels={{
             team: copy.surfaceTeam,
+            challenge: copy.challenge,
             challenges: copy.challenges,
             details: copy.projectDetailsTitle,
             pending: copy.pendingInvitesTitle,

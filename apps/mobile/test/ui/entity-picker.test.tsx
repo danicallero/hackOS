@@ -66,7 +66,7 @@ jest.mock("@/lib/schedule", () => ({
 }));
 
 import { companyEntity, EntityPicker, type PickerEntity } from "@/components/entity-picker";
-import { CompaniesField, SpeakersField } from "@/components/schedule-links-fields";
+import { CompaniesField, SpeakersField, useCompanies } from "@/components/schedule-links-fields";
 import { renderMobile } from "./render";
 
 const ada: PickerEntity = {
@@ -76,6 +76,10 @@ const ada: PickerEntity = {
   detail: "ada@x.test",
   userId: 7,
 };
+
+function Companies(props: { enterpriseIds: number[]; onChange: (ids: number[]) => void }) {
+  return <CompaniesField companies={useCompanies()} {...props} />;
+}
 
 describe("entity picker (H48, H50, H59)", () => {
   beforeEach(() => {
@@ -152,9 +156,11 @@ describe("entity picker (H48, H50, H59)", () => {
         onRemove={onRemove}
       />,
     );
-    await fireEvent.press(screen.getByLabelText("pickerRemove: Ada L"));
+    await fireEvent(screen.getByLabelText("Ada L"), "accessibilityAction", {
+      nativeEvent: { actionName: "delete" },
+    });
     expect(onRemove).toHaveBeenCalledWith(ada);
-    await waitFor(() => expect(screen.queryByLabelText("pickerRemove: Ada L")).toBeTruthy());
+    await waitFor(() => expect(screen.queryByLabelText("Ada L")).toBeTruthy());
   });
 
   it("reorders from the drag handle's VoiceOver actions when the order matters", async () => {
@@ -172,6 +178,7 @@ describe("entity picker (H48, H50, H59)", () => {
         onReorder={onReorder}
       />,
     );
+    await fireEvent.press(screen.getByLabelText("pickerReorder"));
     await fireEvent(screen.getByLabelText("pickerReorder: Grace H"), "accessibilityAction", {
       nativeEvent: { actionName: "moveUp" },
     });
@@ -205,7 +212,7 @@ describe("entity picker (H48, H50, H59)", () => {
       ],
     });
     const onChange = jest.fn();
-    await renderMobile(<CompaniesField enterpriseIds={[1]} onChange={onChange} />);
+    await renderMobile(<Companies enterpriseIds={[1]} onChange={onChange} />);
     await waitFor(() => expect(screen.getByText("Acme")).toBeTruthy());
     await fireEvent.press(screen.getByLabelText("pickerAddCompany"));
     await press("Globex");
@@ -215,7 +222,7 @@ describe("entity picker (H48, H50, H59)", () => {
 
   it("companies: renders nothing when the list cannot be loaded", async () => {
     mockApiFetch.mockRejectedValue(new Error("offline"));
-    await renderMobile(<CompaniesField enterpriseIds={[]} onChange={jest.fn()} />);
+    await renderMobile(<Companies enterpriseIds={[]} onChange={jest.fn()} />);
     await waitFor(() => expect(screen.queryByText("scheduleCompaniesLabel")).toBeNull());
   });
 });

@@ -3,35 +3,58 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
+import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useState } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
+import { RangePager } from "@/components/common/range-pager";
 import { SectionCard } from "@/components/common/section-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useServerResource } from "@/hooks/use-server-resource";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagedResource } from "@/hooks/use-paged-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type Certificate, certificatesApi, certificateTypesApi } from "@/lib/certificates";
+import {
+  type Certificate,
+  certificatesApi,
+  certificateTypesApi,
+  type IssuedQuery,
+} from "@/lib/certificates";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { IssueCertificateDialog } from "./issue-certificate-dialog";
 
+const PAGE_SIZE = 15;
+const SEARCH_DEBOUNCE_MS = 300;
+
 /** #1083: named guest documents remain manageable after the issuance dialog closes. */
 export function IssuedCertificates() {
   const { t, language } = useLocale();
-  const issued = useServerResource(["issued-certificates"], certificateTypesApi.issued);
-  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<IssuedQuery["status"]>("all");
   const [scope, setScope] = useState("all");
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [offset, setOffset] = useState(0);
+  const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const filterKey = JSON.stringify([q, status, scope, sort]);
+  const [trackedFilters, setTrackedFilters] = useState(filterKey);
+  if (trackedFilters !== filterKey) {
+    setTrackedFilters(filterKey);
+    setOffset(0);
+  }
+  const issued = usePagedResource(
+    ["issued-certificates", q, status, scope, sort, offset],
+    (signal) =>
+      certificateTypesApi.issued(
+        { q, status, guestsOnly: scope === "guests", sort, limit: PAGE_SIZE, offset },
+        signal,
+      ),
+  );
   const [pending, setPending] = useState(false);
   const [revoking, setRevoking] = useState<Certificate | null>(null);
   const [reason, setReason] = useState("");
@@ -51,7 +74,7 @@ export function IssuedCertificates() {
       id: "recipient",
       header: t("certificateRecipientName"),
       cell: (c) => c.recipientName,
-      sortValue: (c) => c.recipientName,
+      sortable: true,
     },
     {
       id: "type",
@@ -72,7 +95,7 @@ export function IssuedCertificates() {
       id: "issued",
       header: t("certificateIssuedDate"),
       cell: (c) => formatEventDate(c.issuedAt, language, "date"),
-      sortValue: (c) => c.issuedAt,
+      sortable: true,
     },
     {
       id: "status",
@@ -80,45 +103,56 @@ export function IssuedCertificates() {
       cell: (c) => t(c.revokedAt ? "certificateRevoked" : "certificateValid"),
     },
   ];
-  const data = (issued.data?.items ?? []).filter(
-    (c) =>
-      (scope !== "guests" || c.userId == null) &&
-      (status === "all" || (status === "valid" ? !c.revokedAt : !!c.revokedAt)),
-  );
   return (
     <SectionCard
       variant="plain"
       title={t("certificateIssuedRegister")}
       action={<IssueCertificateDialog onIssued={issued.reload} />}
     >
-      <div className="flex flex-wrap gap-3">
-        <Select value={scope} onValueChange={setScope}>
-          <SelectTrigger aria-label={t("certificateRecipients")} className="w-full sm:w-60">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="guests">{t("certificateGuestRecipients")}</SelectItem>
-            <SelectItem value="all">{t("certificateAllRecipients")}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger aria-label={t("statusColumn")} className="w-full sm:w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("certificateAllStatuses")}</SelectItem>
-            <SelectItem value="valid">{t("certificateValid")}</SelectItem>
-            <SelectItem value="revoked">{t("certificateRevoked")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <ListToolbar
+        search={{
+          id: "issued-certificate-search",
+          label: t("certificateSearchIssued"),
+          value: search,
+          onValueChange: setSearch,
+        }}
+        filters={[
+          {
+            id: "recipients",
+            label: t("certificateRecipients"),
+            icon: UsersIcon,
+            type: "single",
+            value: scope,
+            resetValue: "all",
+            onChange: setScope,
+            options: [
+              { value: "all", label: t("certificateAllRecipients") },
+              { value: "guests", label: t("certificateGuestRecipients") },
+            ],
+          },
+          {
+            id: "status",
+            label: t("statusColumn"),
+            icon: SealCheckIcon,
+            type: "single",
+            value: status,
+            resetValue: "all",
+            onChange: (value) => setStatus(value as IssuedQuery["status"]),
+            options: [
+              { value: "all", label: t("certificateAllStatuses") },
+              { value: "valid", label: t("certificateValid") },
+              { value: "revoked", label: t("certificateRevoked") },
+            ],
+          },
+        ]}
+      />
       <DataTable
         columns={columns}
-        data={data}
+        data={issued.data?.items ?? []}
         getRowId={(c) => String(c.id)}
-        searchable={(c) => `${c.recipientName} ${c.typeName} ${c.activityName} ${c.code}`}
-        loading={issued.loading}
-        pageSize={15}
+        loading={issued.initialLoading}
+        sort={sort}
+        onSortChange={setSort}
         error={
           issued.error
             ? {
@@ -156,6 +190,12 @@ export function IssuedCertificates() {
                 },
               ]
         }
+      />
+      <RangePager
+        offset={offset}
+        pageSize={PAGE_SIZE}
+        total={issued.data?.total ?? 0}
+        onOffsetChange={setOffset}
       />
       <Modal
         open={revoking !== null}

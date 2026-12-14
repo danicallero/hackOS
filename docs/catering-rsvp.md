@@ -106,14 +106,16 @@ The facade still requires every open meal in a self submission.
   expanded, the intolerance and notes counts among those attending (from the
   summary's aggregates, so what to order per meal) and who answered what
   (`GET /api/logistics/rsvps/:activityId/people`: name, kind, enterprise,
-  answer, unanswered included; no dietary data). The
+  answer, unanswered included; no dietary data; optional `limit`/`offset` return
+  a page plus `total`, which the web reads whole). The
   view is read-only: it never asks, edits or requires anything. An activity
   that is not asking anyone is marked in Manage Schedule (or while creating
   it) and only then appears here.
 - **Alimentación** tab (`meal-plans:export`): `GET /api/logistics/dietary` lists
   every current attendee with intolerances or notes, the count for every catalog
   intolerance (0 included), totals and everyone considered per kind
-  (`peopleByKind`). The web scopes everything to one attendee type, shows the
+  (`peopleByKind`). Optional `limit`/`offset` page only `entries` (plus
+  `total`); the totals always cover everyone. The web scopes everything to one attendee type, shows the
   catalog as a bar tally with a final "Con notas" row, and each tally row
   filters the list (notes row: only people who wrote notes); search covers
   names, companies, intolerances and notes. This read-only view does not create

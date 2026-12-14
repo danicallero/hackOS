@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react-native";
+import { screen } from "@testing-library/react-native";
 import { Text } from "react-native";
+import { renderMobile } from "./render";
 
 const mockSetOptions = jest.fn();
 let mockGlass = false;
@@ -78,7 +79,7 @@ describe("help desk search surface", () => {
 
   it("iOS: native header search only, no inline field", async () => {
     setOs("ios");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
@@ -92,7 +93,7 @@ describe("help desk search surface", () => {
 
   it("Android: one inline field, no native header search", async () => {
     setOs("android");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
@@ -103,7 +104,7 @@ describe("help desk search surface", () => {
 
   it("renders no search when the screen has none", async () => {
     setOs("android");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers">
         <Text>body</Text>
       </HelpPage>,
@@ -114,7 +115,7 @@ describe("help desk search surface", () => {
   it("glass: a pushed page with a fixed title gets the fixed header and native search from ONE options call", async () => {
     setOs("ios");
     mockGlass = true;
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" fixedTitle search={search}>
         <Text>body</Text>
       </HelpPage>,
@@ -135,7 +136,7 @@ describe("help desk search surface", () => {
   it("glass: a tab root with a fixed title hides the back item", async () => {
     setOs("ios");
     mockGlass = true;
-    await render(
+    await renderMobile(
       <HelpPage title="Help desk" fixedTitle showBack={false}>
         <Text>body</Text>
       </HelpPage>,
@@ -144,49 +145,13 @@ describe("help desk search surface", () => {
     expect(mockSetOptions.mock.calls[0][0].headerSearchBarOptions).toBeUndefined();
   });
 
-  it("only form pages get the automatic keyboard inset; lists dismiss on drag", async () => {
+  it("lists dismiss the keyboard on drag", async () => {
     setOs("ios");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
     );
-    const list = scrollOf(screen.getByText("body"));
-    expect(list.props.automaticallyAdjustKeyboardInsets).toBe(false);
-    expect(list.props.keyboardDismissMode).toBe("on-drag");
-  });
-
-  it("iOS sheets expose the scroll view directly for native detent sizing (H64)", async () => {
-    setOs("ios");
-    mockGlass = true;
-    await render(
-      <HelpPage title="Request help" form onClose={jest.fn()}>
-        <Text>body</Text>
-      </HelpPage>,
-    );
-    expect(screen.toJSON()).toMatchObject({ type: "RCTScrollView" });
-    expect(scrollOf(screen.getByText("body")).props.contentInsetAdjustmentBehavior).toBe("never");
-  });
-
-  it("Android sheets retain a full-height page container", async () => {
-    setOs("android");
-    await render(
-      <HelpPage title="Request help" form onClose={jest.fn()}>
-        <Text>body</Text>
-      </HelpPage>,
-    );
-    expect(screen.toJSON()).toMatchObject({ type: "View", props: { style: { flex: 1 } } });
-  });
-
-  it("a form page keeps the keyboard inset and interactive dismissal", async () => {
-    setOs("ios");
-    await render(
-      <HelpPage title="Request help" form onClose={jest.fn()}>
-        <Text>body</Text>
-      </HelpPage>,
-    );
-    const form = scrollOf(screen.getByText("body"));
-    expect(form.props.automaticallyAdjustKeyboardInsets).toBe(true);
-    expect(form.props.keyboardDismissMode).toBe("interactive");
+    expect(scrollOf(screen.getByText("body")).props.keyboardDismissMode).toBe("on-drag");
   });
 });

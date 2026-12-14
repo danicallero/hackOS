@@ -14,7 +14,6 @@ export { prepareScheduleSubmission } from "@hackos/shared/schedule-form";
 
 const BUSINESS_ERROR_KEYS: Record<string, MessageKey> = {
   [ERROR_REASONS.SCHEDULE_ENDS_BEFORE_STARTS]: "scheduleErrorEndBeforeStart",
-  [ERROR_REASONS.SCHEDULE_SCAN_NEEDS_PARTICIPANTS]: "scheduleErrorScanNeedsParticipants",
   [ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND]: "scheduleErrorNotFound",
 };
 

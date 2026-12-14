@@ -1,4 +1,4 @@
-import { roleDisplayName, roleFilterOptionsFromRoster } from "./role-filters";
+import { iconForRole, roleDisplayName, roleFilterOptionsFromRoster } from "./role-filters";
 
 const t = (key: string) => `t:${key}`;
 
@@ -40,6 +40,10 @@ describe("roleFilterOptionsFromRoster", () => {
       roleDisplayName(role, t),
     );
     expect(options).toEqual([{ value: "Sponsor", label: "Sponsor", icon: "briefcase" }]);
+  });
+
+  it("gives Hacker the same icon as Participant", () => {
+    expect(iconForRole("Hacker")).toBe(iconForRole("Participant"));
   });
 });
 

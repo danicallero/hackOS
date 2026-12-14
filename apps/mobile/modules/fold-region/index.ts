@@ -1,2 +1,2 @@
-export type { DivisionRegion } from "./src/FoldRegionModule";
+export type { DivisionRegion, FoldRegionPose } from "./src/FoldRegionModule";
 export { default } from "./src/FoldRegionModule";

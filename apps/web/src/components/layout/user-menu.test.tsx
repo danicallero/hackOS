@@ -119,6 +119,28 @@ describe("UserMenu account photo (#934)", () => {
   });
 });
 
+describe("UserMenu app downloads", () => {
+  it("links the stores and the APK from the account menu", async () => {
+    await act(async () => root.render(<UserMenu />));
+    const user = userEvent.setup();
+    await act(async () => user.click(trigger()));
+    await act(async () =>
+      user.click(
+        [...document.querySelectorAll('[role="menuitem"]')].find((item) =>
+          item.textContent?.includes("onboardingGetApp"),
+        ) as HTMLElement,
+      ),
+    );
+    const { APP_STORE_LINKS } = await import("@/components/onboarding/onboarding-steps");
+    const hrefs = [...document.querySelectorAll('[role="menu"] a')].map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(hrefs).toEqual(
+      expect.arrayContaining([APP_STORE_LINKS.ios, APP_STORE_LINKS.android, APP_STORE_LINKS.apk]),
+    );
+  });
+});
+
 describe("UserMenu edition selector", () => {
   const two = [
     { eventKey: "e-2026", name: "Edition 2026", isCurrent: true },

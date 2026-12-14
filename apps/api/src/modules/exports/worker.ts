@@ -42,6 +42,51 @@ export async function enqueueDataSubjectRequest(requestId: number): Promise<void
   );
 }
 
+type ClaimedRequest = NonNullable<Awaited<ReturnType<typeof claimForProcessing>>>;
+
+async function settleAccountlessRequest(requestId: number, claimed: ClaimedRequest) {
+  if (claimed.type === "export") {
+    await markFailed(requestId, "The account no longer exists");
+  } else {
+    await markCompleted(requestId);
+  }
+}
+
+async function runExport(requestId: number, subjectUserId: number) {
+  const key = `exports/${requestId}/user-${subjectUserId}-export.json`;
+  // H54: hold the active-user share lock for the complete snapshot and
+  // upload. Removal takes the same user lock before changing state.
+  await withTransaction(async (client) => {
+    const bundle = await buildExportBundle(subjectUserId, client);
+    await putObject(key, Buffer.from(JSON.stringify(bundle, null, 2)), "application/json");
+  });
+  await markCompleted(requestId, key);
+}
+
+async function runDeletion(requestId: number, claimed: ClaimedRequest, subjectUserId: number) {
+  const result = await runAccountRemoval({
+    targetId: subjectUserId,
+    actorId: claimed.requested_by,
+    source: "admin",
+    // H54: the same server-side boundary applies to DSRs as to the
+    // in-app action. A participant with no operational history is fully
+    // deleted; only an accredited participant is anonymized.
+    reason: claimed.reason ?? undefined,
+  });
+  if (result.status !== "completed") return;
+  // finalizeAccountRemoval marks the linked deletion request complete in
+  // the same transaction that removes/anonymizes the subject. A request
+  // that is still inside the venue is intentionally left `processing`
+  // until its valid exit finalizes that transaction.
+  // Internal completion checks must see fixture rows even after the
+  // removal scrub has detached the subject relationship and recorded the
+  // identity-free fixture marker. Staff-facing reads intentionally hide
+  // that same row, but applying the public visibility filter here would
+  // turn a successfully completed synthetic deletion into a failed job.
+  const current = await getRequest(requestId, { includeSynthetic: true });
+  if (current.status !== "completed") await markCompleted(requestId);
+}
+
 export async function processDataSubjectRequest(
   requestId: number,
   options: { throwOnFailure?: boolean } = {},
@@ -51,49 +96,14 @@ export async function processDataSubjectRequest(
 
   try {
     if (claimed.subject_user_id == null) {
-      if (claimed.type === "export") {
-        await markFailed(requestId, "The account no longer exists");
-      } else {
-        await markCompleted(requestId);
-      }
+      await settleAccountlessRequest(requestId, claimed);
       return;
     }
     // Preserve the fixture boundary before either export or deletion work can
     // scrub the subject relationship.
     await markSyntheticRequest(requestId, claimed.subject_user_id);
-    if (claimed.type === "export") {
-      const key = `exports/${requestId}/user-${claimed.subject_user_id}-export.json`;
-      // H54: hold the active-user share lock for the complete snapshot and
-      // upload. Removal takes the same user lock before changing state.
-      await withTransaction(async (client) => {
-        const bundle = await buildExportBundle(claimed.subject_user_id as number, client);
-        await putObject(key, Buffer.from(JSON.stringify(bundle, null, 2)), "application/json");
-      });
-      await markCompleted(requestId, key);
-    } else {
-      const result = await runAccountRemoval({
-        targetId: claimed.subject_user_id,
-        actorId: claimed.requested_by,
-        source: "admin",
-        // H54: the same server-side boundary applies to DSRs as to the
-        // in-app action. A participant with no operational history is fully
-        // deleted; only an accredited participant is anonymized.
-        reason: claimed.reason ?? undefined,
-      });
-      if (result.status === "completed") {
-        // finalizeAccountRemoval marks the linked deletion request complete in
-        // the same transaction that removes/anonymizes the subject. A request
-        // that is still inside the venue is intentionally left `processing`
-        // until its valid exit finalizes that transaction.
-        // Internal completion checks must see fixture rows even after the
-        // removal scrub has detached the subject relationship and recorded the
-        // identity-free fixture marker. Staff-facing reads intentionally hide
-        // that same row, but applying the public visibility filter here would
-        // turn a successfully completed synthetic deletion into a failed job.
-        const current = await getRequest(requestId, { includeSynthetic: true });
-        if (current.status !== "completed") await markCompleted(requestId);
-      }
-    }
+    if (claimed.type === "export") await runExport(requestId, claimed.subject_user_id);
+    else await runDeletion(requestId, claimed, claimed.subject_user_id);
   } catch (err) {
     await markFailed(requestId, err instanceof Error ? err.message : String(err));
     // Direct test/in-process callers receive a durable failed row without an

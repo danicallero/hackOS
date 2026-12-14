@@ -39,25 +39,35 @@ there. Device coverage drives accreditation, meals, and recordable activities
 through stable IDs from `@hackos/shared/ui-test-ids`; ordinary CI remains on
 the hardware-free native screen suite.
 
+**Help desk look.** Like Schedule, its tab pages keep the plain page background. Only an opened request takes the help desk's wash (the talk-category blue mesh while waiting, green once resolved, a calm red once canceled, via `HelpPage tinted`), with the state as the hero's large faint mark near the top, drifting slightly like the signed-out mark (hourglass while waiting, party popper once resolved, cross once canceled; never on list rows). The title is the fixed Help request (the native title is empty); once it has scrolled away it moves into the bar as a compact title with the state beneath, clear of the action pill, which then gathers the tile actions on iOS 26. Text on the wash uses the label colour and every state mark is drawn in it, since the warning, success and secondary hues fail contrast there, including under the hero mesh (`test/ui/help-contrast.test.ts`). The hero carries no absolute dates: History always lists Asked, Claimed and Resolved or Canceled once each, and a claim and a resolution at the same moment read as one line. The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge. The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; no custom blur band), with the compact title revealed by scroll offset (`useScrollTitleReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
+once it scrolls away (`FloatingTitle`, as the company and project pages), a single status line
+(symbol, state, queue position, and the moment only while the history has one entry), and
+open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
+
+**Long lists (H50, H63, H65, H66).** Announcement management, the helpers directory and the helper inbox load 50 rows at a time as the list nears its end (`lib/use-infinite-list.ts`); refreshing re-reads every loaded row, and an API that sends no `total` is taken as the whole list. Directory search is answered by the server. The API has no role, multi-category, status, challenge or order parameters, so choosing one of those (or grouping by challenge) loads every page before filtering. Directory filter options are the roles and categories of the rows seen so far.
+
 **Profile and RSVP layout.** Standalone profiles, Help desk requests and Account settings
 open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
 in a fixed header above the scrolling form. Embedded iOS segmented pickers ignore
 the hosting window's safe area; the React Native row owns their spacing.
 
+**Android parity with iOS chrome.** Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
+
+**Notification permission.** Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined.
+
 **Sheet grabber.** Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
 
-Activity scanners keep their tab available. Standalone scanner directories and
+Activity scanning opens from a scannable Schedule item; its RFID indicator and scannable filter are available to activity scanners. Standalone scanner directories and
 person details are root-stack screens, so Back reveals the previous screen
-and its existing tab bar. Selecting Activities in the scanner returns to the
-activities list. Uncached reads use section skeletons, with profile-shaped
+and its existing tab bar. Uncached reads use section skeletons, with profile-shaped
 placeholders for people. Inline operations keep their compact progress cues.
 The scanner and diary people lists accept one tap per visit and play selection
 feedback. Activity details draw their large title in the content (a native large title moved the header and back circle while the card was dragged back), with a compact title in the bar once it scrolls under. A scanner person route renders only `PersonProfileShell` (hero, avatar, name and email from the list, skeleton sections) on its first frame, so the push starts on the tap; the full screen mounts on the next frame. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
 appear as soon as the profile read resolves. Diary actions populate separately.
 
 The activity and announcement editors use the same iOS native sheet
-presentation as Schedule notifications and the networking profile. Their
+presentation as Schedule notifications. Their
 scroll view hands a downward drag at the top to UIKit for interactive
 dismissal. Android keeps the shared card shell. Opening an editor from the list
 shows its sheet immediately, with a skeleton until its editable data arrives.
@@ -129,7 +139,7 @@ below.
   Sign-out calls `POST /api/me/push-tokens/unregister` (`lib/push.ts`, a
   sign-out listener) so queue calls, activity reminders and challenges fall back
   to email for someone with no device. Those categories' email is opt-in while a
-  device is registered (see `docs/notifications.md`); the first-run sheet
+  device is registered (see `docs/notifications.md`); the first-run screen
   `/notification-onboarding` (`components/notification-onboarding-screen.tsx`,
   prompted from the root layout) asks once, and Account → Notifications has a
   row for queue calls (email only) and challenges.
@@ -165,6 +175,9 @@ below.
   role set grants event access. A full snapshot
   is deliberate: badge-history values have no individual timestamp, and a
   complete replacement guarantees convergence after any missed refresh.
+  The device keeps that snapshot in its encrypted, account-scoped SQLite cache;
+  identical roster content is not rewritten just because its generation time
+  changed. The snapshot includes eligible staff and non-staff accounts alike.
   Accounts in `removal_pending` and deleted/anonymized accounts (H54,
   `users.account_state`) are excluded, so an erased profile never syncs to a
   scanner and never resolves through
@@ -246,7 +259,7 @@ below.
 
 ## Navigation & tabs
 
-Every tab route stays registered for every account, so each hidden tab stack checks its own capability: Scanner requires an accreditation, presence or activity scan capability (including the wildcard), Activities `activity:scan`, Queue operations `queue:operate`/`queue:admin`, and Help desk any help desk capability. Unauthorized entry redirects to Schedule before mounting the stack, including gesture navigation and deep links (H8, H22, H55). The `(tabs)` layout sets `initialRouteName: "schedule"`: a tab-level back (the dock swipe, `safeBack` at a tab root, Android back) returns to the tab router's first route, and Expo Router otherwise orders routes by name length, which put the hidden `scan` route first.
+Every tab route stays registered for every account, so each hidden tab stack checks its own capability: Scanner requires an accreditation, presence or activity scan capability (including the wildcard), Queue operations `queue:operate`/`queue:admin`, and Help desk any help desk capability. Unauthorized entry redirects to Schedule before mounting the stack, including gesture navigation and deep links (H8, H22, H55). The `(tabs)` layout sets `initialRouteName: "schedule"`: a tab-level back (the dock swipe, `safeBack` at a tab root, Android back) returns to the tab router's first route, and Expo Router otherwise orders routes by name length, which put the hidden `scan` route first.
 
 The reusable component contract is documented in
 [`docs/router-tabs.md`](./router-tabs.md). This section documents only the
@@ -272,16 +285,24 @@ distributed to other Expo Router apps without importing hackOS code.
   name. For
   `ACCREDIT_SCAN`/`PRESENCE_SCAN`/`ACTIVITY_SCAN` (or the
   admin `*` wildcard) holders, the daily tools take the bar — Schedule,
-  Scanner, Activities (for `ACTIVITY_SCAN`) — and Queue,
+  Scanner — and Queue,
   Diary, Account, and any secondary operations join them directly while five
   fit, moving to Others only beyond that. Wallet is not a tab: a
   back-button-sized glass circle at the top-left of Account's scrolling content
-  (it scrolls away with the content, on both platforms) opens it as an
-  overlay of Account (`components/account-wallet.tsx`, H28); the overlay
-  carries its own close button in the same corner, so from the rest position
-  the glyph morphs in place. Android's system back also closes it. The
-  overlay avoids a pushed or modal route, which would slide or cover the corner.
-  The wallet has no title: the Ticket/Badge control leads it.
+  (it scrolls away with the content, on both platforms) opens it (H28), as does
+  the wallet button in Contacts. `components/account-wallet.tsx` shows it in a
+  transparent modal over the whole display: a card grows out of the button into
+  the wallet and folds back into it, and the QR modules spread from the center
+  (`components/reveal-qr.tsx`). Reduce Motion fades instead. Pulling the dark
+  stage down shrinks it with the finger and, far or fast enough, closes it. Native toolbar
+  buttons cannot be measured, so their position is computed
+  (`lib/wallet-reveal.ts`). The pass is shown on a dark stage
+  (`components/wallet-immersive.tsx`): the close control on the left, the holder's
+  role on the right, the Ticket/Badge control, a white card
+  with the code, the app mark and the holder's name, the platform wallet button,
+  and the holder's role opposite the close button. While an accepted spot awaits
+  an answer, the modal shows the ordinary wallet page instead. Android's system
+  back also closes it.
   `app/(tabs)/others/wallet.tsx` remains for deep links, without a top bar and with an
   explicit close action that returns through available stack history or falls
   back to Account when opened directly. On iOS with native glass, the close
@@ -407,12 +428,25 @@ on tinted surfaces uses the corresponding `on…Surface` foreground token.
 Fixed navigation titles and live-camera overlays retain the shared chrome cap
 and navigation labels shrink to fit.
 
+Failed actions (save, send, cancel, delete, join) report through
+`showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
+`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
+`FormModalShell` draws it (the most recently mounted host wins, since a native
+modal covers the root one). The pill uses the opaque red `colors.destructiveFill`, leaves after 5 s, or 8 s with an action,
+pauses while touched, and a tap or swipe up dismisses it. `showFailure(cause,
+message, retry)` adds Retry only for transient failures (network, timeout, 429,
+5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
+retry; a toast is never the only record of a load failure.
+
 Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
 `theme/layout-screens.ts` (scanner/operator column, stat block and action
 layouts), `theme/layout-participant.ts` (`useParticipantLayout`: centered
 form/list/grid columns) and `lib/pane-width.ts` (list pane share, column
 counts, badge-beside-title rule). Pure functions, so every layout decision is
 unit-tested; screens never branch on a device model.
+Single-column lists and details stay in the readable column (960 dp expanded) and only
+a grid spans an expanded window. A form starts under a leading native title; pages with a
+centered title or none (sheets, onboarding) pass `centered` so the column centers.
 
 ## Foldables and large screens
 
@@ -466,7 +500,15 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   "View people" opens the people finder over the scanner pane only. Rows show
   every person's account photo, whether or not their public profile shares it; the person
   screen uses the person profile's header (blurred photo hero bleeding to the viewport edges, centered
-  avatar, name and email) and the meal/activity scan result shows the same photo. On iOS the pane is its own
+  avatar, name and email). The embedded person's name stays centered below the avatar, not in the pane
+  bar; its cards use the full available embedded detail-pane width, including in non-compact windows,
+  while its saturated activity wash and symbol-free mesh sit under the photo hero. `SideBleed` plus the
+  scroll-edge blur continue under the system column while foreground content stays within the host's
+  side inset. Folded standalone person routes use the same saturated activity wash and
+  symbol-free mesh under the photo hero; asymmetric side-column insets keep the hero centered
+  on the display. Standalone person routes
+  keep the hidden native title as the back-chevron label.
+  The meal/activity scan result shows the same photo. On iOS the pane is its own
   native stack (`components/pane-people-stack.ios.tsx`, an independent react-navigation tree):
   its root bar carries the title, role filter and sync status, `People` is pushed with the native
   large title, back item, integrated search and filter, and the route's header is hidden
@@ -529,7 +571,7 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   finder pane beside the scanner keeps it.
 - **Closing a search.** The iOS 26 close button dismisses the search controller and
   empties the field without a cancel or text-change event, so lists stayed filtered.
-  `patches/react-native-screens@4.26.2.patch` reports the empty text when editing ends;
+  `patches/react-native-screens@4.31.0.patch` reports the empty text when editing ends;
   keep it when upgrading until upstream does.
 - **System behavior kept.** `MainActivity` already declares
   `configChanges="...|screenSize|screenLayout|smallestScreenSize|orientation"`, so
@@ -545,17 +587,26 @@ background. Their list stays first in the native descendant chain. The hidden na
 compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
 and My projects use automatic list insets, with their scroll view before toolbar
 portals in a full-height page container. The
-two-pane Schedule keeps per-column title bands, with `components/system-blur.tsx` (`expo-blur`, a native
-dependency) behind the detail title.
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`, as
+Activities does) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
+and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
+items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
+visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
+position depends on a header height. Android, web and iPad on Mac keep per-column title bands, with
+`components/system-blur.tsx` (`expo-blur`, a native dependency) behind the detail title.
 
 **Fold and island (iOS 27.1).** `modules/fold-region` reads `UIView.reservedRegions(kind:)`
-for the key window: `getDivisionRegion()` is the fold, `getOcclusionRegion()` the Dynamic Island,
-both in window points, `null` before iOS 27.1 or when no region is active; `getVerticalBarEdge()` is
-`traitCollection.verticalBarEdge`, the edge the system puts its vertical bar on. In Split View the
+for the key window: `getPose()` asynchronously returns the fold, Dynamic Island and vertical-bar
+edge in window points; regions are `null` before iOS 27.1 or when none is active. The module emits
+pose changes and polls natively every 400 ms because moving the hinge changes neither window size
+nor traits. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
+so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
 collapse uses the island region as its morph target (it sits in the side column on a foldable
-iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The pose is polled every 400 ms (`POSE_POLL_MS`) because moving the hinge changes neither the window size nor the traits, so the native event alone left the previous pose on screen. A horizontal
+iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".
@@ -653,7 +704,9 @@ only for its framework-neutral principles.
   Auth session has its own cached `/api/me` profile, a "Continue offline"
   action appears after a further short grace period and restores only that
   session-bound profile; it never searches or restores another account's
-  cache. A persistent recovery error still shows retry and one local
+  cache. When the device reports no connectivity at launch, `useMe` enters
+  that offline profile on its own, so the app opens straight onto the cached
+  Schedule without waiting for the request to time out. Schedule renders its stored agenda first and revalidates in place; devices with the activity-scan capability also refresh that stored agenda at launch and on every foreground, so the offline scanner stays reachable from the latest schedule. On iOS the silent queue/schedule-reminder wake (`content-available`, no new entitlement or native module) also refreshes it in the background. Without a stored agenda, Schedule shows timeline skeleton rows instead of a spinner. A persistent recovery error still shows retry and one local
   `Back to sign in` action.
 
 Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.
@@ -664,19 +717,22 @@ Mobile filter triggers draw one background: standalone `FilterMenu` owns its cir
 
 The existing personal `queue` tab and overflow route now open **My Projects**,
 a native stack (`app/(tabs)/queue/`): the list with a native large title, **New
-project** (`/queue/new`, a modal sheet with Cancel / Create in the header, the
-name field focused, Create disabled until valid or when the server's
-`canCreate` is false; successful creation atomically replaces the sheet with
-the project editor, avoiding a native dismissal/push race) and the **Invitations** inbox (`/queue/invites`: inviter
+project** (`NewProjectModal`, the rising creator card of the activity creator:
+colour wash, a glass row for the name focused on open, Cancel / Create floating
+at its corners, Create disabled until the name is valid; the card is offered
+only when the server's `canCreate` is true, and a successful creation replaces
+it with the project editor, avoiding a native dismissal/push race) and the **Invitations** inbox (`/queue/invites`: inviter
 and project per row, Decline / Accept glass buttons, the row leaves at once and
-returns with the server's reason on failure). The list shows every project as a
-grouped row with its draft/submitted state and a queue brief per challenge
-(position, wait, called, presenting) from `/api/queue/me`; an Invitations glass
-button appears above it only while invitations are pending. The live queue
-view is retained at `/projects/queue`, with its tutorial, pre-call
+returns with the server's reason on failure). The list shows every project as an
+open row (hairlines, no card) with its first photo, a state marker (draft,
+submitted or winner) and one status line per challenge in the queue (position
+and wait, called, presenting) from `/api/queue/me`; an Invitations row appears
+above it only while invitations are pending, and the Gallery link sits below. The live queue
+view opens from the queue button over My Projects (`QueueReveal`), with its tutorial, pre-call
 notifications, SSE updates and polling. `/projects/:id` is the submission
-screen: the name field (its footer shows the save state and, when the server
-provides `submissionsCloseAt`, the deadline), grouped form sections, challenge
+screen: a state marker and the save state above the name field (the deadline row
+follows it when the server provides `submissionsCloseAt`), grouped form
+sections, a Judging section with each presentation's queue status, challenge
 rows, team with an Invite row, and a floating Submit / Resubmit glass button. A frozen submitted project (`canWithdraw`, inside the submission window) shows a **Withdraw submission** glass button instead, with a confirmation, which calls `POST /api/me/projects/:id/withdraw-submission`; the project becomes a draft again and leaves the gallery and queue until it is submitted again (H20, H21). Staff return and manual repositories stay web-only.
 A **GitHub** section links the project to a repository through the GitHub App (the system browser returns via `hackos://github-callback`, see [github-activity](./github-activity.md)), unlinks it, and the read view shows the repository link; commit and pull-request counts stay web-only (H18).
 Queue context lives on My Projects and the queue screen, not in the editor. Leaving a team uses the authenticated
@@ -721,7 +777,7 @@ Before the gallery opens (`project_gallery_opens_at`, unset = closed) the API
 answers 403 with `details.reason` `gallery_closed` (and `opensAt`) or
 `gallery_audience`; the gallery shows "The gallery opens …" / "The gallery
 isn't open yet" instead of a permission error. Project staff (PROJECTS_READ)
-browse it at any time. Search and challenge filters are paginated; outdated responses cannot replace
+browse it at any time. Search and challenge filters are paginated (the challenge filter is Schedule's native `FilterMenu`, a constant toolbar item that never waits on the catalogue to appear); outdated responses cannot replace
 a newer filter result. The gallery listens to the `domain:projects`, `domain:directory` and
 `public-content` streams: any signal schedules one quiet refresh after a random
 0–3 s delay (re-reading the pages already shown), and a 60 s poll runs only while one of
@@ -735,7 +791,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. Their native bar stays transparent with no blur or title until the large name has scrolled under it. The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -759,22 +815,29 @@ they are not device screenshots or proof of native toolbar behavior.
 
 - **Pinned schedule dates (H45).** On a single-pane iOS Liquid Glass screen,
   `SectionList` uses an explicit top content inset equal to the native header
-  height, so its sticky section headers stop below the bar. The native local
+  height, so its sticky section headers stop below the bar. The list mounts only
+  after the native bar reports its measured height, with its inset and initial offset already set;
+  its initial jump to the current activity completes before the list is shown.
+  Expo Router exposes that measurement before its debounced height update (upstream
+  [expo/expo#53691](https://github.com/expo/expo/issues/53691)); the React Native
+  iOS patch reapplies the inset and offset after view recycling.
+  The native local
   module `scroll-edge-container` renders the date as a UIKit `UILabel`.
   While it is still in the list it is plain text. Only at the pinned position
   does the module move that label into a sibling overlay outside the scroll
   content and attach `UIScrollEdgeElementContainerInteraction` to extend the
   existing soft edge behind it. Putting the protected label inside the source
   scroll content blurs the date itself; registering every inline date extends
-  the effect down the entire page. KVO follows native scroll offsets and
-  releases the overlay when the next sticky header pushes it out. No second
+  the effect down the entire page. KVO follows native scroll offsets; the pinned state and the push-out by the next
+  date come from layout positions, not from React Native's sticky transform,
+  which lands frames late and left dates over cards or under the bar. No second
   frosted material is painted. Android and older builds retain the ordinary
   section header. Rebuild the native client after changing this module.
   Apple documents custom edge containers in
   [Build a UIKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/284/).
 - `app/(tabs)/schedule.tsx`, `queue.tsx`, `schedule/alerts.tsx` (inbox sheet),
-  `others/account.tsx`, and `components/wallet-screen.tsx` (an overlay of
-  Account, or `others/wallet` for deep links) — the five participant screens. API-backed screens expose
+  `others/account.tsx`, and `components/wallet-screen.tsx` (opened over
+  Account or Contacts, or `others/wallet` for deep links) — the five participant screens. API-backed screens expose
   loading, retryable error, and empty states without leaking rejected promises.
   The account screen displays the shared `/api/me` profile and keeps the
   participant-facing overview short. Pulling down refreshes `/api/me` and the
@@ -796,27 +859,17 @@ they are not device screenshots or proof of native toolbar behavior.
   action buttons.
   "Edit networking profile" (#934, #935), always shown in the same section, opens the
   `app/networking-profile.tsx` modal (`components/networking-profile-screen.tsx`,
-  `lib/networking-profile.ts`). It opens on a **preview**: the card exactly as
-  people who scan the owner see it (`preview` from `GET /api/me/public-profile`,
-  rendered by the same `components/profile-card.tsx` the diary's person screen
-  uses), under an always-visible "Share my profile" switch. In the preview that
-  switch saves on its own (optimistic, rolled back with a localized error if the
-  PUT fails). Its footer discloses (#934, #935) that while the profile is shared
-  the person's name and connections (people and companies) appear on public
-  event screens, which can be photographed or copied, and that turning off
-  sharing removes them; there is no separate switch. A card that is not shared
-  yet is drawn at half opacity and the sheet starts in edit mode. The header follows the other form sheets
-  (native header/toolbars on iOS Liquid Glass, safe-area-inset floating controls
-  elsewhere): X closes, pencil enters edit mode; while editing, X
-  discards the changes (back to the preview) and the checkmark saves. On foldable
-  iPhone with a vertical system bar the route uses a full-screen modal so its
-  native toolbar actions can join that side bar; other windows keep a sheet. The
-  native compact title shares the page background on every device. The profile
-  uses the presentation width with symmetric gutters instead of a narrow,
-  leading-aligned form column. Its scroll view attaches directly to the native
-  screen. Custom fallback
-  controls and the title respect the measured sheet top safe area.
-  **Edit mode** keeps the layout and edits in place: headline under the name,
+  `lib/networking-profile.ts`). It is a full screen on the activity editor's
+  surfaces and is always the editor: X leaves without saving, the checkmark saves
+  and closes. A glass panel docked at the bottom, as wide as the cards, holds the
+  "Share my profile" switch, "More info" (a glass card: wristband scanning, public
+  event screens, which can be photographed or copied, and turning sharing off) and
+  "Preview", which opens the pending card in the very screen a scan opens
+  (`PersonProfileScreen` with `preview`; nothing there writes). Turning sharing on
+  asks for confirmation with the full notice (#934, #935). Opened from
+  onboarding while nothing is shared, the panel's switch is a "Share" button that
+  asks for the same confirmation, saves and returns.
+  The card keeps its layout and is edited in place: headline under the name,
   bio and where-to-find-you as inputs, the account photo through
   `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
@@ -824,7 +877,7 @@ they are not device screenshots or proof of native toolbar behavior.
   on screen grayed instead of disappearing (while projects are hidden the card
   carries none, so the last ones seen, or a placeholder row, are shown grayed).
   Saving is `PUT /api/me/public-profile` under one `Idempotency-Key` per change
-  set; the response replaces the preview. Social links are rows in the same card
+  set. Social links are rows in the same card
   (network tile, network name, value), up to six. Tiles are neutral gray with a
   monochrome glyph (`components/social-glyph.tsx`, inlined Phosphor paths,
   since SF Symbols has no brand marks); the read-only card rows use the same
@@ -870,7 +923,8 @@ they are not device screenshots or proof of native toolbar behavior.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
   one step at a time: food, public profile, mentor profile, attendance and email
-  notifications. Only steps with status `pending` are offered, so anything
+  notifications. It and `/notification-onboarding` take the full screen and cannot
+  be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
   completed on any device, skipped or declined never returns; "Remind me
   later" defers to the next morning and the server brings the step back. Public
   profile and mentor start with why and an opt-out ("No thanks" / hidden
@@ -1013,27 +1067,63 @@ they are not device screenshots or proof of native toolbar behavior.
   called, in a room, presenting or completed in the same shared queue. My queue
   refreshes when the tab regains focus and keeps its last response on the device
   (`cacheFirst`), shown under the quiet "Offline mode" line when the server does
-  not answer; My Projects shares that cache entry. On a phone its header is the
-  compact translucent title used by Open-source licenses. On the first visit to My queue for each
-  account, the app shows a
-  persisted native tutorial explaining the three participant-facing stages:
-  get ready (do not go to the room), wait outside the door, and enter only
-  after the explicit entry notice or staff instruction. The tutorial shows one
-  stage at a time with Back/Next controls; participants can skip it and reopen
-  it from the queue screen's "How the queue works" card at any time. The title
-  and subtitle stay anchored at the safe-area top, while the centered active
-  stage gets the available space and the centered Skip action sits above the
-  fixed footer buttons without a divider. The measured body only becomes
-  scrollable when a smaller screen, taller stage, or Dynamic Type needs it;
-  stage changes use a short directional fade, reduced to an opacity-only
-  crossfade when Reduce Motion is enabled. Completion is stored in
-  account-scoped SecureStore and does not change the queue state machine.
+  not answer; My Projects shares that cache entry. My queue is not a route: it opens out of its
+  button in My Projects' bar over the whole display, exactly like the wallet (`RevealOverlay` in
+  `components/reveal-overlay.tsx`, shared by `WalletReveal` and `QueueReveal`): a card grows from the
+  button, and the page closes with the close circle, the system back on Android, or a pull down or
+  sideways while the list rests at its top (the list does not bounce nor pull to refresh, since
+  the queue is live over SSE). Closing lands on My Projects, which never left. There is no native
+  bar: "My queue" is a fixed title on the circles' line at the left, the help and close circles
+  trail (help, then close right-most), and the list scrolls under a soft `TopEdgeBlur` that has
+  nothing under it at rest. Opening a project from a row closes the overlay first. `components/my-queue-screen.tsx` draws one `QueueRow` (`components/queue-row.tsx`)
+  per project and challenge, sorted by the ladder below, then by position. A step at the room
+  (Your turn, Go to the door, Presenting) is one card on the neutral page, first in the list: the
+  room in `type.title` with its floor under it, the state capsule at the top right, one short
+  instruction line with a symbol ("Wait outside. Do not enter yet.", "Enter now"), then the
+  challenge (`headline`, who is calling) and the project (`caption`), each clamped to two lines.
+  Only the capsule's symbol breathes on the two door steps (static under Reduce Motion). The rest are hairline rows
+  (`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
+  figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
+  caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
+  secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
+  Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
+  "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
+  rows with the row's geometry; a successful empty read shows the empty state.
+  The ladder lives in `lib/queue-ladder.ts` (`queueStepOf`) and maps every `queue_status`
+  to exactly one step, with the same name, symbol and colour in the list, the accessibility label
+  and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
+  `user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
+  the room, do not enter), Your turn (`called` after the `user.notification` push of type
+  `notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Done (`completed`,
+  `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
+  The
+  pre-call and enter signals are session pushes: the read model carries neither, so a row
+  reopened after the app was closed shows the door step until the status changes. The help circle opens a tutorial in the onboarding's format (Back/Next,
+  Skip, `StepNavigationRow`), with a drifting symbol for each step that slides out as the next enters, plus directional step entrances (opacity only with Reduce Motion); the main instruction precedes its example, with extra door guidance below: Present your project (the project screen's real `ActionTile`s, Submit and
+  Challenges: the team joins the queue of every challenge set on the project), Waiting (nothing to
+  do; a push says when the team is close; the real row with its position, estimated wait and
+  possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
+  until the team must go up to the door, not until it presents, since the door can add 5 to 10
+  minutes; an average that changes with each room's pace; one room means that room, several mean
+  any of them), Get ready (soon, not necessarily next: prepare the demo and services), Go to the
+  door (the real card; wait outside, possibly 5 to 10 minutes; do not knock or enter, keep quiet;
+  several teams can wait at one door, and a team waiting at one is not called into another
+  challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
+  push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
+  data from `sampleQueueEntry`; a test asserts it renders each ladder step. The tutorial does not
+  change the queue state machine.
   The inbox (`components/alerts-screen.tsx`, presented as a modal sheet from
-  the Schedule bell at `schedule/alerts`) pages past the initial 20 messages on
-  demand. A row swipes left to delete (after native confirmation) and right to
+  the Schedule bell at `schedule/alerts`) pages past the initial 20 notifications on
+  demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `lib/navigation.ts`, also used by
+  the help desk pickers; the inbox passes `fullHeight`, one full-height stop so it is open or dismissed): on Liquid Glass the content paints no background, so the system material
+  reaches the top of the screen and the rows sit on it; elsewhere the page colour backs it. Rows stay
+  opaque so a swipe's actions never show through them. Rows are `SwipeActionRow`
+  (`components/swipe-action-row.tsx`, shared with the entity picker's chosen rows): the action's colour grows
+  with the drag so nothing is drawn at rest, one row stays open at a time, and both actions are VoiceOver
+  custom actions. A row swipes left to delete (after native confirmation) and right to
   mark read/unread (`POST /api/me/notifications/:id/unread`). The sheet header
-  has an inline centered title (20pt bold) on the screen background with no
-  hairline, close (X) alone on the left and the unread-only envelope-badge filter next
+  has an inline centered title ("Notifications") on a transparent bar (`helpSheetOptions`,
+  soft scroll edge), with close (X) alone on the left and the unread-only envelope-badge filter next
   to the gear on the right (`Stack.Toolbar` on Liquid Glass,
   `headerLeft`/`headerRight` elsewhere). Settings are not in the sheet: the
   gear dismisses it and opens `others/account?highlight=notifications&highlightAt=<nonce>` (fresh per tap, so every tap replays from the top), which
@@ -1124,19 +1214,15 @@ they are not device screenshots or proof of native toolbar behavior.
   targeted at that route's key, so a listener on the tab navigator never fires.
   There is no in-place
   expansion: every card always opens `app/schedule/[id].tsx` for the full
-  detail. Cards whose copy is long (`isScheduleCardTruncated`: a multi-line
-  description, >90 characters of it, or a >60-character title) clamp title
-  and description to two lines, capping the card's height; the chevron
-  affordance sits in the card's bottom-right corner (where the old "Show
-  more" toggle used to be). The timeline gutter draws one continuous line
-  per day: tight
-  spacing (`TIMELINE_GAP_AFTER_LABEL`) right after a time label, wider
-  spacing (`TIMELINE_GAP_BEFORE_LABEL`) as it approaches the next one, so
-  each label reads as anchored to the line above it with a beat of
-  anticipation before the next. The time gutter reserves 76pt and clamps its
-  labels to one line, keeping 12-hour meridiems such as `AM`/`PM` attached to
-  their time. Adjacent overlapping entries get a warning
-  glyph in the time gutter (`entriesOverlap`, `lib/schedule.ts`). The
+  detail, with the same zoom transition as profiles. The timeline
+  (`components/schedule-timeline.tsx`) draws one line per day with a node per
+  entry, coloured by category, and the cards carry title, kind, location and
+  linked companies (no speakers, no pictures). On compact single-pane screens,
+  small dots use the leading color of the activity's detail gradient, replacing
+  the rail icons, and its gaps narrow to give the
+  cards more horizontal room while keeping the times separate. The time column
+  grows with text size so repeated hours stay legible. The list rests below the
+  transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
   reminder bell sits absolutely positioned in the card's top-right corner
   (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
   title, #374) and toggles the H59 per-category notification model
@@ -1145,7 +1231,7 @@ they are not device screenshots or proof of native toolbar behavior.
   `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
   a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
   own Stack so `navigation.setOptions` can drive one) with a compact
-  left-aligned title, `Stack.Toolbar.Button` pair for the Alerts bell (unread
+  left-aligned title, `Stack.Toolbar.Button` pair for the Notifications bell (unread
   count badge, `lib/use-unread-notifications.ts`) and the filter —
   real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
   on its own, no manual divider or shadow to get wrong — and Apple's own
@@ -1210,21 +1296,26 @@ they are not device screenshots or proof of native toolbar behavior.
   `useRouterTabBarScrollBottomInset()` so UIKit's bottom safe area is not counted
   twice. The Add button
   (admin only) is a
-  floating glass FAB pinned bottom-right, mirroring the edit FAB on
-  `app/schedule/[id].tsx` and the scanner screen's torch button, rather than
+  floating glass FAB pinned bottom-right, mirroring the scanner screen's torch
+  button, rather than
   living in the header row. Admin rows are swipeable to reveal edit/delete
   (`components/schedule-swipe-row.tsx`); both the swipe's edit action and the
   Add button open `components/schedule-form-modal.tsx`, which mirrors the web
   admin's `ScheduleFormModal` field-for-field (including the
   responsible-person picker, ordered speakers and linked companies from
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
-  replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
-  not in the mobile form yet. Its sheet shell and translation disclosure are shared with the announcement form in
+  replace-all `speakerUserIds`/`enterpriseIds`). The editor's options are six rows: type,
+  audience, publishing (with the Live Activity opt-in), attendance (check-in scan and RSVP),
+  speakers and companies, and staff information (coordinators, contact note, notes). Speakers and companies, and
+  staff information, open as full screens like the description; audience, publishing and
+  attendance open sheets. A picker opens over either. When editing, Delete sits at the
+  bottom and asks first. Its sheet shell and translation disclosure are shared with the announcement form in
   `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
   (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
-  (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar or logo
-  rows with a remove control and, where order matters (speakers), a drag handle
-  (`components/sortable-list.tsx`, shared with the Live Activities order). On iOS "Add…" opens the
+  (`components/entity-picker.tsx`): a grouped card of avatar or logo rows, removed by swiping,
+  under a heading with add and, where order matters (speakers and companies), reorder, which swaps in trailing
+  drag handles until confirmed (`components/sortable-list.tsx`, shared with the Live Activities
+  order). An empty card holds the "Add…" row. On iOS adding opens the
   same sheet as the Help desk category and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
   so the system search sits above the keyboard. All of them list through `EntityChoices` (`components/entity-choices.tsx`):
   the tapped row spins while its change applies, and a search groups everything chosen above the
@@ -1252,26 +1343,48 @@ they are not device screenshots or proof of native toolbar behavior.
   and committed preference snapshots update mounted caches without triggering
   inbox/unread reloads. Covered by `test/ui/schedule-list.test.tsx`,
   `test/ui/schedule-swipe-row.test.tsx`, and `lib/notification-events.test.ts`.
-- `app/schedule/[id].tsx` — iOS uses the native large-title navigation bar
-  (`headerLargeTitle` + `headerTransparent` on the `schedule/[id]`
-  `Stack.Screen` in `app/_layout.tsx`, `contentInsetAdjustmentBehavior=
-  "automatic"` on the `ScrollView`): the activity title is the native title,
-  so it collapses into one tail-ellipsized line beside the system Back and
-  reminder controls. Android uses the same in-screen glass
-  chrome as the Schedule tab: a single-line, tail-ellipsized title with back
-  and reminder actions, clear of its status-bar inset, rather than the native
-  Material app bar. The Android header is pinned above the scroll view; the
-  initial content is inset below it, then scrolls naturally underneath it.
-  Staff details follow the schedule rules: staff-only items omit
-  scan/visibility/publish fields, and already-visible items omit the spent
-  publish date. On iOS, the reminder bell is a proper `headerRight` item and
-  back is an explicit localized chevron with a safe fallback for direct links;
-  on Android those actions live in the custom header. Admins get a floating
-  glass pencil (bottom-right,
-  clear of the home indicator) that opens the same `ScheduleFormModal` as the
-  list's swipe-to-edit. List cards visibly mark staff-only, sponsor-only, and
-  mentor-only activities when their audience is restricted to exactly that
-  group.
+- `app/schedule/[id].tsx` — iOS draws its own page over a category-tinted
+  backdrop (`components/activity-hero.tsx`): kind and large title, the company
+  byline when there is exactly one, the day, the start time in bold with the
+  end secondary, and the location. Within a day of the start it shows "Starts
+  in …"; while running, a pulsing "Live" with the time left
+  (`components/activity-status.tsx`); nothing once over. Glass back and action
+  buttons float on top and the title joins them once it scrolls away. Android
+  keeps its in-screen header.
+  - **Actions** (`lib/activity-action-plan.ts`) depend on who is looking and
+    stay available at any time: scanners get Scanner (highlighted from 30
+    minutes before until 30 after), schedule managers Edit, everyone the
+    reminder, attendees Calendar, and Staff info / Contact when there is
+    something to show. Scanner needs the item's `activityId` from
+    `GET /api/schedule`.
+  - **Calendar** opens the system new-event editor (`expo-calendar`, a native
+    module; a build without it asks for an app update).
+  - **Description** renders Markdown (`components/markdown-text.tsx`); only
+    web and mail links open.
+  - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
+
+- **Rows and coach mark (H19-H21, H29).** A project row is a 72pt thumb (photo,
+  else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
+  with a state capsule straddling its bottom edge (`Sent`, `Draft`, `Won`; a
+  sibling of the clipped picture, with a 3pt page-colour ring), then the name,
+  every challenge comma-separated and one symbol-led entry per queue (`Door: 2.4`,
+  `Position 1: ~10 min`), each line ending in an ellipsis. The detail screen's
+  challenge rows spell the state out and join `/api/queue/me` by challenge id.
+  The first time a device has an open queue entry, `components/coach-mark.tsx`
+  dims the tab (a darker `coachScrim` with a circular spotlight) and points at
+  the My queue button (measured with `measureInWindow` or
+  `FoldRegion.barItemFrame` for the native toolbar item). Tapping the scrim hides
+  it for that visit only; it returns each time the tab is shown until My queue is
+  opened by any path, which stores the seen flag in SecureStore
+  (`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next
+  sign-in sees it once more. The scrim, arrow and callout fade in staggered after
+  a short delay and the ring pulses; reduced motion shows them static.
+- **Detail bar title (H19).** The project viewer and editor drive the compact bar
+  title from the scroll offset (`useScrollTitleReveal` and `ScrollBarTitle` in
+  `components/floating-title.tsx`, shared with the help request detail): it rises
+  and fades in 1:1 with the finger as the large name leaves, and reverses on the
+  way back. Android draws the page's own wash instead of a blur; reduced motion
+  keeps the fade and drops the rise.
 
 ### Event diary (#935)
 
@@ -1363,7 +1476,8 @@ Android and cold links float a glass back button.
 Company rows on person profiles also receive the negative logo and use it in dark mode.
 Sponsor tiles without a negative variant keep the positive artwork on a white ground.
 `PersonAvatar` reuses `useImageBleed` to render edge-touching logos at 84%;
-logos with built-in margin keep their full size. Person photos remain cropped circles.
+logos with built-in margin keep their full size. Vector SVGs whose edges cannot be
+measured and images still being analyzed receive the same inset. Person photos remain cropped circles.
 
 **Image tint (H44, H48).** `lib/image-tint.ts` keeps an in-memory color per
 image URL. `PersonAvatar` calls `prefetchImageTint(uri)` for every logo and
@@ -1379,13 +1493,17 @@ logo from 74% to 62% so the circle does not cut its corners.
 **Staff information.** Schedule managers also see how many said yes when the activity asks an
 RSVP (`GET /api/schedule/:id/rsvp`).
 
-**Speakers and companies on activities.** The schedule detail adds Speakers
-(avatar, name, companies as a truncated subtitle joined with " · "; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) and Companies (logo,
-name; opens `companies/[id]`) rows between the description and Information,
-from the item's optional `speakers` and `enterprises`. A person's profile
+**Speakers and companies on activities.** The schedule detail lists Speakers
+(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
+after the description. One company sits under the title; several get their own
+Companies list (logo, name; opens `companies/[id]`), from the item's optional
+`speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile
 shows every company they belong to (`enterprises`, one row each, opening its
 company screen with the same zoom) and Talks (`activities`) when the API sends
 them, and a challenge's company row opens the company screen.
+
+The scanner's person details use an adaptive neutral backdrop and translucent
+cards, with text and controls adapting to light and dark appearances.
 
 **Opening a profile (H44, H55, H63, #935).** Person profiles (diary, help desk
 helper, requester) and the company screen never open on a blank loading screen.
@@ -1877,7 +1995,7 @@ behind Others. Routes: the tab owns a Stack at `app/(tabs)/help-desk/`
 `coverage`); `app/(tabs)/others/help-desk.tsx` is the Others-menu pseudo-tab
 rendering the same root. Pressing the tab (also via the rail, scrub and
 keyboard shortcut paths) navigates to the root, like Account.
-The public profile editor (`app/networking-profile.tsx`) has one Help desk row
+The public profile editor (`app/networking-profile.tsx`; its preview has an Exit preview button back to the editor) has one Help desk row
 (On / Off = published) that opens `app/helper-profile.tsx`, the help desk
 settings page; the editor re-reads the profile when it regains focus because
 publishing also shares it. The same page serves an accepted mentor without
@@ -1887,10 +2005,29 @@ access gate lets only that route and `app/help-topics.tsx` through
 (`use-helper-preparation-access`).
 
 **Root (`components/help-desk/home-screen.tsx`).** Participants default to
-their own requests (`/api/helpdesk/requests/mine`); eligible helpers
-default to the open inbox (`inbox?scope=open`) with My claims; people with both
-get a segmented control over all three lists. Request rows show the ask, who and
-where, categories and a status pill; an empty list uses the shared empty state.
+their own requests (`/api/helpdesk/requests/mine`) grouped into Active and
+Closed; eligible helpers default to
+the Help view, which merges every claimed or resolved request of the edition
+(`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
+into four collapsible sections: **Claimed by you** (`claim.helper.userId ===
+me.id`), **Claimed** (claimed by other helpers), **Available**
+(`open`) and **Closed** (`resolved` / `cancelled`). Tapping any section heading
+(`GroupHeader` / `HelpGroup`) animates its rows open or closed while keeping its
+count visible (dividers appear between rows only, not above the first row);
+collapsed sections, sort, group-by and filter choices persist per view on the
+device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out. The bar
+menu has three groups: Sort (queue arrival, newest, oldest), Group (by state,
+by challenge) and Filter (All, plus State and Challenge submenus that name what
+is chosen inside them); people with both capabilities get a two-segment control, Help first, then My requests. A request row is the My Projects row
+(`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
+as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never
+as a capsule or a second leading icon), then the queue position or the moment it reached that
+state, then the challenge (own requests) or the location (others', led by the requester's
+photo). Every state uses that same row, in Active, Closed and the helper queue. One grey text
+menu under the switch (`RequestFilterMenu`, the gallery's challenge-filter pattern) orders the
+list (queue order for the open queue, newest, oldest, by challenge) and filters by state and
+challenge; the choice is kept for the session per list (`lib/help-list-prefs.ts`). An empty
+list uses the shared empty state.
 Support team, My support profile (opens the help desk settings page) and Support coverage follow as one
 grouped list, each gated by capability; a gear menu (Coverage, My support profile) sits left of the Request help
 button, which is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
@@ -1934,10 +2071,9 @@ covers the moment and the editor's 24-hour day lines read-only (`AvailabilityOve
 past midnight names its end day ("13:30 – Thu 10:00") and continues on the next day's
 line; today's line carries a hairline at the current time. Editing happens in the same public profile
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
-for eligible helpers, as a **Help desk** section under the card and its share
-switch (there is no separate help desk page: `/helper-profile` is the same
+for eligible helpers, as a **Help desk** section under the card (there is no separate help desk page: `/helper-profile` is the same
 screen, or only the section plus Sign out for an accepted mentor without event
-access). The pencil edits the card alone; the settings below are always live. The role
+access). The checkmark saves the card; the help desk settings are always live. The role
 renders as an accent pill. Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
@@ -1994,7 +2130,7 @@ helper's profile (the API lets the requester read it) followed by the
 meeting row ("On the way to Table 20" / "Meet at …"). Actions follow the
 server's `viewer` permissions: Claim is the prominent toolbar item with a menu
 (On my way / Meet elsewhere…, the latter asking for the place), Resolve likewise;
-Release and Cancel are rows in their own group, Cancel confirmed by an action
+Resolve opens a confirmation menu from the button, like Claim, before changing the request; Release and Cancel are rows in their own group, Cancel confirmed by an action
 sheet. A ref guard drops a second tap in the same frame; a competing claim
 shows the localized conflict and refetches.
 
@@ -2229,12 +2365,11 @@ The scanner pane's root bar carries the activity name and the queue status as a
 native button item (`lib/pane-header-items.ts`; the queue sheet is hosted by
 `ScannerQueueStatus triggerless`). "View people" pushes the Scanner's
 `PeopleDirectoryScreen` (`nativeHeader`, `requireBadge`) over it with an icon-only
-back item; a pick is scanned as if read. Pressing the selected Activities tab
-again clears the selection (`lib/tab-reselect.ts`). Android and web keep the
+back item; a pick is scanned as if read. Android and web keep the
 in-page bands and `PeopleFinderPane`.
 
 `components/activities-screen.tsx` (`app/(tabs)/activities/index.tsx`) — the
-operator's list of scannable activities, read straight from the local
+legacy deep-linkable list of scannable activities, read straight from the local
 `scanner_activities` cache. On iOS 26+ its native header follows Schedule: a
 compact left-aligned title, a native `Stack.Toolbar.Menu` kind filter, and
 Apple's integrated Liquid Glass search button. On iOS <26 and Android,
@@ -2566,7 +2701,7 @@ Apple's HIG:
 Lock Screen banners keep the system's black card (design decision: it makes
 the activity stand out; a transparent tint was tried and dropped). The attendee and
 deadline compact slots use the patched `compactCountdown="short"`: from one
-hour `2h 40m` (both units, 12 pt, never just `2h`); under an hour, as in Luma,
+hour `2h 40m` (both units, 12 pt, never just `2h`); under an hour,
 a bold number over a small unit label (`41`/`min`, `<1`/`min` under a minute, then the bare seconds `30, 29, 28…` in the last half minute;
 reminders never exceed an hour). Compact slots only cap their width
 (`frame(maxWidth:)`, no ideal width or `fixedSize`), so each hugs its content
@@ -2731,7 +2866,7 @@ rank change alone changes the props signature, so it re-applies the score.
 | Queue in room | room | In room · **Room B** / location · challenge | In room · Room B (gray); stage track at the end |
 | Staff upcoming | countdown to `startsAt` | name / `hh:mm–hh:mm · location` · "Starts in" + countdown | Starts in + countdown (blue); time · location |
 | Staff live (H24/H25) | `142/180`; `scanned` when that overflows or without `accredited` | **142**/180 scanned / name · location | Scanned `142/180` (blue); location; scanned-share track (elapsed time without `accredited`) + **Scan**; "Ends in" countdown |
-| Attendee upcoming (H59) | countdown to `startsAt` in one unit (`2h`, `38m`) on the camera's leading side, category glyph opposite | "Starts in" + countdown (leading, as in Luma's pre-event activity) · category glyph / name / `hh:mm–hh:mm · location` | Starts in + countdown (blue, leading) · glyph; name; time · location |
+| Attendee upcoming (H59) | countdown to `startsAt` in one unit (`2h`, `38m`) on the camera's leading side, category glyph opposite | "Starts in" + countdown (leading) · category glyph / name / `hh:mm–hh:mm · location` | Starts in + countdown (blue, leading) · glyph; name; time · location |
 | Attendee live | **Now** leading, glyph opposite | "Ends in" + countdown (leading) · **Now** · glyph / name / time · location; elapsed-time track | Ends in + countdown (leading) · Now · glyph; name; time · location; elapsed-time track |
 | Deadline open (H19) | countdown to `endsAt` in one unit on the camera's leading side, status symbol opposite | "Closes in" + countdown (leading) · status · symbol / title; hacking-window track (none without `startsAt`) | Closes in + countdown (blue, leading) · status (amber "Not submitted", green "Submitted", none when unknown) · symbol; title; window track |
 | Deadline closing | countdown | the same in red (`exclamationmark` glyph); heads-up only on the transition into `closing` | the same in red |
@@ -3209,9 +3344,9 @@ The native Account and Contacts bars stay transparent in either orientation, pre
 
 The root iOS back recognizer covers side navigation and the bottom dock outside child stacks; native stacks retain their content gesture. A dock back swipe never starts inside the direct tab group: the group's gesture activates on touch-down and blocks it, so drags there always scrub; outside the group the dock still accepts the back swipe. It rejects vertical drags and short horizontal movements. Contacts uses the measured native-header height with manual scroll padding to avoid restoring an obsolete automatic top inset. Projects uses a leading toolbar title immediately, without waiting for a large-title scroll event.
 
-Project detail validates required project collections before mounting the editor (H20). A malformed response uses the existing retryable RequestFeedback state. Gallery removes the unused detail column when there are no results, centers its empty detail placeholder, and avoids inheriting the large-title offset for its embedded project header. The New project sheet uses matching header/body backgrounds with native X/check toolbar actions.
+Project detail validates required project collections before mounting the editor (H20). A malformed response uses the existing retryable RequestFeedback state. Gallery offers Clear filters when a challenge filter returns no results, distinguishes filtered emptiness with a search symbol, removes the unused detail column when there are no results, centers its empty detail placeholder, and avoids inheriting the large-title offset for its embedded project header. The New project sheet uses matching header/body backgrounds with native X/check toolbar actions; its name field receives focus when tapped so the keyboard does not displace the form as it opens.
 
-Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder, project detail and activity detail (H8, H18, H22-H26). Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
+Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder and project detail (H8, H18, H22-H26). The activity page draws the same floating back button, title and top band as person and company pages. Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view keeps its floating title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
 
 
 ### Support list and identity (H63)
@@ -3232,7 +3367,7 @@ guidance: scan-friendly text hierarchy and an accessible presence description. R
 
 Request rows show one status symbol and label. My requests omit the viewer's name
 and location; other inboxes retain that context. A separate Schedule `FilterMenu` contains persistent status choices and Clear filters for My
-requests and My claims narrows the loaded list without changing queue order.
+requests and Help narrows the loaded list without changing queue order.
 Claim notifications name the support person and meeting destination; resolving a
 request notifies the other participants once, with a deep link to the request.
 
@@ -3277,3 +3412,7 @@ icon is blank on Android (`test/android-symbol-coverage.test.ts`).
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 
 Request help (H64): a request with no category or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.
+
+Detail screens with a large in-page title (challenge, company, person, activity, help request, project) share one scroll-revealed bar title: `useScrollTitleReveal`/`titleReveal` time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+
+Project creator does not autofocus the name on entry; empty text answers show an input placeholder, and newly uploaded images use a local preview while their answer saves. The project challenge picker uses the shared glass sheet, and teammate invitations put diary contacts first with the shared entity choices.

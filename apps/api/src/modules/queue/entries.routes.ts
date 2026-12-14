@@ -428,7 +428,10 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
         body: reasonBody,
       },
     },
-    async (req) => skipToEnd(req.params.entryId, actor(req.userId), req.body.reason),
+    async (req) =>
+      transitionAndTopUp(req.params.entryId, () =>
+        skipToEnd(req.params.entryId, actor(req.userId), req.body.reason),
+      ),
   );
 
   // H34: manual disqualification for repeated no-shows. Audited.
@@ -445,7 +448,10 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
         body: requiredReasonBody,
       },
     },
-    async (req) => disqualify(req.params.entryId, actor(req.userId), req.body.reason),
+    async (req) =>
+      transitionAndTopUp(req.params.entryId, () =>
+        disqualify(req.params.entryId, actor(req.userId), req.body.reason),
+      ),
   );
 
   typed.post(
@@ -460,7 +466,10 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
         body: reasonBody,
       },
     },
-    async (req) => cancelEntry(req.params.entryId, actor(req.userId), req.body.reason),
+    async (req) =>
+      transitionAndTopUp(req.params.entryId, () =>
+        cancelEntry(req.params.entryId, actor(req.userId), req.body.reason),
+      ),
   );
 
   // H37: manually call ANY team to called or in_room regardless of position.

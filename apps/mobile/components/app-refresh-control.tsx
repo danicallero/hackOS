@@ -7,7 +7,8 @@ import { colors } from "@/theme";
  * to the scheme's surface with the accent arc (H55, H59). Drop-in replacement.
  */
 export function AppRefreshControl(props: RefreshControlProps) {
-  if (Platform.OS !== "android") return <RefreshControl {...props} />;
+  if (Platform.OS !== "android")
+    return <RefreshControl tintColor={String(colors.secondaryLabel)} {...props} />;
   return (
     <RefreshControl
       colors={[String(colors.secondaryLabel)]}

@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react-native";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 
 /**
  * #374 — the schedule opens on "what's happening now", not on day 1.
@@ -58,6 +59,8 @@ jest.mock("react-native", () => {
 });
 
 jest.mock("expo-router", () => ({
+  useScrollToTop: () => {},
+  Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
   // Focus is always on in these tests, so run the effect on mount.
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
@@ -78,11 +81,15 @@ jest.mock("expo-router", () => ({
       return () => {};
     },
   }),
-  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({}),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
     Button: () => null,
+    Menu: () => null,
+    MenuAction: () => null,
+    Spacer: () => null,
     View: ({ children }: { children?: unknown }) => children ?? null,
   });
   return { __esModule: true, default: { Screen: () => null, Toolbar } };
@@ -166,7 +173,11 @@ beforeEach(() => {
 
 describe("schedule scroll-to-active (#374)", () => {
   it("targets the active card, offset by the section header", async () => {
-    await renderMobile(<ScheduleScreen />);
+    await renderMobile(
+      <HeaderHeightContext.Provider value={96}>
+        <ScheduleScreen />
+      </HeaderHeightContext.Provider>,
+    );
     await screen.findByText("Happening now");
 
     await waitFor(() => expect(mockScrollCalls.length).toBeGreaterThan(0));
@@ -182,7 +193,11 @@ describe("schedule scroll-to-active (#374)", () => {
 
   it("jumps to the estimated offset before retrying an unmeasured target", async () => {
     mockFailNextScroll = true;
-    await renderMobile(<ScheduleScreen />);
+    await renderMobile(
+      <HeaderHeightContext.Provider value={96}>
+        <ScheduleScreen />
+      </HeaderHeightContext.Provider>,
+    );
     await screen.findByText("Happening now");
 
     await waitFor(() => expect(mockScrollToCalls.length).toBeGreaterThan(0));
@@ -192,7 +207,11 @@ describe("schedule scroll-to-active (#374)", () => {
   });
 
   it("animates back to the active card when Schedule is tapped while already open", async () => {
-    await renderMobile(<ScheduleScreen />);
+    await renderMobile(
+      <HeaderHeightContext.Provider value={96}>
+        <ScheduleScreen />
+      </HeaderHeightContext.Provider>,
+    );
     await screen.findByText("Happening now");
     await waitFor(() => expect(mockTabPressListeners.length).toBeGreaterThan(0));
     // Let the mount scroll land first, so the counts below are only about the
@@ -212,7 +231,11 @@ describe("schedule scroll-to-active (#374)", () => {
   });
 
   it("leaves the list where it was when returning from another tab", async () => {
-    await renderMobile(<ScheduleScreen />);
+    await renderMobile(
+      <HeaderHeightContext.Provider value={96}>
+        <ScheduleScreen />
+      </HeaderHeightContext.Provider>,
+    );
     await screen.findByText("Happening now");
     await waitFor(() => expect(mockTabPressListeners.length).toBeGreaterThan(0));
     // Let the mount scroll land first, so the counts below are only about the

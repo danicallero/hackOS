@@ -538,6 +538,57 @@ describe("push channel", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("drops every unregistered token in one statement and keeps a re-registered one (H51)", async () => {
+    const userId = await createUser();
+    for (const name of ["a", "b", "c", "alive"])
+      await addPushToken(userId, `ExponentPushToken[${name}]`);
+    await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { body?: string }) => {
+        if (url.endsWith("/getReceipts")) {
+          return Response.json({
+            data: Object.fromEntries(
+              ["t-a", "t-b", "t-c"].map((id) => [
+                id,
+                { status: "error", details: { error: "DeviceNotRegistered" } },
+              ]),
+            ),
+          });
+        }
+        const messages = JSON.parse(init?.body ?? "[]") as { to: string }[];
+        return Response.json({
+          data: messages.map((m) => {
+            const name = /\[(.*)\]/.exec(m.to)?.[1];
+            return name === "alive" ? { status: "ok" } : { status: "ok", id: `t-${name}` };
+          }),
+        });
+      }),
+    );
+    await drainOutboxOnce();
+    // "c" registers again after the send: its row changed, so the receipt must not delete it.
+    await pool.query(
+      `UPDATE push_tokens SET updated_at = updated_at + interval '1 minute' WHERE token = $1`,
+      ["ExponentPushToken[c]"],
+    );
+
+    const deletes: unknown[] = [];
+    const query = pool.query.bind(pool) as (...args: unknown[]) => unknown;
+    const spy = vi.spyOn(pool, "query").mockImplementation(((...args: unknown[]) => {
+      if (String(args[0]).includes("DELETE FROM push_tokens")) deletes.push(args[0]);
+      return query(...args);
+    }) as never);
+    await runReceiptJobs();
+    spy.mockRestore();
+
+    expect(deletes).toHaveLength(1);
+    const { rows } = await pool.query(
+      `SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY token`,
+      [userId],
+    );
+    expect(rows.map((r) => r.token)).toEqual(["ExponentPushToken[alive]", "ExponentPushToken[c]"]);
+  });
+
   it("names the network failure in last_error without the token", async () => {
     const userId = await createUser();
     await addPushToken(userId, "ExponentPushToken[dns]");
@@ -645,5 +696,113 @@ describe("push channel", () => {
       await drain;
       await enqueued;
     }
+  });
+});
+
+describe("push receipt check (H51, H55)", () => {
+  async function tokenJob(userId: number, token: string, ticketIds: string[]) {
+    const { rows } = await pool.query<{ id: number; updated_at: string }>(
+      `INSERT INTO push_tokens (user_id, token) VALUES ($1, $2) RETURNING id, updated_at::text AS updated_at`,
+      [userId, token],
+    );
+    return {
+      userId,
+      category: "queue",
+      tickets: ticketIds.map((ticketId) => ({
+        ticketId,
+        tokenId: rows[0]?.id as number,
+        tokenUpdatedAt: rows[0]?.updated_at as string,
+        platform: "ios",
+      })),
+    } satisfies PushReceiptJob;
+  }
+  const stubReceipts = (data: unknown, status = 200) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ data }, { status })),
+    );
+  const tokenCount = async (userId: number) =>
+    (await pool.query(`SELECT 1 FROM push_tokens WHERE user_id = $1`, [userId])).rows.length;
+
+  it("fails the job on an HTTP error and logs it only when ticket logging is on", async () => {
+    const userId = await createUser();
+    const job = await tokenJob(userId, "ExponentPushToken[http]", ["t1"]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    warn.mockClear();
+    stubReceipts({}, 503);
+    await expect(checkPushReceipts(job)).rejects.toThrow("HTTP 503");
+    expect(warn).not.toHaveBeenCalled();
+
+    config.logExpoPushTickets = true;
+    await expect(checkPushReceipts(job)).rejects.toThrow("HTTP 503");
+    expect(warn).toHaveBeenCalledWith("Expo push receipt lookup failed", {
+      category: "queue",
+      status: 503,
+      errorCode: "http_error",
+    });
+    warn.mockRestore();
+  });
+
+  it("retries while a receipt is still missing and keeps the token", async () => {
+    const userId = await createUser();
+    const job = await tokenJob(userId, "ExponentPushToken[pending]", ["done", "later"]);
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    config.logExpoPushTickets = true;
+    stubReceipts({ done: { status: "ok" } });
+    await expect(checkPushReceipts(job)).rejects.toThrow("Expo push receipts pending");
+    expect(info).toHaveBeenCalledWith("Expo push receipts pending", {
+      category: "queue",
+      ticketIds: ["later"],
+    });
+    expect(info).toHaveBeenCalledWith("Expo push receipt", {
+      category: "queue",
+      platform: "ios",
+      ticketId: "done",
+      status: "ok",
+    });
+    expect(await tokenCount(userId)).toBe(1);
+    info.mockRestore();
+  });
+
+  it("keeps the token for other provider errors and for a token registered again since the send", async () => {
+    const userId = await createUser();
+    const job = await tokenJob(userId, "ExponentPushToken[kept]", ["bad", "gone"]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    config.logExpoPushTickets = true;
+    stubReceipts({
+      bad: { status: "error", message: "x" },
+      gone: { status: "error", details: { error: "MessageRateExceeded" } },
+    });
+    await checkPushReceipts(job);
+    expect(warn).toHaveBeenCalledWith("Expo push receipt failed", {
+      category: "queue",
+      platform: "ios",
+      ticketId: "bad",
+      errorCode: "provider_error",
+    });
+    expect(await tokenCount(userId)).toBe(1);
+
+    stubReceipts({
+      bad: { status: "ok" },
+      gone: { status: "error", details: { error: "DeviceNotRegistered" } },
+    });
+    await pool.query(
+      `UPDATE push_tokens SET updated_at = now() + interval '1 minute' WHERE user_id = $1`,
+      [userId],
+    );
+    await checkPushReceipts(job);
+    expect(await tokenCount(userId)).toBe(1);
+
+    const { rows: current } = await pool.query<{ updated_at: string }>(
+      `SELECT updated_at::text AS updated_at FROM push_tokens WHERE user_id = $1`,
+      [userId],
+    );
+    const fresh = job.tickets.map((ticket) => ({
+      ...ticket,
+      tokenUpdatedAt: current[0]?.updated_at as string,
+    }));
+    await checkPushReceipts({ ...job, tickets: fresh });
+    expect(await tokenCount(userId)).toBe(0);
+    warn.mockRestore();
   });
 });

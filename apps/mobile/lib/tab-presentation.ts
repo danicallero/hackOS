@@ -15,14 +15,16 @@ export function tabPresentation(
   context: PersonalTabContext,
   direct: number,
   withoutOverflow: number,
+  keepOverflowForOneItem = false,
 ) {
   const primary = primaryTabs(capabilities, context);
   const secondary = overflowTabs(capabilities, context);
   const all = [...primary, ...secondary];
   const promoted = Math.max(0, direct - primary.length);
-  // A menu holding a single destination is not worth its toggle. The overflow circle and a direct
-  // cell take the same slot, so that last destination is shown as a tab instead.
-  const loneOverflow = all.length > withoutOverflow && all.length === direct + 1;
+  // Horizontal bars promote a lone hidden destination. The vertical system column keeps its
+  // five-direct-plus-overflow contract even when only one destination remains in the menu.
+  const loneOverflow =
+    !keepOverflowForOneItem && all.length > withoutOverflow && all.length === direct + 1;
   const hasOverflow = all.length > withoutOverflow && !loneOverflow;
   return {
     directLimit: direct,
@@ -44,5 +46,6 @@ export function useTabPresentation(capabilities: string[], context: PersonalTabC
     context,
     budget?.direct ?? routerTabBarDirectTabsForWidth(width),
     budget?.withoutOverflow ?? routerTabBarMaxTabsWithoutOverflowForWidth(width),
+    side.edge !== null,
   );
 }

@@ -363,21 +363,14 @@ type Proposal =
   /** keptId null: both are accepted with the same DNI, the applicant chooses. */
   | { kind: "remove"; keptId: number | null };
 
-/**
- * Inserts a pending case and emails each owner their own link. The removal
- * email names which address stays; any address but the recipient's is masked.
- */
-async function insertProposal(
+async function insertProposalRow(
   client: pg.PoolClient,
   actorId: number,
-  app: { id: number; name: string },
+  appId: number,
   [first, second]: [LockedResponse, LockedResponse],
   proposal: Proposal,
+  tokens: { first: string; second: string },
 ): Promise<{ id: number; expires_at: Date }> {
-  const tokens = {
-    first: randomBytes(32).toString("base64url"),
-    second: randomBytes(32).toString("base64url"),
-  };
   const { rows } = await client.query<{ id: number; expires_at: Date }>(
     `INSERT INTO application_duplicate_cases
        (application_id, first_response_id, second_response_id, pair_key, status, kind,
@@ -390,7 +383,7 @@ async function insertProposal(
        DO NOTHING
      RETURNING id, expires_at`,
     [
-      app.id,
+      appId,
       first.id,
       second.id,
       pairKey(first.id, second.id),
@@ -411,10 +404,47 @@ async function insertProposal(
       code: ERROR_REASONS.DUPLICATE_CASE_EXISTS,
     });
   }
+  return created;
+}
 
+function proposalTemplate(proposal: Proposal): EmailPayload["template"] {
+  if (proposal.kind === "merge") return "application.duplicate";
+  return proposal.keptId === null
+    ? "application.duplicate_choice"
+    : "application.duplicate_removal";
+}
+
+type OwnerComms = Awaited<ReturnType<typeof loadUserComms>>;
+
+/** Which address stays is only named in a removal where an applicant must be told. */
+function keptAddressVars(
+  proposal: Proposal,
+  owner: {
+    response: LockedResponse;
+    user: OwnerComms;
+    other: LockedResponse;
+    otherUser: OwnerComms;
+  },
+): Record<string, string> {
+  if (proposal.kind !== "remove" || proposal.keptId === null) return {};
+  const { response, user, other, otherUser } = owner;
+  const shown = (candidate: LockedResponse) =>
+    candidate === response ? user.email : maskEmail(otherUser.email);
+  const kept = proposal.keptId === other.id ? other : response;
+  return { keptEmail: shown(kept), removedEmail: shown(kept === response ? other : response) };
+}
+
+async function enqueueProposalEmails(
+  client: pg.PoolClient,
+  appName: string,
+  pair: [LockedResponse, LockedResponse],
+  proposal: Proposal,
+  tokens: { first: string; second: string },
+): Promise<void> {
+  const [first, second] = pair;
   const eventName = await getEventName(client);
-  const comms = new Map<number, Awaited<ReturnType<typeof loadUserComms>>>();
-  for (const response of [first, second]) {
+  const comms = new Map<number, OwnerComms>();
+  for (const response of pair) {
     comms.set(response.user_id, await loadUserComms(client, response.user_id));
   }
   const owners = [
@@ -425,28 +455,17 @@ async function insertProposal(
     const user = comms.get(response.user_id);
     const otherUser = comms.get(other.user_id);
     if (!user || !otherUser) throw new NotFoundError("User not found");
-    const shown = (owner: LockedResponse) =>
-      owner === response ? user.email : maskEmail(otherUser.email);
-    const kept = proposal.kind === "remove" && proposal.keptId === other.id ? other : response;
-    const template =
-      proposal.kind === "merge"
-        ? "application.duplicate"
-        : proposal.keptId === null
-          ? "application.duplicate_choice"
-          : "application.duplicate_removal";
     const payload: EmailPayload = {
-      template,
+      template: proposalTemplate(proposal),
       recipient: user.email,
       language: user.language,
       vars: {
         name: user.name ?? "",
-        applicationName: app.name,
+        applicationName: appName,
         eventName,
         email: user.email,
         otherEmail: maskEmail(otherUser.email),
-        ...(proposal.kind === "remove" && proposal.keptId !== null
-          ? { keptEmail: shown(kept), removedEmail: shown(kept === response ? other : response) }
-          : {}),
+        ...keptAddressVars(proposal, { response, user, other, otherUser }),
         mergeUrl: webUrl(`/applications/duplicate#token=${token}`),
       },
     };
@@ -456,6 +475,25 @@ async function insertProposal(
       [response.user_id, JSON.stringify(payload)],
     );
   }
+}
+
+/**
+ * Inserts a pending case and emails each owner their own link. The removal
+ * email names which address stays; any address but the recipient's is masked.
+ */
+async function insertProposal(
+  client: pg.PoolClient,
+  actorId: number,
+  app: { id: number; name: string },
+  pair: [LockedResponse, LockedResponse],
+  proposal: Proposal,
+): Promise<{ id: number; expires_at: Date }> {
+  const tokens = {
+    first: randomBytes(32).toString("base64url"),
+    second: randomBytes(32).toString("base64url"),
+  };
+  const created = await insertProposalRow(client, actorId, app.id, pair, proposal, tokens);
+  await enqueueProposalEmails(client, app.name, pair, proposal, tokens);
   return created;
 }
 
@@ -788,6 +826,93 @@ export type DuplicateDecision =
   | { decision: "merge"; keep: Side }
   | { decision: "remove"; keep?: Side };
 
+function chosenKeep(preview: TokenCase, input: DuplicateDecision): Side | null {
+  if (input.decision === "merge") return input.keep;
+  if (input.decision !== "remove") return null;
+  const keep = keptSide(preview) ?? input.keep ?? null;
+  if (keep === null) throw new BadRequestError("Choose the account to keep");
+  return keep;
+}
+
+async function closeKeptSeparate(client: pg.PoolClient, caseId: number, actorId: number) {
+  await client.query(
+    `UPDATE application_duplicate_cases
+        SET status = 'kept_separate', merged_responses = NULL, resolved_at = now()
+      WHERE id = $1`,
+    [caseId],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "application_duplicate_case",
+    entityId: caseId,
+    action: "kept_separate",
+    source: "email",
+    after: { status: "kept_separate" },
+  });
+  return { status: "kept_separate" as const };
+}
+
+async function writeMergedAnswers(
+  client: pg.PoolClient,
+  row: TokenCase,
+  pair: { first: LockedResponse; second: LockedResponse },
+  sides: { kept: LockedResponse; discarded: LockedResponse },
+  merged: Record<string, unknown>,
+  actorId: number,
+): Promise<void> {
+  const { kept, discarded } = sides;
+  const source = row.submitted_from_response_id === pair.first.id ? pair.first : pair.second;
+  await client.query(
+    `UPDATE application_responses
+        SET responses = $2::jsonb, status = $3::app_response_status, submitted_at = $4
+      WHERE id = $1`,
+    [kept.id, JSON.stringify(merged), source.status, source.submitted_at],
+  );
+  const dni = extractDni(merged);
+  if (dni) await client.query(`UPDATE users SET dni = $2 WHERE id = $1`, [kept.user_id, dni]);
+  await audit(client, {
+    actorId,
+    entityType: "application_response",
+    entityId: kept.id,
+    action: "duplicate_merged",
+    source: "email",
+    before: { status: kept.status },
+    after: { status: source.status, case_id: row.id, merged_response_id: discarded.id },
+  });
+}
+
+async function deleteDiscardedResponse(
+  client: pg.PoolClient,
+  caseId: number,
+  sides: { kept: LockedResponse; discarded: LockedResponse },
+  status: "merged" | "removed",
+  actorId: number,
+): Promise<void> {
+  const { kept, discarded } = sides;
+  await client.query(
+    `UPDATE application_responses SET referrer_application_id = NULL
+      WHERE referrer_application_id = $1`,
+    [discarded.id],
+  );
+  await client.query(`DELETE FROM applicant_reviews WHERE response_id = $1`, [discarded.id]);
+  await client.query(`DELETE FROM application_responses WHERE id = $1`, [discarded.id]);
+  await client.query(
+    `UPDATE application_duplicate_cases
+        SET status = $3, merged_responses = NULL, kept_response_id = $2,
+            resolved_at = now()
+      WHERE id = $1`,
+    [caseId, kept.id, status],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "application_duplicate_case",
+    entityId: caseId,
+    action: status,
+    source: "email",
+    after: { kept_response_id: kept.id, deleted_response_id: discarded.id },
+  });
+}
+
 /**
  * The applicant's answer. Exactly one answer wins (the case row is locked).
  * A merge rewrites the kept response; a removal leaves the accepted one as
@@ -805,15 +930,7 @@ export async function decideDuplicateMerge(
   }
   const firstUser = preview.first_user_id as number;
   const secondUser = preview.second_user_id as number;
-  const keep =
-    input.decision === "merge"
-      ? input.keep
-      : input.decision === "remove"
-        ? (keptSide(preview) ?? input.keep ?? null)
-        : null;
-  if (input.decision === "remove" && keep === null) {
-    throw new BadRequestError("Choose the account to keep");
-  }
+  const keep = chosenKeep(preview, input);
   const keptUserId = keep === "second" ? secondUser : firstUser;
   const discardedUserId = keep === "second" ? firstUser : secondUser;
   const merged =
@@ -841,76 +958,19 @@ export async function decideDuplicateMerge(
         code: ERROR_REASONS.DUPLICATE_MERGE_OUTDATED,
       });
     }
+    if (keep === null) return closeKeptSeparate(client, row.id, actorId);
 
-    if (keep === null) {
-      await client.query(
-        `UPDATE application_duplicate_cases
-            SET status = 'kept_separate', merged_responses = NULL, resolved_at = now()
-          WHERE id = $1`,
-        [row.id],
-      );
-      await audit(client, {
-        actorId,
-        entityType: "application_duplicate_case",
-        entityId: row.id,
-        action: "kept_separate",
-        source: "email",
-        after: { status: "kept_separate" },
-      });
-      return { status: "kept_separate" as const };
-    }
-
-    const kept = keep === "first" ? first : second;
-    const discarded = keep === "first" ? second : first;
-    const eligibility = await getAccountRemovalEligibility(client, discarded.user_id);
+    const sides =
+      keep === "first" ? { kept: first, discarded: second } : { kept: second, discarded: first };
+    const eligibility = await getAccountRemovalEligibility(client, sides.discarded.user_id);
     if (eligibility.action !== "delete") {
       throw new ConflictError("The other account has event history; contact the organizers", {
         code: ERROR_REASONS.DUPLICATE_MERGE_NEEDS_STAFF,
       });
     }
-    if (merged) {
-      const source = row.submitted_from_response_id === first.id ? first : second;
-      await client.query(
-        `UPDATE application_responses
-            SET responses = $2::jsonb, status = $3::app_response_status, submitted_at = $4
-          WHERE id = $1`,
-        [kept.id, JSON.stringify(merged), source.status, source.submitted_at],
-      );
-      const dni = extractDni(merged);
-      if (dni) await client.query(`UPDATE users SET dni = $2 WHERE id = $1`, [kept.user_id, dni]);
-      await audit(client, {
-        actorId,
-        entityType: "application_response",
-        entityId: kept.id,
-        action: "duplicate_merged",
-        source: "email",
-        before: { status: kept.status },
-        after: { status: source.status, case_id: row.id, merged_response_id: discarded.id },
-      });
-    }
+    if (merged) await writeMergedAnswers(client, row, { first, second }, sides, merged, actorId);
     const status = merged ? ("merged" as const) : ("removed" as const);
-    await client.query(
-      `UPDATE application_responses SET referrer_application_id = NULL
-        WHERE referrer_application_id = $1`,
-      [discarded.id],
-    );
-    await client.query(`DELETE FROM applicant_reviews WHERE response_id = $1`, [discarded.id]);
-    await client.query(`DELETE FROM application_responses WHERE id = $1`, [discarded.id]);
-    await client.query(
-      `UPDATE application_duplicate_cases
-          SET status = $3, merged_responses = NULL, kept_response_id = $2,
-              resolved_at = now()
-        WHERE id = $1`,
-      [row.id, kept.id, status],
-    );
-    await audit(client, {
-      actorId,
-      entityType: "application_duplicate_case",
-      entityId: row.id,
-      action: status,
-      source: "email",
-      after: { kept_response_id: kept.id, deleted_response_id: discarded.id },
-    });
+    await deleteDiscardedResponse(client, row.id, sides, status, actorId);
     return { status };
   });
 

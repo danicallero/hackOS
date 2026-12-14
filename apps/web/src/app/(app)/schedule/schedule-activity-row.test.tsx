@@ -24,7 +24,7 @@ const LIVE_CHECKBOX = '[aria-label="scheduleLiveActivityColumn"]';
 
 function makeItem(
   liveActivityAudience: boolean | undefined,
-  audiences: PublicScheduleItem["audiences"] = ["participant"],
+  audiences: PublicScheduleItem["audiences"] = ["role:15"],
 ): PublicScheduleItem {
   return {
     id: 1,
@@ -117,13 +117,10 @@ describe("ActivityRow liveActivity column", () => {
     view.unmount();
   });
 
-  it("is disabled with a reason while the item has no audience", () => {
+  it("stays editable for an item without audience, which is for everyone", () => {
     const view = mount(makeItem(false, []), true);
     const checkbox = view.container.querySelector<HTMLButtonElement>(LIVE_CHECKBOX);
-    expect(checkbox?.disabled).toBe(true);
-    expect(checkbox?.closest("[title]")?.getAttribute("title")).toBe(
-      "liveActivityRequiresAudience",
-    );
+    expect(checkbox?.disabled).toBe(false);
     view.unmount();
   });
 });

@@ -2,6 +2,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { projectDescriptionField } from "@hackos/shared/forms";
 import type { ProjectForm } from "@hackos/shared/projects";
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
+import type { QueryResultRow } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -18,6 +19,8 @@ import {
   canViewProject,
   projectPhase,
 } from "./policy.js";
+
+type Row = QueryResultRow;
 
 /** File answers are one key; photo-list answers (H16) are several. */
 function responseFileKeys(value: unknown): string[] {
@@ -101,6 +104,24 @@ export async function saveNativeForm(actorId: number, form: ProjectForm) {
     return rows[0];
   });
 }
+async function lockDraftForSave(db: Queryable, userId: number, id: number, staff: boolean) {
+  if (!staff) return nativeEditable(db, userId, id);
+  const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
+  if (!rows[0]) throw new NotFoundError("Project not found");
+  await assertRepoEditionWritable(db, id);
+  await assertQueueRepoScope(db, userId, id);
+  return rows[0];
+}
+
+function descriptionAnswer(
+  template: Parameters<typeof projectDescriptionField>[0],
+  responses: Record<string, unknown>,
+): string | null {
+  const field = projectDescriptionField(template);
+  const answer = field ? responses[field.key] : undefined;
+  return typeof answer === "string" ? answer.trim() : null;
+}
+
 export async function saveNativeDraft(
   userId: number,
   id: number,
@@ -109,26 +130,19 @@ export async function saveNativeDraft(
   staff = false,
 ) {
   return withTransaction(async (db) => {
-    const before = staff
-      ? (await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id])).rows[0]
-      : await nativeEditable(db, userId, id);
-    if (!before) throw new NotFoundError("Project not found");
-    if (staff) await assertRepoEditionWritable(db, id);
-    if (staff) await assertQueueRepoScope(db, userId, id);
+    const before = await lockDraftForSave(db, userId, id, staff);
     if (before.draft_revision !== revision)
       throw new ConflictError("A newer project draft exists", { revision: before.draft_revision });
     // H16: the description field's answer is the project's description everywhere.
     const form = await nativeForm(db);
     const draftTemplate = form?.template ?? [];
     await validateLibraryAnswers(db, draftTemplate, responses, userId);
-    const descriptionField = projectDescriptionField(draftTemplate);
-    const description = descriptionField ? responses[descriptionField.key] : undefined;
     const { rows } = await db.query(
       `UPDATE repos SET responses=$2,draft_revision=draft_revision+1,description=COALESCE($3,description) WHERE id=$1 RETURNING responses,draft_revision AS revision`,
       [
         id,
         JSON.stringify(canonicalCityAnswers(responses)),
-        typeof description === "string" ? description.trim() : null,
+        descriptionAnswer(draftTemplate, responses),
       ],
     );
     if (staff && before.submission_status === "submitted")
@@ -191,65 +205,82 @@ export async function createNativeDraft(
     return { id };
   });
 }
+async function assertGithubLinked(db: Queryable, id: number, githubUrl: string | null) {
+  const github = await db.query(
+    `SELECT (SELECT project_github_required FROM event_config WHERE id=1) AS required,
+            (EXISTS (SELECT 1 FROM github_repo_links WHERE repo_id=$1) OR COALESCE(trim($2),'')<>'') AS linked`,
+    [id, githubUrl],
+  );
+  if (github.rows[0].required && !github.rows[0].linked)
+    throw new BadRequestError("A GitHub repository is required to submit", {
+      code: ERROR_REASONS.PROJECT_GITHUB_REQUIRED,
+    });
+}
+
+async function assertTeamSizeAllowed(db: Queryable, id: number, exception: boolean) {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
+    [id],
+  );
+  if (rows[0].maximum && rows[0].count > rows[0].maximum && !exception)
+    throw new BadRequestError("Project exceeds maximum team size");
+}
+
+/** Every file a file or photo answer points at must have been uploaded to this project for that field. */
+async function assertAnsweredFilesOwned(
+  db: Queryable,
+  id: number,
+  template: { key: string; kind: string }[],
+  responses: Record<string, unknown>,
+) {
+  const expectedKeys = new Map<string, Set<string>>();
+  for (const field of template) {
+    if (field.kind !== "file" && field.kind !== "images") continue;
+    const keys = responseFileKeys(responses[field.key]);
+    if (keys.length) expectedKeys.set(field.key, new Set(keys));
+  }
+  if (expectedKeys.size === 0) return;
+  const pairs = [...expectedKeys].flatMap(([fieldKey, keys]) =>
+    [...keys].map((objectKey) => ({ fieldKey, objectKey })),
+  );
+  const owned = await db.query(
+    `SELECT p.field_key, count(DISTINCT pf.object_key)::int AS count
+       FROM unnest($2::text[], $3::text[]) AS p(field_key, object_key)
+       JOIN project_files pf
+         ON pf.repo_id=$1 AND pf.field_key=p.field_key AND pf.object_key=p.object_key
+      GROUP BY p.field_key`,
+    [id, pairs.map((pair) => pair.fieldKey), pairs.map((pair) => pair.objectKey)],
+  );
+  const ownedCounts = new Map<string, number>(
+    owned.rows.map((row: { field_key: string; count: number }) => [row.field_key, row.count]),
+  );
+  for (const [fieldKey, keys] of expectedKeys)
+    if ((ownedCounts.get(fieldKey) ?? 0) !== keys.size)
+      throw new BadRequestError("File does not belong to this project");
+}
+
+function assertVideoLinksValid(
+  template: { key: string; project_video?: boolean }[],
+  responses: Record<string, string>,
+) {
+  for (const field of template)
+    if (field.project_video && responses[field.key] && !youtubeEmbedUrl(responses[field.key]))
+      throw new BadRequestError("Invalid YouTube video URL");
+}
+
 export async function submitNativeProject(userId: number, id: number) {
   return withTransaction(async (db) => {
     const project = await nativeEditable(db, userId, id, { allowSubmitted: true });
-    if (
-      !(project.submitted_at && project.submission_status === "draft") &&
-      !(await projectPhase(db)).submitting
-    )
+    const reopened = project.submitted_at && project.submission_status === "draft";
+    if (!reopened && !(await projectPhase(db)).submitting)
       throw new ForbiddenError("Project submissions are closed");
     const form = await nativeForm(db);
     validateResponses(form.template, project.responses);
     await validateLibraryAnswers(db, form.template, project.responses, userId);
-    const github = await db.query(
-      `SELECT (SELECT project_github_required FROM event_config WHERE id=1) AS required,
-              (EXISTS (SELECT 1 FROM github_repo_links WHERE repo_id=$1) OR COALESCE(trim($2),'')<>'') AS linked`,
-      [id, project.github_url],
-    );
-    if (github.rows[0].required && !github.rows[0].linked)
-      throw new BadRequestError("A GitHub repository is required to submit", {
-        code: ERROR_REASONS.PROJECT_GITHUB_REQUIRED,
-      });
-    for (const field of form.template) {
-      if (
-        field.project_video &&
-        project.responses[field.key] &&
-        !youtubeEmbedUrl(project.responses[field.key])
-      )
-        throw new BadRequestError("Invalid YouTube video URL");
-    }
-    const { rows } = await db.query(
-      `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
-      [id],
-    );
-    if (rows[0].maximum && rows[0].count > rows[0].maximum && !project.team_size_exception)
-      throw new BadRequestError("Project exceeds maximum team size");
-    const expectedKeys = new Map<string, Set<string>>();
-    for (const field of form.template) {
-      if (field.kind !== "file" && field.kind !== "images") continue;
-      const keys = responseFileKeys(project.responses[field.key]);
-      if (keys.length) expectedKeys.set(field.key, new Set(keys));
-    }
-    if (expectedKeys.size > 0) {
-      const pairs = [...expectedKeys].flatMap(([fieldKey, keys]) =>
-        [...keys].map((objectKey) => ({ fieldKey, objectKey })),
-      );
-      const owned = await db.query(
-        `SELECT p.field_key, count(DISTINCT pf.object_key)::int AS count
-           FROM unnest($2::text[], $3::text[]) AS p(field_key, object_key)
-           JOIN project_files pf
-             ON pf.repo_id=$1 AND pf.field_key=p.field_key AND pf.object_key=p.object_key
-          GROUP BY p.field_key`,
-        [id, pairs.map((pair) => pair.fieldKey), pairs.map((pair) => pair.objectKey)],
-      );
-      const ownedCounts = new Map<string, number>(
-        owned.rows.map((row: { field_key: string; count: number }) => [row.field_key, row.count]),
-      );
-      for (const [fieldKey, keys] of expectedKeys)
-        if ((ownedCounts.get(fieldKey) ?? 0) !== keys.size)
-          throw new BadRequestError("File does not belong to this project");
-    }
+    await assertGithubLinked(db, id, project.github_url);
+    assertVideoLinksValid(form.template, project.responses);
+    await assertTeamSizeAllowed(db, id, project.team_size_exception);
+    await assertAnsweredFilesOwned(db, id, form.template, project.responses);
     await db.query(
       `UPDATE repos SET submission_status='submitted',submitted_at=now(),submitted_via='native',locked_at=now(),lock_reason='native_submission' WHERE id=$1`,
       [id],
@@ -357,131 +388,173 @@ export async function nativeProjects(
       editionStatus,
       ...project
     } = row;
-    const editionOpen = editionStatus !== "closed";
     const member = ownMember || staff;
     const privateView = member && !gallery;
-    const reopened = Boolean(project.submittedAt && project.submissionStatus === "draft");
-    const participantCanEdit =
-      editionOpen &&
-      project.lockReason !== "organizer_lock" &&
-      project.submissionStatus !== "submitted" &&
-      (phase.editing || reopened);
-    const submitted =
-      (gallery || !member) && project.submissionStatus === "submitted" && snapshot?.project;
-    const content = submitted
-      ? {
-          name: snapshot.project.name,
-          description: snapshot.project.description,
-          // The repo link is verified metadata, so the live value wins over the snapshot's:
-          // a repository changed after submitting (or after judging) shows right away.
-          githubUrl: project.githubUrl ?? snapshot.project.github_url,
-          demoUrl: snapshot.project.demo_url,
-          responses: snapshot.project.responses,
-        }
-      : {};
-    const form =
-      submitted && snapshotTemplate
-        ? { version: snapshotFormVersion, template: snapshotTemplate, sections: snapshotSections }
-        : currentForm;
-    const answers = content.responses ?? project.responses;
-    // H16: projects described before the field existed (or imported) show that
-    // text in their description field instead of an empty answer.
-    const descriptionField = projectDescriptionField(form?.template ?? []);
-    const currentDescription = content.description ?? project.description;
-    const responses =
-      descriptionField &&
-      !(
-        typeof answers?.[descriptionField.key] === "string" && answers[descriptionField.key].trim()
-      ) &&
-      currentDescription
-        ? { ...answers, [descriptionField.key]: currentDescription }
-        : answers;
-    const answer = descriptionField ? responses?.[descriptionField.key] : undefined;
+    const view = projectView(
+      { ...project, snapshot, snapshotFormVersion, snapshotTemplate, snapshotSections },
+      currentForm,
+      gallery || !member,
+    );
     return {
       ...project,
       // The project's own edition: a shared link keeps pointing at it (plan §4).
       edition: { eventKey, name: editionName },
       isMember: ownMember,
       canInspect: inspectable.has(id),
-      ...content,
-      // H16: the description field's answer is the description, even if the
-      // stored column was written before the field existed.
-      ...(typeof answer === "string" && answer.trim() ? { description: answer.trim() } : {}),
-      responses,
-      formVersion: form?.version ?? null,
-      template: form?.template ?? [],
-      sections: form?.sections ?? [],
-      canEdit: ownMember && participantCanEdit,
-      canSubmit:
-        ownMember &&
-        editionOpen &&
-        project.lockReason !== "organizer_lock" &&
-        (phase.submitting || reopened),
-      canInvite: ownMember && participantCanEdit,
-      canWithdraw:
-        ownMember &&
-        editionOpen &&
-        project.submissionStatus === "submitted" &&
-        project.lockReason !== "organizer_lock" &&
-        phase.submitting,
-      ...(winnerRows.some((w) => w.repoId === id)
-        ? {
-            winners: winnerRows
-              .filter((w) => w.repoId === id)
-              .map(({ repoId, repoName, ...winner }) => {
-                void repoId;
-                void repoName;
-                return winner;
-              }),
-          }
-        : {}),
-      members: members.rows
-        .filter((m) => m.repo_id === id && (privateView || m.status === "active"))
-        .map((m) => ({
-          userId: m.userId,
-          name: privateView || m.gallery_show_name ? m.name : null,
-          // H18: the public profile's surname setting applies in the gallery too.
-          surname: privateView || m.surnameShared ? m.surname : null,
-          status: m.status,
-          photoUrl:
-            // H18: a member's photo follows their public profile's photo setting.
-            m.photoShared && m.photo_key
-              ? `/api/public/projects/${id}/members/${m.userId}/photo`
-              : null,
-        })),
-      challenges: challenges.rows
-        .filter(
-          (c) =>
-            c.repo_id === id &&
-            (privateView || (!gallery && inspectable.has(id)) || c.visibility === "visible"),
-        )
-        .map(({ repo_id, visibility, ...challenge }) => {
-          void repo_id;
-          void visibility;
-          return challenge;
-        }),
+      ...view,
+      ...projectActions(project, ownMember, editionStatus !== "closed", phase),
+      ...winnersFor(winnerRows, id),
+      members: visibleMembers(members.rows, id, privateView),
+      challenges: visibleChallenges(challenges.rows, id, {
+        open: privateView || (!gallery && inspectable.has(id)),
+      }),
       presentations: challenges.rows.filter(
         (c) => c.repo_id === id && c.status !== null && (member || inspectable.has(id)),
       ),
-      files: files.rows
-        .filter(
-          (f) =>
-            f.repo_id === id &&
-            Object.values(responses).flatMap(responseFileKeys).includes(f.object_key),
-        )
-        .map((f) => ({
-          objectKey: f.object_key,
-          fieldKey: f.field_key,
-          fileName: f.filename,
-          mimeType: f.mime_type,
-          size: f.size_bytes,
-          url: `/api/public/projects/${id}/files?key=${encodeURIComponent(f.object_key)}`,
-          thumbnailUrl: f.thumbnail_key
-            ? `/api/public/projects/${id}/files?key=${encodeURIComponent(f.object_key)}&thumbnail=true`
-            : null,
-        })),
+      files: projectFiles(files.rows, id, view.responses),
     };
   });
+}
+
+/** The frozen snapshot is what gallery and outside viewers see once a project is submitted; the live draft otherwise. */
+function projectView(
+  row: Row,
+  currentForm: Awaited<ReturnType<typeof nativeForm>>,
+  frozenViewer: boolean,
+) {
+  const frozen =
+    frozenViewer && row.submissionStatus === "submitted" ? row.snapshot?.project : null;
+  const content = frozen ? snapshotContent(frozen, row.githubUrl) : null;
+  const form = viewForm(row, Boolean(frozen), currentForm);
+  const { responses, description } = resolveDescription(
+    form.template,
+    content?.responses ?? row.responses,
+    content?.description ?? row.description,
+  );
+  return {
+    ...content,
+    ...(description ? { description } : {}),
+    responses,
+    formVersion: form.version,
+    template: form.template,
+    sections: form.sections,
+  };
+}
+
+function viewForm(row: Row, frozen: boolean, currentForm: Awaited<ReturnType<typeof nativeForm>>) {
+  if (frozen && row.snapshotTemplate)
+    return {
+      version: row.snapshotFormVersion,
+      template: row.snapshotTemplate,
+      sections: row.snapshotSections,
+    };
+  return {
+    version: currentForm?.version ?? null,
+    template: currentForm?.template ?? [],
+    sections: currentForm?.sections ?? [],
+  };
+}
+
+/** The repo link is verified metadata, so the live value wins over the snapshot's: a repository changed after submitting (or after judging) shows right away. */
+function snapshotContent(frozen: Row, liveGithubUrl: string | null) {
+  return {
+    name: frozen.name,
+    description: frozen.description,
+    githubUrl: liveGithubUrl ?? frozen.github_url,
+    demoUrl: frozen.demo_url,
+    responses: frozen.responses,
+  };
+}
+
+/**
+ * H16: projects described before the field existed (or imported) show their
+ * description text in the description field instead of an empty answer, and
+ * that field's answer is the description.
+ */
+function resolveDescription(
+  template: Parameters<typeof projectDescriptionField>[0],
+  answers: Row | undefined,
+  current: string | null,
+) {
+  const field = projectDescriptionField(template);
+  if (!field) return { responses: answers, description: null };
+  const own = answers?.[field.key];
+  const answered = typeof own === "string" && own.trim();
+  const responses = !answered && current ? { ...answers, [field.key]: current } : answers;
+  const answer = responses?.[field.key];
+  return {
+    responses,
+    description: typeof answer === "string" && answer.trim() ? answer.trim() : null,
+  };
+}
+
+function isReopened(project: Row) {
+  return Boolean(project.submittedAt && project.submissionStatus === "draft");
+}
+
+function projectActions(
+  project: Row,
+  isMember: boolean,
+  editionOpen: boolean,
+  phase: { editing: boolean; submitting: boolean },
+) {
+  const reopened = isReopened(project);
+  const active = isMember && editionOpen && project.lockReason !== "organizer_lock";
+  const canEdit = active && project.submissionStatus !== "submitted" && (phase.editing || reopened);
+  return {
+    canEdit,
+    canSubmit: active && (phase.submitting || reopened),
+    canInvite: canEdit,
+    canWithdraw: active && project.submissionStatus === "submitted" && phase.submitting,
+  };
+}
+
+function winnersFor(winnerRows: Row[], id: number) {
+  const winners = winnerRows
+    .filter((w) => w.repoId === id)
+    .map(({ repoId: _repoId, repoName: _repoName, ...winner }) => winner);
+  return winners.length ? { winners } : {};
+}
+
+function visibleMembers(rows: Row[], id: number, privateView: boolean) {
+  return rows
+    .filter((m) => m.repo_id === id && (privateView || m.status === "active"))
+    .map((m) => ({
+      userId: m.userId,
+      name: privateView || m.gallery_show_name ? m.name : null,
+      // H18: the public profile's surname setting applies in the gallery too.
+      surname: privateView || m.surnameShared ? m.surname : null,
+      status: m.status,
+      // H18: a member's photo follows their public profile's photo setting.
+      photoUrl:
+        m.photoShared && m.photo_key
+          ? `/api/public/projects/${id}/members/${m.userId}/photo`
+          : null,
+    }));
+}
+
+function visibleChallenges(rows: Row[], id: number, { open }: { open: boolean }) {
+  return rows
+    .filter((c) => c.repo_id === id && (open || c.visibility === "visible"))
+    .map(({ repo_id: _repoId, visibility: _visibility, ...challenge }) => challenge);
+}
+
+function projectFiles(rows: Row[], id: number, responses: Row | undefined) {
+  const answered = new Set(Object.values(responses ?? {}).flatMap(responseFileKeys));
+  return rows
+    .filter((f) => f.repo_id === id && answered.has(f.object_key))
+    .map((f) => {
+      const url = `/api/public/projects/${id}/files?key=${encodeURIComponent(f.object_key)}`;
+      return {
+        objectKey: f.object_key,
+        fieldKey: f.field_key,
+        fileName: f.filename,
+        mimeType: f.mime_type,
+        size: f.size_bytes,
+        url,
+        thumbnailUrl: f.thumbnail_key ? `${url}&thumbnail=true` : null,
+      };
+    });
 }
 
 export async function requestNativeEdits(userId: number, id: number, reason: string) {

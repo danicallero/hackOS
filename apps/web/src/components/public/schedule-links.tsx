@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
+import { CompanyMark } from "@/components/common/company-mark";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { precomputeLogoColor } from "@/lib/company";
@@ -126,24 +127,6 @@ export function ScheduleLinks({
   );
 }
 
-function MaybeLink({
-  href,
-  children,
-  className,
-}: {
-  href: string | null;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return href ? (
-    <Link href={href} className={cn("button-interaction rounded-sm hover:bg-muted", className)}>
-      {children}
-    </Link>
-  ) : (
-    <div className={className}>{children}</div>
-  );
-}
-
 /**
  * Full speaker and company lists for an activity's detail (H48). Rows open the
  * person and company pages only for signed-in viewers: both reads need a session.
@@ -161,76 +144,43 @@ export function ScheduleLinksDetail({ item }: { item: Links }) {
   return (
     <>
       {speakers.length > 0 && (
-        <section aria-labelledby="schedule-detail-speakers" className="space-y-2">
-          <h3 id="schedule-detail-speakers" className="type-subheading">
-            {t("scheduleSpeakersLabel")}
-          </h3>
-          <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-            {speakers.map((s) => {
-              const companies = speakerCompanies(s);
-              return (
-                <li key={s.userId} className="min-w-0">
-                  <MaybeLink
-                    href={linked ? `/people/${s.userId}` : null}
-                    className="-mx-1 flex min-w-0 items-center gap-2 px-1 py-1"
-                  >
-                    <UserAvatar
-                      userId={s.userId}
-                      name={s.name}
-                      image={s.avatarUrl}
-                      className="size-8"
-                      decorative
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{s.name}</span>
-                      {companies.length > 0 && (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {companies.map((c) => c.name).join(", ")}
-                        </span>
-                      )}
-                    </span>
-                  </MaybeLink>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <PageSection title={t("scheduleSpeakersLabel")}>
+          <RowList>
+            {speakers.map((s) => (
+              <PageRow
+                key={s.userId}
+                href={linked ? `/people/${s.userId}` : null}
+                title={s.name}
+                subtitle={speakerCompanies(s)
+                  .map((c) => c.name)
+                  .join(", ")}
+                leading={
+                  <UserAvatar
+                    userId={s.userId}
+                    name={s.name}
+                    image={s.avatarUrl}
+                    className="size-10"
+                    decorative
+                  />
+                }
+              />
+            ))}
+          </RowList>
+        </PageSection>
       )}
       {enterprises.length > 0 && (
-        <section aria-labelledby="schedule-detail-companies" className="space-y-2">
-          <h3 id="schedule-detail-companies" className="type-subheading">
-            {t("scheduleCompaniesLabel")}
-          </h3>
-          <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        <PageSection title={t("scheduleCompaniesLabel")}>
+          <RowList>
             {enterprises.map((e) => (
-              <li key={e.id} className="min-w-0">
-                <MaybeLink
-                  href={linked ? `/companies/${e.id}` : null}
-                  className="-mx-1 flex min-w-0 items-center gap-2 px-1 py-1"
-                >
-                  <span className="flex h-8 w-12 shrink-0 items-center justify-center rounded-sm">
-                    {e.logoUrl ? (
-                      <SponsorLogo
-                        logoUrl={e.logoUrl}
-                        alt=""
-                        className="max-h-8 max-w-12 object-contain"
-                        inset={false}
-                      />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="flex size-8 items-center justify-center rounded-sm bg-muted text-xs font-medium text-muted-foreground"
-                      >
-                        {e.name.slice(0, 2).toUpperCase()}
-                      </span>
-                    )}
-                  </span>
-                  <span className="min-w-0 truncate text-sm font-medium">{e.name}</span>
-                </MaybeLink>
-              </li>
+              <PageRow
+                key={e.id}
+                href={linked ? `/companies/${e.id}` : null}
+                title={e.name}
+                leading={<CompanyMark name={e.name} logoUrl={e.logoUrl} />}
+              />
             ))}
-          </ul>
-        </section>
+          </RowList>
+        </PageSection>
       )}
     </>
   );

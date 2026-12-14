@@ -1,3 +1,5 @@
+import { afterEach, expect } from "vitest";
+
 /** Mailpit REST assertions use the same isolated inbox as the SMTP target (H52). */
 export const MAILPIT_BASE = process.env.TEST_MAILPIT_URL ?? "http://localhost:8025";
 
@@ -7,13 +9,34 @@ export interface MailpitMessageSummary {
   To: { Address: string }[];
 }
 
-export async function clearMailpit(): Promise<void> {
-  await fetch(`${MAILPIT_BASE}/api/v1/messages`, { method: "DELETE" });
+const recipients = new Set<string>();
+
+export function mailpitRecipient(): string {
+  const recipient = `notification-${crypto.randomUUID()}@test.local`;
+  recipients.add(recipient);
+  return recipient;
 }
 
-export async function listMailpitMessages(): Promise<MailpitMessageSummary[]> {
-  const res = await fetch(`${MAILPIT_BASE}/api/v1/messages`);
-  const data = (await res.json()) as { messages?: MailpitMessageSummary[] };
+function recipientSearch(recipient: string): string {
+  const query = new URLSearchParams({ query: `to:${recipient}` });
+  return `${MAILPIT_BASE}/api/v1/search?${query}`;
+}
+
+afterEach(async () => {
+  try {
+    for (const recipient of recipients) {
+      const response = await fetch(recipientSearch(recipient), { method: "DELETE" });
+      if (!response.ok) throw new Error(`Mailpit cleanup failed: ${response.status}`);
+    }
+  } finally {
+    recipients.clear();
+  }
+});
+
+export async function listMailpitMessages(recipient: string): Promise<MailpitMessageSummary[]> {
+  const response = await fetch(recipientSearch(recipient));
+  if (!response.ok) throw new Error(`Mailpit search failed: ${response.status}`);
+  const data = (await response.json()) as { messages?: MailpitMessageSummary[] };
   return data.messages ?? [];
 }
 
@@ -34,14 +57,16 @@ export async function getMailpitMessage(id: string): Promise<{
   };
 }
 
-export async function waitForMailpit(count: number, timeoutMs = 5000) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const messages = await listMailpitMessages();
-    if (messages.length >= count) return messages;
-    if (Date.now() > deadline) {
-      throw new Error(`Mailpit: expected ${count} messages, got ${messages.length}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+export async function waitForMailpit(recipient: string): Promise<MailpitMessageSummary> {
+  let messages: MailpitMessageSummary[] = [];
+  await expect
+    .poll(
+      async () => {
+        messages = await listMailpitMessages(recipient);
+        return messages;
+      },
+      { timeout: 5000 },
+    )
+    .toHaveLength(1);
+  return messages[0]!;
 }

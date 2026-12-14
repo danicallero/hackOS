@@ -10,15 +10,18 @@ vi.mock("@/components/onboarding/social-sharing", () => ({ SocialSharing: () => 
   true;
 
 describe("GetTheApp", () => {
-  it("links both store listings in a new tab", async () => {
+  it("links both store listings in a new tab and the APK download", async () => {
     const { GetTheApp, APP_STORE_LINKS } = await import("@/components/onboarding/onboarding-steps");
     const container = document.createElement("div");
     const root = createRoot(container);
     await act(async () => root.render(<GetTheApp />));
-    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual([APP_STORE_LINKS.ios, APP_STORE_LINKS.android]);
-    for (const a of container.querySelectorAll("a"))
-      expect(a.getAttribute("target")).toBe("_blank");
+    const links = [...container.querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      APP_STORE_LINKS.ios,
+      APP_STORE_LINKS.android,
+      APP_STORE_LINKS.apk,
+    ]);
+    for (const a of links.slice(0, 2)) expect(a.getAttribute("target")).toBe("_blank");
     act(() => root.unmount());
   });
 });

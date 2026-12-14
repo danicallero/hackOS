@@ -4,13 +4,14 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import { broadcastQueueEvent } from "./broadcast.js";
+import { broadcastQueueEventWithMarker } from "./broadcast.js";
 import { challengePanels, mergeJudgingPanels } from "./criteria-merge.js";
 import {
   anyEvaluationStarted,
   lockEvaluationEntriesForChallenges,
   lockEvaluationEntriesForGroup,
 } from "./evaluation-lock.js";
+import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { compactQueueGroupPositions } from "./ordering.js";
 
@@ -133,9 +134,17 @@ async function broadcastQueueTopology(topology: QueueTopologySnapshot[]): Promis
   const queueGroupIds = [...new Set(topology.flatMap((snapshot) => snapshot.queueGroupIds))].filter(
     Number.isFinite,
   );
+  if (queueGroupIds.length === 0) return;
+  let markers: Map<number, boolean | null>;
+  try {
+    markers = await queueGroupFixtureMarkers(pool, queueGroupIds);
+  } catch (err) {
+    console.error("[queue] unable to scope queue group broadcasts", err);
+    return;
+  }
   await Promise.all(
     queueGroupIds.map((queueGroupId) =>
-      broadcastQueueEvent(pool, "queueGroup", queueGroupId, EVENTS.QUEUE_ROOM_CHANGED, {
+      broadcastQueueEventWithMarker(markers.get(queueGroupId) ?? null, EVENTS.QUEUE_ROOM_CHANGED, {
         queueGroupId,
       }),
     ),
@@ -412,6 +421,37 @@ export async function mergeQueueGroups(
 }
 
 /**
+ * Renumber every just-split queue to a dense 1..N in one statement. Entries
+ * are locked in id order first, the same acquisition order as ordering.ts.
+ */
+async function compactSplitGroupPositions(
+  client: Queryable,
+  challengeIds: readonly number[],
+): Promise<void> {
+  await client.query(
+    `SELECT id FROM queue_entries
+      WHERE challenge_id = ANY($1::int[]) AND status IN ('waiting', 'called')
+      ORDER BY id
+      FOR UPDATE`,
+    [challengeIds],
+  );
+  await client.query(
+    `UPDATE queue_entries qe
+        SET position = ranked.position
+       FROM (
+         SELECT id, ROW_NUMBER() OVER (
+                  PARTITION BY challenge_id
+                  ORDER BY position ASC NULLS LAST, id ASC
+                ) AS position
+           FROM queue_entries
+          WHERE challenge_id = ANY($1::int[]) AND status IN ('waiting', 'called')
+       ) ranked
+      WHERE qe.id = ranked.id AND qe.position IS DISTINCT FROM ranked.position`,
+    [challengeIds],
+  );
+}
+
+/**
  * Give each of `challengeIds` its own 1:1 group again — the "one queue per
  * challenge" side of the toggle. The challenge left holding the original
  * group keeps it, so splitting a two-challenge group produces two 1:1 groups
@@ -449,19 +489,23 @@ export async function splitQueueGroup(input: {
     // fresh 1:1 group named after their own title.
     const [kept, ...moved] = memberIds;
     if (kept === undefined) throw new BadRequestError("Queue group is empty", { queueGroupId });
-    for (const challengeId of moved) {
-      const { rows } = await client.query(
-        `INSERT INTO queue_groups (enterprise_id, display_name, created_by)
-         SELECT $1, c.title, $2 FROM challenges c WHERE c.id = $3
-         RETURNING id`,
-        [enterpriseId, actorId, challengeId],
-      );
+    if (moved.length > 0) {
       await client.query(
-        `UPDATE queue_group_challenges SET queue_group_id = $1 WHERE challenge_id = $2`,
-        [Number(rows[0].id), challengeId],
+        `WITH src AS (
+           SELECT c.id AS challenge_id, c.title,
+                  nextval(pg_get_serial_sequence('queue_groups', 'id'))::int AS group_id
+             FROM challenges c
+            WHERE c.id = ANY($3::int[])
+         ), created AS (
+           INSERT INTO queue_groups (id, enterprise_id, display_name, created_by) OVERRIDING SYSTEM VALUE
+           SELECT group_id, $1::int, title, $2::int FROM src
+         )
+         UPDATE queue_group_challenges qgc
+            SET queue_group_id = src.group_id
+           FROM src
+          WHERE qgc.challenge_id = src.challenge_id`,
+        [enterpriseId, actorId, moved],
       );
-      // Each queue is its own key space again.
-      await compactQueueGroupPositions(client, challengeId);
     }
     // The kept group is 1:1 again: its name follows its challenge's title and
     // a merged judging form no longer means anything.
@@ -472,7 +516,8 @@ export async function splitQueueGroup(input: {
         WHERE c.id = $1 AND qg.id = $2`,
       [kept, queueGroupId],
     );
-    await compactQueueGroupPositions(client, kept);
+    // Each queue is its own key space again.
+    await compactSplitGroupPositions(client, memberIds);
 
     await audit(client, {
       actorId,
@@ -512,6 +557,26 @@ export async function splitQueueGroup(input: {
   return result.groups;
 }
 
+function assertGroupFormEditable(
+  before: { challenges: unknown; evaluation_started: boolean },
+  criteria: Question[] | undefined,
+  queueGroupId: number,
+): void {
+  if (criteria === undefined) return;
+  const shared = (before.challenges as unknown[]).length > 1;
+  if (!shared) {
+    throw new BadRequestError("Only shared queues have their own judging form", { queueGroupId });
+  }
+  // The name is safe to change at any time; the questions are not, once
+  // somebody has answered them.
+  if (before.evaluation_started) {
+    throw new ConflictError("Judging form is locked: a team has already been evaluated", {
+      queueGroupId,
+      code: "panel_locked",
+    });
+  }
+}
+
 /**
  * The admin's review/edit of a merged group: its name and its judging form.
  * Only a shared group has a form of its own — a 1:1 group's form is its
@@ -536,18 +601,7 @@ export async function updateQueueGroup(input: {
     const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
       .rows[0];
     if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
-    const shared = (before.challenges as unknown[]).length > 1;
-    if (!shared && criteria !== undefined) {
-      throw new BadRequestError("Only shared queues have their own judging form", { queueGroupId });
-    }
-    // The name is safe to change at any time; the questions are not, once
-    // somebody has answered them.
-    if (criteria !== undefined && before.evaluation_started) {
-      throw new ConflictError("Judging form is locked: a team has already been evaluated", {
-        queueGroupId,
-        code: "panel_locked",
-      });
-    }
+    assertGroupFormEditable(before, criteria, queueGroupId);
     const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
 
     await client.query(

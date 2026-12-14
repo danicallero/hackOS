@@ -13,9 +13,17 @@ describe("minimum supported build (#999)", () => {
   afterEach(resetUpgradeRequired);
 
   it("sends the native build number, and nothing when it is unknown", () => {
-    expect(clientBuildHeaders()).toEqual({ "X-HackOS-Build": "42" });
+    expect(clientBuildHeaders()).toEqual({ "X-HackOS-Build": "42", "X-HackOS-Platform": "ios" });
     expect(clientBuildHeaders(null)).toEqual({});
     expect(clientBuildHeaders("1.2.3")).toEqual({});
+  });
+
+  it("names the platform so each store's build numbers are compared on their own", () => {
+    expect(clientBuildHeaders("7", "android")).toEqual({
+      "X-HackOS-Build": "7",
+      "X-HackOS-Platform": "android",
+    });
+    expect(clientBuildHeaders("7", "web")).toEqual({ "X-HackOS-Build": "7" });
   });
 
   it("names the device in the user-agent, and keeps the default when unknown (H4)", () => {

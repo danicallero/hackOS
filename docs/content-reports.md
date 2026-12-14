@@ -32,7 +32,8 @@ and confirms.
 ## The organizer inbox
 
 `GET /api/content-reports?status=open|actioned|dismissed|all` lists up to 200
-reports, open first. Project reports need `projects:edit` and profile reports
+reports, open first. With `limit` (1..200) and `offset` it returns one page of
+the whole inbox plus `total`; the web page reads every page. Project reports need `projects:edit` and profile reports
 need `users:write`; a moderator sees only the kinds they hold. The web page
 **Reports** (`/reports`) shows reason, detail, reporter, a link to the reported
 content and two actions.

@@ -27,8 +27,6 @@ export const ERROR_REASONS = {
   TEAM_MEMBER_BUSY: "team_member_busy",
   /** 400: schedule item ends at or before it starts. */
   SCHEDULE_ENDS_BEFORE_STARTS: "schedule_ends_before_starts",
-  /** 400: a scan-required schedule item is not visible to participants. */
-  SCHEDULE_SCAN_NEEDS_PARTICIPANTS: "schedule_scan_needs_participants",
   /** 409: certificates are not offered, or the participant is below the venue-hours threshold (#1083). */
   CERTIFICATE_NOT_AVAILABLE: "certificate_not_available",
   /** 409: attendance is awaiting staff review (#1083). */

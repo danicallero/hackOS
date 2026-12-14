@@ -1,4 +1,4 @@
-import { safeBack } from "./navigation";
+import { glassSheetOptions, safeBack, transparentDetailHeaderOptions } from "./navigation";
 
 describe("safeBack", () => {
   it("pops an existing stack entry", () => {
@@ -25,5 +25,42 @@ describe("safeBack", () => {
 
     expect(router.replace).toHaveBeenCalledWith("/(tabs)/scan");
     expect(router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("minimal native back labels", () => {
+  it("keeps the previous page title available for hover labels", () => {
+    expect(transparentDetailHeaderOptions.headerBackButtonDisplayMode).toBe("minimal");
+    expect(transparentDetailHeaderOptions).not.toHaveProperty("headerBackTitle");
+  });
+});
+
+describe("sheet size", () => {
+  it("keeps content sheets compact and makes creators and editors whole-screen", () => {
+    const { SHEET_SIZE } = jest.requireActual("./navigation") as typeof import("./navigation");
+    expect(SHEET_SIZE["/glass-sheet"]).toBe("compact");
+    expect(SHEET_SIZE["/form-sheet"]).toBe("compact");
+    expect(SHEET_SIZE["/form-screen"]).toBe("full");
+  });
+});
+
+describe("glassSheetOptions", () => {
+  const expo = process.env.EXPO_OS;
+  beforeEach(() => {
+    process.env.EXPO_OS = "ios";
+  });
+  afterEach(() => {
+    process.env.EXPO_OS = expo;
+  });
+
+  it("keeps the two resizable stops by default", () => {
+    expect(glassSheetOptions({}).sheetAllowedDetents).toEqual([0.6, 0.95]);
+  });
+
+  it("opens a full-height sheet to its single top stop", () => {
+    const options = glassSheetOptions({}, { fullHeight: true });
+    expect(options.sheetAllowedDetents).toEqual([0.95]);
+    expect(options.sheetInitialDetentIndex).toBe(0);
+    expect(options.sheetGrabberVisible).toBe(true);
   });
 });

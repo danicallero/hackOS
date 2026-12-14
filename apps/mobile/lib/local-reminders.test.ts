@@ -61,7 +61,7 @@ function item(
     type: "talk",
     startsAt: new Date(NOW + minutes(startsInMinutes)).toISOString(),
     endsAt: new Date(NOW + minutes(startsInMinutes + 30)).toISOString(),
-    audiences: ["participant"],
+    audiences: [],
     primaryLanguage: "en",
     titleI18n: {},
     descriptionI18n: {},

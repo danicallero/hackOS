@@ -70,3 +70,19 @@ index 8e7b29c..d7818b4 100644
    if (children == null) {
      return nativeText;
    }
+diff --git a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm b/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
+index 9ab1db4e2..91c7f035f 100644
+--- a/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
++++ b/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
+@@ -105,0 +106 @@ RCTSendScrollEventForNativeAnimations_DEPRECATED(UIScrollView *scrollView, NSInt
++  BOOL _shouldRestoreContentInsetAfterRecycle;
+@@ -399 +400 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
+-  if (oldScrollViewProps.contentInset != newScrollViewProps.contentInset) {
++  if (_shouldRestoreContentInsetAfterRecycle || oldScrollViewProps.contentInset != newScrollViewProps.contentInset) {
+@@ -404 +405 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
+-  if (oldScrollViewProps.contentOffset != newScrollViewProps.contentOffset) {
++  if (_shouldRestoreContentInsetAfterRecycle || oldScrollViewProps.contentOffset != newScrollViewProps.contentOffset) {
+@@ -406,0 +408 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
++  _shouldRestoreContentInsetAfterRecycle = NO;
+@@ -691,0 +694 @@ static inline UIViewAnimationOptions animationOptionsWithCurve(UIViewAnimationCu
++  _shouldRestoreContentInsetAfterRecycle = YES;

@@ -1,18 +1,14 @@
 import { withTransaction } from "../../db/pool.js";
 
-import { audit } from "../../lib/audit.js";
+import { auditMany } from "../../lib/audit.js";
 
 import { isScopedEditionClosed } from "../../lib/edition.js";
 
 import { lockRoleGraph } from "../identity/role-authority.js";
 
-import { reconcileTicketAccess } from "../logistics/tickets.js";
+import { reconcileTicketAccessMany } from "../logistics/tickets.js";
 
-import {
-  invalidateConfirmationToken,
-  pushTicketVoid,
-  revokeApplicationGrantedRoles,
-} from "./internal.js";
+import { pushTicketVoid, revokeApplicationGrantedRolesMany } from "./internal.js";
 
 import type { ResponseRow } from "./types.js";
 
@@ -43,52 +39,69 @@ export async function expireDueConfirmations(): Promise<{ expired: number }> {
          AND u.is_test_account = false
        ORDER BY u.id, r.id`,
     );
-    if (candidates.length > 0) await lockRoleGraph(client);
-    const rows: ResponseRow[] = [];
-    for (const candidate of candidates) {
-      const userLock = await client.query(
-        `SELECT id FROM users
-          WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
-          FOR UPDATE SKIP LOCKED`,
-        [candidate.user_id],
+    if (candidates.length === 0) return { expired: 0 };
+    await lockRoleGraph(client);
+    const userIds = [...new Set(candidates.map((candidate) => candidate.user_id))];
+    const { rows: users } = await client.query<{ id: number }>(
+      `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'
+        AND anonymized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED`,
+      [userIds],
+    );
+    if (users.length === 0) return { expired: 0 };
+    const { rows } = await client.query<ResponseRow>(
+      `SELECT r.* FROM application_responses r JOIN applications a ON a.id = r.application_id
+       WHERE r.id = ANY($1::int[]) AND r.user_id = ANY($2::int[]) AND r.status = 'accepted'
+         AND r.decision_sent_at IS NOT NULL
+         AND r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) < clock_timestamp()
+       ORDER BY r.user_id, r.id FOR UPDATE OF r`,
+      [candidates.map((candidate) => candidate.id), users.map((user) => user.id)],
+    );
+    if (rows.length === 0) return { expired: 0 };
+    await client.query(
+      `UPDATE application_responses SET status = 'expired' WHERE id = ANY($1::int[])`,
+      [rows.map((row) => row.id)],
+    );
+    const tokenIds = rows.flatMap((row) =>
+      row.confirmation_token_id === null ? [] : [row.confirmation_token_id],
+    );
+    if (tokenIds.length)
+      await client.query(
+        `UPDATE email_verification_tokens SET used_at = now() WHERE id = ANY($1::int[]) AND used_at IS NULL`,
+        [tokenIds],
       );
-      if (!userLock.rows[0]) continue;
-      const responseLock = await client.query(
-        `SELECT r.* FROM application_responses r
-          WHERE r.id = $1 AND r.status = 'accepted'
-            AND r.decision_sent_at IS NOT NULL
-          FOR UPDATE`,
-        [candidate.id],
-      );
-      const resp = responseLock.rows[0] as ResponseRow | undefined;
-      if (!resp) continue;
-      const expiry = await client.query(
-        `SELECT r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) AS expires_at
-           FROM application_responses r JOIN applications a ON a.id = r.application_id
-          WHERE r.id = $1`,
-        [resp.id],
-      );
-      if (!expiry.rows[0] || new Date(expiry.rows[0].expires_at) >= new Date()) continue;
-      await client.query(`UPDATE application_responses SET status = 'expired' WHERE id = $1`, [
-        resp.id,
-      ]);
-      if (resp.confirmation_token_id) {
-        await invalidateConfirmationToken(client, resp.confirmation_token_id);
-      }
-      await audit(client, {
+    await auditMany(
+      client,
+      rows.map((row) => ({
         actorId: null,
         entityType: "application_response",
-        entityId: resp.id,
+        entityId: row.id,
         action: "expired",
         source: "system",
         before: { status: "accepted" },
         after: { status: "expired" },
-      });
-      // H12/H15: an accepted response can still own a role after an auto-accept return.
-      await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, null);
-      const { voidedPassIds } = await reconcileTicketAccess(client, resp.user_id);
-      voided.push({ userId: resp.user_id, passIds: voidedPassIds });
-      rows.push(resp);
+      })),
+    );
+    await revokeApplicationGrantedRolesMany(
+      client,
+      rows.map((row) => ({ userId: row.user_id, applicationId: row.application_id })),
+      null,
+    );
+    const passIds = await reconcileTicketAccessMany(
+      client,
+      rows.map((row) => row.user_id),
+    );
+    if (passIds.length) {
+      const passes = await client.query<{ id: number; user_id: number }>(
+        `SELECT id, user_id FROM wallet_passes WHERE id = ANY($1::int[])`,
+        [passIds],
+      );
+      const byUser = new Map<number, number[]>();
+      for (const pass of passes.rows) {
+        const ids = byUser.get(pass.user_id) ?? [];
+        ids.push(pass.id);
+        byUser.set(pass.user_id, ids);
+      }
+      for (const [userId, ids] of byUser) voided.push({ userId, passIds: ids });
     }
     return { expired: rows.length };
   });

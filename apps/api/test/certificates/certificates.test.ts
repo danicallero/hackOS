@@ -1562,7 +1562,8 @@ describe("configured types and the durable guest register", () => {
       const verificationLabel = locale === "en" ? "Verification code" : "Código de verificación";
       expect(text).toContain(`${verificationLabel} (CSV): ${code}`);
       expect(text).toContain(`/verify/${code}`);
-      expect(text).not.toMatch(/Schengen|DNI|NIE|passport|pasaporte/i);
+      // The random code can spell any of these words by chance.
+      expect(text.replaceAll(code, "")).not.toMatch(/Schengen|DNI|NIE|passport|pasaporte/i);
     }
     expect(codes.size).toBe(3);
   });

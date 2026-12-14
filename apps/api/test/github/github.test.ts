@@ -1,6 +1,6 @@
 import "./env.js";
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
@@ -101,6 +101,27 @@ describe("project GitHub link", () => {
       headers: asUser(other),
     });
     expect(res.statusCode).toBe(400);
+  });
+
+  it("returns an account link to the page it started from, declined or failed (H18)", async () => {
+    const server = await getApp();
+    const member = await createUser();
+    const { signState } = await import("../../src/modules/github/client.js");
+    const state = encodeURIComponent(signState(member, null, false, "onboarding"));
+    const callback = async (query: string) =>
+      (
+        await server.inject({
+          method: "GET",
+          url: `/api/github/callback?${query}&state=${state}`,
+          headers: asUser(member),
+        })
+      ).headers.location;
+    expect(await callback("error=access_denied")).toContain(
+      "/onboarding?step=networking&github=cancelled",
+    );
+    vi.stubGlobal("fetch", async () => Response.json({ error: "bad_verification_code" }));
+    expect(await callback("code=c")).toContain("/onboarding?step=networking&github=failed");
+    vi.unstubAllGlobals();
   });
 
   it("hands a mobile-app flow back to the app without a browser session", async () => {
@@ -421,5 +442,33 @@ describe("GitHub activity for project staff (H18)", () => {
       headers: asUser(member),
     });
     expect(denied.statusCode).toBe(403);
+  });
+
+  it("pages the team list on request and keeps the unpaged shape", async () => {
+    const server = await getApp();
+    const reader = await createUserWithCapabilities(["projects:read"]);
+    const repoIds: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const repoId = await project(`Team ${i}`);
+      await link(repoId, 100 + i);
+      repoIds.push(repoId);
+    }
+    const get = (query = "") =>
+      server.inject({
+        method: "GET",
+        url: `/api/projects/github-activity${query}`,
+        headers: asUser(reader),
+      });
+    const unpaged = await get();
+    expect(Object.keys(unpaged.json())).toEqual(["teams"]);
+    expect(unpaged.json().teams.map((t: { repoId: number }) => t.repoId)).toEqual(repoIds);
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4]) {
+      const page = await get(`?limit=2&offset=${offset}`);
+      expect(page.json().total).toBe(5);
+      seen.push(...page.json().teams.map((t: { repoId: number }) => t.repoId));
+    }
+    expect(seen).toEqual(repoIds);
+    expect((await get("?limit=500")).statusCode).toBe(400);
   });
 });

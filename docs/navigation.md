@@ -120,7 +120,7 @@ workspace never over-grants access.
 | Live judging | Queue operations (tabs: All rooms overview · Judging queues · Room configuration), Judging, Reviews | `queue:operate`, `queue:admin`, `judge:panel`, an assigned-judge association (Judging); The Room configuration tab is `queue:admin` only — a sponsor rep routes their queues to their pooled rooms from Queue operations' Queues tab, not from room administration |
 | Logistics | Accreditation and presence, Meals and activities (tabs: Activities · Meals), Logistics stats | `accredit:scan` or `presence:scan` (Accreditation and presence — a single unified scan/people-finder/hours station), `activity:scan` (Meals and activities — one unified scan station), `logistics:stats` (each item its own capability — H22-H27 per-station gating) |
 | Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage` |
-| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
+| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Merchandising: `sponsors:manage` or sponsor-rep association, company access enforced server-side; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
 | Event setup (`Configuración` in es/gl) | Event settings, Libraries | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab |
 | Access and audit | Users, Permissions, Reports, Audit log | `users:read`, `permissions:manage`, `users:write` or `projects:edit` (Reports), `audit:read` |
 
@@ -225,15 +225,17 @@ hidden destinations stay routable:
   directly. Wallet
   is not a tab: every account opens it from the wallet button in Account's
   top-left corner, as an overlay whose close button is that same button (H28);
-  `others/wallet` stays routable for deep links. Alerts are not a tab either: the Schedule header bell (with an unread
+  `others/wallet` stays routable for deep links. Notifications are not a tab either: the Schedule header bell (with an unread
   badge) presents the inbox as a sheet, and every notification setting lives in
   Account → Notifications (H51, H59); the sheet's gear dismisses it and
   navigates to `/(tabs)/others/account?highlight=notifications`, so the tab bar
   selection follows the pathname to Account.
 - **Operator** (any of `accredit:scan`, `presence:scan`, `activity:scan`, or
   the admin wildcard): the daily shift tools take the bar — schedule,
-  **Scanner** (NFC waves icon, with explicit camera fallback), Activities (`activity:scan` holders only) —
-  scanning must never sit behind an ellipsis. The separate
+  **Scanner** (NFC waves icon, with explicit camera fallback) —
+  scanning must never sit behind an ellipsis. Activity scanners open individual scanners from Schedule, where scannable items have an RFID indicator and filter. Schedule remains selected while an activity scanner is open; selecting it returns to the schedule. In the vertical side column
+  (foldable) the bar holds at most five direct destinations before its
+  overflow circle, however tall the window is. The separate
   **"Others" overflow selector** (only when more than five destinations)
   holds My Projects, Diary, Account, and any queue operations destination as pseudo-tabs. Account's
   Statistics destination is the staff operations hub for the person finder,
@@ -365,6 +367,9 @@ Every native Stack, including the root one that hosts `schedule/[id]` and
 `people/[id]`, spreads `nativeStackScreenOptions` from `lib/navigation.ts`
 (`headerBackButtonDisplayMode: "minimal"`). On iOS 26 a chevron-only back item
 is a circular Liquid Glass button; a back title widens it into a capsule.
+The previous route keeps its localized title so pointer hover can reveal where
+Back returns; do not override `headerBackTitle` with an empty string. A route's
+own compact title can stay hidden without erasing that return label.
 The long-press back menu is off (`headerBackButtonMenuEnabled: false`): it
 lists previous screens by title, and a detail pushed over the tab navigator
 would offer the route group's name, "(tabs)". So that name never surfaces,
@@ -383,10 +388,10 @@ form metadata, then use Outbox and Sent decisions, but it never receives form
 builder, review, score, note, or response-edit controls solely from that
 capability.
 
-On an application, the tabs are Review, Outbox and Sent decisions; the form
+On an application, the tabs are Review, Waitlist, Outbox and Sent decisions; the form
 (`applications:manage`) and duplicates (`applications:review`) are settings
 behind a gear beside the status capsule. Search and answer filters carry across
-the three tabs; the review modal walks the list as it was when opened.
+the four tabs; the review modal walks the list as it was when opened.
 
 ## Association-aware domain pages
 

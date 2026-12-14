@@ -128,6 +128,141 @@ export async function setRejectionReason(
   });
 }
 
+const REVERTABLE_TO_REVIEW = new Set([
+  "accepted_internal",
+  "rejected_internal",
+  "accepted",
+  "rejected",
+  "waitlist",
+  "waitlist_internal",
+]);
+
+const REVERTABLE_TO_INTERNAL = new Set([
+  "accepted_internal",
+  "rejected_internal",
+  "accepted",
+  "rejected",
+]);
+
+async function revertToReview(
+  client: pg.PoolClient,
+  actorId: number,
+  resp: ResponseRow,
+): Promise<ResponseRow> {
+  if (!REVERTABLE_TO_REVIEW.has(resp.status)) {
+    throw new ConflictError("Only decided responses can be reverted to review", {
+      status: resp.status,
+    });
+  }
+  // Invalidate any pending confirmation token
+  if (resp.confirmation_token_id) {
+    await invalidateConfirmationToken(client, resp.confirmation_token_id);
+  }
+  const updated = await client.query(
+    `UPDATE application_responses
+     SET status = 'review', decision_sent_at = NULL, confirmation_token_id = NULL,
+         confirmed_at = NULL, declined_at = NULL, rejection_reason = NULL,
+         return_on_send = false
+     WHERE id = $1 RETURNING *`,
+    [resp.id],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "application_response",
+    entityId: resp.id,
+    action: "reverted_to_review",
+    before: { status: resp.status },
+    after: { status: "review" },
+  });
+  return updated.rows[0];
+}
+
+// H14: switch an unsent rejection between final and reject-and-return.
+async function toggleReturnOnSend(
+  client: pg.PoolClient,
+  actorId: number,
+  resp: ResponseRow,
+  returnToDraft: boolean,
+): Promise<ResponseRow> {
+  const toggled = await client.query(
+    `UPDATE application_responses SET return_on_send = $2 WHERE id = $1 RETURNING *`,
+    [resp.id, returnToDraft],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "application_response",
+    entityId: resp.id,
+    action: "reverted_to_rejected",
+    before: { status: resp.status, return_on_send: resp.return_on_send },
+    after: { status: resp.status, return_on_send: returnToDraft },
+  });
+  return toggled.rows[0];
+}
+
+/** Re-check capacity when the result is an accepted slot (ignoring this row). */
+async function assertRevertedAcceptFits(client: pg.PoolClient, resp: ResponseRow): Promise<void> {
+  const { rows: appRows } = await client.query(
+    `SELECT * FROM applications WHERE id = $1 FOR UPDATE`,
+    [resp.application_id],
+  );
+  const app = appRows[0] as ApplicationRow;
+  if (app.capacity != null) {
+    await assertCapacityAvailable(client, resp.application_id, app.capacity, resp.id);
+  }
+}
+
+/**
+ * Flip / un-send to an internal decision. Works from an unsent internal
+ * decision AND from an already-SENT one (accepted/rejected) — the latter is
+ * un-sent: decision_sent_at and any pending confirmation token are dropped
+ * so staff can re-decide before re-sending.
+ */
+async function revertToInternalDecision(
+  client: pg.PoolClient,
+  actorId: number,
+  resp: ResponseRow,
+  newDecision: "accepted" | "rejected",
+  returnToDraft: boolean,
+): Promise<ResponseRow> {
+  if (!REVERTABLE_TO_INTERNAL.has(resp.status)) {
+    throw new ConflictError("Only a decided response can be reverted to an internal decision", {
+      status: resp.status,
+    });
+  }
+  const newInternalStatus = newDecision === "accepted" ? "accepted_internal" : "rejected_internal";
+  if (resp.status === newInternalStatus) {
+    if (resp.return_on_send === returnToDraft) return resp; // idempotent
+    return toggleReturnOnSend(client, actorId, resp, returnToDraft);
+  }
+  if (newDecision === "accepted") await assertRevertedAcceptFits(client, resp);
+
+  // If it had already been sent, un-send it: clear the sent marker, any
+  // pending confirmation token, and confirm/decline stamps.
+  if (resp.confirmation_token_id) {
+    await invalidateConfirmationToken(client, resp.confirmation_token_id);
+  }
+  const updated = await client.query(
+    `UPDATE application_responses
+       SET status = $2, decision_sent_at = NULL, confirmation_token_id = NULL,
+           confirmed_at = NULL, declined_at = NULL, rejection_reason = NULL,
+           return_on_send = $3
+     WHERE id = $1 RETURNING *`,
+    [resp.id, newInternalStatus, returnToDraft],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "application_response",
+    entityId: resp.id,
+    action: `reverted_to_${newDecision}`,
+    before: { status: resp.status },
+    after: {
+      status: newInternalStatus,
+      ...(returnToDraft ? { return_on_send: true } : {}),
+    },
+  });
+  return updated.rows[0];
+}
+
 /**
  * Revert a decision — flip between accepted_internal and
  * rejected_internal, or send it back to review for re-review.
@@ -144,111 +279,8 @@ export async function revertDecision(
   }
   return withTransaction(async (client) => {
     const resp = await lockResponse(client, responseId, actorId);
-
-    if (newDecision === "review") {
-      if (
-        resp.status !== "accepted_internal" &&
-        resp.status !== "rejected_internal" &&
-        resp.status !== "accepted" &&
-        resp.status !== "rejected" &&
-        resp.status !== "waitlist" &&
-        resp.status !== "waitlist_internal"
-      ) {
-        throw new ConflictError("Only decided responses can be reverted to review", {
-          status: resp.status,
-        });
-      }
-      // Invalidate any pending confirmation token
-      if (resp.confirmation_token_id) {
-        await invalidateConfirmationToken(client, resp.confirmation_token_id);
-      }
-      const updated = await client.query(
-        `UPDATE application_responses
-         SET status = 'review', decision_sent_at = NULL, confirmation_token_id = NULL,
-             confirmed_at = NULL, declined_at = NULL, rejection_reason = NULL,
-             return_on_send = false
-         WHERE id = $1 RETURNING *`,
-        [responseId],
-      );
-      await audit(client, {
-        actorId,
-        entityType: "application_response",
-        entityId: responseId,
-        action: "reverted_to_review",
-        before: { status: resp.status },
-        after: { status: "review" },
-      });
-      return updated.rows[0];
-    }
-
-    // Flip / un-send to an internal decision. Works from an unsent internal
-    // decision AND from an already-SENT one (accepted/rejected) — the latter is
-    // un-sent: decision_sent_at and any pending confirmation token are dropped
-    // so staff can re-decide before re-sending.
-    const revertable = ["accepted_internal", "rejected_internal", "accepted", "rejected"];
-    if (!revertable.includes(resp.status)) {
-      throw new ConflictError("Only a decided response can be reverted to an internal decision", {
-        status: resp.status,
-      });
-    }
-
-    const newInternalStatus =
-      newDecision === "accepted" ? "accepted_internal" : "rejected_internal";
-    if (resp.status === newInternalStatus) {
-      if (resp.return_on_send === returnToDraft) return resp; // idempotent
-      // H14: switch an unsent rejection between final and reject-and-return.
-      const toggled = await client.query(
-        `UPDATE application_responses SET return_on_send = $2 WHERE id = $1 RETURNING *`,
-        [responseId, returnToDraft],
-      );
-      await audit(client, {
-        actorId,
-        entityType: "application_response",
-        entityId: responseId,
-        action: "reverted_to_rejected",
-        before: { status: resp.status, return_on_send: resp.return_on_send },
-        after: { status: resp.status, return_on_send: returnToDraft },
-      });
-      return toggled.rows[0];
-    }
-
-    // Re-check capacity when the result is an accepted slot (ignoring this row).
-    if (newDecision === "accepted") {
-      const { rows: appRows } = await client.query(
-        `SELECT * FROM applications WHERE id = $1 FOR UPDATE`,
-        [resp.application_id],
-      );
-      const app = appRows[0] as ApplicationRow;
-      if (app.capacity != null) {
-        await assertCapacityAvailable(client, resp.application_id, app.capacity, responseId);
-      }
-    }
-
-    // If it had already been sent, un-send it: clear the sent marker, any
-    // pending confirmation token, and confirm/decline stamps.
-    if (resp.confirmation_token_id) {
-      await invalidateConfirmationToken(client, resp.confirmation_token_id);
-    }
-    const updated = await client.query(
-      `UPDATE application_responses
-         SET status = $2, decision_sent_at = NULL, confirmation_token_id = NULL,
-             confirmed_at = NULL, declined_at = NULL, rejection_reason = NULL,
-             return_on_send = $3
-       WHERE id = $1 RETURNING *`,
-      [responseId, newInternalStatus, returnToDraft],
-    );
-    await audit(client, {
-      actorId,
-      entityType: "application_response",
-      entityId: responseId,
-      action: `reverted_to_${newDecision}`,
-      before: { status: resp.status },
-      after: {
-        status: newInternalStatus,
-        ...(returnToDraft ? { return_on_send: true } : {}),
-      },
-    });
-    return updated.rows[0];
+    if (newDecision === "review") return revertToReview(client, actorId, resp);
+    return revertToInternalDecision(client, actorId, resp, newDecision, returnToDraft);
   });
 }
 

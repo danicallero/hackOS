@@ -182,7 +182,7 @@ export const DeadlineActivityLayout = withLiveActivityKit(
       <Image systemName={symbol} color={color ?? neutral} size={size} />
     );
 
-    // Compact, like Luma's pre-event activity: the countdown leads, snug to the
+    // Compact: the countdown leads, snug to the
     // camera: `2h 40m` from an hour, a number over `min` below it (reminders
     // never exceed an hour); the status symbol sits opposite.
     const compactLeading = countdown(12, valueIsland, 56, "semibold", "center", "short") ?? (
@@ -218,7 +218,7 @@ export const DeadlineActivityLayout = withLiveActivityKit(
       </VStack>
     );
 
-    // H19/H20 / #966: the primary value leads (as in Luma's pre-event activity),
+    // H19/H20 / #966: the primary value leads,
     // the status and symbol close the row, then the title (never the project name). Submitted
     // moves the small time left into that row: as two rows of their own they
     // pushed the banner past the 160 pt Lock Screen height (#1171).

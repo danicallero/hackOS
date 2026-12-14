@@ -1481,6 +1481,7 @@ Table schedule {
 
 Table schedule_enterprises {
   enterprise_id integer [not null]
+  position integer [not null, default: `0`]
   schedule_id integer [not null]
 
   indexes {
@@ -1526,6 +1527,39 @@ Table sponsor_faq {
   id integer [pk, not null]
   items jsonb [not null, default: `'[]'::jsonb`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table sponsor_merch {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  enterprise_id integer [not null]
+  event_key text [not null, default: `current_edition()`]
+  id integer [pk, increment, not null]
+  item text [not null]
+  location text [not null]
+  observations text [not null, default: `''::text`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table sponsor_merch_versions {
+  action text [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  editor_id integer
+  enterprise_id integer [not null]
+  event_key text [not null]
+  id integer [pk, increment, not null]
+  merch_id integer [not null]
+  snapshot jsonb [not null]
+}
+
+Table sponsor_page_instructions {
+  body jsonb [not null, default: `'{}'::jsonb`]
+  event_key text [not null, default: `current_edition()`]
+  page_key text [not null]
+  shared boolean [not null, default: `false`]
+
+  indexes {
+  (event_key, page_key) [pk]
+  }
 }
 
 Table sponsor_stand_tags {
@@ -1657,6 +1691,7 @@ Table user_invite_link_redemptions {
 }
 
 Table user_invite_links {
+  application_id integer
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
   enterprise_id integer
@@ -2064,6 +2099,12 @@ Ref: schedule_owners.user_id > users.id
 Ref: schedule_speakers.schedule_id > schedule.id
 Ref: schedule_speakers.user_id > users.id
 Ref: sessions.user_id > users.id
+Ref: sponsor_merch.enterprise_id > enterprises.id
+Ref: sponsor_merch.event_key > editions.event_key
+Ref: sponsor_merch_versions.editor_id > users.id
+Ref: sponsor_merch_versions.enterprise_id > enterprises.id
+Ref: sponsor_merch_versions.event_key > editions.event_key
+Ref: sponsor_page_instructions.event_key > editions.event_key
 Ref: sponsor_stand_tags.enterprise_id > enterprises.id
 Ref: sponsors.enterprise_id > enterprises.id
 Ref: sponsors.user_id > users.id
@@ -2083,6 +2124,7 @@ Ref: university_degrees.suggested_by > users.id
 Ref: user_email_history.user_id > users.id
 Ref: user_invite_link_redemptions.link_id > user_invite_links.id
 Ref: user_invite_link_redemptions.user_id > users.id
+Ref: user_invite_links.application_id > applications.id
 Ref: user_invite_links.created_by > users.id
 Ref: user_invite_links.enterprise_id > enterprises.id
 Ref: user_public_profiles.user_id > users.id

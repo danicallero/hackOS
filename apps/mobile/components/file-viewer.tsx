@@ -239,9 +239,7 @@ function FileViewerSheet({
             {file.title}
           </Text>
         </View>
-        {shareError ? (
-          <RequestFeedback error={shareError} onRetry={() => void share()} retrying={sharing} />
-        ) : null}
+        {shareError ? <RequestFeedback error={shareError} onRetry={() => void share()} /> : null}
         <View style={{ flex: 1 }}>
           {state.status === "ready" && state.pdf ? (
             <ScrollView

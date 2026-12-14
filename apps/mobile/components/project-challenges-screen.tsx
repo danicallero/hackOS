@@ -88,14 +88,13 @@ export function ProjectChallengesScreen() {
   ];
   return (
     <SearchablePickerSheet
+      glassBackground
       title={t("projectChallenges")}
       searchPlaceholder={t("projectSearchChallenges")}
       query={query}
       onQuery={setQuery}
     >
-      {error ? (
-        <RequestFeedback error={error} onRetry={() => void load()} retrying={loading || saving} />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       <EntityChoices
         query={query}
         options={options}

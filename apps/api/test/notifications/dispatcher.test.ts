@@ -158,35 +158,41 @@ describe("drainOutboxOnce", () => {
     expect(rows[0].n).toBe(1);
   });
 
-  it("two concurrent drains never double-send (FOR UPDATE SKIP LOCKED)", async () => {
-    const ids: number[] = [];
-    for (let i = 0; i < 10; i += 1) {
+  it("delivers each user's push once across concurrent drains (H52)", async () => {
+    const tokens = ["ConcToken[0]", "ConcToken[1]"];
+    const ids = [];
+    for (const token of tokens) {
       const userId = await createUser();
-      await addPushToken(userId, `ConcToken[${i}]`);
-      ids.push(await enqueueOutbox(userId, "push", { subject: `n${i}`, body: "b" }));
+      await addPushToken(userId, token);
+      ids.push(await enqueueOutbox(userId, "push", { subject: "Notice", body: "Body" }));
     }
 
-    // Slow fetch keeps the first transaction's locks held while the second drain claims.
-    const fetchMock = vi.fn(async (_url: unknown, init?: { body?: string }) => {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-      const messages = JSON.parse(init?.body ?? "[]") as { to: string }[];
-      return new Response(JSON.stringify({ data: messages.map(() => ({ status: "ok" })) }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
+    let releaseFirst!: () => void;
+    const firstDelivery = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
     });
-    vi.stubGlobal("fetch", fetchMock);
+    const delivered: string[] = [];
+    vi.stubGlobal("fetch", async (_url: unknown, init?: { body?: string }) => {
+      const messages = JSON.parse(init?.body ?? "[]") as { to: string }[];
+      const isFirstDelivery = delivered.length === 0;
+      delivered.push(...messages.map(({ to }) => to));
+      if (isFirstDelivery) await firstDelivery;
+      return Response.json({ data: messages.map(() => ({ status: "ok" })) });
+    });
 
-    const [a, b] = await Promise.all([drainOutboxOnce(5), drainOutboxOnce(5)]);
+    const first = drainOutboxOnce(1);
+    let second: ReturnType<typeof drainOutboxOnce> | undefined;
+    try {
+      await expect.poll(() => delivered, { timeout: 5000 }).toHaveLength(1);
+      second = drainOutboxOnce(1);
+      await expect.poll(() => delivered, { timeout: 5000 }).toHaveLength(2);
+    } finally {
+      releaseFirst();
+      await Promise.all([first, second]);
+    }
 
-    expect(a.claimed + b.claimed).toBe(10);
-    expect(a.sent + b.sent).toBe(10);
-    // one Expo call per outbox row — 10 total, no row dispatched twice
-    expect(fetchMock).toHaveBeenCalledTimes(10);
-    const { rows } = await pool.query(
-      `SELECT count(*)::int AS n FROM notification_outbox WHERE status = 'sent'`,
-    );
-    expect(rows[0].n).toBe(10);
+    expect(delivered.sort()).toEqual(tokens);
+    for (const id of ids) expect((await getOutboxRow(id)).status).toBe("sent");
   });
 
   it("parks a queue.called push as superseded once the entry has moved on (H51, H52)", async () => {

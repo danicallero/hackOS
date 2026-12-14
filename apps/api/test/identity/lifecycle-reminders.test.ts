@@ -153,6 +153,33 @@ describe("draft-application reminders", () => {
     expect(await emails(userId)).toHaveLength(3);
   });
 
+  it("queues distinct stale drafts together without mixing recipients or levels", async () => {
+    const first = await createUser();
+    const second = await createUser();
+    const firstDraft = await draftFor(first);
+    const secondDraft = await draftFor(second);
+    const pool = await db();
+    await pool.query(
+      `UPDATE application_responses SET draft_reminders_sent = 1, draft_reminded_at = now() - interval '6 days' WHERE id = $1`,
+      [secondDraft],
+    );
+    await Promise.all([runReminders(), runReminders()]);
+    expect((await emails(first)).map((mail) => mail.payload.template)).toEqual([
+      "application.draftReminder1",
+    ]);
+    expect((await emails(second)).map((mail) => mail.payload.template)).toEqual([
+      "application.draftReminder2",
+    ]);
+    const { rows } = await pool.query(
+      `SELECT id, draft_reminders_sent FROM application_responses WHERE id = ANY($1::int[]) ORDER BY id`,
+      [[firstDraft, secondDraft]],
+    );
+    expect(rows).toEqual([
+      { id: firstDraft, draft_reminders_sent: 1 },
+      { id: secondDraft, draft_reminders_sent: 2 },
+    ]);
+  });
+
   it("only nags about drafts that can still be submitted", async () => {
     const recent = await createUser();
     await draftFor(recent, { ageDays: 4 });

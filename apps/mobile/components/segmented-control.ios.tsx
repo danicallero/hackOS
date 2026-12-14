@@ -11,9 +11,10 @@ export function SegmentedControl({
   selectedIndex,
   onChange,
   label,
+  appearance,
 }: SegmentedControlProps) {
   return (
-    <Host ignoreSafeArea="all" style={{ height: HEIGHT, width: "100%" }}>
+    <Host colorScheme={appearance} ignoreSafeArea="all" style={{ height: HEIGHT, width: "100%" }}>
       <Picker
         label={label}
         modifiers={[pickerStyle("segmented"), frame({ height: HEIGHT, maxWidth: Infinity })]}

@@ -1,8 +1,9 @@
 import "./env.js";
 import sharp from "sharp";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
+import { deleteObject } from "../../src/lib/storage.js";
 import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "./fixtures.js";
 
@@ -22,6 +23,15 @@ beforeEach(async () => {
   await pool.query(
     `INSERT INTO project_form_versions(template) VALUES('[{"key":"photos","kind":"images","required":true,"label":{"en":"Photos","es":"Fotos","gl":"Fotos"}}]')`,
   );
+});
+afterEach(async () => {
+  const { rows } = await pool.query<{ object_key: string; thumbnail_key: string | null }>(
+    "SELECT object_key, thumbnail_key FROM project_files",
+  );
+  for (const { object_key, thumbnail_key } of rows) {
+    await deleteObject(object_key);
+    if (thumbnail_key) await deleteObject(thumbnail_key);
+  }
 });
 afterAll(async () => {
   await app?.close();
@@ -43,15 +53,21 @@ async function create() {
   return r.json().id as number;
 }
 
-function upload(id: number, bytes: Buffer, filename: string, contentType: string) {
+function upload(
+  id: number,
+  bytes: Buffer,
+  filename: string,
+  contentType: string,
+  fieldKey = "photos",
+) {
   const boundary = `----hackos-${crypto.randomUUID()}`;
   return app.inject({
     method: "POST",
-    url: `/api/me/projects/${id}/uploads?fieldKey=photos`,
+    url: `/api/me/projects/${id}/uploads?fieldKey=${fieldKey}`,
     headers: {
       ...asUser(owner),
       "content-type": `multipart/form-data; boundary=${boundary}`,
-      "idempotency-key": `upload-${++keySeq}`,
+      "idempotency-key": crypto.randomUUID(),
     },
     payload: Buffer.concat([
       Buffer.from(
@@ -97,6 +113,63 @@ describe("Project photo fields (H16)", () => {
       headers: asUser(owner),
     });
     expect(submit.statusCode, submit.body).toBe(200);
+  });
+
+  it("rejects uploads that are not photos for a photo field (H16)", async () => {
+    const id = await create();
+    const pdf = await upload(id, PDF, "doc.pdf", "application/pdf");
+    expect(pdf.statusCode, pdf.body).toBe(400);
+    const junk = await upload(id, Buffer.from("not an image"), "x.png", "image/png");
+    expect(junk.statusCode, junk.body).toBe(400);
+    const unknownField = await upload(id, await png("red"), "one.png", "image/png", "missing");
+    expect(unknownField.statusCode, unknownField.body).toBe(400);
+    const { rows } = await pool.query("SELECT 1 FROM project_files");
+    expect(rows).toHaveLength(0);
+  });
+
+  it("applies a file field's allowed types and keeps PDFs without a thumbnail (H16)", async () => {
+    await pool.query(
+      `INSERT INTO project_form_versions(template) VALUES('[{"key":"deck","kind":"file","allowed_file_types":["application/pdf"],"label":{"en":"Deck","es":"Deck","gl":"Deck"}},{"key":"logo","kind":"file","allowed_file_types":[".png"],"label":{"en":"Logo","es":"Logo","gl":"Logo"}}]')`,
+    );
+    const id = await create();
+    const image = await png("red");
+    expect((await upload(id, image, "a.png", "image/png", "deck")).statusCode).toBe(400);
+    const pdf = await upload(id, PDF, "deck.pdf", "application/pdf", "deck");
+    expect(pdf.statusCode, pdf.body).toBe(200);
+    expect(pdf.json()).toMatchObject({ mimeType: "application/pdf", thumbnailUrl: null });
+    const logo = await upload(id, image, "logo.png", "image/png", "logo");
+    expect(logo.statusCode, logo.body).toBe(200);
+    expect((await upload(id, PDF, "x.pdf", "application/pdf", "logo")).statusCode).toBe(400);
+  });
+
+  it("serves the selected file variant only to readers allowed to see the draft (H16, H18)", async () => {
+    const id = await create();
+    const photo = await png("red");
+    const uploaded = await upload(id, photo, "photo.png", "image/png");
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    const file = uploaded.json();
+    const saved = await app.inject({
+      method: "PUT",
+      url: `/api/me/projects/${id}/draft`,
+      headers: asUser(owner),
+      payload: { responses: { photos: [file.objectKey] }, revision: 0 },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    const blocked = await app.inject({ url: file.thumbnailUrl });
+    expect(blocked.statusCode).toBe(404);
+
+    const original = await app.inject({
+      url: `${file.url}&thumbnail=false`,
+      headers: asUser(owner),
+    });
+    expect(original.statusCode, original.body).toBe(200);
+    expect(original.headers["content-type"]).toBe("image/png");
+    expect(original.rawPayload).toEqual(photo);
+
+    const thumbnail = await app.inject({ url: file.thumbnailUrl, headers: asUser(owner) });
+    expect(thumbnail.statusCode, thumbnail.body).toBe(200);
+    expect(thumbnail.headers["content-type"]).toBe("image/webp");
   });
 
   it("refuses documents, foreign keys and lists over the limit", async () => {

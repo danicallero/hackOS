@@ -231,19 +231,41 @@ describe("judging panel builder (H44)", () => {
         `UPDATE queue_entries SET status = 'completed', completed_at = now() WHERE id = $1`,
         [entry.rows[0].id],
       );
-      const save = a.inject({
-        method: "PATCH",
-        url: `/api/challenges/${challengeId}`,
-        headers: asUser(admin),
-        payload: { judgingPanelCriteria: samplePanel() },
-      });
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const { rows: holders } = await evaluator.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid",
+      );
+      const pid = holders[0]?.pid;
+      expect(pid).toEqual(expect.any(Number));
+      const save = a
+        .inject({
+          method: "PATCH",
+          url: `/api/challenges/${challengeId}`,
+          headers: asUser(admin),
+          payload: { judgingPanelCriteria: samplePanel() },
+        })
+        .then((response) => response);
+      await expect
+        .poll(
+          async () => {
+            const { rows } = await pool.query(
+              "SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+              [pid],
+            );
+            return rows.length;
+          },
+          { timeout: 5000 },
+        )
+        .toBe(1);
       await evaluator.query("COMMIT");
       const res = await save;
       expect(res.statusCode).toBe(409);
       expect(res.json().error.details.code).toBe("panel_locked");
     } finally {
-      evaluator.release();
+      try {
+        await evaluator.query("ROLLBACK");
+      } finally {
+        evaluator.release();
+      }
     }
   });
 });

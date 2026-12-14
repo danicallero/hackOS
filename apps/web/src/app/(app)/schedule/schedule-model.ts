@@ -13,13 +13,12 @@ import { normalizeSearchText } from "@/lib/search-text";
 import type { Tone } from "@/lib/tones";
 import type { Language } from "@/lib/types";
 
-export type ScheduleStatus = "draft" | "scheduled" | "public" | "staffOnly";
+export type ScheduleStatus = "draft" | "scheduled" | "public";
 
 export const SCHEDULE_STATUS_TONES: Record<ScheduleStatus, Tone> = {
   draft: "neutral",
   scheduled: "warning",
   public: "info",
-  staffOnly: "neutral",
 };
 
 /**
@@ -28,15 +27,8 @@ export const SCHEDULE_STATUS_TONES: Record<ScheduleStatus, Tone> = {
  * a full rundown of every activity, past and future alike — so whether an
  * item happens to be running right now is not a status and is deliberately
  * not derived here; the times are already in the Starts/Ends columns.
- *
- * An item with no audience tag is staff-only, full stop — visibility/publishAt
- * only describe when a *tagged* audience gets to see an item, and the API
- * forces both back to hidden/null the moment an item has no audience (H59
- * follow-up, schedule_visibility_requires_audience), so a staff-only item
- * never goes through "draft"/"scheduled": it's always visible to staff.
  */
 export function scheduleStatus(item: PublicScheduleItem, now = Date.now()): ScheduleStatus {
-  if ((item.audiences ?? []).length === 0) return "staffOnly";
   if (item.visibility === "shown") return "public";
   // `visibility` is the answer, not a hint: a *past* publishAt on a hidden
   // item is spent (the publisher worker flips visibility itself when the date
@@ -52,17 +44,14 @@ export function scheduleStatusLabel(status: ScheduleStatus, t: Translate): strin
     draft: t("hiddenOption"),
     scheduled: t("dataStatusScheduled"),
     public: t("statusPublic"),
-    staffOnly: t("statusStaffOnly"),
   };
   return labels[status];
 }
 
 /**
- * H59: who a live item is shown to, independent of visibility/publishAt.
- * Staff always sees everything implicitly and is never a stored value or a
- * selectable checkbox; leaving all three unchecked means "staff-only".
- * Anonymous/public web+TV feeds are served the same slice as "participant" —
- * there is no separate "public" audience.
+ * H59: who a live item is shown to, independent of visibility/publishAt: the
+ * roles it names, or everyone when it names none. Staff always sees
+ * everything implicitly and is never a stored value.
  */
 export function scheduleAudienceLabel(
   audience: ScheduleAudience,
@@ -70,13 +59,7 @@ export function scheduleAudienceLabel(
   roleNames?: ReadonlyMap<number, string>,
 ): string {
   const roleId = roleAudienceId(audience);
-  if (roleId !== null) return roleNames?.get(roleId) ?? t("rolesTitle");
-  const labels = {
-    sponsor: t("audienceSponsor"),
-    participant: t("audienceParticipant"),
-    mentor: t("audienceMentor"),
-  } as const;
-  return labels[audience as keyof typeof labels];
+  return (roleId !== null ? roleNames?.get(roleId) : undefined) ?? t("rolesTitle");
 }
 
 // --- Keyboard grid navigation (H59) ---------------------------------------
@@ -433,12 +416,12 @@ export function filterScheduleItems(
   {
     query,
     audienceFilter,
-    staffOnlyFilter,
+    everyoneFilter,
     kindFilter,
   }: {
     query: string;
     audienceFilter: ReadonlySet<ScheduleAudience>;
-    staffOnlyFilter: boolean;
+    everyoneFilter: boolean;
     kindFilter: ReadonlySet<ActivityKind>;
   },
 ): PublicScheduleItem[] {
@@ -448,10 +431,10 @@ export function filterScheduleItems(
         normalizeSearchText(`${item.title} ${item.location ?? ""} ${ownerNames(item)}`).includes(q),
       )
     : items;
-  if (audienceFilter.size > 0 || staffOnlyFilter) {
+  if (audienceFilter.size > 0 || everyoneFilter) {
     list = list.filter((item) => {
       const audiences = item.audiences ?? [];
-      if (audiences.length === 0) return staffOnlyFilter;
+      if (audiences.length === 0) return everyoneFilter;
       return audiences.some((a) => audienceFilter.has(a));
     });
   }

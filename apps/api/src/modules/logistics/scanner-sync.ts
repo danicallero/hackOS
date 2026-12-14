@@ -19,6 +19,52 @@ export const SCANNER_ROSTER_CAPABILITIES = [
   CAPABILITIES.SCHEDULE_MANAGE,
 ] as const;
 
+const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
+const isoOrNull = (value: unknown): string | null =>
+  value instanceof Date ? value.toISOString() : null;
+
+// biome-ignore lint/suspicious/noExplicitAny: raw pg row from the snapshot query
+function snapshotPerson(row: any) {
+  return {
+    userId: row.id as number,
+    email: row.email as string,
+    role: orNull<string>(row.role),
+    hasCapabilities: Boolean(row.has_capabilities),
+    isEnterpriseJudge: Boolean(row.is_enterprise_judge),
+    eventAccess: Boolean(row.event_access),
+    ticketToken: orNull<string>(row.ticket_token),
+    badgeId: orNull<string>(row.badge_id),
+    revokedBadgeIds: (row.badge_id_history as string[]) ?? [],
+    name: orNull<string>(row.name),
+    surname: orNull<string>(row.surname),
+    photoUrl: photoUrl(Number(row.id), orNull<string>(row.photo_key)),
+    dni: orNull<string>(row.dni),
+    accepted: Boolean(row.accepted),
+    confirmed: Boolean(row.confirmed),
+    intolerances: row.intolerances as Array<{ id: number; label: Record<string, string> }>,
+    foodIntoleranceNotes: orNull<string>(row.food_intolerance_notes),
+    notes: orNull<string>(row.notes),
+    lastPresenceKind: orNull<"in" | "out">(row.last_presence_kind),
+    lastPresenceAt: isoOrNull(row.last_presence_at),
+  };
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: raw pg row from the snapshot query
+function snapshotActivity(row: any) {
+  return {
+    id: row.id as number,
+    name: row.name as string,
+    category: row.category as string,
+    requiresScan: Boolean(row.requires_scan),
+    startsAt: isoOrNull(row.starts_at),
+    // H50 extension: mirrors the linked schedule item's translations (H25/H26
+    // scanner stations), same fields as schedule's own snapshot read.
+    primaryLanguage: (row.primary_language as Language | null) ?? "es",
+    nameI18n: (row.name_i18n as Record<string, string> | null) ?? {},
+    descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
+  };
+}
+
 /**
  * H22-H26 scanner seed/sync payload. Native scanners keep this deliberately
  * small dataset in SQLite: identity/card data needed at the point of scan,
@@ -140,41 +186,8 @@ export async function scannerSnapshot(actorId?: number) {
 
   return {
     generatedAt: new Date().toISOString(),
-    people: peopleResult.rows.map((row) => ({
-      userId: row.id as number,
-      email: row.email as string,
-      role: (row.role as string | null) ?? null,
-      hasCapabilities: Boolean(row.has_capabilities),
-      isEnterpriseJudge: Boolean(row.is_enterprise_judge),
-      eventAccess: Boolean(row.event_access),
-      ticketToken: (row.ticket_token as string | null) ?? null,
-      badgeId: (row.badge_id as string | null) ?? null,
-      revokedBadgeIds: (row.badge_id_history as string[]) ?? [],
-      name: (row.name as string | null) ?? null,
-      surname: (row.surname as string | null) ?? null,
-      photoUrl: photoUrl(Number(row.id), (row.photo_key as string | null) ?? null),
-      dni: (row.dni as string | null) ?? null,
-      accepted: Boolean(row.accepted),
-      confirmed: Boolean(row.confirmed),
-      intolerances: row.intolerances as Array<{ id: number; label: Record<string, string> }>,
-      foodIntoleranceNotes: (row.food_intolerance_notes as string | null) ?? null,
-      notes: (row.notes as string | null) ?? null,
-      lastPresenceKind: (row.last_presence_kind as "in" | "out" | null) ?? null,
-      lastPresenceAt:
-        row.last_presence_at instanceof Date ? row.last_presence_at.toISOString() : null,
-    })),
-    activities: activitiesResult.rows.map((row) => ({
-      id: row.id as number,
-      name: row.name as string,
-      category: row.category as string,
-      requiresScan: Boolean(row.requires_scan),
-      startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : null,
-      // H50 extension: mirrors the linked schedule item's translations (H25/H26
-      // scanner stations), same fields as schedule's own snapshot read.
-      primaryLanguage: (row.primary_language as Language | null) ?? "es",
-      nameI18n: (row.name_i18n as Record<string, string> | null) ?? {},
-      descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
-    })),
+    people: peopleResult.rows.map(snapshotPerson),
+    activities: activitiesResult.rows.map(snapshotActivity),
     activityStates: statesResult.rows.map((row) => ({
       userId: row.user_id as number,
       activityId: row.activity_id as number,

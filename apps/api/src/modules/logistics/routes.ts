@@ -17,6 +17,7 @@ import { ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { pageSlice } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import {
   type RouteAccessPolicy,
@@ -36,6 +37,7 @@ import {
 import { logisticsTopicForFixture } from "./active-broadcast.js";
 import { activityScan } from "./activities.js";
 import { buildGoogleSaveUrl } from "./google-wallet.js";
+import { serveLegacyAudiences, toRoleAudiences } from "./legacy-audiences.js";
 import { exportMealPlanCsv, mealPlanSummaries } from "./meal-plans.js";
 import { enqueueMealScanBatch } from "./offline-meals.js";
 import { listPeople, searchPeople } from "./people.js";
@@ -85,6 +87,7 @@ import {
   checkInBody,
   checkInUserBody,
   hoursExportQuery,
+  logisticsPeopleQuery,
   lookupBody,
   lookupUserBody,
   mealPlanActivityParam,
@@ -94,6 +97,7 @@ import {
   mealScanBatchBody,
   personSearchBody,
   presenceActivityPatchBody,
+  presenceListQuery,
   presenceLookupBody,
   presenceScanBody,
   presenceSignalBody,
@@ -273,11 +277,12 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.get(
     "/api/public/activities",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.publicContent),
       schema: {
         summary: "Published schedule, audience-aware",
         description:
-          "H47/H48/H59 schedule feed. Everyone else (including anonymous callers) always sees the participant slice, and signed-in mentor or sponsor callers additionally see items tagged for their own audience; a sponsor rep's sponsor audience is additive, so they see the entire participant schedule plus sponsor-tagged items on top, getting the coordinators (owners) and contactNote (never the staff-only notes) on the latter. Non-staff responses expose only the audience tags that apply to that caller, keeping client-side audience filters within the caller's actual access. Staff (a caller holding `schedule:read` or `schedule:manage`; any other capability, such as an attendee's own `queue:status`, does not count) is unconditionally exempt from both the audience filter *and* the visibility/publishAt one — the full run-of-show including drafts and items scheduled to reveal later, each with its notes, coordinators (owners)/contactNote, and its own `visibility` so a staff client can tell a draft apart from a live item (H59 follow-up: previewing a draft on the run-of-show shouldn't require publishing it first).",
+          "H47/H48/H59 schedule feed, including requiresScan and the linked activityId for scanner navigation. Everyone else (including anonymous callers) sees the items without audience plus those naming a role they hold; holders of the Sponsor role also get the coordinators (owners) and contactNote (never the staff-only notes) on the items tagged with it. Non-staff responses expose only the audience tags that apply to that caller, keeping client-side audience filters within the caller's actual access. Staff (a caller holding `schedule:read` or `schedule:manage`; any other capability, such as an attendee's own `queue:status`, does not count) is unconditionally exempt from both the audience filter *and* the visibility/publishAt one — the full run-of-show including drafts and items scheduled to reveal later, each with its notes, coordinators (owners)/contactNote, and its own `visibility` so a staff client can tell a draft apart from a live item (H59 follow-up: previewing a draft on the run-of-show shouldn't require publishing it first).",
         response: { 200: z.object({ items: z.array(publicActivitySchema) }) },
       },
     },
@@ -325,12 +330,17 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       ...routeAccess(access.logisticsRead),
       preHandler: logisticsRead,
       schema: {
-        summary: "Full people roster for the logistics people finder",
+        querystring: logisticsPeopleQuery,
+        summary: "People roster for the logistics people finder",
         description:
-          "Unlike /api/logistics/people/search (query-required), this returns the whole active roster — id, name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) — for a client-side directory that filters locally, mirroring the mobile app's offline-synced people finder (H22-H24). Capped at 2000 rows (no pagination UI is planned for this list). Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
+          "Unlike /api/logistics/people/search (query-required), this lists the active roster — id, name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) (H22-H24). Without `limit` it returns every active person, never truncated, as `{ items }`. With `limit` (1-200, plus `offset`) it returns that page as `{ items, total }`, ordered by surname, name, id, where `total` counts the roster matching `q` (case- and accent-insensitive match on name, surname, email, DNI or current badge id). `q` also narrows the unpaged list. Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
       },
     },
-    async (req) => ({ items: await listPeople(actor(req.userId)) }),
+    async (req) =>
+      listPeople(actor(req.userId), {
+        q: req.query.q,
+        page: { limit: req.query.limit, offset: req.query.offset },
+      }),
   );
 
   // ── H22 accreditation ────────────────────────────────────────────────────
@@ -480,17 +490,43 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
 
   typed.get(
     "/api/presence/hours",
-    { ...routeAccess(access.presenceRead), preHandler: presenceRead },
-    async (req) => allHours({ actorId: actor(req.userId) }),
+    {
+      ...routeAccess(access.presenceRead),
+      preHandler: presenceRead,
+      schema: {
+        querystring: presenceListQuery,
+        summary: "Presence hours per person",
+        description:
+          "Hours of presence for every person with presence signals this edition (H24), ordered by user id. Without `limit` the response is the bare array of `{ userId, name, surname, hours }`. With `limit` (1-200, plus `offset`) it is `{ items, total }` for that page, `total` being everyone with signals.",
+      },
+    },
+    async (req) => {
+      const all = await allHours({ actorId: actor(req.userId) });
+      const page = { limit: req.query.limit, offset: req.query.offset };
+      return page.limit === undefined ? all : { items: pageSlice(all, page), total: all.length };
+    },
   );
 
   // Staff reconciliation queue: open sessions, stale ones flagged (H24).
   typed.get(
     "/api/presence/open",
-    { ...routeAccess(access.presenceRead), preHandler: presenceRead },
-    async (req) => ({
-      items: await openSessions({ actorId: actor(req.userId) }),
-    }),
+    {
+      ...routeAccess(access.presenceRead),
+      preHandler: presenceRead,
+      schema: {
+        querystring: presenceListQuery,
+        summary: "Open presence sessions",
+        description:
+          "People currently inside whose last door scan is an entry, longest-silent first, stale ones flagged (H24). Without `limit` the response is `{ items }` with every open session. With `limit` (1-200, plus `offset`) it is `{ items, total }` for that page, `total` being all open sessions.",
+      },
+    },
+    async (req) => {
+      const all = await openSessions({ actorId: actor(req.userId) });
+      const page = { limit: req.query.limit, offset: req.query.offset };
+      return page.limit === undefined
+        ? { items: all }
+        : { items: pageSlice(all, page), total: all.length };
+    },
   );
 
   typed.get(
@@ -727,7 +763,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: mealPlanSummariesQuery,
         summary: "Planned sponsor meal headcounts",
         description:
-          "Per meal offered to sponsors (meal-kind activity whose schedule entry includes the `sponsor` audience, ended meals included): how many sponsor representatives plan to attend, declined, or have not answered, plus the intolerance breakdown and the number with dietary notes among those attending. Aggregates only; excludes inactive and anonymized accounts, and counts only test accounts for a synthetic review operator (real ones otherwise). Hidden schedule entries are not offered. `activityId` narrows to one meal. Requires logistics statistics access.",
+          "Per meal offered to sponsors (meal-kind activity whose attendance is asked of sponsors, ended meals included): how many sponsor representatives plan to attend, declined, or have not answered, plus the intolerance breakdown and the number with dietary notes among those attending. Aggregates only; excludes inactive and anonymized accounts, and counts only test accounts for a synthetic review operator (real ones otherwise). Hidden schedule entries are not offered. `activityId` narrows to one meal. Requires logistics statistics access.",
         response: { 200: mealPlanSummariesResponse },
       },
     },
@@ -835,6 +871,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.get(
     "/api/schedule",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleRead),
       preHandler: scheduleRead,
       schema: {
@@ -843,7 +880,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           "Every schedule item, drafts included, with owners, for the staff run-of-show " +
           "(H48, H59). Open to `schedule:read` (view only) and `schedule:manage` holders. " +
           "`liveActivityAudience` says whether the item's audience gets an " +
-          "attendee Live Activity (#966). Each item carries its `speakers` (ordered) and linked `enterprises`.",
+          "attendee Live Activity (#966). Each item carries its `speakers` (ordered) and linked `enterprises`, " +
+          "and the `activityId` to scan against (H25), null when it has no activity.",
       },
     },
     async () => listSchedule(),
@@ -869,6 +907,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.post(
     "/api/schedule",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleManage),
       preHandler: scheduleManage,
       schema: {
@@ -876,7 +915,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         summary: "Create a schedule item",
         description:
           "Creates a schedule item and its linked scanner activity (H48, H25, H26). " +
-          "`audiences` decides who sees it once shown (H59); `liveActivityAudience` " +
+          "`audiences` (publicly visible roles, empty = everyone) decides who sees it once shown (H59); `liveActivityAudience` " +
           "(default false) also gives that audience an attendee Live Activity (#966). " +
           "`rsvp` marks the activity as asking attendance to those kinds from creation. " +
           "`speakerUserIds` (ordered) and `enterpriseIds` link speakers and companies; " +
@@ -895,7 +934,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           endsAt: req.body.endsAt,
           visibility: req.body.visibility,
           publishAt: req.body.publishAt ?? null,
-          audiences: req.body.audiences,
+          audiences: await toRoleAudiences(req.body.audiences),
           contactNote: req.body.contactNote ?? null,
           notes: req.body.notes ?? null,
           liveActivityAudience: req.body.liveActivityAudience,
@@ -910,6 +949,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.patch(
     "/api/schedule/:id",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleManage),
       preHandler: scheduleManage,
       schema: {
@@ -934,7 +974,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         endsAt: req.body.endsAt,
         visibility: req.body.visibility,
         publishAt: req.body.publishAt,
-        audiences: req.body.audiences,
+        audiences: await toRoleAudiences(req.body.audiences),
         contactNote: req.body.contactNote,
         notes: req.body.notes,
         liveActivityAudience: req.body.liveActivityAudience,
@@ -980,6 +1020,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.put(
     "/api/schedule/:id/translations",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleManage),
       preHandler: scheduleManage,
       schema: {

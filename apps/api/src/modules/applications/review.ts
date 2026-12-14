@@ -1,3 +1,5 @@
+import type pg from "pg";
+
 import { withTransaction } from "../../db/pool.js";
 
 import { audit } from "../../lib/audit.js";
@@ -76,6 +78,56 @@ export async function returnToDraft(
 
 // ── review (H13) ─────────────────────────────────────────────────────────────
 
+/** H53: folds this save into the author's audit row of the last 30 minutes, if one exists. */
+async function mergeIntoEditSession(
+  client: pg.PoolClient,
+  session: { authorId: number; responseId: number; editSessionId: string },
+  score: number | null,
+  changedFields: string[],
+): Promise<boolean> {
+  const merged = await client.query(
+    `UPDATE audit_log
+        SET last_edited_at = clock_timestamp(),
+          changed_fields = ARRAY(SELECT DISTINCT unnest(changed_fields || ARRAY(SELECT jsonb_array_elements_text($5::jsonb)))),
+          after = after || jsonb_build_object(
+          'score', $4::int, 'last_edited_at', clock_timestamp(),
+          'changed_fields', (SELECT jsonb_agg(DISTINCT field)
+            FROM jsonb_array_elements_text((after->'changed_fields') || $5::jsonb) AS fields(field)))
+      WHERE id = (SELECT id FROM audit_log
+        WHERE actor_id = $1 AND entity_type = 'application_response' AND entity_id = $2
+          AND action = 'review_scored' AND after->>'edit_session_id' = $3
+          AND created_at > now() - interval '30 minutes'
+        ORDER BY id DESC LIMIT 1)
+      RETURNING id`,
+    [
+      session.authorId,
+      String(session.responseId),
+      session.editSessionId,
+      score,
+      JSON.stringify(changedFields),
+    ],
+  );
+  return Boolean(merged.rowCount);
+}
+
+type ReviewValues = { score: number | null; notes: string | null };
+
+async function readOwnReview(
+  client: pg.PoolClient,
+  responseId: number,
+  authorId: number,
+): Promise<ReviewValues> {
+  const { rows } = await client.query<ReviewValues>(
+    `SELECT score, notes FROM applicant_reviews WHERE response_id = $1 AND author_id = $2`,
+    [responseId, authorId],
+  );
+  return rows[0] ?? { score: null, notes: null };
+}
+
+function changedReviewFields(before: ReviewValues, next: ReviewValues): string[] {
+  return (["score", "notes"] as const).filter((field) => before[field] !== next[field]);
+}
+
 export async function upsertReview(
   authorId: number,
   responseId: number,
@@ -85,45 +137,21 @@ export async function upsertReview(
 ): Promise<void> {
   await withTransaction(async (client) => {
     await lockResponse(client, responseId, authorId); // ensures the response exists and is in scope
-    const { rows: previous } = await client.query<{ score: number | null; notes: string | null }>(
-      `SELECT score, notes FROM applicant_reviews WHERE response_id = $1 AND author_id = $2`,
-      [responseId, authorId],
-    );
-    const before = previous[0] ?? { score: null, notes: null };
+    const before = await readOwnReview(client, responseId, authorId);
     const next = { score: score ?? null, notes: notes ?? null };
-    if (before.score === next.score && before.notes === next.notes) return;
+    // H53: one bounded editing session, without retaining private review text.
+    // The response lock serializes saves, including the first audit insertion.
+    const changedFields = changedReviewFields(before, next);
+    if (changedFields.length === 0) return;
     await client.query(
       `INSERT INTO applicant_reviews (response_id, author_id, score, notes)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (response_id, author_id)
        DO UPDATE SET score = EXCLUDED.score, notes = EXCLUDED.notes`,
-      [responseId, authorId, score ?? null, notes ?? null],
+      [responseId, authorId, next.score, next.notes],
     );
-    // H53: one bounded editing session, without retaining private review text.
-    // The response lock serializes saves, including the first audit insertion.
-    const changedFields = [
-      ...(before.score !== next.score ? ["score"] : []),
-      ...(before.notes !== next.notes ? ["notes"] : []),
-    ];
-    if (editSessionId) {
-      const merged = await client.query(
-        `UPDATE audit_log
-            SET last_edited_at = clock_timestamp(),
-              changed_fields = ARRAY(SELECT DISTINCT unnest(changed_fields || ARRAY(SELECT jsonb_array_elements_text($5::jsonb)))),
-              after = after || jsonb_build_object(
-              'score', $4::int, 'last_edited_at', clock_timestamp(),
-              'changed_fields', (SELECT jsonb_agg(DISTINCT field)
-                FROM jsonb_array_elements_text((after->'changed_fields') || $5::jsonb) AS fields(field)))
-          WHERE id = (SELECT id FROM audit_log
-            WHERE actor_id = $1 AND entity_type = 'application_response' AND entity_id = $2
-              AND action = 'review_scored' AND after->>'edit_session_id' = $3
-              AND created_at > now() - interval '30 minutes'
-            ORDER BY id DESC LIMIT 1)
-          RETURNING id`,
-        [authorId, String(responseId), editSessionId, next.score, JSON.stringify(changedFields)],
-      );
-      if (merged.rowCount) return;
-    }
+    const session = editSessionId && { authorId, responseId, editSessionId };
+    if (session && (await mergeIntoEditSession(client, session, next.score, changedFields))) return;
     await audit(client, {
       actorId: authorId,
       entityType: "application_response",

@@ -1,33 +1,68 @@
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FilterMenu } from "@/components/filter-menu";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { ListFooter } from "@/components/list-footer";
+import { EmptyState } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { canBrowseHelpDesk, filterHelpers, type HelperCard } from "@/lib/help-desk";
+import { apiFetch } from "@/lib/api";
+import { canBrowseHelpDesk, filterHelpers, type HelperCard, type HelpTopic } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
 import { useHelpResource } from "@/lib/use-help-resource";
+import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
+import { AvatarStack } from "./avatar-stack";
 import { HelpPage, HelpText } from "./primitives";
-import { HelperRow } from "./rows";
+import { HelpRowsSkeleton } from "./row-skeleton";
+import { HelperRow, HelpGroup } from "./rows";
+
+const HELPERS_PATH = "/api/helpdesk/helpers";
+const SEARCH_DELAY_MS = 250;
+const helperId = (helper: HelperCard) => helper.userId;
 
 /** H63: published helpers, searchable by name or category, available ones first (server order). */
 export function HelpersScreen() {
   const { t } = useLocale();
   const { me } = useMeContext();
   const allowed = canBrowseHelpDesk(me?.capabilities ?? []);
-  const result = useHelpResource<{ helpers: HelperCard[] }>(
-    allowed ? "/api/helpdesk/helpers" : null,
-  );
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim().slice(0, 80)), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
   const [roles, setRoles] = useState<string[]>([]);
   const [topicIds, setTopicIds] = useState<number[]>([]);
-  const all = result.data?.helpers ?? [];
+  // Roles and categories are filtered here, so choosing one loads the whole directory.
+  const active = roles.length > 0 || topicIds.length > 0;
+  const fetchPage = useCallback(
+    async (offset: number, limit: number, signal?: AbortSignal) => {
+      const base = `${HELPERS_PATH}?${search ? `q=${encodeURIComponent(search)}&` : ""}`;
+      const read = (path: string) =>
+        apiFetch<{ helpers: HelperCard[]; total?: number }>(path, { signal });
+      const { helpers, total } = await read(`${base}limit=${limit}&offset=${offset}`);
+      // Available helpers come first; their number heads the groups before every page is in.
+      const inside =
+        offset === 0 && total !== undefined
+          ? (await read(`${base}availableNow=true&limit=1`)).total
+          : undefined;
+      return { items: helpers, total, inside };
+    },
+    [search],
+  );
+  const pages = usePageWindow(fetchPage, search);
+  const result = useHelpResource(allowed ? HELPERS_PATH : null, pages.fetcher);
+  const list = useInfiniteList({
+    window: pages,
+    resource: result,
+    keyOf: helperId,
+    exhaust: active,
+  });
+  const all = result.data?.items ?? [];
   // A helper's page opens on what this row already shows (H63, #935), from memory only.
   useEffect(() => {
     seedPeople(
-      (result.data?.helpers ?? []).map((helper) => ({
+      (result.data?.items ?? []).map((helper) => ({
         userId: helper.userId,
         displayName: helper.displayName,
         photoUrl: helper.photoUrl,
@@ -37,18 +72,20 @@ export function HelpersScreen() {
     );
   }, [result.data]);
   const helpers = result.data
-    ? filterHelpers(all, { query, kinds: [], roles, topicIds })
+    ? filterHelpers(all, { query: "", kinds: [], roles, topicIds })
     : undefined;
-  // Roles and categories present in the list; the menu stays open while they are toggled.
-  const roleOptions = [
-    ...new Set(
-      all.map((helper) => helper.visibleRoleName).filter((role): role is string => !!role),
-    ),
-  ].sort((a, b) => a.localeCompare(b));
-  const topicOptions = [
-    ...new Map(all.flatMap((helper) => helper.topics).map((topic) => [topic.id, topic])).values(),
-  ].sort((a, b) => a.name.localeCompare(b.name));
-  const active = roles.length > 0 || topicIds.length > 0;
+  // Every option seen so far, so a search never takes choices out of the menu.
+  const seen = useRef({ roles: new Set<string>(), topics: new Map<number, HelpTopic>() });
+  for (const helper of all) {
+    if (helper.visibleRoleName) seen.current.roles.add(helper.visibleRoleName);
+    for (const topic of helper.topics) seen.current.topics.set(topic.id, topic);
+  }
+  const roleOptions = [...seen.current.roles].sort((a, b) => a.localeCompare(b));
+  const topicOptions = [...seen.current.topics.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  const total = active ? undefined : result.data?.total;
+  const inside = active ? undefined : result.data?.inside;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const filter = (
@@ -87,20 +124,18 @@ export function HelpersScreen() {
       title={t("helpHelpers")}
       fixedTitle
       refresh={() => result.load()}
-      filter={allowed && all.length > 0 ? filter : undefined}
+      filter={allowed && (roleOptions.length || topicOptions.length) ? filter : undefined}
+      onEndReached={list.onEndReached}
       search={allowed ? { placeholder: t("helpSearchHelpers"), onChange: setQuery } : undefined}
     >
       {!allowed ? (
         <HelpText>{t("helpNoAccess")}</HelpText>
       ) : (
         <>
-          <RequestFeedback
-            loading={result.loading && !result.data}
-            error={result.error}
-            onRetry={() => void result.load()}
-          />
-          {helpers?.length === 0 ? (
-            all.length > 0 ? (
+          {result.loading && !result.data ? <HelpRowsSkeleton /> : null}
+          <RequestFeedback error={result.error} onRetry={() => void result.load()} />
+          {helpers?.length === 0 && !list.hasMore ? (
+            all.length > 0 || search ? (
               <NoResultsState
                 onClear={
                   active
@@ -115,22 +150,48 @@ export function HelpersScreen() {
               <EmptyState icon="person.2" title={t("helpNoHelpers")} />
             )
           ) : null}
-          {helpers?.length ? (
-            <Section>
-              {helpers.map((helper, index) => (
-                <View key={helper.userId}>
-                  {index > 0 ? <Separator inset={76} /> : null}
-                  <HelperRow
-                    helper={helper}
-                    href={{
-                      pathname: "/help-desk/helper/[id]",
-                      params: { id: helper.userId },
-                    }}
+          {[
+            {
+              title: t("helpInside"),
+              items: helpers?.filter((helper) => helper.present) ?? [],
+              count: inside,
+            },
+            {
+              title: t("helpOutside"),
+              items: helpers?.filter((helper) => !helper.present) ?? [],
+              count: total !== undefined && inside !== undefined ? total - inside : undefined,
+            },
+          ].map((group) =>
+            group.items.length ? (
+              <HelpGroup
+                key={group.title}
+                title={group.title}
+                count={group.count ?? group.items.length}
+                trailing={
+                  <AvatarStack
+                    people={group.items.map((helper) => ({
+                      userId: helper.userId,
+                      name: helper.displayName,
+                      photoUrl: helper.photoUrl,
+                    }))}
                   />
-                </View>
-              ))}
-            </Section>
-          ) : null}
+                }
+              >
+                {group.items.map((helper) => (
+                  <HelperRow
+                    key={helper.userId}
+                    helper={helper}
+                    href={{ pathname: "/help-desk/helper/[id]", params: { id: helper.userId } }}
+                  />
+                ))}
+              </HelpGroup>
+            ) : null,
+          )}
+          <ListFooter
+            loading={list.loadingMore}
+            error={list.moreError}
+            onRetry={() => void list.loadMore()}
+          />
         </>
       )}
     </HelpPage>

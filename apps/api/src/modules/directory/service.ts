@@ -9,7 +9,7 @@ import {
   NotFoundError,
 } from "../../lib/errors.js";
 import { photoUrl, safePdfFilename } from "../../lib/profile-files.js";
-import { hasEventAccess } from "../identity/role.js";
+import { hasEventAccess, highestVisibleRoleNameSql } from "../identity/role.js";
 import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
 import { readPublishedMentor } from "./mentor.js";
 import type { PublicProfileInput, SocialLink } from "./schemas.js";
@@ -18,7 +18,8 @@ import type { PublicProfileInput, SocialLink } from "./schemas.js";
  * Opt-in public profiles (#934, #935), shown to the attendees who scan the
  * person's badge; there is no browsable listing. Every field a reader can see is listed in
  * `entrySql`; anything else about a person (email, badge, intolerances,
- * roles, presence, teammates, storage keys) never leaves this module.
+ * presence, teammates, storage keys) never leaves this module. The one role
+ * shown is the name of the highest visible one (H8), as on a badge.
  */
 export interface DirectoryEntry {
   userId: number;
@@ -29,6 +30,8 @@ export interface DirectoryEntry {
   bio: string | null;
   locationNote: string | null;
   socials: SocialLink[];
+  /** Name of the person's highest visible role (H8); null when they hold none. */
+  roleName: string | null;
   /** Authenticated CV route, only while the person shares it. */
   cvUrl: string | null;
   /** The person's shown repositories, each by id (#935). */
@@ -66,6 +69,8 @@ export interface DirectoryProject {
   kind: "project";
   id: number;
   name: string;
+  /** The published `challenges` this project takes part in. */
+  challengeIds: number[];
 }
 
 interface EntryRow {
@@ -75,6 +80,7 @@ interface EntryRow {
   headline: string | null;
   bio: string | null;
   location_note: string | null;
+  role_name: string | null;
   socials: SocialLink[];
   has_cv: boolean;
   projects: DirectoryProject[];
@@ -194,6 +200,7 @@ function entrySql(profiles: string, mentorOnly = false): string {
          p.headline,
          p.bio,
          p.location_note,
+         ${highestVisibleRoleNameSql("u.id")} AS role_name,
          COALESCE((SELECT jsonb_agg(s) FROM jsonb_array_elements(p.socials) s
                     WHERE s->>'kind' <> 'github'), '[]'::jsonb)
          || COALESCE((SELECT jsonb_build_array(
@@ -202,7 +209,18 @@ function entrySql(profiles: string, mentorOnly = false): string {
                        WHERE ga.user_id = u.id AND p.show_github AND ${!mentorOnly}), '[]'::jsonb) AS socials,
          (p.share_cv AND COALESCE(fcv.key, p.cv_key) IS NOT NULL) AS has_cv,
          COALESCE((
-           SELECT jsonb_agg(jsonb_build_object('kind', 'project', 'id', sr.id, 'name', sr.name) ORDER BY sr.id)
+           SELECT jsonb_agg(jsonb_build_object('kind', 'project', 'id', sr.id, 'name', sr.name, 'challengeIds',
+                    COALESCE((
+                      SELECT jsonb_agg(c.id ORDER BY c.title, c.id)
+                        FROM challenges c
+                       WHERE c.visibility = 'visible' AND c.is_test_account = false
+                         AND c.event_key = current_edition()
+                         AND (EXISTS (SELECT 1 FROM project_challenges pc
+                                       WHERE pc.challenge_id = c.id AND pc.repo_id = sr.id)
+                           OR EXISTS (SELECT 1 FROM queue_entries qe
+                                       WHERE qe.challenge_id = c.id AND qe.repo_id = sr.id
+                                         AND qe.status NOT IN ('cancelled', 'disqualified')))
+                    ), '[]'::jsonb)) ORDER BY sr.id)
              FROM (${SHOWN_REPOS_SQL}) sr
          ), '[]'::jsonb) AS projects,
          COALESCE((
@@ -226,7 +244,7 @@ function entrySql(profiles: string, mentorOnly = false): string {
             WHERE ss.user_id = u.id AND ${!mentorOnly} AND s.event_key = current_edition()
               AND s.visibility = 'shown'
               AND (s.publish_at IS NULL OR s.publish_at <= now())
-              AND 'participant' = ANY (s.audiences)
+              AND cardinality(s.audiences) = 0
          ), '[]'::jsonb) AS activities,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'logoUrl', m.logo_url, 'logoNegativeUrl', m.logo_negative_url) ORDER BY m.sp_id)
@@ -251,7 +269,12 @@ const VISIBLE_WHERE = `
 /** `cvPath` differs for the owner's preview, which reads their own CV route. */
 function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): DirectoryEntry {
   const userId = Number(row.user_id);
-  const projects = row.projects.map(({ kind, id, name }) => ({ kind, id: Number(id), name }));
+  const projects = row.projects.map(({ kind, id, name, challengeIds }) => ({
+    kind,
+    id: Number(id),
+    name,
+    challengeIds: challengeIds.map(Number),
+  }));
   return {
     userId,
     displayName: row.display_name,
@@ -259,6 +282,7 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
     headline: row.headline,
     bio: row.bio,
     locationNote: row.location_note,
+    roleName: row.role_name,
     socials: row.socials.map(({ kind, url }) => ({ kind, url })),
     cvUrl: row.has_cv ? cvPath : null,
     projects,
@@ -325,7 +349,7 @@ async function sharedOnPublicSurface(
           WHERE ss.user_id = u.id AND s.visibility = 'shown'
             AND s.event_key = current_edition()
             AND (s.publish_at IS NULL OR s.publish_at <= now())
-            AND 'participant' = ANY (s.audiences))
+            AND cardinality(s.audiences) = 0)
        OR EXISTS (
          SELECT 1 FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
           WHERE sp.user_id = u.id AND e.visibility = 'visible' AND e.event_key = current_edition()

@@ -20,6 +20,17 @@ export async function readEventReminder(db: Queryable): Promise<EventReminder | 
   return rows[0] ?? null;
 }
 
+async function assertSchedulable(client: Queryable, scheduledAt: Date): Promise<void> {
+  const event = await client.query(
+    "SELECT name, event_starts_at, now() AS clock FROM event_config WHERE id = 1",
+  );
+  const saved = event.rows[0];
+  if (!saved?.name?.trim() || !saved.event_starts_at)
+    throw new BadRequestError("Save the event name and opening time before scheduling a reminder");
+  if (scheduledAt <= saved.clock || scheduledAt >= saved.event_starts_at)
+    throw new BadRequestError("Schedule the reminder in the future, before the event opens");
+}
+
 /** H45/H52: part of the same transaction and Save action as event settings. */
 export async function saveEventReminder(
   client: Queryable,
@@ -30,32 +41,23 @@ export async function saveEventReminder(
     "SELECT id, scheduled_at FROM event_email_reminders WHERE status = 'scheduled' FOR UPDATE",
   );
   const before = rows[0] ?? null;
-  if (scheduledAt) {
-    const event = await client.query(
-      "SELECT name, event_starts_at, now() AS clock FROM event_config WHERE id = 1",
-    );
-    const saved = event.rows[0];
-    if (!saved?.name?.trim() || !saved.event_starts_at)
-      throw new BadRequestError(
-        "Save the event name and opening time before scheduling a reminder",
-      );
-    if (scheduledAt <= saved.clock || scheduledAt >= saved.event_starts_at)
-      throw new BadRequestError("Schedule the reminder in the future, before the event opens");
-  }
-  if (before && scheduledAt?.getTime() === before.scheduled_at.getTime()) return;
-  if (!before && !scheduledAt) return;
+  if (scheduledAt) await assertSchedulable(client, scheduledAt);
+  const unchanged = before
+    ? scheduledAt?.getTime() === before.scheduled_at.getTime()
+    : !scheduledAt;
+  if (unchanged) return;
   if (before)
     await client.query("UPDATE event_email_reminders SET status = 'cancelled' WHERE id = $1", [
       before.id,
     ]);
-  let after = null;
-  if (scheduledAt) {
-    const inserted = await client.query(
-      "INSERT INTO event_email_reminders (scheduled_at, created_by) VALUES ($1, $2) RETURNING id, scheduled_at",
-      [scheduledAt, actorId],
-    );
-    after = inserted.rows[0];
-  }
+  const after = scheduledAt
+    ? (
+        await client.query(
+          "INSERT INTO event_email_reminders (scheduled_at, created_by) VALUES ($1, $2) RETURNING id, scheduled_at",
+          [scheduledAt, actorId],
+        )
+      ).rows[0]
+    : null;
   await audit(client, {
     actorId,
     entityType: "event_email_reminder",

@@ -45,7 +45,7 @@ async function ownsEnterprise(userId: number, enterpriseId: number): Promise<boo
  * Returns how access was granted so the caller can restrict which fields an
  * owner (vs. an admin) is allowed to change.
  */
-async function assertCanEditEnterprise(
+export async function assertCanEditEnterprise(
   context: AuthorizationContext,
   enterpriseId: number,
 ): Promise<EnterpriseAccess> {

@@ -42,8 +42,8 @@ describe("router tab bar geometry", () => {
     expect(routerTabBarScrollBottomInset(insets, "android")).toBe(90);
   });
 
-  it("keeps six tablet destinations in a tall side column", () => {
-    expect(routerTabBarVerticalBudget(1032, 12, 1366)).toEqual({ direct: 6, withoutOverflow: 6 });
+  it("caps a tall side column at five direct destinations", () => {
+    expect(routerTabBarVerticalBudget(1032, 12, 1366)).toEqual({ direct: 5, withoutOverflow: 5 });
     expect(routerTabBarVerticalBudget(390, 12, 844)).toEqual({ direct: 3, withoutOverflow: 4 });
     expect(routerTabBarInsets(20, 1366, true).contentBottomInset).toBe(20);
   });

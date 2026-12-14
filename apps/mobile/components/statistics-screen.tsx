@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ScrollView, Text, type TextStyle, useColorScheme, View } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
-import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
@@ -128,7 +128,6 @@ export default function StatisticsScreen() {
           error={statsError}
           message={t("statisticsCouldNotLoad")}
           onRetry={() => void loadStats()}
-          retrying={statsLoading}
         />
       ) : null}
 
@@ -142,14 +141,14 @@ export default function StatisticsScreen() {
               value={displayCount(totalScans)}
               valueStyle={{ color: colors.label, fontVariant: ["tabular-nums"], fontWeight: "700" }}
             />
-            <Separator inset={48} />
+            <Separator inset={ROW_ICON_INSET} />
             <InfoRow
               icon="person.2.fill"
               label={t("statisticsPeopleReached")}
               value={displayCount(myStats?.uniquePeopleCount)}
               valueStyle={{ color: colors.label, fontVariant: ["tabular-nums"], fontWeight: "700" }}
             />
-            <Separator inset={48} />
+            <Separator inset={ROW_ICON_INSET} />
             <InfoRow
               icon="clock.arrow.circlepath"
               label={t("statisticsLastScan")}
@@ -164,14 +163,14 @@ export default function StatisticsScreen() {
               value={displayCount(myStats?.accreditationCount)}
               valueStyle={{ color: colors.secondaryLabel, ...countStyle }}
             />
-            <Separator inset={48} />
+            <Separator inset={ROW_ICON_INSET} />
             <InfoRow
               icon="door.left.hand.open"
               label={t("myStatsPresence")}
               value={displayCount(myStats?.presenceCount)}
               valueStyle={{ color: colors.secondaryLabel, ...countStyle }}
             />
-            <Separator inset={48} />
+            <Separator inset={ROW_ICON_INSET} />
             <InfoRow
               icon="list.bullet.rectangle"
               label={t("myStatsActivity")}

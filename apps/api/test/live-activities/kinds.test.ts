@@ -84,7 +84,7 @@ async function scheduleItem(
       startsIn,
       startsIn + (options.durationMinutes ?? 45),
       options.visibility ?? "shown",
-      options.audiences ?? ["participant"],
+      options.audiences ?? [],
       options.optIn ?? true,
     ],
   );
@@ -165,7 +165,12 @@ describe("attendee activity (H59)", () => {
     ]);
     const talk = await scheduleItem({ startsInMinutes: 5 });
     const live = await scheduleItem({ title: "Live", startsInMinutes: -5 });
-    const sponsorsOnly = await scheduleItem({ title: "Sponsors", audiences: ["sponsor"] });
+    const sponsorRole = await createRole([], { name: "Sponsor guests" });
+    await assignRole(sponsorRep, sponsorRole);
+    const sponsorsOnly = await scheduleItem({
+      title: "Sponsors",
+      audiences: [`role:${sponsorRole}`],
+    });
     await scheduleItem({ title: "Not opted in", optIn: false });
     await scheduleItem({ title: "Draft", visibility: "hidden", audiences: [] });
     await scheduleItem({ title: "Too far", startsInMinutes: 40 });
@@ -186,6 +191,7 @@ describe("attendee activity (H59)", () => {
 
     const rep = await mine(sponsorRep);
     expect(rep.attendeeActivities.map((a) => a.scheduleId)).toContain(sponsorsOnly);
+    expect(result.attendeeActivities.map((a) => a.scheduleId)).not.toContain(sponsorsOnly);
   });
 });
 

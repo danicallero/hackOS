@@ -1093,3 +1093,397 @@ layers outside the visual effect view's ancestry.
 ### Validation
 Record the transition on Liquid Glass iOS and inspect the controls at rest
 and in motion against a backdrop that makes refraction visible.
+
+## [R041] Tune a liked blur, never replace it
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-07
+
+### Trigger
+Content shows badly under a floating title or controls on iOS.
+
+### Lesson
+The wanted edge is the soft fading `TopEdgeBlur`. A solid band, a native bar's
+hard-edged material or a clipped fixed header were each rejected.
+
+### Action
+Follow `docs/DESIGN.md` §12 "iOS blur is one soft edge": adjust the blur's
+height, keep the technique.
+
+### Validation
+Scroll content under it on iOS and check that no edge or slab is visible.
+
+## [R042] A layout defect fixed on one surface is fixed on every sibling
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-08
+
+### Trigger
+A report about one screen's layout (a backdrop that stops short of a side
+column, an off-centre button label, a hard-edged scroll header) when other
+screens share the same pattern.
+
+### Lesson
+The same defect was reported screen by screen (sign-in, onboarding, update
+required, Schedule detail) because each surface drew its own backdrop, button
+or header. Fixing only the reported one leaves its siblings wrong and invites
+the next report.
+
+### Action
+Before closing the report, grep for every surface that uses the same pattern
+and either fix all of them or move the behaviour into one shared component
+(`SideBleed` for full-bleed backdrops, `LiquidDockRow` for onboarding actions,
+`TopEdgeBlur` for scroll edges), then use that component everywhere.
+
+### Validation
+Open each sibling surface on the iPad and the folded Duo, in both
+orientations, and check the same defect is gone.
+
+## [R043] Keep swipe rows opaque over their actions
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+A swipeable row sits inside a translucent card.
+
+### Mistake
+A transparent row exposed the action buttons through its text; fading the actions made both unreadable during the gesture.
+
+### Lesson
+The moving row must hide the actions beneath it while the uncovered actions retain their contrast.
+
+### Action
+Give the moving row an opaque, theme-appropriate surface and keep the revealed actions fully legible.
+
+### Validation
+Inspect the closed, partially swiped and fully open row in light and dark appearances, including long values.
+
+### Exceptions
+None.
+
+## [R44] Reuse the app's component; delete the bespoke copy
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+A screen needs a filter, card, row, tile or menu that another screen already has.
+
+### Mistake
+The help desk drew its own filter menu and invented cards beside Schedule's native `FilterMenu` and the shared rows.
+
+### Lesson
+A look-alike is a defect: the user compares every screen with the best existing one. Build from the shared component unchanged.
+
+### Action
+Grep for the existing component first, use it with its own props, and delete the parallel implementation in the same change.
+
+### Validation
+No custom code remains for what a shared component does; the screen matches its sibling side by side.
+
+### Exceptions
+A genuinely new interaction no shared component covers.
+
+## [R45] Controls and headers never change on a tab switch
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+A screen switches between tabs or views that share a toolbar, filter or header.
+
+### Mistake
+The filter was disabled while the next tab loaded (de-saturating, then re-saturating), and rows, notices and the switcher mounted or unmounted as data arrived.
+
+### Lesson
+Chrome is constant across tabs: same enabled state, size and position. Content swaps, chrome does not flicker or jump.
+
+### Action
+Keep every tab's data loaded so a switch shows rows already in memory; give each tab tab-appropriate options instead of disabling; reserve the room of anything that arrives late (skeletons in the real geometry).
+
+### Validation
+A test presses every tab, including with empty data, and asserts the toolbar and control row are identical.
+
+### Exceptions
+A control that is genuinely unavailable by permission.
+
+## [R46] A bar title reserves room for the bar's buttons
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+A custom compact title shares the bar with native toolbar items.
+
+### Mistake
+The title ran under the pencil and cancel pill: its trailing inset was a magic number.
+
+### Lesson
+The title ends before the controls, whatever their count or language.
+
+### Action
+Compute the inset from the items shown (`toolbarInset`): native items are counted, a text label is measured with a hidden Text `onLayout`.
+
+### Validation
+Unit-test that the inset grows with each icon and label; check a long title with all actions.
+
+### Exceptions
+Titles the native bar lays out itself.
+
+## [R47] Never clip text; give numbers a fixed column
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+Showing a position, count or time in a row or beside a label.
+
+### Mistake
+Fixed heights or a lineHeight below the font size sliced digits.
+
+### Lesson
+Text needs its natural line height; numbers that vary from 1 to 1000 sit in a fixed-width column with tabular numerals.
+
+### Action
+Drop fixed heights on text, use tabular-nums and a reserved width, and test with 1, 10 and 1000.
+
+### Validation
+Render the extremes and check no glyph is cut.
+
+### Exceptions
+None.
+
+## [R48] Do not restate information
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+Adding a symbol, label or date next to something already said.
+
+### Mistake
+A symbol for the status and another for the queue position, a bare time (22:14) with no label, the title in both bar and body, the lifebuoy mark on every row.
+
+### Lesson
+Each fact appears once, labelled. A time without a label means nothing; a symbol that adds nothing is noise.
+
+### Action
+One symbol per state, position as a labelled fact, relative age as `Asked 12 min ago`, absolute dates only in History.
+
+### Validation
+Read each row aloud: every symbol and number must answer a question the text does not.
+
+### Exceptions
+None.
+
+## [R49] Check every colour against the real gradient
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+Text or a symbol sits on a wash, mesh or gradient.
+
+### Mistake
+Orange and green symbols on blue and green washes, and faint grey secondary text, were unreadable.
+
+### Lesson
+Contrast is measured against the actual stops, with any overlay, in light and dark, not assumed.
+
+### Action
+Use the label colour on washes; keep semantic hues for neutral surfaces. Extend `help-contrast` when a new colour appears.
+
+### Validation
+The contrast test covers every stop and the mesh's peak alpha at 4.5:1.
+
+### Exceptions
+None.
+
+## [R50] Lists stay neutral; colour belongs inside an opened detail
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+Styling a tab, list or settings page.
+
+### Mistake
+Coloured and page-wide gradient backgrounds were put on neutral list screens.
+
+### Lesson
+Lists are plain like Schedule; the state-driven gradient lives only in a detail, toned down.
+
+### Action
+No wash on tabs or lists; use hairlines and the shared row language.
+
+### Validation
+Compare the list with Schedule in light and dark.
+
+### Exceptions
+None.
+
+## [R51] Tutorials and previews are built from the real components
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+Making an onboarding, tutorial or mock of a screen.
+
+### Mistake
+A hand-drawn mockup drifted from the screens it taught.
+
+### Lesson
+A mock is the real component in the same state, so it cannot disagree with the app.
+
+### Action
+Render the real row, card and controls with sample data and disable only the interactions.
+
+### Validation
+Change the real component and see the tutorial change.
+
+### Exceptions
+None.
+
+## [R52] A visual defect report covers the whole sibling set
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-10
+
+### Trigger
+The user reports a screenshot defect.
+
+### Mistake
+Only the shown instance was fixed and completion was claimed without checking each defect in code.
+
+### Lesson
+A defect is a pattern: find every sibling with it and prove each fix with a test.
+
+### Action
+List each defect, grep the siblings, fix all, add a regression test per defect.
+
+### Validation
+Each reported defect maps to a changed line and a test before saying done. For a transient layout jump, inspect consecutive frames from first appearance through the settled state; a settled screenshot cannot prove it is gone.
+
+### Exceptions
+None.
+
+## [R53] A state tells the user what to do now, and keeps its name and colour
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+Naming a status or button.
+
+### Mistake
+States were described passively and differed between list and detail.
+
+### Lesson
+Use the imperative for actions and one name and colour per state everywhere.
+
+### Action
+Define the state once (`HELP_STATUS`) and reuse it in rows, filters and detail.
+
+### Validation
+Grep the label keys: one source per state.
+
+### Exceptions
+None.
+
+## [R54] Do only what the user asked on a surface they scoped
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+The user limits a change to named fixes on a screen.
+
+### Mistake
+A full redesign of the networking profile was started when only a route title and a preview exit were asked.
+
+### Lesson
+Scope is part of the instruction: a narrow fix stays narrow, and nobody else's uncommitted work is reverted.
+
+### Action
+Change only the named behaviour, report anything else noticed, and never revert files you did not author.
+
+### Validation
+The diff of that surface contains only the requested changes.
+
+### Exceptions
+None.
+
+## [R55] Never shrink text to fit inside rows; pin sizes and fix the columns
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-10
+
+### Trigger
+Putting a number, label or caption in a list row, a column or any layout that
+animates, and reaching for `adjustsFontSizeToFit` / `minimumFontScale` so it
+"always fits".
+
+### Mistake
+The queue position and its caption used `adjustsFontSizeToFit`. On iOS the
+shrink is decided from the first measured width, which inside a row that is
+still laying out (or animating) can be near zero, so identical rows rendered
+the figure at about 10 pt in one row and the caption at about 10 pt in
+another, while a third was fine. Unit tests passed: they cannot see rendering.
+The same class had already been reported as clipped digits (R47).
+
+### Lesson
+Shrink-to-fit is a runtime measurement, so the same props give different sizes
+by timing. Text size must be a pure function of data and the type scale: pick
+the style by digit count in JS, give the column a fixed width wide enough for
+the largest case, and keep one line with `numberOfLines`.
+
+### Action
+Never use `adjustsFontSizeToFit` or `minimumFontScale` in lists, rows,
+columns next to animated layouts, or anywhere a width is measured late.
+`pnpm check:font-shrink` fails on any file outside its allowlist, which holds
+only single-line chrome labels. Before declaring a text or layout change done,
+read every `Text` style it touches against `theme/tokens.ts` and compare the
+sizes in a screenshot against the scale, light and dark, in several rows at once.
+
+### Validation
+A regression test renders the extremes (1, 2, 10, 100, 1000) and asserts the
+props (no shrink props, one line) and the fixed `fontSize` per digit count. A
+passing component test is not evidence of what the screen looks like: a change
+to size or layout also needs an explicit check of each style value.
+
+### Exceptions
+A single-line chrome label inside a fixed-size control (listed in
+`scripts/check-font-shrink.mjs`), never one that sits in a row.
+

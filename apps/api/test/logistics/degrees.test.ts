@@ -184,7 +184,7 @@ describe("degree directory", () => {
         secondApplicant,
         applications[0].id,
         versions[0].id,
-        JSON.stringify({ degree: source.id, minor_degree: target.id, note: "kept" }),
+        JSON.stringify({ degree: source.id, minor_degree: source.id, note: "kept" }),
         JSON.stringify({ degree: String(source.id) }),
       ],
     );
@@ -278,5 +278,126 @@ describe("degree directory", () => {
         [source.id, target.id],
       ]),
     ).toMatchObject({ rowCount: 2 });
+  });
+
+  it("requires sign-in to propose and allows one suggestion per user", async () => {
+    const a = await getApp();
+    const proposer = await createUser();
+    const propose = (name: string, headers?: Record<string, string>) =>
+      a.inject({
+        method: "POST",
+        url: "/api/public/degrees/propose",
+        ...(headers ? { headers } : {}),
+        payload: { name },
+      });
+    expect((await propose("Anonymous Degree")).statusCode).toBe(401);
+    const first = await propose("Proposed Degree", asUser(proposer));
+    expect(first.statusCode).toBe(201);
+    expect(first.json().proposed_by).toBe(proposer);
+    const second = await propose("Another Degree", asUser(proposer));
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error.details).toMatchObject({ code: "degree_suggestion_exists" });
+  });
+
+  it("returns one row for concurrent equivalent proposals", async () => {
+    const a = await getApp();
+    const [one, two] = await Promise.all([createUser(), createUser()]);
+    const [first, second] = await Promise.all([
+      a.inject({
+        method: "POST",
+        url: "/api/public/degrees/propose",
+        headers: asUser(one),
+        payload: { name: "Computer   Engineering" },
+      }),
+      a.inject({
+        method: "POST",
+        url: "/api/public/degrees/propose",
+        headers: asUser(two),
+        payload: { name: " computer engineering " },
+      }),
+    ]);
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 201]);
+    expect(first.json().id).toBe(second.json().id);
+  });
+
+  it("creates, renames with normalized whitespace and searches (H12)", async () => {
+    const a = await getApp();
+    const manager = await createUserWithCapabilities([CAPABILITIES.INTOLERANCES_MANAGE]);
+    const headers = asUser(manager);
+    const created = await a.inject({
+      method: "POST",
+      url: "/api/degrees",
+      headers,
+      payload: { name: "Physics" },
+    });
+    expect(created.statusCode).toBe(201);
+    const renamed = await a.inject({
+      method: "PATCH",
+      url: `/api/degrees/${created.json().id}`,
+      headers,
+      payload: { name: "  Applied   Physics " },
+    });
+    expect(renamed.json().name).toBe("Applied Physics");
+    const found = await a.inject({ method: "GET", url: "/api/public/degrees?q=applied" });
+    expect(found.json().degrees).toEqual([{ id: created.json().id, name: "Applied Physics" }]);
+    const clash = await a.inject({
+      method: "POST",
+      url: "/api/degrees",
+      headers,
+      payload: { name: "Other" },
+    });
+    expect(
+      (
+        await a.inject({
+          method: "PATCH",
+          url: `/api/degrees/${clash.json().id}`,
+          headers,
+          payload: { name: "Applied Physics" },
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await a.inject({
+          method: "PATCH",
+          url: "/api/degrees/999999",
+          headers,
+          payload: { name: "Ghost" },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await a.inject({
+          method: "POST",
+          url: "/api/degrees",
+          headers: asUser(await createUser()),
+          payload: { name: "Nope" },
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
+
+  it("deletes safely when an old form version has a non-array template", async () => {
+    const a = await getApp();
+    const manager = await createUserWithCapabilities([CAPABILITIES.INTOLERANCES_MANAGE]);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      `INSERT INTO university_degrees (name) VALUES ('Unused') RETURNING id`,
+    );
+    const { rows: applications } = await pool.query(
+      `INSERT INTO applications (name, template) VALUES ('Form', '[]'::jsonb) RETURNING id`,
+    );
+    await pool.query(
+      `INSERT INTO application_form_versions (application_id, version, template)
+       VALUES ($1, 1, '{}'::jsonb)`,
+      [applications[0].id],
+    );
+    const deleted = await a.inject({
+      method: "DELETE",
+      url: `/api/degrees/${rows[0].id}`,
+      headers: asUser(manager),
+    });
+    expect(deleted.statusCode).toBe(204);
   });
 });

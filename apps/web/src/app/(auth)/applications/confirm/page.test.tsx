@@ -7,11 +7,17 @@ const state = vi.hoisted(() => ({
   currentUserId: 42 as number | null,
   sessionStatus: "authenticated" as "authenticated" | "unauthenticated",
   push: vi.fn(),
+  replace: vi.fn(),
+  actionState: "done" as "done" | "ready",
+  linkStatus: "other" as "other" | "confirmed" | "declined" | "expired",
+  pending: false,
+  requestError: null as Error | null,
   refresh: vi.fn(async () => {}),
   signOut: vi.fn(async () => ({ error: null })),
 }));
+const router = { push: state.push, replace: state.replace };
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => router,
   useSearchParams: () => new URLSearchParams("token=confirmation"),
 }));
 vi.mock("@/lib/i18n", () => ({
@@ -24,12 +30,27 @@ vi.mock("@/lib/session", () => ({
     refresh: state.refresh,
   }),
 }));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  api: {
+    post: async () => {
+      if (state.requestError) throw state.requestError;
+      return { status: state.linkStatus };
+    },
+  },
+}));
+vi.mock("@/lib/onboarding", () => ({
+  ONBOARDING_PATH: "/onboarding",
+  readOnboarding: async () => ({}),
+  forPerson: (value: unknown) => value,
+  hasPendingOnboarding: () => state.pending,
+}));
 vi.mock("@/lib/auth-client", () => ({ signOut: state.signOut }));
 vi.mock("@/hooks/use-email-link-token", () => ({ useEmailLinkToken: () => "confirmation" }));
 vi.mock("../lib", () => ({
   isConfirmExpiredError: () => false,
   useTokenAction: () => ({
-    state: "done",
+    state: state.actionState,
     result: {
       user_id: 42,
       status: "confirmed",
@@ -66,6 +87,12 @@ describe("acceptance confirmation", () => {
     state.currentUserId = 42;
     state.sessionStatus = "authenticated";
     state.push.mockClear();
+    state.replace.mockClear();
+    state.actionState = "done";
+    state.linkStatus = "other";
+    state.pending = false;
+    state.requestError = null;
+    sessionStorage.clear();
     state.refresh.mockClear();
     state.signOut.mockClear();
     container = document.createElement("div");
@@ -95,6 +122,48 @@ describe("acceptance confirmation", () => {
     expect(state.signOut).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [true, "/onboarding?next=%2Fsettings%2Fprofile%3Ftab%3Dwallet"],
+    [false, "/settings/profile?tab=wallet"],
+  ])("routes a consumed confirmation according to pending onboarding (%s)", async (pending, destination) => {
+    state.actionState = "ready";
+    state.linkStatus = "confirmed";
+    state.pending = pending;
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(state.replace).toHaveBeenCalledWith(destination);
+  });
+
+  it.each(["declined", "expired"] as const)("explains an unavailable %s spot", async (status) => {
+    state.actionState = "ready";
+    state.linkStatus = status;
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(container.textContent).toContain(
+      status === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc",
+    );
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, false],
+    [500, true],
+  ] as const)("offers retry for status %s only when useful", async (status, canRetry) => {
+    const { ApiError } = await import("@/lib/api");
+    state.actionState = "ready";
+    state.requestError = new ApiError(status, "error", "Failure");
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(
+      [...container.querySelectorAll("button")].some((button) => button.textContent === "retry"),
+    ).toBe(canRetry);
+  });
+
+  it("keeps an unused link on the confirmation action", async () => {
+    state.actionState = "ready";
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("confirmPlace");
+  });
+
   it("closes a different account's session", async () => {
     state.currentUserId = 7;
     await act(async () => root.render(<ConfirmSpotPage />));
@@ -105,7 +174,9 @@ describe("acceptance confirmation", () => {
     state.currentUserId = null;
     state.sessionStatus = "unauthenticated";
     await act(async () => root.render(<ConfirmSpotPage />));
-    expect(container.querySelector('a[href="/login?next=%2Fmy-applications"]')).not.toBeNull();
+    expect(
+      container.querySelector('a[href="/login?next=%2Fapplications%2Fconfirm"]'),
+    ).not.toBeNull();
     expect(container.querySelector('[data-testid="ticket-qr"]')).toBeNull();
     expect(state.signOut).not.toHaveBeenCalled();
   });

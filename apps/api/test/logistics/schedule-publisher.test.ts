@@ -28,7 +28,7 @@ async function createScheduleItem(opts: {
 }): Promise<number> {
   const { rows } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, publish_at, audiences)
-     VALUES ($1, now() + interval '1 day', now() + interval '1 day 1 hour', $2, $3, '{participant}')
+     VALUES ($1, now() + interval '1 day', now() + interval '1 day 1 hour', $2, $3, '{}')
      RETURNING id`,
     [`Activity ${crypto.randomUUID()}`, opts.visibility, opts.publishAt],
   );
@@ -79,6 +79,27 @@ describe("schedule visibility publisher (H47, H48, issue #80)", () => {
 });
 
 describe("GET /api/public/activities (H47, H49)", () => {
+  it("exposes the scannable activity linked to a visible schedule item", async () => {
+    const { buildTestApp } = await import("../helpers.js");
+    const app = await buildTestApp();
+    try {
+      const id = await createScheduleItem({ visibility: "shown", publishAt: null });
+      await pool.query("UPDATE schedule SET requires_scan = true WHERE id = $1", [id]);
+      const { rows } = await pool.query(
+        "INSERT INTO activities (name, category, requires_scan, schedule_id) VALUES ($1, $2, true, $3) RETURNING id",
+        ["Scannable", "other", id],
+      );
+      const res = await app.inject({ method: "GET", url: "/api/public/activities" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().items.find((item: { id: number }) => item.id === id)).toMatchObject({
+        requiresScan: true,
+        activityId: Number(rows[0].id),
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
   it("only returns items inside their visibility window", async () => {
     const { buildTestApp } = await import("../helpers.js");
     const app = await buildTestApp();

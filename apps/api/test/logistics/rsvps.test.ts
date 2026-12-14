@@ -73,7 +73,7 @@ async function activity(
   const startsAt = new Date(Date.now() + (options.startsInHours ?? 72) * HOUR);
   const { rows: schedule } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-     VALUES ('Item', $1, $2, $3, ARRAY['participant','sponsor']) RETURNING id`,
+     VALUES ('Item', $1, $2, $3, '{}') RETURNING id`,
     [startsAt, new Date(startsAt.getTime() + HOUR), options.hidden ? "hidden" : "shown"],
   );
   const { rows } = await pool.query(
@@ -390,7 +390,7 @@ describe("attendance asked at creation", () => {
         startsAt: startsAt.toISOString(),
         endsAt: new Date(startsAt.getTime() + HOUR).toISOString(),
         visibility: "shown",
-        audiences: ["participant"],
+        audiences: [],
         rsvp: { enabled: true, kinds: ["participant"] },
       },
     });
@@ -424,7 +424,7 @@ describe("attendance asked at creation", () => {
       startsAt: startsAt.toISOString(),
       endsAt: new Date(startsAt.getTime() + HOUR).toISOString(),
       visibility: "shown",
-      audiences: ["participant"],
+      audiences: [],
       rsvp: { enabled: true, kinds: [] },
     };
     const empty = await app.inject({

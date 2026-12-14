@@ -16,6 +16,7 @@ export {
 } from "./layout";
 export { SCREEN_TITLE, SCREEN_TITLE_CENTER, TWO_PANE_BAND } from "./screen-title";
 export {
+  CONTROL_INSET,
   MIN_TARGET,
   motion,
   pointer,

@@ -746,7 +746,7 @@ describe("New Live Activity kinds (#966)", () => {
       for (const [slot, text] of found) {
         // Legacy form names all follow the same native five-minute / Always-On
         // precision policy; each surface still supplies its own font size.
-        // The attendee and deadline activities lead with their countdown, as Luma does.
+        // The attendee and deadline activities lead with their countdown.
         const compact =
           name.startsWith("attendee") || name.startsWith("deadline")
             ? "compactLeading"

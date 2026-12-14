@@ -1,4 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { PoolClient } from "pg";
 
 import { withTransaction } from "../../db/pool.js";
 
@@ -241,80 +242,185 @@ export async function moveToTop(
 }
 
 const DISQUALIFY_FROM = ["waiting", "called", "in_room", "presenting"];
+const CANCEL_FROM = ["waiting", "called"];
+
+/** Terminal exit from the queue with a history row and an audit row in one transaction. */
+async function endEntry(
+  entryId: number,
+  actorId: number,
+  action: "disqualify" | "cancel",
+  newStatus: "disqualified" | "cancelled",
+  from: string[],
+  reason: string | undefined,
+): Promise<QueueEntryRow> {
+  return transitionEntry(async (client) => {
+    const entry = await lockEntry(client, entryId);
+    await assertEntryFixtureScope(client, actorId, entryId);
+    assertFrom(entry, from, action);
+    const res = await client.query(
+      `UPDATE queue_entries SET status = $2, precalled_at = NULL WHERE id = $1 RETURNING *`,
+      [entryId, newStatus],
+    );
+    await writeQueueHistory(client, {
+      audit: false,
+      entryId,
+      actorId,
+      previousStatus: entry.status,
+      newStatus,
+      action,
+      reason,
+    });
+    await audit(client, {
+      actorId,
+      entityType: "queue_entry",
+      entityId: entryId,
+      action,
+      before: { status: entry.status },
+      after: { status: newStatus },
+      reason,
+    });
+    return res.rows[0];
+  });
+}
 
 /** Manual, audited, for repeated no-shows (H34). Terminal — no automatic path back in. */
-export async function disqualify(
+export function disqualify(
   entryId: number,
   actorId: number,
   reason: string,
 ): Promise<QueueEntryRow> {
-  return transitionEntry(async (client) => {
-    const entry = await lockEntry(client, entryId);
-    await assertEntryFixtureScope(client, actorId, entryId);
-    assertFrom(entry, DISQUALIFY_FROM, "disqualify");
-    const res = await client.query(
-      `UPDATE queue_entries SET status = 'disqualified', precalled_at = NULL WHERE id = $1 RETURNING *`,
-      [entryId],
-    );
-    await writeQueueHistory(client, {
-      audit: false,
-      entryId,
-      actorId,
-      previousStatus: entry.status,
-      newStatus: "disqualified",
-      action: "disqualify",
-      reason,
-    });
-    await audit(client, {
-      actorId,
-      entityType: "queue_entry",
-      entityId: entryId,
-      action: "disqualify",
-      before: { status: entry.status },
-      after: { status: "disqualified" },
-      reason,
-    });
-    return res.rows[0];
-  });
+  return endEntry(entryId, actorId, "disqualify", "disqualified", DISQUALIFY_FROM, reason);
 }
 
 /** Admin cleanup (repo withdrawn, duplicate, etc). Not one of the H29-H40 actions but low-risk to expose. */
-export async function cancelEntry(
+export function cancelEntry(
   entryId: number,
   actorId: number,
   reason?: string,
 ): Promise<QueueEntryRow> {
-  return transitionEntry(async (client) => {
-    const entry = await lockEntry(client, entryId);
-    await assertEntryFixtureScope(client, actorId, entryId);
-    assertFrom(entry, ["waiting", "called"], "cancel");
-    const res = await client.query(
-      `UPDATE queue_entries SET status = 'cancelled', precalled_at = NULL WHERE id = $1 RETURNING *`,
-      [entryId],
-    );
-    await writeQueueHistory(client, {
-      audit: false,
-      entryId,
-      actorId,
-      previousStatus: entry.status,
-      newStatus: "cancelled",
-      action: "cancel",
-      reason,
-    });
-    await audit(client, {
-      actorId,
-      entityType: "queue_entry",
-      entityId: entryId,
-      action: "cancel",
-      before: { status: entry.status },
-      after: { status: "cancelled" },
-      reason,
-    });
-    return res.rows[0];
-  });
+  return endEntry(entryId, actorId, "cancel", "cancelled", CANCEL_FROM, reason);
 }
 
 // ── manual call (any team, any position, H37 search-and-bring-in) ──────────
+
+/** The room's row and serving queue, locked so a concurrent reassignment cannot interleave. */
+async function lockTargetRoom(
+  client: PoolClient,
+  entry: QueueEntryRow,
+  roomId: number,
+): Promise<{ name: string; location: string | null }> {
+  const entryGroup = await client.query<{ queue_group_id: number }>(
+    `SELECT queue_group_id
+       FROM queue_group_challenges
+      WHERE challenge_id = $1
+      FOR SHARE`,
+    [entry.challenge_id],
+  );
+  const targetRoom = await client.query<{ name: string; location: string | null }>(
+    `SELECT name, location FROM rooms WHERE id = $1 FOR UPDATE`,
+    [roomId],
+  );
+  const room = targetRoom.rows[0];
+  if (!room) throw new NotFoundError("Room not found", { roomId });
+  const lockedMapping = await client.query<{ queue_group_id: number }>(
+    `SELECT queue_group_id
+       FROM room_queue_groups
+      WHERE room_id = $1
+      FOR UPDATE`,
+    [roomId],
+  );
+  const entryGroupId = entryGroup.rows[0]?.queue_group_id ?? null;
+  if (entryGroupId == null || lockedMapping.rows[0]?.queue_group_id !== entryGroupId) {
+    throw new ConflictError("Room does not serve this queue", {
+      entryId: entry.id,
+      roomId,
+      queueGroupId: entryGroupId,
+    });
+  }
+  return room;
+}
+
+function assertManualCallTransition(
+  entry: QueueEntryRow,
+  targetStatus: "called" | "in_room",
+  roomId: number,
+): void {
+  const entryId = entry.id;
+  if (entry.status === targetStatus) {
+    throw new ConflictError(`Entry is already ${targetStatus}`, { entryId });
+  }
+  if (targetStatus === "called" && entry.status !== "waiting") {
+    throw new ConflictError("Only a waiting team can be sent to a waiting room", { entryId });
+  }
+  if (targetStatus === "in_room" && !["waiting", "called"].includes(entry.status)) {
+    throw new ConflictError("Only a waiting or called team can enter a room", { entryId });
+  }
+  if (
+    targetStatus === "in_room" &&
+    entry.status === "called" &&
+    entry.assigned_room_id != null &&
+    entry.assigned_room_id !== roomId
+  ) {
+    throw new ConflictError("Entry is assigned to another room", {
+      entryId,
+      assignedRoomId: entry.assigned_room_id,
+      roomId,
+    });
+  }
+}
+
+function teamMemberBusy(entryId: number): ConflictError {
+  return new ConflictError("Team has a member busy in another room (H30)", {
+    entryId,
+    code: ERROR_REASONS.TEAM_MEMBER_BUSY,
+  });
+}
+
+async function assertTeamCanTakeRoom(
+  client: PoolClient,
+  entry: QueueEntryRow,
+  fixtureMarker: boolean,
+): Promise<void> {
+  if (await isRepoIneligibleForJudging(client, entry.repo_id)) {
+    throw new ConflictError("Project is not eligible for judging", {
+      entryId: entry.id,
+      repoId: entry.repo_id,
+    });
+  }
+  if (
+    await findBusyMemberEntry(client, entry.repo_id, {
+      excludeEntryId: entry.id,
+      fixtureMarker,
+    })
+  ) {
+    throw teamMemberBusy(entry.id);
+  }
+}
+
+async function placeEntryInRoom(
+  client: PoolClient,
+  entryId: number,
+  roomId: number,
+  targetStatus: "called" | "in_room",
+): Promise<QueueEntryRow> {
+  try {
+    const res = await client.query(
+      `UPDATE queue_entries
+          SET status = $1, assigned_room_id = $2,
+              called_at = COALESCE(called_at, now()), precalled_at = NULL
+        WHERE id = $3
+        RETURNING *`,
+      [targetStatus, roomId, entryId],
+    );
+    return res.rows[0];
+  } catch (err) {
+    if (isUniqueViolation(err, "one_active_entry_per_repo")) throw teamMemberBusy(entryId);
+    if (isUniqueViolation(err)) {
+      throw new ConflictError("Room already has an active team", { roomId });
+    }
+    throw err;
+  }
+}
 
 export async function manualCall(
   entryId: number,
@@ -334,105 +440,10 @@ export async function manualCall(
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
     scopedMarker = fixtureMarker;
     await assertQueueRoomScope(client, actorId, roomId);
-    const entryGroup = await client.query<{ queue_group_id: number }>(
-      `SELECT queue_group_id
-         FROM queue_group_challenges
-        WHERE challenge_id = $1
-        FOR SHARE`,
-      [entry.challenge_id],
-    );
-    const targetRoom = await client.query<{
-      id: number;
-      name: string;
-      location: string | null;
-      queue_group_id: number | null;
-    }>(
-      `SELECT r.id, r.name, r.location, rqg.queue_group_id
-         FROM rooms r
-         LEFT JOIN room_queue_groups rqg ON rqg.room_id = r.id
-        WHERE r.id = $1
-        FOR UPDATE OF r`,
-      [roomId],
-    );
-    const room = targetRoom.rows[0];
-    if (!room) throw new NotFoundError("Room not found", { roomId });
-    const lockedMapping = await client.query<{ queue_group_id: number }>(
-      `SELECT queue_group_id
-         FROM room_queue_groups
-        WHERE room_id = $1
-        FOR UPDATE`,
-      [roomId],
-    );
-    room.queue_group_id = lockedMapping.rows[0]?.queue_group_id ?? null;
-    const entryGroupId = entryGroup.rows[0]?.queue_group_id ?? null;
-    if (entryGroupId == null || room.queue_group_id !== entryGroupId) {
-      throw new ConflictError("Room does not serve this queue", {
-        entryId,
-        roomId,
-        queueGroupId: entryGroupId,
-      });
-    }
-    if (entry.status === targetStatus) {
-      throw new ConflictError(`Entry is already ${targetStatus}`, { entryId });
-    }
-    if (targetStatus === "called" && entry.status !== "waiting") {
-      throw new ConflictError("Only a waiting team can be sent to a waiting room", { entryId });
-    }
-    if (targetStatus === "in_room" && !["waiting", "called"].includes(entry.status)) {
-      throw new ConflictError("Only a waiting or called team can enter a room", { entryId });
-    }
-    if (
-      targetStatus === "in_room" &&
-      entry.status === "called" &&
-      entry.assigned_room_id != null &&
-      entry.assigned_room_id !== roomId
-    ) {
-      throw new ConflictError("Entry is assigned to another room", {
-        entryId,
-        assignedRoomId: entry.assigned_room_id,
-        roomId,
-      });
-    }
-    if (await isRepoIneligibleForJudging(client, entry.repo_id)) {
-      throw new ConflictError("Project is not eligible for judging", {
-        entryId,
-        repoId: entry.repo_id,
-      });
-    }
-    if (
-      await findBusyMemberEntry(client, entry.repo_id, {
-        excludeEntryId: entry.id,
-        fixtureMarker,
-      })
-    ) {
-      throw new ConflictError("Team has a member busy in another room (H30)", {
-        entryId,
-        code: ERROR_REASONS.TEAM_MEMBER_BUSY,
-      });
-    }
-    let updated: QueueEntryRow;
-    try {
-      const res = await client.query(
-        `UPDATE queue_entries
-            SET status = $1, assigned_room_id = $2,
-                called_at = COALESCE(called_at, now()), precalled_at = NULL
-          WHERE id = $3
-          RETURNING *`,
-        [targetStatus, roomId, entryId],
-      );
-      updated = res.rows[0];
-    } catch (err) {
-      if (isUniqueViolation(err, "one_active_entry_per_repo")) {
-        throw new ConflictError("Team has a member busy in another room (H30)", {
-          entryId,
-          code: ERROR_REASONS.TEAM_MEMBER_BUSY,
-        });
-      }
-      if (isUniqueViolation(err)) {
-        throw new ConflictError("Room already has an active team", { roomId });
-      }
-      throw err;
-    }
+    const room = await lockTargetRoom(client, entry, roomId);
+    assertManualCallTransition(entry, targetStatus, roomId);
+    await assertTeamCanTakeRoom(client, entry, fixtureMarker);
+    const updated = await placeEntryInRoom(client, entryId, roomId, targetStatus);
 
     await clearWaitingSiblingPrecall(client, entry);
 

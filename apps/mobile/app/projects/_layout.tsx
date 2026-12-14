@@ -4,7 +4,12 @@ import { Platform } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderBackButton, hasScreenBelow } from "@/components/header-back-button";
 import { useLocale } from "@/lib/i18n";
-import { safeBack, sheetPresentation, useTabStackScreenOptions } from "@/lib/navigation";
+import {
+  glassSheetOptions,
+  safeBack,
+  sheetPresentation,
+  useTabStackScreenOptions,
+} from "@/lib/navigation";
 import { colors } from "@/theme/colors";
 export default function ProjectsLayout() {
   const router = useRouter();
@@ -44,9 +49,11 @@ export default function ProjectsLayout() {
         name="[id]"
         options={(props) => ({
           headerBackVisible: ownBack(props),
-          headerLargeTitle: true,
-          headerLargeTitleShadowVisible: false,
-          title: t("projectFields"),
+          // The page carries the name itself; a large native title would first show and then
+          // collapse as the project loads.
+          headerLargeTitle: false,
+          headerTransparent: true,
+          title: "",
         })}
       />
       <Stack.Screen name="challenge" options={{ title: "" }} />
@@ -54,11 +61,7 @@ export default function ProjectsLayout() {
         name="challenges"
         options={{
           headerBlurEffect: "none",
-          headerShadowVisible: false,
-          // An opaque bar would paint over the sheet's grabber: stay transparent, page color behind.
-          contentStyle: { backgroundColor: colors.background },
-          headerTransparent: true,
-          ...sheetPresentation,
+          ...glassSheetOptions({ backgroundColor: colors.background }),
           title: t("projectChallenges"),
         }}
       />
@@ -77,11 +80,7 @@ export default function ProjectsLayout() {
       <Stack.Screen
         name="invite"
         options={{
-          contentStyle: { backgroundColor: colors.surface },
-          headerBlurEffect: "none",
-          headerShadowVisible: false,
-          headerTransparent: true,
-          ...sheetPresentation,
+          ...glassSheetOptions({ backgroundColor: colors.surface }),
           title: t("projectInvite"),
         }}
       />
@@ -93,17 +92,6 @@ export default function ProjectsLayout() {
           headerShadowVisible: false,
           headerTransparent: Platform.OS === "ios",
           title: t("gallery"),
-        })}
-      />
-      {/* Compact title over the scrolling queue, like Open-source licenses: iOS blurs the scroll edge. */}
-      <Stack.Screen
-        name="queue"
-        options={(props) => ({
-          headerBackVisible: ownBack(props),
-          headerLargeTitle: false,
-          headerShadowVisible: false,
-          headerTransparent: Platform.OS === "ios",
-          title: t("projectQueue"),
         })}
       />
     </Stack>

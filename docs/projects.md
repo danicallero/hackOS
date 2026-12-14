@@ -48,6 +48,8 @@ contract, audited independently of participant windows (H21/H53).
 
 ## Phases and reads
 
+Staff project lists use the same batched projection as personal and gallery lists, so roster, challenge and file reads do not multiply with the number of projects.
+
 Event settings use the existing `GET/PUT /api/event` transaction and save scope.
 Fields are `projectDraftsOpenAt`, `projectSubmissionsCloseAt`,
 `projectDraftVisibility`, `projectGalleryOpensAt`, `projectGalleryAudience`
@@ -64,6 +66,11 @@ every 15 seconds for SQL-clock phase boundaries. Consent changes emit only a
 payload-free public invalidation. The configured web origin may make credentialed
 public reads for attendee-only galleries and winners; external catalog origins
 retain anonymous wildcard CORS.
+
+`GET /api/repos` (staff and scoped project list) is ordered by id and accepts an
+optional name search `q` (case- and accent-insensitive). Without `limit` it returns every
+project as `{repos}`; with `limit` (1..200) and `offset` it returns one page plus
+`total`. The web reads it whole in pages of 200.
 
 ## Gallery and files
 
@@ -101,7 +108,8 @@ visibility on each request.
 Multipart `POST /api/me/projects/:id/uploads?fieldKey=...` sniffs PNG/JPEG/WebP
 or PDF bytes, enforces field type/size limits and writes an idempotent project
 object key. Images receive WebP thumbnails. File answers are objectKey strings;
-the DTO's `files` array provides authorized original/thumbnail URLs.
+the DTO's `files` array provides authorized original/thumbnail URLs. The read
+route's `thumbnail` query accepts only `true` or `false`; `false` serves the original.
 Storage keys alone grant no access. Project deletion removes its storage prefix;
 H54 inventories originals and thumbnails uploaded by the removed subject before
 scrubbing database memberships and consent.
@@ -134,9 +142,12 @@ No project import capability or compatibility export remains.
 
 `POST /api/me/projects` creates a draft (H19; allowed while the draft phase is
 open) and `GET /api/me/projects` returns `{projects,canCreate}`. Members invite
-by email with `POST /api/me/projects/:id/invites`; the invitee answers with
+by email or an event-diary contact ID with `POST /api/me/projects/:id/invites`;
+each inviter has a limit of 10 attempts per 10 minutes and a one-minute
+cooldown per recipient across projects (429 responses include `Retry-After`).
+Successful idempotent replays do not consume the limit. The invitee answers with
 `POST /api/me/projects/:id/invites/accept|decline` and sees pending invitations
-at `GET /api/me/projects/invites`; `invitedBy` is the active inviter’s display
+at `GET /api/me/projects/invites`; invitation emails link to `/my-project` for the response. `invitedBy` is the active inviter’s display
 name (or null), never an internal user ID. Accepting locks the project and enforces
 `projectMaxTeamSize`. `PUT|DELETE /api/me/projects/:id/challenges/:challengeId`
 edit intended challenges; mandatory challenges are added automatically and
@@ -146,6 +157,20 @@ Staff create/edit projects with `POST /api/repos` and `PUT /api/repos/:id/draft`
 and enroll or withdraw all projects with
 `POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove` (H21), audited in
 the same transaction.
+
+## Staff project list (H18, H46)
+
+**Manage projects** reads one page at a time from `GET /api/repos` (50 rows):
+the server does the name search (case and accent insensitive), the `submission`
+and `challengeId` filters, the sort (`id`, `name`, `commits`, `pullRequests`
+plus `dir`; ties break by id) and the counts. A paged response returns `total`
+and `counts` (`draft`/`submitted`, computed over every filter except
+`submission`, shown on the status filter). Without `limit` the response is the
+unpaged list published mobile builds expect. `memberIds` lists the projects of
+the people chosen in Create project; sorting by GitHub activity needs
+`projects:read`. The commits and pull-request columns read
+`GET /api/projects/github-activity?repoIds=` for the rows on screen only. The
+winner picker searches the challenge's projects on the server (`challengeId`).
 
 ## Winner publication (H46, #1010)
 

@@ -18,7 +18,7 @@ describe("scheduleItemToForm liveActivityAudience", () => {
     endsAt: "2026-07-22T14:00:00.000Z",
     visibility: "shown",
     publishAt: null,
-    audiences: ["participant"],
+    audiences: [],
     contactNote: null,
     notes: null,
     owners: [],

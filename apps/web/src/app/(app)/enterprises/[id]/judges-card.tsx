@@ -18,7 +18,6 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { normalizeSearchText } from "@/lib/search-text";
 import type { UserList } from "@/lib/types";
 import { mutateMembership } from "./membership-mutation";
 
@@ -40,37 +39,30 @@ export function JudgesCard({ enterpriseId }: { enterpriseId: number }) {
     refetch: load,
   } = useLiveQuery(
     async () => {
-      const [roster, pool] = await Promise.all([
-        api.get<{ judges: Judge[] }>(`/api/enterprises/${enterpriseId}/judges`),
-        api.get<UserList>(`/api/enterprises/${enterpriseId}/judge-candidates`),
-      ]);
-      return { judges: roster.judges, candidates: pool.users };
+      const roster = await api.get<{ judges: Judge[] }>(`/api/enterprises/${enterpriseId}/judges`);
+      return { judges: roster.judges };
     },
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["enterprise", enterpriseId, "judges"] },
   );
   const judges = data?.judges ?? null;
-  const candidates = useMemo(() => data?.candidates ?? [], [data]);
 
   const rosterIds = useMemo(() => new Set((judges ?? []).map((j) => j.userId)), [judges]);
 
-  // The candidate pool is served whole (no server-side query parameter), so
-  // the picker filters it client-side instead of refetching per keystroke.
+  // Roster members are filtered out after the search, so the request leaves
+  // room for them: 20 results stay reachable however large the roster is.
   const searchCandidates = useCallback(
     async (query: string) => {
-      const q = normalizeSearchText(query);
-      const available = candidates.filter((user) => !rosterIds.has(user.id));
-      if (!q) return available.slice(0, 20);
-      return available
-        .filter((user) =>
-          normalizeSearchText(
-            [user.name, user.surname, user.email].filter(Boolean).join(" "),
-          ).includes(q),
-        )
-        .slice(0, 20);
+      const { users } = await api.get<UserList>(
+        `/api/enterprises/${enterpriseId}/judge-candidates`,
+        {
+          query: { q: query.trim() || undefined, limit: Math.min(200, 20 + rosterIds.size) },
+        },
+      );
+      return users.filter((user) => !rosterIds.has(user.id)).slice(0, 20);
     },
-    [candidates, rosterIds],
+    [enterpriseId, rosterIds],
   );
 
   function add(userId: number) {

@@ -173,14 +173,7 @@ export async function consumeRemovalPin(
   }
 
   if (user.is_test_account && config.REVIEW_FIXTURE_DELETION_PIN) {
-    const actual = Buffer.from(pin, "utf8");
-    const expected = Buffer.from(config.REVIEW_FIXTURE_DELETION_PIN, "utf8");
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-      return new BadRequestError("The security PIN is incorrect.", {
-        code: "removal_pin_invalid",
-      });
-    }
-    return null;
+    return fixturePinRefusal(pin, config.REVIEW_FIXTURE_DELETION_PIN);
   }
 
   const { rows } = await client.query<{
@@ -207,12 +200,7 @@ export async function consumeRemovalPin(
     });
   }
   if (new Date(challenge.expires_at).getTime() <= now.getTime()) {
-    await client.query(
-      `UPDATE account_removal_pin_challenges
-          SET consumed_at = clock_timestamp(), pin_digest = $2, nonce = $3
-        WHERE id = $1`,
-      [challenge.id, REVOKED_DIGEST, REVOKED_NONCE],
-    );
+    await burnChallenge(client, challenge.id);
     return new BadRequestError("That security PIN has expired. Request a new one.", {
       code: "removal_pin_expired",
     });
@@ -220,26 +208,48 @@ export async function consumeRemovalPin(
 
   const expected = digestPin(user.id, user.email, challenge.nonce, pin);
   if (!safeDigestEqual(challenge.pin_digest, expected)) {
-    const attempts = challenge.attempts + 1;
-    await client.query(
-      `UPDATE account_removal_pin_challenges
-          SET attempts = $2::smallint,
-              consumed_at = CASE WHEN $2::smallint >= $3::smallint THEN clock_timestamp() ELSE consumed_at END,
-              pin_digest = CASE WHEN $2::smallint >= $3::smallint THEN $4 ELSE pin_digest END,
-              nonce = CASE WHEN $2::smallint >= $3::smallint THEN $5 ELSE nonce END
-        WHERE id = $1`,
-      [challenge.id, attempts, MAX_PIN_ATTEMPTS, REVOKED_DIGEST, REVOKED_NONCE],
-    );
+    await recordWrongPin(client, challenge.id, challenge.attempts + 1);
     return new BadRequestError("The security PIN is incorrect.", {
       code: "removal_pin_invalid",
     });
   }
 
+  await burnChallenge(client, challenge.id);
+  return null;
+}
+
+function fixturePinRefusal(pin: string, fixturePin: string): BadRequestError | null {
+  const actual = Buffer.from(pin, "utf8");
+  const expected = Buffer.from(fixturePin, "utf8");
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    return new BadRequestError("The security PIN is incorrect.", {
+      code: "removal_pin_invalid",
+    });
+  }
+  return null;
+}
+
+async function burnChallenge(client: pg.PoolClient, challengeId: number): Promise<void> {
   await client.query(
     `UPDATE account_removal_pin_challenges
         SET consumed_at = clock_timestamp(), pin_digest = $2, nonce = $3
       WHERE id = $1`,
-    [challenge.id, REVOKED_DIGEST, REVOKED_NONCE],
+    [challengeId, REVOKED_DIGEST, REVOKED_NONCE],
   );
-  return null;
+}
+
+async function recordWrongPin(
+  client: pg.PoolClient,
+  challengeId: number,
+  attempts: number,
+): Promise<void> {
+  await client.query(
+    `UPDATE account_removal_pin_challenges
+        SET attempts = $2::smallint,
+            consumed_at = CASE WHEN $2::smallint >= $3::smallint THEN clock_timestamp() ELSE consumed_at END,
+            pin_digest = CASE WHEN $2::smallint >= $3::smallint THEN $4 ELSE pin_digest END,
+            nonce = CASE WHEN $2::smallint >= $3::smallint THEN $5 ELSE nonce END
+      WHERE id = $1`,
+    [challengeId, attempts, MAX_PIN_ATTEMPTS, REVOKED_DIGEST, REVOKED_NONCE],
+  );
 }

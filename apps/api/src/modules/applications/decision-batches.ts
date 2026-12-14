@@ -64,37 +64,39 @@ async function loadDecisionPoolRows(
 }
 
 export async function getDecisionPool(applicationId: number): Promise<DecisionPool> {
-  const { rows } = await pool.query(
+  const { rows: forms } = await pool.query(
     `SELECT id FROM applications WHERE id = $1 AND event_key = current_edition()`,
     [applicationId],
   );
-  if (!rows[0]) throw new NotFoundError("Application not found");
+  if (!forms[0]) throw new NotFoundError("Application not found");
 
-  const [
-    acceptedUns,
-    acceptedSent,
-    rejectedUns,
-    rejectedSent,
-    declinedManual,
-    declinedExpired,
-    waitlistedUns,
-    waitlistedSent,
-  ] = await Promise.all([
-    loadDecisionPoolRows(pool, applicationId, ["accepted_internal"]),
-    loadDecisionPoolRows(pool, applicationId, ["accepted"]),
-    loadDecisionPoolRows(pool, applicationId, ["rejected_internal"]),
-    loadDecisionPoolRows(pool, applicationId, ["rejected"]),
-    loadDecisionPoolRows(pool, applicationId, ["declined"]),
-    loadDecisionPoolRows(pool, applicationId, ["expired"]),
-    loadDecisionPoolRows(pool, applicationId, ["waitlist_internal"]),
-    loadDecisionPoolRows(pool, applicationId, ["waitlist"]),
+  const rows = await loadDecisionPoolRows(pool, applicationId, [
+    "accepted_internal",
+    "accepted",
+    "rejected_internal",
+    "rejected",
+    "declined",
+    "expired",
+    "waitlist_internal",
+    "waitlist",
   ]);
-
   return {
-    accepted: { unsent: acceptedUns, sent: acceptedSent },
-    rejected: { unsent: rejectedUns, sent: rejectedSent },
-    declined: { manual: declinedManual, expired: declinedExpired },
-    waitlist: { unsent: waitlistedUns, sent: waitlistedSent },
+    accepted: {
+      unsent: rows.filter((row) => row.status === "accepted_internal"),
+      sent: rows.filter((row) => row.status === "accepted"),
+    },
+    rejected: {
+      unsent: rows.filter((row) => row.status === "rejected_internal"),
+      sent: rows.filter((row) => row.status === "rejected"),
+    },
+    declined: {
+      manual: rows.filter((row) => row.status === "declined"),
+      expired: rows.filter((row) => row.status === "expired"),
+    },
+    waitlist: {
+      unsent: rows.filter((row) => row.status === "waitlist_internal"),
+      sent: rows.filter((row) => row.status === "waitlist"),
+    },
   };
 }
 
@@ -174,6 +176,51 @@ export async function batchRevokeSpots(
   return runBatch(responseIds, (id) => revokeSpot(actorId, id));
 }
 
+const UNSENT_INTERNAL_STATUSES = new Set([
+  "accepted_internal",
+  "rejected_internal",
+  "waitlist_internal",
+]);
+
+async function readResponseStatuses(ids: number[]): Promise<Map<number, string>> {
+  const statusById = new Map<number, string>();
+  if (ids.length === 0) return statusById;
+  const { rows } = await pool.query(
+    `SELECT id, status FROM application_responses WHERE id = ANY($1::int[])`,
+    [ids],
+  );
+  for (const row of rows) statusById.set(Number(row.id), row.status as string);
+  return statusById;
+}
+
+type SendEntryOutcome = { sentToken: string | null } | { skip: BatchSkip };
+
+async function sendBatchEntry(
+  actorId: number,
+  id: number,
+  status: string | undefined,
+  wave: number | undefined,
+): Promise<SendEntryOutcome> {
+  if (status === undefined) {
+    return { skip: { id, code: ERROR_REASONS.RESPONSE_NOT_FOUND, reason: "not found" } };
+  }
+  if (!UNSENT_INTERNAL_STATUSES.has(status)) {
+    return {
+      skip: {
+        id,
+        code: ERROR_REASONS.RESPONSE_STATUS_CHANGED,
+        reason: `nothing to send from status ${status}`,
+      },
+    };
+  }
+  const result = await sendDecision(
+    actorId,
+    id,
+    wave === undefined ? undefined : { wave, statuses: [status] },
+  );
+  return { sentToken: result.confirmationToken };
+}
+
 /**
  * Send every still-unsent internal decision in the batch (outbox → sent).
  * Only ever acts on `accepted_internal`/`rejected_internal`/`waitlist_internal` rows — any other
@@ -193,39 +240,12 @@ export async function batchSendDecisions(
   const tokens: Array<{ responseId: number; token: string | null }> = [];
   const skipped: BatchSkip[] = [];
   const sorted = [...responseIds].sort((a, b) => a - b);
-  const statusById = new Map<number, string>();
-  if (sorted.length > 0) {
-    const { rows: statusRows } = await pool.query(
-      `SELECT id, status FROM application_responses WHERE id = ANY($1::int[])`,
-      [sorted],
-    );
-    for (const row of statusRows) statusById.set(Number(row.id), row.status as string);
-  }
+  const statusById = await readResponseStatuses(sorted);
   for (const id of sorted) {
     try {
-      const status = statusById.get(id);
-      if (status === undefined) {
-        skipped.push({ id, code: ERROR_REASONS.RESPONSE_NOT_FOUND, reason: "not found" });
-        continue;
-      }
-      if (
-        status === "accepted_internal" ||
-        status === "rejected_internal" ||
-        status === "waitlist_internal"
-      ) {
-        const result = await sendDecision(
-          actorId,
-          id,
-          wave === undefined ? undefined : { wave, statuses: [status] },
-        );
-        tokens.push({ responseId: id, token: result.confirmationToken });
-      } else {
-        skipped.push({
-          id,
-          code: ERROR_REASONS.RESPONSE_STATUS_CHANGED,
-          reason: `nothing to send from status ${status}`,
-        });
-      }
+      const outcome = await sendBatchEntry(actorId, id, statusById.get(id), wave);
+      if ("skip" in outcome) skipped.push(outcome.skip);
+      else tokens.push({ responseId: id, token: outcome.sentToken });
     } catch (err) {
       if (!(err instanceof AppError)) throw err;
       skipped.push({ id, code: batchSkipCode(err), reason: err.message });

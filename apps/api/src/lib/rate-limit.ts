@@ -41,6 +41,27 @@ const rejections = new client.Counter({
 
 let storeErrorLogged = false;
 
+type CommandResult = [Error | null, unknown] | undefined;
+
+function assertCommandSucceeded(result: CommandResult, command: string): [Error | null, unknown] {
+  if (!result || result[0]) {
+    throw result?.[0] ?? new Error(`Rate-limit ${command} returned no result`);
+  }
+  return result;
+}
+
+function windowCount(transaction: CommandResult[] | null): number {
+  const [incremented] = [
+    assertCommandSucceeded(transaction?.[0], "increment"),
+    assertCommandSucceeded(transaction?.[1], "expiry"),
+  ];
+  const count = Number(incremented[1]);
+  if (!Number.isInteger(count)) {
+    throw new Error("Rate-limit increment returned an invalid count");
+  }
+  return count;
+}
+
 export async function consumeRateLimit(
   bucket: string,
   key: string,
@@ -53,18 +74,7 @@ export async function consumeRateLimit(
       .incr(redisKey)
       .expire(redisKey, rule.windowSeconds, "NX")
       .exec();
-    const incrementResult = transaction?.[0];
-    const expirationResult = transaction?.[1];
-    if (!incrementResult || incrementResult[0]) {
-      throw incrementResult?.[0] ?? new Error("Rate-limit increment returned no result");
-    }
-    if (!expirationResult || expirationResult[0]) {
-      throw expirationResult?.[0] ?? new Error("Rate-limit expiry returned no result");
-    }
-    const count = Number(incrementResult[1]);
-    if (!Number.isInteger(count)) {
-      throw new Error("Rate-limit increment returned an invalid count");
-    }
+    const count = windowCount(transaction);
     if (count > rule.max) {
       rejections.inc({ bucket });
       const ttl = await valkey.ttl(redisKey);

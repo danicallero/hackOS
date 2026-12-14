@@ -17,7 +17,7 @@ import { logisticsApi } from "@/lib/logistics";
  * H28: the Wallet lives in the profile, as in the mobile Account tab. Ticket
  * and badge sit side by side, each a bounded pass with its own Wallet buttons.
  */
-export function WalletSection({ ticketOnly = false }: { ticketOnly?: boolean }) {
+export function WalletSection() {
   const { t } = useLocale();
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
 
@@ -38,13 +38,9 @@ export function WalletSection({ ticketOnly = false }: { ticketOnly?: boolean }) 
   }
   return (
     <div className="@container">
-      <div
-        className={ticketOnly ? "max-w-md" : "grid gap-(--space-within-section) @xl:grid-cols-2"}
-      >
+      <div className="grid gap-(--space-within-section) @xl:grid-cols-2">
         <Pass purpose="ticket" icon={TicketIcon} value={ticket.data.ticketToken} />
-        {!ticketOnly && (
-          <Pass purpose="badge" icon={IdentificationCardIcon} value={ticket.data.badgeId} />
-        )}
+        <Pass purpose="badge" icon={IdentificationCardIcon} value={ticket.data.badgeId} />
       </div>
     </div>
   );

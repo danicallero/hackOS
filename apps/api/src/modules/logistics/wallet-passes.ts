@@ -323,9 +323,10 @@ export async function listActiveWalletPassIds(): Promise<number[]> {
  */
 async function voidPasses(
   client: pg.PoolClient,
-  userId: number,
+  userIds: number[],
   purpose: Purpose,
 ): Promise<number[]> {
+  if (!userIds.length) return [];
   const { rows } = await client.query<{ id: number }>(
     `UPDATE wallet_passes
         SET status = 'voided',
@@ -336,17 +337,17 @@ async function voidPasses(
               (SELECT COALESCE(MAX(update_tag::numeric)::bigint, 0) + 1
                  FROM wallet_passes WHERE platform = 'apple')
             )::text
-      WHERE user_id = $1 AND purpose = $2 AND status <> 'voided'
+      WHERE user_id = ANY($1::int[]) AND purpose = $2 AND status <> 'voided'
         AND event_key = current_edition()
       RETURNING id`,
-    [userId, purpose],
+    [userIds, purpose],
   );
   return rows.map((row) => row.id);
 }
 
 /** Badge passes die on badge rotation or removal (H23, H28). */
 export function voidBadgePasses(client: pg.PoolClient, userId: number): Promise<number[]> {
-  return voidPasses(client, userId, "badge");
+  return voidPasses(client, [userId], "badge");
 }
 
 /**
@@ -357,5 +358,9 @@ export function voidBadgePasses(client: pg.PoolClient, userId: number): Promise<
  * `enqueueWalletSync`.
  */
 export function voidTicketPasses(client: pg.PoolClient, userId: number): Promise<number[]> {
-  return voidPasses(client, userId, "ticket");
+  return voidPasses(client, [userId], "ticket");
+}
+
+export function voidTicketPassesMany(client: pg.PoolClient, userIds: number[]): Promise<number[]> {
+  return voidPasses(client, userIds, "ticket");
 }

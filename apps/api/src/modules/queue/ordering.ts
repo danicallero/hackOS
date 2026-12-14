@@ -167,22 +167,54 @@ export async function placeEntryAtWaitingRank(
   return index + 1;
 }
 
-/**
- * Put several entries at the top at once while preserving their relative
- * order (plan/07 §4: "el que más tiempo lleve en called se pone al tope").
- * `orderedIds` must already be sorted so the entry that should end up topmost
- * is first.
- */
-export async function placeEntriesOnTop(
+/** Put each group's entries at the top, preserving each group's supplied order. */
+export async function placeGroupsOnTop(
   client: Queryable,
-  challengeId: number,
-  orderedIds: number[],
+  groups: ReadonlyMap<number, readonly number[]>,
 ): Promise<void> {
-  if (orderedIds.length === 0) return;
-  const order = await lockedGroupOrder(client, challengeId);
-  const moving = new Set(orderedIds);
-  const rest = order.map((row) => row.id).filter((id) => !moving.has(id));
-  await renumber(client, [...orderedIds, ...rest]);
+  if (groups.size === 0) return;
+  const groupIds = [...groups.keys()].filter((id) => id > 0);
+  const existingByGroup = new Map<number, number[]>();
+  if (groupIds.length > 0) {
+    await client.query(
+      `SELECT qe.id FROM queue_entries qe
+        WHERE qe.challenge_id IN (SELECT challenge_id FROM queue_group_challenges WHERE queue_group_id = ANY($1::int[]))
+          AND qe.status IN ('waiting', 'called')
+        ORDER BY qe.id FOR UPDATE`,
+      [groupIds],
+    );
+    const { rows } = await client.query<{ id: number; queue_group_id: number }>(
+      `SELECT qe.id, qgc.queue_group_id FROM queue_entries qe
+         JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
+        WHERE qgc.queue_group_id = ANY($1::int[]) AND qe.status IN ('waiting', 'called')
+        ORDER BY qe.position ASC NULLS LAST, qe.id ASC`,
+      [groupIds],
+    );
+    for (const row of rows) {
+      const entries = existingByGroup.get(row.queue_group_id) ?? [];
+      entries.push(row.id);
+      existingByGroup.set(row.queue_group_id, entries);
+    }
+  }
+  const ids: number[] = [];
+  const positions: number[] = [];
+  for (const [groupId, movingIds] of groups) {
+    const moving = new Set(movingIds);
+    const ordered = [
+      ...movingIds,
+      ...(existingByGroup.get(groupId) ?? []).filter((id) => !moving.has(id)),
+    ];
+    ordered.forEach((id, index) => {
+      ids.push(id);
+      positions.push(index + 1);
+    });
+  }
+  await client.query(
+    `UPDATE queue_entries qe SET position = target.position
+       FROM unnest($1::int[], $2::int[]) AS target(id, position)
+      WHERE qe.id = target.id AND qe.position IS DISTINCT FROM target.position`,
+    [ids, positions],
+  );
 }
 
 /**

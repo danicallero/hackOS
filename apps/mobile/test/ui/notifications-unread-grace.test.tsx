@@ -1,6 +1,6 @@
 import { act, fireEvent, waitFor } from "@testing-library/react-native";
 import { Children, type ReactElement } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
 // Header actions are captured to press them like the native header would.
 type HeaderButton = ReactElement<{
@@ -235,7 +235,21 @@ describe("unread-only grace period (#489)", () => {
   });
 });
 
-describe("alerts sheet header (H51)", () => {
+describe("swipe actions at rest (R043)", () => {
+  it("paints the row opaque so the action layer beneath never shows through", async () => {
+    mockApiFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.startsWith("/api/me/notifications?") ? { items: [unreadItem], total: 1 } : {},
+      ),
+    );
+    const inbox = await renderMobile(<NotificationsScreen />);
+    const row = await inbox.findByRole("button", { name: /Kickoff moved/ });
+    const style = StyleSheet.flatten(row.props.style);
+    expect(style.backgroundColor).toBe("#fff");
+  });
+});
+
+describe("notifications sheet header (H51)", () => {
   it("puts the envelope filter beside the gear and sends the gear to Account → Notifications", async () => {
     await renderMobile(<NotificationsScreen />);
     expect(headerButtons("headerLeft").map((button) => button.props.accessibilityLabel)).toEqual([

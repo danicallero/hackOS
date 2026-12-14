@@ -2,8 +2,16 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import {
+  getRequestAuthorizationContext,
+  requireAuth,
+  requireCapability,
+  userHasCapability,
+} from "../../lib/capabilities.js";
+import { ForbiddenError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
 import {
   repositoryScopeFor,
@@ -136,13 +144,29 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       }),
       preHandler: requireRepositoryListAccess,
       schema: {
+        querystring: z.object({
+          ...optionalPageQuery,
+          q: z.string().trim().min(1).max(200).optional(),
+          submission: z.enum(["draft", "submitted"]).optional(),
+          challengeId: z.coerce.number().int().positive().optional(),
+          memberIds: idListQuery,
+          sort: z.enum(["id", "name", "commits", "pullRequests"]).optional(),
+          dir: z.enum(["asc", "desc"]).optional(),
+        }),
         summary: "List scoped projects",
         description:
-          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46).",
+          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Optional filters, all combinable: `q` (project name; every word must appear, ignoring case and accents), `submission` (draft or submitted), `challengeId` (entered into that challenge), `memberIds` (comma-separated user ids with an active membership). `sort` orders by id (default), name, or GitHub `commits` / `pullRequests` of the activity window (projects without a linked repository last; the activity sorts need `projects:read`), reversed by `dir=desc`; ties break by id. Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total` (matches of all filters before paging) and `counts` (`draft` and `submitted` matches of every filter except `submission`).",
       },
     },
     async (req) => {
-      return { repos: await listReposForScope(repositoryScopeFor(req)) };
+      if (req.query.sort === "commits" || req.query.sort === "pullRequests") {
+        const allowed = await userHasCapability(
+          getRequestAuthorizationContext(req),
+          CAPABILITIES.PROJECTS_READ,
+        );
+        if (!allowed) throw new ForbiddenError("Sorting by GitHub activity needs project access");
+      }
+      return listReposForScope(repositoryScopeFor(req), req.query);
     },
   );
 
@@ -399,13 +423,17 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     "/api/me/projects/:id/invites",
     {
       ...access({ kind: "authenticated" }),
-      preHandler: [requireAuth, idempotencyGuard],
+      preHandler: [
+        requireAuth,
+        idempotencyGuard,
+        rateLimitGuard("project-invite", { windowSeconds: 600, max: 10 }, keyByUser),
+      ],
       schema: {
         params: repoIdParamsSchema,
         body: inviteProjectMemberBodySchema,
         summary: "Invite a teammate to my project (H19/H20).",
         description:
-          "Only an active member may invite; the invitee must have an account and be an admitted participant, and must not already be an active member of this project. Send either `email` or `userId`; a `userId` must belong to one of the caller's event-diary contacts (people whose badge they scanned) and otherwise answers 404 like an unknown email. Creates a pending invite (submissions.status='invited') and notifies the invitee; idempotent for a repeat invite to the same person. 403 outside the hacking window.",
+          "Only an active member may invite; the invitee must have an account and be an admitted participant, and must not already be an active member of this project. Send either `email` or `userId`; a `userId` must belong to one of the caller's event-diary contacts (people whose badge they scanned) and otherwise answers 404 like an unknown email. Creates a pending invite (submissions.status='invited') and notifies the invitee; Idempotency-key replays are safe. Limited to 10 attempts per inviter per 10 minutes and one per recipient per minute; 429 includes retryAfterSeconds. 403 outside the hacking window.",
       },
     },
     async (req) => inviteProjectMember(req.userId as number, req.params.id, req.body),

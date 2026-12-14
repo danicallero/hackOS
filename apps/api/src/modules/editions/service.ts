@@ -439,19 +439,9 @@ async function announceClosingEffects(touched: ClosingTouched): Promise<void> {
   });
 }
 
-async function applyClosingEffects(
-  client: pg.PoolClient,
-  actorId: number,
-  eventKey: string,
-): Promise<{ effects: ClosingEffects; touched: ClosingTouched }> {
-  // H20: drafts that were never submitted stay as not submitted.
-  const projects = await client.query(
-    `UPDATE repos SET submission_status = 'not_submitted'
-      WHERE event_key = $1 AND submission_status = 'draft'`,
-    [eventKey],
-  );
-  // H29-H40: pending teams are not evaluated (the same terminal state a queue
-  // clear uses); one history row per entry, no team notification.
+// H29-H40: pending teams are not evaluated (the same terminal state a queue
+// clear uses); one history row per entry, no team notification.
+async function cancelPendingQueue(client: pg.PoolClient, actorId: number, eventKey: string) {
   const queue = await client.query<{ id: number; previous: string }>(
     `WITH pending AS (
        SELECT id, status::text AS previous FROM queue_entries
@@ -475,6 +465,82 @@ async function applyClosingEffects(
       [queue.rows.map((row) => row.id), actorId, queue.rows.map((row) => row.previous)],
     );
   }
+  return queue.rows;
+}
+
+// H64-H66: the event is over; open and claimed requests will not be served.
+async function cancelOpenHelpRequests(client: pg.PoolClient, eventKey: string) {
+  const requests = await client.query<{
+    id: number;
+    requester_id: number | null;
+    claimed_by: number | null;
+  }>(
+    `UPDATE help_requests SET status = 'cancelled', cancelled_at = now()
+      WHERE event_key = $1 AND status IN ('open', 'claimed')
+      RETURNING id, requester_id, claimed_by`,
+    [eventKey],
+  );
+  const requestIds = requests.rows.map((row) => Number(row.id));
+  if (requestIds.length === 0) return { requests, recipients: [] };
+  const { rows: recipients } = await client.query<{ request_id: number; user_id: number }>(
+    "SELECT request_id, user_id FROM help_request_recipients WHERE request_id = ANY($1::int[])",
+    [requestIds],
+  );
+  return { requests, recipients };
+}
+
+/** Closes what is running now and removes what had not started, for one table. */
+async function endWindowsAndDropFuture(
+  client: pg.PoolClient,
+  table: "helpdesk_open_windows" | "helper_availability",
+  eventKey: string,
+): Promise<number> {
+  const ended = await client.query(
+    `UPDATE ${table} SET ends_at = now()
+      WHERE event_key = $1 AND starts_at < now() AND ends_at > now()`,
+    [eventKey],
+  );
+  const dropped = await client.query(
+    `DELETE FROM ${table} WHERE event_key = $1 AND starts_at >= now()`,
+    [eventKey],
+  );
+  return (ended.rowCount ?? 0) + (dropped.rowCount ?? 0);
+}
+
+function touchedHelpRequests(
+  requests: { id: number; requester_id: number | null; claimed_by: number | null }[],
+  recipients: { request_id: number; user_id: number }[],
+): ClosingTouched["requests"] {
+  return requests.map((row) => ({
+    id: Number(row.id),
+    userIds: [
+      ...new Set(
+        [
+          row.requester_id,
+          row.claimed_by,
+          ...recipients
+            .filter((r) => Number(r.request_id) === Number(row.id))
+            .map((r) => r.user_id),
+        ]
+          .filter((id): id is number => id != null)
+          .map(Number),
+      ),
+    ],
+  }));
+}
+
+async function applyClosingEffects(
+  client: pg.PoolClient,
+  actorId: number,
+  eventKey: string,
+): Promise<{ effects: ClosingEffects; touched: ClosingTouched }> {
+  // H20: drafts that were never submitted stay as not submitted.
+  const projects = await client.query(
+    `UPDATE repos SET submission_status = 'not_submitted'
+      WHERE event_key = $1 AND submission_status = 'draft'`,
+    [eventKey],
+  );
+  const queueRows = await cancelPendingQueue(client, actorId, eventKey);
   const sessions = await client.query(
     `UPDATE judging_session js SET ended_at = now()
        FROM queue_entries qe
@@ -493,42 +559,17 @@ async function applyClosingEffects(
     [eventKey],
   );
   await client.query("UPDATE rooms SET status = 'paused' WHERE event_key = $1", [eventKey]);
-  // H64-H66: the event is over; open and claimed requests will not be served.
-  const requests = await client.query<{
-    id: number;
-    requester_id: number | null;
-    claimed_by: number | null;
-  }>(
-    `UPDATE help_requests SET status = 'cancelled', cancelled_at = now()
-      WHERE event_key = $1 AND status IN ('open', 'claimed')
-      RETURNING id, requester_id, claimed_by`,
-    [eventKey],
-  );
-  const requestIds = requests.rows.map((row) => Number(row.id));
-  const { rows: recipients } = requestIds.length
-    ? await client.query<{ request_id: number; user_id: number }>(
-        "SELECT request_id, user_id FROM help_request_recipients WHERE request_id = ANY($1::int[])",
-        [requestIds],
-      )
-    : { rows: [] };
+  const { requests, recipients } = await cancelOpenHelpRequests(client, eventKey);
   // H62/H67: help windows and helper availability end now; future ones go.
-  const windowsEnded = await client.query(
-    `UPDATE helpdesk_open_windows SET ends_at = now()
-      WHERE event_key = $1 AND starts_at < now() AND ends_at > now()`,
-    [eventKey],
+  const helpWindowsClosed = await endWindowsAndDropFuture(
+    client,
+    "helpdesk_open_windows",
+    eventKey,
   );
-  const windowsDropped = await client.query(
-    "DELETE FROM helpdesk_open_windows WHERE event_key = $1 AND starts_at >= now()",
-    [eventKey],
-  );
-  const availabilityEnded = await client.query(
-    `UPDATE helper_availability SET ends_at = now()
-      WHERE event_key = $1 AND starts_at < now() AND ends_at > now()`,
-    [eventKey],
-  );
-  const availabilityDropped = await client.query(
-    "DELETE FROM helper_availability WHERE event_key = $1 AND starts_at >= now()",
-    [eventKey],
+  const helperAvailabilityClosed = await endWindowsAndDropFuture(
+    client,
+    "helper_availability",
+    eventKey,
   );
   // H50: scheduled announcements that have not notified yet never will, even
   // after a reopen.
@@ -538,34 +579,18 @@ async function applyClosingEffects(
     [eventKey],
   );
   const touched: ClosingTouched = {
-    entryIds: queue.rows.map((row) => Number(row.id)),
+    entryIds: queueRows.map((row) => Number(row.id)),
     roomIds: rooms.rows.map((row) => Number(row.room_id)),
-    requests: requests.rows.map((row) => ({
-      id: Number(row.id),
-      userIds: [
-        ...new Set(
-          [
-            row.requester_id,
-            row.claimed_by,
-            ...recipients
-              .filter((r) => Number(r.request_id) === Number(row.id))
-              .map((r) => r.user_id),
-          ]
-            .filter((id): id is number => id != null)
-            .map(Number),
-        ),
-      ],
-    })),
+    requests: touchedHelpRequests(requests.rows, recipients),
   };
   const effects: ClosingEffects = {
     projectsNotSubmitted: projects.rowCount ?? 0,
-    queueEntriesCancelled: queue.rows.length,
+    queueEntriesCancelled: queueRows.length,
     judgingSessionsEnded: sessions.rowCount ?? 0,
     roomsPaused: rooms.rowCount ?? 0,
     helpRequestsCancelled: requests.rowCount ?? 0,
-    helpWindowsClosed: (windowsEnded.rowCount ?? 0) + (windowsDropped.rowCount ?? 0),
-    helperAvailabilityClosed:
-      (availabilityEnded.rowCount ?? 0) + (availabilityDropped.rowCount ?? 0),
+    helpWindowsClosed,
+    helperAvailabilityClosed,
     announcementNotificationsCancelled: announcements.rowCount ?? 0,
     eventRemindersCancelled: 0,
   };

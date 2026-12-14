@@ -8,7 +8,7 @@ import {
   assertCanManageEnterpriseJudging,
   requireEnterpriseJudgeManager,
 } from "../sponsors/access.js";
-import { actor } from "./actor.js";
+import { actor, auditRequest } from "./actor.js";
 import { assertQueueGroupScope } from "./fixture-scope.js";
 import {
   assignableRooms,
@@ -34,12 +34,13 @@ import { clearQueueGroup, enqueueQueueGroup } from "./service.js";
 const enterpriseParam = { source: "params", field: "id" } as const;
 const enterpriseIdParam = idParams;
 
-function auditRequest(req: FastifyRequest) {
-  return {
-    ip: req.ip,
-    userAgent:
-      typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
-  };
+/** Scope, existence and enterprise-manager checks shared by every queue-group route. */
+async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): Promise<boolean> {
+  const fixtureMarker = await assertQueueGroupScope(pool, req.userId as number, queueGroupId);
+  const enterpriseId = await queueGroupEnterpriseId(pool, queueGroupId);
+  if (enterpriseId == null) throw new NotFoundError("Queue group not found", { queueGroupId });
+  await assertCanManageEnterpriseJudging(req, enterpriseId);
+  return fixtureMarker;
 }
 
 /**
@@ -158,16 +159,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const fixtureMarker = await assertQueueGroupScope(
-        pool,
-        req.userId as number,
-        req.params.queueGroupId,
-      );
-      const enterpriseId = await queueGroupEnterpriseId(pool, req.params.queueGroupId);
-      if (enterpriseId == null) {
-        throw new NotFoundError("Queue group not found", { queueGroupId: req.params.queueGroupId });
-      }
-      await assertCanManageEnterpriseJudging(req, enterpriseId);
+      const fixtureMarker = await authorizeQueueGroup(req, req.params.queueGroupId);
       return queueGroupQueue(req.params.queueGroupId, fixtureMarker);
     },
   );
@@ -191,12 +183,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      await assertQueueGroupScope(pool, req.userId as number, req.params.queueGroupId);
-      const enterpriseId = await queueGroupEnterpriseId(pool, req.params.queueGroupId);
-      if (enterpriseId == null) {
-        throw new NotFoundError("Queue group not found", { queueGroupId: req.params.queueGroupId });
-      }
-      await assertCanManageEnterpriseJudging(req, enterpriseId);
+      await authorizeQueueGroup(req, req.params.queueGroupId);
       return enqueueQueueGroup(req.params.queueGroupId, actor(req.userId));
     },
   );
@@ -220,12 +207,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      await assertQueueGroupScope(pool, req.userId as number, req.params.queueGroupId);
-      const enterpriseId = await queueGroupEnterpriseId(pool, req.params.queueGroupId);
-      if (enterpriseId == null) {
-        throw new NotFoundError("Queue group not found", { queueGroupId: req.params.queueGroupId });
-      }
-      await assertCanManageEnterpriseJudging(req, enterpriseId);
+      await authorizeQueueGroup(req, req.params.queueGroupId);
       return clearQueueGroup(req.params.queueGroupId, actor(req.userId));
     },
   );
@@ -265,12 +247,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      await assertQueueGroupScope(pool, req.userId as number, req.params.queueGroupId);
-      const enterpriseId = await queueGroupEnterpriseId(pool, req.params.queueGroupId);
-      if (enterpriseId == null) {
-        throw new NotFoundError("Queue group not found", { queueGroupId: req.params.queueGroupId });
-      }
-      await assertCanManageEnterpriseJudging(req, enterpriseId);
+      await authorizeQueueGroup(req, req.params.queueGroupId);
       return setQueueGroupRooms({
         queueGroupId: req.params.queueGroupId,
         roomIds: req.body.roomIds,
@@ -299,12 +276,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      await assertQueueGroupScope(pool, req.userId as number, req.params.queueGroupId);
-      const enterpriseId = await queueGroupEnterpriseId(pool, req.params.queueGroupId);
-      if (enterpriseId == null) {
-        throw new NotFoundError("Queue group not found", { queueGroupId: req.params.queueGroupId });
-      }
-      await assertCanManageEnterpriseJudging(req, enterpriseId);
+      await authorizeQueueGroup(req, req.params.queueGroupId);
       return updateQueueGroup({
         queueGroupId: req.params.queueGroupId,
         displayName: req.body.displayName,

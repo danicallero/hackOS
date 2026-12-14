@@ -15,9 +15,12 @@ export interface DirectoryEntry {
   headline: string | null;
   bio: string | null;
   locationNote: string | null;
+  /** Highest visible role of the person (H8). */
+  roleName?: string | null;
   socials: { kind: SocialKind; url: string }[];
   cvUrl: string | null;
-  projects: { kind: "project"; id: number; name: string }[];
+  /** `challengeIds` is absent from older servers. */
+  projects: { kind: "project"; id: number; name: string; challengeIds?: number[] }[];
   challenges: { id: number; name: string }[];
   helpTopics?: { id: number; name: string }[];
   /** Talks the person speaks at (visible schedule items). */

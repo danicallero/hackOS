@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyProfile } from "@/lib/company";
 import { CompanyView } from "./company-profile";
 
-vi.mock("@/hooks/use-server-resource", () => ({ useServerResource: () => ({ data: undefined }) }));
+let album: unknown;
+vi.mock("@/hooks/use-server-resource", () => ({
+  useServerResource: (key: unknown[]) => ({
+    data: key.includes("company") ? album : undefined,
+    reload: vi.fn(),
+  }),
+}));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 
 const company = (overrides: Partial<CompanyProfile> = {}): CompanyProfile => ({
@@ -23,6 +29,7 @@ const company = (overrides: Partial<CompanyProfile> = {}): CompanyProfile => ({
 let root: Root;
 let node: HTMLDivElement;
 beforeEach(() => {
+  album = null;
   node = document.createElement("div");
   document.body.append(node);
   root = createRoot(node);
@@ -64,5 +71,26 @@ describe("company hero ambient backdrop (H44, H48)", () => {
     await render(company());
     expect(node.querySelector("[data-hero-bleed]")).not.toBeNull();
     expect(node.querySelector("[data-hero-ambient]")).toBeNull();
+  });
+});
+
+describe("company booth status (H44, #935)", () => {
+  it("invites to visit the booth until the company is collected", async () => {
+    album = { items: [{ enterpriseId: 7, entry: null }] };
+    await render(company({ website: "https://acme.test" }));
+    expect(node.textContent).toContain("diaryCompanyVisitBooth");
+    expect(node.querySelector("button[aria-pressed]")).toBeNull();
+    expect(node.querySelector("a[href='https://acme.test']")?.textContent).toBe("acme.test");
+  });
+
+  it("shows when it was collected and offers the favorite", async () => {
+    album = {
+      items: [
+        { enterpriseId: 7, entry: { id: 1, starred: true, createdAt: "2026-11-14T10:00:00Z" } },
+      ],
+    };
+    await render(company());
+    expect(node.textContent).toContain("diaryCollectedOn");
+    expect(node.querySelector("button[aria-pressed='true']")).not.toBeNull();
   });
 });

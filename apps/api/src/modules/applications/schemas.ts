@@ -1,5 +1,7 @@
 import { libraryDeletionsSchema } from "@hackos/shared/forms";
 import { z } from "zod";
+import { optionalPageQuery } from "../../lib/pagination.js";
+import { responseFilterShape, responseSortShape } from "./response-list-query.js";
 
 /**
  * Zod schemas for the applications module (H11-H15, H27, H56).
@@ -166,9 +168,20 @@ export const confirmByEmailResponseSchema = z.object({
 });
 
 export const listResponsesQuerySchema = z.object({
-  status: z.string().optional(),
-  search: z.string().optional(),
+  ...responseFilterShape,
+  ...responseSortShape,
+  ...optionalPageQuery,
 });
+
+export const responseCountsQuerySchema = z.object({
+  ...responseFilterShape,
+  facets: z
+    .string()
+    .optional()
+    .transform((raw) => (raw ? [...new Set(raw.split(",").filter(Boolean))] : [])),
+});
+
+export const responseIdsQuerySchema = z.object({ ...responseFilterShape, ...responseSortShape });
 
 // ── batch operations ─────────────────────────────────────────────────────────
 

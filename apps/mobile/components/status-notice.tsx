@@ -15,7 +15,7 @@ const MIN_ATTEMPT_MS = 500;
 
 type Tone = "offline" | "error";
 type Attempt = "idle" | "loading" | "failed";
-type Action = () => Promise<boolean | undefined> | boolean | undefined | void;
+type Action = () => unknown;
 
 // A retry outlives the notice that started it: when the screen clears its error to
 // reload and the notice remounts on a repeated failure, it resumes the spinner or

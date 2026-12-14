@@ -22,6 +22,73 @@ export interface AuditEntry {
   userAgent?: string | null;
 }
 
+const BOUNDED_EDIT_ACTIONS: readonly string[] = [
+  "save_draft",
+  "review.update",
+  "onboarding.step_decided",
+];
+
+// H53: a walkthrough spans days (Later, returning logins) and stays one entry per person and edition.
+const UNWINDOWED_EDIT_ACTIONS: readonly string[] = ["onboarding.step_decided"];
+
+/** An explicit `null` marks an intentionally identity-free event; only `undefined` falls back. */
+function explicitOrContext(explicit: string | null | undefined, fromContext?: string | null) {
+  return explicit !== undefined ? explicit : (fromContext ?? null);
+}
+
+function minimizedJson(value: unknown, entityType: string): string | null {
+  return value === undefined ? null : JSON.stringify(minimizeAuditSnapshot(value, entityType));
+}
+
+function isHelpdeskWindowsReplacement(entry: AuditEntry): boolean {
+  return (
+    entry.entityType === "helpdesk_schedule" &&
+    entry.action === "replaced" &&
+    entry.changedFields?.length === 1 &&
+    entry.changedFields[0] === "windows"
+  );
+}
+
+// H53: draft/availability autosaves and an onboarding walkthrough are one bounded edit, never a state-transition log.
+function isBoundedEdit(entry: AuditEntry): boolean {
+  return (
+    BOUNDED_EDIT_ACTIONS.includes(entry.action) ||
+    (entry.entityType === "helper_profile" && entry.action === "availability_updated") ||
+    isHelpdeskWindowsReplacement(entry)
+  );
+}
+
+async function mergeIntoRecentEdit(
+  db: Queryable,
+  entry: AuditEntry,
+  actor: ReturnType<typeof resolveAuditActor>,
+): Promise<boolean> {
+  const merged = await db.query(
+    `UPDATE audit_log SET after = $5::jsonb, last_edited_at = clock_timestamp(),
+        changed_fields = ARRAY(SELECT DISTINCT unnest(changed_fields || $6::text[]))
+       WHERE id = (SELECT id FROM audit_log
+         WHERE entity_type = $1 AND entity_id = $2 AND actor_id IS NOT DISTINCT FROM $3::int
+           AND action = $4 AND source = $7
+           AND ($4::text = ANY ($8::text[]) OR (
+             created_at > now() - interval '30 minutes'
+             AND COALESCE(last_edited_at, created_at) > now() - interval '2 minutes'))
+         ORDER BY id DESC LIMIT 1)
+         AND (entity_type <> 'helpdesk_schedule' OR changed_fields = ARRAY['windows']::text[])
+       RETURNING id`,
+    [
+      entry.entityType,
+      String(entry.entityId),
+      actor.actorId,
+      entry.action,
+      minimizedJson(entry.after, entry.entityType),
+      entry.changedFields ?? changedAuditFields(entry.before, entry.after),
+      actor.source,
+      UNWINDOWED_EDIT_ACTIONS,
+    ],
+  );
+  return Boolean(merged.rowCount);
+}
+
 /**
  * Unified audit trail (H53). Sensitive mutations call this with the SAME
  * client/transaction as the domain write, so audit commits atomically with
@@ -31,41 +98,8 @@ export interface AuditEntry {
 export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
   const requestContext = getRequestContext();
   const actor = resolveAuditActor(entry);
-  // H53: draft/availability autosaves and an onboarding walkthrough are one bounded edit, never a state-transition log.
-  if (
-    actor.kind === "user" &&
-    actor.actorId !== null &&
-    (["save_draft", "review.update", "onboarding.step_decided"].includes(entry.action) ||
-      (entry.entityType === "helper_profile" && entry.action === "availability_updated") ||
-      (entry.entityType === "helpdesk_schedule" &&
-        entry.action === "replaced" &&
-        entry.changedFields?.length === 1 &&
-        entry.changedFields[0] === "windows"))
-  ) {
-    const merged = await db.query(
-      `UPDATE audit_log SET after = $5::jsonb, last_edited_at = clock_timestamp(),
-        changed_fields = ARRAY(SELECT DISTINCT unnest(changed_fields || $6::text[]))
-       WHERE id = (SELECT id FROM audit_log
-         WHERE entity_type = $1 AND entity_id = $2 AND actor_id IS NOT DISTINCT FROM $3::int
-           AND action = $4 AND source = $7
-           AND created_at > now() - interval '30 minutes'
-           AND COALESCE(last_edited_at, created_at) > now() - interval '2 minutes'
-         ORDER BY id DESC LIMIT 1)
-         AND (entity_type <> 'helpdesk_schedule' OR changed_fields = ARRAY['windows']::text[])
-       RETURNING id`,
-      [
-        entry.entityType,
-        String(entry.entityId),
-        actor.actorId,
-        entry.action,
-        entry.after === undefined
-          ? null
-          : JSON.stringify(minimizeAuditSnapshot(entry.after, entry.entityType)),
-        entry.changedFields ?? changedAuditFields(entry.before, entry.after),
-        actor.source,
-      ],
-    );
-    if (merged.rowCount) return;
+  if (actor.kind === "user" && actor.actorId !== null && isBoundedEdit(entry)) {
+    if (await mergeIntoRecentEdit(db, entry, actor)) return;
   }
   await db.query(
     `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by)
@@ -76,15 +110,11 @@ export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
       String(entry.entityId),
       entry.action,
       actor.source,
-      entry.before === undefined
-        ? null
-        : JSON.stringify(minimizeAuditSnapshot(entry.before, entry.entityType)),
-      entry.after === undefined
-        ? null
-        : JSON.stringify(minimizeAuditSnapshot(entry.after, entry.entityType)),
+      minimizedJson(entry.before, entry.entityType),
+      minimizedJson(entry.after, entry.entityType),
       entry.reason ?? null,
-      entry.ip !== undefined ? entry.ip : (requestContext?.ip ?? null),
-      entry.userAgent !== undefined ? entry.userAgent : (requestContext?.userAgent ?? null),
+      explicitOrContext(entry.ip, requestContext?.ip),
+      explicitOrContext(entry.userAgent, requestContext?.userAgent),
       entry.changedFields ?? changedAuditFields(entry.before, entry.after),
       actor.requestId,
       actor.kind,

@@ -5,6 +5,7 @@ import type {
 import { useState } from "react";
 import { ScrollView, Text, useWindowDimensions } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { useInk } from "@/components/form-ink";
 import {
   ActionButton,
   AppSwitch,
@@ -21,7 +22,7 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { colors, type } from "@/theme";
+import { type } from "@/theme";
 
 type KindPreference = MyLiveActivityPreferences["kinds"][number];
 
@@ -76,18 +77,10 @@ export function LiveActivityKindsScreen() {
       >
         {kinds.loading && !kinds.ready ? <RequestFeedback loading /> : null}
         {kinds.error ? (
-          <RequestFeedback
-            error={kinds.error}
-            onRetry={() => void kinds.load()}
-            retrying={kinds.loading}
-          />
+          <RequestFeedback error={kinds.error} onRetry={() => void kinds.load()} />
         ) : null}
         {kinds.actionError ? (
-          <RequestFeedback
-            error={kinds.actionError}
-            onRetry={kinds.retry}
-            retrying={kinds.ordering || kinds.busyKind !== null}
-          />
+          <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
         ) : null}
         {kinds.ready && !kinds.error && kinds.kinds.length === 0 ? (
           <EmptyState icon="bell" title={t("scannerNoResults")} />
@@ -128,6 +121,7 @@ export function KindOrderList({
   onReorder: (order: LiveActivityConfigKind[]) => void;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const height = useRowHeight();
   const order = kinds.map((item) => item.kind);
   return (
@@ -152,7 +146,7 @@ export function KindOrderList({
           <>
             <Text
               numberOfLines={2}
-              style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
+              style={{ color: ink.label, flex: 1, fontSize: type.callout.fontSize }}
             >
               {label}
             </Text>

@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import {
   asUser,
@@ -760,6 +760,16 @@ describe("confirm / decline (H15)", () => {
     const { userId, responseId } = await toAcceptedSent(appId);
     const token = await latestConfirmationToken(userId);
 
+    const check = (id?: number) =>
+      a.inject({
+        method: "POST",
+        url: "/api/applications/confirm/status",
+        ...(id == null ? {} : { headers: asUser(id) }),
+        payload: { token },
+      });
+    expect((await check()).statusCode).toBe(401);
+    expect((await check(userId)).json()).toEqual({ status: "other" });
+
     const anonymous = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
@@ -783,6 +793,8 @@ describe("confirm / decline (H15)", () => {
       payload: { token },
     });
     expect(first.statusCode).toBe(200);
+    expect((await check(userId)).json()).toEqual({ status: "confirmed" });
+    expect((await check(decider)).json()).toEqual({ status: "other" });
     expect(first.json().status).toBe("confirmed");
     expect(first.json().already_confirmed).toBe(false);
     expect(first.json().ticket_token.length).toBeGreaterThan(20);
@@ -813,6 +825,15 @@ describe("confirm / decline (H15)", () => {
     });
     expect(used.statusCode).toBe(409);
     expect(used.json().error.details.code).toBe("confirmation_used");
+
+    await pool.query("UPDATE application_responses SET status = 'declined' WHERE id = $1", [
+      responseId,
+    ]);
+    expect((await check(userId)).json()).toEqual({ status: "declined" });
+    await pool.query("UPDATE application_responses SET status = 'expired' WHERE id = $1", [
+      responseId,
+    ]);
+    expect((await check(userId)).json()).toEqual({ status: "expired" });
   });
 
   it("hands the email-link confirm a scoped wallet credential, not a session (issue #369)", async () => {
@@ -1795,6 +1816,27 @@ describe("decision pool", () => {
     expect(res.json().rejected.unsent).toHaveLength(0);
     expect(res.json().declined.manual).toHaveLength(0);
     expect(res.json().declined.expired).toHaveLength(0);
+  });
+
+  it("loads all decision statuses in a single pool query", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    await toAcceptedSent(appId);
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/applications/${appId}/decision-pool`,
+        headers: asUser(reviewer),
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().accepted.sent).toHaveLength(1);
+      expect(
+        querySpy.mock.calls.filter(([sql]) => String(sql).includes("COALESCE(avg(ar.score)")),
+      ).toHaveLength(1);
+    } finally {
+      querySpy.mockRestore();
+    }
   });
 
   it("403 without APPLICATIONS_REVIEW", async () => {

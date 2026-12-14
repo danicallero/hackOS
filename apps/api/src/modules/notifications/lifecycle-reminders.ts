@@ -3,8 +3,7 @@ import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { createVerificationReminderLink } from "../identity/auth.js";
-import { enqueueAuthEmail } from "../identity/outbox.js";
-import { issueUnverifiedRemovalLink, webUrl } from "../identity/unverified-removal.js";
+import { issueUnverifiedRemovalLinks, webUrl } from "../identity/unverified-removal.js";
 
 /**
  * Escalating reminders for people who stalled (H1, H12, H52). Two independent
@@ -59,24 +58,31 @@ async function remindUnverifiedAccounts(db: Queryable): Promise<number> {
         FOR UPDATE OF u SKIP LOCKED`,
     [MAX_REMINDERS, REMINDER_INTERVAL_DAYS, BATCH_SIZE],
   );
-  for (const user of rows) {
-    await enqueueAuthEmail(
-      db,
-      user.id,
-      `auth.verifyReminder${levelOf(user.sent)}`,
-      {
-        name: user.name,
-        verifyUrl: await createVerificationReminderLink(user.email, VERIFICATION_LINK_TTL_SECONDS),
-        deleteUrl: await issueUnverifiedRemovalLink(db, user),
-      },
-      { recipient: user.email, language: user.language },
+  if (rows.length) {
+    const deleteUrls = await issueUnverifiedRemovalLinks(db, rows);
+    const verifyUrls = await Promise.all(
+      rows.map((user) => createVerificationReminderLink(user.email, VERIFICATION_LINK_TTL_SECONDS)),
+    );
+    const payloads = rows.map((user, index) =>
+      JSON.stringify({
+        template: `auth.verifyReminder${levelOf(user.sent)}`,
+        vars: { name: user.name, verifyUrl: verifyUrls[index], deleteUrl: deleteUrls[index] },
+        recipient: user.email,
+        language: user.language,
+      }),
+    );
+    await db.query(
+      `INSERT INTO notification_outbox (user_id, category, channel, payload)
+       SELECT user_id, 'auth', 'email', payload
+         FROM unnest($1::int[], $2::jsonb[]) AS reminder(user_id, payload)`,
+      [rows.map((user) => user.id), payloads],
     );
     await db.query(
       `UPDATE users
           SET verification_reminders_sent = verification_reminders_sent + 1,
               verification_reminded_at = now()
-        WHERE id = $1`,
-      [user.id],
+        WHERE id = ANY($1::int[])`,
+      [rows.map((user) => user.id)],
     );
   }
   return rows.length;
@@ -115,27 +121,30 @@ async function remindDraftApplications(db: Queryable): Promise<number> {
         FOR UPDATE OF r SKIP LOCKED`,
     [MAX_REMINDERS, REMINDER_INTERVAL_DAYS, BATCH_SIZE],
   );
-  for (const draft of rows) {
+  if (rows.length) {
     await db.query(
       `INSERT INTO notification_outbox (user_id, category, channel, payload)
-       VALUES ($1, 'application', 'email', $2::jsonb)`,
+       SELECT user_id, 'application', 'email', payload
+         FROM unnest($1::int[], $2::jsonb[]) AS draft(user_id, payload)`,
       [
-        draft.user_id,
-        JSON.stringify({
-          template: `application.draftReminder${levelOf(draft.sent)}`,
-          vars: {
-            name: draft.name,
-            applicationName: draft.application_name,
-            applicationUrl: webUrl(`/my-applications/${draft.application_id}`),
-          },
-        }),
+        rows.map((draft) => draft.user_id),
+        rows.map((draft) =>
+          JSON.stringify({
+            template: `application.draftReminder${levelOf(draft.sent)}`,
+            vars: {
+              name: draft.name,
+              applicationName: draft.application_name,
+              applicationUrl: webUrl(`/my-applications/${draft.application_id}`),
+            },
+          }),
+        ),
       ],
     );
     await db.query(
       `UPDATE application_responses
           SET draft_reminders_sent = draft_reminders_sent + 1, draft_reminded_at = now()
-        WHERE id = $1`,
-      [draft.id],
+        WHERE id = ANY($1::int[])`,
+      [rows.map((draft) => draft.id)],
     );
   }
   return rows.length;

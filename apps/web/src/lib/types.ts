@@ -251,22 +251,6 @@ export interface Invite {
   token: string | null;
 }
 
-/** GET /api/invites — account invitation list item, including audit states. */
-export interface InviteListItem {
-  id: number;
-  email: string;
-  kind: InviteKind;
-  enterpriseId: number | null;
-  roleIds: number[];
-  expiresAt: string;
-  usedAt: string | null;
-  usedByName: string | null;
-  usedByEmail: string | null;
-  status: "active" | "expired" | "used" | "withdrawn";
-  createdAt: string;
-  token: string;
-}
-
 /** GET /api/invites/lookup — what the invitee sees before accepting. */
 export interface InviteLookup {
   email: string | null;
@@ -315,6 +299,8 @@ export interface UserInviteLink {
   kind: InviteKind;
   enterpriseId: number | null;
   enterpriseName: string | null;
+  applicationId: number | null;
+  applicationName: string | null;
   roleIds: number[];
   token: string;
   url: string;
@@ -348,6 +334,8 @@ export interface PublicEvent {
   name: string | null;
   tagline: string | null;
   timezone: string;
+  eventStartsAt?: string | null;
+  eventEndsAt?: string | null;
   hackingStartsAt: string | null;
   hackingEndsAt: string | null;
   showStartCountdown: boolean;

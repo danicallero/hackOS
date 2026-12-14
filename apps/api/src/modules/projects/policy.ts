@@ -117,16 +117,10 @@ async function galleryAccess(
   const viewer = await projectViewer(db, userId);
   if (viewer.staff) return { allowed: true };
   if (fixtureBypass && viewer.fixtureMarker && viewer.attendee) return { allowed: true };
-  const audience =
-    phase.galleryAudience === "public" ||
-    (phase.galleryAudience === "attendees" && viewer.attendee);
-  if (!audience) return { allowed: false, reason: "audience", opensAt: null };
+  if (!audienceAllows(phase.galleryAudience, viewer.attendee))
+    return { allowed: false, reason: "audience", opensAt: null };
   if (!phase.galleryOpen)
-    return {
-      allowed: false,
-      reason: "closed",
-      opensAt: phase.galleryOpensAt ? new Date(phase.galleryOpensAt).toISOString() : null,
-    };
+    return { allowed: false, reason: "closed", opensAt: isoOrNull(phase.galleryOpensAt) };
   return { allowed: true };
 }
 
@@ -170,17 +164,8 @@ export async function canViewProject(
   const project = rows[0];
   if (!project) return false;
   if (viewer.staff || project.member) return true;
-  if (viewer.userId !== null) {
-    try {
-      const scope = await repositoryAccessForUser(
-        viewer.userId,
-        createAuthorizationContext(viewer.userId, db),
-      );
-      if ((await repositoryIdsForScope(scope)).includes(projectId)) return true;
-    } catch (error) {
-      if (!(error instanceof ForbiddenError)) throw error;
-    }
-  }
+  if (viewer.userId !== null && (await inRepositoryScope(db, viewer.userId, projectId)))
+    return true;
   const phase = await projectPhase(db);
   // The project's own edition decides, so a shared link works from any viewed edition.
   if (project.submission_status === "submitted") {
@@ -189,11 +174,23 @@ export async function canViewProject(
   }
   // Drafts of an archived edition are never public (the close moved them to not_submitted).
   if (await isArchivedEdition(db, project.event_key)) return false;
-  return (
-    phase.draftsOpen &&
-    (phase.draftVisibility === "public" ||
-      (phase.draftVisibility === "attendees" && viewer.attendee))
-  );
+  return phase.draftsOpen && audienceAllows(phase.draftVisibility, viewer.attendee);
+}
+
+const isoOrNull = (at: string | Date | null | undefined) =>
+  at ? new Date(at).toISOString() : null;
+
+const audienceAllows = (setting: string, attendee: boolean) =>
+  setting === "public" || (setting === "attendees" && attendee);
+
+async function inRepositoryScope(db: Queryable, userId: number, projectId: number) {
+  try {
+    const scope = await repositoryAccessForUser(userId, createAuthorizationContext(userId, db));
+    return (await repositoryIdsForScope(scope)).includes(projectId);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return false;
+    throw error;
+  }
 }
 
 export async function assertProjectWindow(db: Queryable): Promise<void> {

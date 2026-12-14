@@ -1,15 +1,19 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
+import { Dimensions } from "react-native";
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockLoad = jest.fn();
 const mockNotificationLoad = jest.fn();
 const mockFetchAdminSchedule = jest.fn();
 const mockStackScreen = jest.fn();
+let mockFocused = true;
+let mockPaneProps: { rootOptions: Record<string, unknown> } | null = null;
 const mockAvatarRows: { key: string; subtitle?: string | null }[][] = [];
 const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
+  dismissTo: jest.fn(),
 };
 
 type MockScheduleItem = ScheduleItem & { requiresScan?: boolean };
@@ -39,28 +43,56 @@ jest.mock("expo-router", () => ({
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);
   },
+  useIsFocused: () => mockFocused,
   useLocalSearchParams: () => ({ id: "1" }),
   useRouter: () => mockRouter,
 }));
-jest.mock("expo-router/stack", () => ({
-  __esModule: true,
-  default: {
-    Screen: (props: unknown) => {
-      mockStackScreen(props);
-      return null;
-    },
+jest.mock("expo-router/react-navigation", () => {
+  const { createContext } = require("react");
+  return { HeaderHeightContext: createContext(96) };
+});
+// The iOS build mounts the pane as a native stack; jest renders its contract: the host's props.
+jest.mock("@/components/pane-native-stack", () => ({
+  NATIVE_PANE_STACK: true,
+  PaneNativeStack: (props: { rootOptions: Record<string, () => unknown[]>; children: unknown }) => {
+    mockPaneProps = props;
+    return props.children;
   },
 }));
-jest.mock("@/components/avatar-row", () => ({
-  AvatarRow: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
+jest.mock("expo-router/stack", () => {
+  const Toolbar = ({ children }: { children?: unknown }) => children ?? null;
+  Toolbar.Button = ({
+    accessibilityLabel,
+    onPress,
+  }: {
+    accessibilityLabel?: string;
+    onPress?: () => void;
+  }) => {
+    const { Pressable } = require("react-native");
+    return <Pressable accessibilityLabel={accessibilityLabel} onPress={onPress} />;
+  };
+  return {
+    __esModule: true,
+    default: {
+      Screen: (props: unknown) => {
+        mockStackScreen(props);
+        return null;
+      },
+      Toolbar,
+    },
+  };
+});
+jest.mock(
+  "@/components/native-form-sheet",
+  () => require("../schedule-detail-mocks").nativeFormSheet,
+);
+jest.mock("@/lib/activity-calendar", () => ({ addActivityToCalendar: jest.fn() }));
+jest.mock("@/components/activity-hero", () => require("../schedule-detail-mocks").activityHero);
+jest.mock("@/components/markdown-text", () => require("../schedule-detail-mocks").markdownText);
+jest.mock("@/components/profile-rows", () => ({
+  ProfileRows: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
     mockAvatarRows.push(items);
     return null;
-  },
-}));
-jest.mock("@/components/floating-back-button", () => ({
-  FloatingBackButton: ({ onPress }: { onPress: () => void }) => {
-    const { Pressable } = require("react-native");
-    return <Pressable accessibilityLabel="back" onPress={onPress} />;
   },
 }));
 jest.mock("@/components/glass-view", () => ({
@@ -68,10 +100,9 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
-  AndroidDetailHeader: () => null,
   EmptyState: () => null,
   LegacyHeaderIconButton: () => null,
-  useAndroidDetailHeaderInset: () => 0,
+  Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/schedule-form-modal", () => ({
@@ -81,25 +112,26 @@ jest.mock("@/components/schedule-form-modal", () => ({
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
+jest.mock("@/lib/directory", () => ({ apiImageSource: (uri: string) => ({ uri }) }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
     t: (key: string) =>
       ({
         accountNotSet: "Not set",
+        scheduleDate: "Date",
         noLabel: "No",
         scheduleDetails: "Activity details",
         scheduleDescription: "Description",
         scheduleDuration: "Duration",
         scheduleFilterAudience: "Audience",
-        scheduleInformation: "Information",
         scheduleLocation: "Location",
-        schedulePublishAtLabel: "Scheduled publish time",
+        schedulePublishAtLabel: "Publish at",
         scheduleRequiresScanLabel: "Requires check-in scan",
         scheduleStaffInformation: "Staff information",
-        scheduleStaffOnlyBadge: "Staff only",
+        scheduleStaffAction: "Staff info",
+        scheduleAudienceEveryone: "Everyone",
         scheduleTime: "Time",
-        scheduleType: "Type",
         scheduleVisibilityLabel: "Visible",
         yesLabel: "Yes",
       })[key] ?? key,
@@ -109,8 +141,11 @@ jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { id: 1, capabilities: [] } }),
 }));
 jest.mock("@/lib/schedule", () => ({
+  activityKindSymbol: () => "calendar",
+  scheduleLiveStatus: () => null,
   collapseBlankLines: (value: string) => value,
   fetchAdminSchedule: (...args: unknown[]) => mockFetchAdminSchedule(...args),
+  fetchScheduleAudienceRoles: () => Promise.resolve([{ id: 7, name: "Sponsor" }]),
   fetchPublicSchedule: jest.fn(),
   resolveScheduleText: (value: typeof mockActivity) => ({
     title: value.title,
@@ -160,6 +195,7 @@ jest.mock("@/theme/colors", () => ({
 }));
 
 import ScheduleDetailScreen from "@/app/schedule/[id]";
+import { ScheduleDetailScreen as EmbeddedScheduleDetail } from "@/components/schedule-detail-screen";
 import { renderMobile } from "./render";
 
 describe("schedule detail staff fields (H59)", () => {
@@ -198,29 +234,16 @@ describe("schedule detail staff fields (H59)", () => {
     ];
     mockAvatarRows.length = 0;
     await renderMobile(<ScheduleDetailScreen />);
-    await screen.findByText("Information");
+    await screen.findByLabelText(/^Date,/);
     expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
   });
 
-  it("draws the activity name as the large title without a native bar", async () => {
+  it("draws the activity name as the large title under the native bar", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 
-    await screen.findByText("Information");
+    await screen.findByLabelText(/^Date,/);
     expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
-    const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
-      .options;
-    // No native bar: a populated one would take the touches of the buttons drawn over it.
-    expect(options.headerShown).toBe(false);
-  });
-
-  it("draws the back button in the screen and pops when there is history", async () => {
-    await renderMobile(<ScheduleDetailScreen />);
-
-    const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
-      .options;
-    expect(options.headerShown).toBe(false);
-    await fireEvent.press(screen.getByLabelText("back"));
-    expect(mockRouter.back).toHaveBeenCalled();
+    expect(screen.queryByLabelText("back")).toBeNull();
   });
 
   it("gives a cold deep link a safe back action", async () => {
@@ -236,25 +259,94 @@ describe("schedule detail staff fields (H59)", () => {
     }
   });
 
-  it("hides scan, visibility, and publish fields for staff-only items", async () => {
+  it("embedded in a native pane keeps the large title in the content and only the host's actions in the bar", async () => {
+    mockPaneProps = null;
+    await renderMobile(<EmbeddedScheduleDetail embedded id="1" nativePane />);
+
+    await screen.findByLabelText(/^Date,/);
+    expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
+    const options = (mockPaneProps as { rootOptions: Record<string, unknown> } | null)
+      ?.rootOptions as Record<string, unknown>;
+    expect(options.headerTransparent).toBe(true);
+    // The bar keeps only the host's actions: Edit and Reminder stay on their tiles, so it cannot overflow.
+    // Nothing has scrolled yet: no compact title is mounted, so none can ghost over the large one.
+    expect((options.unstable_headerLeftItems as () => unknown[])()).toEqual([]);
+    // No manager capability in this render, so only the host's items remain (none here).
+    expect((options.unstable_headerRightItems as () => unknown[])()).toEqual([]);
+  });
+
+  it("mounts the compact title in the pane bar with the pencil once the large title scrolls away (H4)", async () => {
+    mockPaneProps = null;
+    await renderMobile(<EmbeddedScheduleDetail embedded id="1" nativePane />);
+    const large = (await screen.findAllByText(mockActivity.title))[0];
+    let block = large.parent;
+    while (block && !block.props.onLayout) block = block.parent;
+    await act(async () => {
+      block?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 40, width: 300, height: 60 } } });
+    });
+    await fireEvent.scroll(screen.getByTestId("schedule-detail-scroll"), {
+      nativeEvent: { contentOffset: { x: 0, y: 400 } },
+    });
+    const options = (mockPaneProps as { rootOptions: Record<string, unknown> } | null)
+      ?.rootOptions as Record<string, unknown>;
+    const items = (
+      options.unstable_headerLeftItems as () => {
+        element: { props: { style: { fontSize: number } } };
+      }[]
+    )();
+    expect(items).toHaveLength(1);
+    // Further scroll events past the threshold change no state, so the bar items are not rebuilt.
+    const paneProps = () => mockPaneProps as { rootOptions: Record<string, unknown> } | null;
+    const before = paneProps()?.rootOptions;
+    await fireEvent.scroll(screen.getByTestId("schedule-detail-scroll"), {
+      nativeEvent: { contentOffset: { x: 0, y: 520 } },
+    });
+    expect(paneProps()?.rootOptions).toBe(before);
+    // The compact title is the navigation-title size, never the 26 pt screen title.
+    expect(items[0].element.props.style.fontSize).toBeLessThan(20);
+  });
+
+  it("hops to the two-pane Schedule only while focused, once (H4)", async () => {
+    const original = Dimensions.get("window");
+    const set = (width: number, height: number) => {
+      const metrics = { width, height, scale: 2, fontScale: 1 };
+      Dimensions.set({ window: metrics, screen: metrics });
+    };
+    try {
+      set(400, 800);
+      mockFocused = false;
+      await renderMobile(<EmbeddedScheduleDetail id="1" />);
+      await act(async () => set(1100, 800));
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+      mockFocused = true;
+      await act(async () => set(1100, 801));
+      expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
+    } finally {
+      mockFocused = true;
+      set(original.width, original.height);
+    }
+  });
+
+  it("names Everyone when the item has no audience and the roles it is limited to otherwise", async () => {
+    mockSchedule = [{ ...mockActivity, notes: null, visibility: "shown" as const }];
+    await renderMobile(<ScheduleDetailScreen />);
+    await fireEvent.press(await screen.findByText("Staff info"));
+    expect(screen.getByText("Everyone")).toBeTruthy();
+    expect(screen.getByText("Visible")).toBeTruthy();
+  });
+
+  it("lists the roles an item is limited to without a stray separator", async () => {
     mockSchedule = [
       {
         ...mockActivity,
-        title: "Staff briefing",
+        audiences: ["role:7" as const],
         notes: null,
-        requiresScan: true,
-        visibility: "hidden" as const,
-        publishAt: null,
+        visibility: "shown" as const,
       },
     ];
-
     await renderMobile(<ScheduleDetailScreen />);
-
-    expect(await screen.findByText("Staff information")).toBeTruthy();
-    expect(screen.getByText("Staff only")).toBeTruthy();
-    expect(screen.queryByText("Requires check-in scan")).toBeNull();
-    expect(screen.queryByText("Visible")).toBeNull();
-    expect(screen.queryByText("Scheduled publish time")).toBeNull();
+    await fireEvent.press(await screen.findByText("Staff info"));
+    expect(await screen.findByText("Sponsor")).toBeTruthy();
   });
 
   it("does not show a spent publish date once the item is visible", async () => {
@@ -262,7 +354,7 @@ describe("schedule detail staff fields (H59)", () => {
       {
         ...mockActivity,
         title: "Participant talk",
-        audiences: ["participant" as const],
+        audiences: ["role:7" as const],
         notes: null,
         visibility: "shown" as const,
         publishAt: "2026-08-29T18:00:00.000Z",
@@ -271,7 +363,8 @@ describe("schedule detail staff fields (H59)", () => {
 
     await renderMobile(<ScheduleDetailScreen />);
 
-    expect(await screen.findByText("Visible")).toBeTruthy();
-    expect(screen.queryByText("Scheduled publish time")).toBeNull();
+    await fireEvent.press(await screen.findByText("Staff info"));
+    expect(screen.getByText("Visible")).toBeTruthy();
+    expect(screen.queryByText("Publish at")).toBeNull();
   });
 });

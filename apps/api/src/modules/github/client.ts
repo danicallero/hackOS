@@ -192,9 +192,24 @@ export function verifyWebhookSignature(raw: Buffer, header: string | undefined):
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Web pages an account link can start from; the callback returns to the same one. */
+export const RETURN_PATHS = {
+  account: "/settings/profile?tab=account",
+  "public-profile": "/settings/profile?tab=public",
+  onboarding: "/onboarding?step=networking",
+} as const;
+export type ReturnTo = keyof typeof RETURN_PATHS;
+
 /** Signed, expiring state binding the install redirect to one user and project. */
-export function signState(userId: number, repoId: number | null, app = false): string {
-  const body = b64url(JSON.stringify({ userId, repoId, app, exp: Date.now() + STATE_TTL_MS }));
+export function signState(
+  userId: number,
+  repoId: number | null,
+  app = false,
+  returnTo?: ReturnTo,
+): string {
+  const body = b64url(
+    JSON.stringify({ userId, repoId, app, returnTo, exp: Date.now() + STATE_TTL_MS }),
+  );
   const mac = createHmac("sha256", config.BETTER_AUTH_SECRET).update(body).digest("base64url");
   return `${body}.${mac}`;
 }
@@ -203,6 +218,7 @@ export function verifyState(state: string): {
   userId: number;
   repoId: number | null;
   app: boolean;
+  returnTo: ReturnTo;
 } {
   const [body = "", mac = ""] = state.split(".");
   const expected = createHmac("sha256", config.BETTER_AUTH_SECRET).update(body).digest("base64url");
@@ -214,10 +230,16 @@ export function verifyState(state: string): {
     userId: number;
     repoId: number | null;
     app?: boolean;
+    returnTo?: ReturnTo;
     exp: number;
   };
   if (parsed.exp < Date.now()) throw new BadRequestError("GitHub link state expired");
-  return { userId: parsed.userId, repoId: parsed.repoId, app: parsed.app === true };
+  return {
+    userId: parsed.userId,
+    repoId: parsed.repoId,
+    app: parsed.app === true,
+    returnTo: parsed.returnTo ?? "account",
+  };
 }
 
 /** Where the callback sends a flow started in the mobile app (its URL scheme, see app.json). */

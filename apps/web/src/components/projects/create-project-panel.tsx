@@ -21,9 +21,11 @@ import { validateFieldOnBlur } from "@/lib/application-validation";
 import { pickText, useLocale } from "@/lib/i18n";
 import {
   invalidateProjectReads,
-  type NativeProject,
+  loadStaffProjectPage,
   type ProjectDefinition,
 } from "@/lib/native-projects";
+
+const MEMBER_PROJECTS_LIMIT = 200;
 
 type Challenge = {
   challengeId: number;
@@ -61,10 +63,12 @@ export function CreateProjectPanel({
     typeof challenge.title === "string"
       ? challenge.title
       : challenge.title[language] || challenge.title.en;
+  const memberIds = members.map((member) => member.id);
   const existing = useServerResource(
-    ["projects", "management"],
-    (signal) => api.get<{ repos: NativeProject[] }>("/api/repos", { signal }),
-    { enabled: open },
+    ["projects", "management", "members", memberIds.join(",")],
+    (signal) =>
+      loadStaffProjectPage({ memberIds, limit: MEMBER_PROJECTS_LIMIT, offset: 0 }, signal),
+    { enabled: open && memberIds.length > 0 },
   );
   const fields = (definition.data?.template ?? []).filter(
     (field) => field.kind !== "file" && field.kind !== "images",

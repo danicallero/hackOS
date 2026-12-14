@@ -1,10 +1,13 @@
-import { Host, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
-import { menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
+import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
+import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
+
+const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
+  typeof icon === "string" ? icon : undefined;
 
 export function FilterMenu({
   items,
@@ -27,12 +30,65 @@ export function FilterMenu({
       <Toggle
         key={item.id}
         label={item.label}
-        systemImage={typeof item.icon === "string" ? item.icon : undefined}
+        systemImage={symbolName(item.icon)}
         isOn={item.selected}
         onIsOnChange={() => onSelect(item.id)}
-        modifiers={[menuActionDismissBehavior("disabled")]}
+        modifiers={item.closes ? [] : [menuActionDismissBehavior("disabled")]}
       />
     ));
+  const submenuSymbol = (rows: FilterMenuProps["items"], name: string) => {
+    const own = rows.filter((item) => item.submenu === name);
+    return own.some((item) => item.marksSelection && item.selected)
+      ? "checkmark"
+      : symbolName(own.find((item) => item.submenuIcon)?.submenuIcon);
+  };
+  const renderRows = (rows: FilterMenuProps["items"]) => {
+    const names = [...new Set(rows.flatMap((item) => (item.submenu ? [item.submenu] : [])))];
+    return [
+      ...renderItems(rows.filter((item) => !item.submenu)),
+      ...names.map((name) => (
+        <Menu
+          key={rows.find((item) => item.submenu === name)?.id}
+          label={
+            <Label
+              title={name}
+              systemImage={submenuSymbol(rows, name)}
+              modifiers={[foregroundStyle({ type: "hierarchical", style: "primary" })]}
+            />
+          }
+        >
+          {renderItems(rows.filter((item) => item.submenu === name))}
+        </Menu>
+      )),
+    ];
+  };
+  const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
+    <ControlGroup key={title ?? "choice"} label={title}>
+      {rows.map((item) => (
+        <Toggle
+          key={item.id}
+          label={item.label}
+          systemImage={symbolName(item.icon)}
+          isOn={item.selected}
+          onIsOnChange={() => onSelect(item.id)}
+          modifiers={[menuActionDismissBehavior("disabled")]}
+        />
+      ))}
+    </ControlGroup>
+  );
+  const renderSection = (section: (typeof sections)[number]) => {
+    if (section.items.every((item) => item.choice)) {
+      // Directly in the menu, not inside a Section: only there SwiftUI draws the group as side-by-side buttons with the title under the symbol.
+      return renderChoice(section.items, section.title);
+    }
+    return section.title ? (
+      <Section key={section.title} title={section.title}>
+        {renderRows(section.items)}
+      </Section>
+    ) : (
+      <Section key="ungrouped">{renderRows(section.items)}</Section>
+    );
+  };
   const content = (
     <View style={{ width: 48, height: 48 }}>
       <Host
@@ -64,15 +120,7 @@ export function FilterMenu({
             </RNHostView>
           }
         >
-          {sections.map((section) =>
-            section.title ? (
-              <Section key={section.title} title={section.title}>
-                {renderItems(section.items)}
-              </Section>
-            ) : (
-              <Section key="ungrouped">{renderItems(section.items)}</Section>
-            ),
-          )}
+          {sections.map(renderSection)}
         </Menu>
       </Host>
     </View>

@@ -1,11 +1,11 @@
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000" }) }));
-jest.mock("@/components/filter-menu", () => ({ FilterMenu: () => null }));
 
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
 import { HelpDeskScreen } from "@/components/help-desk/home-screen";
+import { resetHelpListPrefs } from "@/lib/help-list-prefs";
 
 let mockCaps: string[] = [];
 let mockEligible = false;
@@ -56,14 +56,22 @@ jest.mock("@/components/segmented-control", () => ({
   ),
 }));
 jest.mock("@/components/help-desk/requests-screen", () => ({
-  HelpRequestList: ({ path }: { path: string }) => <MockText>{`list:${path}`}</MockText>,
+  HelpRequestList: ({ own, sort }: { own: boolean; sort: string | null }) => (
+    <MockText>{`list:${own ? "mine" : "help"}:${sort}`}</MockText>
+  ),
 }));
 jest.mock("@/components/help-desk/primitives", () => ({
   HelpPage: ({
     children,
     action,
     menu,
+    filterMenu,
   }: {
+    filterMenu?: {
+      active: boolean;
+      disabled?: boolean;
+      items: { id: string; selected?: boolean; onPress: () => void }[];
+    };
     children: React.ReactNode;
     action?: { label: string; onPress: () => void; disabled?: boolean };
     menu?: { items: { id: string; title: string; onPress: () => void }[] };
@@ -74,6 +82,16 @@ jest.mock("@/components/help-desk/primitives", () => ({
           <MockText>{item.title}</MockText>
         </MockPressable>
       ))}
+      {filterMenu ? (
+        <MockView accessibilityLabel="filter">
+          <MockText>{`filter:${"disabled" in filterMenu ? "disabled" : "enabled"}:${filterMenu.active}`}</MockText>
+          {filterMenu.items.map((item) => (
+            <MockPressable key={item.id} accessibilityLabel={item.id} onPress={item.onPress}>
+              <MockText>{item.selected ? `selected:${item.id}` : item.id}</MockText>
+            </MockPressable>
+          ))}
+        </MockView>
+      ) : null}
       {action ? (
         <MockPressable
           accessibilityRole="button"
@@ -90,7 +108,7 @@ jest.mock("@/components/help-desk/primitives", () => ({
 }));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: () => ({
-    data: { eligible: mockEligible, requests: mockOwn },
+    data: { eligible: mockEligible, requests: mockOwn, items: [] },
     loading: false,
     error: null,
     load: jest.fn(),
@@ -102,13 +120,14 @@ beforeEach(() => {
   mockEligible = false;
   mockClosed = false;
   mockOwn = [];
+  resetHelpListPrefs();
 });
 
 describe("Help desk tab root (H64-H67)", () => {
   it("defaults a participant to own and team requests with request actions", async () => {
     mockCaps = ["helpdesk:request"];
     await render(<HelpDeskScreen />);
-    expect(screen.getByText("list:/api/helpdesk/requests/mine")).toBeTruthy();
+    expect(screen.getByText("list:mine:newest")).toBeTruthy();
     expect(screen.queryByRole("tab")).toBeNull();
     // Request help is the trailing toolbar action, not a row of the options list.
     expect(screen.queryByText("helpRequest")).toBeNull();
@@ -132,25 +151,25 @@ describe("Help desk tab root (H64-H67)", () => {
       params: { id: 4 },
     });
   });
-  it("defaults a helper to the open inbox and offers claims and the helper profile", async () => {
+  it("defaults a helper to the merged help view and offers the helper profile", async () => {
     mockCaps = ["helpdesk:offer"];
     mockEligible = true;
     await render(<HelpDeskScreen />);
-    expect(screen.getByText("list:/api/helpdesk/inbox?scope=open")).toBeTruthy();
-    expect(screen.getByText("helpMyClaims")).toBeTruthy();
+    expect(screen.getByText("list:help:null")).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByLabelText("helpRequest")).toBeNull();
     await fireEvent.press(screen.getByText("helpMyProfile"));
     expect(mockPush).toHaveBeenCalledWith("/helper-profile");
   });
-  it("lets a person with both capabilities switch between every list", async () => {
+  it("lets a person with both capabilities switch between helping and their requests", async () => {
     mockCaps = ["helpdesk:request", "helpdesk:offer"];
     mockEligible = true;
     await render(<HelpDeskScreen />);
-    expect(screen.getByText("list:/api/helpdesk/requests/mine")).toBeTruthy();
-    await fireEvent.press(screen.getByText("helpAllRequests"));
-    expect(screen.getByText("list:/api/helpdesk/inbox?scope=open")).toBeTruthy();
-    await fireEvent.press(screen.getByText("helpMyClaims"));
-    expect(screen.getByText("list:/api/helpdesk/inbox?scope=mine")).toBeTruthy();
+    expect(screen.getByText("list:help:null")).toBeTruthy();
+    await fireEvent.press(screen.getByText("helpMine"));
+    expect(screen.getByText("list:mine:newest")).toBeTruthy();
+    await fireEvent.press(screen.getByText("helpViewHelp"));
+    expect(screen.getByText("list:help:null")).toBeTruthy();
   });
   it("shows coverage-only users the directory and coverage without request or helper actions", async () => {
     mockCaps = ["helpdesk:coverage"];
@@ -169,5 +188,58 @@ describe("Help desk tab root (H64-H67)", () => {
     expect(screen.getByLabelText("helpRequest").props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByLabelText("helpRequest"));
     expect(mockPush).not.toHaveBeenCalled();
+  });
+  it("orders and filters the queue from one menu and remembers the choice for the session", async () => {
+    mockCaps = ["helpdesk:request", "helpdesk:offer"];
+    mockEligible = true;
+    mockOwn = [{ id: 1, status: "open" }];
+    const view = await render(<HelpDeskScreen />);
+    expect(screen.getByText("selected:sort:null")).toBeTruthy();
+    await fireEvent.press(screen.getByText("helpMine"));
+    expect(screen.getByText("selected:sort:newest")).toBeTruthy();
+    expect(screen.queryByLabelText("sort:null")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("sort:oldest"));
+    expect(screen.getByText("list:mine:oldest")).toBeTruthy();
+    await view.unmount();
+    await render(<HelpDeskScreen />);
+    await fireEvent.press(screen.getByText("helpMine"));
+    expect(screen.getByText("selected:sort:oldest")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("sort:newest"));
+    expect(screen.getByText("selected:sort:newest")).toBeTruthy();
+  });
+  it("keeps the same structure on every tab: the filter stays in the bar and the control row never changes (H64)", async () => {
+    mockCaps = ["helpdesk:request", "helpdesk:offer"];
+    mockEligible = true;
+    mockOwn = [{ id: 1, status: "open" }];
+    await render(<HelpDeskScreen />);
+    const shape = () => ({
+      tabs: screen.getAllByRole("tab").length,
+      filter: screen.getAllByLabelText("filter").length,
+      lists: screen.getAllByText(/^list:/).length,
+    });
+    const first = shape();
+    for (const tab of screen.getAllByRole("tab")) {
+      await fireEvent.press(tab);
+      expect(shape()).toEqual(first);
+    }
+  });
+  it("keeps the filter enabled and unchanged on every tab, even with nothing to list (H64)", async () => {
+    mockCaps = ["helpdesk:request", "helpdesk:offer"];
+    mockEligible = true;
+    mockOwn = [];
+    await render(<HelpDeskScreen />);
+    for (const tab of screen.getAllByRole("tab")) {
+      await fireEvent.press(tab);
+      expect(screen.getByText("filter:enabled:false")).toBeTruthy();
+    }
+  });
+  it("starts the help view in queue order with the queue's statuses, never cancelled or mineOnly", async () => {
+    mockCaps = ["helpdesk:offer"];
+    mockEligible = true;
+    mockOwn = [{ id: 1, status: "open" }];
+    await render(<HelpDeskScreen />);
+    expect(screen.getByText("selected:sort:null")).toBeTruthy();
+    expect(screen.queryByLabelText("status:cancelled")).toBeNull();
+    expect(screen.queryByLabelText("mineOnly")).toBeNull();
   });
 });

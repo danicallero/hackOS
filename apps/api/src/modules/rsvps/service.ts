@@ -70,22 +70,23 @@ export function pickLabel(label: Record<string, string> | null | undefined, lang
   return hit ?? "";
 }
 
+const trimmedLabel = (labels: Record<string, string> | null | undefined, language: string) =>
+  labels?.[language]?.trim();
+
 function resolveName(
   override: Record<string, string> | null,
   base: { name: string; nameI18n: Record<string, string> | null; primary: string },
   lang: string,
 ): string {
-  const own = override?.[lang]?.trim();
+  const own = trimmedLabel(override, lang);
   if (own) return own;
-  if (override) {
-    const any = pickLabel(override, lang);
-    if (any && !base.nameI18n?.[lang]) return any;
-  }
-  if (lang !== base.primary) {
-    const translated = base.nameI18n?.[lang]?.trim() || base.nameI18n?.en?.trim();
-    if (translated) return translated;
-  }
-  return base.name;
+  const inherited = override && !base.nameI18n?.[lang] ? pickLabel(override, lang) : "";
+  if (inherited) return inherited;
+  const translated =
+    lang === base.primary
+      ? undefined
+      : trimmedLabel(base.nameI18n, lang) || trimmedLabel(base.nameI18n, "en");
+  return translated || base.name;
 }
 
 interface OfferedRow {
@@ -209,6 +210,169 @@ export interface SubmitOptions {
   mealFacade?: boolean;
 }
 
+async function lockActiveUser(client: Queryable, userId: number) {
+  const { rows } = await client.query(
+    `SELECT id FROM users
+      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      FOR UPDATE`,
+    [userId],
+  );
+  if (!rows[0]) throw new NotFoundError("User not found", { userId });
+}
+
+// Participants are never offered food, whatever the settings say.
+async function assertNoMealAnswers(client: Queryable, answers: readonly RsvpAnswerInput[]) {
+  if (answers.length === 0) return;
+  const { rows } = await client.query<{ id: number }>(
+    `SELECT id FROM activities WHERE id = ANY($1::int[]) AND category = ANY($2::text[])`,
+    [answers.map((a) => a.activityId), mealKinds()],
+  );
+  const meals = new Set(rows.map((row) => row.id));
+  const denied = answers.find((a) => meals.has(a.activityId));
+  if (denied)
+    throw new ForbiddenError("Meals are not offered to participants", {
+      code: "rsvp_participants_excluded",
+      activityId: denied.activityId,
+    });
+}
+
+interface OfferContext {
+  userId: number;
+  eventKey: string;
+  kind: string | null;
+  mealFacade: boolean;
+}
+
+/** An answer for something no longer in the user's list is dropped only if it ended, was hidden or was switched off since loading. */
+async function rejectUnofferedUnlessGone(
+  client: Queryable,
+  { userId, eventKey, kind, mealFacade }: OfferContext,
+  activityId: number,
+): Promise<undefined> {
+  const { rows } = await client.query<{ gone: boolean }>(
+    `SELECT (NOT st.enabled OR s.visibility <> 'shown') AS gone
+       FROM activity_rsvp_settings st
+       JOIN activities a ON a.id = st.activity_id
+       JOIN schedule s ON s.id = a.schedule_id
+      WHERE st.activity_id = $1 AND st.event_key = $2
+        AND ($3::text = ANY(st.kinds) OR st.role_ids && ARRAY(SELECT ur.role_id FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id AND ro.deleted_at IS NULL AND (ur.event_key IS NULL OR ur.event_key = current_edition()) WHERE ur.user_id = $7) OR s.audiences && $6::text[])
+        AND (NOT $4::boolean OR a.category = ANY($5::text[]))`,
+    [
+      activityId,
+      eventKey,
+      kind ?? "",
+      mealFacade,
+      mealKinds(),
+      (await roleAudienceTagsForUsers([userId], client)).get(userId) ?? [],
+      userId,
+    ],
+  );
+  if (rows[0]?.gone) return undefined;
+  throw new BadRequestError("This item is not offered to you", {
+    code: mealFacade ? "meal_not_offered" : "rsvp_not_offered",
+    activityId,
+  });
+}
+
+/** The write for one answer, or undefined when nothing needs storing; closed items reject real changes. */
+function decideWrite(item: OfferedRsvp, input: RsvpAnswerInput, mealFacade: boolean) {
+  const attending = attendingOf(input.answer);
+  if (!item.locked) return { attending };
+  const unchanged = item.answered && attendingOf(item.answer as RsvpAnswer) === attending;
+  // The legacy facade never rejected an answer for a locked meal nobody answered.
+  if (unchanged || (mealFacade && !item.answered)) return undefined;
+  throw new ConflictError("Changes to this RSVP are closed", {
+    code: mealFacade ? "meal_plan_locked" : "rsvp_locked",
+    activityId: input.activityId,
+  });
+}
+
+function assertEveryOpenMealAnswered(before: OfferedRsvp[], answers: readonly RsvpAnswerInput[]) {
+  const missing = before.filter(
+    (m) => !m.locked && !answers.some((a) => a.activityId === m.activityId),
+  );
+  if (missing.length > 0)
+    throw new BadRequestError("Answer every open meal", {
+      code: "meal_plan_incomplete",
+      activityIds: missing.map((m) => m.activityId),
+    });
+}
+
+async function collectWrites(
+  client: Queryable,
+  context: OfferContext,
+  before: OfferedRsvp[],
+  answers: readonly RsvpAnswerInput[],
+) {
+  const offered = new Map(before.map((m) => [m.activityId, m]));
+  const writes = new Map<number, { attending: boolean | null }>();
+  for (const input of answers) {
+    const item = offered.get(input.activityId);
+    const write = item
+      ? decideWrite(item, input, context.mealFacade)
+      : await rejectUnofferedUnlessGone(client, context, input.activityId);
+    if (write) writes.set(input.activityId, write);
+  }
+  return writes;
+}
+
+async function storeRsvps(
+  client: Queryable,
+  userId: number,
+  eventKey: string,
+  writes: Map<number, { attending: boolean | null }>,
+): Promise<number[]> {
+  const ids = [...writes.keys()];
+  if (ids.length === 0) return [];
+  const { rows } = await client.query<{ activity_id: number }>(
+    `INSERT INTO activity_rsvps (user_id, activity_id, event_key, attending)
+     SELECT $1, t.activity_id, $2, t.attending
+       FROM unnest($3::int[], $4::boolean[]) AS t(activity_id, attending)
+     ON CONFLICT (user_id, activity_id, event_key)
+       DO UPDATE SET attending = EXCLUDED.attending
+     WHERE activity_rsvps.attending IS DISTINCT FROM EXCLUDED.attending
+     RETURNING activity_id`,
+    [userId, eventKey, ids, ids.map((id) => writes.get(id)?.attending ?? null)],
+  );
+  return rows.map((row) => row.activity_id);
+}
+
+async function auditCorrection(
+  client: Queryable,
+  {
+    actorId,
+    userId,
+    mealFacade,
+    before,
+    changed,
+    writes,
+  }: {
+    actorId: number;
+    userId: number;
+    mealFacade: boolean;
+    before: OfferedRsvp[];
+    changed: number[];
+    writes: Map<number, { attending: boolean | null }>;
+  },
+) {
+  const attendingAfter = before
+    .filter((m) =>
+      changed.includes(m.activityId)
+        ? writes.get(m.activityId)?.attending === true
+        : m.answer === "yes",
+    )
+    .map((m) => m.activityId);
+  await audit(client, {
+    actorId,
+    entityType: "user",
+    entityId: userId,
+    action: mealFacade ? "meal_plan.updated" : "rsvp.updated",
+    source: "admin",
+    before: { attending: before.filter((m) => m.answer === "yes").map((m) => m.activityId) },
+    after: { attending: attendingAfter },
+  });
+}
+
 /**
  * Single write path for every RSVP submission. The user row lock serializes
  * concurrent submissions (several tabs/devices) so the stored answers always
@@ -221,133 +385,26 @@ export async function submitRsvps(
 ): Promise<{ items: OfferedRsvp[]; changed: number[]; mealChanged: number[] }> {
   const { actorId, mealFacade = false } = submitOptions;
   const result = await withTransaction(async (client) => {
-    const { rows: userRows } = await client.query(
-      `SELECT id FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
-        FOR UPDATE`,
-      [userId],
-    );
-    if (!userRows[0]) throw new NotFoundError("User not found", { userId });
-
+    await lockActiveUser(client, userId);
     const eventKey = await currentEventKey(client);
     const kind = await attendanceKind(client, userId);
     const language = await userLanguage(client, userId);
-    const mealActivities = new Set<number>();
-    if (answers.length > 0) {
-      const { rows } = await client.query<{ id: number; is_meal: boolean }>(
-        `SELECT id, (category = ANY($2::text[])) AS is_meal FROM activities WHERE id = ANY($1::int[])`,
-        [answers.map((a) => a.activityId), mealKinds()],
-      );
-      for (const row of rows) if (row.is_meal) mealActivities.add(row.id);
-    }
-    // Participants are never offered food, whatever the settings say.
-    if (kind === "participant") {
-      const denied = answers.find((a) => mealActivities.has(a.activityId));
-      if (denied) {
-        throw new ForbiddenError("Meals are not offered to participants", {
-          code: "rsvp_participants_excluded",
-          activityId: denied.activityId,
-        });
-      }
-    }
+    if (kind === "participant") await assertNoMealAnswers(client, answers);
 
     const before = await offeredRsvps(client, userId, kind, eventKey, language, {
       mealsOnly: mealFacade,
     });
-    const offered = new Map(before.map((m) => [m.activityId, m]));
-    const writes = new Map<number, { attending: boolean | null }>();
+    const writes = await collectWrites(
+      client,
+      { userId, eventKey, kind, mealFacade },
+      before,
+      answers,
+    );
 
-    for (const input of answers) {
-      const item = offered.get(input.activityId);
-      if (!item) {
-        const { rows } = await client.query<{ gone: boolean }>(
-          `SELECT (NOT st.enabled OR s.visibility <> 'shown') AS gone
-             FROM activity_rsvp_settings st
-             JOIN activities a ON a.id = st.activity_id
-             JOIN schedule s ON s.id = a.schedule_id
-            WHERE st.activity_id = $1 AND st.event_key = $2
-              AND ($3::text = ANY(st.kinds) OR st.role_ids && ARRAY(SELECT ur.role_id FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id AND ro.deleted_at IS NULL AND (ur.event_key IS NULL OR ur.event_key = current_edition()) WHERE ur.user_id = $7) OR s.audiences && $6::text[])
-              AND (NOT $4::boolean OR a.category = ANY($5::text[]))`,
-          [
-            input.activityId,
-            eventKey,
-            kind ?? "",
-            mealFacade,
-            mealKinds(),
-            (await roleAudienceTagsForUsers([userId], client)).get(userId) ?? [],
-            userId,
-          ],
-        );
-        // Ended, hidden or switched off since the list was loaded: nothing to store.
-        if (rows[0]?.gone) continue;
-        throw new BadRequestError("This item is not offered to you", {
-          code: mealFacade ? "meal_not_offered" : "rsvp_not_offered",
-          activityId: input.activityId,
-        });
-      }
-
-      const attending = attendingOf(input.answer);
-      const unchanged =
-        item.answered &&
-        (item.answer === "yes" ? true : item.answer === "no" ? false : null) === attending;
-      if (item.locked) {
-        if (unchanged) continue;
-        // The legacy facade never rejected an answer for a locked meal nobody answered.
-        if (mealFacade && !item.answered) continue;
-        throw new ConflictError("Changes to this RSVP are closed", {
-          code: mealFacade ? "meal_plan_locked" : "rsvp_locked",
-          activityId: input.activityId,
-        });
-      }
-      writes.set(input.activityId, { attending });
-    }
-
-    if (!actorId && mealFacade) {
-      const missing = before.filter(
-        (m) => !m.locked && !answers.some((a) => a.activityId === m.activityId),
-      );
-      if (missing.length > 0) {
-        throw new BadRequestError("Answer every open meal", {
-          code: "meal_plan_incomplete",
-          activityIds: missing.map((m) => m.activityId),
-        });
-      }
-    }
-
-    const ids = [...writes.keys()];
-    let changed: number[] = [];
-    if (ids.length > 0) {
-      const { rows } = await client.query<{ activity_id: number }>(
-        `INSERT INTO activity_rsvps (user_id, activity_id, event_key, attending)
-         SELECT $1, t.activity_id, $2, t.attending
-           FROM unnest($3::int[], $4::boolean[]) AS t(activity_id, attending)
-         ON CONFLICT (user_id, activity_id, event_key)
-           DO UPDATE SET attending = EXCLUDED.attending
-         WHERE activity_rsvps.attending IS DISTINCT FROM EXCLUDED.attending
-         RETURNING activity_id`,
-        [userId, eventKey, ids, ids.map((id) => writes.get(id)?.attending ?? null)],
-      );
-      changed = rows.map((row) => row.activity_id);
-    }
-
-    if (actorId && changed.length > 0) {
-      const attendingAfter = before
-        .filter((m) =>
-          changed.includes(m.activityId)
-            ? writes.get(m.activityId)?.attending === true
-            : m.answer === "yes",
-        )
-        .map((m) => m.activityId);
-      await audit(client, {
-        actorId,
-        entityType: "user",
-        entityId: userId,
-        action: mealFacade ? "meal_plan.updated" : "rsvp.updated",
-        source: "admin",
-        before: { attending: before.filter((m) => m.answer === "yes").map((m) => m.activityId) },
-        after: { attending: attendingAfter },
-      });
-    }
+    if (!actorId && mealFacade) assertEveryOpenMealAnswered(before, answers);
+    const changed = await storeRsvps(client, userId, eventKey, writes);
+    if (actorId && changed.length > 0)
+      await auditCorrection(client, { actorId, userId, mealFacade, before, changed, writes });
     if (!actorId && mealFacade) {
       await client.query(
         `UPDATE users SET meal_plan_confirmed_at = COALESCE(meal_plan_confirmed_at, now())

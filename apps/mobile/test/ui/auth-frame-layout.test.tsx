@@ -12,7 +12,10 @@ import { renderMobile } from "./render";
 let mockRegion: { x: number; y: number; width: number; height: number } | null = null;
 jest.mock("@/modules/fold-region", () => ({
   __esModule: true,
-  default: { getDivisionRegion: () => mockRegion, getVerticalBarEdge: () => null },
+  default: {
+    addListener: () => ({ remove: () => {} }),
+    getPose: () => Promise.resolve({ region: mockRegion, barEdge: null, occlusion: null }),
+  },
 }));
 
 function setWindow(width: number, height: number) {

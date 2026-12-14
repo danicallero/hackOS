@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAnyCapability, requireAuth } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { idParams } from "../../lib/schemas.js";
 import {
@@ -28,6 +29,7 @@ const createBody = z
 
 const listQuery = z.object({
   status: z.enum([...REPORT_STATUSES, "all"]).default("open"),
+  ...optionalPageQuery,
 });
 const resolveBody = z.object({
   status: z.enum(["actioned", "dismissed"]),
@@ -86,13 +88,15 @@ export function registerReportRoutes(app: FastifyInstance): void {
         querystring: listQuery,
         summary: "List reported content",
         description:
-          "The organizer report inbox of the viewed edition (X-Edition): a report belongs to the edition it was filed in (its own `event_key`), so it stays listed even if the reporter later removes their diary entry. Open reports first and then newest, at most 200. Reports about projects need `projects:edit`, reports about profiles need `users:write`; a moderator sees only the kinds they hold. Reports by synthetic review accounts are visible only to synthetic moderators. The reported content itself is read live from its own page, never copied here (H18).",
-        response: { 200: z.object({ items: z.array(reportSchema) }) },
+          "The organizer report inbox of the viewed edition (X-Edition): a report belongs to the edition it was filed in (its own `event_key`), so it stays listed even if the reporter later removes their diary entry. Open reports first and then newest. Without `limit` at most 200 are returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page of the whole inbox plus `total`. Reports about projects need `projects:edit`, reports about profiles need `users:write`; a moderator sees only the kinds they hold. Reports by synthetic review accounts are visible only to synthetic moderators. The reported content itself is read live from its own page, never copied here (H18).",
+        response: {
+          200: z.object({ items: z.array(reportSchema), total: z.number().optional() }),
+        },
       },
     },
     async (req) => {
       const userId = req.userId as number;
-      return { items: await listReports(userId, await moderatedKinds(userId), req.query.status) };
+      return listReports(userId, await moderatedKinds(userId), req.query.status, req.query);
     },
   );
 

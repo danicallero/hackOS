@@ -1,4 +1,5 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import type { PoolClient } from "pg";
 
 import { pool, withTransaction } from "../../db/pool.js";
 
@@ -42,6 +43,166 @@ import type { QueueEntryRow } from "./types.js";
 
 // ── H29/H30: call_next ──────────────────────────────────────────────────────
 
+/** Locks the room's queue state and returns it with the room row, both in the viewed edition. */
+async function lockRoomForCall(client: PoolClient, roomId: number) {
+  const stateRes = await client.query(
+    `SELECT * FROM room_queue_state WHERE room_id = $1 FOR UPDATE`,
+    [roomId],
+  );
+  if (stateRes.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
+  const roomRes = await client.query(
+    `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition()`,
+    [roomId],
+  );
+  const room = roomRes.rows[0];
+  if (!room) throw new NotFoundError("Room not found", { roomId });
+  return { state: stateRes.rows[0], room };
+}
+
+async function callFixtureMarker(
+  client: PoolClient,
+  actorId: number | null,
+  roomId: number,
+): Promise<boolean> {
+  if (actorId != null) return assertQueueRoomScope(client, actorId, roomId);
+  // The automatic pump has no user marker. Resolve the room's complete
+  // graph instead of defaulting to the real queue, and fail closed on a
+  // mixed or markerless fixture graph.
+  const roomMarker = await queueFixtureMarker(client, "room", roomId);
+  if (roomMarker === null) {
+    throw new ConflictError("Queue fixture markers must match", {
+      code: "review_fixture_scope",
+      resource: "room",
+      resourceId: roomId,
+    });
+  }
+  return roomMarker;
+}
+
+/** False when an automatic call must silently do nothing; throws when a manual one is refused. */
+async function roomMayCall(
+  client: PoolClient,
+  state: { is_paused: boolean; max_in_waiting_area: number },
+  roomId: number,
+  fixtureMarker: boolean,
+  opts: { force?: boolean; automatic?: boolean },
+): Promise<boolean> {
+  if (opts.automatic) {
+    const { rows: settingsRows } = await client.query(
+      `SELECT (schedule_start_at IS NULL OR schedule_start_at <= now())
+              AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
+         FROM queue_settings WHERE id = 1`,
+    );
+    // H29/H35 (#544): re-check under the room-state lock so a pump that
+    // raced a pause/window boundary cannot call a team after the gate shut.
+    if (state.is_paused || !settingsRows[0]?.window_open) return false;
+  } else if (state.is_paused) {
+    throw new ConflictError("Room is paused", { roomId });
+  }
+  if (opts.force) return true;
+  const { rows: countRows } = await client.query(
+    `SELECT count(*)::int AS n
+       FROM queue_entries qe
+       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
+       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
+      WHERE qe.assigned_room_id = $1 AND qe.status = 'called'`,
+    [roomId, fixtureMarker],
+  );
+  if (countRows[0].n >= state.max_in_waiting_area) {
+    throw new ConflictError("Waiting area is full", {
+      roomId,
+      maxInWaitingArea: state.max_in_waiting_area,
+    });
+  }
+  return true;
+}
+
+/**
+ * Ordering (H34 ladder): explicit priority first, then the no-show
+ * ladder (more failed calls = lower priority, never eliminated), then
+ * queue position. SKIP LOCKED: a candidate mid-transition in a parallel
+ * call_next is simply not considered — the loser never blocks.
+ *
+ * H46 "call once" (§8 Q1): a repo already called, in a room, or judged for
+ * ANOTHER of this group's challenges is done with the group — one panel,
+ * one session, one call. Its remaining sibling entries drop out of the
+ * candidate set rather than being called a second time. The NOT EXISTS can
+ * never match for a 1:1 group (a repo has at most one entry per challenge,
+ * so the only sibling is the row itself), so today's candidate list and
+ * ordering are unchanged.
+ */
+async function selectCallCandidates(
+  client: PoolClient,
+  challengeIds: number[],
+  fixtureMarker: boolean,
+): Promise<QueueEntryRow[]> {
+  const { rows } = await client.query(
+    `SELECT qe.* FROM queue_entries qe
+      JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
+      JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
+      WHERE qe.challenge_id = ANY($1) AND qe.status = 'waiting'
+        AND NOT EXISTS (
+          SELECT 1
+            FROM queue_entries sib
+            JOIN challenges sib_c ON sib_c.id = sib.challenge_id
+                                  AND sib_c.is_test_account = $2
+            JOIN repos sib_r ON sib_r.id = sib.repo_id
+                             AND sib_r.is_test_account = $2
+           WHERE sib.repo_id = qe.repo_id
+             AND sib.challenge_id = ANY($1)
+             AND sib.id <> qe.id
+             AND sib.status IN ('called', 'in_room', 'presenting', 'completed')
+        )
+      ORDER BY qe.priority DESC, qe.call_count ASC, qe.position ASC NULLS LAST, qe.id ASC
+      LIMIT 50
+      FOR UPDATE SKIP LOCKED`,
+    [challengeIds, fixtureMarker],
+  );
+  return rows as QueueEntryRow[];
+}
+
+/** Calls one candidate into the room, or returns null to pass over it and keep its position. */
+async function callCandidate(
+  client: PoolClient,
+  candidate: QueueEntryRow,
+  roomId: number,
+  fixtureMarker: boolean,
+): Promise<QueueEntryRow | null> {
+  // H30/H38: an ineligible project is never called; skip, keep position.
+  if (await isRepoIneligibleForJudging(client, candidate.repo_id)) return null;
+  if (
+    await findBusyMemberEntry(client, candidate.repo_id, {
+      excludeEntryId: candidate.id,
+      fixtureMarker,
+    })
+  )
+    return null; // H30: skip, keep position
+
+  // H30 backstop (one_active_entry_per_repo, plan/07 §2): the guard above
+  // should already have caught this, but a repo with no resolvable
+  // members at check time could slip through it — the unique index is
+  // the structural guarantee. A savepoint is required here because a
+  // failed statement aborts the whole outer transaction in Postgres;
+  // without it a skip would just defer the crash to the next
+  // statement (H30, GH-525).
+  await client.query(`SAVEPOINT call_next_candidate`);
+  try {
+    const res = await client.query(
+      `UPDATE queue_entries
+         SET status = 'called', assigned_room_id = $1, called_at = now(), precalled_at = NULL
+       WHERE id = $2
+       RETURNING *`,
+      [roomId, candidate.id],
+    );
+    await client.query(`RELEASE SAVEPOINT call_next_candidate`);
+    return res.rows[0];
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    await client.query(`ROLLBACK TO SAVEPOINT call_next_candidate`);
+    return null;
+  }
+}
+
 /**
  * Calls the next eligible `waiting` entry from any challenge assigned to
  * `roomId` into `called`. Skips (without losing queue position) any repo
@@ -55,65 +216,9 @@ export async function callNextForRoom(
 ): Promise<QueueEntryRow | null> {
   let publishCalled: (() => Promise<void>) | null = null;
   const entry = await withTransaction(async (client): Promise<QueueEntryRow | null> => {
-    const stateRes = await client.query(
-      `SELECT * FROM room_queue_state WHERE room_id = $1 FOR UPDATE`,
-      [roomId],
-    );
-    if (stateRes.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
-    const state = stateRes.rows[0];
-    const roomRes = await client.query(
-      `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition()`,
-      [roomId],
-    );
-    const room = roomRes.rows[0];
-    if (!room) throw new NotFoundError("Room not found", { roomId });
-    let fixtureMarker: boolean;
-    if (actorId != null) {
-      fixtureMarker = await assertQueueRoomScope(client, actorId, roomId);
-    } else {
-      // The automatic pump has no user marker. Resolve the room's complete
-      // graph instead of defaulting to the real queue, and fail closed on a
-      // mixed or markerless fixture graph.
-      const roomMarker = await queueFixtureMarker(client, "room", roomId);
-      if (roomMarker === null) {
-        throw new ConflictError("Queue fixture markers must match", {
-          code: "review_fixture_scope",
-          resource: "room",
-          resourceId: roomId,
-        });
-      }
-      fixtureMarker = roomMarker;
-    }
-
-    if (opts.automatic) {
-      const { rows: settingsRows } = await client.query(
-        `SELECT (schedule_start_at IS NULL OR schedule_start_at <= now())
-                AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
-           FROM queue_settings WHERE id = 1`,
-      );
-      // H29/H35 (#544): re-check under the room-state lock so a pump that
-      // raced a pause/window boundary cannot call a team after the gate shut.
-      if (state.is_paused || !settingsRows[0]?.window_open) return null;
-    } else if (state.is_paused) {
-      throw new ConflictError("Room is paused", { roomId });
-    }
-
-    if (!opts.force) {
-      const { rows: countRows } = await client.query(
-        `SELECT count(*)::int AS n
-           FROM queue_entries qe
-           JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
-           JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
-          WHERE qe.assigned_room_id = $1 AND qe.status = 'called'`,
-        [roomId, fixtureMarker],
-      );
-      if (countRows[0].n >= state.max_in_waiting_area) {
-        throw new ConflictError("Waiting area is full", {
-          roomId,
-          maxInWaitingArea: state.max_in_waiting_area,
-        });
-      }
-    }
+    const { state, room } = await lockRoomForCall(client, roomId);
+    const fixtureMarker = await callFixtureMarker(client, actorId, roomId);
+    if (!(await roomMayCall(client, state, roomId, fixtureMarker, opts))) return null;
 
     // H46: the room's callable set is every challenge in the queue_group it
     // serves — one challenge today, 1..N once groups are merged. call_next
@@ -121,90 +226,20 @@ export async function callNextForRoom(
     const challengeIds = await roomChallengeIds(client, roomId, fixtureMarker);
     if (challengeIds.length === 0) return null;
 
-    // Ordering (H34 ladder): explicit priority first, then the no-show
-    // ladder (more failed calls = lower priority, never eliminated), then
-    // queue position. SKIP LOCKED: a candidate mid-transition in a parallel
-    // call_next is simply not considered — the loser never blocks.
-    //
-    // H46 "call once" (§8 Q1): a repo already called, in a room, or judged for
-    // ANOTHER of this group's challenges is done with the group — one panel,
-    // one session, one call. Its remaining sibling entries drop out of the
-    // candidate set rather than being called a second time. The NOT EXISTS can
-    // never match for a 1:1 group (a repo has at most one entry per challenge,
-    // so the only sibling is the row itself), so today's candidate list and
-    // ordering are unchanged.
-    const { rows: candidates } = await client.query(
-      `SELECT qe.* FROM queue_entries qe
-        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
-        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
-        WHERE qe.challenge_id = ANY($1) AND qe.status = 'waiting'
-          AND NOT EXISTS (
-            SELECT 1
-              FROM queue_entries sib
-              JOIN challenges sib_c ON sib_c.id = sib.challenge_id
-                                    AND sib_c.is_test_account = $2
-              JOIN repos sib_r ON sib_r.id = sib.repo_id
-                               AND sib_r.is_test_account = $2
-             WHERE sib.repo_id = qe.repo_id
-               AND sib.challenge_id = ANY($1)
-               AND sib.id <> qe.id
-               AND sib.status IN ('called', 'in_room', 'presenting', 'completed')
-          )
-        ORDER BY qe.priority DESC, qe.call_count ASC, qe.position ASC NULLS LAST, qe.id ASC
-        LIMIT 50
-        FOR UPDATE SKIP LOCKED`,
-      [challengeIds, fixtureMarker],
-    );
-
     // H46 "call once": within one queue_group a repo is a single line item,
     // however many of the group's challenges it applied to. `candidates` is
     // already in queue order, so the first row per repo is the one the merged
     // view shows and the only one callable; its siblings are passed over.
     // No-op for every group today (1:1 groups can only yield one row per repo).
     const seenRepoIds = new Set<number>();
-
-    for (const candidate of candidates as QueueEntryRow[]) {
+    for (const candidate of await selectCallCandidates(client, challengeIds, fixtureMarker)) {
       if (seenRepoIds.has(candidate.repo_id)) continue;
       seenRepoIds.add(candidate.repo_id);
-      // H30/H38: an ineligible project is never called; skip, keep position.
-      if (await isRepoIneligibleForJudging(client, candidate.repo_id)) continue;
-      if (
-        await findBusyMemberEntry(client, candidate.repo_id, {
-          excludeEntryId: candidate.id,
-          fixtureMarker,
-        })
-      )
-        continue; // H30: skip, keep position
-
-      let entry: QueueEntryRow;
-      // H30 backstop (one_active_entry_per_repo, plan/07 §2): the guard above
-      // should already have caught this, but a repo with no resolvable
-      // members at check time could slip through it — the unique index is
-      // the structural guarantee. A savepoint is required here because a
-      // failed statement aborts the whole outer transaction in Postgres;
-      // without it `continue` would just defer the crash to the next
-      // statement (H30, GH-525).
-      await client.query(`SAVEPOINT call_next_candidate`);
-      try {
-        const res = await client.query(
-          `UPDATE queue_entries
-             SET status = 'called', assigned_room_id = $1, called_at = now(), precalled_at = NULL
-           WHERE id = $2
-           RETURNING *`,
-          [roomId, candidate.id],
-        );
-        entry = res.rows[0];
-      } catch (err) {
-        if (isUniqueViolation(err)) {
-          await client.query(`ROLLBACK TO SAVEPOINT call_next_candidate`);
-          continue;
-        }
-        throw err;
-      }
-      await client.query(`RELEASE SAVEPOINT call_next_candidate`);
+      const called = await callCandidate(client, candidate, roomId, fixtureMarker);
+      if (!called) continue;
       await clearWaitingSiblingPrecall(client, candidate);
       await writeQueueHistory(client, {
-        entryId: entry.id,
+        entryId: called.id,
         actorId,
         previousStatus: "waiting",
         newStatus: "called",
@@ -212,15 +247,15 @@ export async function callNextForRoom(
         metadata: { roomId, forced: Boolean(opts.force) },
       });
       publishCalled = await prepareTeamCalled(client, {
-        entryId: entry.id,
-        challengeId: entry.challenge_id,
-        repoId: entry.repo_id,
+        entryId: called.id,
+        challengeId: called.challenge_id,
+        repoId: called.repo_id,
         roomId,
         roomName: room.name,
         roomLocation: room.location,
         fixtureMarker,
       });
-      return entry;
+      return called;
     }
     return null; // nobody eligible right now — candidates keep their position
   });

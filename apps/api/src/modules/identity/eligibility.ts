@@ -55,41 +55,32 @@ async function readOperationalSignals(
   };
 }
 
-async function openVenueSession(
-  client: Queryable,
-  userId: number,
-): Promise<{ open: boolean; since: Date | null }> {
-  const { rows } = await client.query<{ kind: "in" | "out"; scanned_at: Date }>(
-    `SELECT kind, scanned_at
-       FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out') AND scanned_at <= clock_timestamp()
-      ORDER BY scanned_at DESC, id DESC
-      LIMIT 1`,
-    [userId],
-  );
-  const last = rows[0];
-  return { open: last?.kind === "in", since: last?.kind === "in" ? last.scanned_at : null };
-}
-
 /**
  * Resolve the removal-specific venue state from both accrued door and activity
  * logs. H24 deliberately keeps a raw `in` session open for staff
  * reconciliation, but an old session whose latest certainty window expired no
- * longer proves current presence and is a valid removal exit condition. This
- * is intentionally separate from `openVenueSession`: ordinary logistics still
- * needs the raw in/out invariant, while account removal may safely complete
+ * longer proves current presence and is a valid removal exit condition. Ordinary logistics still needs the raw in/out invariant, while account removal may safely complete
  * once the accrued presence calculation has invalidated the last provisional
  * window.
  */
-export async function removalVenueState(
+export async function removalVenueStates(
   client: Queryable,
-  userId: number,
-): Promise<RemovalVenueState> {
-  const session = await openVenueSession(client, userId);
-  if (!session.open || !session.since) {
-    return { open: false, requiresExit: false, expired: false };
-  }
-
+  userIds: readonly number[],
+): Promise<Map<number, RemovalVenueState>> {
+  const result = new Map<number, RemovalVenueState>();
+  if (!userIds.length) return result;
+  const { rows: sessions } = await client.query<{ user_id: number; kind: "in" | "out" }>(
+    `SELECT DISTINCT ON (user_id) user_id, kind
+       FROM time_logs
+      WHERE user_id = ANY($1::int[]) AND kind IN ('in', 'out')
+        AND scanned_at <= clock_timestamp()
+      ORDER BY user_id, scanned_at DESC, id DESC`,
+    [userIds],
+  );
+  const openIds = sessions.filter((row) => row.kind === "in").map((row) => row.user_id);
+  for (const userId of userIds)
+    result.set(userId, { open: false, requiresExit: false, expired: false });
+  if (!openIds.length) return result;
   const { rows: configRows } = await client.query<{
     now: Date;
     presence_certainty_window_minutes: number | null;
@@ -102,24 +93,42 @@ export async function removalVenueState(
     Number(configRows[0]?.presence_certainty_window_minutes ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) *
     60_000;
   const { rows: signalRows } = await client.query<{
+    user_id: number;
     t: string;
     kind: PresenceEvent["kind"];
   }>(
-    `SELECT extract(epoch FROM scanned_at) * 1000 AS t, kind
+    `SELECT user_id, extract(epoch FROM scanned_at) * 1000 AS t, kind
        FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out')
+      WHERE user_id = ANY($1::int[]) AND kind IN ('in', 'out')
      UNION ALL
-     SELECT extract(epoch FROM logged_at) * 1000 AS t, 'activity' AS kind
+     SELECT user_id, extract(epoch FROM logged_at) * 1000 AS t, 'activity' AS kind
        FROM activity_logs
-      WHERE user_id = $1
-     ORDER BY t ASC`,
-    [userId],
+      WHERE user_id = ANY($1::int[])
+     ORDER BY user_id, t ASC`,
+    [openIds],
   );
-  const events = signalRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
-  const windows = buildCertaintyWindows(events, now.getTime(), { suspiciousGapMs: gapMs });
-  const latest = windows[windows.length - 1];
-  const expired = latest != null && latest.deadline < now.getTime();
-  return { open: true, requiresExit: !expired, expired };
+  const signals = new Map<number, PresenceEvent[]>();
+  for (const row of signalRows) {
+    const userSignals = signals.get(row.user_id) ?? [];
+    userSignals.push({ t: Number(row.t), kind: row.kind });
+    signals.set(row.user_id, userSignals);
+  }
+  for (const userId of openIds) {
+    const windows = buildCertaintyWindows(signals.get(userId) ?? [], now.getTime(), {
+      suspiciousGapMs: gapMs,
+    });
+    const latest = windows[windows.length - 1];
+    const expired = latest != null && latest.deadline < now.getTime();
+    result.set(userId, { open: true, requiresExit: !expired, expired });
+  }
+  return result;
+}
+
+export async function removalVenueState(
+  client: Queryable,
+  userId: number,
+): Promise<RemovalVenueState> {
+  return (await removalVenueStates(client, [userId])).get(userId) as RemovalVenueState;
 }
 
 async function eventIsActive(client: Queryable): Promise<boolean> {
@@ -291,6 +300,15 @@ export async function removalDeadlineExpired(
   return Boolean(rows[0]?.expired);
 }
 
+async function isAwaitingVenueExit(
+  client: Queryable,
+  userId: number,
+  expiresAt: Date,
+): Promise<boolean> {
+  const venue = await removalVenueState(client, userId);
+  return venue.requiresExit && !(await removalDeadlineExpired(client, expiresAt));
+}
+
 /** Read the minimal recovery state available to a signed-in pending account. */
 export async function getPendingAccountRemovalStatus(
   client: Queryable,
@@ -310,20 +328,18 @@ export async function getPendingAccountRemovalStatus(
   const user = rows[0];
   if (!user) throw new NotFoundError("User not found", { userId });
   if (user.account_state === "active") return { status: "active" };
-  if (user.removal_action === "anonymize" && user.removal_requires_exit) {
-    const venue = await removalVenueState(client, userId);
-    if (
-      venue.requiresExit &&
-      user.removal_expires_at &&
-      !(await removalDeadlineExpired(client, user.removal_expires_at))
-    ) {
-      return {
-        status: "pending_exit",
-        action: "anonymize",
-        expiresAt: user.removal_expires_at.toISOString(),
-        canCancel: true,
-      };
-    }
+  if (
+    user.removal_action === "anonymize" &&
+    user.removal_requires_exit &&
+    user.removal_expires_at &&
+    (await isAwaitingVenueExit(client, userId, user.removal_expires_at))
+  ) {
+    return {
+      status: "pending_exit",
+      action: "anonymize",
+      expiresAt: user.removal_expires_at.toISOString(),
+      canCancel: true,
+    };
   }
   return {
     status: "processing",
@@ -331,6 +347,32 @@ export async function getPendingAccountRemovalStatus(
     expiresAt: user.removal_expires_at?.toISOString() ?? null,
     canCancel: false,
   };
+}
+
+function assertCancellableRemoval(user: UserRemovalRow): void {
+  if (
+    user.account_state !== "removal_pending" ||
+    user.removal_action !== "anonymize" ||
+    !user.removal_requires_exit
+  ) {
+    throw new ConflictError("This account-removal request can no longer be canceled.", {
+      code: "removal_not_cancellable",
+    });
+  }
+}
+
+async function cancellationRaceLost(
+  client: pg.PoolClient,
+  expiresAt: Date,
+): Promise<ConflictError> {
+  if (await removalDeadlineExpired(client, expiresAt)) {
+    return new ConflictError("The account-removal recovery window has expired.", {
+      code: "removal_expired",
+    });
+  }
+  return new ConflictError("This account-removal request can no longer be canceled.", {
+    code: "removal_not_cancellable",
+  });
 }
 
 /**
@@ -344,15 +386,7 @@ export async function cancelPendingAccountRemoval(
   actorId: number,
 ): Promise<{ status: "cancelled" }> {
   const user = await loadUserForRemoval(client, userId);
-  if (
-    user.account_state !== "removal_pending" ||
-    user.removal_action !== "anonymize" ||
-    !user.removal_requires_exit
-  ) {
-    throw new ConflictError("This account-removal request can no longer be canceled.", {
-      code: "removal_not_cancellable",
-    });
-  }
+  assertCancellableRemoval(user);
   // Admin-originated pending requests have no self-service idempotency marker.
   // There is intentionally no target-facing admin-cancel endpoint, so do not
   // let the target turn an administrator's irreversible request into a
@@ -397,14 +431,7 @@ export async function cancelPendingAccountRemoval(
     [userId, user.removal_idempotency_key],
   );
   if (restored.rowCount !== 1) {
-    if (await removalDeadlineExpired(client, user.removal_expires_at)) {
-      throw new ConflictError("The account-removal recovery window has expired.", {
-        code: "removal_expired",
-      });
-    }
-    throw new ConflictError("This account-removal request can no longer be canceled.", {
-      code: "removal_not_cancellable",
-    });
+    throw await cancellationRaceLost(client, user.removal_expires_at);
   }
   if (user.removal_idempotency_key) {
     await client.query(

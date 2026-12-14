@@ -1,89 +1,165 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import { EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { Text, TextInput, View } from "react-native";
+import { BACKDROP_INK } from "@/components/form-ink";
+import { EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { InfoNotice } from "@/components/status-notice";
+import { GlassSection, OptionRow, SwitchRow } from "@/components/schedule-form-parts";
+import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import {
+  filterRequests,
   type HelpChallenge,
   type HelpRequest,
   type HelpTopic,
   helpMutation,
+  type RequestFilters,
+  type RequestSort,
+  sortRequests,
   validHelpRequest,
 } from "@/lib/help-desk";
+import { useHelpListPrefs } from "@/lib/help-list-prefs";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { has } from "@/lib/tabs";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
-import { ChallengeField, HelpInput, HelpPage, HelpText, TopicField } from "./primitives";
-import { RequestRow } from "./rows";
+import { colors, space, type } from "@/theme";
+import { HelpFormCard } from "./form-card";
+import { useChallengePicker, useTopicPicker } from "./primitives";
+import { HelpRowsSkeleton } from "./row-skeleton";
+import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
 
 /**
- * Server-backed request list: the caller's own requests, the helper inbox or their claims.
+ * Server-backed request list: the caller's own requests (Active, Closed), or the helper view
+ * split into Claimed by you, Claimed, Available (open) and Closed.
  * The owner loads the resource so its pull-to-refresh and the list share one request.
  */
 export function HelpRequestList({
-  path,
+  own,
   resource,
-  statuses = [],
+  filters = { statuses: [], challengeIds: [] },
+  sort = null,
+  groupBy = "status",
+  totals,
+  hasMore = false,
   onClearFilters,
 }: {
-  path: string;
-  resource: HelpResource<{ requests: HelpRequest[] }>;
-  statuses?: HelpRequest["status"][];
+  own: boolean;
+  resource: Pick<HelpResource<{ requests: HelpRequest[] }>, "data" | "loading" | "error" | "load">;
+  filters?: RequestFilters;
+  sort?: RequestSort | null;
+  groupBy?: "status" | "challenge";
+  /** Server counts of sections whose pages are not all loaded yet. */
+  totals?: { available: number; closed: number };
+  /** More pages exist: an empty filtered list is not yet "no results". */
+  hasMore?: boolean;
   onClearFilters?: () => void;
 }) {
   const router = useRouter();
   const { t } = useLocale();
+  const { me } = useMeContext();
+  const { prefs, update } = useHelpListPrefs(own ? "mine" : "help");
+  const collapsed = new Set(prefs.collapsed);
+  const toggleSection = (key: string) => {
+    const next = collapsed.has(key)
+      ? prefs.collapsed.filter((item) => item !== key)
+      : [...prefs.collapsed, key];
+    update({ collapsed: next });
+  };
   const result = resource;
   const all = result.data?.requests;
-  const requests = all?.filter(
-    (request) => statuses.length === 0 || statuses.includes(request.status),
+  const requests = all ? sortRequests(filterRequests(all, filters), sort) : undefined;
+  const live = requests?.filter((request) => !HELP_STATUS[request.status].closed) ?? [];
+  const closed = requests?.filter((request) => HELP_STATUS[request.status].closed) ?? [];
+  // Challenges alphabetically, requests without one last; each keeps the chosen order.
+  const byChallenge = [
+    ...(requests ?? [])
+      .reduce((groups, request) => {
+        const key = request.challenge ? `challenge:${request.challenge.id}` : "challenge:none";
+        const title = request.challenge?.name ?? t("helpNoChallenge");
+        const entry = groups.get(key);
+        if (entry) entry.items.push(request);
+        else groups.set(key, { key, title, items: [request], none: !request.challenge });
+        return groups;
+      }, new Map<string, { key: string; title: string; items: HelpRequest[]; none: boolean }>())
+      .values(),
+  ].sort((a, b) => Number(a.none) - Number(b.none) || a.title.localeCompare(b.title));
+  const viewerId = me?.id;
+  const claimedByYou = live.filter(
+    (request) =>
+      request.status === "claimed" &&
+      viewerId != null &&
+      request.claim?.helper?.userId === viewerId,
+  );
+  const claimed = live.filter(
+    (request) =>
+      request.status === "claimed" &&
+      (viewerId == null || request.claim?.helper?.userId !== viewerId),
+  );
+  const available = live.filter((request) => request.status === "open");
+  const group = (sectionKey: string, items: HelpRequest[], title: string, count?: number) => (
+    <HelpGroup
+      key={sectionKey}
+      title={title}
+      count={count ?? items.length}
+      expanded={!collapsed.has(sectionKey)}
+      onToggle={() => toggleSection(sectionKey)}
+    >
+      {items.map((request) => (
+        <RequestRow
+          key={request.id}
+          request={request}
+          own={own}
+          onPress={() =>
+            router.push({
+              pathname: "/help-desk/request/[id]",
+              params: { id: request.id },
+            })
+          }
+        />
+      ))}
+    </HelpGroup>
   );
   return (
-    <>
-      <RequestFeedback
-        compact
-        loading={result.loading && !result.data}
-        error={result.error}
-        onRetry={() => void result.load()}
-      />
-      {requests?.length === 0 ? (
+    <View style={{ gap: space.xl }}>
+      {result.loading && !result.data ? <HelpRowsSkeleton avatar={!own} /> : null}
+      <RequestFeedback compact error={result.error} onRetry={() => void result.load()} />
+      {requests?.length === 0 && !hasMore ? (
         all?.length ? (
           <NoResultsState onClear={onClearFilters} />
         ) : (
-          <EmptyState icon="lifepreserver" title={t("helpNoRequests")} />
+          <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
         )
       ) : null}
-      {requests?.length ? (
-        <Section>
-          {requests.map((request, index) => (
-            <View key={request.id}>
-              {index > 0 ? <Separator inset={50} /> : null}
-              <RequestRow
-                request={request}
-                own={path === "/api/helpdesk/requests/mine"}
-                onPress={() =>
-                  router.push({
-                    pathname: "/help-desk/request/[id]",
-                    params: { id: request.id },
-                  })
-                }
-              />
-            </View>
-          ))}
-        </Section>
-      ) : null}
-    </>
+      {groupBy === "challenge" ? (
+        byChallenge.map(({ key, title, items }) => group(key, items, title))
+      ) : own ? (
+        live.length ? (
+          group("active", live, t("helpActiveSection"))
+        ) : null
+      ) : (
+        <>
+          {claimedByYou.length
+            ? group("claimedByYou", claimedByYou, t("helpClaimedByYouSection"))
+            : null}
+          {claimed.length ? group("claimed", claimed, t("helpClaimedSection")) : null}
+          {available.length
+            ? group("available", available, t("helpAvailableSection"), totals?.available)
+            : null}
+        </>
+      )}
+      {groupBy === "status" && closed.length
+        ? group("closed", closed, t("helpClosedSection"), totals?.closed)
+        : null}
+    </View>
   );
 }
 
-/** H64: a modal form (Close / Send) for the caller's own request, with topics or Other. */
+/** H64: the creator card (Close / Send) for the caller's own request, with categories or Other. */
 export function NewHelpRequestScreen() {
   const { t, language } = useLocale();
   const router = useRouter();
@@ -189,20 +265,22 @@ export function NewHelpRequestScreen() {
       setBusy(false);
     }
   }
+  const topicPicker = useTopicPicker({ selected: topics, onChange: changeTopics, maximum: 5 });
+  const challengePicker = useChallengePicker({ selected: challenge, onChange: changeChallenge });
+  const toast = error ? { message: error.message || t("helpSaveError") } : null;
   return (
-    <HelpPage
+    <HelpFormCard
       title={t(edit ? "helpEdit" : "helpRequest")}
-      form
+      saveLabel={t(edit ? "helpSaveEdit" : "helpSend")}
+      saveDisabled={!valid || busy}
+      saving={busy}
+      dirty={dirty}
+      error={toast}
       onClose={() => router.back()}
-      action={{
-        icon: "checkmark",
-        label: t(edit ? "helpSaveEdit" : "helpSend"),
-        disabled: !valid || busy,
-        onPress: () => void submit(),
-      }}
+      onSave={() => void submit()}
     >
       {!allowed ? (
-        <HelpText>{t("helpNoAccess")}</HelpText>
+        <Text style={{ ...type.subhead, color: BACKDROP_INK.label }}>{t("helpNoAccess")}</Text>
       ) : edit && !original ? (
         <RequestFeedback
           loading={existing.loading && !existing.error}
@@ -212,43 +290,131 @@ export function NewHelpRequestScreen() {
       ) : (
         <>
           {hours.closed ? (
-            <InfoNotice icon="clock" text={helpClosedText(hours.schedule, language, t)} />
+            <GlassSection>
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: space.md,
+                  padding: space.lg,
+                }}
+              >
+                <SymbolView
+                  accessible={false}
+                  name="clock"
+                  size={20}
+                  tintColor={BACKDROP_INK.secondaryLabel}
+                />
+                <Text style={{ ...type.subhead, color: BACKDROP_INK.label, flex: 1 }}>
+                  {helpClosedText(hours.schedule, language, t)}
+                </Text>
+              </View>
+            </GlassSection>
           ) : null}
-          <Section>
-            <HelpInput
+          <GlassSection>
+            <FormField
               label={t("helpDetails")}
               value={description}
               onChange={setDescription}
               maxLength={500}
               multiline
-              autoFocus
               disabled={busy}
             />
-            <Separator inset={16} />
-            <HelpInput
+            <Separator inset={space.lg} />
+            <FormField
               label={t("helpLocation")}
               value={location}
               onChange={setLocation}
               maxLength={120}
               disabled={busy}
             />
-          </Section>
-          <Section>
-            <TopicField selected={topics} onChange={changeTopics} maximum={5} disabled={busy} />
-            <Separator inset={16} />
-            <ChallengeField selected={challenge} onChange={changeChallenge} disabled={busy} />
-          </Section>
-          <Section footer={t("helpPreferSponsorNote")}>
-            <ToggleRow
-              label={t("helpPreferSponsor")}
-              value={preferSponsor && !!challenge}
-              disabled={busy || !challenge}
-              onChange={setPreferSponsor}
+          </GlassSection>
+          <GlassSection>
+            <OptionRow
+              icon="tag"
+              label={t("helpCategories")}
+              muted={topics.length === 0}
+              onPress={busy ? undefined : topicPicker.open}
+              value={topics.length ? topics.map((topic) => topic.name).join(", ") : t("helpOther")}
             />
-          </Section>
-          <RequestFeedback error={error} message={error?.message ?? t("helpSaveError")} />
+            <Separator inset={space.lg + 32} />
+            <OptionRow
+              icon="flag"
+              label={t("helpChallenge")}
+              muted={!challenge}
+              onPress={busy ? undefined : challengePicker.open}
+              value={challenge?.name ?? t("helpNoChallenge")}
+            />
+          </GlassSection>
+          <View style={{ gap: space.sm }}>
+            <GlassSection>
+              <SwitchRow
+                icon="building.2"
+                label={t("helpPreferSponsor")}
+                value={preferSponsor && !!challenge}
+                disabled={busy || !challenge}
+                onChange={setPreferSponsor}
+              />
+            </GlassSection>
+            <Text
+              style={{
+                ...type.footnote,
+                color: BACKDROP_INK.secondaryLabel,
+                paddingHorizontal: space.lg,
+              }}
+            >
+              {t("helpPreferSponsorNote")}
+            </Text>
+          </View>
         </>
       )}
-    </HelpPage>
+    </HelpFormCard>
+  );
+}
+
+/** A borderless field of the creator's grouped card, painted for the backdrop. */
+function FormField({
+  label,
+  value,
+  onChange,
+  maxLength,
+  multiline = false,
+  disabled = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength: number;
+  multiline?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        justifyContent: multiline ? "flex-start" : "center",
+        minHeight: multiline ? 120 : 56,
+        paddingHorizontal: space.lg,
+        paddingVertical: multiline ? space.md : 0,
+      }}
+    >
+      <TextInput
+        accessibilityLabel={label}
+        editable={!disabled}
+        maxLength={maxLength}
+        multiline={multiline}
+        onChangeText={onChange}
+        placeholder={label}
+        placeholderTextColor={BACKDROP_INK.tertiaryLabel}
+        selectionColor={colors.onBackdrop}
+        style={{
+          ...type.body,
+          color: BACKDROP_INK.label,
+          minHeight: 44,
+          padding: 0,
+          textAlignVertical: multiline ? "top" : "center",
+        }}
+        value={value}
+      />
+    </View>
   );
 }

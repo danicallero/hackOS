@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 for (const entry of ["application", "user"] as const) {
   test(`staff can upload a CV from the ${entry} review entry`, async ({ page }, testInfo) => {
@@ -80,8 +81,10 @@ for (const entry of ["application", "user"] as const) {
         await route.fulfill({ status: 200, contentType: "text/event-stream", body: ": ready\n\n" });
       } else if (url.pathname === "/api/applications/1" && request.method() === "GET") {
         await route.fulfill({ json: application });
-      } else if (url.pathname === "/api/applications/1/responses") {
-        await route.fulfill({ json: { responses: [{ ...response, responses: storedResponses }] } });
+      } else if (url.pathname.startsWith("/api/applications/1/responses")) {
+        await route.fulfill({
+          json: responsesApiJson(url, [{ ...response, responses: storedResponses }]),
+        });
       } else if (url.pathname === "/api/users/22") {
         await route.fulfill({
           json: { ...shellUser, ...response, id: 22, roles: [], tags: [], enterprises: [] },

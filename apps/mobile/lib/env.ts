@@ -46,11 +46,18 @@ export const EVENT_WEBSITE_DISPLAY = EVENT_WEBSITE_URL.replace(/^https?:\/\//, "
 );
 
 /**
- * Where the blocking update screen sends the user (#999). iOS needs the numeric
- * App Store ID (`EXPO_PUBLIC_IOS_APP_STORE_ID`, same value as `ascAppId`);
- * without it the event website is the fallback.
+ * The App Store record of the published app (same value as `ascAppId` in
+ * `eas.json`). Public: it is in the store URL. A deployment with its own app
+ * sets `EXPO_PUBLIC_IOS_APP_STORE_ID` at build time (see BRANDING.md).
  */
-export function storeUrl(platform: string, iosAppId = process.env.EXPO_PUBLIC_IOS_APP_STORE_ID) {
+const IOS_APP_STORE_ID = process.env.EXPO_PUBLIC_IOS_APP_STORE_ID ?? "6790912214";
+
+/**
+ * Where the blocking update screen sends the user (#999): the store page of
+ * the app on each platform, and the event website when the iOS ID is not a
+ * number.
+ */
+export function storeUrl(platform: string, iosAppId = IOS_APP_STORE_ID) {
   if (platform === "android") return "market://details?id=com.hackudc.os";
   return iosAppId && /^\d+$/.test(iosAppId)
     ? `itms-apps://apps.apple.com/app/id${iosAppId}`

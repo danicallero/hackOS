@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { assignRole, createRole, createUser, useTestApp } from "../helpers.js";
 import { TEST_DATABASE_URL } from "../test-env.js";
@@ -18,30 +18,37 @@ const ROLE_GRAPH_LOCK = 0x484f5339;
 
 async function runWhileRoleGraphIsLocked(command: string[], env: Record<string, string>) {
   const holder = await pool.connect();
+  let childSettled: Promise<unknown> | undefined;
   try {
     await holder.query("BEGIN");
     await holder.query("SELECT pg_advisory_xact_lock($1)", [ROLE_GRAPH_LOCK]);
-    let exited = false;
+    const { rows } = await holder.query("SELECT pg_backend_pid() AS pid");
     const child = run(command[0] as string, command.slice(1), {
       env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL, ...env },
-    }).finally(() => {
-      exited = true;
+      timeout: 12_000,
     });
-    await vi.waitFor(
-      async () => {
-        const waiting = await pool.query(
-          "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND objid = $1 AND NOT granted",
-          [ROLE_GRAPH_LOCK],
-        );
-        expect(waiting.rowCount).toBe(1);
-      },
-      { timeout: 20_000 },
-    );
-    expect(exited).toBe(false);
+    childSettled = Promise.allSettled([child]);
+    await expect
+      .poll(
+        async () => {
+          const waiting = await pool.query(
+            "SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+            [rows[0].pid],
+          );
+          return waiting.rowCount;
+        },
+        { timeout: 5000 },
+      )
+      .toBe(1);
     await holder.query("COMMIT");
     return await child;
   } finally {
-    holder.release();
+    try {
+      await holder.query("ROLLBACK");
+    } finally {
+      holder.release();
+      await childSettled;
+    }
   }
 }
 

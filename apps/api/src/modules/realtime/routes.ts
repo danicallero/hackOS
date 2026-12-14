@@ -60,63 +60,96 @@ export async function authorizeRealtimeScopes(
   const fresh = Object.create(req) as FastifyRequest;
   fresh.authorizationContext = createAuthorizationContext(req.userId);
   const context = fresh.authorizationContext;
-  const synthetic = await context.actorIsSyntheticOperator;
-  const requireAny = async (caps: readonly (typeof CAPABILITIES)[keyof typeof CAPABILITIES][]) => {
-    for (const cap of caps) if (await userHasCapability(context, cap)) return;
-    throw new ForbiddenError("Missing realtime scope capability");
+  const env: ScopeEnv = {
+    req,
+    fresh,
+    context,
+    synthetic: await context.actorIsSyntheticOperator,
   };
   const subscriptions: SseSubscription[] = [];
   for (const scope of new Set(scopes)) {
-    let topic: string;
-    switch (scope) {
-      case REALTIME_SCOPES.PERSONAL:
-        topic = `${SSE_TOPICS.USER_PREFIX}${req.userId}`;
-        break;
-      case REALTIME_SCOPES.QUEUE:
-        await requireAny([
-          CAPABILITIES.QUEUE_OPERATE,
-          CAPABILITIES.QUEUE_ADMIN,
-          CAPABILITIES.JUDGE_PANEL,
-        ]);
-        topic = queueTopicForFixture(synthetic);
-        break;
-      case REALTIME_SCOPES.LOGISTICS:
-        await requireAny([
-          CAPABILITIES.ACCREDIT_SCAN,
-          CAPABILITIES.PRESENCE_SCAN,
-          CAPABILITIES.ACTIVITY_SCAN,
-          CAPABILITIES.LOGISTICS_STATS,
-          CAPABILITIES.SCHEDULE_READ,
-          CAPABILITIES.SCHEDULE_MANAGE,
-        ]);
-        topic = logisticsTopicForFixture(synthetic);
-        break;
-      case REALTIME_SCOPES.EXPORTS:
-        await requireAny([CAPABILITIES.EXPORTS_RUN]);
-        topic = SSE_TOPICS.EXPORTS;
-        break;
-      case REALTIME_SCOPES.PUBLIC_TV:
-        topic = SSE_TOPICS.PUBLIC_TV;
-        break;
-      case REALTIME_SCOPES.PUBLIC_CONTENT:
-        topic = SSE_TOPICS.PUBLIC_CONTENT;
-        break;
-      default:
-        if (scope.startsWith(REALTIME_SCOPES.DOMAIN_PREFIX)) {
-          const domain = scopedRefreshTopic.parse(
-            scope.slice(REALTIME_SCOPES.DOMAIN_PREFIX.length),
-          );
-          await requireScopedRefreshAccess(req.userId, domain, context);
-          topic = domain === SSE_TOPICS.LOGISTICS ? logisticsTopicForFixture(synthetic) : domain;
-        } else if (REVIEW_SCOPE_PATTERN.test(scope)) {
-          const entryId = Number(scope.slice(REALTIME_SCOPES.REVIEW_PREFIX.length));
-          await assertEntryJudgeAccess(fresh, entryId);
-          topic = `${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`;
-        } else throw new BadRequestError("Unknown realtime scope");
-    }
-    subscriptions.push({ topic, scope });
+    subscriptions.push({ topic: await resolveScopeTopic(scope, env), scope });
   }
   return subscriptions;
+}
+
+type ScopeEnv = {
+  req: FastifyRequest;
+  fresh: FastifyRequest;
+  context: ReturnType<typeof createAuthorizationContext>;
+  synthetic: boolean;
+};
+
+type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
+
+async function requireAnyCapability(
+  env: ScopeEnv,
+  capabilities: readonly Capability[],
+): Promise<void> {
+  for (const capability of capabilities) {
+    if (await userHasCapability(env.context, capability)) return;
+  }
+  throw new ForbiddenError("Missing realtime scope capability");
+}
+
+const FIXED_SCOPE_TOPICS = new Map<string, (env: ScopeEnv) => string>(
+  Object.entries({
+    [REALTIME_SCOPES.PERSONAL]: ({ req }) => `${SSE_TOPICS.USER_PREFIX}${req.userId}`,
+    [REALTIME_SCOPES.PUBLIC_TV]: () => SSE_TOPICS.PUBLIC_TV,
+    [REALTIME_SCOPES.PUBLIC_CONTENT]: () => SSE_TOPICS.PUBLIC_CONTENT,
+  }),
+);
+
+const CAPABILITY_SCOPES = new Map<
+  string,
+  { capabilities: readonly Capability[]; topic: (env: ScopeEnv) => string }
+>(
+  Object.entries({
+    [REALTIME_SCOPES.QUEUE]: {
+      capabilities: [
+        CAPABILITIES.QUEUE_OPERATE,
+        CAPABILITIES.QUEUE_ADMIN,
+        CAPABILITIES.JUDGE_PANEL,
+      ],
+      topic: ({ synthetic }) => queueTopicForFixture(synthetic),
+    },
+    [REALTIME_SCOPES.LOGISTICS]: {
+      capabilities: [
+        CAPABILITIES.ACCREDIT_SCAN,
+        CAPABILITIES.PRESENCE_SCAN,
+        CAPABILITIES.ACTIVITY_SCAN,
+        CAPABILITIES.LOGISTICS_STATS,
+        CAPABILITIES.SCHEDULE_READ,
+        CAPABILITIES.SCHEDULE_MANAGE,
+      ],
+      topic: ({ synthetic }) => logisticsTopicForFixture(synthetic),
+    },
+    [REALTIME_SCOPES.EXPORTS]: {
+      capabilities: [CAPABILITIES.EXPORTS_RUN],
+      topic: () => SSE_TOPICS.EXPORTS,
+    },
+  }),
+);
+
+async function resolveScopeTopic(scope: string, env: ScopeEnv): Promise<string> {
+  const fixed = FIXED_SCOPE_TOPICS.get(scope);
+  if (fixed) return fixed(env);
+  const guarded = CAPABILITY_SCOPES.get(scope);
+  if (guarded) {
+    await requireAnyCapability(env, guarded.capabilities);
+    return guarded.topic(env);
+  }
+  if (scope.startsWith(REALTIME_SCOPES.DOMAIN_PREFIX)) {
+    const domain = scopedRefreshTopic.parse(scope.slice(REALTIME_SCOPES.DOMAIN_PREFIX.length));
+    await requireScopedRefreshAccess(env.req.userId, domain, env.context);
+    return domain === SSE_TOPICS.LOGISTICS ? logisticsTopicForFixture(env.synthetic) : domain;
+  }
+  if (REVIEW_SCOPE_PATTERN.test(scope)) {
+    const entryId = Number(scope.slice(REALTIME_SCOPES.REVIEW_PREFIX.length));
+    await assertEntryJudgeAccess(env.fresh, entryId);
+    return `${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`;
+  }
+  throw new BadRequestError("Unknown realtime scope");
 }
 
 export function registerRealtimeRoutes(app: FastifyInstance): void {

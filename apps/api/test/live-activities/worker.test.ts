@@ -13,6 +13,8 @@ import type {
 } from "../../src/modules/live-activities/apns.js";
 import {
   assignRole,
+  asUser,
+  buildTestApp,
   createRole,
   createUser,
   createUserWithCapabilities,
@@ -81,6 +83,8 @@ async function setActivityToken(deviceRowId: number, token: string) {
 beforeEach(async () => {
   await truncateAll();
   await resetJudgingWindow();
+  const { valkey } = await import("../../src/lib/valkey.js");
+  await valkey.flushdb();
   apns = new StubApns();
   android = new StubAndroid();
 });
@@ -297,24 +301,31 @@ describe("queue Live Activity (H38)", () => {
     expect(restart.token).toBe(`pts-${device.deviceId}`);
   });
 
-  it("records the dismissed phase on the next tick when the client sent none", async () => {
+  it("preserves the phase inferred by the worker when the same dismissal is retried", async () => {
     await openJudgingWindow();
-    const { userId } = await participantInQueue();
-    const device = await registerDevice(userId, { pushToStartToken: null });
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `INSERT INTO live_activity_sessions (device_id, kind, subject, ended_at, end_reason)
-       VALUES ($1, 'queue', 'judging', now(), 'dismissed')`,
-      [device.id],
-    );
-    await pool.query(`UPDATE live_activity_devices SET push_to_start_token = 'pts' WHERE id = $1`, [
-      device.id,
-    ]);
-    await tick();
-    await tick();
-    expect(apns.sent).toHaveLength(0);
-    const [session] = await sessionsOf(device.id);
-    expect(session.dismissed_phase).toBe("waiting");
+    const { userId, entryId, roomId } = await participantInQueue();
+    const device = await registerDevice(userId);
+    const app = await buildTestApp();
+    const dismiss = () =>
+      app.inject({
+        method: "DELETE",
+        url: "/api/me/live-activities/sessions",
+        headers: asUser(userId),
+        payload: { deviceId: device.deviceId, kind: "queue", subject: "judging" },
+      });
+
+    try {
+      expect((await dismiss()).statusCode).toBe(200);
+      await tick();
+      expect(apns.events()).toEqual([]);
+
+      expect((await dismiss()).statusCode).toBe(200);
+      await callEntry(entryId, roomId);
+      await tick();
+      expect(apns.events()).toEqual(["start"]);
+    } finally {
+      await app.close();
+    }
   });
 
   it("produces exactly one start under concurrent ticks", async () => {
@@ -738,7 +749,7 @@ describe("configurable kinds in the worker (#966)", () => {
       `INSERT INTO schedule (title, location, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
        VALUES ('Keynote', 'Aula 1', 'talk', now() + interval '5 minutes', now() + interval '50 minutes',
-               'shown', '{participant}', true) RETURNING id`,
+               'shown', '{}', true) RETURNING id`,
     );
     const scheduleId = rows[0]!.id;
     const device = await registerDevice(attendee, { platform: "android" });
@@ -769,13 +780,12 @@ describe("configurable kinds in the worker (#966)", () => {
     const { LIVE_ACTIVITIES_BOUNDARY_MARGIN_MS, LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } =
       await import("../../src/modules/live-activities/kick.js");
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
-    await queue.obliterate({ force: true });
     const attendee = await createUser();
     const { rows } = await db.query<{ id: number; starts_at: Date; ends_at: Date }>(
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
        VALUES ('Keynote', 'talk', now() + interval '5 minutes', now() + interval '50 minutes',
-               'shown', '{participant}', true) RETURNING id, starts_at, ends_at`,
+               'shown', '{}', true) RETURNING id, starts_at, ends_at`,
     );
     const { id: scheduleId, starts_at: startsAt, ends_at: endsAt } = rows[0]!;
     const device = await registerDevice(attendee, { language: "es" });
@@ -823,14 +833,13 @@ describe("configurable kinds in the worker (#966)", () => {
       "../../src/modules/live-activities/kick.js"
     );
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
-    await queue.obliterate({ force: true });
     const attendee = await createUser();
-    // 10 min 5 s to the start: the minutes field has two places until it drops below 10 min.
+    // H59: the first tick must still have two-digit minutes even on a busy runner.
     const { rows } = await db.query<{ id: number; starts_at: Date }>(
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
-       VALUES ('Keynote', 'talk', now() + interval '10 minutes 5 seconds', now() + interval '2 hours',
-               'shown', '{participant}', true) RETURNING id, starts_at`,
+       VALUES ('Keynote', 'talk', now() + interval '11 minutes', now() + interval '2 hours',
+               'shown', '{}', true) RETURNING id, starts_at`,
     );
     const startsAt = rows[0]!.starts_at;
     await registerDevice(attendee, { platform: "android" });
@@ -871,7 +880,7 @@ describe("configurable kinds in the worker (#966)", () => {
     await db.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences, live_activity_audience)
        VALUES ('Keynote', now() + interval '5 minutes', now() + interval '1 hour', 'shown',
-               '{participant}', true)`,
+               '{}', true)`,
     );
     await allowLiveActivities({ maxConcurrent: 1 });
     expect(await rawTick()).toMatchObject({ started: 1, ended: 1 });

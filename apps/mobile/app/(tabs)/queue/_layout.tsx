@@ -1,12 +1,13 @@
 import { Stack } from "expo-router/stack";
 import { useLocale } from "@/lib/i18n";
-import { sheetPresentation, useTabStackScreenOptions } from "@/lib/navigation";
+import { useTabStackScreenOptions } from "@/lib/navigation";
 import { colors } from "@/theme/colors";
 
 /**
  * H16-H21: My Projects owns a native stack like Schedule. The list drives its
- * own header; New project is a modal sheet (Cancel / Create) and the
- * invitation inbox is a pushed list.
+ * own header; New project is the rising creator card (`NewProjectModal`) and the
+ * invitation inbox is a pushed list. My queue is not a route: it opens out of its button
+ * over the whole display, like the wallet (`QueueReveal`).
  */
 /** H55: preserve the owning screen underneath a directly opened child. */
 export const unstable_settings = { anchor: "index" };
@@ -26,10 +27,6 @@ export default function QueueLayout() {
       }}
     >
       <Stack.Screen name="index" />
-      <Stack.Screen
-        name="new"
-        options={{ ...header, ...sheetPresentation, title: t("projectNewTitle") }}
-      />
       <Stack.Screen
         name="invites"
         options={{ ...header, headerLargeTitle: true, title: t("projectInvitations") }}

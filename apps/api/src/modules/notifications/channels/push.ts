@@ -117,6 +117,115 @@ export async function postExpoPushMessages(
   return json.data ?? [];
 }
 
+function buildMessages(
+  rows: PushTokenRow[],
+  rendered: { title: string; body: string },
+  payload: EmailPayload,
+  category: string | undefined,
+): ExpoPushMessage[] {
+  // `category`/`template` ride alongside the template vars so the mobile app
+  // can route a tap (e.g. queue.called -> queue tab) or trigger an immediate
+  // foreground refetch without having to guess from the vars shape alone.
+  const data = { ...(payload.vars ?? {}), category, template: payload.template };
+  const timeSensitive =
+    category === QUEUE_CATEGORY || category === QUEUE_STAFF_CATEGORY
+      ? {
+          priority: "high" as const,
+          interruptionLevel: "time-sensitive" as const,
+          sound: "default" as const,
+        }
+      : {};
+  return rows.map(({ token }) => ({
+    to: token,
+    title: rendered.title,
+    body: rendered.body,
+    data,
+    channelId: "default",
+    ...timeSensitive,
+    // #966: wakes a backgrounded iOS app so it refreshes its Live
+    // Activities itself when their APNs update is late. Ignored on Android.
+    ...(isLiveActivityPushCategory(category) ? { _contentAvailable: true } : {}),
+  }));
+}
+
+interface TicketOutcome {
+  delivered?: true;
+  error?: string;
+  receipt?: PushReceiptJob["tickets"][number];
+  staleToken?: string;
+}
+
+/** Per-token outcome: drops stale tokens and keeps the ticket whose receipt still needs checking. */
+function settleTicket(
+  row: PushTokenRow,
+  ticket: ExpoTicket | undefined,
+  category: string | undefined,
+): TicketOutcome {
+  const platform = row.platform ?? "unknown";
+  if (!ticket) {
+    if (config.logExpoPushTickets) console.warn("Expo push ticket missing", { category, platform });
+    return { error: "missing_ticket" };
+  }
+  if (ticket.status === "ok") {
+    logOkTicket(ticket, platform, category);
+    const receipt = ticket.id
+      ? { ticketId: ticket.id, tokenId: row.id, tokenUpdatedAt: row.updated_at, platform }
+      : undefined;
+    return { delivered: true, receipt };
+  }
+  return settleFailedTicket(row, ticket, platform, category);
+}
+
+function settleFailedTicket(
+  row: PushTokenRow,
+  ticket: ExpoTicket,
+  platform: string,
+  category: string | undefined,
+): TicketOutcome {
+  const errorCode = ticket.details?.error ?? "provider_error";
+  if (config.logExpoPushTickets)
+    console.warn("Expo push ticket failed", {
+      category,
+      platform,
+      errorCode,
+      ...(ticket.id ? { ticketId: ticket.id } : {}),
+    });
+  if (errorCode !== "DeviceNotRegistered") return { error: errorCode };
+  return { staleToken: row.token };
+}
+
+async function settleTickets(
+  db: Queryable,
+  rows: PushTokenRow[],
+  tickets: ExpoTicket[],
+  category: string | undefined,
+) {
+  let firstError: string | undefined;
+  let delivered = 0;
+  const receiptTickets: PushReceiptJob["tickets"] = [];
+  const staleTokens: string[] = [];
+  for (const [i, row] of rows.entries()) {
+    const outcome = settleTicket(row, tickets[i], category);
+    if (outcome.delivered) delivered += 1;
+    if (outcome.receipt) receiptTickets.push(outcome.receipt);
+    if (outcome.staleToken) staleTokens.push(outcome.staleToken);
+    firstError ??= outcome.error;
+  }
+  if (staleTokens.length > 0)
+    await db.query(`DELETE FROM push_tokens WHERE token = ANY($1::text[])`, [staleTokens]);
+  return { delivered, firstError, receiptTickets };
+}
+
+function logOkTicket(ticket: ExpoTicket, platform: string, category: string | undefined) {
+  if (!config.logExpoPushTickets) return;
+  console.info("Expo push ticket", {
+    category,
+    platform,
+    status: ticket.status,
+    ticketId: ticket.id ?? null,
+  });
+}
+
 /**
  * Expo Push adapter (H51, H55). Sends to every registered push_token of the
  * user in one batched request. A user with zero tokens is a no-op success —
@@ -155,83 +264,15 @@ export async function dispatchPush(
   const language = normalizeLanguage((userRows[0] as { language?: string } | undefined)?.language);
   const rendered = renderPushTemplate(payload, language);
 
-  // `category`/`template` ride alongside the template vars so the mobile app
-  // can route a tap (e.g. queue.called -> queue tab) or trigger an immediate
-  // foreground refetch without having to guess from the vars shape alone.
-  const data = { ...(payload.vars ?? {}), category, template: payload.template };
-  const timeSensitive =
-    category === QUEUE_CATEGORY || category === QUEUE_STAFF_CATEGORY
-      ? {
-          priority: "high" as const,
-          interruptionLevel: "time-sensitive" as const,
-          sound: "default" as const,
-        }
-      : {};
-
   const typedTokenRows = tokenRows as PushTokenRow[];
-  const tokens = typedTokenRows.map((row) => row.token);
-  const messages = tokens.map((token) => ({
-    to: token,
-    title: rendered.title,
-    body: rendered.body,
-    data,
-    channelId: "default",
-    ...timeSensitive,
-    // #966: wakes a backgrounded iOS app so it refreshes its Live
-    // Activities itself when their APNs update is late. Ignored on Android.
-    ...(isLiveActivityPushCategory(category) ? { _contentAvailable: true } : {}),
-  }));
-
+  const messages = buildMessages(typedTokenRows, rendered, payload, category);
   const tickets = await postExpoPushMessages(messages, { userId, category, payload });
-
-  let firstError: string | undefined;
-  let delivered = 0;
-  const receiptTickets: PushReceiptJob["tickets"] = [];
-  for (let i = 0; i < messages.length; i += 1) {
-    const ticket = tickets[i];
-    const row = typedTokenRows[i]!;
-    const platform = row.platform ?? "unknown";
-    if (!ticket) {
-      if (config.logExpoPushTickets) {
-        console.warn("Expo push ticket missing", { category, platform });
-      }
-      firstError ??= "missing_ticket";
-      continue;
-    }
-    if (ticket.status === "ok") {
-      if (ticket.id) {
-        receiptTickets.push({
-          ticketId: ticket.id,
-          tokenId: row.id,
-          tokenUpdatedAt: row.updated_at,
-          platform,
-        });
-      }
-      if (config.logExpoPushTickets) {
-        console.info("Expo push ticket", {
-          category,
-          platform,
-          status: ticket.status,
-          ticketId: ticket.id ?? null,
-        });
-      }
-      delivered += 1;
-      continue;
-    }
-    const errorCode = ticket.details?.error ?? "provider_error";
-    const ticketLog = {
-      category,
-      platform,
-      errorCode,
-      ...(ticket.id ? { ticketId: ticket.id } : {}),
-    };
-    if (config.logExpoPushTickets) console.warn("Expo push ticket failed", ticketLog);
-    if (errorCode === "DeviceNotRegistered") {
-      await db.query(`DELETE FROM push_tokens WHERE token = $1`, [tokens[i]]);
-      continue;
-    }
-    firstError ??= errorCode;
-  }
+  const { delivered, firstError, receiptTickets } = await settleTickets(
+    db,
+    typedTokenRows,
+    tickets,
+    category,
+  );
 
   if (receiptTickets.length > 0) {
     await schedulePushReceiptCheck({ userId, category, tickets: receiptTickets });

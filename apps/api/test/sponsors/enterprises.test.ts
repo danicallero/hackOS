@@ -251,6 +251,12 @@ describe("enterprise management (H43-H45)", () => {
         payload: { ids },
       });
     expect((await reorder([beta, alpha])).statusCode).toBe(200);
+    expect((await reorder([beta, alpha])).statusCode).toBe(200);
+    const audit = await pool.query(
+      "SELECT 1 FROM audit_log WHERE entity_type = 'enterprise' AND action = 'reordered'",
+    );
+    expect(audit.rowCount).toBe(1);
+    expect((await reorder([alpha, beta, alpha])).statusCode).toBe(400);
     expect((await reorder([alpha, top])).statusCode).toBe(409);
 
     const pub = await a.inject({ method: "GET", url: "/api/public/sponsors" });

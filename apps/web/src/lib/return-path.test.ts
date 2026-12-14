@@ -12,6 +12,9 @@ describe("safeReturnPath (#188 same-origin guard)", () => {
     "",
     "https://evil.example.com",
     "//evil.example.com",
+    "/\\evil.example.com",
+    "/\t/evil.example.com",
+    "/\n/evil.example.com",
     "javascript:alert(1)",
   ])("falls back to the default for %s", (candidate) => {
     expect(safeReturnPath(candidate)).toBe("/event");
@@ -41,5 +44,7 @@ describe("withReturnPath", () => {
     expect(withReturnPath("/signup", undefined)).toBe("/signup");
     expect(withReturnPath("/signup", "https://evil.example.com")).toBe("/signup");
     expect(withReturnPath("/signup", "//evil.example.com")).toBe("/signup");
+    expect(withReturnPath("/signup", "/\\evil.example.com")).toBe("/signup");
+    expect(withReturnPath("/signup", "/\t/evil.example.com")).toBe("/signup");
   });
 });

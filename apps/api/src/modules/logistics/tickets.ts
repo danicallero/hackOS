@@ -5,7 +5,7 @@ import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { hasEventAccess } from "../identity/role.js";
 import { lockRoleGraph } from "../identity/role-authority.js";
-import { PASS_TYPE_IDENTIFIER, voidTicketPasses } from "./wallet-passes.js";
+import { PASS_TYPE_IDENTIFIER, voidTicketPasses, voidTicketPassesMany } from "./wallet-passes.js";
 
 /**
  * Creates the permanent entrance credential for any attendee category. The
@@ -85,6 +85,45 @@ export async function reconcileTicketAccess(
   };
 }
 
+/** Reconcile a role's holders while holding the same graph and user locks as individual reconciliation. */
+export async function reconcileTicketAccessMany(
+  client: pg.PoolClient,
+  userIds: number[],
+): Promise<number[]> {
+  if (userIds.length === 0) return [];
+  const ids = [...new Set(userIds)].sort((a, b) => a - b);
+  await lockRoleGraph(client);
+  const active = await client.query<{ id: number }>(
+    `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'
+      AND anonymized_at IS NULL ORDER BY id FOR UPDATE`,
+    [ids],
+  );
+  if (active.rows.length !== ids.length) {
+    const found = new Set(active.rows.map((row) => row.id));
+    throw new NotFoundError("User not found", { userId: ids.find((id) => !found.has(id)) });
+  }
+  const access = await client.query<{ user_id: number }>(
+    `SELECT user_id FROM user_event_access WHERE user_id = ANY($1::int[])`,
+    [ids],
+  );
+  const allowed = new Set(access.rows.map((row) => row.user_id));
+  const withAccess = ids.filter((id) => allowed.has(id));
+  if (withAccess.length) {
+    await client.query(
+      `INSERT INTO tickets (user_id, token)
+       SELECT user_id, token FROM unnest($1::int[], $2::text[]) AS t(user_id, token)
+       ON CONFLICT (user_id, event_key) DO NOTHING`,
+      [withAccess, withAccess.map(() => randomBytes(32).toString("base64url"))],
+    );
+  }
+  const withoutAccess = ids.filter((id) => !allowed.has(id));
+  return voidTicketPassesMany(client, withoutAccess);
+}
+
+function passSerial(passes: { purpose: string; serial_number: string }[], purpose: string) {
+  return passes.find((pass) => pass.purpose === purpose)?.serial_number ?? null;
+}
+
 export async function ticketQrPayload(userId: number, actorId?: number) {
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const [{ rows }, { rows: acceptedRows }, { rows: applePassRows }, eventAccess] =
@@ -133,26 +172,20 @@ export async function ticketQrPayload(userId: number, actorId?: number) {
     // A `tickets` row is permanent once issued (plan/07 invariant 7), but it
     // only gets served here while the person currently holds event access —
     // otherwise a declined/revoked spot would keep showing a live QR/ticket.
-    ticketToken: eventAccess ? ((row.token as string | null) ?? null) : null,
-    badgeId: eventAccess ? ((row.badge_id as string | null) ?? null) : null,
+    ticketToken: eventAccess ? (row.token ?? null) : null,
+    badgeId: eventAccess ? (row.badge_id ?? null) : null,
     applePassTypeIdentifier: PASS_TYPE_IDENTIFIER,
     // H28: the pass type identifier is shared by every attendee. The serial
     // number is the account-specific identity Wallet needs when more than one
     // hackOS pass is installed on the device.
     applePassSerialNumbers: {
-      ticket: eventAccess
-        ? ((applePassRows.find((pass: { purpose: string }) => pass.purpose === "ticket")
-            ?.serial_number as string | undefined) ?? null)
-        : null,
-      badge: eventAccess
-        ? ((applePassRows.find((pass: { purpose: string }) => pass.purpose === "badge")
-            ?.serial_number as string | undefined) ?? null)
-        : null,
+      ticket: eventAccess ? passSerial(applePassRows, "ticket") : null,
+      badge: eventAccess ? passSerial(applePassRows, "badge") : null,
     },
     acceptedSpots: acceptedRows.map((accepted) => ({
       responseId: accepted.response_id as number,
       applicationName: accepted.application_name as string,
-      grantedRoleName: (accepted.granted_role_name as string | null) ?? null,
+      grantedRoleName: accepted.granted_role_name ?? null,
       expiresAt: accepted.expires_at ? (accepted.expires_at as Date).toISOString() : null,
     })),
   };

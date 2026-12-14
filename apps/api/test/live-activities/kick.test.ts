@@ -72,6 +72,28 @@ describe("early Live Activity tick", () => {
     expect(await kickJobs()).toHaveLength(1);
   });
 
+  it("retries a kicked or boundary tick another replica's lock made skip, but not the repeatable one", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const { handleLiveActivitiesJob } = await import("../../src/modules/live-activities/worker.js");
+    const holder = await pool.connect();
+    try {
+      await holder.query(`SELECT pg_advisory_lock(966001)`);
+      await handleLiveActivitiesJob("live-activities");
+      expect(await kickJobs()).toHaveLength(0);
+      await handleLiveActivitiesJob("boundary");
+      expect(await kickJobs()).toHaveLength(1);
+    } finally {
+      await holder.query(`SELECT pg_advisory_unlock(966001)`);
+      holder.release();
+    }
+  });
+
+  it("does not retry a tick that ran", async () => {
+    const { handleLiveActivitiesJob } = await import("../../src/modules/live-activities/worker.js");
+    await handleLiveActivitiesJob("kick");
+    expect(await kickJobs()).toHaveLength(0);
+  });
+
   it("is requested by an event timing edit only (H19, H22)", async () => {
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
     const save = (payload: Record<string, unknown>) =>

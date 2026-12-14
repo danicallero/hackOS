@@ -27,6 +27,7 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
+import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
@@ -113,7 +114,7 @@ export function StandDetailScreen() {
     } catch (err) {
       setStand((current) => (current ? { ...current, scannable: previous } : current));
       void haptic("error");
-      alert(t("standsTitle"), apiErrorText(err, t, t("standsScannableFailed")));
+      showFailure(err, apiErrorText(err, t, t("standsScannableFailed")));
     } finally {
       setScanBusy(false);
     }
@@ -139,7 +140,7 @@ export function StandDetailScreen() {
       );
     } catch (err) {
       void haptic("error");
-      alert(t("standsRemoveTag"), apiErrorText(err, t, t("standsRemoveTagFailed")));
+      showFailure(err, apiErrorText(err, t, t("standsRemoveTagFailed")), () => void remove(tag));
     } finally {
       setRemoving((current) => {
         const next = new Set(current);

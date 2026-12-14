@@ -237,6 +237,7 @@ unsaved, and no field is added by this rule.
 | `displayName` | `name` + surname initial, or full surname | always |
 | `photoUrl` | `/api/users/:id/photo?v=…` for `users.photo_key` | `show_photo` and a photo exists |
 | `headline`, `bio`, `locationNote` | profile | when set |
+| `roleName` | name of the person's highest visible role (`roles.is_visible`, H8), the same one a badge shows | always (`null` without a visible role) |
 | `socials[]` `{kind, url}` | profile, plus the linked GitHub account | always (may be empty); the GitHub entry requires `show_github` and a linked account |
 | `cvUrl` | `/api/directory/:userId/cv` (the owner's preview: `/api/me/public-profile/cv`) | `share_cv` and a CV exists |
 | `projects[]` `{kind, id, name}` | every active `submissions` → `repos` (`kind: "project"`), then every active, unlinked `planned_work_groups` membership (`kind: "workGroup"`), each by id | `show_project` |

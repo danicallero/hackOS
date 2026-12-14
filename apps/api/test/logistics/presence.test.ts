@@ -118,6 +118,29 @@ describe("H24 presence scan + estimation", () => {
     );
   });
 
+  it("lets a real door entry supersede a scheduled automatic accreditation entry (H24)", async () => {
+    const uid = await createUser();
+    await assignBadge(uid, "P-AUTO");
+    await pool.query(
+      `INSERT INTO time_logs (user_id, kind, scanned_at, scanned_by, notes)
+       VALUES ($1, 'in', now() + interval '2 hours', $2, 'Automatic entry from accreditation')`,
+      [uid, accreditStaff],
+    );
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/presence/scan",
+      headers: asUser(doorStaff),
+      payload: { badgeId: "P-AUTO", kind: "in" },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const logs = await pool.query(
+      `SELECT kind, notes FROM time_logs WHERE user_id = $1 ORDER BY scanned_at`,
+      [uid],
+    );
+    expect(logs.rows).toEqual([{ kind: "in", notes: null }]);
+  });
+
   it("accepts a backdated manual entry and audits it; rejects a future one", async () => {
     const uid = await createUser();
     await assignBadge(uid, "P-2");

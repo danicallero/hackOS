@@ -95,6 +95,11 @@ async function createUserInviteLink(
   return res.json();
 }
 
+async function lateForm(): Promise<number> {
+  const { createApplication } = await import("../applications/fixtures.js");
+  return createApplication({ close_at: new Date(Date.now() - 60_000).toISOString() });
+}
+
 const ACCEPT_BASE = {
   name: "Marie",
   surname: "Curie",
@@ -387,6 +392,39 @@ describe("GET /api/invites — list active invites", () => {
     expect(res.json()).toEqual([]);
   });
 
+  it("withdraws an invite once when two requests arrive together (H9, H53)", async () => {
+    const app = await getApp();
+    const actor = await inviter();
+    const invite = await createInvite(app, actor, {
+      email: "withdraw-race@example.com",
+      kind: "staff",
+    });
+    const withdraw = () =>
+      app.inject({
+        method: "POST",
+        url: `/api/invites/${invite.id}/expire`,
+        headers: asUser(actor),
+      });
+    const results = await Promise.all([withdraw(), withdraw()]);
+    expect(results.map((result) => result.statusCode)).toEqual([200, 200]);
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/invites?status=withdrawn",
+      headers: asUser(actor),
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toEqual([expect.objectContaining({ id: invite.id, status: "withdrawn" })]);
+
+    const { pool } = await import("../../src/db/pool.js");
+    const auditRows = await pool.query(
+      `SELECT id FROM audit_log
+        WHERE entity_type = 'invite' AND entity_id = $1 AND action = 'expire'`,
+      [String(invite.id)],
+    );
+    expect(auditRows.rows).toHaveLength(1);
+  });
+
   it("filters the invite audit trail by expired, used, and withdrawn state", async () => {
     const a = await getApp();
     const actor = await inviter();
@@ -474,16 +512,50 @@ describe("H9/H10 invite acceptance", () => {
     ]);
   });
 
-  it("counts the claim as a dietary answer only when the invite kind asked for it (#933)", async () => {
+  it("preserves invite order when a requested role is also implied by an earlier role", async () => {
     const a = await getApp();
     const actor = await inviter();
     const { pool } = await import("../../src/db/pool.js");
-    const accept = async (email: string) => {
+    const { createRole } = await import("../helpers.js");
+    const source = await createRole([], { name: "batch-invite-source" });
+    const target = await createRole([], { name: "batch-invite-target" });
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [target, source],
+    );
+    const invite = await createInvite(a, actor, {
+      email: "ordered-role-invite@example.com",
+      kind: "staff",
+      roleIds: [source, target],
+    });
+    const accepted = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token: invite.token },
+    });
+    expect(accepted.statusCode).toBe(201);
+    const { rows } = await pool.query(
+      `SELECT source FROM user_roles WHERE user_id = $1 AND role_id = $2`,
+      [accepted.json().userId, target],
+    );
+    expect(rows).toEqual([{ source: `role_assigned:${source}` }]);
+    const history = await pool.query(
+      `SELECT 1 FROM audit_log WHERE entity_type = 'role' AND entity_id = $1 AND action = 'assign_user' AND after->>'sourceRoleId' = $2`,
+      [String(target), String(source)],
+    );
+    expect(history.rowCount).toBe(1);
+  });
+
+  it("counts only an explicit dietary answer to an invite that asked for it (H7, H10, #933)", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const { pool } = await import("../../src/db/pool.js");
+    const accept = async (email: string, dietary: { foodIntolerances?: number[] }) => {
       const invite = await createInvite(a, actor, { email, kind: "staff" });
       const res = await a.inject({
         method: "POST",
         url: "/api/invites/accept",
-        payload: { ...ACCEPT_BASE, token: invite.token, foodIntolerances: [] },
+        payload: { ...ACCEPT_BASE, token: invite.token, ...dietary },
       });
       expect(res.statusCode).toBe(201);
       const { rows } = await pool.query(`SELECT dietary_confirmed_at FROM users WHERE id = $1`, [
@@ -496,10 +568,11 @@ describe("H9/H10 invite acceptance", () => {
       `INSERT INTO event_config (id, require_staff_dietary) VALUES (1, false)
        ON CONFLICT (id) DO UPDATE SET require_staff_dietary = false`,
     );
-    expect(await accept("not-asked@example.com")).toBeNull();
+    expect(await accept("not-asked@example.com", { foodIntolerances: [] })).toBeNull();
 
     await pool.query(`UPDATE event_config SET require_staff_dietary = true WHERE id = 1`);
-    expect(await accept("asked@example.com")).not.toBeNull();
+    expect(await accept("skipped@example.com", {})).toBeNull();
+    expect(await accept("answered@example.com", { foodIntolerances: [] })).not.toBeNull();
   });
 
   it("staff acceptance creates a verified Better Auth account the person can sign in with", async () => {
@@ -869,6 +942,79 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
       payload: { token },
     });
     expect(exhausted.statusCode).toBe(409);
+  });
+});
+
+describe("H10 participant links open one closed form", () => {
+  async function closedForm(name: string): Promise<number> {
+    const { createApplication } = await import("../applications/fixtures.js");
+    return createApplication({ name, close_at: new Date(Date.now() - 60_000).toISOString() });
+  }
+
+  async function inject(userId: number, method: "PUT" | "POST", url: string, payload: object) {
+    const a = await getApp();
+    return a.inject({ method, url, headers: asUser(userId), payload });
+  }
+
+  const draft = (userId: number, applicationId: number) =>
+    inject(userId, "PUT", `/api/applications/${applicationId}/response`, {
+      responses: { motivation: "yes" },
+    });
+
+  const link = async (applicationId: number) =>
+    createUserInviteLink(await getApp(), await inviter(), {
+      kind: "participant",
+      applicationId,
+      maxRedeems: null,
+      expiresInMinutes: null,
+    });
+
+  it("lets the new account submit only that form, into review", async () => {
+    const a = await getApp();
+    const applicationId = await closedForm("Late");
+    const otherId = await closedForm("Other");
+    const { token } = await link(applicationId);
+    const accepted = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token, email: "link@example.com", shirtSize: "M" },
+    });
+    expect(accepted.statusCode).toBe(201);
+    const { userId } = accepted.json();
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE users SET email_verified = true WHERE id = $1`, [userId]);
+
+    expect((await draft(userId, otherId)).statusCode).toBe(409);
+    expect((await draft(userId, applicationId)).statusCode).toBe(200);
+    const submitted = await inject(
+      userId,
+      "POST",
+      `/api/applications/${applicationId}/response/submit`,
+      { food_intolerances: [], shirt_size: "M" },
+    );
+    expect(submitted.json().response.status).toBe("review");
+  });
+
+  it("grants an existing account that links it", async () => {
+    const applicationId = await closedForm("Late");
+    const userId = await createUser();
+    const linked = await inject(userId, "POST", "/api/invites/link-account", {
+      token: (await link(applicationId)).token,
+      shirtSize: "M",
+    });
+    expect(linked.statusCode).toBe(200);
+    expect((await draft(userId, applicationId)).statusCode).toBe(200);
+  });
+
+  it("requires a form on participant links and rejects it on other kinds", async () => {
+    const actor = await inviter();
+    const applicationId = await closedForm("Late");
+    const create = (payload: object) => inject(actor, "POST", "/api/invites/user-links", payload);
+
+    expect((await create({ kind: "participant" })).statusCode).toBe(400);
+    const enterpriseId = await createEnterprise();
+    expect((await create({ kind: "sponsor", enterpriseId, applicationId })).statusCode).toBe(400);
+    expect((await create({ kind: "participant", applicationId: 999_999 })).statusCode).toBe(404);
   });
 });
 
@@ -1675,6 +1821,7 @@ describe("H10 reusable user invite links", () => {
     const actor = await inviter();
     const link = await createUserInviteLink(a, actor, {
       kind: "participant",
+      applicationId: await lateForm(),
       maxRedeems: 1,
       expiresInMinutes: null,
     });
@@ -1934,6 +2081,7 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
 
     const participantLink = await createUserInviteLink(a, actor, {
       kind: "participant",
+      applicationId: await lateForm(),
       roleIds: [participantExtraRole],
       maxRedeems: 1,
       expiresInMinutes: null,
@@ -1996,6 +2144,7 @@ describe("#929 sponsor managers handle sponsor invite links", () => {
     const enterpriseId = await createEnterprise("ScopedCo");
     const staffLink = await createUserInviteLink(a, await inviter(), {
       kind: "participant",
+      applicationId: await lateForm(),
       expiresInMinutes: null,
     });
 
@@ -2055,5 +2204,61 @@ describe("#929 sponsor managers handle sponsor invite links", () => {
       payload: { enterpriseId: await createEnterprise("GoneCo") },
     });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe("GET /api/invites paging (H9, H10)", () => {
+  it("keeps the plain array without limit and pages newest-first with a total", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    for (let i = 0; i < 5; i++) {
+      await createInvite(a, admin, { email: `paged-${i}@example.com`, kind: "staff" });
+    }
+    const get = (query: string) =>
+      a.inject({ method: "GET", url: `/api/invites${query}`, headers: asUser(admin) });
+    const unpaged = (await get("?status=all")).json();
+    expect(Array.isArray(unpaged)).toBe(true);
+    expect(unpaged).toHaveLength(5);
+
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4, 6]) {
+      const page = (await get(`?status=all&limit=2&offset=${offset}`)).json();
+      expect(page.total).toBe(5);
+      seen.push(...page.items.map((i: { id: number }) => i.id));
+    }
+    expect(seen).toEqual(unpaged.map((i: { id: number }) => i.id));
+  });
+
+  it("counts only the requested status", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    const first = await createInvite(a, admin, { email: "one@example.com", kind: "staff" });
+    await createInvite(a, admin, { email: "two@example.com", kind: "staff" });
+    const expired = await a.inject({
+      method: "POST",
+      url: `/api/invites/${first.id}/expire`,
+      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
+    });
+    expect(expired.statusCode).toBe(200);
+    const page = (
+      await a.inject({
+        method: "GET",
+        url: "/api/invites?status=active&limit=1",
+        headers: asUser(admin),
+      })
+    ).json();
+    expect(page.total).toBe(1);
+    expect(page.items).toHaveLength(1);
+  });
+
+  it("rejects limit 0", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/invites?limit=0",
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

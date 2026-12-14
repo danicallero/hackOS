@@ -7,14 +7,23 @@
  * absolute) could send a user off-site and is rejected in favor of the
  * fallback (#188: return destinations must be same-origin guarded).
  */
+function isSafeReturnPath(candidate: string | null | undefined): candidate is string {
+  return (
+    !!candidate &&
+    candidate.startsWith("/") &&
+    !candidate.startsWith("//") &&
+    !/[\\\p{Cc}]/u.test(candidate)
+  );
+}
+
 export function safeReturnPath(candidate: string | null | undefined, fallback = "/event"): string {
-  if (candidate?.startsWith("/") && !candidate.startsWith("//")) return candidate;
+  if (isSafeReturnPath(candidate)) return candidate;
   return fallback;
 }
 
 /** Appends `?next=<encoded>` to `href` when `next` is a safe same-origin path. */
 export function withReturnPath(href: string, next: string | null | undefined): string {
-  if (!next?.startsWith("/") || next.startsWith("//")) return href;
+  if (!isSafeReturnPath(next)) return href;
   const separator = href.includes("?") ? "&" : "?";
   return `${href}${separator}next=${encodeURIComponent(next)}`;
 }

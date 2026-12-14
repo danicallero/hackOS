@@ -28,7 +28,13 @@ export interface DirectoryEntry {
   socials: SocialLink[];
   /** Authenticated API path, only while the person shares their CV. */
   cvUrl: string | null;
-  projects: { kind: "project" | "workGroup"; id: number; name: string }[];
+  projects: {
+    kind: "project" | "workGroup";
+    id: number;
+    name: string;
+    /** Published challenges this project is in; absent from older servers. */
+    challengeIds?: number[];
+  }[];
   challenges: { id: number; name: string }[];
   /** H48: shown talks the person speaks at, by start time. */
   activities?: {

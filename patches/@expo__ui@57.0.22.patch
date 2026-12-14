@@ -182,7 +182,7 @@ index 7dfe0a9..6b7caa1 100644
 +    } else {
 +    HStack(spacing: 0) {
 +      if short && left < 3600 {
-+        // Compact island, Luma style: a big number over a small unit label
++        // Compact island: a big number over a small unit label
 +        // (`41` over `min`); minutes only, `<1` under a minute, the seconds alone in the last half minute.
 +        VStack(spacing: -2) {
 +          if seconds {

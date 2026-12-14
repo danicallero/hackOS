@@ -40,7 +40,7 @@ async function scheduleItemIn(minutes: number): Promise<number> {
   const { rows } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
      VALUES ('Talk', now() + make_interval(mins => $1), now() + make_interval(mins => $1 + 60),
-             'shown', ARRAY['participant'])
+             'shown', '{}')
      RETURNING id`,
     [minutes],
   );

@@ -572,6 +572,255 @@ async function cleanupFailedFixtureUsers(userIds: number[], log: FastifyBaseLogg
   }
 }
 
+type FixtureAccount = { id: number; email: string };
+type FixtureUserRow = { id: number; email: string; is_test_account: boolean };
+
+/** Staff operators come first: operator provenance must be gone before participants (H54 trigger invariant). */
+const staffFirst = (left: { kind: string }, right: { kind: string }) =>
+  Number(right.kind === "staff") - Number(left.kind === "staff");
+
+async function lockFixtureRegistry(
+  client: import("pg").PoolClient,
+): Promise<{ registry: FixtureRegistryRow[]; generation: number }> {
+  await client.query(
+    `INSERT INTO review_fixture_accounts (fixture_key)
+     SELECT fixture_key FROM unnest($1::text[]) AS values(fixture_key)
+     ON CONFLICT (fixture_key) DO NOTHING`,
+    [FIXTURE_KEYS],
+  );
+  const { rows: registry } = await client.query<FixtureRegistryRow>(
+    `SELECT fixture_key, user_id, generation
+       FROM review_fixture_accounts
+      WHERE fixture_key = ANY($1::text[])
+      ORDER BY fixture_key
+      FOR UPDATE`,
+    [FIXTURE_KEYS],
+  );
+  const generation = Math.max(0, ...registry.map((row) => Number(row.generation) || 0)) + 1;
+  return { registry, generation };
+}
+
+async function lockUsers(
+  client: import("pg").PoolClient,
+  query: string,
+  params: unknown[],
+): Promise<FixtureUserRow[]> {
+  const { rows } = await client.query<FixtureUserRow>(query, params);
+  return rows;
+}
+
+/** Fail closed when a fixture login is owned by a real account or a different fixture. */
+function assertFixtureLoginOwnership(
+  fixtureKey: string,
+  stable: FixtureUserRow | undefined,
+  stableOwner: string | undefined,
+): void {
+  if (stable && !stable.is_test_account) {
+    throw new ConflictError("A real account owns a reserved review fixture login.", {
+      code: "review_fixture_email_reserved",
+      email: stable.email,
+    });
+  }
+  if (stableOwner && stableOwner !== fixtureKey) {
+    throw new ConflictError("Review fixture registry has conflicting login ownership.", {
+      code: "review_fixture_registry_conflict",
+      fixtureKey,
+    });
+  }
+}
+
+/**
+ * A failed Better Auth signup can leave a committed synthetic user after the
+ * surrounding transaction rolls back. Reuse those exact stable login addresses
+ * when they are available; deleting a stable row and signing up again inside
+ * this transaction would not work, because Better Auth writes through a
+ * separate database connection.
+ */
+async function resolveExistingFixtures(
+  client: import("pg").PoolClient,
+  registry: FixtureRegistryRow[],
+): Promise<{
+  existingByFixture: Map<string, FixtureAccount>;
+  staleStableUsers: FixtureUserRow[];
+}> {
+  const candidateEmails = FIXTURE_DEFINITIONS.map((fixture) =>
+    fixtureEmail(fixture.key).toLowerCase(),
+  );
+  const stableUsers = await lockUsers(
+    client,
+    `SELECT id, email, is_test_account
+       FROM users
+      WHERE lower(email) = ANY($1::text[])
+      ORDER BY id
+      FOR UPDATE`,
+    [candidateEmails],
+  );
+  const registeredUserIds = [
+    ...new Set(
+      registry.map((row) => row.user_id).filter((userId): userId is number => userId !== null),
+    ),
+  ];
+  const registeredUsers =
+    registeredUserIds.length > 0
+      ? await lockUsers(
+          client,
+          `SELECT id, email, is_test_account
+             FROM users
+            WHERE id = ANY($1::int[])
+            ORDER BY array_position($1::int[], id)
+            FOR UPDATE`,
+          [registeredUserIds],
+        )
+      : [];
+
+  const registryByKey = new Map(registry.map((row) => [row.fixture_key, row]));
+  const registryByUserId = new Map(
+    registry
+      .filter((row) => row.user_id !== null)
+      .map((row) => [row.user_id as number, row.fixture_key]),
+  );
+  const stableByEmail = new Map(stableUsers.map((row) => [row.email.toLowerCase(), row]));
+  const registeredById = new Map(registeredUsers.map((row) => [row.id, row]));
+  const existingByFixture = new Map<string, FixtureAccount>();
+  const staleStableUsers: FixtureUserRow[] = [];
+  for (const fixture of FIXTURE_DEFINITIONS) {
+    const registered = registryByKey.get(fixture.key);
+    const stable = stableByEmail.get(fixtureEmail(fixture.key).toLowerCase());
+    assertFixtureLoginOwnership(
+      fixture.key,
+      stable,
+      stable ? registryByUserId.get(stable.id) : undefined,
+    );
+    if (registered?.user_id !== null && registered?.user_id !== undefined) {
+      const registeredUser = registeredById.get(registered.user_id);
+      if (!registeredUser) throw new Error("Review fixture registry points at a missing account");
+      existingByFixture.set(fixture.key, { id: registeredUser.id, email: registeredUser.email });
+      if (stable && stable.id !== registered.user_id) staleStableUsers.push(stable);
+    } else if (stable) {
+      existingByFixture.set(fixture.key, { id: stable.id, email: stable.email });
+    }
+  }
+  return { existingByFixture, staleStableUsers };
+}
+
+/** Purge orphaned stable rows before resetting current rows, operator provenance first. */
+async function purgeStaleStableUsers(
+  client: import("pg").PoolClient,
+  staleStableUsers: FixtureUserRow[],
+): Promise<void> {
+  const kindOf = (user: FixtureUserRow) =>
+    FIXTURE_DEFINITIONS.find(
+      (fixture) => fixtureEmail(fixture.key).toLowerCase() === user.email.toLowerCase(),
+    ) ?? { kind: "participant" };
+  const ordered = staleStableUsers
+    .slice()
+    .sort((left, right) => staffFirst(kindOf(left), kindOf(right)) || left.id - right.id);
+  for (const row of ordered) await purgeReviewFixtureAccount(client, row.id);
+}
+
+async function resetExistingFixtures(
+  client: import("pg").PoolClient,
+  existingByFixture: Map<string, FixtureAccount>,
+  password: string,
+): Promise<Map<string, FixtureAccount>> {
+  const created = new Map<string, FixtureAccount>();
+  for (const fixture of FIXTURE_DEFINITIONS.slice().sort(staffFirst)) {
+    const existing = existingByFixture.get(fixture.key);
+    if (!existing) continue;
+    await resetReviewFixtureAccount(client, existing.id, {
+      email: existing.email,
+      name: fixture.name,
+      surname: fixture.surname,
+      password,
+    });
+    created.set(fixture.key, existing);
+  }
+  return created;
+}
+
+async function createMissingFixtures(
+  client: import("pg").PoolClient,
+  created: Map<string, FixtureAccount>,
+  createdUserIds: number[],
+  password: string,
+): Promise<void> {
+  for (const fixture of FIXTURE_DEFINITIONS) {
+    if (created.has(fixture.key)) continue;
+    const account = await createFixtureUser(client, fixture, password);
+    createdUserIds.push(account.id);
+    created.set(fixture.key, account);
+  }
+}
+
+function requireFixture(created: Map<string, FixtureAccount>, key: string): FixtureAccount {
+  const account = created.get(key);
+  if (!account) throw new Error(`Review fixture ${key} is missing`);
+  return account;
+}
+
+async function assignOperatorRoles(
+  client: import("pg").PoolClient,
+  created: Map<string, FixtureAccount>,
+  actorId: number | null | undefined,
+): Promise<void> {
+  for (const [fixtureKey, role] of Object.entries(REVIEW_FIXTURE_ROLES)) {
+    const roleId = await configureFixtureRole(client, role);
+    const operator = requireFixture(created, fixtureKey);
+    await client.query(
+      `INSERT INTO user_roles (user_id, role_id, assigned_by) VALUES ($1, $2, $3)`,
+      [operator.id, roleId, actorId],
+    );
+    await reconcileTicketAccess(client, operator.id);
+  }
+}
+
+async function configureFixtureScenarios(
+  client: import("pg").PoolClient,
+  created: Map<string, FixtureAccount>,
+  generation: number,
+  actorId: number,
+): Promise<void> {
+  const staff = requireFixture(created, "staff-exit-operator");
+  for (const fixture of FIXTURE_DEFINITIONS) {
+    if (fixture.kind !== "participant") continue;
+    const account = requireFixture(created, fixture.key);
+    await configureFixtureParticipant(
+      client,
+      account.id,
+      fixture.key,
+      generation,
+      actorId,
+      staff.id,
+    );
+  }
+  const queueParticipant = requireFixture(created, "participant-anonymize-outside");
+  await configureFixtureQueue(client, queueParticipant.id, generation, actorId);
+  await configureFixtureExplorer(
+    client,
+    requireFixture(created, "participant-explorer").id,
+    generation,
+  );
+}
+
+async function recordFixtureRegistry(
+  client: import("pg").PoolClient,
+  created: Map<string, FixtureAccount>,
+  generation: number,
+): Promise<void> {
+  for (const fixture of FIXTURE_DEFINITIONS) {
+    const account = requireFixture(created, fixture.key);
+    await client.query(
+      `UPDATE review_fixture_accounts
+          SET user_id = $2, generation = $3,
+              last_authenticated_at = NULL,
+              last_authenticated_ip = NULL,
+              updated_at = clock_timestamp()
+        WHERE fixture_key = $1`,
+      [fixture.key, account.id, generation],
+    );
+  }
+}
+
 /** Register the admin-only App Store/QA fixture regeneration endpoint. */
 export function registerReviewFixtureRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
@@ -593,132 +842,13 @@ export function registerReviewFixtureRoutes(app: FastifyInstance): void {
       const createdUserIds: number[] = [];
       try {
         const result = await withTransaction(async (client) => {
-          await client.query(
-            `INSERT INTO review_fixture_accounts (fixture_key)
-             SELECT fixture_key FROM unnest($1::text[]) AS values(fixture_key)
-             ON CONFLICT (fixture_key) DO NOTHING`,
-            [FIXTURE_KEYS],
+          const { registry, generation } = await lockFixtureRegistry(client);
+          const { existingByFixture, staleStableUsers } = await resolveExistingFixtures(
+            client,
+            registry,
           );
-          const { rows: registry } = await client.query<FixtureRegistryRow>(
-            `SELECT fixture_key, user_id, generation
-               FROM review_fixture_accounts
-              WHERE fixture_key = ANY($1::text[])
-              ORDER BY fixture_key
-              FOR UPDATE`,
-            [FIXTURE_KEYS],
-          );
-          const generation = Math.max(0, ...registry.map((row) => Number(row.generation) || 0)) + 1;
-
-          // A failed Better Auth signup can leave a committed synthetic user
-          // after the surrounding transaction rolls back. Reuse those exact
-          // stable login addresses when they are available; deleting a stable
-          // row and signing up again inside this transaction would not work,
-          // because Better Auth writes through a separate database connection.
-          const candidateEmails = FIXTURE_DEFINITIONS.map((fixture) => fixtureEmail(fixture.key));
-          const { rows: stableUsers } = await client.query<{
-            id: number;
-            email: string;
-            is_test_account: boolean;
-          }>(
-            `SELECT id, email, is_test_account
-               FROM users
-              WHERE lower(email) = ANY($1::text[])
-              ORDER BY id
-              FOR UPDATE`,
-            [candidateEmails.map((email) => email.toLowerCase())],
-          );
-
-          const registeredUserIds = [
-            ...new Set(
-              registry
-                .map((row) => row.user_id)
-                .filter((userId): userId is number => userId !== null),
-            ),
-          ];
-          const { rows: registeredUsers } =
-            registeredUserIds.length > 0
-              ? await client.query<{ id: number; email: string; is_test_account: boolean }>(
-                  `SELECT id, email, is_test_account
-                     FROM users
-                    WHERE id = ANY($1::int[])
-                    ORDER BY array_position($1::int[], id)
-                    FOR UPDATE`,
-                  [registeredUserIds],
-                )
-              : { rows: [] as Array<{ id: number; email: string; is_test_account: boolean }> };
-
-          const registryByKey = new Map(registry.map((row) => [row.fixture_key, row]));
-          const registryByUserId = new Map(
-            registry
-              .filter((row) => row.user_id !== null)
-              .map((row) => [row.user_id as number, row.fixture_key]),
-          );
-          const stableByEmail = new Map(stableUsers.map((row) => [row.email.toLowerCase(), row]));
-          const registeredById = new Map(registeredUsers.map((row) => [row.id, row]));
-          const existingByFixture = new Map<string, { id: number; email: string }>();
-          const staleStableUsers: typeof stableUsers = [];
-          for (const fixture of FIXTURE_DEFINITIONS) {
-            const registered = registryByKey.get(fixture.key);
-            const stable = stableByEmail.get(fixtureEmail(fixture.key).toLowerCase());
-            if (stable && !stable.is_test_account) {
-              throw new ConflictError("A real account owns a reserved review fixture login.", {
-                code: "review_fixture_email_reserved",
-                email: stable.email,
-              });
-            }
-            const stableOwner = stable ? registryByUserId.get(stable.id) : undefined;
-            if (stableOwner && stableOwner !== fixture.key) {
-              throw new ConflictError("Review fixture registry has conflicting login ownership.", {
-                code: "review_fixture_registry_conflict",
-                fixtureKey: fixture.key,
-              });
-            }
-            if (registered?.user_id !== null && registered?.user_id !== undefined) {
-              const registeredUser = registeredById.get(registered.user_id);
-              if (!registeredUser) {
-                throw new Error("Review fixture registry points at a missing account");
-              }
-              existingByFixture.set(fixture.key, {
-                id: registeredUser.id,
-                email: registeredUser.email,
-              });
-              if (stable && stable.id !== registered.user_id) staleStableUsers.push(stable);
-            } else if (stable) {
-              existingByFixture.set(fixture.key, { id: stable.id, email: stable.email });
-            }
-          }
-
-          // Purge orphaned stable rows before resetting current rows, and do
-          // operator provenance first for the same H54 trigger invariant.
-          staleStableUsers.sort((left, right) => {
-            const leftFixture = FIXTURE_DEFINITIONS.find(
-              (fixture) => fixtureEmail(fixture.key).toLowerCase() === left.email.toLowerCase(),
-            );
-            const rightFixture = FIXTURE_DEFINITIONS.find(
-              (fixture) => fixtureEmail(fixture.key).toLowerCase() === right.email.toLowerCase(),
-            );
-            return (
-              Number(rightFixture?.kind === "staff") - Number(leftFixture?.kind === "staff") ||
-              left.id - right.id
-            );
-          });
-          for (const row of staleStableUsers) await purgeReviewFixtureAccount(client, row.id);
-
-          const resetOrder = FIXTURE_DEFINITIONS.slice().sort(
-            (left, right) => Number(right.kind === "staff") - Number(left.kind === "staff"),
-          );
-          const created = new Map<string, { id: number; email: string }>();
-          for (const fixture of resetOrder) {
-            const existing = existingByFixture.get(fixture.key);
-            if (!existing) continue;
-            await resetReviewFixtureAccount(client, existing.id, {
-              email: existing.email,
-              name: fixture.name,
-              surname: fixture.surname,
-              password,
-            });
-            created.set(fixture.key, existing);
-          }
+          await purgeStaleStableUsers(client, staleStableUsers);
+          const created = await resetExistingFixtures(client, existingByFixture, password);
 
           // Remove the previous synthetic queue/project graph before replacing
           // its participant. This also cleans up the graph when a reviewer
@@ -731,66 +861,10 @@ export function registerReviewFixtureRoutes(app: FastifyInstance): void {
           // to carry into the next reviewer generation.
           await client.query(`DELETE FROM anonymous_participants WHERE is_test_account = true`);
 
-          const roleIds = new Map<string, number>();
-          for (const [fixtureKey, role] of Object.entries(REVIEW_FIXTURE_ROLES)) {
-            roleIds.set(fixtureKey, await configureFixtureRole(client, role));
-          }
-          for (const fixture of FIXTURE_DEFINITIONS) {
-            if (created.has(fixture.key)) continue;
-            const account = await createFixtureUser(client, fixture, password);
-            createdUserIds.push(account.id);
-            created.set(fixture.key, account);
-          }
-          for (const [fixtureKey, roleId] of roleIds) {
-            const operator = created.get(fixtureKey);
-            if (!operator) throw new Error(`Review fixture ${fixtureKey} is missing`);
-            await client.query(
-              `INSERT INTO user_roles (user_id, role_id, assigned_by) VALUES ($1, $2, $3)`,
-              [operator.id, roleId, req.userId],
-            );
-            await reconcileTicketAccess(client, operator.id);
-          }
-          const staff = created.get("staff-exit-operator");
-          if (!staff) throw new Error("Review fixture staff account is missing");
-          for (const fixture of FIXTURE_DEFINITIONS) {
-            if (fixture.kind !== "participant") continue;
-            const account = created.get(fixture.key);
-            if (!account) throw new Error(`Review fixture ${fixture.key} is missing`);
-            await configureFixtureParticipant(
-              client,
-              account.id,
-              fixture.key,
-              generation,
-              req.userId as number,
-              staff.id,
-            );
-          }
-          const queueParticipant = created.get("participant-anonymize-outside");
-          if (!queueParticipant) throw new Error("Review queue participant is missing");
-          await configureFixtureQueue(
-            client,
-            queueParticipant.id,
-            generation,
-            req.userId as number,
-          );
-
-          const explorer = created.get("participant-explorer");
-          if (!explorer) throw new Error("Review explorer is missing");
-          await configureFixtureExplorer(client, explorer.id, generation);
-
-          for (const fixture of FIXTURE_DEFINITIONS) {
-            const account = created.get(fixture.key);
-            if (!account) throw new Error(`Review fixture ${fixture.key} is missing`);
-            await client.query(
-              `UPDATE review_fixture_accounts
-                  SET user_id = $2, generation = $3,
-                      last_authenticated_at = NULL,
-                      last_authenticated_ip = NULL,
-                      updated_at = clock_timestamp()
-                WHERE fixture_key = $1`,
-              [fixture.key, account.id, generation],
-            );
-          }
+          await createMissingFixtures(client, created, createdUserIds, password);
+          await assignOperatorRoles(client, created, req.userId);
+          await configureFixtureScenarios(client, created, generation, req.userId as number);
+          await recordFixtureRegistry(client, created, generation);
           await audit(client, {
             actorId: req.userId,
             entityType: "review_fixture_generation",

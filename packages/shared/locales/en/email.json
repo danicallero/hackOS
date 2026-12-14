@@ -50,7 +50,7 @@
     "project": {
       "invite": {
         "subject": "You've been invited to join {{projectName}}",
-        "body": "Hi,\n\n{{inviterName}} invited you to join their project {{projectName}} on hackOS.\n\nOpen My Project to accept or decline the invite."
+        "body": "Hi,\n\n{{inviterName}} invited you to join their project {{projectName}} on hackOS.\n\nOpen My Projects to accept or decline the invite.\n\n[Open My Projects]({{projectUrl}})"
       }
     },
     "queue": {

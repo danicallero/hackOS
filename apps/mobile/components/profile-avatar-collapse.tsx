@@ -31,6 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
+import { useOcclusionRegion } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
 import { mascotAvatar } from "@/lib/mascot-avatar";
 import {
@@ -57,7 +58,7 @@ import {
   resolveProfileCameraTarget,
 } from "@/lib/profile-avatar-collapse";
 import CameraCapabilities from "@/modules/camera-capabilities";
-import FoldRegion from "@/modules/fold-region";
+import type { DivisionRegion } from "@/modules/fold-region";
 import { ProfileGooeyView } from "@/modules/profile-gooey";
 import { colors } from "@/theme/colors";
 
@@ -444,23 +445,17 @@ export function useProfileAvatarCollapse(
 }
 
 /** The system-reported camera island in window coordinates, inset to stay inside it. */
-function readIslandFrame(): ProfileCameraCutoutFrame | null {
-  if (Platform.OS !== "ios") return null;
-  try {
-    const region = FoldRegion?.getOcclusionRegion?.();
-    // H7: a top-connected occlusion is a notch, not a floating island. Its
-    // reserved area can include padding below the hardware; use the notch target.
-    if (!region || region.y <= 0 || region.width < 24 || region.height < 24) return null;
-    const inset = 4;
-    return {
-      left: region.x + inset,
-      top: region.y + inset,
-      width: region.width - 2 * inset,
-      height: region.height - 2 * inset,
-    };
-  } catch {
-    return null;
-  }
+function islandFrameForRegion(region: DivisionRegion | null): ProfileCameraCutoutFrame | null {
+  // H7: a top-connected occlusion is a notch, not a floating island. Its reserved area can
+  // include padding below the hardware; use the notch target.
+  if (!region || region.y <= 0 || region.width < 24 || region.height < 24) return null;
+  const inset = 4;
+  return {
+    left: region.x + inset,
+    top: region.y + inset,
+    width: region.width - 2 * inset,
+    height: region.height - 2 * inset,
+  };
 }
 
 /**
@@ -469,11 +464,12 @@ function readIslandFrame(): ProfileCameraCutoutFrame | null {
  */
 function useLateralIsland(): boolean {
   const { width, height } = useWindowDimensions();
+  const region = useOcclusionRegion();
   // biome-ignore lint/correctness/useExhaustiveDependencies: window size changes when the island moves.
   return useMemo(() => {
-    const island = readIslandFrame();
+    const island = islandFrameForRegion(region);
     return island !== null && Math.abs(island.left + island.width / 2 - width / 2) > 40;
-  }, [width, height]);
+  }, [width, height, region]);
 }
 
 /**
@@ -485,6 +481,7 @@ function useProfileCameraTarget(
   safeAreaTop: number,
 ) {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const occlusionRegion = useOcclusionRegion();
   // biome-ignore lint/correctness/useExhaustiveDependencies: window size changes when the cutout moves.
   const displayCutoutRects = useMemo(() => {
     if (Platform.OS !== "android") return null;
@@ -495,8 +492,7 @@ function useProfileCameraTarget(
     }
   }, [screenHeight, screenWidth]);
   // iOS 27.1 reports the island where it really is (the side column on a foldable iPhone).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: window size changes when the island moves.
-  const islandFrame = useMemo(() => readIslandFrame(), [screenHeight, screenWidth]);
+  const islandFrame = useMemo(() => islandFrameForRegion(occlusionRegion), [occlusionRegion]);
   return useMemo(
     () =>
       resolveProfileCameraTarget({

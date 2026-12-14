@@ -2,12 +2,12 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { config } from "../../../config.js";
 import { pool, type Queryable, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireAnyCapability } from "../../../lib/capabilities.js";
 import { ConflictError, NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { inviteLinkResponse, serializeInviteLink } from "./invite-link-response.js";
 
 export interface EnterpriseInviteLinkRow {
   id: number;
@@ -18,20 +18,6 @@ export interface EnterpriseInviteLinkRow {
   expires_at: Date | null;
   revoked_at: Date | null;
   created_at: Date;
-}
-
-export function enterpriseInviteLinkIsExpired(
-  link: Pick<
-    EnterpriseInviteLinkRow,
-    "expires_at" | "revoked_at" | "max_redeems" | "redeemed_count"
-  >,
-  now = new Date(),
-): boolean {
-  return (
-    link.revoked_at !== null ||
-    (link.expires_at !== null && link.expires_at <= now) ||
-    (link.max_redeems !== null && link.redeemed_count >= link.max_redeems)
-  );
 }
 
 export async function findEnterpriseInviteLink(
@@ -49,89 +35,18 @@ export async function findEnterpriseInviteLink(
   return rows[0] as EnterpriseInviteLinkRow | undefined;
 }
 
-export function enterpriseInviteClaimUrl(token: string): string {
-  return `${config.WEB_URL}/claim-account?token=${token}`;
-}
-
-const enterpriseInviteLinkStatus = z.enum(["active", "expired", "exhausted", "withdrawn"]);
-
-const enterpriseInviteLinkResponse = z.object({
-  id: z.number(),
+const enterpriseInviteLinkResponse = inviteLinkResponse.extend({
   enterpriseId: z.number(),
   enterpriseName: z.string(),
-  token: z.string(),
-  url: z.string(),
-  maxRedeems: z.number().nullable(),
-  redeemedCount: z.number(),
-  remainingRedeems: z.number().nullable(),
-  expiresAt: z.string().nullable(),
-  revokedAt: z.string().nullable(),
-  createdAt: z.string(),
-  createdByName: z.string().nullable(),
-  status: enterpriseInviteLinkStatus,
-  redemptions: z.array(
-    z.object({
-      id: z.number(),
-      userId: z.number().nullable(),
-      email: z.string(),
-      name: z.string().nullable(),
-      redeemedAt: z.string(),
-      redeemedIp: z.string().nullable(),
-      redeemedUserAgent: z.string().nullable(),
-    }),
-  ),
 });
 
 type EnterpriseInviteLinkResponse = z.infer<typeof enterpriseInviteLinkResponse>;
 
-function statusFor(
-  link: Pick<
-    EnterpriseInviteLinkRow,
-    "expires_at" | "revoked_at" | "max_redeems" | "redeemed_count"
-  >,
-  now = new Date(),
-): z.infer<typeof enterpriseInviteLinkStatus> {
-  if (link.revoked_at !== null) return "withdrawn";
-  if (link.max_redeems !== null && link.redeemed_count >= link.max_redeems) return "exhausted";
-  if (link.expires_at !== null && link.expires_at <= now) return "expired";
-  return "active";
-}
-
 function toResponse(row: Record<string, unknown>): EnterpriseInviteLinkResponse {
-  const link = {
-    revoked_at: (row.revoked_at as Date | null) ?? null,
-    expires_at: (row.expires_at as Date | null) ?? null,
-    max_redeems: (row.max_redeems as number | null) ?? null,
-    redeemed_count: Number(row.redeemed_count),
-  };
-  const redemptions = Array.isArray(row.redemptions) ? row.redemptions : [];
   return {
-    id: Number(row.id),
+    ...serializeInviteLink(row),
     enterpriseId: Number(row.enterprise_id),
     enterpriseName: String(row.enterprise_name),
-    token: String(row.token),
-    url: enterpriseInviteClaimUrl(String(row.token)),
-    maxRedeems: link.max_redeems,
-    redeemedCount: link.redeemed_count,
-    remainingRedeems:
-      link.max_redeems === null ? null : Math.max(0, link.max_redeems - link.redeemed_count),
-    expiresAt: link.expires_at?.toISOString() ?? null,
-    revokedAt: link.revoked_at?.toISOString() ?? null,
-    createdAt: (row.created_at as Date).toISOString(),
-    createdByName: (row.created_by_name as string | null) ?? null,
-    status: statusFor(link),
-    redemptions: redemptions.map((redemption) => {
-      const item = redemption as Record<string, unknown>;
-      return {
-        id: Number(item.id),
-        userId: item.user_id == null ? null : Number(item.user_id),
-        email: String(item.email),
-        name: (item.name as string | null) ?? null,
-        redeemedAt: new Date(item.redeemed_at as string).toISOString(),
-        redeemedIp: (item.redeemed_ip as string | null) ?? null,
-        redeemedUserAgent: (item.redeemed_user_agent as string | null) ?? null,
-      };
-    }),
   };
 }
 

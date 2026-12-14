@@ -17,20 +17,26 @@ let registration: Promise<void> | null = null;
  * /api/me/push-tokens) so operational notifications — queue calls above all,
  * non-optional per H51 — reach it. Best-effort: permission can be denied, or
  * this can run on a simulator with no push capability; callers should not
- * block sign-in on it.
+ * block sign-in on it. Permission is asked only with `prompt` (the onboarding step, or the
+ * app once nothing else is going to explain it); otherwise a device without permission is skipped.
  */
-export async function registerForPushNotifications(userId: number): Promise<void> {
-  if (registration) return registration.then(() => registerForPushNotifications(userId));
-  registration = registerToken(userId).finally(() => {
+export async function registerForPushNotifications(
+  userId: number,
+  { prompt = false }: { prompt?: boolean } = {},
+): Promise<void> {
+  if (registration)
+    return registration.then(() => registerForPushNotifications(userId, { prompt }));
+  registration = registerToken(userId, prompt).finally(() => {
     registration = null;
   });
   return registration;
 }
 
-async function registerToken(userId: number): Promise<void> {
+async function registerToken(userId: number, prompt: boolean): Promise<void> {
   const existing = await Notifications.getPermissionsAsync();
   let status = existing.status;
-  if (status !== "granted") {
+  // Only the caller that has explained the prompt may raise it, and never again once refused.
+  if (status === "undetermined" && prompt) {
     const requested = await Notifications.requestPermissionsAsync();
     status = requested.status;
   }

@@ -65,6 +65,29 @@ function scanLogUnion(subjectFilter: string): string {
 `;
 }
 
+const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
+
+// biome-ignore lint/suspicious/noExplicitAny: raw pg row from the union query
+function scanLogEntry(r: any): ScanLogEntry {
+  return {
+    id: Number(r.id),
+    source: r.source as ScanLogEntry["source"],
+    occurredAt: (r.occurred_at as Date).toISOString(),
+    detail: orNull<string>(r.detail),
+    subjectUserId: Number(r.subject_user_id),
+    subjectName: (r.subject_name as string | null) ?? "",
+    subjectSurname: (r.subject_surname as string | null) ?? "",
+    badgeId: orNull<string>(r.badge_id),
+    method: orNull<ScanLogEntry["method"]>(r.method),
+    activityId: r.activity_id == null ? null : Number(r.activity_id),
+    activityName: orNull<string>(r.activity_name),
+    activityCategory: orNull<string>(r.activity_category),
+    doorKind: orNull<ScanLogEntry["doorKind"]>(r.door_kind),
+    doorLocation: orNull<string>(r.door_location),
+    notes: orNull<string>(r.notes),
+  };
+}
+
 /**
  * Paginated scan-log feed for one staff member, most recent first (H22-H27,
  * H54). The reader is separate from the selected staff member because the
@@ -88,23 +111,7 @@ export async function queryScanLog(
     pool.query(`SELECT count(*)::int AS count FROM (${union}) log`, [staffId]),
   ]);
   return {
-    items: rows.map((r) => ({
-      id: Number(r.id),
-      source: r.source as ScanLogEntry["source"],
-      occurredAt: (r.occurred_at as Date).toISOString(),
-      detail: (r.detail as string | null) ?? null,
-      subjectUserId: Number(r.subject_user_id),
-      subjectName: (r.subject_name as string | null) ?? "",
-      subjectSurname: (r.subject_surname as string | null) ?? "",
-      badgeId: (r.badge_id as string | null) ?? null,
-      method: (r.method as ScanLogEntry["method"]) ?? null,
-      activityId: r.activity_id == null ? null : Number(r.activity_id),
-      activityName: (r.activity_name as string | null) ?? null,
-      activityCategory: (r.activity_category as string | null) ?? null,
-      doorKind: (r.door_kind as ScanLogEntry["doorKind"]) ?? null,
-      doorLocation: (r.door_location as string | null) ?? null,
-      notes: (r.notes as string | null) ?? null,
-    })),
+    items: rows.map(scanLogEntry),
     total: countRows[0].count as number,
   };
 }

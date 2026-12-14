@@ -36,6 +36,7 @@ final class ScrollEdgeContainerView: ExpoView {
   }
   private weak var contentScrollView: UIScrollView?
   private var offsetObservation: NSKeyValueObservation?
+  private var sizeObservation: NSKeyValueObservation?
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
@@ -51,8 +52,18 @@ final class ScrollEdgeContainerView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
+    if pinnedContainer == nil {
+      titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
+    }
     connectScrollEdge()
+    refreshAll()
+  }
+
+  private static let live = NSHashTable<ScrollEdgeContainerView>.weakObjects()
+
+  override func didMoveToSuperview() {
+    super.didMoveToSuperview()
+    Self.live.add(self)
   }
 
   private func connectScrollEdge() {
@@ -63,10 +74,14 @@ final class ScrollEdgeContainerView: ExpoView {
         if contentScrollView !== scrollView {
           clearPinnedContainer()
           offsetObservation?.invalidate()
+          sizeObservation?.invalidate()
           contentScrollView = scrollView
           offsetObservation = scrollView.observe(\.contentOffset, options: [.initial, .new]) { [weak self] _, _ in
-            // RN's native sticky transform is applied during the scroll callback.
-            DispatchQueue.main.async { self?.updatePinnedProtection() }
+            self?.updatePinnedProtection()
+          }
+          // Dates arriving or resizing move their neighbours without any scroll.
+          sizeObservation = scrollView.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
+            self?.refreshAll()
           }
         }
         updatePinnedProtection()
@@ -75,37 +90,72 @@ final class ScrollEdgeContainerView: ExpoView {
       ancestor = view.superview
     }
   }
-  private func updatePinnedProtection() {
-    guard #available(iOS 26.0, *), let scrollView = contentScrollView else { return }
-    let viewportY = convert(bounds, to: scrollView).minY - scrollView.bounds.minY
-    let pinnedY = scrollView.adjustedContentInset.top
-    let pinned = abs(viewportY - pinnedY) < 1 && !title.isEmpty
-    if pinned, let parent = scrollView.superview {
-      let container: UIView
-      if let existing = pinnedContainer {
-        container = existing
-      } else {
-        container = UIView()
-        container.isUserInteractionEnabled = false
-        container.clipsToBounds = true
-        parent.addSubview(container)
-        titleLabel.removeFromSuperview()
-        container.addSubview(titleLabel)
-        pinnedContainer = container
-        let interaction = UIScrollEdgeElementContainerInteraction()
-        interaction.scrollView = scrollView
-        interaction.edge = .top
-        container.addInteraction(interaction)
-        edgeInteraction = interaction
-        scrollView.topEdgeEffect.style = .soft
-      }
-      let viewport = scrollView.convert(scrollView.bounds, to: parent)
-      container.frame = CGRect(x: viewport.minX, y: viewport.minY + pinnedY,
-                               width: viewport.width, height: bounds.height)
-      titleLabel.frame = container.bounds.insetBy(dx: horizontalInset, dy: 0)
-    } else {
-      clearPinnedContainer()
+
+  /// Layout position inside the scroll content, ignoring the sticky transform React Native applies
+  /// a few frames late: the pinned state is derived from this, never from where the label is drawn.
+  private func contentY(in scrollView: UIScrollView) -> CGFloat? {
+    var y: CGFloat = 0
+    var view: UIView? = self
+    while let current = view, current !== scrollView {
+      y += current.frame.origin.y
+      view = current.superview
     }
+    return view === scrollView ? y : nil
+  }
+
+  private func refreshAll() {
+    for view in Self.live.allObjects where view.contentScrollView === contentScrollView {
+      view.updatePinnedProtection()
+    }
+  }
+
+  private func updatePinnedProtection() {
+    guard #available(iOS 26.0, *), let scrollView = contentScrollView,
+      let naturalY = contentY(in: scrollView), !title.isEmpty
+    else { return clearPinnedContainer() }
+    let offsetY = scrollView.contentOffset.y
+    let pinnedY = scrollView.adjustedContentInset.top
+    let height = bounds.height
+    // The next date pushes this one up as it arrives, exactly like a sticky header.
+    let nextY = Self.live.allObjects
+      .filter { $0 !== self && $0.contentScrollView === scrollView }
+      .compactMap { $0.contentY(in: scrollView) }
+      .filter { $0 > naturalY + 1 }
+      .min()
+    let pushedY = nextY.map { $0 - offsetY - height } ?? .greatestFiniteMagnitude
+    let shownY = min(pinnedY, pushedY)
+    // Only the latest date to reach the top is pinned: earlier ones are already gone.
+    let supersededByLater = Self.live.allObjects.contains {
+      $0 !== self && $0.contentScrollView === scrollView
+        && ($0.contentY(in: scrollView).map { $0 > naturalY + 1 && $0 - offsetY <= pinnedY + 0.5 } ?? false)
+    }
+    let pinned = naturalY - offsetY <= pinnedY + 0.5 && shownY > pinnedY - height && !supersededByLater
+    guard pinned, let parent = scrollView.superview else { return clearPinnedContainer() }
+    let container: UIView
+    if let existing = pinnedContainer {
+      container = existing
+    } else {
+      container = UIView()
+      container.isUserInteractionEnabled = false
+      container.clipsToBounds = true
+      parent.addSubview(container)
+      titleLabel.removeFromSuperview()
+      container.addSubview(titleLabel)
+      pinnedContainer = container
+      let interaction = UIScrollEdgeElementContainerInteraction()
+      interaction.scrollView = scrollView
+      interaction.edge = .top
+      container.addInteraction(interaction)
+      edgeInteraction = interaction
+      scrollView.topEdgeEffect.style = .soft
+    }
+    // Clipped at the pinned line while the next date pushes this one out of it.
+    let hidden = max(0, pinnedY - shownY)
+    let viewport = scrollView.convert(scrollView.bounds, to: parent)
+    container.frame = CGRect(x: viewport.minX, y: viewport.minY + pinnedY,
+                             width: viewport.width, height: max(0, height - hidden))
+    titleLabel.frame = CGRect(x: horizontalInset, y: -hidden,
+                              width: viewport.width - 2 * horizontalInset, height: height)
   }
 
   private func clearPinnedContainer() {

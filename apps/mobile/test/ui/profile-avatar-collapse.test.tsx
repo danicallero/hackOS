@@ -48,10 +48,7 @@ jest.mock("react-native-reanimated", () => ({
 const mockHaptic = jest.fn();
 jest.mock("@/lib/haptics", () => ({ haptic: (intent: string) => mockHaptic(intent) }));
 let mockOcclusionRegion: { x: number; y: number; width: number; height: number } | null = null;
-jest.mock("@/modules/fold-region", () => ({
-  __esModule: true,
-  default: { getOcclusionRegion: () => mockOcclusionRegion },
-}));
+jest.mock("@/lib/fold-region", () => ({ useOcclusionRegion: () => mockOcclusionRegion }));
 let mockCutoutRects: { left: number; top: number; width: number; height: number }[] = [];
 jest.mock("@/modules/camera-capabilities", () => ({
   __esModule: true,

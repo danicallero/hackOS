@@ -70,11 +70,17 @@ s3.hackudc.com {
         method GET HEAD
     }
     handle @public-logos {
+        header Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        header X-Content-Type-Options "nosniff"
         reverse_proxy <ip-incus-del-lxc-hackos>:9000
     }
     respond 403
 }
 ```
+
+Estas cabeceras restringen contenido activo en SVG, incluidos los subidos
+anteriormente; deben aplicarse en el Caddy real, ya que modificar este ejemplo
+no cambia el proxy desplegado.
 
 Las tres rutas no deben indexarse: `api` y `os` ya envían `X-Robots-Tag: noindex` y `/robots.txt` (Disallow total); el host S3 lo añade Caddy como arriba, porque MinIO no lo hace: vale para cualquier prefijo público de ese host (hoy los logos de empresa; fotos y CV pasan por el API).
 

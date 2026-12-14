@@ -90,6 +90,8 @@ jest.mock("@/components/native-ui", () => {
   const box = ({ children }: { children?: unknown }) =>
     ReactLib.createElement(Native.View, null, children);
   return {
+    ROW_ICON_INSET: 58,
+    RowIcon: () => null,
     ActionButton: ({
       busy,
       disabled,
@@ -207,7 +209,7 @@ jest.mock("@/components/RequestFeedback", () => {
 });
 jest.mock("@/components/account-wallet", () => ({
   AccountWalletButton: () => null,
-  AccountWalletOverlay: () => null,
+  WalletReveal: () => null,
   useAccountWallet: () => ({}),
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
@@ -461,11 +463,10 @@ describe("Dietary tasks", () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it("sends trimmed dietary notes and keeps the field read-only under No restrictions", async () => {
+  it("sends trimmed dietary notes", async () => {
     mockParams = { tasks: "dietary" };
     await renderMobile(<ProfileTasksScreen />);
     const notes = await screen.findByLabelText("accountDietaryNotes");
-    expect(notes.props.editable).toBe(true);
     await act(async () => fireEvent.changeText(notes, " no peanuts "));
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
     expect(bodyOf("PATCH", "/api/me")).toEqual({
@@ -474,13 +475,13 @@ describe("Dietary tasks", () => {
     });
   });
 
-  it("locks the notes field once No restrictions is chosen", async () => {
+  it("removes the notes field once No restrictions is chosen", async () => {
     mockParams = { tasks: "dietary" };
     await renderMobile(<ProfileTasksScreen />);
     await act(async () =>
       fireEvent(await screen.findByLabelText("noRestrictions"), "valueChange", true),
     );
-    expect(screen.getByLabelText("accountDietaryNotes").props.editable).toBe(false);
+    expect(screen.queryByLabelText("accountDietaryNotes")).toBeNull();
   });
 
   it("defers with Later without saving", async () => {

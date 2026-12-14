@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { type ColorValue, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { isIPadAppOnMac } from "@/lib/apple-platform";
@@ -31,9 +31,15 @@ import { readableContentWidth } from "@/theme/layout";
 export function AdaptiveFrame({
   children,
   padSides = true,
+  fill = false,
+  background = colors.background,
 }: {
   children: ReactNode;
   padSides?: boolean;
+  /** `transparent` when the caller paints a backdrop behind the frame that must run under the side padding. */
+  background?: ColorValue;
+  /** The screens paint their own full-bleed backdrop and center their content themselves. */
+  fill?: boolean;
 }) {
   const safeInsets = useSafeAreaInsets();
   const windowSideInsets = useSideInsets();
@@ -53,14 +59,14 @@ export function AdaptiveFrame({
   // A fold running across the display (laptop or tabletop pose) is not avoided either: the whole
   // display stays available, so lists scroll and bars sit at the real bottom edge.
   const columnWidth =
-    root && (book || isIPadAppOnMac() || isTabletLandscapeWindow(width, height))
+    fill || (root && (book || isIPadAppOnMac() || isTabletLandscapeWindow(width, height)))
       ? width
       : readableContentWidth(width);
   return (
     <View
       style={{
         alignItems: "center",
-        backgroundColor: colors.background,
+        backgroundColor: background,
         flex: 1,
         paddingLeft: padSides ? insets.left : 0,
         paddingRight: padSides ? insets.right : 0,
@@ -97,7 +103,7 @@ export function AdaptiveFrame({
  * safe area (on the outer display a sheet's toolbar stands in a side column) and
  * the app-level insets do not describe it. Measure the sheet itself, then frame it.
  */
-export function SheetFrame({ children }: { children: ReactNode }) {
+export function SheetFrame({ children, fill }: { children: ReactNode; fill?: boolean }) {
   const parent = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   return (
@@ -107,16 +113,19 @@ export function SheetFrame({ children }: { children: ReactNode }) {
         insets: { top: parent.top, bottom: parent.bottom, left: parent.left, right: parent.right },
       }}
     >
-      <AdaptiveFrame>{children}</AdaptiveFrame>
+      <AdaptiveFrame fill={fill}>{children}</AdaptiveFrame>
     </SafeAreaProvider>
   );
 }
 
 /** Route wrapper for screens presented as native modal sheets. */
-export function withSheetFrame<Props extends object>(Screen: ComponentType<Props>) {
+export function withSheetFrame<Props extends object>(
+  Screen: ComponentType<Props>,
+  { fill = false }: { fill?: boolean } = {},
+) {
   function Framed(props: Props) {
     return (
-      <SheetFrame>
+      <SheetFrame fill={fill}>
         <Screen {...props} />
       </SheetFrame>
     );

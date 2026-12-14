@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalPageQuery } from "../../lib/pagination.js";
 
 // H61-H67 help desk request schemas. Free text is trimmed; control
 // characters are refused (descriptions keep line breaks).
@@ -62,6 +63,7 @@ export const scheduleBody = z.strictObject({
 export type ScheduleInput = z.infer<typeof scheduleBody>;
 
 export const helperQuery = z.object({
+  ...optionalPageQuery,
   topicId: id.optional(),
   q: z.string().trim().max(80).optional(),
   availableNow: z
@@ -115,7 +117,10 @@ export const claimBody = z.discriminatedUnion("mode", [
 ]);
 export type ClaimInput = z.infer<typeof claimBody>;
 
-export const inboxQuery = z.object({ scope: z.enum(["open", "mine"]).default("open") });
+export const inboxQuery = z.object({
+  scope: z.enum(["open", "mine", "team"]).default("open"),
+  ...optionalPageQuery,
+});
 
 export const coverageQuery = z.object({
   from: instant.optional(),

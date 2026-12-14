@@ -300,7 +300,6 @@ export function AnnouncementFormModal({
           error={targetingError}
           message={t("couldNotLoadAnnouncementTargeting")}
           onRetry={() => setTargetingAttempt((current) => current + 1)}
-          retrying={targetingLoading}
         />
       ) : null}
       <Section title={`${t("announcementTitleLabel")} · ${t("spanishTag")}`}>

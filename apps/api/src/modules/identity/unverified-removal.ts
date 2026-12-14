@@ -30,18 +30,20 @@ export function webUrl(path: string): string {
   return `${base}${path}`;
 }
 
-/** Mints a removal link for an unverified account; call inside the reminder's transaction. */
-export async function issueUnverifiedRemovalLink(
+/** Mints removal links in the same transaction as the reminders. */
+export async function issueUnverifiedRemovalLinks(
   db: Queryable,
-  user: { id: number; email: string },
-): Promise<string> {
-  const token = randomBytes(32).toString("base64url");
+  users: readonly { id: number; email: string }[],
+): Promise<string[]> {
+  if (!users.length) return [];
+  const tokens = users.map(() => randomBytes(32).toString("base64url"));
   await db.query(
     `INSERT INTO email_verification_tokens (token, type, email, user_id, expires_at)
-     VALUES ($1, 'unverified_account_removal', $2, $3, now() + make_interval(days => $4))`,
-    [token, user.email, user.id, TOKEN_TTL_DAYS],
+     SELECT token, 'unverified_account_removal', email, user_id, now() + make_interval(days => $4)
+       FROM unnest($1::text[], $2::text[], $3::int[]) AS t(token, email, user_id)`,
+    [tokens, users.map((user) => user.email), users.map((user) => user.id), TOKEN_TTL_DAYS],
   );
-  return webUrl(`/delete-account?token=${token}`);
+  return tokens.map((token) => webUrl(`/delete-account?token=${token}`));
 }
 
 interface RemovalTarget {

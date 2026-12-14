@@ -6,64 +6,28 @@
  */
 import pg from "pg";
 import { migrate } from "../scripts/migrate.js";
+import { dropDatabase, ensureDatabase } from "./test-database.js";
 import { TEST_DATABASE_URL } from "./test-env.js";
 
 export default async function globalSetup(): Promise<void | (() => Promise<void>)> {
-  await ensureTestDatabase();
-  const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
+  const databaseName = decodeURIComponent(new URL(TEST_DATABASE_URL).pathname.slice(1));
   try {
-    await client.connect();
+    await ensureDatabase(databaseName);
   } catch (err) {
-    throw new Error(
-      `Cannot reach the test database at ${TEST_DATABASE_URL}. ` +
-        `Start local infra first: pnpm infra:up (repo root). (${(err as Error).message})`,
-    );
+    throw unreachable(err);
   }
+  const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
   await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
   await client.end();
   await migrate(TEST_DATABASE_URL);
 
-  if (process.env.TEST_DATABASE_EPHEMERAL === "true") {
-    return async () => {
-      const { adminUrl, databaseName } = testDatabaseAddress();
-      const admin = new pg.Client({ connectionString: adminUrl });
-      await admin.connect();
-      try {
-        await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(databaseName)} WITH (FORCE)`);
-      } finally {
-        await admin.end();
-      }
-    };
-  }
+  if (process.env.TEST_DATABASE_EPHEMERAL === "true") return () => dropDatabase(databaseName);
 }
 
-/** Create an isolated shard database when the parallel test runner asks for one. */
-async function ensureTestDatabase(): Promise<void> {
-  const { adminUrl, databaseName } = testDatabaseAddress();
-  const admin = new pg.Client({ connectionString: adminUrl });
-  try {
-    await admin.connect();
-    const { rowCount } = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [
-      databaseName,
-    ]);
-    if (rowCount === 0) {
-      await admin.query(`CREATE DATABASE ${quoteIdentifier(databaseName)}`);
-    }
-  } finally {
-    await admin.end();
-  }
-}
-
-function testDatabaseAddress(): { adminUrl: string; databaseName: string } {
-  const databaseUrl = new URL(TEST_DATABASE_URL);
-  const databaseName = decodeURIComponent(databaseUrl.pathname.slice(1));
-  if (!/^[A-Za-z0-9_]+$/.test(databaseName)) {
-    throw new Error(`Unsafe test database name: ${databaseName}`);
-  }
-  databaseUrl.pathname = "/postgres";
-  return { adminUrl: databaseUrl.toString(), databaseName };
-}
-
-function quoteIdentifier(identifier: string): string {
-  return `"${identifier.replaceAll('"', '""')}"`;
+function unreachable(err: unknown): Error {
+  return new Error(
+    `Cannot reach the test database at ${TEST_DATABASE_URL}. ` +
+      `Start local infra first: pnpm infra:up (repo root). (${(err as Error).message})`,
+  );
 }

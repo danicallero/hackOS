@@ -51,6 +51,13 @@ describe("pane header options (H55)", () => {
     });
   });
 
+  it("drops a pane's title a little and leaves a full-window bar's title where it is", () => {
+    const style = (element: { props: unknown }) =>
+      (element.props as { style: { marginTop?: number } }).style;
+    expect(style(screenTitleElement("Scanner")).marginTop).toBe(5);
+    expect(style(screenTitleElement("Scanner", { inPane: false })).marginTop).toBeUndefined();
+  });
+
   it("gives every trailing action its own glass circle, with a gap between", () => {
     const status = queueStatusBarItem({
       health: { attention: 0, saved: 0 },
@@ -109,8 +116,9 @@ describe("pane header options (H55)", () => {
       ],
     });
     expect(filter.type).toBe("menu");
-    expect(filter.menu.items.map((item) => item.state)).toEqual(["off", "on"]);
-    filter.menu.items[1]?.onPress();
+    const actions = filter.menu.items.filter((item) => item.type === "action");
+    expect(actions.map((item) => item.state)).toEqual(["off", "on"]);
+    actions[1]?.onPress();
     expect(onSelect).toHaveBeenCalledWith("role:Staff");
     const idle = queueStatusBarItem({
       health: { attention: 0, saved: 0 },

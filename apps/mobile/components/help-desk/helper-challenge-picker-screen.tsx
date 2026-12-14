@@ -9,6 +9,7 @@ import { haptic } from "@/lib/haptics";
 import { helpMutation, type MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useHelpResource } from "@/lib/use-help-resource";
+import { HelpGlassInk } from "./surface";
 
 /**
  * H61: which challenges alert this helper, in the same searchable sheet as the
@@ -16,6 +17,14 @@ import { useHelpResource } from "@/lib/use-help-resource";
  * Close leaves the profile as it was. No challenge chosen means every request.
  */
 export function HelperChallengePickerScreen() {
+  return (
+    <HelpGlassInk>
+      <HelperChallengePickerScreenBody />
+    </HelpGlassInk>
+  );
+}
+
+function HelperChallengePickerScreenBody() {
   const { t } = useLocale();
   const router = useRouter();
   const result = useHelpResource<MyHelperProfile<DirectoryEntry>>("/api/me/helper-profile");

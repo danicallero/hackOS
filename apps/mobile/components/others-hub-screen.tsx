@@ -1,7 +1,13 @@
 import { useRouter } from "expo-router";
 import { useRef } from "react";
 import { ScrollView, useColorScheme, View } from "react-native";
-import { AndroidStatusBarScrim, InfoRow, Section, Separator } from "@/components/native-ui";
+import {
+  AndroidStatusBarScrim,
+  InfoRow,
+  ROW_ICON_INSET,
+  Section,
+  Separator,
+} from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -49,7 +55,7 @@ export function OthersHubScreen() {
         <Section>
           {ids.map((id, index) => (
             <View key={id}>
-              {index > 0 ? <Separator inset={48} /> : null}
+              {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
               <PressableFeedback
                 feedback="opacity"
                 accessibilityLabel={t(OVERFLOW_TAB_LABEL_KEY[id])}

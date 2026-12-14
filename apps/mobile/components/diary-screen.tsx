@@ -3,7 +3,7 @@ import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AccountWalletOverlay, useAccountWallet, WalletModal } from "@/components/account-wallet";
+import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { BadgeLinkActions, type ScanActionLabels } from "@/components/badge-link-actions";
 import { CompanyAlbum } from "@/components/company-album";
@@ -51,6 +51,7 @@ import { seedPeople } from "@/lib/profile-seed";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scannerFetch } from "@/lib/scanner-request";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { showFailure } from "@/lib/show-failure";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
@@ -383,9 +384,9 @@ export function DiaryScreen() {
     setBusyKeys((current) => new Set(current).add(key));
     try {
       await action();
-    } catch {
+    } catch (cause) {
       void haptic("error");
-      alert(t("tabDiary"), t("diaryActionError"));
+      showFailure(cause, t("diaryActionError"), () => void mutate(key, action));
     } finally {
       setBusyKeys((current) => {
         const next = new Set(current);
@@ -520,8 +521,7 @@ export function DiaryScreen() {
       return;
     }
     navigation.setOptions({
-      ...fixedScrollHeaderOptions(wallet.open ? "" : t("tabDiary")),
-      gestureEnabled: !wallet.open,
+      ...fixedScrollHeaderOptions(t("tabDiary")),
       // Removed on Companies: the native bar has no inert state.
       headerSearchBarOptions: searchable
         ? {
@@ -534,7 +534,7 @@ export function DiaryScreen() {
           }
         : undefined,
     });
-  }, [glassAvailable, navigation, searchable, t, wallet.open]);
+  }, [glassAvailable, navigation, searchable, t]);
   // Adding or removing the native search re-lays the bar, and UIKit leaves the
   // list scrolled under it (#935): switching People/Companies lands at the top.
   const searchableShown = useRef(searchable);
@@ -601,11 +601,7 @@ export function DiaryScreen() {
         onChange={(index) => selectSection(SECTIONS[index] ?? "people")}
       />
       {section === "companies" && collection && collectionError ? (
-        <RequestFeedback
-          error={collectionError}
-          onRetry={() => void loadCollection()}
-          retrying={refreshing}
-        />
+        <RequestFeedback error={collectionError} onRetry={() => void loadCollection()} />
       ) : null}
       {section === "companies" ? (
         collection ? (
@@ -669,11 +665,12 @@ export function DiaryScreen() {
         onCovered={revealMet}
         onDone={finishCelebration}
       />
-      {glassAvailable ? (
-        <AccountWalletOverlay wallet={wallet} nativeToolbar initialPurpose="badge" />
-      ) : (
-        <WalletModal wallet={wallet} />
-      )}
+      <WalletReveal
+        wallet={wallet}
+        initialPurpose="badge"
+        // The star and search capsule sit between the wallet item and the edge.
+        toolbar={glassAvailable ? { edge: "right", trailing: searchable ? 120 : 0 } : undefined}
+      />
       <NfcReader
         visible={input === "nfc"}
         onValue={(uid) => void submitScan(uid)}
@@ -726,17 +723,17 @@ export function DiaryScreen() {
                 fontWeight: "700",
               }}
             >
-              {wallet.open ? "" : t("tabDiary")}
+              {t("tabDiary")}
             </Text>
           </Stack.Toolbar.View>
         </Stack.Toolbar>
         {/* Native SF Symbol bar items, so the system draws the same circles as its search button. */}
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Button
-            icon={wallet.open ? "xmark" : "wallet.pass"}
+            icon="wallet.pass"
             separateBackground
-            accessibilityLabel={wallet.open ? t("close") : t("tabWallet")}
-            onPress={wallet.toggle}
+            accessibilityLabel={t("tabWallet")}
+            onPress={wallet.show}
           />
           {searchable ? (
             <Stack.Toolbar.Button
@@ -763,7 +760,9 @@ export function DiaryScreen() {
               isInteractive
               style={{ borderRadius: radius.full, height: 44, width: 44 }}
             >
-              <WalletToggle onToggle={wallet.toggle} />
+              <View ref={wallet.anchor} collapsable={false}>
+                <WalletToggle onToggle={wallet.show} />
+              </View>
             </GlassView>
             {searchable ? (
               <GlassView

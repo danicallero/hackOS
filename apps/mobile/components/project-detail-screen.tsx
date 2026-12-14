@@ -5,6 +5,7 @@ import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
+import * as WebBrowser from "expo-web-browser";
 import {
   type ReactNode,
   useCallback,
@@ -14,49 +15,69 @@ import {
   useRef,
   useState,
 } from "react";
-import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { DynamicForm } from "@/components/dynamic-form";
-import { EntryBackToolbar } from "@/components/header-back-button";
+import { FloatingBackButton } from "@/components/floating-back-button";
 import {
-  ActionButton,
-  AndroidDetailHeader,
-  InfoRow,
-  Section,
-  Separator,
-  useAndroidDetailHeaderInset,
-} from "@/components/native-ui";
+  ScrollBarTitle,
+  useBarCentreY,
+  useLargeTitleFade,
+  useNameReveal,
+} from "@/components/floating-title";
+import { InkContext } from "@/components/form-ink";
+import { EntryBackToolbar } from "@/components/header-back-button";
+import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { ProjectGithubLink, ProjectRepoRow } from "@/components/project-github";
-import { FieldRow, GlassButton, NavRow } from "@/components/project-ui";
+import { ProjectGithubLink } from "@/components/project-github";
+import {
+  ActionTile,
+  ActionTiles,
+  LockedMark,
+  OpenSection,
+  ProjectBackdrop,
+  ProjectMeshHero,
+  StateMark,
+  TeamStack,
+  WASH_INK,
+} from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { compressPhotoFile, PHOTO_MAX_BYTES, savePhotoWithin } from "@/lib/compress-photo";
+import type { DiaryEntry } from "@/lib/diary";
 import { formatEventTime } from "@/lib/event-time";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { useEditionList } from "@/lib/me-context";
 import { safeBack } from "@/lib/navigation";
+import { isTransientError } from "@/lib/offline-error";
+import type { StateTone } from "@/lib/projects";
 import {
   type NativeProject,
   type ProjectFile,
+  type ProjectQueueEntry,
   parseNativeProject,
   projectMutation,
+  projectStateOf,
+  queueEntryOf,
+  queueStatusOf,
   settleProjectDrafts,
   trackProjectTask,
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
 import { useProjectDraft } from "@/lib/use-project-draft";
-import { EXPANDED_MAX_CONTENT_WIDTH } from "@/lib/window-size";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
@@ -76,33 +97,31 @@ export function ProjectDetailScreen({
   const params = useLocalSearchParams<{ id: string; gallery?: string }>();
   const id = idProp ?? params.id;
   const gallery = galleryProp ?? params.gallery;
-  const { width } = useWindowDimensions();
-  const largeTitle = Boolean(gallery) || width <= EXPANDED_MAX_CONTENT_WIDTH;
   const [project, setProject] = useState<NativeProject | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [epoch, setEpoch] = useState(0);
   const navigation = useNavigation();
-  const { t: tr } = useLocale();
   const router = useRouter();
   // Android draws its own header (same as the activity detail) around the screen body.
   const androidHeader = process.env.EXPO_OS === "android" && !embedded;
-  const androidHeaderInset = useAndroidDetailHeaderInset();
   useLayoutEffect(() => {
     if (androidHeader) navigation.setOptions({ headerShown: false });
   }, [androidHeader, navigation]);
-  useEffect(() => {
-    if (project && !embedded && !androidHeader)
+  // Set before the first paint and independent of the load: options that arrive with the data
+  // move the content inset and make the page jump up.
+  useLayoutEffect(() => {
+    if (!embedded && !androidHeader)
       navigation.setOptions({
-        title: project.name,
-        headerLargeTitle: largeTitle,
+        // The name is the first row of the page and floats into the bar on scroll.
+        title: "",
+        headerLargeTitle: false,
         // The image wash starts at the top of the scroll content: an opaque bar would cut it off under the title.
         headerTransparent: true,
-        headerTitleAlign: largeTitle ? undefined : "center",
-        scrollEdgeEffects: largeTitle ? undefined : { top: "soft" },
+        scrollEdgeEffects: { top: "soft" },
         headerLargeTitleShadowVisible: false,
         headerShadowVisible: false,
       });
-  }, [navigation, project, embedded, androidHeader, largeTitle]);
+  }, [navigation, embedded, androidHeader]);
   // Quiet reload for pull-to-refresh and after actions: the screen keeps showing the project.
   const refresh = useCallback(async () => {
     // H20: saves and uploads from a previous visit land before the reload.
@@ -137,8 +156,8 @@ export function ProjectDetailScreen({
       return () => clearInterval(timer);
     }, [gallery, refresh]),
   );
-  // 403/404 are final for this audience; retrying cannot change the answer.
-  const final = error instanceof ApiError && (error.status === 403 || error.status === 404);
+  // A refusal answers the same on every retry.
+  const final = error !== null && !isTransientError(error);
   const body =
     error && (!project || final) ? (
       // Inside a ScrollView so the native header's inset keeps it below the bar.
@@ -169,13 +188,18 @@ export function ProjectDetailScreen({
     );
   return (
     <>
-      <AndroidDetailHeader
-        title={project?.name ?? tr("projectFields")}
-        onBack={() => safeBack(router, gallery ? "/projects/gallery" : "/(tabs)/queue")}
+      <FloatingBackButton
+        onPress={() => safeBack(router, gallery ? "/projects/gallery" : "/(tabs)/queue")}
       />
-      <View style={{ flex: 1, paddingTop: androidHeaderInset }}>{body}</View>
+      <View style={{ flex: 1 }}>{body}</View>
     </>
   );
+}
+
+/** Android's page has no system bar: the wash runs under the status bar and this clears the floating back button. */
+function useAndroidBarClearance(): number {
+  const insets = useSafeAreaInsets();
+  return process.env.EXPO_OS === "android" ? insets.top + 44 : 0;
 }
 
 /**
@@ -193,8 +217,11 @@ function ScrollEdgeMarker({
   return (
     <ScrollViewMarker
       style={{ flex: 1 }}
+      // The soft top edge diffuses what passes under the bar, a hero image included.
       scrollEdgeEffects={
-        hideEdges ? { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } : undefined
+        hideEdges
+          ? { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }
+          : { top: "soft" }
       }
     >
       {children}
@@ -207,11 +234,16 @@ function useProjectHero(files: ProjectFile[] | undefined) {
   const dark = useColorScheme() === "dark";
   const first = files?.find((file) => file.mimeType.startsWith("image/"));
   const uri = first ? (first.thumbnailUrl ?? first.url) : null;
-  return { dark, uri, foreground: useImageHeroForeground(uri, dark, NO_PHOTO_TINT) };
+  const photoForeground = useImageHeroForeground(uri, dark, NO_PHOTO_TINT);
+  return { dark, uri, foreground: uri ? photoForeground : undefined };
 }
 
-function ProjectHero({ dark, uri }: { dark: boolean; uri: string | null }) {
-  return <ImageHero uri={uri} dark={dark} fallback={NO_PHOTO_TINT} testID="project-hero" />;
+function ProjectHero({ dark, uri, tone }: { dark: boolean; uri: string | null; tone?: StateTone }) {
+  return uri ? (
+    <ImageHero uri={uri} dark={dark} testID="project-hero" />
+  ) : (
+    <ProjectMeshHero tone={tone} />
+  );
 }
 
 /** H18/H60: display only server-approved photos and published winner fields. */
@@ -233,129 +265,330 @@ export function ProjectReadView({
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<Error | null>(null);
   const projectHero = useProjectHero(project.files);
+  const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
+  const largeTitle = useLargeTitleFade(progress);
+  const barClearance = useAndroidBarClearance();
   return (
-    <ScrollEdgeMarker hideEdges={titleHeader}>
-      <ScrollView
-        refreshControl={
-          onRefresh ? (
-            <AppRefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
+    <>
+      <ScrollEdgeMarker hideEdges={titleHeader}>
+        <ScrollView
+          onScroll={() => revealTitle()}
+          scrollEventThrottle={16}
+          refreshControl={
+            onRefresh ? (
+              <AppRefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  void onRefresh()
+                    .then(() => setRefreshError(null))
+                    .catch((cause) =>
+                      setRefreshError(cause instanceof Error ? cause : new Error(String(cause))),
+                    )
+                    .finally(() => setRefreshing(false));
+                }}
+              />
+            ) : undefined
+          }
+          contentInsetAdjustmentBehavior={titleHeader ? "never" : "automatic"}
+          contentContainerStyle={{
+            gap: 24,
+            paddingVertical: 16,
+            ...readable.content,
+            paddingBottom: 32,
+            paddingTop: titleHeader ? Math.max(16, headerHeight - 52) : barClearance + 16,
+          }}
+          style={{ backgroundColor: colors.background }}
+        >
+          <ProjectHero {...projectHero} tone={projectStateOf(project).tone} />
+          {refreshError ? (
+            <RequestFeedback
+              error={refreshError}
+              onRetry={() => {
+                if (!onRefresh || refreshing) return;
                 setRefreshing(true);
                 void onRefresh()
                   .then(() => setRefreshError(null))
-                  .catch((cause) =>
-                    setRefreshError(cause instanceof Error ? cause : new Error(String(cause))),
-                  )
+                  .catch((cause) => setRefreshError(cause as Error))
                   .finally(() => setRefreshing(false));
               }}
             />
-          ) : undefined
-        }
-        contentInsetAdjustmentBehavior={titleHeader ? "never" : "automatic"}
-        contentContainerStyle={{
-          gap: 24,
-          paddingVertical: 16,
-          ...readable.content,
-          paddingBottom: 32,
-          paddingTop: titleHeader ? Math.max(16, headerHeight - 52) : 16,
-        }}
-        style={{ backgroundColor: colors.background }}
-      >
-        <ProjectHero {...projectHero} />
-        {refreshError ? (
-          <RequestFeedback
-            error={refreshError}
-            onRetry={() => {
-              if (!onRefresh || refreshing) return;
-              setRefreshing(true);
-              void onRefresh()
-                .then(() => setRefreshError(null))
-                .catch((cause) => setRefreshError(cause as Error))
-                .finally(() => setRefreshing(false));
-            }}
-            retrying={refreshing}
-          />
-        ) : null}
-        {titleHeader ? (
-          <Text
+          ) : null}
+          <Animated.Text
             accessibilityRole="header"
-            style={{ color: projectHero.foreground ?? colors.label, ...SCREEN_TITLE }}
+            ref={nameRef}
+            style={[{ color: projectHero.foreground ?? colors.label, ...SCREEN_TITLE }, largeTitle]}
           >
             {project.name}
-          </Text>
-        ) : null}
-        {showEdition && project.edition ? (
-          <Section>
-            <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
-          </Section>
-        ) : null}
-        {project.winners?.length ? (
-          <Section>
-            {project.winners.map((winner, index) => (
-              <View key={`${winner.challengeId}:${winner.rank}`}>
-                {index > 0 ? <Separator /> : null}
-                <InfoRow
-                  icon="trophy.fill"
-                  label={t("projectWinner")}
-                  value={winner.challengeTitle ?? String(winner.rank)}
-                />
-              </View>
-            ))}
-          </Section>
-        ) : null}
-        <DynamicForm
-          template={project.template}
-          sections={project.sections}
-          responses={project.responses}
-          readOnly
-          files={project.files}
-        />
-        {project.githubUrl ? <ProjectRepoRow url={project.githubUrl} /> : null}
-        <Section title={t("projectTeam")}>
-          <ProjectMembers project={project} />
-        </Section>
-        {project.challenges.length ? (
-          <Section title={t("projectChallenges")}>
-            {project.challenges.map((challenge, index) => (
-              <View key={challenge.id}>
-                {index > 0 ? <Separator /> : null}
-                <NavRow
-                  title={challenge.title}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/projects/challenge",
-                      params: { challengeId: String(challenge.id) },
-                    })
-                  }
-                />
-              </View>
-            ))}
-          </Section>
-        ) : null}
-        {project.isMember ? null : (
-          <Section>
-            <ActionButton
-              label={t("reportContent")}
-              icon="flag"
-              destructive
-              onPress={() => reportContent({ projectId: project.id }, t)}
+          </Animated.Text>
+          <StateMark
+            label={t(projectStateOf(project).key)}
+            tone={projectStateOf(project).tone}
+            size="subhead"
+          />
+          {project.members.length > 1 ? <TeamStack members={project.members} /> : null}
+          <ActionTiles>
+            {project.isMember ? (
+              <ActionTile
+                primary
+                icon="pencil"
+                label={t("edit")}
+                onPress={() => router.push(`/projects/${project.id}`)}
+              />
+            ) : null}
+            {project.githubUrl ? (
+              <ActionTile
+                primary={!project.isMember}
+                icon="link"
+                leading={
+                  <SocialGlyph
+                    kind="github"
+                    size={22}
+                    color={(project.isMember ? colors.label : colors.background) as string}
+                  />
+                }
+                label="GitHub"
+                onPress={() => void WebBrowser.openBrowserAsync(project.githubUrl as string)}
+              />
+            ) : null}
+            {project.isMember ? null : (
+              <ActionTile
+                icon="flag"
+                label={t("reportContent")}
+                onPress={() => reportContent({ projectId: project.id }, t)}
+              />
+            )}
+            <CopyLinkButton
+              projectId={project.id}
+              submitted={project.submissionStatus === "submitted"}
             />
-          </Section>
-        )}
-      </ScrollView>
-    </ScrollEdgeMarker>
+          </ActionTiles>
+          {showEdition && project.edition ? (
+            <OpenSection>
+              <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
+            </OpenSection>
+          ) : null}
+          {project.winners?.length ? (
+            <OpenSection>
+              {project.winners.map((winner, index) => (
+                <View key={`${winner.challengeId}:${winner.rank}`}>
+                  {index > 0 ? <Separator trailingInset={space.lg} /> : null}
+                  <InfoRow
+                    icon="trophy.fill"
+                    label={t("projectWinner")}
+                    value={winner.challengeTitle ?? String(winner.rank)}
+                  />
+                </View>
+              ))}
+            </OpenSection>
+          ) : null}
+          <DynamicForm
+            template={project.template}
+            sections={project.sections}
+            responses={project.responses}
+            readOnly
+            files={project.files}
+          />
+          <OpenSection title={t("projectTeam")}>
+            <ProjectMembers project={project} />
+          </OpenSection>
+          <ChallengeStates project={project} chosen={project.challenges} />
+        </ScrollView>
+      </ScrollEdgeMarker>
+      {!titleHeader ? (
+        <ScrollBarTitle
+          progress={progress}
+          title={project.name}
+          subtitle={t(projectStateOf(project).key)}
+          end={16}
+          backdrop={<ProjectBackdrop uri={projectHero.uri} tone={projectStateOf(project).tone} />}
+        />
+      ) : null}
+    </>
   );
+}
+
+/**
+ * Each challenge the project competes in is its own row with its own state: still a draft,
+ * or where it stands in that challenge's queue. Presentations match by the challenge's title.
+ */
+/** The symbol of a challenge's state, the same family the queue uses. */
+function challengeSymbol(status: string | undefined, submitted: boolean, won: boolean) {
+  if (won) return "trophy.fill";
+  switch (status) {
+    case "waiting":
+      return "list.number";
+    case "called":
+      return "door.left.hand.closed";
+    case "in_room":
+    case "presenting":
+      return "door.left.hand.open";
+    case "completed":
+      return "checkmark.circle";
+    default:
+      return submitted ? "checkmark.circle" : "pencil";
+  }
+}
+
+function ChallengeStates({
+  project,
+  chosen,
+  draftState = false,
+}: {
+  project: NativeProject;
+  chosen: NativeProject["challenges"];
+  /** The team's own editor shows a draft/submitted state on a challenge with no queue entry. */
+  draftState?: boolean;
+}) {
+  const { t } = useLocale();
+  const router = useRouter();
+  // The same endpoint My queue reads: it knows the room a presentation was called to.
+  const [entries, setEntries] = useState<ProjectQueueEntry[]>([]);
+  useEffect(() => {
+    if (!project.isMember) return;
+    void (async () => {
+      try {
+        const result = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
+        setEntries(Array.isArray(result) ? result : []);
+      } catch {
+        // The room is a refinement: the state still shows without it.
+        setEntries([]);
+      }
+    })();
+  }, [project.isMember]);
+  if (!chosen.length) return null;
+  return (
+    <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
+      {chosen.map((challenge, index) => {
+        const presentation = project.presentations.find((item) => item.title === challenge.title);
+        const won = project.winners?.some((winner) => winner.challengeId === challenge.id);
+        const entry = queueEntryOf(entries, project.id, challenge);
+        // The entry is the live read of this queue; the presentation is the fallback.
+        const status = entry?.status ?? presentation?.status;
+        const queued = status
+          ? queueStatusOf(
+              {
+                status,
+                position: entry ? entry.position : presentation?.position,
+                etaMinutes: entry?.etaMinutes,
+                room: entry?.room,
+              },
+              t,
+            )
+          : null;
+        const submitted = project.submissionStatus === "submitted";
+        const state = won
+          ? { label: t("projectWinner"), tone: "accent" as const }
+          : (queued ??
+            (draftState
+              ? {
+                  label: t(submitted ? "projectSubmitted" : "projectDraft"),
+                  tone: submitted ? ("success" as const) : ("warning" as const),
+                }
+              : null));
+        return (
+          <View key={challenge.id}>
+            {index > 0 ? <Separator trailingInset={space.lg} /> : null}
+            <PressableFeedback
+              feedback="row"
+              accessibilityRole="button"
+              accessibilityLabel={[challenge.title, state?.label].filter(Boolean).join(", ")}
+              onPress={() =>
+                router.push({
+                  pathname: "/projects/challenge",
+                  params: { challengeId: String(challenge.id) },
+                })
+              }
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: space.md,
+                minHeight: 56,
+                paddingHorizontal: space.lg,
+                paddingVertical: space.row,
+              }}
+            >
+              <View style={{ flex: 1, gap: space.hair }}>
+                <Text numberOfLines={2} style={[type.body, { color: colors.label }]}>
+                  {challenge.title}
+                </Text>
+                {state ? (
+                  <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+                    <SymbolView
+                      name={challengeSymbol(presentation?.status, submitted, Boolean(won))}
+                      size={14}
+                      tintColor={colors.label}
+                      accessible={false}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[type.subhead, { color: colors.label, flexShrink: 1 }]}
+                    >
+                      {state.label}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text
+                style={[
+                  type.footnote,
+                  { color: colors.secondaryLabel, minWidth: 64, textAlign: "right" },
+                ]}
+              >
+                {challenge.mandatory ? t("projectRequired") : ""}
+              </Text>
+              <SymbolView
+                accessible={false}
+                name="chevron.right"
+                size={12}
+                tintColor={colors.tertiaryLabel}
+              />
+            </PressableFeedback>
+          </View>
+        );
+      })}
+    </OpenSection>
+  );
+}
+
+/** The people in the reader's contacts whose profile can be opened (#935). */
+function useContactIds(): { ids: ReadonlySet<number>; error: Error | null; reload: () => void } {
+  const [ids, setIds] = useState<ReadonlySet<number>>(new Set());
+  const [error, setError] = useState<Error | null>(null);
+  const reload = useCallback(() => {
+    const read = async () => {
+      const { items } = await apiFetch<{ items: DiaryEntry[] }>("/api/me/diary");
+      setIds(new Set(items.flatMap((item) => (item.person ? [item.person.userId] : []))));
+      setError(null);
+    };
+    void read().catch((cause) => {
+      // Contacts need event access: without it the team is a list of names.
+      if (cause instanceof ApiError && cause.status === 403) return;
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
+    });
+  }, []);
+  useFocusEffect(reload);
+  return { ids, error, reload };
 }
 
 function ProjectMembers({ project }: { project: NativeProject }) {
   const { t } = useLocale();
+  const router = useRouter();
+  const { ids: contacts, error, reload } = useContactIds();
   return (
     <>
       {project.members.map((member, index) => (
         <View key={member.userId}>
-          {index > 0 ? <Separator inset={72} /> : null}
-          <View
+          {index > 0 ? <Separator inset={72} trailingInset={space.lg} /> : null}
+          <PressableFeedback
+            feedback="opacity"
+            // Not disabled: a member outside the contacts is still readable, only not a link.
+            accessibilityRole={contacts.has(member.userId) ? "button" : undefined}
+            onPress={
+              contacts.has(member.userId)
+                ? () => router.push(`/people/${member.userId}`)
+                : undefined
+            }
             style={{
               alignItems: "center",
               flexDirection: "row",
@@ -379,43 +612,19 @@ function ProjectMembers({ project }: { project: NativeProject }) {
                 {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
               </Text>
             ) : null}
-          </View>
+            {contacts.has(member.userId) ? (
+              <SymbolView
+                accessible={false}
+                name="chevron.right"
+                size={14}
+                tintColor={colors.tertiaryLabel}
+              />
+            ) : null}
+          </PressableFeedback>
         </View>
       ))}
+      {error ? <RequestFeedback error={error} onRetry={reload} /> : null}
     </>
-  );
-}
-
-/** Inset-group action row with a leading plus, as Contacts' "add phone". */
-function AddRow({
-  label,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 12,
-        minHeight: 50,
-        opacity: disabled ? 0.5 : 1,
-        paddingHorizontal: 16,
-      }}
-    >
-      <SymbolView name="plus.circle.fill" tintColor={colors.accent} size={22} accessible={false} />
-      <Text style={{ color: colors.accent, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
-    </PressableFeedback>
   );
 }
 
@@ -536,6 +745,9 @@ export function ProjectEditor({
     }
   }
   const [refreshing, setRefreshing] = useState(false);
+  const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
+  const largeTitle = useLargeTitleFade(progress);
+  const barClearance = useAndroidBarClearance();
   async function pullRefresh() {
     setRefreshing(true);
     setError(null);
@@ -585,7 +797,7 @@ export function ProjectEditor({
                 throw new Error(t("projectTooLarge"));
               throw cause;
             }
-            setFiles((existing) => [...existing, result]);
+            setFiles((existing) => [...existing, { ...result, previewUri: part.uri }]);
             // Saved even if the editor has closed meanwhile (see useProjectDraft).
             draft.change(
               field.key,
@@ -608,194 +820,219 @@ export function ProjectEditor({
         timeStyle: "short",
       })
     : null;
+  const state = projectStateOf(project);
   const saveCaption = !canEdit
-    ? t("projectLocked")
-    : t(
-        draft.state === "saved"
-          ? "projectSaved"
-          : draft.state === "saving"
-            ? "projectSaving"
-            : "projectUnsaved",
-      );
+    ? { label: t("projectEditingClosed"), tone: "neutral" as const }
+    : draft.state === "saved"
+      ? { label: t("projectSaved"), tone: "success" as const }
+      : draft.state === "saving"
+        ? { label: t("projectSaving"), tone: "neutral" as const }
+        : { label: t("projectUnsaved"), tone: "warning" as const };
   return (
     <>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void pullRefresh()} />
-        }
-        contentContainerStyle={{
-          paddingVertical: 16,
-          paddingBottom: showSubmit ? 96 + insets.bottom : Math.max(32, insets.bottom + 16),
-        }}
-      >
-        <ProjectHero {...projectHero} />
-        <View style={{ ...readable.content, gap: 24 }}>
-          <Section
-            footer={
-              deadline ? `${saveCaption} · ${t("projectDeadline")}: ${deadline}` : saveCaption
+      <ProjectBackdrop uri={projectHero.uri} tone={state.tone} />
+      <InkContext.Provider value={WASH_INK}>
+        <ScrollEdgeMarker hideEdges={false}>
+          <ScrollView
+            onScroll={() => revealTitle()}
+            scrollEventThrottle={16}
+            automaticallyAdjustKeyboardInsets
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              <AppRefreshControl refreshing={refreshing} onRefresh={() => void pullRefresh()} />
             }
+            contentContainerStyle={{
+              paddingVertical: 16,
+              paddingBottom: Math.max(32, insets.bottom + 16),
+              paddingTop: barClearance + 16,
+            }}
           >
-            <FieldRow label={t("projectName")}>
-              <TextInput
-                accessibilityLabel={t("projectName")}
-                value={name}
-                onChangeText={setName}
-                onEndEditing={() => void saveName(name).catch((cause) => setError(cause as Error))}
-                editable={!blocked}
-                returnKeyType="done"
-                hitSlop={{ top: 8, bottom: 8 }}
-                style={{
-                  color: colors.label,
-                  fontSize: type.body.fontSize,
-                  minHeight: 28,
-                  padding: 0,
-                }}
+            <ProjectHero {...projectHero} tone={state.tone} />
+            <View style={{ ...readable.content, gap: 24 }}>
+              <View style={{ gap: space.xs }}>
+                <View
+                  style={{
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: space.md,
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
+                  {canEdit ? (
+                    <LockedMark label={saveCaption.label} showLock={false} />
+                  ) : (
+                    <LockedMark label={saveCaption.label} />
+                  )}
+                </View>
+                <Animated.View ref={nameRef} style={largeTitle}>
+                  <TextInput
+                    accessibilityLabel={t("projectName")}
+                    value={name}
+                    onChangeText={setName}
+                    onEndEditing={() =>
+                      void saveName(name).catch((cause) => setError(cause as Error))
+                    }
+                    editable={!blocked}
+                    multiline
+                    placeholder={t("projectName")}
+                    placeholderTextColor={colors.tertiaryLabel}
+                    returnKeyType="done"
+                    scrollEnabled={false}
+                    style={[type.title, { color: colors.label, padding: 0 }]}
+                  />
+                </Animated.View>
+                {deadline ? (
+                  <OpenSection>
+                    <InfoRow icon="clock" label={t("projectDeadline")} value={deadline} />
+                  </OpenSection>
+                ) : null}
+              </View>
+              <ActionTiles>
+                {project.canWithdraw ? (
+                  <ActionTile
+                    primary
+                    icon="arrow.uturn.backward"
+                    label={t("projectWithdraw")}
+                    disabled={busy}
+                    busy={busy}
+                    onPress={() =>
+                      alert(t("projectWithdrawTitle"), t("projectWithdrawConfirm"), [
+                        { text: t("cancel"), style: "cancel" },
+                        {
+                          text: t("projectWithdraw"),
+                          onPress: () =>
+                            void run(() =>
+                              projectMutation(
+                                `/api/me/projects/${project.id}/withdraw-submission`,
+                                "POST",
+                              ),
+                            ),
+                        },
+                      ])
+                    }
+                  />
+                ) : showSubmit ? (
+                  <ActionTile
+                    primary
+                    icon="paperplane.fill"
+                    label={t(submitted ? "projectResubmit" : "projectSubmit")}
+                    disabled={
+                      blocked || uploading !== null || !name.trim() || project.canSubmit === false
+                    }
+                    busy={busy}
+                    onPress={() =>
+                      void run(() =>
+                        projectMutation(`/api/me/projects/${project.id}/submit`, "POST"),
+                      )
+                    }
+                  />
+                ) : null}
+                {canEdit ? (
+                  <>
+                    <ActionTile
+                      icon="trophy"
+                      label={t("projectChallenges")}
+                      accessibilityLabel={t("projectAddChallenge")}
+                      disabled={!canEdit}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/projects/challenges",
+                          params: { id: String(project.id) },
+                        })
+                      }
+                    />
+                    <ActionTile
+                      icon="person.badge.plus"
+                      label={t("projectTeam")}
+                      accessibilityLabel={t("projectInvite")}
+                      disabled={!canEdit || project.canInvite === false}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/projects/invite",
+                          params: { id: String(project.id) },
+                        })
+                      }
+                    />
+                  </>
+                ) : null}
+                <CopyLinkButton
+                  projectId={project.id}
+                  submitted={project.submissionStatus === "submitted"}
+                />
+              </ActionTiles>
+              <DynamicForm
+                template={project.template}
+                sections={project.sections}
+                responses={draft.responses}
+                readOnly={!canEdit}
+                disabled={blocked || uploading !== null}
+                files={files}
+                uploading={uploading}
+                onChange={draft.change}
+                onUpload={(field) => void upload(field)}
               />
-            </FieldRow>
-          </Section>
-          <DynamicForm
-            template={project.template}
-            sections={project.sections}
-            responses={draft.responses}
-            disabled={blocked || uploading !== null}
-            files={files}
-            uploading={uploading}
-            onChange={draft.change}
-            onUpload={(field) => void upload(field)}
-          />
-          <ProjectGithubLink
-            projectId={project.id}
-            repoUrl={project.githubUrl}
-            locked={submitted || !canEdit}
-          />
-          <Section title={t("projectChallenges")}>
-            {chosen.map((challenge) => (
-              <View key={challenge.id}>
-                <NavRow
-                  title={challenge.title}
-                  value={challenge.mandatory ? t("projectRequired") : undefined}
+              <ProjectGithubLink
+                projectId={project.id}
+                repoUrl={project.githubUrl}
+                locked={submitted || !canEdit}
+              />
+              <ChallengeStates draftState project={project} chosen={chosen} />
+              <OpenSection title={t("projectTeam")}>
+                <ProjectMembers project={{ ...project, members }} />
+              </OpenSection>
+              {draft.state === "conflict" ? (
+                <Section footer={t("projectConflict")}>
+                  <ActionButton label={t("projectReload")} onPress={() => void reload()} />
+                </Section>
+              ) : draft.error ? (
+                <RequestFeedback
+                  error={draft.error}
+                  onRetry={() => void draft.flush().catch(() => {})}
+                />
+              ) : null}
+              {error ? (
+                <RequestFeedback
+                  error={error}
+                  message={error.message === t("projectTooLarge") ? error.message : undefined}
+                />
+              ) : null}
+              <OpenSection>
+                <ActionButton
+                  label={t("projectLeave")}
+                  destructive
+                  disabled={busy}
                   onPress={() =>
-                    router.push({
-                      pathname: "/projects/challenge",
-                      params: { challengeId: String(challenge.id) },
-                    })
+                    alert(t("projectLeave"), t("projectLeaveConfirm"), [
+                      { text: t("cancel"), style: "cancel" },
+                      {
+                        text: t("projectLeave"),
+                        style: "destructive",
+                        onPress: () =>
+                          void run(async () => {
+                            await projectMutation(`/api/me/projects/${project.id}/leave`, "DELETE");
+                            router.back();
+                          }, false),
+                      },
+                    ])
                   }
                 />
-                <Separator />
-              </View>
-            ))}
-            <AddRow
-              label={t("projectAddChallenge")}
-              disabled={!canEdit}
-              onPress={() =>
-                router.push({
-                  pathname: "/projects/challenges",
-                  params: { id: String(project.id) },
-                })
-              }
-            />
-          </Section>
-          <Section title={t("projectTeam")}>
-            <ProjectMembers project={{ ...project, members }} />
-            <Separator />
-            <AddRow
-              label={t("projectInvite")}
-              disabled={!canEdit || project.canInvite === false}
-              onPress={() =>
-                router.push({ pathname: "/projects/invite", params: { id: String(project.id) } })
-              }
-            />
-          </Section>
-          {draft.state === "conflict" ? (
-            <Section footer={t("projectConflict")}>
-              <ActionButton label={t("projectReload")} onPress={() => void reload()} />
-            </Section>
-          ) : draft.error ? (
-            <RequestFeedback
-              error={draft.error}
-              onRetry={() => void draft.flush().catch(() => {})}
-            />
-          ) : null}
-          {error ? (
-            <RequestFeedback
-              error={error}
-              message={error.message === t("projectTooLarge") ? error.message : undefined}
-            />
-          ) : null}
-          <Section>
-            <ActionButton
-              label={t("projectLeave")}
-              destructive
-              disabled={busy}
-              onPress={() =>
-                alert(t("projectLeave"), t("projectLeaveConfirm"), [
-                  { text: t("cancel"), style: "cancel" },
-                  {
-                    text: t("projectLeave"),
-                    style: "destructive",
-                    onPress: () =>
-                      void run(async () => {
-                        await projectMutation(`/api/me/projects/${project.id}/leave`, "DELETE");
-                        router.back();
-                      }, false),
-                  },
-                ])
-              }
-            />
-          </Section>
-        </View>
-      </ScrollView>
-      {showSubmit ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            bottom: Math.max(insets.bottom, 12),
-            left: 16,
-            position: "absolute",
-            right: 16,
-          }}
-        >
-          {project.canWithdraw ? (
-            <GlassButton
-              label={t("projectWithdraw")}
-              prominent
-              disabled={busy}
-              busy={busy}
-              onPress={() =>
-                alert(t("projectWithdrawTitle"), t("projectWithdrawConfirm"), [
-                  { text: t("cancel"), style: "cancel" },
-                  {
-                    text: t("projectWithdraw"),
-                    onPress: () =>
-                      void run(() =>
-                        projectMutation(
-                          `/api/me/projects/${project.id}/withdraw-submission`,
-                          "POST",
-                        ),
-                      ),
-                  },
-                ])
-              }
-            />
-          ) : (
-            <GlassButton
-              label={t(submitted ? "projectResubmit" : "projectSubmit")}
-              prominent
-              disabled={
-                blocked || uploading !== null || !name.trim() || project.canSubmit === false
-              }
-              busy={busy}
-              onPress={() =>
-                void run(() => projectMutation(`/api/me/projects/${project.id}/submit`, "POST"))
-              }
-            />
-          )}
-        </View>
-      ) : null}
+              </OpenSection>
+            </View>
+          </ScrollView>
+        </ScrollEdgeMarker>
+      </InkContext.Provider>
+      {
+        <ScrollBarTitle
+          progress={progress}
+          title={name.trim() || t("projectFields")}
+          subtitle={t(state.key)}
+          end={16}
+          backdrop={<ProjectBackdrop uri={projectHero.uri} tone={state.tone} />}
+        />
+      }
     </>
   );
 }

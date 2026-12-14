@@ -362,23 +362,34 @@ export async function requireRoleAssignmentAuthorityMany(
   }
   let effective: Awaited<ReturnType<typeof getEffectiveCapabilities>> | null = null;
   for (const role of roles) {
-    if (actorHighest === null || !(role.position < actorHighest)) {
-      throw new ForbiddenError(
-        "You may only manage roles positioned strictly below your own highest role",
-        { targetPosition: role.position, actorHighest },
-      );
-    }
+    assertStrictlyBelow(role.position, actorHighest);
     const capabilities = allowByRole.get(role.id) ?? [];
     if (capabilities.length === 0) continue;
     effective ??= await getEffectiveCapabilities(createAuthorizationContext(actorId, client));
     if (effective.has(CAPABILITIES.ADMIN_ALL)) continue;
-    for (const capability of capabilities) {
-      if (!effective.has(capability)) {
-        throw new ForbiddenError(
-          "You may only assign a role that grants capabilities you already possess yourself",
-          { capability, reason: "capability_possession" },
-        );
-      }
+    assertCapabilitiesPossessed(effective, capabilities);
+  }
+}
+
+function assertStrictlyBelow(targetPosition: number, actorHighest: number | null): void {
+  if (actorHighest === null || !(targetPosition < actorHighest)) {
+    throw new ForbiddenError(
+      "You may only manage roles positioned strictly below your own highest role",
+      { targetPosition, actorHighest },
+    );
+  }
+}
+
+function assertCapabilitiesPossessed(
+  effective: ReadonlySet<string>,
+  capabilities: readonly string[],
+): void {
+  for (const capability of capabilities) {
+    if (!effective.has(capability)) {
+      throw new ForbiddenError(
+        "You may only assign a role that grants capabilities you already possess yourself",
+        { capability, reason: "capability_possession" },
+      );
     }
   }
 }

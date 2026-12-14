@@ -25,6 +25,8 @@ The RSVP step is pending only for an unlocked offered item without an answer;
 explicit unsure answers are valid. Offers come from the same `offeredRsvps`
 query as the profile editor, including role audiences. Locked unanswered items
 never trap onboarding. Welcome, share and completion are persisted milestones.
+Completion requires all applicable required steps to be finished. Deferring a
+required step postpones it and leaves completion unavailable.
 
 Attendance is derived in `event_attendance_kinds` and read through
 `identity/attendance.ts`. Confirmed participant application evidence wins over

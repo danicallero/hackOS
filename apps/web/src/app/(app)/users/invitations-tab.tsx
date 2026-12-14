@@ -6,15 +6,17 @@ import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
+import { RangePager } from "@/components/common/range-pager";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -22,39 +24,22 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { normalizeSearchText } from "@/lib/search-text";
+import {
+  INVITATIONS_PAGE_SIZE,
+  type InvitationEntry,
+  type InvitationPage,
+  type InvitationStatus,
+  type InvitationStatusFilter,
+  invitationsKey,
+  lastPageOffset,
+  listInvitations,
+} from "@/lib/invitations";
 import { toast } from "@/lib/toast";
-import type { EnterpriseInviteLink, InviteListItem, UserInviteLink } from "@/lib/types";
 import { InviteUserDialog } from "./invite-dialog";
 
-type Redemption = {
-  email: string;
-  name: string | null;
-  redeemedAt: string;
-  redeemedIp: string | null;
-  redeemedUserAgent: string | null;
-};
-type InviteStatus = "active" | "expired" | "used" | "withdrawn" | "exhausted";
-type Record = {
-  key: string;
-  id: number;
-  source: "email" | "user-link" | "enterprise-link";
-  label: string;
-  url: string | null;
-  enterprise: string | null;
-  roles: number[];
-  max: number | null;
-  used: number;
-  status: InviteStatus;
-  expires: string | null;
-  usedAt: string | null;
-  usedByName: string | null;
-  usedByEmail: string | null;
-  created: string;
-  createdBy: string | null;
-  redemptions: Redemption[];
-  token: string | null;
-};
+type Record = InvitationEntry;
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 const STATUS_TONE = {
   active: "success",
@@ -72,7 +57,9 @@ const STATUS_LABEL_KEY = {
   exhausted: "linkStatusExhausted",
 } as const;
 
-function statusLabel(status: InviteStatus, t: Translate): string {
+const labelOf = (row: Record) => row.email ?? row.url ?? "";
+
+function statusLabel(status: InvitationStatus, t: Translate): string {
   return t(STATUS_LABEL_KEY[status]);
 }
 
@@ -81,140 +68,69 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
   const { t, language } = useLocale();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
-  const [statusFilter, setStatusFilter] = useState<InviteStatus | "all">("active");
+  const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Record | null>(null);
   const [expiring, setExpiring] = useState(false);
   const [resending, setResending] = useState(false);
 
-  const emailResource = useServerResource(
-    ["invites", "email"],
-    (signal) => api.get<InviteListItem[]>("/api/invites", { signal, query: { status: "all" } }),
-    { enabled: !sponsorOnly },
+  const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const [trackedQuery, setTrackedQuery] = useState(q);
+  if (trackedQuery !== q) {
+    setTrackedQuery(q);
+    setOffset(0);
+  }
+
+  const {
+    data: page,
+    error,
+    loading,
+    reload,
+  } = useServerResource(invitationsKey({ status: statusFilter, q, sort, offset }), (signal) =>
+    listInvitations({ status: statusFilter, q, sort, offset }, signal),
   );
-  const userLinkResource = useServerResource(["invites", "user-links"], (signal) =>
-    api.get<UserInviteLink[]>("/api/invites/user-links", { signal }),
-  );
-  const enterpriseLinkResource = useServerResource(["invites", "enterprise-links"], (signal) =>
-    api.get<EnterpriseInviteLink[]>("/api/invites/enterprise-links", { signal }),
-  );
-  const { reload: reloadEmails } = emailResource;
-  const emails = sponsorOnly ? null : emailResource.data;
-  const { data: links, reload: reloadUserLinks } = userLinkResource;
-  const { data: enterpriseLinks, reload: reloadEnterpriseLinks } = enterpriseLinkResource;
-  const loading =
-    emailResource.loading || userLinkResource.loading || enterpriseLinkResource.loading;
-  const error = emailResource.error ?? userLinkResource.error ?? enterpriseLinkResource.error;
+  // Counts keep showing while the next page loads, so they do not flicker per keystroke.
+  const [settled, setSettled] = useState<InvitationPage | null>(null);
+  if (page && page !== settled) setSettled(page);
+  const shown = page ?? settled;
+  const total = shown?.total ?? 0;
+  if (page && page.items.length === 0 && page.total > 0 && offset > 0) {
+    setOffset(lastPageOffset(page.total, INVITATIONS_PAGE_SIZE));
+  }
+
   const loadFailure = error
     ? apiErrorText(error, t, t("couldNotLoadInvitations"))
     : rolesError
       ? apiErrorText(rolesError, t, t("couldNotLoadRoles"))
       : null;
-  const load = useCallback(() => {
-    if (!sponsorOnly) reloadEmails();
-    reloadUserLinks();
-    reloadEnterpriseLinks();
-  }, [sponsorOnly, reloadEmails, reloadUserLinks, reloadEnterpriseLinks]);
-
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
-    if (!sponsorOnly) reloadEmails();
-    reloadUserLinks();
-  });
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reloadEnterpriseLinks);
-
-  const retryLoad = useCallback(() => {
-    load();
+  const retryLoad = () => {
+    reload();
     if (!sponsorOnly) reloadRoles();
-  }, [load, sponsorOnly, reloadRoles]);
+  };
+
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reload);
 
   const roleNames = useMemo(
     () => new Map(roles.map((role) => [role.id, role.name] as const)),
     [roles],
   );
-
-  const rows = useMemo<Record[]>(
-    () =>
-      [
-        ...(emails ?? []).map((item) => ({
-          key: `email:${item.id}`,
-          id: item.id,
-          source: "email" as const,
-          label: item.email,
-          url: null,
-          enterprise: item.enterpriseId ? `#${item.enterpriseId}` : null,
-          roles: item.roleIds,
-          max: 1,
-          used: 0,
-          status: item.status,
-          expires: item.expiresAt,
-          usedAt: item.usedAt,
-          usedByName: item.usedByName,
-          usedByEmail: item.usedByEmail,
-          created: item.createdAt,
-          createdBy: null,
-          redemptions: [],
-          token: item.token,
-        })),
-        ...(links ?? []).map((item) => ({
-          key: `user-link:${item.id}`,
-          id: item.id,
-          source: "user-link" as const,
-          label: item.url,
-          url: item.url,
-          enterprise: item.enterpriseName,
-          roles: item.roleIds,
-          max: item.maxRedeems,
-          used: item.redeemedCount,
-          status: item.status,
-          expires: item.expiresAt,
-          usedAt: null,
-          usedByName: null,
-          usedByEmail: null,
-          created: item.createdAt,
-          createdBy: item.createdByName,
-          redemptions: item.redemptions,
-          token: null,
-        })),
-        ...(enterpriseLinks ?? []).map((item) => ({
-          key: `enterprise-link:${item.id}`,
-          id: item.id,
-          source: "enterprise-link" as const,
-          label: item.url,
-          url: item.url,
-          enterprise: item.enterpriseName,
-          roles: [],
-          max: item.maxRedeems,
-          used: item.redeemedCount,
-          status: item.status,
-          expires: item.expiresAt,
-          usedAt: null,
-          usedByName: null,
-          usedByEmail: null,
-          created: item.createdAt,
-          createdBy: item.createdByName,
-          redemptions: item.redemptions,
-          token: null,
-        })),
-      ].sort((a, b) => b.created.localeCompare(a.created)),
-    [emails, links, enterpriseLinks],
-  );
-
-  const visibleRows = useMemo(() => {
-    const query = normalizeSearchText(search);
-    return rows.filter(
-      (row) =>
-        (statusFilter === "all" || row.status === statusFilter) &&
-        (!query || normalizeSearchText(`${row.label} ${row.enterprise ?? ""}`).includes(query)),
-    );
-  }, [rows, statusFilter, search]);
+  const changeSort = (next: SortKey[]) => {
+    setSort(next.slice(-1));
+    setOffset(0);
+  };
+  const counts = shown?.counts;
 
   const columns: Column<Record>[] = [
     {
       id: "recipient",
       header: t("recipient"),
+      sortable: true,
       cell: (row) =>
         row.source === "email" ? (
-          <span className="font-medium">{row.label}</span>
+          <span className="font-medium">{labelOf(row)}</span>
         ) : (
           <span className="font-medium">{t("inviteLink")}</span>
         ),
@@ -224,14 +140,16 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       header: t("rolesTitle"),
       cell: (row) => (
         <span className="text-muted-foreground text-sm">
-          {row.enterprise ??
-            (row.roles.length ? `${row.roles.length} ${t("rolesTitle").toLowerCase()}` : "—")}
+          {row.applicationName ??
+            row.enterpriseName ??
+            (row.roleIds.length ? `${row.roleIds.length} ${t("rolesTitle").toLowerCase()}` : "—")}
         </span>
       ),
     },
     {
       id: "status",
       header: t("inviteStatus"),
+      sortable: true,
       cell: (row) => (
         <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
       ),
@@ -243,28 +161,31 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         <span className="tabular-nums text-sm">
           {row.source === "email"
             ? "—"
-            : row.max === null
-              ? t("redeemedUnlimitedLabel", { used: row.used })
-              : t("redeemedCountLabel", { used: row.used, maximum: row.max })}
+            : row.maxRedeems === null
+              ? t("redeemedUnlimitedLabel", { used: row.redeemedCount })
+              : t("redeemedCountLabel", { used: row.redeemedCount, maximum: row.maxRedeems })}
         </span>
       ),
     },
     {
       id: "expires",
       header: t("colExpires"),
+      sortable: true,
       cell: (row) => (
         <span className="text-muted-foreground text-sm">
-          {row.expires ? formatEventDate(row.expires, language, "dateTime") : t("linkNeverExpires")}
+          {row.expiresAt
+            ? formatEventDate(row.expiresAt, language, "dateTime")
+            : t("linkNeverExpires")}
         </span>
       ),
     },
     {
       id: "created",
       header: t("created"),
-      sortValue: (row) => row.created,
+      sortable: true,
       cell: (row) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(row.created, language, "dateTime")}
+          {formatEventDate(row.createdAt, language, "dateTime")}
         </span>
       ),
     },
@@ -279,9 +200,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
       setSelected(null);
-      if (selected.source === "email") reloadEmails();
-      else if (selected.source === "user-link") reloadUserLinks();
-      else reloadEnterpriseLinks();
+      reload();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotWithdrawLink")), t("toastWithdrawInvite"));
     } finally {
@@ -306,12 +225,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     <div className="space-y-6">
       <PageHeader
         title={t("invitationManagement")}
-        actions={
-          <InviteUserDialog
-            onChanged={(method) => (method === "email" ? reloadEmails() : reloadUserLinks())}
-            sponsorOnly={sponsorOnly}
-          />
-        }
+        actions={<InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />}
       />
       <ListToolbar
         search={{
@@ -330,16 +244,37 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
             value: statusFilter,
             resetValue: "all",
             onChange: (value) => {
-              setStatusFilter(value as InviteStatus | "all");
+              setStatusFilter(value as InvitationStatusFilter);
+              setOffset(0);
               setSelected(null);
             },
             options: [
-              { value: "active", label: t("linkStatusActive"), tone: "success" },
-              { value: "expired", label: t("linkStatusExpired"), tone: "neutral" },
-              { value: "used", label: t("inviteStatusUsed"), tone: "info" },
-              { value: "withdrawn", label: t("linkStatusWithdrawn"), tone: "neutral" },
-              { value: "exhausted", label: t("linkStatusExhausted"), tone: "warning" },
-              { value: "all", label: t("allStatuses") },
+              {
+                value: "active",
+                label: t("linkStatusActive"),
+                tone: "success",
+                count: counts?.active,
+              },
+              {
+                value: "expired",
+                label: t("linkStatusExpired"),
+                tone: "neutral",
+                count: counts?.expired,
+              },
+              { value: "used", label: t("inviteStatusUsed"), tone: "info", count: counts?.used },
+              {
+                value: "withdrawn",
+                label: t("linkStatusWithdrawn"),
+                tone: "neutral",
+                count: counts?.withdrawn,
+              },
+              {
+                value: "exhausted",
+                label: t("linkStatusExhausted"),
+                tone: "warning",
+                count: counts?.exhausted,
+              },
+              { value: "all", label: t("allStatuses"), count: counts?.all },
             ],
           },
         ]}
@@ -358,19 +293,27 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               ]
             : []
         }
-        data={visibleRows}
-        getRowId={(row) => row.key}
-        getRowLabel={(row) => row.label}
+        data={shown?.items ?? []}
+        sort={sort}
+        onSortChange={changeSort}
+        getRowId={(row) => `${row.source}:${row.id}`}
+        getRowLabel={(row) => labelOf(row)}
         onRowClick={setSelected}
-        loading={loading}
+        loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
         empty={{ title: t("noActiveInvitations") }}
+      />
+      <RangePager
+        offset={offset}
+        pageSize={INVITATIONS_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
       />
       <SidePanelEditor
         open={selected !== null}
         onOpenChange={(open) => !open && setSelected(null)}
         icon={selected?.source === "email" ? EnvelopeSimpleIcon : LinkIcon}
-        title={selected?.source === "email" ? selected.label : t("inviteLink")}
+        title={selected?.source === "email" ? labelOf(selected) : t("inviteLink")}
         className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
         footer={
           selected ? (
@@ -433,9 +376,9 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               <div>
                 <dt className="text-muted-foreground">{t("rolesTitle")}</dt>
                 <dd className="mt-1">
-                  {selected.roles.length ? (
+                  {selected.roleIds.length ? (
                     <span className="wrap-anywhere">
-                      {selected.roles
+                      {selected.roleIds
                         .map((roleId) => roleNames.get(roleId) ?? `#${roleId}`)
                         .join(", ")}
                     </span>
@@ -444,10 +387,10 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                   )}
                 </dd>
               </div>
-              {selected.enterprise && (
+              {selected.enterpriseName && (
                 <div>
                   <dt className="text-muted-foreground">{t("enterpriseLabel")}</dt>
-                  <dd>{selected.enterprise}</dd>
+                  <dd>{selected.enterpriseName}</dd>
                   <p className="mt-1 text-muted-foreground text-xs">{t("sponsorRoleAutomatic")}</p>
                 </div>
               )}
@@ -455,15 +398,15 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
             <section className="space-y-4">
               <h2 className="type-section-title">{t("created")}</h2>
               <ol className="space-y-0 text-sm">
-                {selected.expires && (
+                {selected.expiresAt && (
                   <li className="relative border-l pb-5 pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-muted-foreground">
                     <p className="font-medium">
-                      {new Date(selected.expires) <= new Date()
+                      {new Date(selected.expiresAt) <= new Date()
                         ? t("linkStatusExpired")
                         : t("colExpires")}
                     </p>
                     <time className="text-muted-foreground text-xs">
-                      {formatEventDate(selected.expires, language, "dateTime")}
+                      {formatEventDate(selected.expiresAt, language, "dateTime")}
                     </time>
                   </li>
                 )}
@@ -498,14 +441,14 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                   ))}
                 <li className="relative pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-foreground">
                   <p className="font-medium">
-                    {selected.createdBy
-                      ? `${selected.createdBy} · ${selected.source === "email" ? t("invitationSent") : t("inviteLinkCreated")}`
+                    {selected.createdByName
+                      ? `${selected.createdByName} · ${selected.source === "email" ? t("invitationSent") : t("inviteLinkCreated")}`
                       : selected.source === "email"
                         ? t("invitationSent")
                         : t("inviteLinkCreated")}
                   </p>
                   <time className="text-muted-foreground text-xs">
-                    {formatEventDate(selected.created, language, "dateTime")}
+                    {formatEventDate(selected.createdAt, language, "dateTime")}
                   </time>
                 </li>
               </ol>

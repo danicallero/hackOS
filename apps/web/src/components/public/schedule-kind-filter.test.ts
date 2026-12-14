@@ -12,7 +12,7 @@ function item(overrides: Partial<PublicScheduleItem> = {}): PublicScheduleItem {
     startsAt: "2026-07-22T13:00:00.000Z",
     endsAt: "2026-07-22T14:00:00.000Z",
     publishAt: null,
-    audiences: ["participant"],
+    audiences: [],
     primaryLanguage: "es",
     titleI18n: {},
     descriptionI18n: {},

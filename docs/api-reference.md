@@ -66,7 +66,7 @@ registerModules(app)
 ├─ realtime        (#892 multiplexed stream)
 ├─ reports         (H18 content reports)
 ├─ rsvps           (per-activity RSVPs)
-├─ sponsors        (H43-H45, H58)
+├─ sponsors        (H43-H45, H58, H72, H74)
 ├─ statistics      (H27)
 └─ telemetry       (#544 browser refetch observations)
 ```
@@ -107,12 +107,16 @@ Changing a password verifies the current credential in Better Auth, then revokes
 all existing sessions and creates a replacement for the browser making the
 request; the password and its hash are never included in audit data. Email
 invitation listing retains terminal expired, used, and withdrawn records, including
-the redeemed account and timestamp for used invitations, and the
+the redeemed account and timestamp for used invitations (`GET /api/invites`
+returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`;
+`GET /api/invites/directory` pages emails and reusable links together with
+`status`, `q`, `sort`/`dir` and per-status `counts`), and the
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
-(`role-authority.ts`, replacing the retired `permission-graph.ts`). Account
-removal (H54) branches to hard
+(`role-authority.ts`, replacing the retired `permission-graph.ts`). Role catalog reads
+load capabilities and members in batches while keeping edition and active-account
+filters. Account removal (H54) branches to hard
 delete or irreversible migration to a random `anonymous_participants` subject
 depending on canonical accreditation. Legacy door/activity/badge references
 without accreditation are integrity warnings, not an automatic retention rule.
@@ -249,6 +253,19 @@ wave re-activates the latest wave that still has pending decisions, and starts a
 to the active wave if none is given. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
+**Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
+
+**Paged response list (H13, H14).** `GET /api/applications/:id/responses` returns every
+matching response unless `limit` (1-200) is sent; then it returns that page by `offset`
+plus `total` for the same filters. Optional filters: `ids`, `status`/`statuses`, `search`
+(`include_review_notes`), `wave`, `dietary`, `my_review`, `answers`, `score_op`/`score`; optional
+`sort`/`dir` with an id tiebreaker. `GET .../responses/counts` returns totals per status, answer
+facet and outbox wave for the same filters, and `GET .../responses/ids` the ids of the whole
+filtered set in sort order (select-all, export, prev/next). The web review tab reads pages of
+50 and never loads the full list. Decision pool, late-grant, candidate, per-user and form lists
+stay unpaged: they are bounded by waves, manual permits, a 20-row cap, one user's forms
+and the edition's forms.
+
 **Late submission permits (H10, H12).** Staff with `applications:decide` let an
 existing account with no response, or only a draft, submit one form outside its
 window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
@@ -257,6 +274,10 @@ window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
 of review). It skips the window and the waitlist, applies to that form only, is
 consumed on submit and is audited as `application_late_grant`. The public form
 endpoints return `late_grant: true` to its holder. No notification is sent.
+A reusable `participant` invite link (`applicationId` required on create and
+edit; options from `GET /api/invites/application-options`) grants the same
+permit, without expiry and with review, to every account that redeems it. It
+does not open other forms, unlike a participant email invite.
 
 **Waitlist (H11–H14).** Staff switch a form's `waitlist_enabled` by hand to
 turn applying into joining a waitlist; a closed window still closes the form
@@ -270,7 +291,7 @@ responses to `waitlist_internal`, an unsent decision like accept/reject: the
 applicant still sees `review`. `POST /api/applications/:id/send-decisions`
 (`include_accepted` default on, `include_rejected` and `include_waitlisted`
 default off) and `send-decision` turn it into `waitlist` and notify the
-applicant (`application.waitlisted`). Staff decide a waitlisted response with the
+applicant (`application.waitlisted`). The staff response list identifies whether each waitlisted response joined directly or was communicated by staff, using the recorded transition; missing history leaves the origin unknown. Staff decide a waitlisted response with the
 normal `decide` once a place frees up. `POST /api/applications/:id/response/withdraw`
 lets the applicant leave the waitlist; it ends as `declined` (audit action
 `waitlist_withdrawn`), so staff can still re-accept it. The exit also stamps
@@ -342,21 +363,23 @@ answers retain the catalog ID. The degree catalog follows the university
 catalogue's authenticated-proposal and staff-curation boundary.
 Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
-return 409 (`details.reason = university_in_use` or
-`details.code = degree_in_use`); clients show localized guidance to consolidate
-into another catalog value first. Account removal detaches degree/university
-proposal authorship while preserving catalog entries used by other applicants.
+return 409 with `details.reason` and `details.code` set to
+`university_in_use` or `degree_in_use`. Clients show localized guidance
+to consolidate into another catalog value first. Creation and rename
+trim surrounding whitespace and collapse internal whitespace. Account
+removal detaches degree/university proposal authorship while preserving
+catalog entries used by other applicants.
 
-Staff can merge
-duplicate degree rows transactionally: every answer using the source catalog
-ID moves to the retained ID before the duplicate is deleted, and the audited
-result reports the number of updated answers (#846).
+Staff can merge duplicate catalog rows transactionally. Every matching
+field in a stored response moves to the retained ID before the duplicate
+is deleted. The audited result counts affected responses, including
+responses with multiple matching fields (#846).
 
 ### projects (H16–H21, H60)
 A "project" is a `repos` row; "team" is the set of `submissions (repo_id,
 user_id)` rows (`invited`/`active`/`declined`) — there is no `teams` table.
 Challenge intent is stored in `project_challenges`; submitted answers are
-immutable snapshots tied to a `project_form_versions` row. Public gallery,
+immutable snapshots tied to a `project_form_versions` row. `GET /api/repos` accepts optional paging, `q`, `submission`, `challengeId`, `memberIds` and `sort`/`dir`; see `docs/projects.md`. Public gallery,
 uploads and winner publication are under `/api/public/projects` and
 `/api/challenges/:id/winners/*`. Full
 detail: [`projects.md`](./projects.md).
@@ -466,31 +489,22 @@ signals; they follow the help request. Scanner
 mutation routes carry `idempotencyGuard` so an offline device's queued retries
 never double-apply.
 
-Schedule items (H48) carry an optional `audiences` set
-(`sponsor`/`participant`/`mentor`, plus publicly visible roles as `role:<id>`:
-whoever holds at least one of the named roles sees the item, and is asked for
-an RSVP when the activity asks attendance, besides the configured kinds;
-`GET /api/schedule/audience-roles` lists the roles that can be named and writes
-naming any other role fail with `schedule_audience_role_invalid`; migration
-`0804`). Staff always sees every item
-unconditionally and is never a stored audience value; an empty `audiences`
-array means "staff-only" — and a staff-only item has no meaningful
-`visibility` at all, since `visibility`/`publishAt` only describe *when a
-tagged audience* gets to see an item. `createScheduleItem`/`updateScheduleItem`
-silently force `visibility` back to `hidden` and `publishAt` to `null` the
-moment an item ends up with no audience (not a validation error — removing
-the last audience tag is a normal edit); the bulk `POST /api/schedule/visibility`
-(`shown`) and `POST /api/schedule/publish-at` (non-null) routes silently skip
-any staff-only item in their batch rather than fail it. A DB constraint,
-`schedule_visibility_requires_audience`, with the nullable-array expression
-normalized by `COALESCE`, backstops this at the data layer:
-`COALESCE(array_length(audiences,1), 0) > 0 OR (visibility = 'hidden' AND
- publish_at IS NULL)`. There is no separate `public` audience — the anonymous web/TV feed
-is served exactly the `participant` slice. Items also carry an optional
-staff-only `notes`
-free-text field (the run-of-show's "observations" column), an optional
-`contactNote`, the `liveActivityAudience` opt-in (#966: the item's audience
-gets an attendee Live Activity), and coordinator assignment (the person who makes sure the item goes well; served to staff and to sponsor reps on sponsor-tagged items, never to mentors or participants) via `schedule_owners`
+Schedule items (H48) carry an optional `audiences` set made only of publicly
+visible roles as `role:<id>` (`GET /api/schedule/audience-roles` lists the roles
+that can be named; naming any other fails with `schedule_audience_role_invalid`;
+migration `0806` turned the former `sponsor`/`participant`/`mentor` tags into the
+seeded roles, and `participant` into "everyone"). An empty `audiences` means
+everyone once the item is shown, anonymous web/TV visitors included; otherwise
+whoever holds at least one named role sees it, and is asked for an RSVP when the
+activity asks attendance, besides the configured kinds. Staff always sees every
+item and is never a stored audience value. `visibility`/`publishAt` always apply
+(a new item is a draft until shown). Items also carry an optional staff-only
+`notes` free-text field (the run-of-show's "observations" column), an optional
+`contactNote`, the `liveActivityAudience` opt-in (#966: the item's audience, or
+every attendee when it is empty, gets an attendee Live Activity), and coordinator
+assignment (the person who makes sure the item goes well; served to staff and to
+holders of the Sponsor role on items tagged with it, never to other callers) via
+`schedule_owners`
 (`GET/POST /api/schedule/:id/owners`, `DELETE /api/schedule/:id/owners/:ownerId`,
 `SCHEDULE_MANAGE`-gated, modeled on the `sponsors` enterprise-member join
 table). Each owner row is either a real hackOS account (`userId`) or a
@@ -499,18 +513,14 @@ free-text name with no login (`freeTextName`) — exactly one of the two, per
 row's own `id`, not `userId`, since a free-text row has none. Picking a
 coordinator searches `GET /api/schedule/owner-candidates`
 — `SCHEDULE_MANAGE`-gated like the write itself, deliberately not the broader
-`USERS_READ` (mirrors `projects`' `listProjectMemberCandidates`). A scannable
-item must include `participant` in its `audiences`; the API rejects
-`requiresScan: true` otherwise (H59 — a staff/sponsor/mentor-only item has no
-business being scanner-registrable). `POST /api/schedule/publish-at` sets a
+`USERS_READ` (mirrors `projects`' `listProjectMemberCandidates`). `POST /api/schedule/publish-at` sets a
 shared scheduled-reveal time for several items at once (`SCHEDULE_MANAGE`,
 one audit entry + one broadcast for the whole batch), alongside the existing
 single-item `publishAt` field and the bulk `POST /api/schedule/visibility`.
 `GET /api/public/activities` is audience-aware and anonymous-callable.
-Every caller receives the `participant` slice; a linked sponsor rep or Mentor
-also receives their additional audience slice. Non-staff responses project
-each item's `audiences` to only the tags that apply to that caller, so a
-participant cannot be offered a sponsor/mentor filter by client code. An
+Every caller receives the items without audience, plus those naming a role they
+hold. Non-staff responses project each item's `audiences` to the tags the caller
+holds. An
 authenticated caller holding `SCHEDULE_READ` or `SCHEDULE_MANAGE`
 ("staff"; any other capability does not count, since attendee roles hold
 self-service ones such as `queue:status`) bypasses both the audience filter *and* the visibility/publishAt
@@ -525,6 +535,11 @@ listing plus bulk-management concerns and is what the web "Manage Schedule"
 table uses. A linked sponsor rep instead only sees *live* items explicitly
 tagged `sponsor`, with owners/contactNote but never the (staff-internal)
 notes/visibility. One feed, not three parallel endpoints.
+
+Apps installed before role audiences are still served (`logistics/legacy-audiences.ts`): they
+may send `participant` (stored as everyone), `sponsor` or `mentor` (the seeded roles), and a
+mobile request without the `X-HackOS-Role-Audiences` header reads an empty list as
+`participant` and those two roles under their old names.
 
 **Speakers and companies (H44, H48; no dedicated story).** `schedule_speakers`
 (ordered by `position`, users) and `schedule_enterprises` (companies, no speaker
@@ -573,7 +588,7 @@ dispatcher's retry/backoff and dead-letter model. The notification outbox has
 no BullMQ-native retry queue: its durable row state owns retry and parking;
 other event-driven workers are listed separately in `background-workers.md`.
 
-### sponsors (H43–H45, H58)
+### sponsors (H43–H45, H58, H72, H74)
 Enterprises (each with an optional public-logo `priority` — the only tier key, 1 first, e.g. 1 root / 2 admin / 3 user / 4 collaborators — and a `position` manual order inside one priority, set with `POST /api/enterprises/reorder`, which rejects ids of different priorities unless a target `priority` is sent, which moves them into that tier (drag and drop); ties keep that order, then creation order; `kind` (`sponsor`/`collaborator`) is only a label: `GET /api/public/sponsors` returns everything and `?kind=` filters; challenges are not tied to the kind), sponsor (rep) membership on an enterprise, and the
 enterprise-invite-link flow that lets an org self-serve rep accounts without
 staff creating each one by hand. Any invite (email-bound or reusable link) can also be
@@ -581,18 +596,25 @@ redeemed on a signed-in account with `POST /api/invites/link-account` instead of
 one; an email-bound invite only links to the verified account holding that address. Also owns the sponsor-only FAQ singleton
 (`GET/PUT /api/sponsor-faq`, H58) — an ordered `items` array, each item either
 a Q&A pair (`kind: 'qa'`) or a free-form text block (`kind: 'text'`), trilingual,
-saved wholesale (same "admin-edited jsonb array" shape as
+saved wholesale. The web editor can reorder items and preview the unsaved sponsor view; item bodies render Markdown and retain the authored order (same "admin-edited jsonb array" shape as
 `challenges.prizes`/`judging_panel_criteria`). Readable by any linked sponsor
 rep or a `sponsors:manage` admin, writable only by the latter; access is a
 "sponsor-portal-access" contextual policy (any row in `sponsors`, deliberately
 narrower than `challenges`' judge-inclusive `challenge-directory` policy).
+
+**Sponsor planning visibility (H71):** `GET/PUT /api/sponsor-pages/:page` reads or updates per-edition trilingual instructions for `challenges` or `merch`, plus an independent `shared` switch. Sponsor managers alone can change these settings; writes preserve omitted fields and are audited transactionally. Both switches default off. No activity switch is exposed in this release.
+
+When the challenges page is shared, `GET /api/sponsor-challenges` and `GET /api/sponsor-challenges/:id` let sponsor representatives read other companies’ challenge titles, descriptions, criteria and prizes. The explicit projection excludes judging panels, evaluations and queue data; own-company and unknown ids return 404. The ordinary challenge routes retain their existing permissions. This portal view is authenticated and is never part of public feeds.
+
+**Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
 
 Also owns the **judge roster** (`/api/enterprises/:id/judges`,
 `/api/enterprises/:id/judge-candidates`): an enterprise's `enterprise_judges`
 rows, managed by a `queue:admin`/`sponsors:manage` administrator or the
 enterprise's own representatives (the `enterprise-judge-manage` contextual
 policy) and never by the roster judges themselves. The candidate pool is
-deliberately every account — enterprises may bring outside judges — and adding
+deliberately every account — enterprises may bring outside judges (searchable with
+`q`; optional `limit`/`offset` return a page plus `total`) — and adding
 one is silent: no invitation or consent step, the judge simply finds the
 judging workspace on their next login. Roster membership is what grants
 judging access to the enterprise's challenges and rooms (see `queue` above);

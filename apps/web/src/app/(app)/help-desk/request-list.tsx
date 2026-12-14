@@ -131,7 +131,10 @@ export function RequestTable({
   audience,
   returnHref,
   scope,
+  meId,
 }: {
+  /** Helper view: offers to hide what other helpers took or closed. */
+  meId?: number;
   /** The list's scope tabs, placed in the toolbar beside search and filters. */
   scope?: React.ReactNode;
   requests: HelpRequest[];
@@ -145,6 +148,7 @@ export function RequestTable({
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState<string[]>([]);
   const [challenges, setChallenges] = useState<string[]>([]);
+  const [handledBy, setHandledBy] = useState("all");
   const challengeOptions = [
     ...new Map(
       requests
@@ -162,6 +166,23 @@ export function RequestTable({
       onChange: setStatuses,
       options: Object.entries(REQUEST_STATUS).map(([value, key]) => ({ value, label: t(key) })),
     },
+    ...(audience === "helper" && meId !== undefined
+      ? [
+          {
+            id: "handled",
+            label: t("helpDeskHandledBy"),
+            icon: PersonSimpleWalkIcon,
+            type: "single" as const,
+            value: handledBy,
+            resetValue: "all",
+            onChange: setHandledBy,
+            options: [
+              { value: "all", label: t("helpDeskHandledAll") },
+              { value: "me", label: t("helpDeskHandledMe") },
+            ],
+          },
+        ]
+      : []),
     ...(challengeOptions.length
       ? [
           {
@@ -184,6 +205,9 @@ export function RequestTable({
   const needle = normalizeSearchText(query.trim());
   const rows = requests.filter(
     (request) =>
+      (handledBy === "all" ||
+        request.status === "open" ||
+        request.claim?.helper?.userId === meId) &&
       (!statuses.length || statuses.includes(request.status)) &&
       (!challenges.length ||
         (request.challenge && challenges.includes(String(request.challenge.id)))) &&
@@ -198,11 +222,12 @@ export function RequestTable({
             .join(" "),
         ).includes(needle)),
   );
-  const filtered = Boolean(needle || statuses.length || challenges.length);
+  const filtered = Boolean(needle || statuses.length || challenges.length || handledBy !== "all");
   const clear = () => {
     setQuery("");
     setStatuses([]);
     setChallenges([]);
+    setHandledBy("all");
   };
   // H65: the inbox lists open requests in queue order, oldest first.
   const columns: Column<HelpRequest>[] = [

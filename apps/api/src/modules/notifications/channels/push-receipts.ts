@@ -50,26 +50,50 @@ export async function schedulePushReceiptCheck(job: PushReceiptJob): Promise<voi
   }
 }
 
-export async function checkPushReceipts(job: PushReceiptJob): Promise<void> {
-  const { userId, category, tickets } = job;
-  const ids = tickets.map((ticket) => ticket.ticketId);
+const logsTickets = () => config.logExpoPushTickets;
+
+async function fetchReceipts(
+  ids: string[],
+  category: string | undefined,
+): Promise<{ data?: Record<string, ExpoReceipt> } | null> {
   const res = await fetch(EXPO_RECEIPTS_URL, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ ids }),
     signal: AbortSignal.timeout(EXPO_RECEIPTS_TIMEOUT_MS),
   });
-  if (!res.ok) {
-    if (config.logExpoPushTickets || config.logExpoPushUnsafeDebug) {
-      console.warn("Expo push receipt lookup failed", {
-        category,
-        status: res.status,
-        errorCode: "http_error",
-      });
-    }
-    throw new Error(`Expo push receipt lookup failed: HTTP ${res.status}`);
+  if (res.ok) return (await res.json()) as { data?: Record<string, ExpoReceipt> } | null;
+  if (logsTickets() || config.logExpoPushUnsafeDebug)
+    console.warn("Expo push receipt lookup failed", {
+      category,
+      status: res.status,
+      errorCode: "http_error",
+    });
+  throw new Error(`Expo push receipt lookup failed: HTTP ${res.status}`);
+}
+
+/** The ticket whose token the provider reports as unregistered, if any. */
+function settleReceipt(
+  ticket: PushReceiptJob["tickets"][number],
+  receipt: ExpoReceipt,
+  category: string | undefined,
+): PushReceiptJob["tickets"][number] | undefined {
+  const metadata = { category, platform: ticket.platform, ticketId: ticket.ticketId };
+  if (receipt.status !== "error") {
+    if (logsTickets()) console.info("Expo push receipt", { ...metadata, status: receipt.status });
+    return undefined;
   }
-  const json = (await res.json()) as { data?: Record<string, ExpoReceipt> } | null;
+  const errorCode = receipt.details?.error ?? "provider_error";
+  if (logsTickets()) console.warn("Expo push receipt failed", { ...metadata, errorCode });
+  return errorCode === "DeviceNotRegistered" ? ticket : undefined;
+}
+
+export async function checkPushReceipts(job: PushReceiptJob): Promise<void> {
+  const { userId, category, tickets } = job;
+  const json = await fetchReceipts(
+    tickets.map((ticket) => ticket.ticketId),
+    category,
+  );
   if (config.logExpoPushUnsafeDebug) {
     console.warn(
       "Expo push receipts (unsafe debug)",
@@ -78,38 +102,25 @@ export async function checkPushReceipts(job: PushReceiptJob): Promise<void> {
   }
 
   const pending: string[] = [];
+  const stale: PushReceiptJob["tickets"] = [];
   for (const ticket of tickets) {
     const receipt = json?.data?.[ticket.ticketId];
-    if (!receipt) {
-      pending.push(ticket.ticketId);
-      continue;
-    }
-    const metadata = { category, platform: ticket.platform, ticketId: ticket.ticketId };
-    if (receipt.status !== "error") {
-      if (config.logExpoPushTickets) {
-        console.info("Expo push receipt", { ...metadata, status: receipt.status });
-      }
-      continue;
-    }
-    const errorCode = receipt.details?.error ?? "provider_error";
-    if (config.logExpoPushTickets) {
-      console.warn("Expo push receipt failed", { ...metadata, errorCode });
-    }
-    if (errorCode === "DeviceNotRegistered") {
-      // A token registered again since the send stays.
-      await pool.query(`DELETE FROM push_tokens WHERE id = $1 AND updated_at = $2::timestamptz`, [
-        ticket.tokenId,
-        ticket.tokenUpdatedAt,
-      ]);
+    if (!receipt) pending.push(ticket.ticketId);
+    else {
+      const unregistered = settleReceipt(ticket, receipt, category);
+      if (unregistered) stale.push(unregistered);
     }
   }
-
-  if (pending.length > 0) {
-    if (config.logExpoPushTickets) {
-      console.info("Expo push receipts pending", { category, ticketIds: pending });
-    }
-    throw new Error("Expo push receipts pending");
-  }
+  // A token registered again since the send stays.
+  if (stale.length > 0)
+    await pool.query(
+      `DELETE FROM push_tokens pt USING unnest($1::int[], $2::timestamptz[]) AS t(id, updated_at)
+        WHERE pt.id = t.id AND pt.updated_at = t.updated_at`,
+      [stale.map((t) => t.tokenId), stale.map((t) => t.tokenUpdatedAt)],
+    );
+  if (pending.length === 0) return;
+  if (logsTickets()) console.info("Expo push receipts pending", { category, ticketIds: pending });
+  throw new Error("Expo push receipts pending");
 }
 
 registerWorker(PUSH_RECEIPTS_QUEUE, async (job) => {

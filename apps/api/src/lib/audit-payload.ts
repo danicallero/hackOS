@@ -55,67 +55,108 @@ export function changedAuditFields(before: unknown, after: unknown): string[] {
     .sort((left, right) => left.localeCompare(right));
 }
 
-export function privateAuditSnapshot(value: unknown, key = ""): unknown {
-  if (value == null) return value;
-  if ((typeof value === "string" || typeof value === "number") && IDENTIFIER_KEY.test(key))
-    return value;
-  if (
-    typeof value === "boolean" &&
-    [
-      "hasPhoto",
-      "hadHeadline",
-      "hadLocationNote",
-      "hadBio",
-      "sharedCv",
-      "emailVerified",
-      "email_verified",
-    ].includes(key)
-  )
-    return value;
-  // H54: retention definitions contain field identifiers, never submitted answers.
-  if (key === "anonymousRetention" && Array.isArray(value))
-    return value
-      .filter(object)
-      .map((field) =>
-        Object.fromEntries(
-          ["key", "kind", "dimension"]
-            .filter((name) => typeof field[name] === "string")
-            .map((name) => [name, field[name]]),
-        ),
-      );
-  // H54: relational subject pointers must remain discoverable by account erasure.
-  if (
-    typeof value === "number" &&
-    /(?:Id|_id)$/.test(key) &&
-    !/badge|token|secret|device/i.test(key)
-  )
-    return value;
-  if (FIELD_LIST_KEY.test(key))
-    return Array.isArray(value)
-      ? value.filter((item) => typeof item === "string")
-      : object(value)
-        ? Object.keys(value)
-        : PRIVATE_VALUE;
-  if (
-    PRIVATE_KEY.test(key) &&
-    !(typeof value === "number" && /(?:Count|_count|Updated|Responses|count|timesEaten)$/.test(key))
-  )
-    return PRIVATE_VALUE;
+const NOT_RETAINED = Symbol("not-retained");
+type Retention = unknown | typeof NOT_RETAINED;
+
+const SAFE_BOOLEAN_KEYS: ReadonlySet<string> = new Set([
+  "hasPhoto",
+  "hadHeadline",
+  "hadLocationNote",
+  "hadBio",
+  "sharedCv",
+  "emailVerified",
+  "email_verified",
+]);
+const SAFE_STRING_VALUES: ReadonlySet<string> = new Set([
+  "ALLOW",
+  "DENY",
+  "INHERIT",
+  "allow",
+  "deny",
+  "inherit",
+]);
+const ANONYMOUS_RETENTION_FIELDS = ["key", "kind", "dimension"];
+
+function retainIdentifier(value: unknown, key: string): Retention {
+  const scalar = typeof value === "string" || typeof value === "number";
+  return scalar && IDENTIFIER_KEY.test(key) ? value : NOT_RETAINED;
+}
+
+function retainSafeBoolean(value: unknown, key: string): Retention {
+  return typeof value === "boolean" && SAFE_BOOLEAN_KEYS.has(key) ? value : NOT_RETAINED;
+}
+
+// H54: retention definitions contain field identifiers, never submitted answers.
+function retainAnonymousRetention(value: unknown, key: string): Retention {
+  if (key !== "anonymousRetention" || !Array.isArray(value)) return NOT_RETAINED;
+  return value
+    .filter(object)
+    .map((field) =>
+      Object.fromEntries(
+        ANONYMOUS_RETENTION_FIELDS.filter((name) => typeof field[name] === "string").map((name) => [
+          name,
+          field[name],
+        ]),
+      ),
+    );
+}
+
+// H54: relational subject pointers must remain discoverable by account erasure.
+function retainSubjectPointer(value: unknown, key: string): Retention {
+  const pointer =
+    typeof value === "number" && /(?:Id|_id)$/.test(key) && !/badge|token|secret|device/i.test(key);
+  return pointer ? value : NOT_RETAINED;
+}
+
+function retainFieldList(value: unknown, key: string): Retention {
+  if (!FIELD_LIST_KEY.test(key)) return NOT_RETAINED;
+  if (Array.isArray(value)) return value.filter((item) => typeof item === "string");
+  return object(value) ? Object.keys(value) : PRIVATE_VALUE;
+}
+
+const KEY_RETENTIONS = [
+  retainIdentifier,
+  retainSafeBoolean,
+  retainAnonymousRetention,
+  retainSubjectPointer,
+  retainFieldList,
+];
+
+function retainedByKey(value: unknown, key: string): Retention {
+  for (const retain of KEY_RETENTIONS) {
+    const retained = retain(value, key);
+    if (retained !== NOT_RETAINED) return retained;
+  }
+  return NOT_RETAINED;
+}
+
+function isPrivateByKey(value: unknown, key: string): boolean {
+  const countLike =
+    typeof value === "number" && /(?:Count|_count|Updated|Responses|count|timesEaten)$/.test(key);
+  return PRIVATE_KEY.test(key) && !countLike;
+}
+
+function isSafeString(value: string, key: string): boolean {
+  return SAFE_TEXT_KEY.test(key) || TIME_KEY.test(key) || SAFE_STRING_VALUES.has(value);
+}
+
+function snapshotByShape(value: unknown, key: string): unknown {
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map((item) => privateAuditSnapshot(item, key));
-  if (object(value))
+  if (object(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([field, item]) => [field, privateAuditSnapshot(item, field)]),
     );
+  }
   if (typeof value === "boolean" || typeof value === "number") return value;
-  if (
-    typeof value === "string" &&
-    (SAFE_TEXT_KEY.test(key) ||
-      TIME_KEY.test(key) ||
-      ["ALLOW", "DENY", "INHERIT", "allow", "deny", "inherit"].includes(value))
-  )
-    return value;
-  return PRIVATE_VALUE;
+  return typeof value === "string" && isSafeString(value, key) ? value : PRIVATE_VALUE;
+}
+
+export function privateAuditSnapshot(value: unknown, key = ""): unknown {
+  if (value == null) return value;
+  const retained = retainedByKey(value, key);
+  if (retained !== NOT_RETAINED) return retained;
+  return isPrivateByKey(value, key) ? PRIVATE_VALUE : snapshotByShape(value, key);
 }
 
 /** H53: apply the same minimization to legacy rows returned by the API. */
@@ -173,39 +214,57 @@ function publicContent(value: unknown, key: string): unknown {
   return value;
 }
 
+const ANNOUNCEMENT_AUDIENCE_KEYS = [
+  "role_ids",
+  "roleIds",
+  "recipient_user_ids",
+  "recipientUserIds",
+  "intolerance_ids",
+  "intoleranceIds",
+];
+
+const isNonEmptyList = (ids: unknown) => Array.isArray(ids) && ids.length > 0;
+
+// H50: only an explicitly untargeted announcement is a public broadcast.
+function isPublicBroadcast(value: Record<string, unknown>): boolean {
+  const targeting = [
+    value.recipient_user_ids ?? value.recipientUserIds,
+    value.role_ids ?? value.roleIds,
+    value.intolerance_ids ?? value.intoleranceIds,
+  ];
+  const broadcast =
+    value.audit_audience === "broadcast" ||
+    targeting.every((ids) => Array.isArray(ids) && ids.length === 0);
+  return value.audit_audience !== "restricted" && broadcast && !targeting.some(isNonEmptyList);
+}
+
+// Keep the empty audience markers so a second minimization retains the same classification.
+function retainEmptyAudienceMarkers(
+  value: Record<string, unknown>,
+  minimized: Record<string, unknown>,
+): void {
+  for (const key of ANNOUNCEMENT_AUDIENCE_KEYS) {
+    const ids = value[key];
+    if (Array.isArray(ids) && ids.length === 0) minimized[key] = [];
+  }
+}
+
+function retainBooleans(value: Record<string, unknown>, minimized: Record<string, unknown>): void {
+  for (const [field, item] of Object.entries(value)) {
+    if (typeof item === "boolean") minimized[field] = item;
+  }
+}
+
 export function minimizeAuditSnapshot(value: unknown, entityType: string): unknown {
   const minimized = privateAuditSnapshot(value);
   if (!object(value) || !object(minimized)) return minimized;
-  // H50: only an explicitly untargeted announcement is a public broadcast.
   if (entityType === "announcement") {
-    const targeting = [
-      value.recipient_user_ids ?? value.recipientUserIds,
-      value.role_ids ?? value.roleIds,
-      value.intolerance_ids ?? value.intoleranceIds,
-    ];
-    const broadcast =
-      value.audit_audience === "broadcast" ||
-      targeting.every((ids) => Array.isArray(ids) && ids.length === 0);
-    if (
-      value.audit_audience === "restricted" ||
-      !broadcast ||
-      targeting.some((ids) => Array.isArray(ids) && ids.length > 0)
-    )
-      return minimized;
-    // Keep the empty audience markers so a second minimization retains the same classification.
-    for (const key of [
-      "role_ids",
-      "roleIds",
-      "recipient_user_ids",
-      "recipientUserIds",
-      "intolerance_ids",
-      "intoleranceIds",
-    ])
-      if (Array.isArray(value[key]) && value[key].length === 0) minimized[key] = [];
+    if (!isPublicBroadcast(value)) return minimized;
+    retainEmptyAudienceMarkers(value, minimized);
   }
-  if (["application", "event_config"].includes(entityType))
-    for (const [field, item] of Object.entries(value))
-      if (typeof item === "boolean") minimized[field] = item;
+  if (entityType === "application" || entityType === "event_config") {
+    retainBooleans(value, minimized);
+  }
   for (const field of PUBLIC_CONTENT_FIELDS[entityType] ?? []) {
     if (Object.hasOwn(value, field)) minimized[field] = publicContent(value[field], field);
   }

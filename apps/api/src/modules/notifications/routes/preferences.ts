@@ -1,12 +1,29 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import type { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
 import { getRequestAuthorizationContext, requireAuth } from "../../../lib/capabilities.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
 import { broadcast } from "../../../lib/sse.js";
 import { notificationOnboardingBodySchema, setPreferencesBodySchema } from "../schemas.js";
 import { completeNotificationOnboarding, getPreferences, setPreferences } from "../service.js";
+
+function savePreferences(save: typeof setPreferences) {
+  return async (req: FastifyRequest<{ Body: z.output<typeof setPreferencesBodySchema> }>) => {
+    const userId = req.userId as number;
+    await withTransaction((client) =>
+      save(client, getRequestAuthorizationContext(req), userId, req.body.preferences),
+    );
+    // Wakes the account's other devices so they reschedule their local reminders (H51).
+    await broadcast(
+      `${SSE_TOPICS.USER_PREFIX}${userId}`,
+      EVENTS.USER_NOTIFICATION_PREFERENCES_CHANGED,
+      {},
+    );
+    return getPreferences(pool, userId);
+  };
+}
 
 /** H51: participant-facing notification preference matrix, incl. schedule:<id> reminder opt-ins. */
 export function registerPreferenceRoutes(app: FastifyInstance): void {
@@ -40,23 +57,7 @@ export function registerPreferenceRoutes(app: FastifyInstance): void {
         body: setPreferencesBodySchema,
       },
     },
-    async (req) => {
-      await withTransaction(async (client) => {
-        await setPreferences(
-          client,
-          getRequestAuthorizationContext(req),
-          req.userId as number,
-          req.body.preferences,
-        );
-      });
-      // Wakes the account's other devices so they reschedule their local reminders.
-      await broadcast(
-        `${SSE_TOPICS.USER_PREFIX}${req.userId}`,
-        EVENTS.USER_NOTIFICATION_PREFERENCES_CHANGED,
-        {},
-      );
-      return getPreferences(pool, req.userId as number);
-    },
+    savePreferences(setPreferences),
   );
 
   typedApp.post(
@@ -71,21 +72,6 @@ export function registerPreferenceRoutes(app: FastifyInstance): void {
         body: notificationOnboardingBodySchema,
       },
     },
-    async (req) => {
-      await withTransaction(async (client) => {
-        await completeNotificationOnboarding(
-          client,
-          getRequestAuthorizationContext(req),
-          req.userId as number,
-          req.body.preferences,
-        );
-      });
-      await broadcast(
-        `${SSE_TOPICS.USER_PREFIX}${req.userId}`,
-        EVENTS.USER_NOTIFICATION_PREFERENCES_CHANGED,
-        {},
-      );
-      return getPreferences(pool, req.userId as number);
-    },
+    savePreferences(completeNotificationOnboarding),
   );
 }

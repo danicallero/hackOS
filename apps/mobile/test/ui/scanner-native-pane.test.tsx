@@ -37,7 +37,7 @@ jest.mock("@/components/pane-people-stack", () => ({
         {props.children}
       </View>
     ) : (
-      <>{props.children}</>
+      props.children
     );
   },
 }));

@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { AppState, Platform } from "react-native";
+import { refreshScheduleCache } from "@/lib/schedule";
 import { applyAndroidLiveUpdate } from "./apply";
 import { parseAndroidLiveUpdateMessage } from "./model";
 import { isLiveActivityPush } from "./push-refresh";
@@ -35,6 +36,8 @@ export async function handleLiveUpdatePayload(data: unknown): Promise<boolean> {
 export async function handleBackgroundLiveActivityPush(data: unknown): Promise<boolean> {
   if (AppState.currentState === "active" || !isLiveActivityPush(data)) return false;
   await reconcileLiveActivities();
+  // The wake is a free moment to keep the offline scanner's agenda current (H23).
+  await refreshScheduleCache();
   return true;
 }
 

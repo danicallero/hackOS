@@ -7,6 +7,7 @@ import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
 import { type DirectoryEntry, visibleDirectoryEntries } from "../directory/service.js";
 import { hasEventAccess } from "../identity/role.js";
@@ -124,7 +125,7 @@ interface RequestRow {
 }
 
 /** `$1` is always the viewer id. */
-function requestSelect(where: string, order: string, limit = 100): string {
+function requestSelect(where: string, order: string, limitSql = "LIMIT 100"): string {
   return `
   SELECT hr.id, hr.status, hr.description, hr.location, hr.other, hr.routing,
          hr.challenge_id, ch.title AS challenge_name, hr.prefer_sponsor,
@@ -150,7 +151,7 @@ function requestSelect(where: string, order: string, limit = 100): string {
     LEFT JOIN challenges ch ON ch.id = hr.challenge_id
    WHERE ${where}
    ORDER BY ${order}
-   LIMIT ${limit}`;
+   ${limitSql}`;
 }
 
 async function claimers(db: Queryable, ids: number[]): Promise<Map<number, CardRow>> {
@@ -164,6 +165,59 @@ async function claimers(db: Queryable, ids: number[]): Promise<Map<number, CardR
   return new Map(rows.map((r) => [Number(r.user_id), r]));
 }
 
+type ClaimView = NonNullable<HelpRequestView["claim"]>;
+
+function challengeOf(r: RequestRow): HelpRequestView["challenge"] {
+  if (r.challenge_id == null || r.challenge_name == null) return null;
+  return { id: Number(r.challenge_id), name: r.challenge_name };
+}
+
+function requesterOf(r: RequestRow): HelpRequestView["requester"] {
+  if (r.requester_id == null || r.requester_name == null) return null;
+  return { userId: Number(r.requester_id), displayName: r.requester_name };
+}
+
+function claimOf(r: RequestRow, card: ReturnType<typeof toCard> | null): ClaimView | null {
+  if (!r.claimed_at || !r.meeting_mode) return null;
+  return {
+    helper: card
+      ? {
+          userId: card.userId,
+          displayName: card.displayName,
+          photoUrl: card.photoUrl,
+          kind: card.kind,
+          visibleRoleName: card.visibleRoleName,
+          affiliation: card.affiliation,
+        }
+      : null,
+    mode: r.meeting_mode,
+    meetingLocation: r.meeting_location,
+    claimedAt: r.claimed_at.toISOString(),
+  };
+}
+
+function withinLimit(r: RequestRow, limit: number[] | null): boolean {
+  return limit === null || (r.challenge_id != null && limit.includes(Number(r.challenge_id)));
+}
+
+function viewerFlagsOf(
+  r: RequestRow,
+  viewerIsHelper: boolean,
+  isClaimer: boolean,
+  limit: number[] | null,
+): HelpRequestView["viewer"] {
+  const active = r.status === "open" || r.status === "claimed";
+  return {
+    canCancel: active && r.viewer_is_requester,
+    canEdit: r.status === "open" && r.viewer_is_requester,
+    canClaim:
+      r.status === "open" && viewerIsHelper && !r.viewer_is_requester && withinLimit(r, limit),
+    canRelease: r.status === "claimed" && isClaimer,
+    canResolve: r.status === "claimed" && (isClaimer || r.viewer_is_requester),
+    notified: r.viewer_notified,
+  };
+}
+
 async function toViews(
   db: Queryable,
   rows: RequestRow[],
@@ -175,9 +229,7 @@ async function toViews(
     ...new Set(rows.flatMap((r) => (r.claimed_by != null ? [Number(r.claimed_by)] : []))),
   ]);
   return rows.map((r) => {
-    const active = r.status === "open" || r.status === "claimed";
     const claimer = r.claimed_by != null ? claimerRows.get(Number(r.claimed_by)) : undefined;
-    const card = claimer ? toCard(claimer) : null;
     const isClaimer = r.claimed_by != null && Number(r.claimed_by) === viewerId;
     return {
       id: Number(r.id),
@@ -186,52 +238,18 @@ async function toViews(
       location: r.location,
       topics: r.topics.map((t) => ({ id: Number(t.id), name: t.name })),
       other: r.other,
-      challenge:
-        r.challenge_id != null && r.challenge_name != null
-          ? { id: Number(r.challenge_id), name: r.challenge_name }
-          : null,
+      challenge: challengeOf(r),
       preferSponsor: r.prefer_sponsor,
-      requester:
-        r.requester_id != null && r.requester_name != null
-          ? { userId: Number(r.requester_id), displayName: r.requester_name }
-          : null,
+      requester: requesterOf(r),
       routing: r.routing,
       notifiedCount: Number(r.notified_count),
-      claim:
-        r.claimed_at && r.meeting_mode
-          ? {
-              helper: card
-                ? {
-                    userId: card.userId,
-                    displayName: card.displayName,
-                    photoUrl: card.photoUrl,
-                    kind: card.kind,
-                    visibleRoleName: card.visibleRoleName,
-                    affiliation: card.affiliation,
-                  }
-                : null,
-              mode: r.meeting_mode,
-              meetingLocation: r.meeting_location,
-              claimedAt: r.claimed_at.toISOString(),
-            }
-          : null,
+      claim: claimOf(r, claimer ? toCard(claimer) : null),
       createdAt: r.created_at.toISOString(),
       queuedAt: r.queued_at.toISOString(),
       queuePosition: r.queue_position == null ? null : Number(r.queue_position),
       resolvedAt: r.resolved_at?.toISOString() ?? null,
       cancelledAt: r.cancelled_at?.toISOString() ?? null,
-      viewer: {
-        canCancel: active && r.viewer_is_requester,
-        canEdit: r.status === "open" && r.viewer_is_requester,
-        canClaim:
-          r.status === "open" &&
-          viewerIsHelper &&
-          !r.viewer_is_requester &&
-          (limit === null || (r.challenge_id != null && limit.includes(Number(r.challenge_id)))),
-        canRelease: r.status === "claimed" && isClaimer,
-        canResolve: r.status === "claimed" && (isClaimer || r.viewer_is_requester),
-        notified: r.viewer_notified,
-      },
+      viewer: viewerFlagsOf(r, viewerIsHelper, isClaimer, limit),
     };
   });
 }
@@ -247,7 +265,7 @@ async function isActiveHelper(db: Queryable, userId: number): Promise<boolean> {
 
 async function viewOne(db: Queryable, viewerId: number, id: number): Promise<HelpRequestView> {
   const { rows } = await db.query<RequestRow>(
-    requestSelect("hr.id = $2 AND hr.event_key = current_edition()", "hr.id", 1),
+    requestSelect("hr.id = $2 AND hr.event_key = current_edition()", "hr.id", "LIMIT 1"),
     [viewerId, id],
   );
   if (!rows[0]) throw new NotFoundError("Help request not found");
@@ -259,6 +277,30 @@ async function viewOne(db: Queryable, viewerId: number, id: number): Promise<Hel
     await challengeLimit(db, viewerId),
   );
   return view as HelpRequestView;
+}
+
+async function assertHelperMayRead(viewerId: number, view: HelpRequestView): Promise<void> {
+  if (!(await isEligibleHelper(pool, viewerId))) throw new NotFoundError("Help request not found");
+  // H65: a helper limited to some challenges only reads those requests
+  // (and any they claimed).
+  const limit = await challengeLimit(pool, viewerId);
+  const own = view.claim?.helper?.userId === viewerId;
+  if (limit && !own && !(view.challenge && limit.includes(view.challenge.id))) {
+    throw new NotFoundError("Help request not found");
+  }
+}
+
+async function requesterProfileFor(
+  viewerId: number,
+  view: HelpRequestView,
+  mine: boolean,
+  canManage: boolean,
+): Promise<DirectoryEntry | null> {
+  const mayOpen =
+    !mine && (canManage || view.viewer.notified || view.claim?.helper?.userId === viewerId);
+  if (!mayOpen || !view.requester) return null;
+  const entries = await visibleDirectoryEntries(pool, [view.requester.userId]);
+  return entries.get(view.requester.userId) ?? null;
 }
 
 /**
@@ -279,24 +321,9 @@ export async function getRequest(
   const view = await viewOne(pool, viewerId, id);
   const mine = view.viewer.canCancel || (await isRequester(pool, viewerId, id));
   if (!mine && !access.canSeeAll && !access.canManage) {
-    if (!(await isEligibleHelper(pool, viewerId)))
-      throw new NotFoundError("Help request not found");
-    // H65: a helper limited to some challenges only reads those requests
-    // (and any they claimed).
-    const limit = await challengeLimit(pool, viewerId);
-    const own = view.claim?.helper?.userId === viewerId;
-    if (limit && !own && !(view.challenge && limit.includes(view.challenge.id))) {
-      throw new NotFoundError("Help request not found");
-    }
+    await assertHelperMayRead(viewerId, view);
   }
-  const mayOpenRequester =
-    !mine && (access.canManage || view.viewer.notified || view.claim?.helper?.userId === viewerId);
-  const requesterProfile =
-    mayOpenRequester && view.requester
-      ? ((await visibleDirectoryEntries(pool, [view.requester.userId])).get(
-          view.requester.userId,
-        ) ?? null)
-      : null;
+  const requesterProfile = await requesterProfileFor(viewerId, view, mine, access.canManage);
   return { ...view, requesterProfile };
 }
 
@@ -313,7 +340,7 @@ export async function listMyRequests(userId: number): Promise<HelpRequestView[]>
     requestSelect(
       "hr.requester_id = $1 AND hr.event_key = current_edition()",
       "hr.created_at DESC, hr.id DESC",
-      50,
+      "LIMIT 50",
     ),
     [userId],
   );
@@ -322,29 +349,55 @@ export async function listMyRequests(userId: number): Promise<HelpRequestView[]>
 
 export async function listInbox(
   userId: number,
-  scope: "open" | "mine",
-): Promise<HelpRequestView[]> {
+  scope: "open" | "mine" | "team",
+  page: OptionalPage = UNPAGED,
+): Promise<{ requests: HelpRequestView[]; total: number }> {
   if (!(await isEligibleHelper(pool, userId))) {
     throw new ForbiddenError("Only mentors, sponsor representatives and staff can offer help", {
       code: ERROR_REASONS.HELPER_NOT_ELIGIBLE,
     });
   }
   const limit = await challengeLimit(pool, userId);
-  const { rows } = await pool.query<RequestRow>(
-    scope === "open"
-      ? requestSelect(
-          `hr.status = 'open' AND hr.event_key = current_edition()
+  const filters = {
+    open: {
+      where: `hr.status = 'open' AND hr.event_key = current_edition()
            AND ($2::int[] IS NULL OR hr.challenge_id = ANY($2::int[]))`,
-          "hr.queued_at, hr.id",
-        )
-      : requestSelect(
-          "hr.claimed_by = $1 AND hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()",
-          "(hr.status = 'claimed') DESC, hr.claimed_at DESC, hr.id DESC",
-          50,
-        ),
-    scope === "open" ? [userId, limit] : [userId],
+      order: "hr.queued_at, hr.id",
+      cap: "",
+    },
+    team: {
+      where: `hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()
+             AND ($2::int[] IS NULL OR hr.challenge_id = ANY($2::int[]) OR hr.claimed_by = $1)`,
+      order:
+        "(hr.status = 'claimed') DESC, COALESCE(hr.resolved_at, hr.claimed_at) DESC, hr.id DESC",
+      cap: "LIMIT 100",
+    },
+    mine: {
+      where:
+        "hr.claimed_by = $1 AND hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()",
+      order: "(hr.status = 'claimed') DESC, hr.claimed_at DESC, hr.id DESC",
+      cap: "LIMIT 50",
+    },
+  }[scope];
+  const params: unknown[] = scope === "mine" ? [userId] : [userId, limit];
+  // A page replaces the unpaged cap so the whole queue stays reachable.
+  const paged = page.limit !== undefined;
+  const { rows } = await pool.query<RequestRow>(
+    requestSelect(filters.where, filters.order, paged ? pageClause(page, params) : filters.cap),
+    params,
   );
-  return toViews(pool, rows, await isActiveHelper(pool, userId), userId, limit);
+  let total = rows.length;
+  if (paged) {
+    const counted = await pool.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM help_requests hr WHERE $1::int IS NOT NULL AND ${filters.where}`,
+      scope === "mine" ? [userId] : [userId, limit],
+    );
+    total = counted.rows[0]?.total ?? 0;
+  }
+  return {
+    requests: await toViews(pool, rows, await isActiveHelper(pool, userId), userId, limit),
+    total,
+  };
 }
 
 /**
@@ -472,6 +525,12 @@ async function routeAudience(
   return { routing: "fallback", userIds: candidates.map((r) => Number(r.user_id)) };
 }
 
+async function assertAttendeeWhenRestricted(client: PoolClient, userId: number): Promise<void> {
+  if ((await eventAccessOnly(client)) && !(await hasEventAccess(client, userId))) {
+    throw new ForbiddenError("The help desk is only available to event attendees");
+  }
+}
+
 export async function createRequest(
   userId: number,
   input: CreateRequestInput,
@@ -479,19 +538,11 @@ export async function createRequest(
   const topicIds = [...new Set(input.topicIds)].sort((a, b) => a - b);
   const result = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
-    if ((await eventAccessOnly(client)) && !(await hasEventAccess(client, userId))) {
-      throw new ForbiddenError("The help desk is only available to event attendees");
-    }
+    await assertAttendeeWhenRestricted(client, userId);
     await assertHelpdeskOpen(client);
     await assertTopicsExist(client, topicIds);
     const challengeId = input.challengeId ?? null;
-    if (challengeId != null) {
-      const { rows } = await client.query(
-        "SELECT 1 FROM challenges WHERE id = $1 AND visibility = 'visible' AND is_test_account = false AND event_key = current_edition()",
-        [challengeId],
-      );
-      if (!rows[0]) throw new BadRequestError("Choose a visible challenge", { challengeId });
-    }
+    await assertVisibleChallenge(client, challengeId);
     const active = await client.query<{ id: number }>(
       "SELECT id FROM help_requests WHERE status IN ('open', 'claimed') AND requester_id = $1 AND event_key = current_edition()",
       [userId],
@@ -588,6 +639,98 @@ export async function createRequest(
   return viewOne(pool, userId, result.id);
 }
 
+function assertEditable(req: LockedRequest): void {
+  if (req.status === "claimed") {
+    throw new ConflictError("A helper already claimed this request", {
+      code: ERROR_REASONS.HELP_REQUEST_ALREADY_CLAIMED,
+    });
+  }
+  if (req.status !== "open") {
+    throw new ConflictError("This help request is closed", {
+      code: ERROR_REASONS.HELP_REQUEST_CLOSED,
+    });
+  }
+}
+
+async function assertVisibleChallenge(client: PoolClient, challengeId: number | null) {
+  if (challengeId == null) return;
+  const { rows } = await client.query(
+    "SELECT 1 FROM challenges WHERE id = $1 AND visibility = 'visible' AND is_test_account = false AND event_key = current_edition()",
+    [challengeId],
+  );
+  if (!rows[0]) throw new BadRequestError("Choose a visible challenge", { challengeId });
+}
+
+interface EditSnapshot {
+  description: string;
+  location: string;
+  other: boolean;
+  challenge_id: number | null;
+  prefer_sponsor: boolean;
+  routing: RoutingOutcome;
+  topic_ids: number[];
+}
+
+async function loadEditSnapshot(client: PoolClient, id: number): Promise<EditSnapshot> {
+  const { rows } = await client.query<EditSnapshot>(
+    `SELECT hr.description, hr.location, hr.other, hr.challenge_id, hr.prefer_sponsor, hr.routing,
+            COALESCE((SELECT array_agg(topic_id ORDER BY topic_id) FROM help_request_topics
+                       WHERE request_id = hr.id), '{}') AS topic_ids
+       FROM help_requests hr WHERE hr.id = $1`,
+    [id],
+  );
+  return rows[0] as EditSnapshot;
+}
+
+async function notifyNewRecipients(
+  client: PoolClient,
+  id: number,
+  fresh: number[],
+  topicIds: number[],
+  location: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO help_request_recipients (request_id, user_id)
+     SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING`,
+    [id, fresh],
+  );
+  const { rows: names } = await client.query<{ name: string }>(
+    `SELECT t.name FROM help_topics t WHERE t.id = ANY($1::int[]) ORDER BY lower(t.name)`,
+    [topicIds],
+  );
+  const topicNames = names.map((n) => n.name);
+  await notifyMany(
+    client,
+    fresh.map((helperId) => ({
+      userId: helperId,
+      category: HELPDESK_CATEGORY,
+      channels: CHANNELS,
+      payload: {
+        template: topicNames.length === 0 ? "helpdesk.requestOther" : "helpdesk.request",
+        vars: { topics: topicNames.join(", "), location },
+        kind: "request_created",
+        requestId: id,
+      },
+    })),
+  );
+}
+
+function changedEditFields(
+  old: EditSnapshot,
+  input: EditRequestInput,
+  topicIds: number[],
+  challengeId: number | null,
+): string[] {
+  return [
+    old.description !== input.description && "description",
+    old.location !== input.location && "location",
+    old.other !== input.other && "other",
+    JSON.stringify(old.topic_ids.map(Number)) !== JSON.stringify(topicIds) && "topicIds",
+    (old.challenge_id == null ? null : Number(old.challenge_id)) !== challengeId && "challengeId",
+    old.prefer_sponsor !== input.preferSponsor && "preferSponsor",
+  ].filter((field): field is string => typeof field === "string");
+}
+
 /**
  * H64, H65: the requesting side edits an OPEN request. It takes the same
  * validation as creation, goes to the end of the queue (`queued_at = now()`)
@@ -606,41 +749,11 @@ export async function editRequest(
     const req = await lockRequest(client, id);
     const side = await requestingSide(client, req.requester_id);
     if (!side.includes(userId)) throw new NotFoundError("Help request not found");
-    if (req.status === "claimed") {
-      throw new ConflictError("A helper already claimed this request", {
-        code: ERROR_REASONS.HELP_REQUEST_ALREADY_CLAIMED,
-      });
-    }
-    if (req.status !== "open") {
-      throw new ConflictError("This help request is closed", {
-        code: ERROR_REASONS.HELP_REQUEST_CLOSED,
-      });
-    }
+    assertEditable(req);
     await assertTopicsExist(client, topicIds);
     const challengeId = input.challengeId ?? null;
-    if (challengeId != null) {
-      const { rows } = await client.query(
-        "SELECT 1 FROM challenges WHERE id = $1 AND visibility = 'visible' AND is_test_account = false AND event_key = current_edition()",
-        [challengeId],
-      );
-      if (!rows[0]) throw new BadRequestError("Choose a visible challenge", { challengeId });
-    }
-    const { rows: before } = await client.query<{
-      description: string;
-      location: string;
-      other: boolean;
-      challenge_id: number | null;
-      prefer_sponsor: boolean;
-      routing: RoutingOutcome;
-      topic_ids: number[];
-    }>(
-      `SELECT hr.description, hr.location, hr.other, hr.challenge_id, hr.prefer_sponsor, hr.routing,
-              COALESCE((SELECT array_agg(topic_id ORDER BY topic_id) FROM help_request_topics
-                         WHERE request_id = hr.id), '{}') AS topic_ids
-         FROM help_requests hr WHERE hr.id = $1`,
-      [id],
-    );
-    const old = before[0] as NonNullable<(typeof before)[number]>;
+    await assertVisibleChallenge(client, challengeId);
+    const old = await loadEditSnapshot(client, id);
     const existing = await recipientIds(client, id);
     const audience = await routeAudience(
       client,
@@ -677,39 +790,9 @@ export async function editRequest(
       );
     }
     if (fresh.length > 0) {
-      await client.query(
-        `INSERT INTO help_request_recipients (request_id, user_id)
-         SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING`,
-        [id, fresh],
-      );
-      const { rows: names } = await client.query<{ name: string }>(
-        `SELECT t.name FROM help_topics t WHERE t.id = ANY($1::int[]) ORDER BY lower(t.name)`,
-        [topicIds],
-      );
-      const topicNames = names.map((n) => n.name);
-      await notifyMany(
-        client,
-        fresh.map((helperId) => ({
-          userId: helperId,
-          category: HELPDESK_CATEGORY,
-          channels: CHANNELS,
-          payload: {
-            template: topicNames.length === 0 ? "helpdesk.requestOther" : "helpdesk.request",
-            vars: { topics: topicNames.join(", "), location: input.location },
-            kind: "request_created",
-            requestId: id,
-          },
-        })),
-      );
+      await notifyNewRecipients(client, id, fresh, topicIds, input.location);
     }
-    const changedFields = [
-      old.description !== input.description && "description",
-      old.location !== input.location && "location",
-      old.other !== input.other && "other",
-      JSON.stringify(old.topic_ids.map(Number)) !== JSON.stringify(topicIds) && "topicIds",
-      (old.challenge_id == null ? null : Number(old.challenge_id)) !== challengeId && "challengeId",
-      old.prefer_sponsor !== input.preferSponsor && "preferSponsor",
-    ].filter((field): field is string => typeof field === "string");
+    const changedFields = changedEditFields(old, input, topicIds, challengeId);
     await audit(client, {
       actorId: userId,
       entityType: "help_request",
@@ -754,6 +837,40 @@ async function helperName(db: Queryable, userId: number): Promise<string> {
   return rows[0]?.name ?? "";
 }
 
+// H65: a helper limited to some challenges cannot see, so cannot claim, others.
+async function assertClaimVisible(client: PoolClient, helperId: number, req: LockedRequest) {
+  const limit = await challengeLimit(client, helperId);
+  if (limit && !(req.challenge_id != null && limit.includes(Number(req.challenge_id)))) {
+    throw new NotFoundError("Help request not found");
+  }
+}
+
+function isRepeatClaimByWinner(
+  req: LockedRequest,
+  helperId: number,
+  mode: ClaimInput["mode"],
+  meetingLocation: string | null,
+): boolean {
+  if (req.status !== "claimed" || Number(req.claimed_by) !== helperId) return false;
+  if (req.meeting_mode === mode && req.meeting_location === meetingLocation) return true;
+  throw new ConflictError("You already claimed this request; release it to change the meeting", {
+    code: ERROR_REASONS.HELP_REQUEST_ALREADY_CLAIMED,
+  });
+}
+
+function assertClaimable(req: LockedRequest): void {
+  if (req.status === "claimed") {
+    throw new ConflictError("Another helper already claimed this request", {
+      code: ERROR_REASONS.HELP_REQUEST_ALREADY_CLAIMED,
+    });
+  }
+  if (req.status !== "open") {
+    throw new ConflictError("This help request is closed", {
+      code: ERROR_REASONS.HELP_REQUEST_CLOSED,
+    });
+  }
+}
+
 /**
  * H66: exactly one helper wins. The row lock serializes concurrent claims;
  * a retry by the winner (same mode and place) returns the existing claim
@@ -773,32 +890,9 @@ export async function claimRequest(
       });
     }
     const req = await lockRequest(client, id);
-    // H65: a helper limited to some challenges cannot see, so cannot claim, others.
-    const limit = await challengeLimit(client, helperId);
-    if (limit && !(req.challenge_id != null && limit.includes(Number(req.challenge_id)))) {
-      throw new NotFoundError("Help request not found");
-    }
-    if (req.status === "claimed" && Number(req.claimed_by) === helperId) {
-      if (req.meeting_mode === input.mode && req.meeting_location === meetingLocation) {
-        return null;
-      }
-      throw new ConflictError(
-        "You already claimed this request; release it to change the meeting",
-        {
-          code: ERROR_REASONS.HELP_REQUEST_ALREADY_CLAIMED,
-        },
-      );
-    }
-    if (req.status === "claimed") {
-      throw new ConflictError("Another helper already claimed this request", {
-        code: ERROR_REASONS.HELP_REQUEST_ALREADY_CLAIMED,
-      });
-    }
-    if (req.status !== "open") {
-      throw new ConflictError("This help request is closed", {
-        code: ERROR_REASONS.HELP_REQUEST_CLOSED,
-      });
-    }
+    await assertClaimVisible(client, helperId, req);
+    if (isRepeatClaimByWinner(req, helperId, input.mode, meetingLocation)) return null;
+    assertClaimable(req);
     const side = await requestingSide(client, req.requester_id);
     if (side.includes(helperId) || req.requester_id === helperId) {
       throw new ConflictError("You cannot claim your own request", {

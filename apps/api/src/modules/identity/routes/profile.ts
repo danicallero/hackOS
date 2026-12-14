@@ -21,6 +21,8 @@ import { idempotencyGuard, replayCompletedIdempotency } from "../../../lib/idemp
 import { likeTokens, matchesAllTokens } from "../../../lib/like.js";
 import { photoUrl } from "../../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { grantedRoleNameSql } from "../../applications/granted-role.js";
+import { computeAvailableActions } from "../../applications/response-details.js";
 import { getEventTimezone } from "../../event/service.js";
 import { languageSchema } from "../../logistics/schemas.js";
 import { reconcileTicketAccess } from "../../logistics/tickets.js";
@@ -327,6 +329,18 @@ async function hasAcceptedApplication(db: Queryable, userId: number): Promise<bo
   return rows.length > 0;
 }
 
+function changesDietary(patch: Record<string, unknown>, current: UserRow): boolean {
+  const intolerances = patch.foodIntolerances as number[] | undefined;
+  if (intolerances !== undefined) {
+    const sorted = (list: number[]) => JSON.stringify([...list].sort((a, b) => a - b));
+    if (sorted(intolerances) !== sorted(current.food_intolerances ?? [])) return true;
+  }
+  return (
+    patch.foodIntoleranceNotes !== undefined &&
+    patch.foodIntoleranceNotes !== current.food_intolerance_notes
+  );
+}
+
 /**
  * H7/M1.5: name, shirt size and dietary info are committed to badges, orders
  * and headcounts once an application is accepted. Only a changed value is
@@ -339,12 +353,6 @@ async function assertProfileEditAllowed(
 ): Promise<void> {
   const changed = (field: string, stored: unknown) =>
     patch[field] !== undefined && patch[field] !== stored;
-  const intolerances = patch.foodIntolerances as number[] | undefined;
-  const changingDietary =
-    (intolerances !== undefined &&
-      JSON.stringify([...intolerances].sort()) !==
-        JSON.stringify([...(current.food_intolerances ?? [])].sort())) ||
-    changed("foodIntoleranceNotes", current.food_intolerance_notes);
   // Dietary data may be written once after acceptance, while no answer
   // exists; any recorded answer (even an empty one) locks it for good.
   const dietaryLocked =
@@ -353,7 +361,7 @@ async function assertProfileEditAllowed(
     changed("name", current.name) ||
     changed("surname", current.surname) ||
     changed("shirtSize", current.shirt_size) ||
-    (changingDietary && dietaryLocked)
+    (dietaryLocked && changesDietary(patch, current))
   ) {
     if (await hasAcceptedApplication(db, current.id)) {
       throw new ConflictError(
@@ -362,6 +370,53 @@ async function assertProfileEditAllowed(
       );
     }
   }
+}
+
+async function readHasStatisticsPanels(client: Queryable, userId: number): Promise<boolean> {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+     SELECT 1
+     FROM (
+       SELECT DISTINCT ON (scope_key, panel_key) state
+       FROM (
+         SELECT sa.scope_key, sa.panel_key, sa.state, r.position
+           FROM statistics_scope_panel_role_access sa
+           JOIN user_roles ur ON ur.role_id = sa.role_id AND ur.user_id = $1
+             AND (ur.event_key IS NULL OR ur.event_key = current_edition())
+           JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+          WHERE sa.state <> 'inherit'
+       ) decisions
+       ORDER BY scope_key, panel_key, position DESC,
+         CASE state WHEN 'deny' THEN 2 WHEN 'allow' THEN 1 ELSE 0 END DESC
+     ) AS effective
+     WHERE effective.state = 'allow'
+   ) AS "exists"`,
+    [userId],
+  );
+  return Boolean(rows[0]?.exists);
+}
+
+function pendingTasksFor({
+  eventAccess,
+  dietaryLocked,
+  isSponsorRep,
+  onboarding,
+}: {
+  eventAccess: boolean;
+  dietaryLocked: boolean;
+  isSponsorRep: boolean;
+  onboarding: Awaited<ReturnType<typeof readOnboarding>>;
+}): (typeof PENDING_PROFILE_TASKS)[number][] {
+  const tasks: (typeof PENDING_PROFILE_TASKS)[number][] = [];
+  if (!eventAccess) return tasks;
+  if (
+    !dietaryLocked &&
+    onboarding.steps.some((step) => step.step === "dietary" && step.status === "pending")
+  ) {
+    tasks.push("dietary");
+  }
+  if (isSponsorRep && onboarding.pendingMealRsvps) tasks.push("meal_plan");
+  return tasks;
 }
 
 /** Applies a validated patch inside a transaction, auditing when actor != target. */
@@ -606,27 +661,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           const hasQueueItems = await hasMyQueueItems(userId, client);
           const canCreateProject = await canCreateMyProject(userId, client);
           const profileLocked = await hasAcceptedApplication(client, userId);
-          const statisticsPanels = await client.query(
-            `SELECT EXISTS (
-             SELECT 1
-             FROM (
-               SELECT DISTINCT ON (scope_key, panel_key) state
-               FROM (
-                 SELECT sa.scope_key, sa.panel_key, sa.state, r.position
-                   FROM statistics_scope_panel_role_access sa
-                   JOIN user_roles ur ON ur.role_id = sa.role_id AND ur.user_id = $1
-                     AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-                   JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-                  WHERE sa.state <> 'inherit'
-               ) decisions
-               ORDER BY scope_key, panel_key, position DESC,
-                 CASE state WHEN 'deny' THEN 2 WHEN 'allow' THEN 1 ELSE 0 END DESC
-             ) AS effective
-             WHERE effective.state = 'allow'
-           ) AS "exists"`,
-            [userId],
-          );
-          const hasStatisticsPanels = Boolean(statisticsPanels.rows[0]?.exists);
+          const hasStatisticsPanels = await readHasStatisticsPanels(client, userId);
           const removalStatus: PendingAccountRemovalStatus =
             row.account_state === "active"
               ? { status: "active" }
@@ -636,23 +671,18 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           const eventTimezone = await getEventTimezone(client);
           const currentAttendanceKind = await attendanceKind(client, userId);
           const scopedEdition = await readScopedEdition(client);
-          const pendingProfileTasks: (typeof PENDING_PROFILE_TASKS)[number][] = [];
           // H7: after acceptance dietary data may be written once; any recorded answer
           // locks it, so a locked profile is never asked and only staff change it.
           const dietaryLocked =
             profileLocked &&
             (row.dietary_confirmed_at !== null || row.dietary_data_state === "present");
           const onboarding = await readOnboarding(client, userId);
-          if (
-            eventAccess &&
-            !dietaryLocked &&
-            onboarding.steps.some((step) => step.step === "dietary" && step.status === "pending")
-          ) {
-            pendingProfileTasks.push("dietary");
-          }
-          if (eventAccess && membership.isSponsorRep && onboarding.pendingMealRsvps) {
-            pendingProfileTasks.push("meal_plan");
-          }
+          const pendingProfileTasks = pendingTasksFor({
+            eventAccess,
+            dietaryLocked,
+            isSponsorRep: membership.isSponsorRep,
+            onboarding,
+          });
           return {
             ...serializeUser(row, removalStatus),
             visibleRoleName: roles.find((r) => r.isVisible)?.name ?? null,
@@ -1471,8 +1501,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
   );
 
   // A user's application responses (D): what the admin panel's "Applications" tab
-  // shows. Returns the same shape as the response-detail endpoint but scoped to
-  // one user, without food/shirt data (those go on the general profile tab).
+  // shows (H7). Review visibility follows the application response detail (H13).
   api.get(
     "/api/users/:id/responses",
     {
@@ -1481,7 +1510,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a user's application responses",
         description:
-          "Staff read (USERS_READ) of every application response the user submitted, with staff notes and reviews.",
+          "Lists a user’s application responses and staff notes (USERS_READ). Application reviewers and decision makers see their own reviews. APPLICATIONS_MANAGE grants visibility of all reviews to those callers (H13).",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: z.object({
@@ -1516,15 +1545,16 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       await assertProfileSubjectScope(req.userId as number, userId);
       // Verify user exists
       await fetchUser(pool, userId);
+      const context = getRequestAuthorizationContext(req);
+      const canReadReviews =
+        (await userHasCapability(context, CAPABILITIES.APPLICATIONS_REVIEW)) ||
+        (await userHasCapability(context, CAPABILITIES.APPLICATIONS_DECIDE));
+      const canViewAllReviews =
+        canReadReviews && (await userHasCapability(context, CAPABILITIES.APPLICATIONS_MANAGE));
 
       const { rows: responseRows } = await pool.query(
         `SELECT r.*, u.notes AS staff_notes, a.name AS app_name,
-                (SELECT ro.name
-                   FROM application_grants_roles agr
-                   JOIN roles ro ON ro.id = agr.role_id AND ro.deleted_at IS NULL
-                  WHERE agr.application_id = a.id
-                  ORDER BY ro.position DESC
-                  LIMIT 1) AS app_granted_role_name,
+                ${grantedRoleNameSql("a", "app_granted_role_name")},
                 COALESCE(
                   jsonb_agg(
                     jsonb_build_object(
@@ -1538,11 +1568,12 @@ export function registerProfileRoutes(app: FastifyInstance): void {
          FROM application_responses r
          JOIN applications a ON a.id = r.application_id
          JOIN users u ON u.id = r.user_id
-         LEFT JOIN applicant_reviews ar ON ar.response_id = r.id
+         LEFT JOIN applicant_reviews ar
+           ON ar.response_id = r.id AND ($2::boolean OR ar.author_id = $3::integer)
          WHERE r.user_id = $1
          GROUP BY r.id, a.id, u.notes
          ORDER BY r.id DESC`,
-        [userId],
+        [userId, canViewAllReviews, canReadReviews ? req.userId : null],
       );
 
       const responses = responseRows.map((row: Record<string, unknown>) => {
@@ -1570,36 +1601,4 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       return { responses };
     },
   );
-}
-
-// Compute available staff actions for a response based on its status.
-// Duplicated from applications/service.ts to avoid cross-module import of a
-// pure function. Only USERS_READ-visible; the action names align with the
-// admin panel's button rendering logic.
-function computeAvailableActions(status: string): string[] {
-  const actions: string[] = ["staff-notes"];
-  switch (status) {
-    case "review":
-      actions.push("my-review");
-      break;
-    case "accepted_internal":
-    case "rejected_internal":
-    case "waitlist_internal":
-      actions.push("decide", "revert-decision", "send-decision");
-      break;
-    case "accepted":
-      actions.push("resend-decision", "revert-decision", "confirm-link", "decline-override");
-      break;
-    case "rejected":
-      actions.push("re-accept", "resend-decision", "revert-decision");
-      break;
-    case "confirmed":
-      actions.push("decline-override");
-      break;
-    case "declined":
-    case "expired":
-      actions.push("re-accept");
-      break;
-  }
-  return actions;
 }

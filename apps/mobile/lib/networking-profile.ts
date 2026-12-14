@@ -23,6 +23,8 @@ export interface NetworkingProfile {
   cv: { filename: string; source: "application" | "upload" } | null;
   /** Stamped the first time the person shares; null means never created. */
   consentedAt: string | null;
+  /** Stamped by an explicit onboarding answer, sharing or staying hidden. */
+  onboardingCompletedAt?: string | null;
   /** The card exactly as people who scan the owner see it. */
   preview: DirectoryEntry;
 }

@@ -145,8 +145,15 @@ GPUL logo is `apps/api/assets/certificate/logo.png` (rasterized from the
 organisation's `default.svg`); it is drawn top right (the Docker image already copies `assets/`). The PDF
 embeds subsets of Arimo (`apps/api/assets/fonts`, read from `process.cwd()` like the logo), so accented and
 non-Latin names print as written. Emoji are dropped; a letter or digit the font lacks (for example CJK) makes
-issuing fail with 409 rather than altering the name. The logo is a 384 px palette PNG and the footer QR a 1-bit
+issuing fail with 409 rather than altering the name. `embedDocumentFont` pads every subset glyph to an even
+length, because `@pdf-lib/fontkit` writes the short `loca` format without padding and viewers then drop the
+letters that follow an odd-length glyph while the text stays selectable. The logo is a 384 px palette PNG and the footer QR a 1-bit
 PNG; with the embedded fonts a stored copy is about 28 KB.
+
+`GET /api/certificates/participants` and `GET /api/certificates/issued` return
+everything without `limit`; with `limit` (1-200) and `offset` they return one
+page of the same ordering plus `total` (the university filter applies before
+counting). The CSV exports are never paged.
 
 ## Configurable types and guest register
 

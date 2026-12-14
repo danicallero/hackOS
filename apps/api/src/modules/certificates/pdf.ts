@@ -152,19 +152,10 @@ export function statesHours(
   return variant === "hours";
 }
 
-/**
- * #1083: the certificate PDF. One A4 page (a second only for a long activity
- * list), issued by the organization: no personal signature. The QR and code are
- * stamped once when the copy is generated (`stampCopyFooter`).
- */
-export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Array> {
-  const { snapshot, variant, locale, issuedAt, dni } = input;
-  const copy = COPY[locale];
-  const pdf = await PDFDocument.create();
-  const admission = snapshot.admissionLetter === "hackudc-2027" ? ADMISSION_LETTER[locale] : null;
-  pdf.setTitle(admission?.title ?? snapshot.templateTitle ?? copy.title);
-  pdf.setProducer("hackOS");
-  pdf.setCreationDate(issuedAt);
+type RichPart = { text: string; bold?: boolean };
+
+/** Top-to-bottom writer over a growing A4 document; the cursor and page live here. */
+async function createWriter(pdf: PDFDocument) {
   const regular = await embedDocumentFont(pdf, "regular");
   const bold = await embedDocumentFont(pdf, "bold");
   const width = PAGE.width - MARGIN * 2;
@@ -186,12 +177,7 @@ export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Arr
   };
 
   /** A paragraph whose pieces may be bold, wrapped as one flow. */
-  const rich = (
-    parts: { text: string; bold?: boolean }[],
-    size: number,
-    gap: number,
-    indent = 0,
-  ) => {
+  const rich = (parts: RichPart[], size: number, gap: number, indent = 0) => {
     const words = parts.flatMap((part) => {
       const font = part.bold ? bold : regular;
       return printable(font, part.text)
@@ -223,16 +209,13 @@ export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Arr
     y -= gap;
   };
 
-  const from = formatDate(snapshot.eventStartsAt, locale, snapshot.timezone);
-  const to = formatDate(snapshot.eventEndsAt, locale, snapshot.timezone);
-  const fullName = [snapshot.name, snapshot.surname].filter(Boolean).join(" ");
-
-  // The organisation's logo, when its file is present, top right.
-  const logo = await readFile(join(process.cwd(), "assets", "certificate", "logo.png")).catch(
-    () => null,
-  );
-  if (logo) {
-    const image = await pdf.embedPng(logo);
+  /** The organisation's logo, when its file is present, top right. */
+  const logo = async () => {
+    const file = await readFile(join(process.cwd(), "assets", "certificate", "logo.png")).catch(
+      () => null,
+    );
+    if (!file) return;
+    const image = await pdf.embedPng(file);
     const scaled = image.scale(Math.min(96 / image.width, 96 / image.height));
     page.drawImage(image, {
       x: PAGE.width - MARGIN - scaled.width,
@@ -241,103 +224,144 @@ export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Arr
       height: scaled.height,
     });
     y -= scaled.height + 24;
-  }
+  };
 
-  if (admission) {
-    const date = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
-      dateStyle: "long",
-      timeZone: snapshot.timezone,
-    }).format(issuedAt);
-    paragraph(admission.title, bold, 14, 14);
-    paragraph(`${admission.date}: ${date}`, regular, 11, 14);
-    paragraph(admission.greeting, regular, 11.5, 12);
-    const emphasis = (text: string) =>
-      text.split("**").map((part, index) => ({ text: part, bold: index % 2 === 1 }));
-    const [before, after] = admission
-      .invitation(snapshot.issuerName, snapshot.issuerTaxId ?? "", "{recipient}")
-      .split("{recipient}");
-    rich(
-      [
-        { text: before ?? "" },
-        { text: fullName, bold: true },
-        { text: dni != null ? ` (${admission.identification}: ${dni})` : "" },
-        ...emphasis(after ?? ""),
-      ],
-      11.5,
-      12,
-      12,
-    );
-    for (const body of [
-      admission.venue,
-      admission.event,
-      admission.provisions,
-      admission.contact,
-    ]) {
-      rich(emphasis(body), 11.5, 12, 12);
-    }
-    paragraph(admission.issued(snapshot.issuerName), regular, 11, 0);
-    return pdf.save();
-  }
+  const skip = (amount: number) => {
+    y -= amount;
+  };
 
-  const passport = snapshot.documentKind === "passport";
-  paragraph(snapshot.templateTitle ?? copy.title, bold, 16, 18);
-  paragraph(copy.by(snapshot.issuerName, snapshot.issuerTaxId), regular, 12, 18);
+  return { regular, bold, paragraph, rich, logo, skip };
+}
 
-  if (snapshot.templateBody != null) {
-    // The wording names the person where its author put {recipient}: bold
-    // there, with their document beside it, like the built-in certificates.
-    const identity = dni ? ` (${copy.document(passport)} ${dni})` : "";
-    const at = fullName ? snapshot.templateBody.indexOf(fullName) : -1;
-    rich(
-      at < 0
-        ? [{ text: fullName, bold: true }, { text: `${identity}. ${snapshot.templateBody}` }]
-        : [
-            { text: snapshot.templateBody.slice(0, at) },
-            { text: fullName, bold: true },
-            { text: `${identity}${snapshot.templateBody.slice(at + fullName.length)}` },
-          ],
-      12,
-      14,
-    );
-    if (statesHours(snapshot, variant))
-      paragraph(copy.hours(formatHours(snapshot.hours, locale)), bold, 12, 14);
-    paragraph(
-      copy.issued(formatDate(issuedAt.toISOString(), locale, snapshot.timezone)),
-      regular,
-      12,
-      22,
-    );
-    return pdf.save();
+type Writer = Awaited<ReturnType<typeof createWriter>>;
+
+const emphasis = (text: string): RichPart[] =>
+  text.split("**").map((part, index) => ({ text: part, bold: index % 2 === 1 }));
+
+const fullNameOf = (snapshot: CertificateSnapshot) =>
+  [snapshot.name, snapshot.surname].filter(Boolean).join(" ");
+
+function writeAdmissionLetter(
+  w: Writer,
+  input: RenderInput,
+  admission: (typeof ADMISSION_LETTER)[CertificateLocale],
+) {
+  const { snapshot, locale, issuedAt, dni } = input;
+  const date = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+    dateStyle: "long",
+    timeZone: snapshot.timezone,
+  }).format(issuedAt);
+  w.paragraph(admission.title, w.bold, 14, 14);
+  w.paragraph(`${admission.date}: ${date}`, w.regular, 11, 14);
+  w.paragraph(admission.greeting, w.regular, 11.5, 12);
+  const [before, after] = admission
+    .invitation(snapshot.issuerName, snapshot.issuerTaxId ?? "", "{recipient}")
+    .split("{recipient}");
+  w.rich(
+    [
+      { text: before ?? "" },
+      { text: fullNameOf(snapshot), bold: true },
+      { text: dni != null ? ` (${admission.identification}: ${dni})` : "" },
+      ...emphasis(after ?? ""),
+    ],
+    11.5,
+    12,
+    12,
+  );
+  for (const body of [admission.venue, admission.event, admission.provisions, admission.contact]) {
+    w.rich(emphasis(body), 11.5, 12, 12);
   }
-  paragraph(copy.certifies, bold, 12, 14);
-  const person = copy.person(dni, passport);
-  rich(
+  w.paragraph(admission.issued(snapshot.issuerName), w.regular, 11, 0);
+}
+
+function issuedLine(w: Writer, input: RenderInput) {
+  const { snapshot, locale, issuedAt } = input;
+  const date = formatDate(issuedAt.toISOString(), locale, snapshot.timezone);
+  w.paragraph(COPY[locale].issued(date), w.regular, 12, 22);
+}
+
+/** The wording names the person where its author put {recipient}: bold there, with their document beside it. */
+function writeCustomBody(w: Writer, input: RenderInput, body: string) {
+  const { snapshot, variant, locale, dni } = input;
+  const copy = COPY[locale];
+  const fullName = fullNameOf(snapshot);
+  const identity = dni ? ` (${copy.document(snapshot.documentKind === "passport")} ${dni})` : "";
+  const at = fullName ? body.indexOf(fullName) : -1;
+  w.rich(
+    at < 0
+      ? [{ text: fullName, bold: true }, { text: `${identity}. ${body}` }]
+      : [
+          { text: body.slice(0, at) },
+          { text: fullName, bold: true },
+          { text: `${identity}${body.slice(at + fullName.length)}` },
+        ],
+    12,
+    14,
+  );
+  if (statesHours(snapshot, variant))
+    w.paragraph(copy.hours(formatHours(snapshot.hours, locale)), w.bold, 12, 14);
+  issuedLine(w, input);
+}
+
+function writeVariantBody(w: Writer, input: RenderInput) {
+  const { snapshot, variant, locale } = input;
+  const copy = COPY[locale];
+  if (variant === "participation") w.paragraph(copy.participation, w.regular, 12, 14);
+  if (variant === "hours")
+    w.paragraph(copy.hours(formatHours(snapshot.hours, locale)), w.bold, 12, 14);
+  if (variant !== "activities") return;
+  w.paragraph(copy.activities, w.bold, 12, 6);
+  for (const activity of snapshot.activities) {
+    const date = formatDate(activity.at, locale, snapshot.timezone);
+    w.paragraph(`- ${activity.name} (${date})`, w.regular, 11, 0);
+  }
+  w.skip(12);
+}
+
+function writeStandardBody(w: Writer, input: RenderInput) {
+  const { snapshot, locale, dni } = input;
+  const copy = COPY[locale];
+  w.paragraph(copy.certifies, w.bold, 12, 14);
+  const person = copy.person(dni, snapshot.documentKind === "passport");
+  const from = formatDate(snapshot.eventStartsAt, locale, snapshot.timezone);
+  const to = formatDate(snapshot.eventEndsAt, locale, snapshot.timezone);
+  w.rich(
     [
       { text: person.before },
-      { text: fullName, bold: true },
+      { text: fullNameOf(snapshot), bold: true },
       { text: `${person.after}${copy.took(snapshot.eventName, snapshot.venue, from, to)}` },
     ],
     12,
     14,
   );
+  writeVariantBody(w, input);
+  w.paragraph(copy.closing, w.regular, 12, 8);
+  issuedLine(w, input);
+}
 
-  if (variant === "participation") paragraph(copy.participation, regular, 12, 14);
-  if (variant === "hours") paragraph(copy.hours(formatHours(snapshot.hours, locale)), bold, 12, 14);
-  if (variant === "activities") {
-    paragraph(copy.activities, bold, 12, 6);
-    for (const activity of snapshot.activities) {
-      const date = formatDate(activity.at, locale, snapshot.timezone);
-      paragraph(`- ${activity.name} (${date})`, regular, 11, 0);
-    }
-    y -= 12;
+/**
+ * #1083: the certificate PDF. One A4 page (a second only for a long activity
+ * list), issued by the organization: no personal signature. The QR and code are
+ * stamped once when the copy is generated (`stampCopyFooter`).
+ */
+export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Array> {
+  const { snapshot, locale, issuedAt } = input;
+  const copy = COPY[locale];
+  const pdf = await PDFDocument.create();
+  const admission = snapshot.admissionLetter === "hackudc-2027" ? ADMISSION_LETTER[locale] : null;
+  pdf.setTitle(admission?.title ?? snapshot.templateTitle ?? copy.title);
+  pdf.setProducer("hackOS");
+  pdf.setCreationDate(issuedAt);
+  const writer = await createWriter(pdf);
+  await writer.logo();
+
+  if (admission) {
+    writeAdmissionLetter(writer, input, admission);
+    return pdf.save();
   }
-
-  paragraph(copy.closing, regular, 12, 8);
-  paragraph(
-    copy.issued(formatDate(issuedAt.toISOString(), locale, snapshot.timezone)),
-    regular,
-    12,
-    22,
-  );
+  writer.paragraph(snapshot.templateTitle ?? copy.title, writer.bold, 16, 18);
+  writer.paragraph(copy.by(snapshot.issuerName, snapshot.issuerTaxId), writer.regular, 12, 18);
+  if (snapshot.templateBody != null) writeCustomBody(writer, input, snapshot.templateBody);
+  else writeStandardBody(writer, input);
   return pdf.save();
 }

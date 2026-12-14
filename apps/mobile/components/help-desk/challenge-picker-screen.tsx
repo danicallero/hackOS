@@ -8,6 +8,7 @@ import { setChallengeSelection, useChallengeSelection } from "@/lib/help-challen
 import type { HelpChallenge } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useHelpResource } from "@/lib/use-help-resource";
+import { HelpGlassInk } from "./surface";
 
 type PickableChallenge = HelpChallenge & { mine?: boolean };
 
@@ -18,6 +19,14 @@ type PickableChallenge = HelpChallenge & { mine?: boolean };
  * project challenges come first.
  */
 export function HelpChallengePickerScreen() {
+  return (
+    <HelpGlassInk>
+      <HelpChallengePickerScreenBody />
+    </HelpGlassInk>
+  );
+}
+
+function HelpChallengePickerScreenBody() {
   const { t } = useLocale();
   const router = useRouter();
   const { selected } = useChallengeSelection();

@@ -51,6 +51,8 @@ function snapshotOf(row: Record<string, unknown>) {
   };
 }
 
+const DEFAULT_WAITING_AREA_CAP = 2;
+
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
   criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
   max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
@@ -267,35 +269,60 @@ async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number
   return Number(created.rows[0].id);
 }
 
+/** title/criteria stay in sync with their i18n .en so plain-string consumers (queue, projects, exports) keep working. */
+async function newChallengeTitle(client: Queryable, input: CreateChallengeBody) {
+  const titleI18n = input.titleI18n;
+  const title = titleI18n?.en.trim() || input.title;
+  if (title) return { title, titleI18n };
+  const { rows } = await client.query<{ name: string }>(
+    `SELECT name FROM enterprises WHERE id = $1`,
+    [input.enterpriseId],
+  );
+  const name = rows[0]!.name;
+  const named = { en: `${name} challenge`, es: `Reto de ${name}`, gl: `Reto de ${name}` };
+  return { title: named.en, titleI18n: named };
+}
+
+/** Insert values after the title columns: description through available_from. */
+function newChallengeValues(input: CreateChallengeBody) {
+  const translated = (value: unknown) => (value ? JSON.stringify(value) : null);
+  const optional = (value: unknown) => (value === undefined ? null : JSON.stringify(value));
+  return [
+    input.descriptionI18n ? input.descriptionI18n.en : (input.description ?? ""),
+    translated(input.descriptionI18n),
+    criteriaText(input),
+    translated(input.criteriaI18n),
+    optional(input.prizes),
+    optional(input.judgingPanelCriteria),
+    input.targetSeconds ?? null,
+    input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
+    input.mandatory ?? false,
+    input.availableFrom ?? null,
+  ];
+}
+
+function criteriaText(input: CreateChallengeBody): string | null {
+  return input.criteriaI18n ? input.criteriaI18n.en.trim() || null : (input.criteria ?? null);
+}
+
+async function editionRepoIds(client: Queryable, fixtureMarker: boolean, challengeId: number) {
+  const { rows } = await client.query(
+    `SELECT id FROM repos
+      WHERE is_test_account = $1
+        AND event_key = (SELECT event_key FROM challenges WHERE id = $2)
+      ORDER BY id`,
+    [fixtureMarker, challengeId],
+  );
+  return rows.map((row: { id: number }) => Number(row.id));
+}
+
 /** Admin-created challenge template bound to an enterprise (H43/H44). */
 export async function createChallenge(input: CreateChallengeBody, actorId: number) {
   const result = await withTransaction(async (client) => {
     await assertFixtureEnterpriseScope(client, actorId, input.enterpriseId);
     const fixtureMarker = await isSyntheticOperator(client, actorId);
     const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
-    // title/criteria stay in sync with their i18n .en so plain-string consumers
-    // (queue, projects, exports) keep working.
-    let titleI18n = input.titleI18n;
-    let title = titleI18n?.en.trim() || input.title;
-    if (!title) {
-      const { rows: named } = await client.query<{ name: string }>(
-        `SELECT name FROM enterprises WHERE id = $1`,
-        [input.enterpriseId],
-      );
-      const name = named[0]!.name;
-      titleI18n = {
-        en: `${name} challenge`,
-        es: `Reto de ${name}`,
-        gl: `Reto de ${name}`,
-      };
-      title = titleI18n.en;
-    }
-    const description = input.descriptionI18n
-      ? input.descriptionI18n.en
-      : (input.description ?? "");
-    const criteria = input.criteriaI18n
-      ? input.criteriaI18n.en.trim() || null
-      : (input.criteria ?? null);
+    const { title, titleI18n } = await newChallengeTitle(client, input);
     const { rows } = await client.query(
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
@@ -308,18 +335,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
         authorId,
         title,
         titleI18n ? JSON.stringify(titleI18n) : null,
-        description,
-        input.descriptionI18n ? JSON.stringify(input.descriptionI18n) : null,
-        criteria,
-        input.criteriaI18n ? JSON.stringify(input.criteriaI18n) : null,
-        input.prizes === undefined ? null : JSON.stringify(input.prizes),
-        input.judgingPanelCriteria === undefined
-          ? null
-          : JSON.stringify(input.judgingPanelCriteria),
-        input.targetSeconds ?? null,
-        input.maxInWaitingArea ?? 2,
-        input.mandatory ?? false,
-        input.availableFrom ?? null,
+        ...newChallengeValues(input),
         fixtureMarker,
       ],
     );
@@ -343,17 +359,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       },
     });
 
-    const repoIds = input.mandatory
-      ? (
-          await client.query(
-            `SELECT id FROM repos
-              WHERE is_test_account = $1
-                AND event_key = (SELECT event_key FROM challenges WHERE id = $2)
-              ORDER BY id`,
-            [fixtureMarker, created.id],
-          )
-        ).rows.map((row: { id: number }) => Number(row.id))
-      : [];
+    const repoIds = input.mandatory ? await editionRepoIds(client, fixtureMarker, created.id) : [];
     const outcomes = await enrollReposInMandatoryChallenges(client, actorId, repoIds, [created.id]);
     return { created, outcomes };
   });
@@ -493,6 +499,123 @@ export async function setChallengesVisibility(
   });
 }
 
+type Column = [column: string, value: unknown, cast?: string];
+
+/** Fields an owner may never change, in the order their refusals are reported. */
+const STAFF_ONLY_FIELDS = [
+  ["availableFrom", "Challenge reveal scheduling can only be edited by admins"],
+  ["mandatory", "Only staff can make a challenge mandatory"],
+  ["visibility", "Challenge visibility can only be edited by admins"],
+] as const;
+
+function assertOwnerMayEdit(
+  access: ChallengeAccess,
+  before: { visibility: string },
+  patch: UpdateChallengeBody,
+  challengeId: number,
+) {
+  if (access !== "owner") return;
+  const touchesGeneralField = CHALLENGE_GENERAL_FIELDS.some((field) => patch[field] !== undefined);
+  if (isFrozenForOwner(before.visibility) && touchesGeneralField)
+    throw new ForbiddenError("Visible challenges can only be edited by admins", {
+      challengeId,
+      visibility: before.visibility,
+    });
+  const staffOnly = STAFF_ONLY_FIELDS.find(([field]) => patch[field] !== undefined);
+  if (staffOnly) throw new ForbiddenError(staffOnly[1], { challengeId });
+}
+
+const jsonOrNull = (value: unknown) => (value === null ? null : JSON.stringify(value));
+
+// title/criteria mirror their i18n .en so plain-string consumers keep working.
+function titleColumns(patch: UpdateChallengeBody, before: { title: string }): Column[] {
+  if (patch.titleI18n !== undefined)
+    return [
+      ["title_i18n", jsonOrNull(patch.titleI18n), "::jsonb"],
+      ["title", patch.titleI18n.en.trim() || before.title],
+    ];
+  return patch.title === undefined ? [] : [["title", patch.title]];
+}
+
+function descriptionColumns(patch: UpdateChallengeBody): Column[] {
+  if (patch.descriptionI18n !== undefined)
+    return [
+      ["description_i18n", jsonOrNull(patch.descriptionI18n), "::jsonb"],
+      ["description", patch.descriptionI18n ? patch.descriptionI18n.en : ""],
+    ];
+  return patch.description === undefined ? [] : [["description", patch.description]];
+}
+
+function criteriaColumns(patch: UpdateChallengeBody): Column[] {
+  if (patch.criteriaI18n !== undefined)
+    return [
+      ["criteria_i18n", jsonOrNull(patch.criteriaI18n), "::jsonb"],
+      ["criteria", patch.criteriaI18n ? patch.criteriaI18n.en.trim() || null : null],
+    ];
+  return patch.criteria === undefined ? [] : [["criteria", patch.criteria]];
+}
+
+function challengeColumns(
+  patch: UpdateChallengeBody,
+  before: { title: string },
+  waitingAreaCap: number | undefined,
+): Column[] {
+  const plain: Column[] = [
+    ["target_seconds_per_team", patch.targetSeconds],
+    ["max_in_waiting_area", waitingAreaCap],
+    ["mandatory", patch.mandatory],
+    ["visibility", patch.visibility],
+    ["available_from", patch.availableFrom ?? null],
+  ];
+  const present = plain.filter(([column, value]) =>
+    column === "available_from" ? patch.availableFrom !== undefined : value !== undefined,
+  );
+  return [
+    ...titleColumns(patch, before),
+    ...descriptionColumns(patch),
+    ...criteriaColumns(patch),
+    ...(patch.prizes === undefined
+      ? []
+      : [["prizes", jsonOrNull(patch.prizes), "::jsonb"] as Column]),
+    ...(patch.judgingPanelCriteria === undefined
+      ? []
+      : [
+          [
+            "judging_panel_criteria",
+            JSON.stringify(patch.judgingPanelCriteria),
+            "::jsonb",
+          ] as Column,
+        ]),
+    ...present,
+  ];
+}
+
+// H46: every room serving this challenge — reached through the queue_group the
+// challenge feeds, so a shared group's rooms are all covered too (§8 Q4:
+// capacity stays per-room, never pooled).
+async function propagateWaitingAreaCap(client: Queryable, challengeId: number, cap: number) {
+  await client.query(
+    `UPDATE room_queue_state rqs
+        SET max_in_waiting_area = $2
+       FROM room_queue_groups rqg
+       JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+      WHERE rqg.room_id = rqs.room_id
+        AND qgc.challenge_id = $1`,
+    [challengeId, cap],
+  );
+}
+
+async function newlyMandatoryRepoIds(
+  client: Queryable,
+  patch: UpdateChallengeBody,
+  before: { mandatory: boolean | null },
+  editorId: number,
+  challengeId: number,
+): Promise<number[]> {
+  if (patch.mandatory !== true || before.mandatory === true) return [];
+  return editionRepoIds(client, await isSyntheticOperator(client, editorId), challengeId);
+}
+
 /**
  * Apply a partial edit (H44). Editing the judging panel after judging has
  * started is rejected. Every successful edit writes one immutable snapshot to
@@ -518,80 +641,14 @@ export async function updateChallenge(
     const before = currentRows[0];
     if (!before) throw new NotFoundError("Challenge not found", { challengeId });
 
-    const touchesGeneralField = CHALLENGE_GENERAL_FIELDS.some(
-      (field) => patch[field] !== undefined,
-    );
-    if (access === "owner" && isFrozenForOwner(before.visibility) && touchesGeneralField) {
-      throw new ForbiddenError("Visible challenges can only be edited by admins", {
-        challengeId,
-        visibility: before.visibility,
-      });
-    }
-    if (access === "owner" && patch.availableFrom !== undefined) {
-      throw new ForbiddenError("Challenge reveal scheduling can only be edited by admins", {
-        challengeId,
-      });
-    }
-    if (access === "owner" && patch.mandatory !== undefined) {
-      throw new ForbiddenError("Only staff can make a challenge mandatory", {
-        challengeId,
-      });
-    }
-    if (access === "owner" && patch.visibility !== undefined) {
-      throw new ForbiddenError("Challenge visibility can only be edited by admins", {
-        challengeId,
-      });
-    }
+    assertOwnerMayEdit(access, before, patch, challengeId);
 
-    const sets: string[] = [];
-    const values: unknown[] = [];
-    let i = 1;
-    const put = (col: string, val: unknown, cast = "") => {
-      sets.push(`${col} = $${i}${cast}`);
-      values.push(val);
-      i += 1;
-    };
-
-    // title/criteria mirror their i18n .en so plain-string consumers keep working.
-    if (patch.titleI18n !== undefined) {
-      put(
-        "title_i18n",
-        patch.titleI18n === null ? null : JSON.stringify(patch.titleI18n),
-        "::jsonb",
-      );
-      put("title", patch.titleI18n?.en.trim() || before.title);
-    } else if (patch.title !== undefined) {
-      put("title", patch.title);
-    }
-    if (patch.descriptionI18n !== undefined) {
-      put(
-        "description_i18n",
-        patch.descriptionI18n === null ? null : JSON.stringify(patch.descriptionI18n),
-        "::jsonb",
-      );
-      put("description", patch.descriptionI18n ? patch.descriptionI18n.en : "");
-    } else if (patch.description !== undefined) {
-      put("description", patch.description);
-    }
-    if (patch.criteriaI18n !== undefined) {
-      put(
-        "criteria_i18n",
-        patch.criteriaI18n === null ? null : JSON.stringify(patch.criteriaI18n),
-        "::jsonb",
-      );
-      put("criteria", patch.criteriaI18n ? patch.criteriaI18n.en.trim() || null : null);
-    } else if (patch.criteria !== undefined) {
-      put("criteria", patch.criteria);
-    }
-    if (patch.prizes !== undefined)
-      put("prizes", patch.prizes === null ? null : JSON.stringify(patch.prizes), "::jsonb");
-    if (patch.judgingPanelCriteria !== undefined)
-      put("judging_panel_criteria", JSON.stringify(patch.judgingPanelCriteria), "::jsonb");
-    if (patch.targetSeconds !== undefined) put("target_seconds_per_team", patch.targetSeconds);
-    if (patch.maxInWaitingArea !== undefined) put("max_in_waiting_area", patch.maxInWaitingArea);
-    if (patch.mandatory !== undefined) put("mandatory", patch.mandatory);
-    if (patch.visibility !== undefined) put("visibility", patch.visibility);
-    if (patch.availableFrom !== undefined) put("available_from", patch.availableFrom ?? null);
+    const waitingAreaCap =
+      patch.maxInWaitingArea === null ? DEFAULT_WAITING_AREA_CAP : patch.maxInWaitingArea;
+    const columns = challengeColumns(patch, before, waitingAreaCap);
+    const sets = columns.map(([column, , cast = ""], index) => `${column} = $${index + 1}${cast}`);
+    const values: unknown[] = columns.map(([, value]) => value);
+    const i = columns.length + 1;
 
     values.push(challengeId);
     const { rows: updatedRows } = await client.query(
@@ -600,20 +657,8 @@ export async function updateChallenge(
     );
     const after = updatedRows[0];
 
-    if (patch.maxInWaitingArea !== undefined) {
-      await client.query(
-        // H46: every room serving this challenge — reached through the
-        // queue_group the challenge feeds, so a shared group's rooms are all
-        // covered too (§8 Q4: capacity stays per-room, never pooled).
-        `UPDATE room_queue_state rqs
-            SET max_in_waiting_area = $2
-           FROM room_queue_groups rqg
-           JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
-          WHERE rqg.room_id = rqs.room_id
-            AND qgc.challenge_id = $1`,
-        [challengeId, patch.maxInWaitingArea],
-      );
-    }
+    if (waitingAreaCap !== undefined)
+      await propagateWaitingAreaCap(client, challengeId, waitingAreaCap);
 
     await client.query(
       `INSERT INTO challenge_versions (challenge_id, editor_id, snapshot)
@@ -631,18 +676,7 @@ export async function updateChallenge(
       after,
     });
 
-    const repoIds =
-      patch.mandatory === true && before.mandatory !== true
-        ? (
-            await client.query(
-              `SELECT id FROM repos
-                WHERE is_test_account = $1
-                  AND event_key = (SELECT event_key FROM challenges WHERE id = $2)
-                ORDER BY id`,
-              [await isSyntheticOperator(client, editorId), challengeId],
-            )
-          ).rows.map((row: { id: number }) => Number(row.id))
-        : [];
+    const repoIds = await newlyMandatoryRepoIds(client, patch, before, editorId, challengeId);
     const outcomes = await enrollReposInMandatoryChallenges(client, editorId, repoIds, [
       challengeId,
     ]);

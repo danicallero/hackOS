@@ -12,12 +12,15 @@
 // challenge-directory access) — see requireSponsorPortalAccess.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
+import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { Markdown } from "@/components/common/markdown";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
@@ -72,6 +75,7 @@ export default function SponsorFaqPage() {
   const [draft, setDraft] = useState<FaqItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   const load = useCallback(() => {
     setError(null);
@@ -111,11 +115,18 @@ export default function SponsorFaqPage() {
   return (
     <PageLayout>
       <PageHeader title={t("sponsorFaq")} />
+      {canManage && (
+        <div>
+          <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
+            {preview ? t("editFaq") : t("viewAsSponsor")}
+          </Button>
+        </div>
+      )}
       <Surface padding="default">
-        {canManage ? (
+        {canManage && !preview ? (
           <FaqItemBuilder items={draft} onChange={setDraft} onSave={save} saving={saving} />
         ) : (
-          <FaqItemsDisplay items={items} />
+          <FaqItemsDisplay items={canManage ? draft : items} />
         )}
       </Surface>
       <SponsorScheduleCard />
@@ -162,15 +173,45 @@ function FaqItemBuilder({
                 <SelectItem value="text">{t("faqKindText")}</SelectItem>
               </SelectContent>
             </Select>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("remove")}
-              onClick={() => onChange(items.filter((_, i) => i !== index))}
-            >
-              <XIcon aria-hidden="true" className="size-4" />
-            </Button>
+            <div className="flex items-center">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("moveUp")}
+                disabled={index === 0}
+                onClick={() => {
+                  const next = [...items];
+                  [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                  onChange(next);
+                }}
+              >
+                <ArrowUpIcon aria-hidden="true" className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("moveDown")}
+                disabled={index === items.length - 1}
+                onClick={() => {
+                  const next = [...items];
+                  [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                  onChange(next);
+                }}
+              >
+                <ArrowDownIcon aria-hidden="true" className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("remove")}
+                onClick={() => onChange(items.filter((_, i) => i !== index))}
+              >
+                <XIcon aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
           </div>
           <MultilingualInput
             label={item.kind === "qa" ? t("faqQuestionLabel") : t("faqBlockTitleLabel")}
@@ -203,31 +244,28 @@ function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
   if (items.length === 0) {
     return <p className="text-muted-foreground text-sm">{t("noSponsorFaqYet")}</p>;
   }
-  const qaItems = items.filter((item) => item.kind === "qa");
-  const textItems = items.filter((item) => item.kind === "text");
   return (
     <div className="space-y-6">
-      {textItems.map((item, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static admin-authored content, no stable id.
-        <div key={index} className="space-y-1">
-          <h3 className="type-subheading">{textForDisplay(item.heading)}</h3>
-          <p className="text-muted-foreground text-pretty whitespace-pre-wrap text-sm">
-            {textForDisplay(item.body)}
-          </p>
-        </div>
-      ))}
-      {qaItems.length > 0 && (
-        <Accordion type="multiple">
-          {qaItems.map((item, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static admin-authored content, no stable id.
-            <AccordionItem key={index} value={String(index)}>
+      {items.map((item, index) =>
+        item.kind === "text" ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
+          <div key={index} className="space-y-1">
+            <h3 className="type-subheading">{textForDisplay(item.heading)}</h3>
+            <Markdown className="text-muted-foreground text-sm">
+              {textForDisplay(item.body)}
+            </Markdown>
+          </div>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
+          <Accordion key={index} type="multiple">
+            <AccordionItem value={String(index)}>
               <AccordionTrigger>{textForDisplay(item.heading)}</AccordionTrigger>
-              <AccordionContent className="text-pretty whitespace-pre-wrap">
-                {textForDisplay(item.body)}
+              <AccordionContent>
+                <Markdown>{textForDisplay(item.body)}</Markdown>
               </AccordionContent>
             </AccordionItem>
-          ))}
-        </Accordion>
+          </Accordion>
+        ),
       )}
     </div>
   );
@@ -269,7 +307,7 @@ function SponsorScheduleCard() {
     load();
   }, [load]);
 
-  const sponsorItems = items?.filter((item) => item.audiences?.includes("sponsor")) ?? null;
+  const sponsorItems = items?.filter((item) => (item.audiences ?? []).length > 0) ?? null;
 
   return (
     <SectionCard title={t("whatsHappeningTitle")}>

@@ -31,7 +31,7 @@ export interface PickerEntity {
   locked?: boolean;
 }
 
-export const AVATAR = 40;
+export const AVATAR = 44;
 
 export function EntityAvatar({ entity }: { entity: PickerEntity }) {
   return (

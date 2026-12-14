@@ -67,6 +67,7 @@ export function InviteUserDialog({
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [enterpriseId, setEnterpriseId] = useState("");
   const [applicationAccess, setApplicationAccess] = useState(false);
+  const [applicationId, setApplicationId] = useState("");
   const [uses, setUses] = useState<Uses>("unlimited");
   const [maxUses, setMaxUses] = useState("10");
   const [expiration, setExpiration] = useState<Expiration>("week");
@@ -103,6 +104,24 @@ export function InviteUserDialog({
     ? apiErrorText(enterpriseError, t, t("couldNotLoadEnterprises"))
     : null;
 
+  const formOptions = useServerResource(
+    ["invites", "application-options"],
+    (signal) =>
+      api.get<{ applications: Array<{ id: number; name: string }> }>(
+        "/api/invites/application-options",
+        { signal },
+      ),
+    { enabled: open && !sponsorOnly },
+  );
+  const { loading: formsLoading, error: formError, reload: loadForms } = formOptions;
+  const forms = formOptions.data?.applications ?? [];
+  const formsError = formError
+    ? apiErrorText(formError, t, t("couldNotLoadApplicationForms"))
+    : null;
+
+  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], loadForms, {
+    enabled: open && !sponsorOnly,
+  });
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], loadEnterprises, {
     enabled: open,
   });
@@ -116,6 +135,7 @@ export function InviteUserDialog({
     setRoleIds([]);
     setEnterpriseId("");
     setApplicationAccess(false);
+    setApplicationId("");
     setUses("unlimited");
     setMaxUses("10");
     setExpiration("week");
@@ -128,7 +148,8 @@ export function InviteUserDialog({
     setError(null);
     if (method === "email" && !email.trim()) return setError(t("emailRequired"));
     if (sponsorOnly && !enterpriseId) return setError(t("selectEnterprisePlaceholder"));
-    const kind: InviteKind = enterpriseId ? "sponsor" : applicationAccess ? "participant" : "staff";
+    const participant = method === "email" ? applicationAccess : applicationId !== "";
+    const kind: InviteKind = enterpriseId ? "sponsor" : participant ? "participant" : "staff";
     if (method === "link" && kind === "staff" && roleIds.length === 0)
       return setError(t("staffLinkGroupsRequired"));
     const limitedUses = Number(maxUses);
@@ -157,6 +178,7 @@ export function InviteUserDialog({
         const link = await api.post<UserInviteLink>("/api/invites/user-links", {
           kind,
           ...(kind === "sponsor" ? { enterpriseId: Number(enterpriseId) } : {}),
+          ...(kind === "participant" ? { applicationId: Number(applicationId) } : {}),
           roleIds: roleIds.map(Number),
           maxRedeems: uses === "limited" ? limitedUses : null,
           expiresInMinutes:
@@ -325,7 +347,7 @@ export function InviteUserDialog({
                 />
               )}
             </div>
-            {!sponsorOnly && (
+            {!sponsorOnly && method === "email" && (
               <div className="space-y-3">
                 <h3 className="type-label">{t("applicationAccess")}</h3>
                 <div className="flex items-center gap-2">
@@ -337,6 +359,30 @@ export function InviteUserDialog({
                   />
                   <Label htmlFor="invite-application-access">{t("allowClosedFormsLabel")}</Label>
                 </div>
+              </div>
+            )}
+            {!sponsorOnly && method === "link" && (
+              <div className={fieldClass}>
+                <Label htmlFor="invite-form">{t("lateFormLabel")}</Label>
+                <EntityCombobox
+                  id="invite-form"
+                  inDialog
+                  options={[{ id: "", name: t("lateFormPlaceholder") }, ...forms]}
+                  value={enterpriseId ? "" : applicationId}
+                  onChange={(value) => setApplicationId(value)}
+                  getId={(form) => form.id}
+                  getLabel={(form) => form.name}
+                  disabled={Boolean(enterpriseId) || formsLoading || formsError !== null}
+                  aria-describedby={formsError ? "invite-forms-error" : undefined}
+                  placeholder={t("lateFormPlaceholder")}
+                />
+                {formsError && (
+                  <OptionLoadError
+                    id="invite-forms-error"
+                    message={formsError}
+                    onRetry={() => void loadForms()}
+                  />
+                )}
               </div>
             )}
           </section>

@@ -37,6 +37,7 @@ const ANDROID_SYMBOL_NAMES = {
   viewfinder: "center_focus_weak",
   "arrow.clockwise": "refresh",
   "arrow.down": "arrow_downward",
+  "arrow.up": "arrow_upward",
   "arrow.down.circle": "arrow_circle_down",
   "arrow.left.to.line": "first_page",
   "arrow.right.to.line": "last_page",
@@ -49,17 +50,24 @@ const ANDROID_SYMBOL_NAMES = {
   "bell.fill": "notifications",
   "bell.slash": "notifications_off",
   briefcase: "work",
+  "list.clipboard": "assignment",
+  graduationcap: "school",
+  terminal: "terminal",
   calendar: "calendar_month",
   "calendar.badge.clock": "event_upcoming",
   "calendar.badge.exclamationmark": "event_busy",
+  "calendar.badge.plus": "event",
   "chart.bar.xaxis": "bar_chart",
   "camera.fill": "camera_alt",
   "character.book.closed": "translate",
+  translate: "translate",
+  "keyboard.chevron.compact.down": "keyboard_hide",
   checkmark: "check",
   "checkmark.circle.fill": "check_circle",
   "checkmark.seal": "verified",
   "checkmark.seal.fill": "verified",
   "chevron.down": "expand_more",
+  "chevron.backward": "chevron_left",
   "chevron.left": "chevron_left",
   "chevron.left.slash.chevron.right": "code",
   "chevron.right": "chevron_right",
@@ -114,24 +122,31 @@ const ANDROID_SYMBOL_NAMES = {
   "list.bullet": "list",
   "list.bullet.rectangle": "list_alt",
   "list.bullet.rectangle.fill": "list_alt",
+  lock: "lock",
   "lock.fill": "lock",
   magnifyingglass: "search",
+  gamecontroller: "sports_esports",
   "lock.rotation": "sync_lock",
   mappin: "location_on",
   "megaphone.fill": "campaign",
   mic: "mic",
+  "wrench.and.screwdriver": "construction",
   "note.text": "description",
   "number.circle": "pin",
   "party.popper": "celebration",
   pencil: "edit",
   person: "person",
   "person.2": "group",
+  "person.3.sequence": "groups",
   "person.2.fill": "groups",
   "person.2.crop.square.stack": "contacts",
   "person.2.crop.square.stack.fill": "contacts",
   "person.badge.key.fill": "badge",
   "person.crop.badge.magnifyingglass": "person_search",
   "person.crop.circle": "account_circle",
+  "paperplane.fill": "send",
+  "slash.circle": "block",
+  "person.badge.plus": "person_add",
   "person.crop.circle.fill": "account_circle",
   "person.crop.circle.badge.checkmark": "how_to_reg",
   "person.fill": "person",
@@ -154,15 +169,17 @@ const ANDROID_SYMBOL_NAMES = {
   "star.fill": "star",
   "ticket.fill": "confirmation_number",
   trash: "delete",
+  tv: "tv",
   "trash.fill": "delete",
   tray: "inbox",
   trophy: "emoji_events",
   tshirt: "checkroom",
-  "wrench.and.screwdriver.fill": "build",
+  "wrench.and.screwdriver.fill": "construction",
   "wallet.pass": "account_balance_wallet",
   "wallet.pass.fill": "account_balance_wallet",
   xmark: "close",
   "xmark.circle.fill": "cancel",
+  "arrow.up.arrow.down": "swap_vert",
   "building.2": "business",
   "doc.fill": "description",
   photo: "image",
@@ -188,15 +205,16 @@ export function androidSymbolName(name: string): string | undefined {
  */
 export function SymbolView(props: ExpoSymbolViewProps) {
   if (Platform.OS === "ios" || Platform.OS === "macos" || typeof props.name !== "string") {
-    return <ExpoSymbolView {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} />;
   }
   const isBadge = props.name === "bell.badge" || props.name === "bell.badge.fill";
   const android = androidSymbolName(props.name);
   if (!android) {
-    return <ExpoSymbolView {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} />;
   }
   const symbol = (
     <ExpoSymbolView
+      type="hierarchical"
       {...props}
       name={{ android, ios: props.name, web: android } as ExpoSymbolViewProps["name"]}
     />

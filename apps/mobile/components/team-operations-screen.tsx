@@ -814,7 +814,6 @@ export function TeamOperationsScreen() {
               <RequestFeedback
                 error={historyError}
                 onRetry={() => void fetchTabData(selectedQueue)}
-                retrying={tabLoading}
               />
             ) : null}
             {selectedQueue ? (
@@ -876,11 +875,7 @@ export function TeamOperationsScreen() {
                 </Section>
 
                 {challengeError ? (
-                  <RequestFeedback
-                    error={challengeError}
-                    onRetry={() => void openAddChallenge()}
-                    retrying={availableChallengesLoading || enrolling !== null}
-                  />
+                  <RequestFeedback error={challengeError} onRetry={() => void openAddChallenge()} />
                 ) : null}
                 {availableChallengesLoading ? (
                   <View style={{ paddingVertical: 24 }}>

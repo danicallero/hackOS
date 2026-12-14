@@ -16,6 +16,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { InsertRowDivider } from "@/components/common/insert-row-divider";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -39,6 +40,12 @@ import { peekServerState } from "@/lib/server-state";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { ActivityRow } from "./schedule-activity-row";
+import { ScheduleCalendar } from "./schedule-calendar";
+import {
+  ScheduleCreateModal,
+  ScheduleViewSwitch,
+  useScheduleView,
+} from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
 import { ScheduleExportButton } from "./schedule-export-button";
 import {
@@ -59,12 +66,7 @@ import {
   scheduleDayLabel,
   withDate,
 } from "./schedule-model";
-import {
-  DayGroupHeaderRow,
-  DraftActivityRow,
-  InsertRowDivider,
-  NewDayDropzoneRow,
-} from "./schedule-rows";
+import { DayGroupHeaderRow, DraftActivityRow, NewDayDropzoneRow } from "./schedule-rows";
 import {
   ColumnConfigPopover,
   type ColumnId,
@@ -88,6 +90,10 @@ export default function SchedulePage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [calendarRange, setCalendarRange] = useState<{ startsAt: string; endsAt: string } | null>(
+    null,
+  );
+  const [view, chooseView] = useScheduleView();
   const [editingItem, setEditingItem] = useState<PublicScheduleItem | null>(null);
   const [duplicatingItem, setDuplicatingItem] = useState<PublicScheduleItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<PublicScheduleItem | null>(null);
@@ -95,7 +101,7 @@ export default function SchedulePage() {
   const [busy, setBusy] = useState(false);
   const [tableConfig, setTableConfig] = useScheduleTableConfig();
   const [audienceFilter, setAudienceFilter] = useState<Set<ScheduleAudience>>(new Set());
-  const [staffOnlyFilter, setStaffOnlyFilter] = useState(false);
+  const [everyoneFilter, setEveryoneFilter] = useState(false);
   const [kindFilter, setKindFilter] = useState<Set<ActivityKind>>(new Set());
   const [liveWidths, setLiveWidths] = useState<Partial<Record<ColumnId, number>>>({});
   const columnWidths = useMemo(
@@ -176,9 +182,9 @@ export default function SchedulePage() {
   const filtered = useMemo(
     () =>
       items
-        ? filterScheduleItems(items, { query, audienceFilter, staffOnlyFilter, kindFilter })
+        ? filterScheduleItems(items, { query, audienceFilter, everyoneFilter, kindFilter })
         : [],
-    [items, query, audienceFilter, staffOnlyFilter, kindFilter],
+    [items, query, audienceFilter, everyoneFilter, kindFilter],
   );
 
   const groups = useMemo(() => groupByDay(filtered, language), [filtered, language]);
@@ -267,6 +273,7 @@ export default function SchedulePage() {
     }
     return (
       <InsertRowDivider
+        label={t("insertActivityHere")}
         colSpan={visibleColumns.length + 2}
         onInsert={() => openDraft(group, index)}
       />
@@ -323,11 +330,11 @@ export default function SchedulePage() {
   const filters = useScheduleFilters({
     audiences: audienceFilter,
     kinds: kindFilter,
-    staffOnly: staffOnlyFilter,
+    everyone: everyoneFilter,
     onKindChange: setKindFilter,
-    onAudienceChange: (selected, staffOnly) => {
+    onAudienceChange: (selected, everyone) => {
       setAudienceFilter(selected);
-      setStaffOnlyFilter(staffOnly);
+      setEveryoneFilter(everyone);
     },
   });
 
@@ -378,6 +385,7 @@ export default function SchedulePage() {
                   <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
                 </>
               )}
+              <ScheduleViewSwitch view={view} onChange={chooseView} />
               <ScheduleExportButton
                 items={groups.flatMap((group) => group.items)}
                 config={tableConfig}
@@ -387,7 +395,24 @@ export default function SchedulePage() {
           }
         />
 
-        <div className="table-scroll-cue overflow-hidden rounded-lg border">
+        {view === "calendar" && !error && items !== null && (
+          <ScheduleCalendar
+            items={filtered}
+            canEdit={canEdit}
+            onCreate={(range) => {
+              setCalendarRange(range);
+              setCreateOpen(true);
+            }}
+            onEdit={(item) => {
+              if (canEdit) setEditingItem(item);
+            }}
+            onUpdate={(item) => updateItem(item.id, item)}
+          />
+        )}
+        <div
+          hidden={view === "calendar" && !error && items !== null}
+          className="table-scroll-cue overflow-hidden rounded-lg border"
+        >
           <DndContext
             sensors={rowDragSensors}
             collisionDetection={closestCenter}
@@ -531,27 +556,16 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      <ScheduleFormModal
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title={t("newScheduleItem")}
-        initial={EMPTY_SCHEDULE_FORM}
-        onSubmit={async (values, pendingOwners, rsvp) => {
-          const created = await logisticsApi.createSchedule({
-            ...cleanScheduleForm(values),
-            ...(rsvp ? { rsvp } : {}),
-          });
-          await Promise.all(
-            pendingOwners.map((owner) =>
-              logisticsApi.addScheduleOwner(created.id, pendingOwnerToInput(owner)),
-            ),
-          );
-          toast.success(t("scheduleItemCreated"), { compactTitle: t("toastCreateActivity") });
-          setCreateOpen(false);
-          load();
-          return created;
-        }}
-      />
+      {createOpen && (
+        <ScheduleCreateModal
+          range={calendarRange}
+          onClose={() => {
+            setCreateOpen(false);
+            setCalendarRange(null);
+          }}
+          onCreated={load}
+        />
+      )}
 
       {editingItem && (
         <ScheduleFormModal
@@ -564,6 +578,7 @@ export default function SchedulePage() {
           initialTranslations={scheduleItemToTranslations(editingItem, language)}
           initialSpeakers={editingItem.speakers}
           scheduleId={editingItem.id}
+          confirmTimeChange={editingItem.visibility === "shown"}
           onSubmit={async (values) => {
             const updated = await logisticsApi.updateSchedule(
               editingItem.id,
@@ -631,7 +646,10 @@ export default function SchedulePage() {
         <div className="pointer-events-none sticky bottom-[calc(1.5rem+var(--cookie-notice-inset,0px))] z-20 flex h-0 items-end justify-end">
           <Button
             className="pointer-events-auto shadow-floating"
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              setCalendarRange(null);
+              setCreateOpen(true);
+            }}
           >
             <PlusIcon aria-hidden="true" className="size-4" />
             {t("newItem")}

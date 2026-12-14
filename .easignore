@@ -1,0 +1,38 @@
+node_modules/
+dist/
+coverage/
+!apps/web/src/app/**/coverage/
+artifacts/
+*.log
+.env
+.env.local
+.env.*
+# keep templates tracked; ignore any filled-in env files
+!.env.example
+!deploy/.env.example
+deploy/.secrets*
+deploy/*.secrets
+!deploy/.secrets.example
+.DS_Store
+.turbo/
+example-csvs/
+.vscode/
+
+*.ipa
+*.aab
+*.apk
+
+# Local Valkey persistence snapshot
+/dump.rdb
+
+# EAS ignores .gitignore when .easignore exists; keep local agent worktrees out of the build archive
+.claude/worktrees/
+.git/
+**/ios/Pods/
+**/android/.cxx/
+**/android/build/
+**/android/app/build/
+# Nested apps/mobile/.gitignore is not read once .easignore exists; stale prebuild output flips EAS to the generic workflow with its old 1.0.6 plist
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/.expo/

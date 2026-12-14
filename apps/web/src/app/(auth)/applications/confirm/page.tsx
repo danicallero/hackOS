@@ -13,9 +13,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
+import { ApiError, api } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { ONBOARDING_PATH } from "@/lib/onboarding";
+import { forPerson, hasPendingOnboarding, ONBOARDING_PATH, readOnboarding } from "@/lib/onboarding";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { isConfirmExpiredError, useTokenAction } from "../lib";
@@ -35,7 +37,16 @@ interface ConfirmResult {
 type SessionNotice = "none" | "other_account";
 
 function ConfirmInner() {
-  const token = useEmailLinkToken(useSearchParams().get("token"));
+  const linkToken = useEmailLinkToken(useSearchParams().get("token"));
+  const [savedToken, setSavedToken] = useState<string | null>(null);
+  useEffect(() => {
+    const saved = sessionStorage.getItem("confirmation-link-token");
+    if (saved) {
+      setSavedToken(saved);
+      sessionStorage.removeItem("confirmation-link-token");
+    }
+  }, []);
+  const token = linkToken ?? savedToken;
   const router = useRouter();
   const { t } = useLocale();
   const { me, status: sessionStatus, refresh } = useSessionContext();
@@ -57,6 +68,49 @@ function ConfirmInner() {
   const [navigating, setNavigating] = useState(false);
 
   const endedSession = useRef(false);
+  const [checkingConfirmation, setCheckingConfirmation] = useState(true);
+  const [checkError, setCheckError] = useState<unknown>(null);
+  const [unavailable, setUnavailable] = useState<"declined" | "expired" | null>(null);
+  const userId = me?.id;
+  const profileLocked = me?.profileLocked ?? false;
+  const dietaryLocked = me?.dietaryLocked ?? false;
+
+  useEffect(() => {
+    if (sessionStatus === "loading") return;
+    if (sessionStatus !== "authenticated" || userId == null || state !== "ready" || !token) {
+      setCheckingConfirmation(false);
+      return;
+    }
+    let cancelled = false;
+    setCheckingConfirmation(true);
+    setCheckError(null);
+    void (async () => {
+      try {
+        const { status } = await api.post<{
+          status: "confirmed" | "declined" | "expired" | "other";
+        }>("/api/applications/confirm/status", { token });
+        if (status === "declined" || status === "expired") {
+          if (!cancelled) setUnavailable(status);
+          return;
+        }
+        if (status !== "confirmed") return;
+        const onboarding = forPerson(await readOnboarding(), { profileLocked, dietaryLocked });
+        if (!cancelled) {
+          const wallet = "/settings/profile?tab=wallet";
+          router.replace(
+            hasPendingOnboarding(onboarding) ? withReturnPath(ONBOARDING_PATH, wallet) : wallet,
+          );
+        }
+      } catch (error) {
+        if (!cancelled) setCheckError(error);
+      } finally {
+        if (!cancelled) setCheckingConfirmation(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionStatus, userId, profileLocked, dietaryLocked, state, router, token]);
 
   // H15 / #369: preserve the ticket holder’s own session; close a different
   // account’s session. Scoped Wallet requests always use the token’s owner.
@@ -100,7 +154,8 @@ function ConfirmInner() {
     }
   }, [sessionStatus, me, result, refresh, router]);
 
-  if (sessionStatus === "loading") return <ConfirmLoadingCard />;
+  if (sessionStatus === "loading" || (sessionStatus === "authenticated" && checkingConfirmation))
+    return <ConfirmLoadingCard />;
 
   if (sessionStatus !== "authenticated") {
     return (
@@ -110,9 +165,64 @@ function ConfirmInner() {
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <Link href={withReturnPath("/login", "/my-applications")}>{t("signIn")}</Link>
+            <Link
+              href={withReturnPath("/login", "/applications/confirm")}
+              onClick={() => {
+                if (token) sessionStorage.setItem("confirmation-link-token", token);
+              }}
+            >
+              {t("signIn")}
+            </Link>
           </Button>
         </CardContent>
+      </Card>
+    );
+  }
+
+  if (checkError) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("confirmationFailed")}</CardTitle>
+          <CardDescription role="alert">
+            {apiErrorText(checkError, t, t("confirmationFailed"))}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex gap-2">
+          {(!(checkError instanceof ApiError) ||
+            checkError.status === 429 ||
+            checkError.status >= 500) && (
+            <Button
+              type="button"
+              onClick={() => {
+                if (token) sessionStorage.setItem("confirmation-link-token", token);
+                window.location.reload();
+              }}
+            >
+              {t("retry")}
+            </Button>
+          )}
+          <Button asChild>
+            <Link href="/my-applications">{t("goToApplications")}</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (unavailable) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {t(
+              unavailable === "declined" ? "confirmationDeclinedTitle" : "confirmationExpiredTitle",
+            )}
+          </CardTitle>
+          <CardDescription role="alert">
+            {t(unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc")}
+          </CardDescription>
+        </CardHeader>
       </Card>
     );
   }

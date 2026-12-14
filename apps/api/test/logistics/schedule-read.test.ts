@@ -109,3 +109,27 @@ describe("schedule:read (H8, H48, H59)", () => {
     expect(res.json().items.some((i: { id: number }) => i.id === id)).toBe(true);
   });
 });
+
+describe("schedule listing for scanners (H25, H48)", () => {
+  it("names the activity to scan, or null when the item has none", async () => {
+    const reader = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_READ]);
+    const without = await seedHiddenItem();
+    const withActivity = await seedHiddenItem();
+    const { rows } = await pool.query(
+      "INSERT INTO activities (name, schedule_id) VALUES ('Staff prep', $1) RETURNING id",
+      [withActivity],
+    );
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/schedule",
+      headers: asUser(reader),
+    });
+    const activityIdByItem = Object.fromEntries(
+      response
+        .json()
+        .items.map((item: { id: number; activityId: number | null }) => [item.id, item.activityId]),
+    );
+    expect(activityIdByItem).toEqual({ [without]: null, [withActivity]: Number(rows[0].id) });
+  });
+});

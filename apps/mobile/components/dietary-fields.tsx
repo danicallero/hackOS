@@ -1,10 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
 import { TextInput, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
 import { type DietaryDraft, setNoRestrictions, toggleIntolerance } from "@/lib/profile-tasks";
 import type { Intolerance } from "@/lib/use-food-intolerances";
-import { colors, type } from "@/theme";
+import { type } from "@/theme";
 
 /** H7: the dietary answer editor shared by the profile-tasks sheet and the onboarding journey. */
 export function DietaryFields({
@@ -17,6 +18,7 @@ export function DietaryFields({
   intolerances: Intolerance[];
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   return (
     <>
       <Section>
@@ -26,7 +28,7 @@ export function DietaryFields({
           onChange={(on) => setDietary((current) => current && setNoRestrictions(current, on))}
         />
       </Section>
-      {intolerances.length > 0 ? (
+      {!dietary.noRestrictions && intolerances.length > 0 ? (
         <Section title={t("accountFoodIntolerances")}>
           {intolerances.map((item, index) => (
             <View key={item.id}>
@@ -42,25 +44,27 @@ export function DietaryFields({
           ))}
         </Section>
       ) : null}
-      <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
-        <TextInput
-          accessibilityLabel={t("accountDietaryNotes")}
-          editable={!dietary.noRestrictions}
-          multiline
-          onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-          placeholder={t("accountDietaryNotes")}
-          placeholderTextColor={colors.tertiaryLabel}
-          style={{
-            color: dietary.noRestrictions ? colors.tertiaryLabel : colors.label,
-            fontSize: type.callout.fontSize,
-            lineHeight: 22,
-            minHeight: 90,
-            padding: 16,
-            textAlignVertical: "top",
-          }}
-          value={dietary.notes}
-        />
-      </Section>
+      {dietary.noRestrictions ? null : (
+        <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
+          <TextInput
+            accessibilityLabel={t("accountDietaryNotes")}
+            multiline
+            onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
+            placeholder={t("accountDietaryNotes")}
+            keyboardAppearance={ink.scheme}
+            placeholderTextColor={ink.tertiaryLabel}
+            style={{
+              color: ink.label,
+              fontSize: type.callout.fontSize,
+              lineHeight: 22,
+              minHeight: 90,
+              padding: 16,
+              textAlignVertical: "top",
+            }}
+            value={dietary.notes}
+          />
+        </Section>
+      )}
     </>
   );
 }

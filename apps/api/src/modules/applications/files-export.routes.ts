@@ -2,7 +2,7 @@ import type { Readable } from "node:stream";
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ZipArchive } from "archiver";
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
@@ -48,6 +48,60 @@ interface ExportFailure {
  *  in audit_log, not just this header. */
 const MAX_FAILURES_IN_HEADER = 50;
 
+function assertExportableFileField(
+  template: TemplateField[],
+  fieldKey: string,
+  scope: string,
+): void {
+  const field = template.find((f) => f.key === fieldKey);
+  if (field?.kind !== "file") {
+    throw new BadRequestError("No file field found with that key");
+  }
+  if (scope === "shared" && !field.shareable_with_sponsors) {
+    throw new BadRequestError("This field is not configured as shareable with sponsors");
+  }
+}
+
+async function partitionReadable(
+  rows: ExportRow[],
+): Promise<{ goodRows: ExportRow[]; failures: ExportFailure[] }> {
+  const goodRows: ExportRow[] = [];
+  const failures: ExportFailure[] = [];
+  for (const row of rows) {
+    if (!row.file_key) continue;
+    if (await objectExists(row.file_key)) {
+      goodRows.push(row);
+    } else {
+      failures.push({ responseId: row.response_id, userId: row.user_id, email: row.email });
+    }
+  }
+  return { goodRows, failures };
+}
+
+async function appendReadableFiles(
+  archive: ZipArchive,
+  rows: ExportRow[],
+  fieldKey: string,
+  log: FastifyBaseLogger,
+): Promise<void> {
+  for (const row of rows) {
+    try {
+      const obj = await getObject(row.file_key);
+      if (!obj.Body) continue;
+      // Already-compressed uploads are stored, not deflated again.
+      archive.append(obj.Body as Readable, {
+        name: `${row.email}${keyExtension(row.file_key)}`,
+        store: true,
+      });
+    } catch (err) {
+      log.warn(
+        { err, fieldKey, fileKey: row.file_key, email: row.email },
+        "files-export: skipping a file that could not be read from storage",
+      );
+    }
+  }
+}
+
 /**
  * H56: bulk-export every file uploaded to one "file" template field, or only
  * the ones applicants agreed to share with sponsors, zipped and named by
@@ -80,14 +134,7 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
       );
       if (!appRows[0]) throw new NotFoundError("Application not found");
 
-      const template = appRows[0].template as TemplateField[];
-      const field = template.find((f) => f.key === fieldKey);
-      if (field?.kind !== "file") {
-        throw new BadRequestError("No file field found with that key");
-      }
-      if (scope === "shared" && !field.shareable_with_sponsors) {
-        throw new BadRequestError("This field is not configured as shareable with sponsors");
-      }
+      assertExportableFileField(appRows[0].template as TemplateField[], fieldKey, scope);
 
       const consentKey = sponsorShareKey(fieldKey);
       const { rows } = await pool.query<ExportRow>(
@@ -110,16 +157,7 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
       // proxy in front of this API sees that as a 502). Checking first lets
       // every failure be reported (audit_log, per-response) and surfaced to
       // the caller via a response header instead.
-      const goodRows: ExportRow[] = [];
-      const failures: ExportFailure[] = [];
-      for (const row of rows) {
-        if (!row.file_key) continue;
-        if (await objectExists(row.file_key)) {
-          goodRows.push(row);
-        } else {
-          failures.push({ responseId: row.response_id, userId: row.user_id, email: row.email });
-        }
-      }
+      const { goodRows, failures } = await partitionReadable(rows);
 
       await auditMany(
         pool,
@@ -167,22 +205,7 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
       // aborts the rest" guard as before costs nothing to keep).
       const sent = reply.send(archive);
       try {
-        for (const row of goodRows) {
-          try {
-            const obj = await getObject(row.file_key);
-            if (!obj.Body) continue;
-            // Already-compressed uploads are stored, not deflated again.
-            archive.append(obj.Body as Readable, {
-              name: `${row.email}${keyExtension(row.file_key)}`,
-              store: true,
-            });
-          } catch (err) {
-            req.log.warn(
-              { err, fieldKey, fileKey: row.file_key, email: row.email },
-              "files-export: skipping a file that could not be read from storage",
-            );
-          }
-        }
+        await appendReadableFiles(archive, goodRows, fieldKey, req.log);
         await archive.finalize();
       } catch (err) {
         req.log.error({ err, fieldKey }, "files-export: failed to finalize the zip");

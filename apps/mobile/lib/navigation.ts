@@ -2,6 +2,7 @@ import type { Href, ImperativeRouter } from "expo-router";
 import { createElement, useMemo } from "react";
 import { Platform } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { useSideRegion } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors } from "@/theme/colors";
@@ -78,6 +79,19 @@ export const sheetPresentation = (
 };
 
 /**
+ * How much of the window a sheet route takes. A creator or editor is a whole-screen card; every
+ * other sheet is a card sized to its content, so a wide window (unfolded Duo, iPad) never
+ * stretches a few options across it.
+ */
+export const SHEET_SIZE = {
+  "/form-screen": "full",
+  "/form-sheet": "compact",
+  "/glass-sheet": "compact",
+} as const;
+
+export type SheetRoute = keyof typeof SHEET_SIZE;
+
+/**
  * H61-H67: the help desk's modal sheets (request form, categories picker) share
  * the help desk pages' header: transparent, inline title, soft scroll edge.
  */
@@ -91,13 +105,42 @@ export const helpSheetOptions = {
 } as const;
 
 /**
+ * The activity creator's glass sheet (audience, publishing, pickers): a resizable formSheet whose
+ * content paints no background of its own on Liquid Glass, so the system material reaches the top
+ * of the screen. `contentStyle` is the page background everywhere else. `fullHeight` opens
+ * straight to the top with no half-height stop.
+ */
+export function glassSheetOptions(
+  contentStyle: object,
+  { fullHeight = false }: { fullHeight?: boolean } = {},
+) {
+  return {
+    ...helpSheetOptions,
+    contentStyle: [
+      contentStyle,
+      isRealLiquidGlassAvailable() ? { backgroundColor: "transparent" } : null,
+    ],
+    ...(process.env.EXPO_OS === "ios"
+      ? {
+          // One stop at the top: the sheet is either open or dismissed. Detent 1 would make iOS draw
+          // the sheet opaque; 0.95 keeps the glass material, as in the creator's panel.
+          sheetAllowedDetents: fullHeight ? [0.95] : [0.6, 0.95],
+          ...(fullHeight
+            ? { sheetInitialDetentIndex: 0, sheetExpandsWhenScrolledToEdge: false }
+            : null),
+        }
+      : null),
+  };
+}
+
+/**
  * Keep the native stack back action while removing the app-bar surface and
  * dynamic route title from detail screens.
  */
 export const transparentDetailHeaderOptions = {
   headerBackButtonDisplayMode: "minimal",
   headerBackButtonMenuEnabled: false,
-  headerBackTitle: "",
+  // Keep the previous page's name available to native pointer-hover labels.
   headerBlurEffect: "none",
   headerLargeTitle: false,
   headerShadowVisible: false,

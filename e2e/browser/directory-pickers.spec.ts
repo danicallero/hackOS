@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 const longName =
   "Ingeniería de Sistemas de Telecomunicación y Tecnologías de la Información ".repeat(2);
@@ -155,8 +156,10 @@ test("degree selection in an application response editor", async ({ page }, info
           ask_food_intolerances: false,
         },
       });
-    if (path === "/api/applications/1/responses")
-      return route.fulfill({ json: { responses: [response] } });
+    if (path.startsWith("/api/applications/1/responses"))
+      return route.fulfill({
+        json: responsesApiJson(new URL(route.request().url()), [response]),
+      });
     if (route.request().method() === "PUT") {
       saved = route.request().postDataJSON();
       return route.fulfill({ json: response });

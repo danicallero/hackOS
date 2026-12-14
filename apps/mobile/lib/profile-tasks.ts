@@ -86,7 +86,7 @@ export function dietaryDraftFromMe(me: Me): DietaryDraft {
   return {
     noRestrictions:
       Boolean(me.dietaryConfirmedAt) && me.foodIntolerances.length === 0 && notes.trim() === "",
-    intolerances: me.foodIntolerances,
+    intolerances: me.foodIntolerances ?? [],
     notes,
   };
 }

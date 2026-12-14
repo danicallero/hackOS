@@ -118,6 +118,46 @@ export async function broadcastEntry(
 }
 
 /**
+ * Batch form of `broadcastEntry` for actions that change many entries of one
+ * scope: one SSE event per entry, but the participant invalidation is signalled
+ * once per distinct challenge with all queue groups resolved in one query.
+ */
+export async function broadcastEntries(
+  entries: readonly QueueEntryRow[],
+  marker: boolean | null,
+): Promise<void> {
+  if (entries.length === 0) return;
+  await afterCommit(`queue entries ${entries.length} broadcast`, async () => {
+    const challengeIds = [...new Set(entries.map((entry) => Number(entry.challenge_id)))];
+    let groups: Map<number, number> | undefined;
+    try {
+      const { rows } = await pool.query<{ challenge_id: number; queue_group_id: number }>(
+        `SELECT challenge_id, queue_group_id FROM queue_group_challenges
+          WHERE challenge_id = ANY($1::int[])`,
+        [challengeIds],
+      );
+      groups = new Map(rows.map((row) => [Number(row.challenge_id), Number(row.queue_group_id)]));
+    } catch (err) {
+      console.error("[queue] unable to resolve entry invalidation groups", err);
+    }
+    await Promise.all([
+      ...entries.map((entry) =>
+        broadcastQueueEventWithMarker(marker, EVENTS.QUEUE_ENTRY_CHANGED, entry),
+      ),
+      ...challengeIds.map((id) =>
+        notifyChallengeQueueChanged(
+          pool,
+          id,
+          undefined,
+          [],
+          groups ? (groups.get(id) ?? null) : undefined,
+        ),
+      ),
+    ]);
+  });
+}
+
+/**
  * Participant-facing read-model signal only, no `SSE_TOPICS.QUEUE` broadcast.
  * Used where `notifyTeamCalled` already broadcast `QUEUE_TEAM_CALLED` to the
  * queue topic for this same action — plan/07 invariant 5 allows exactly one

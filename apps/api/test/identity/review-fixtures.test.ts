@@ -30,6 +30,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   config.REVIEW_FIXTURE_PASSWORD = undefined;
   config.REVIEW_FIXTURE_DELETION_PIN = undefined;
 });
@@ -489,7 +490,6 @@ describe("review fixture regeneration", () => {
         }),
       ]),
     );
-    info.mockRestore();
   });
 
   it("preserves a reviewer login email carried by an older generation", async () => {
@@ -521,6 +521,46 @@ describe("review fixture regeneration", () => {
     expect(login.statusCode).toBe(200);
   });
 
+  it("refuses to take over a reserved login owned by a real account", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const real = await createUser({ email: "app-review-participant-explorer@hackos.test" });
+    const response = await a.inject({
+      method: "POST",
+      url: "/api/admin/review-fixtures/regenerate",
+      headers: { ...asUser(admin), "idempotency-key": `reserved-${crypto.randomUUID()}` },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.details.code).toBe("review_fixture_email_reserved");
+    const { pool } = await import("../../src/db/pool.js");
+    expect((await pool.query(`SELECT 1 FROM users WHERE id = $1`, [real])).rowCount).toBe(1);
+  });
+
+  it("refuses a registry whose login belongs to another fixture", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const first = await regenerate(a, admin);
+    const { pool } = await import("../../src/db/pool.js");
+    const explorerId = await fixtureUserId(emailOf(first, "participant-explorer"));
+    await pool.query(
+      `UPDATE review_fixture_accounts SET user_id = NULL WHERE fixture_key = 'participant-explorer'`,
+    );
+    await pool.query(
+      `UPDATE review_fixture_accounts SET user_id = $1 WHERE fixture_key = 'participant-anonymize-outside'`,
+      [explorerId],
+    );
+    const response = await a.inject({
+      method: "POST",
+      url: "/api/admin/review-fixtures/regenerate",
+      headers: { ...asUser(admin), "idempotency-key": `conflict-${crypto.randomUUID()}` },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.details).toMatchObject({
+      code: "review_fixture_registry_conflict",
+      fixtureKey: "participant-explorer",
+    });
+  });
+
   it("fails closed when fixture secrets are not configured", async () => {
     const a = await getApp();
     config.REVIEW_FIXTURE_PASSWORD = undefined;
@@ -533,6 +573,34 @@ describe("review fixture regeneration", () => {
     });
     expect(response.statusCode).toBe(503);
     expect(response.json().error.details.code).toBe("review_fixtures_not_configured");
+  });
+
+  it("purges the accounts created by a failed regeneration so a retry succeeds (H54)", async () => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const { auth } = await import("../../src/modules/identity/auth.js");
+    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const signUp = auth.api.signUpEmail;
+    let calls = 0;
+    const spy = vi.spyOn(auth.api, "signUpEmail").mockImplementation(((
+      ...args: Parameters<typeof signUp>
+    ) => {
+      calls += 1;
+      if (calls === 3) return Promise.reject(new Error("signup unavailable"));
+      return signUp(...args);
+    }) as typeof signUp);
+    const failed = await a.inject({
+      method: "POST",
+      url: "/api/admin/review-fixtures/regenerate",
+      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
+    });
+    spy.mockRestore();
+    expect(failed.statusCode).toBe(500);
+    const { rows: leftovers } = await pool.query(`SELECT 1 FROM users WHERE is_test_account`);
+    expect(leftovers).toHaveLength(0);
+
+    const retried = await regenerate(a, admin);
+    expect(retried.accounts).toHaveLength(6);
   });
 
   it("keeps fixture subjects and queues out of ordinary admin reads and reports safe usage telemetry", async () => {

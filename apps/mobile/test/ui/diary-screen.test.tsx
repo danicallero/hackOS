@@ -322,9 +322,9 @@ describe("Wallet", () => {
     await renderMobile(<DiaryScreen />);
     expect(await screen.findByText("Ana S.")).toBeTruthy();
     expect(screen.getByLabelText("diaryShowFavourites")).toBeTruthy();
-    expect(screen.queryByTestId("wallet-modal")).toBeNull();
+    expect(screen.queryByTestId("wallet-reveal")).toBeNull();
     await fireEvent.press(screen.getByLabelText("tabWallet"));
-    expect(screen.getByTestId("wallet-modal")).toBeTruthy();
+    expect(screen.getByTestId("wallet-reveal")).toBeTruthy();
     // The card someone you meet scans comes first.
     expect(mockWalletProps?.initialPurpose).toBe("badge");
   });

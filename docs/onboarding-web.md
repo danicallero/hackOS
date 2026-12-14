@@ -16,7 +16,7 @@ persists each answer. Nothing here gates event access.
   email-link landing (`/applications/confirm`) ends with "Complete your profile
   and share that you're coming" and Start, which opens `/onboarding` (through
   sign-in when needed), beside a sample of the share card (Emilia Gaivota,
-  with the seagull's portrait). Confirming from My applications redirects to
+  with the seagull's portrait). Reopening a consumed confirmation link requires sign-in, then returns the owner to pending onboarding or Profile and account › Wallet when complete. A declined or expired spot instead explains that it cannot be confirmed and directs the person to the organizers. Confirming from My applications redirects to
   `/onboarding?next=/my-applications/:id` when steps are open
   (`onboardingAfterConfirm`), otherwise it stays on the application.
 - **Intro.** `/onboarding` without `?step=` opens "Let's finish setting up your
@@ -56,7 +56,7 @@ step. The intro lists the open steps as a timeline of icon, title and purpose.
 | `rsvp` | Per-activity attendance (catering RSVP component); only while the person has an open item to answer for their kind | complete, skip, defer |
 | `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, skip, defer |
 | `share` | `SocialSharing` card | complete, skip |
-| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), steps still open with a Complete action, the mobile app (App Store / Google Play links, `APP_STORE_LINKS`), Wallet passes, a pointer to My profile | complete |
+| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), the entrance ticket QR with its Wallet buttons beside the mobile app (official store badges and a direct APK download, `APP_STORE_LINKS`; the account menu's "Get the app" submenu keeps the same links after onboarding), one button per step still open, a pointer to My profile | complete |
 
 - **Resumable.** The step shown is `?step=` when valid, otherwise the first
   pending step. After a decision the flow re-reads the server state and moves to

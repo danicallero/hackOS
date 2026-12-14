@@ -55,6 +55,7 @@ function entry(overrides: Partial<DirectoryEntry> = {}): DirectoryEntry {
 
 const get = vi.mocked(api.get);
 let person: DirectoryEntry | Error;
+let helper: unknown;
 let diaryItems: unknown[];
 let container: HTMLDivElement;
 let root: Root;
@@ -70,6 +71,7 @@ beforeEach(() => {
   env.eventSource.mockReset();
   resetServerStateForTests();
   person = entry();
+  helper = null;
   diaryItems = [];
   get.mockReset();
   get.mockImplementation(((path: string) => {
@@ -77,6 +79,11 @@ beforeEach(() => {
       return Promise.resolve({ items: [{ id: 7, title: { en: "Best hack", es: "Mejor hack" } }] });
     }
     if (path === "/api/me/diary") return Promise.resolve({ items: diaryItems });
+    if (path.startsWith("/api/helpdesk/helpers/")) {
+      return helper
+        ? Promise.resolve(helper)
+        : Promise.reject(new ApiError(404, "not_found", "Helper not found"));
+    }
     return person instanceof Error ? Promise.reject(person) : Promise.resolve(person);
   }) as typeof api.get);
   container = document.createElement("div");
@@ -217,6 +224,42 @@ describe("PersonDetail (#934, #935)", () => {
     await render();
     expect(container.querySelector("h1")?.textContent).toBe("personNotFound");
     expect(container.querySelector("a[href='/people']")).not.toBeNull();
+  });
+
+  it("reads a published helper without a scan (H63)", async () => {
+    person = new ApiError(404, "not_found", "Person not found");
+    helper = {
+      profile: entry({ displayName: "Helper H." }),
+      topics: [{ id: 1, name: "Rust" }],
+      challenges: [],
+      availability: [],
+      visibleRoleName: "Mentor",
+      present: false,
+    };
+    await render();
+    expect(container.querySelector("h1")?.textContent).toBe("Helper H.");
+    expect(container.textContent).toContain("Mentor");
+    expect(container.textContent).toContain("helpScheduleEmpty");
+  });
+
+  it("groups each project's challenges under it and shows three talks (H18, H48)", async () => {
+    person = entry({
+      projects: [{ kind: "project", id: 3, name: "Rover", challengeIds: [7] }],
+      challenges: [{ id: 7, name: "Best hack" }],
+      activities: [1, 2, 3, 4].map((id) => ({
+        id,
+        title: `Talk ${id}`,
+        startsAt: `2026-11-0${id}T10:00:00Z`,
+        endsAt: `2026-11-0${id}T11:00:00Z`,
+        location: null,
+      })),
+    });
+    await render();
+    expect(container.querySelectorAll("a[href^='/timetable?activity=']")).toHaveLength(3);
+    expect(container.textContent).toContain("listSeeAll");
+    expect(container.querySelector("a[href='/gallery/3']")?.parentElement?.textContent).toContain(
+      "Mejor hack",
+    );
   });
 
   it("keeps a failed load in place with a retry", async () => {

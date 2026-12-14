@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import {
@@ -18,6 +19,8 @@ import { colors, radius } from "@/theme";
 import { AppText } from "../app-text";
 
 const TRACK_HEIGHT = 40;
+/** Read-only lines take no touches, so they need no touch-sized height. */
+const OVERVIEW_TRACK_HEIGHT = 10;
 const percent = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%` as const;
 
 /**
@@ -133,17 +136,37 @@ export function DayTrack({
   onEdit?: (index: number) => void;
 }) {
   const [width, setWidth] = useState(0);
-  return (
+  const now =
+    nowMinute === null ? null : (
+      <View
+        pointerEvents="none"
+        testID="availability-now"
+        style={{
+          backgroundColor: onTouch ? colors.label : colors.destructive,
+          bottom: onTouch ? 0 : -4,
+          left: percent(nowMinute),
+          position: "absolute",
+          top: onTouch ? 0 : -4,
+          width: onTouch ? StyleSheet.hairlineWidth * 2 : 2,
+        }}
+      />
+    );
+  const ink = useInk();
+  const onBackdrop = ink.scheme === "dark";
+  const trackFill = onBackdrop ? colors.onBackdropTrack : colors.elevatedSurface;
+  const stretchFill = onBackdrop ? ink.label : colors.accent;
+  const lineFill = onBackdrop ? ink.separator : colors.separator;
+  const track = (
     <Pressable
       accessible={false}
       disabled={!onTouch}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       onPress={(event) => onTouch?.(minuteAt(event.nativeEvent.locationX, width))}
       style={{
-        backgroundColor: colors.elevatedSurface,
+        backgroundColor: trackFill,
         borderCurve: "continuous",
         borderRadius: radius.chip,
-        height: TRACK_HEIGHT,
+        height: onTouch ? TRACK_HEIGHT : OVERVIEW_TRACK_HEIGHT,
         overflow: "hidden",
       }}
     >
@@ -151,7 +174,7 @@ export function DayTrack({
         <View
           pointerEvents="none"
           style={{
-            backgroundColor: colors.separator,
+            backgroundColor: lineFill,
             bottom: 0,
             left: 0,
             opacity: 0.6,
@@ -161,12 +184,12 @@ export function DayTrack({
           }}
         />
       ) : null}
-      {[6, 12, 18].map((hour) => (
+      {(onTouch ? [6, 12, 18] : []).map((hour) => (
         <View
           key={hour}
           pointerEvents="none"
           style={{
-            backgroundColor: colors.separator,
+            backgroundColor: lineFill,
             bottom: 0,
             left: percent(hour * 60),
             position: "absolute",
@@ -186,34 +209,31 @@ export function DayTrack({
           hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
           onPress={() => onEdit?.(piece.index)}
           style={{
-            backgroundColor: colors.accent,
+            backgroundColor: stretchFill,
             borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
             borderBottomRightRadius: piece.toNext ? 0 : 6,
             borderCurve: "continuous",
             borderTopLeftRadius: piece.fromPrev ? 0 : 6,
             borderTopRightRadius: piece.toNext ? 0 : 6,
-            bottom: 4,
+            bottom: onTouch ? 4 : 0,
             left: percent(piece.start),
             position: "absolute",
-            top: 4,
+            top: onTouch ? 4 : 0,
             width: percent(piece.end - piece.start),
           }}
         />
       ))}
-      {nowMinute !== null ? (
-        <View
-          pointerEvents="none"
-          style={{
-            backgroundColor: colors.label,
-            bottom: 0,
-            left: percent(nowMinute),
-            position: "absolute",
-            top: 0,
-            width: StyleSheet.hairlineWidth * 2,
-          }}
-        />
-      ) : null}
+      {onTouch ? now : null}
     </Pressable>
+  );
+  // The read-only line clips its own children, and the mark has to stick out of it.
+  return onTouch ? (
+    track
+  ) : (
+    <View>
+      {track}
+      {now}
+    </View>
   );
 }
 

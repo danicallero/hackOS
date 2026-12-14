@@ -1,8 +1,8 @@
 "use client";
-import { roleAudienceId, SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useId, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
@@ -17,13 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
 import { ApiError } from "@/lib/api";
@@ -58,13 +51,6 @@ export function StatusPill({
   status: ReturnType<typeof scheduleStatus>;
 }) {
   const { t, language } = useLocale();
-  if (status === "staffOnly") {
-    return (
-      <span className="text-muted-foreground" title={t("staffSeeAllHint")}>
-        —
-      </span>
-    );
-  }
   const badge = (
     <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>{scheduleStatusLabel(status, t)}</StatusBadge>
   );
@@ -76,7 +62,7 @@ export function StatusPill({
 
 /**
  * Status cell (H59): reads as the plain state badge (Hidden / Scheduled /
- * Shown / Staff only) and opens a two-option menu so staff can flip an item
+ * Shown) and opens a two-option menu so staff can flip an item
  * between shown and hidden without opening the editor. Deliberately a bare
  * badge rather than a bordered `<Select>` — a pill nested inside a second box
  * with its own chevron reads as two controls, and this column is scanned far
@@ -85,15 +71,11 @@ export function StatusPill({
 export function EditableStatusCell({
   item,
   status,
-  disabled,
-  disabledHint,
   fieldLabel,
   onSave,
 }: {
   item: PublicScheduleItem;
   status: ScheduleStatus;
-  disabled: boolean;
-  disabledHint?: string;
   fieldLabel: string;
   onSave: (next: "shown" | "hidden") => Promise<CellSaveResult>;
 }) {
@@ -115,14 +97,6 @@ export function EditableStatusCell({
     } finally {
       setSaving(false);
     }
-  }
-
-  if (disabled) {
-    return (
-      <span title={disabledHint} className="block">
-        <StatusPill item={item} status={status} />
-      </span>
-    );
   }
 
   return (
@@ -163,93 +137,20 @@ export function EditableStatusCell({
 
 type CellSaveResult = boolean | undefined;
 
-/**
- * Click (mouse or keyboard Enter/Space on the focused trigger) to edit;
- * Enter or blur commits, Escape reverts — the same contract for every
- * inline-editable cell in this table (H59).
- */
-export function EditableTextCell({
-  value,
-  placeholder,
-  fieldLabel,
-  onSave,
-}: {
+export function EditableTextCell(props: {
   value: string;
   placeholder?: string;
   fieldLabel: string;
   onSave: (next: string) => Promise<CellSaveResult>;
 }) {
   const { t } = useLocale();
-  const { editing, setEditing, draft, setDraft, saving, setSaving, inputRef } =
-    useInlineEditState(value);
-
-  async function commit(nextDraft = draft): Promise<boolean> {
-    if (saving) return false;
-    setSaving(true);
-    try {
-      const result = await onSave(nextDraft);
-      const saved = result !== false;
-      if (saved) setEditing(false);
-      return saved;
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivityText"));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || placeholder || "—"}`}
-        onKeyDown={handleScheduleGridKeyDown}
-        data-schedule-focusable="true"
-        data-schedule-activate="true"
-        title={value || undefined}
-        className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
-      >
-        {value || <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
-      </button>
-    );
-  }
-  // Pops out over neighboring cells instead of clipping when the column is
-  // narrower than the content being edited (H59) — the cell itself has no
-  // overflow-hidden, so this is free to render past the column's edge.
   return (
-    <div
-      className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md"
-      style={{ width: "max(100%, 12rem)" }}
-    >
-      <Input
-        size="sm"
-        ref={inputRef}
-        aria-label={fieldLabel}
-        value={draft}
-        disabled={saving}
-        data-schedule-focusable="true"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={(event) => void commit(event.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (editingNavigationDirection(e)) {
-            void commitAndNavigate(e, () => commit(e.currentTarget.value));
-            return;
-          }
-          const input = e.currentTarget;
-          if (e.key === "Enter") {
-            e.preventDefault();
-            void commit(input.value).then(() => refocusScheduleCell(input));
-          } else if (e.key === "Escape") {
-            setDraft(value);
-            setEditing(false);
-            refocusScheduleCell(input);
-          }
-        }}
-        className="w-full border-0 bg-transparent text-sm shadow-none"
-      />
-    </div>
+    <InlineTextCell
+      {...props}
+      grid="schedule"
+      errorMessage={t("couldNotSaveScheduleItem")}
+      errorTitle={t("toastActivityText")}
+    />
   );
 }
 
@@ -350,16 +251,7 @@ export function EditableTimeCell({
   );
 }
 
-const EMPTY_SCHEDULE_TYPE = "__schedule_type_none__";
-
-export function EditableSelectCell({
-  value,
-  options,
-  labelForOption,
-  emptyLabel,
-  fieldLabel,
-  onSave,
-}: {
+export function EditableSelectCell(props: {
   value: string | null | undefined;
   options: string[];
   labelForOption: (value: string) => string;
@@ -368,56 +260,13 @@ export function EditableSelectCell({
   onSave: (next: string | null) => Promise<CellSaveResult>;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  async function change(next: string) {
-    setSaving(true);
-    try {
-      const result = await onSave(next === EMPTY_SCHEDULE_TYPE ? null : next);
-      if (result !== false) setOpen(false);
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastActivitySelect"));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
-    <Select
-      value={value ?? EMPTY_SCHEDULE_TYPE}
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving) setOpen(next);
-      }}
-      onValueChange={(next) => void change(next)}
-    >
-      <SelectTrigger
-        size="sm"
-        disabled={saving}
-        // A combobox takes no name from its content, so the label repeats the visible value.
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : emptyLabel}`}
-        onKeyDown={(event) => {
-          // Once the menu is open, the native select keyboard controls the
-          // options. The table-level arrows apply to the closed cell trigger.
-          if (open && event.key !== "Tab") return;
-          handleScheduleGridKeyDown(event);
-        }}
-        data-schedule-focusable="true"
-        data-schedule-activate="true"
-        className="w-full border-0 bg-transparent px-1 shadow-none"
-      >
-        <SelectValue placeholder={emptyLabel} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={EMPTY_SCHEDULE_TYPE}>{emptyLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {labelForOption(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <InlineSelectCell
+      {...props}
+      grid="schedule"
+      errorMessage={t("couldNotSaveScheduleItem")}
+      errorTitle={t("toastActivitySelect")}
+    />
   );
 }
 
@@ -426,7 +275,7 @@ export function audienceSummary(
   t: ReturnType<typeof useLocale>["t"],
   roleNames?: ReadonlyMap<number, string>,
 ): string {
-  if (audiences.length === 0) return t("audienceFilterStaffOnly");
+  if (audiences.length === 0) return t("audienceEveryone");
   return audiences.map((audience) => scheduleAudienceLabel(audience, t, roleNames)).join(", ");
 }
 
@@ -456,10 +305,7 @@ export function EditableAudienceCell({
       const next = new Set(current);
       if (checked) next.add(audience);
       else next.delete(audience);
-      return [
-        ...SCHEDULE_AUDIENCES.filter((option) => next.has(option)),
-        ...[...next].filter((option) => roleAudienceId(option) !== null),
-      ];
+      return [...next];
     });
   }
 
@@ -493,26 +339,19 @@ export function EditableAudienceCell({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">
         <div className="max-h-64 space-y-1 overflow-y-auto">
-          {[
-            ...SCHEDULE_AUDIENCES.map((audience) => ({
-              value: audience as ScheduleAudience,
-              label: scheduleAudienceLabel(audience, t),
-            })),
-            ...audienceRoles.roles.map((role) => ({
-              value: `role:${role.id}` as ScheduleAudience,
-              label: role.name,
-            })),
-          ].map(({ value, label }) => (
-            <div key={value} className="flex items-center gap-2 py-1 text-sm">
-              <Checkbox
-                id={`${inputId}-${value}`}
-                checked={draft.includes(value)}
-                disabled={saving}
-                onCheckedChange={(checked) => toggle(value, checked === true)}
-              />
-              <Label htmlFor={`${inputId}-${value}`}>{label}</Label>
-            </div>
-          ))}
+          {audienceRoles.roles
+            .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
+            .map(({ value, label }) => (
+              <div key={value} className="flex items-center gap-2 py-1 text-sm">
+                <Checkbox
+                  id={`${inputId}-${value}`}
+                  checked={draft.includes(value)}
+                  disabled={saving}
+                  onCheckedChange={(checked) => toggle(value, checked === true)}
+                />
+                <Label htmlFor={`${inputId}-${value}`}>{label}</Label>
+              </div>
+            ))}
         </div>
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
@@ -535,14 +374,14 @@ export function EditableAudienceCell({
 
 export function EditableScannableCell({
   checked,
-  disabled,
+  disabled = false,
   disabledHint,
   fieldLabel,
   errorTitle,
   onSave,
 }: {
   checked: boolean;
-  disabled: boolean;
+  disabled?: boolean;
   disabledHint?: string;
   fieldLabel: string;
   /** Toast heading naming the edited field; defaults to the scanning one. */

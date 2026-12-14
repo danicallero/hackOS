@@ -180,7 +180,7 @@ describe("public profile owner routes (#934)", () => {
     });
     expect(res.json().preview).toMatchObject({
       displayName: "Uxía R.",
-      projects: [{ kind: "project", id: repoId, name: "Unsaved" }],
+      projects: [{ kind: "project", id: repoId, name: "Unsaved", challengeIds: [challenge] }],
       challenges: [{ id: challenge, name: "Preview" }],
     });
   });
@@ -321,10 +321,18 @@ describe("saved profile reads (#934, #935)", () => {
       headline: null,
       bio: null,
       locationNote: "Planta 1, mesa 12",
+      roleName: "Participant",
       socials: [],
       cvUrl: null,
-      projects: [{ kind: "project", id: expect.any(Number), name: "Neural Beans" }],
-      project: { kind: "project", id: expect.any(Number), name: "Neural Beans" },
+      projects: [
+        {
+          kind: "project",
+          id: expect.any(Number),
+          name: "Neural Beans",
+          challengeIds: [challenge],
+        },
+      ],
+      project: expect.objectContaining({ name: "Neural Beans" }),
       challenges: [{ id: challenge, name: "Green AI" }],
       helpTopics: [],
       activities: [],
@@ -343,6 +351,21 @@ describe("saved profile reads (#934, #935)", () => {
     ]) {
       expect(body).not.toContain(forbidden);
     }
+  });
+
+  it("shows the person's highest visible role name, never a hidden one", async () => {
+    const me = await person("Rita", "Mouro");
+    await putProfile(me, VISIBLE);
+    await save(me);
+    const visible = await createRole([], { name: `Mentor ${crypto.randomUUID()}` });
+    const hidden = await createRole([], { isVisible: false });
+    await pool.query("UPDATE roles SET position = 2147483000 WHERE id = $1", [visible]);
+    await pool.query("UPDATE roles SET position = 2147483001 WHERE id = $1", [hidden]);
+    await pool.query("INSERT INTO user_roles (user_id, role_id) SELECT $1, unnest($2::int[])", [
+      me,
+      [visible, hidden],
+    ]);
+    expect((await card(me)).json().roleName).toMatch(/^Mentor /);
   });
 
   it("ignores canceled and disqualified queue entries in challenges", async () => {
@@ -384,11 +407,11 @@ describe("saved profile reads (#934, #935)", () => {
     await save(me);
     const entry = (await card(me)).json();
     expect(entry.projects).toEqual([
-      { kind: "project", id: repoA, name: "Alpha" },
-      { kind: "project", id: repoB, name: "Beta" },
-      { kind: "project", id: Number(rows[0].id), name: "Side quest" },
+      expect.objectContaining({ kind: "project", id: repoA, name: "Alpha" }),
+      expect.objectContaining({ kind: "project", id: repoB, name: "Beta" }),
+      expect.objectContaining({ kind: "project", id: Number(rows[0].id), name: "Side quest" }),
     ]);
-    expect(entry.project).toEqual({ kind: "project", id: repoA, name: "Alpha" });
+    expect(entry.project).toMatchObject({ kind: "project", id: repoA, name: "Alpha" });
     expect(entry.challenges).toEqual([
       { id: first, name: "First" },
       { id: planned, name: "Planned too" },
@@ -414,7 +437,9 @@ describe("saved profile reads (#934, #935)", () => {
     await putProfile(me, VISIBLE);
     await save(me);
     const entry = (await card(me)).json();
-    expect(entry.projects).toEqual([{ kind: "project", id: Number(rows[0].id), name: "Planners" }]);
+    expect(entry.projects).toMatchObject([
+      { kind: "project", id: Number(rows[0].id), name: "Planners" },
+    ]);
     expect(entry.challenges).toEqual([{ id: challenge, name: "Planned" }]);
 
     await putProfile(me, { ...VISIBLE, showProject: false });
@@ -475,7 +500,7 @@ describe("speakers and company representatives (H44, H48)", () => {
   async function speakerOf(userId: number) {
     const { rows } = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{participant}')
+       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{}')
        RETURNING id`,
     );
     await pool.query(`INSERT INTO schedule_speakers (schedule_id, user_id) VALUES ($1, $2)`, [
@@ -743,5 +768,19 @@ describe("moderation and removal (#934)", () => {
     await expect(
       pool.query(`INSERT INTO user_public_profiles (user_id) VALUES ($1)`, [me]),
     ).rejects.toThrow(/closed or being removed/);
+  });
+});
+
+describe("challenges under each project (H18)", () => {
+  it("names the published challenges each project takes part in", async () => {
+    const target = await person("Challenge", "Team");
+    await putProfile(target, VISIBLE);
+    await save(target);
+    const challenge = await publishChallenge("Open data");
+    await activeRepo("Atlas", [target], [challenge]);
+
+    expect((await card(target)).json().projects).toMatchObject([
+      { name: "Atlas", challengeIds: [challenge] },
+    ]);
   });
 });

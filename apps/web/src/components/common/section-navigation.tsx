@@ -16,7 +16,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { HelperCard } from "@/app/(app)/help-desk/model";
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
-import { useHelpdesk } from "@/app/(app)/help-desk/shared";
+import { loadHelpers, useHelpdesk } from "@/app/(app)/help-desk/shared";
 import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
 import { IconButton } from "@/components/common/icon-button";
@@ -225,6 +225,7 @@ function HelpDeskNavigation() {
     ["helpers"],
     "/api/helpdesk/helpers",
     allowed,
+    loadHelpers,
   );
   const available = directory.data?.helpers.filter((helper) => helper.availableNow).length ?? 0;
   const items = [

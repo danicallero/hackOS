@@ -55,42 +55,55 @@ import { hasEventAccess } from "../role.js";
 const photoParams = z.object({ id: z.coerce.number().int().positive() });
 const photoResponse = z.object({ image: z.string().nullable() });
 
+type PhotoGrant = (req: FastifyRequest, readerId: number, subjectId: number) => Promise<boolean>;
+
+async function isStaffReader(req: FastifyRequest): Promise<boolean> {
+  const context = getRequestAuthorizationContext(req);
+  return (
+    (await userHasCapability(context, CAPABILITIES.USERS_READ)) ||
+    (await userHasAnyCapability(context, SCANNER_ROSTER_CAPABILITIES))
+  );
+}
+
+/** Staff and scanner operators stop at the fixture boundary; no other grant applies to them. */
+async function staffMaySee(readerId: number, subjectId: number): Promise<boolean> {
+  try {
+    await assertFixtureSubjectScope(pool, readerId, subjectId);
+    return true;
+  } catch (err) {
+    if (err instanceof AppError) return false;
+    throw err;
+  }
+}
+
+/** Grants for readers who are not staff, checked in order. */
+const READER_PHOTO_GRANTS: PhotoGrant[] = [
+  // #935: an attendee who saved the person, while their profile shows the photo.
+  async (_req, readerId, subjectId) =>
+    (await savedByReader(pool, readerId, subjectId)) &&
+    (await hasEventAccess(pool, readerId)) &&
+    (await photoPublishedInDirectory(pool, subjectId)),
+  // H44, H48: a speaker's or company representative's shared photo, on the
+  // schedule and company pages every signed-in user can open.
+  (_req, _readerId, subjectId) => photoPublishedOnPublicSurface(pool, subjectId),
+  // H63: a published helper's card photo, for anyone who may browse helpers.
+  async (req, _readerId, subjectId) =>
+    (await mayOpenHelper(req, pool, subjectId)) && (await helperPhotoShown(pool, subjectId)),
+  // H64, H66: a requester's shared photo, for the helpers their request reached.
+  async (req, _readerId, subjectId) =>
+    (await photoPublishedInDirectory(pool, subjectId)) &&
+    (await mayOpenRequester(req, pool, subjectId)),
+];
+
 /** Everyone else gets the same 404, so a photo's existence cannot be probed. */
 async function canSeePhoto(req: FastifyRequest, subjectId: number): Promise<boolean> {
   const readerId = req.userId as number;
   if (readerId === subjectId) return true;
-  const context = getRequestAuthorizationContext(req);
-  const staffReader =
-    (await userHasCapability(context, CAPABILITIES.USERS_READ)) ||
-    (await userHasAnyCapability(context, SCANNER_ROSTER_CAPABILITIES));
-  if (staffReader) {
-    try {
-      await assertFixtureSubjectScope(pool, readerId, subjectId);
-      return true;
-    } catch (err) {
-      if (err instanceof AppError) return false;
-      throw err;
-    }
+  if (await isStaffReader(req)) return staffMaySee(readerId, subjectId);
+  for (const grant of READER_PHOTO_GRANTS) {
+    if (await grant(req, readerId, subjectId)) return true;
   }
-  if (
-    (await savedByReader(pool, readerId, subjectId)) &&
-    (await hasEventAccess(pool, readerId)) &&
-    (await photoPublishedInDirectory(pool, subjectId))
-  ) {
-    return true;
-  }
-  // H44, H48: a speaker's or company representative's shared photo, on the
-  // schedule and company pages every signed-in user can open.
-  if (await photoPublishedOnPublicSurface(pool, subjectId)) return true;
-  // H63: a published helper's card photo, for anyone who may browse helpers.
-  if ((await mayOpenHelper(req, pool, subjectId)) && (await helperPhotoShown(pool, subjectId))) {
-    return true;
-  }
-  // H64, H66: a requester's shared photo, for the helpers their request reached.
-  return (
-    (await photoPublishedInDirectory(pool, subjectId)) &&
-    (await mayOpenRequester(req, pool, subjectId))
-  );
+  return false;
 }
 
 /**

@@ -1,7 +1,6 @@
 import mockhelpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import {
-  Alert,
   Pressable as MockPressable,
   Text as MockText,
   TextInput as MockTextInput,
@@ -11,6 +10,7 @@ import { HelpRequestScreen } from "@/components/help-desk/request-screen";
 import { HelpRequestList, NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 import { ApiError } from "@/lib/api";
 import type { HelpRequest } from "@/lib/help-desk";
+import { resetHelpListPrefs } from "@/lib/help-list-prefs";
 
 const mockMutate = jest.fn();
 const mockReplace = jest.fn();
@@ -30,8 +30,10 @@ jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => 
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
 const mockAlert = jest.fn();
+const mockPrompt = jest.fn();
 jest.mock("@/lib/alert", () => ({
   alert: (...args: unknown[]) => mockAlert(...args),
+  promptAlert: (...args: unknown[]) => mockPrompt(...args),
   confirmDestructive: jest.fn(),
 }));
 jest.mock("@/components/app-menu", () => ({
@@ -122,14 +124,95 @@ jest.mock("@/components/status-notice", () => ({
 jest.mock("@/theme", () => ({
   colors: new Proxy({}, { get: () => "#000" }),
   space: new Proxy({}, { get: () => 8 }),
+  radius: new Proxy({}, { get: () => 8 }),
   type: new Proxy({}, { get: () => ({}) }),
 }));
-jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
-jest.mock("@/components/help-desk/rows", () => ({
-  HELP_STATUS: new Proxy({}, { get: () => ({ label: "helpOpen", symbol: "circle" }) }),
-  RequestRow: () => null,
-  HelperRow: () => null,
+jest.mock("@/components/floating-title", () => ({ useLargeTitleFade: () => ({}) }));
+jest.mock("@/components/person-avatar", () => ({
+  PersonAvatar: ({ name, uri }: { name?: string; uri?: string | null }) => (
+    <MockText>{`avatar:${name}:${uri ?? "none"}`}</MockText>
+  ),
 }));
+jest.mock("@/components/help-desk/rows", () => {
+  const { Pressable, Text, View } = jest.requireActual("react-native");
+  const GroupHeader = ({
+    title,
+    count,
+    expanded,
+    onToggle,
+  }: {
+    title: string;
+    count?: number;
+    expanded?: boolean;
+    onToggle?: () => void;
+  }) => {
+    const label = (
+      <Text>
+        {title}
+        {count === undefined ? null : <Text>{` / ${count}`}</Text>}
+      </Text>
+    );
+    return onToggle ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
+        accessibilityState={{ expanded: !!expanded }}
+        onPress={onToggle}
+      >
+        {label}
+      </Pressable>
+    ) : (
+      label
+    );
+  };
+  return {
+    HELP_STATUS: new Proxy(
+      {},
+      {
+        get: (_, key) => ({
+          label: "helpOpen",
+          symbol: "circle",
+          closed: key === "resolved" || key === "cancelled",
+        }),
+      },
+    ),
+    RequestRow: ({ request }: { request: { id: number; description?: string } }) => (
+      <Text>{request.description ?? `request-${request.id}`}</Text>
+    ),
+    GroupHeader,
+    HelpGroup: ({
+      title,
+      count,
+      expanded = true,
+      onToggle,
+      children,
+    }: {
+      title?: string;
+      count?: number;
+      expanded?: boolean;
+      onToggle?: () => void;
+      children: React.ReactNode;
+    }) => (
+      <View>
+        {title ? (
+          <GroupHeader
+            title={title}
+            count={count}
+            expanded={onToggle ? expanded : undefined}
+            onToggle={onToggle}
+          />
+        ) : null}
+        {expanded ? children : null}
+      </View>
+    ),
+    StatusMark: () => null,
+    StatusBadge: () => null,
+    requestOwner: () => "Ada",
+    REQUEST_ROW_INSET: 64,
+    statusMoment: (request: { createdAt: string }) => request.createdAt,
+    HelperRow: () => null,
+  };
+});
 jest.mock("@/components/segmented-control", () => ({
   SegmentedControl: ({
     values,
@@ -153,6 +236,24 @@ jest.mock("@/components/segmented-control", () => ({
   ),
 }));
 jest.mock("@/components/native-ui", () => ({
+  AndroidHeaderButton: ({
+    menu = [],
+    onSelect,
+  }: {
+    menu?: { id: string; label: string }[];
+    onSelect?: (id: string) => void;
+  }) => (
+    <MockView>
+      {menu.map((item) => (
+        <MockPressable
+          key={item.id}
+          accessibilityRole="menuitem"
+          accessibilityLabel={item.label}
+          onPress={() => onSelect?.(item.id)}
+        />
+      ))}
+    </MockView>
+  ),
   EmptyState: ({ title, action }: { title: string; action?: React.ReactNode }) => (
     <MockView>
       <MockText>{title}</MockText>
@@ -211,11 +312,14 @@ jest.mock("@/components/help-desk/primitives", () => ({
   HelpPage: ({
     children,
     action,
+    trailing,
   }: {
     children: React.ReactNode;
     action?: { label: string; onPress: () => void; disabled?: boolean };
+    trailing?: React.ReactNode;
   }) => (
     <MockView>
+      {trailing}
       {action ? (
         <MockPressable
           accessibilityRole="button"
@@ -239,23 +343,69 @@ jest.mock("@/components/help-desk/primitives", () => ({
     value: string;
     onChange: (value: string) => void;
   }) => <MockTextInput accessibilityLabel={label} value={value} onChangeText={onChange} />,
-  // The real fields open picker sheets; here the challenge is one tap.
-  TopicField: () => null,
-  ChallengeField: ({
+  // The real pickers open sheets; here the challenge is one tap.
+  useTopicPicker: () => ({ open: () => {} }),
+  useChallengePicker: ({
     onChange,
   }: {
     onChange: (challenge: { id: number; name: string }) => void;
+  }) => ({ open: () => onChange({ id: 5, name: "Best API" }) }),
+}));
+jest.mock("@/components/help-desk/form-card", () => ({
+  HelpFormCard: ({
+    children,
+    saveLabel,
+    saveDisabled,
+    onSave,
+  }: {
+    children: React.ReactNode;
+    saveLabel: string;
+    saveDisabled: boolean;
+    onSave: () => void;
+  }) => (
+    <MockView>
+      <MockPressable
+        accessibilityRole="button"
+        accessibilityLabel={saveLabel}
+        disabled={saveDisabled}
+        onPress={onSave}
+      />
+      {children}
+    </MockView>
+  ),
+}));
+jest.mock("@/components/schedule-form-parts", () => ({
+  GlassSection: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
+  OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
+    <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
+  ),
+  SwitchRow: ({
+    label,
+    value,
+    onChange,
+    disabled,
+  }: {
+    label: string;
+    value: boolean;
+    onChange: (value: boolean) => void;
+    disabled?: boolean;
   }) => (
     <MockPressable
-      accessibilityRole="button"
-      accessibilityLabel="Challenge"
-      onPress={() => onChange({ id: 5, name: "Best API" })}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      disabled={disabled}
+      onPress={() => onChange(!value)}
     />
   ),
+}));
+jest.mock("@/components/form-ink", () => ({
+  BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetHelpListPrefs();
   mockCaps = ["helpdesk:request"];
   mockRequest = {
     id: 41,
@@ -292,10 +442,9 @@ it("claims with the selected meeting location and blocks duplicate taps while pe
       finish = resolve;
     }),
   );
-  const prompt = jest.spyOn(Alert, "prompt").mockImplementation(() => {});
   await render(<HelpRequestScreen />);
   await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.helpMeetElsewhere));
-  const buttons = prompt.mock.calls[0][2] as { onPress?: (value?: string) => void }[];
+  const buttons = mockPrompt.mock.calls[0][1] as { onPress?: (value: string) => void }[];
   await act(async () => {
     buttons[1].onPress?.("Sponsor stand");
     buttons[1].onPress?.("Sponsor stand");
@@ -332,7 +481,38 @@ it("uses server-provided action permissions and displays team meeting instructio
   await render(<HelpRequestScreen />);
   expect(screen.queryByLabelText(mockhelpDeskEn.helpOnWay)).toBeNull();
   expect(screen.getByText(/Meet at Mentor corner/)).toBeTruthy();
-  expect(screen.getByLabelText("Mark resolved")).toBeTruthy();
+  expect(screen.getByLabelText(mockhelpDeskEn.confirm)).toBeTruthy();
+});
+it("only resolves a help request after confirmation (H66)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    status: "claimed",
+    viewer: { ...mockRequest.viewer, canClaim: false, canResolve: true },
+  };
+  mockMutate.mockResolvedValue({ ...mockRequest, status: "resolved" });
+  await render(<HelpRequestScreen />);
+
+  expect(mockMutate).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.confirm));
+  expect(mockMutate).toHaveBeenCalledWith("/api/helpdesk/requests/41/resolve", undefined);
+});
+it("collapses equal claimed and resolved moments and gives the meeting its own section (H64)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    status: "resolved",
+    resolvedAt: "2027-02-20T09:00:00Z",
+    claim: {
+      helper: null,
+      mode: "meet_at",
+      meetingLocation: "Mentor corner",
+      claimedAt: "2027-02-20T09:00:00Z",
+    },
+    viewer: { ...mockRequest.viewer, canClaim: false, canResolve: false },
+  };
+  await render(<HelpRequestScreen />);
+  expect(screen.getByText("Claimed and resolved")).toBeTruthy();
+  expect(screen.queryByText("Resolved", { exact: true })).toBeNull();
+  expect(screen.getByText("Meeting point")).toBeTruthy();
 });
 it("submits a request with no topic as unspecified (H64/H65)", async () => {
   mockMutate.mockResolvedValue({ ...mockRequest, id: 42 });
@@ -371,11 +551,53 @@ it("blocks sending while the help desk is closed and says so (H64)", async () =>
   mockOverrides = {};
 });
 
+it("shows the requester's photo from the directory entry, else the photo route (H64)", async () => {
+  await render(<HelpRequestScreen />);
+  expect(screen.getByText("avatar:Ada:/api/users/7/photo")).toBeTruthy();
+});
+
+it("shows the requester once, as a person row, without a second photo beside the title (H64)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    requesterProfile: {
+      userId: 7,
+      displayName: "Ada",
+      photoUrl: "/api/users/7/photo?v=2",
+      headline: "Builder",
+    },
+  } as HelpRequest;
+  await render(<HelpRequestScreen />);
+  // The requester row is a pressable, mocked out here: no avatar may remain beside the title.
+  expect(screen.queryAllByText(/^avatar:/)).toHaveLength(0);
+});
+
+describe("request title and Description (H64)", () => {
+  const long = `Build fails on CI 🚀. See https://example.com/logs?id=1 for more.\n\n${"detail ".repeat(60)}`;
+  it("the title is always Help request and a short text appears once, in Description", async () => {
+    mockRequest = { ...mockRequest, description: "Help!" };
+    await render(<HelpRequestScreen />);
+    expect(screen.getByText(mockhelpDeskEn.helpRequestTitle)).toBeTruthy();
+    expect(screen.getByText(mockhelpDeskEn.helpDescription)).toBeTruthy();
+    expect(screen.getAllByText("Help!")).toHaveLength(1);
+  });
+  it("a long multi-paragraph request is shown whole, once, in Description", async () => {
+    mockRequest = { ...mockRequest, description: long };
+    await render(<HelpRequestScreen />);
+    expect(screen.getByText(long.trim())).toBeTruthy();
+    expect(screen.getAllByText(/Build fails on CI/)).toHaveLength(1);
+  });
+  it("a request without text has no Description section", async () => {
+    mockRequest = { ...mockRequest, description: "" };
+    await render(<HelpRequestScreen />);
+    expect(screen.queryByText(mockhelpDeskEn.helpDescription)).toBeNull();
+  });
+});
+
 it("shows the challenge and sponsor preference on the request (H65)", async () => {
   mockRequest = { ...mockRequest, challenge: { id: 5, name: "Best API" }, preferSponsor: true };
   await render(<HelpRequestScreen />);
-  expect(screen.getByText("Challenge: Best API")).toBeTruthy();
-  expect(screen.getByText("Prefer a sponsor: Yes")).toBeTruthy();
+  expect(screen.getByLabelText("Challenge, Best API")).toBeTruthy();
+  expect(screen.getByLabelText("Prefer a sponsor, Yes")).toBeTruthy();
 });
 
 it("edits an open request after confirming it moves to the end of the queue (H64)", async () => {
@@ -447,7 +669,7 @@ describe("HelpRequestList states", () => {
     }) as never;
 
   it("says there are no requests when the server returned none", async () => {
-    await render(<HelpRequestList path="/p" resource={resource([])} />);
+    await render(<HelpRequestList own resource={resource([])} />);
     expect(screen.getByText("No help requests")).toBeTruthy();
   });
 
@@ -455,8 +677,8 @@ describe("HelpRequestList states", () => {
     const onClear = jest.fn();
     await render(
       <HelpRequestList
-        path="/p"
-        statuses={["resolved"]}
+        own
+        filters={{ statuses: ["resolved"], challengeIds: [] }}
         onClearFilters={onClear}
         resource={resource([{ id: 1, status: "open" }])}
       />,
@@ -467,8 +689,85 @@ describe("HelpRequestList states", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  it("separates viewer claims, other helpers' claims, open queue and closed requests", async () => {
+    await render(
+      <HelpRequestList
+        own={false}
+        resource={resource([
+          { id: 1, status: "claimed", description: "Mine", claim: { helper: { userId: 7 } } },
+          { id: 2, status: "claimed", description: "Theirs", claim: { helper: { userId: 8 } } },
+          { id: 3, status: "open", description: "Waiting" },
+          { id: 4, status: "resolved", description: "Done", claim: { helper: { userId: 8 } } },
+        ])}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Claimed by you, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Claimed, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Available, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Closed, 1" })).toBeTruthy();
+    expect(screen.getByText("Mine")).toBeTruthy();
+    expect(screen.getByText("Theirs")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+    expect(screen.getByText("Done")).toBeTruthy();
+  });
+
+  it("collapses and expands Claimed without hiding viewer claims or open requests, and persists across refreshes", async () => {
+    const items = [
+      { id: 1, status: "claimed", description: "Mine", claim: { helper: { userId: 7 } } },
+      { id: 2, status: "claimed", description: "Theirs", claim: { helper: { userId: 8 } } },
+      { id: 3, status: "open", description: "Waiting" },
+    ];
+    const view = await render(<HelpRequestList own={false} resource={resource(items)} />);
+    const claimedHeader = screen.getByRole("button", { name: "Claimed, 1" });
+    expect(claimedHeader.props.accessibilityState).toEqual({ expanded: true });
+
+    await fireEvent.press(claimedHeader);
+
+    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+      expanded: false,
+    });
+    expect(screen.getByText("Claimed / 1")).toBeTruthy();
+    expect(screen.queryByText("Theirs")).toBeNull();
+    expect(screen.getByText("Mine")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+
+    await view.unmount();
+    await render(<HelpRequestList own={false} resource={resource(items)} />);
+    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+      expanded: false,
+    });
+    expect(screen.queryByText("Theirs")).toBeNull();
+    expect(screen.getByText("Mine")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Claimed, 1" }));
+    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    expect(screen.getByText("Theirs")).toBeTruthy();
+  });
+
+  it("groups by challenge, alphabetically with unassigned last, instead of by state", async () => {
+    await render(
+      <HelpRequestList
+        own={false}
+        groupBy="challenge"
+        resource={resource([
+          { id: 1, status: "open", challenge: null },
+          { id: 2, status: "resolved", challenge: { id: 2, name: "Zeta" } },
+          { id: 3, status: "claimed", challenge: { id: 1, name: "Alpha" } },
+        ])}
+      />,
+    );
+    const titles = ["Alpha", "Zeta", "Unspecified"].map((title) =>
+      screen.getByRole("button", { name: new RegExp(`^${title},`) }),
+    );
+    expect(titles).toHaveLength(3);
+    expect(screen.queryByText("Claimed by you")).toBeNull();
+    expect(screen.queryByText("Claimed")).toBeNull();
+  });
+
   it("never reports an empty queue when the first load failed", async () => {
-    await render(<HelpRequestList path="/p" resource={resource(null, new Error("Offline"))} />);
+    await render(<HelpRequestList own resource={resource(null, new Error("Offline"))} />);
     expect(screen.getByText("Offline")).toBeTruthy();
     expect(screen.queryByText("No help requests")).toBeNull();
   });

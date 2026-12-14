@@ -74,6 +74,22 @@ export function diffAuditSnapshot(before: unknown, after: unknown): AuditDiffRow
         rows.push({ ...row, key: `${key}.${row.key}` });
       continue;
     }
+    // H53: onboarding decisions are listed per step, so compare by step name.
+    if (key === "steps" && Array.isArray(beforeObj[key]) && Array.isArray(afterObj[key])) {
+      const statuses = (value: unknown[]) =>
+        Object.fromEntries(
+          value
+            .filter(isPlainObject)
+            .filter((item) => typeof item.step === "string")
+            .map((item) => [item.step, item.status]),
+        );
+      for (const row of diffAuditSnapshot(
+        statuses(beforeObj[key] as unknown[]),
+        statuses(afterObj[key] as unknown[]),
+      ) ?? [])
+        rows.push({ ...row, key: `${key}.${row.key}` });
+      continue;
+    }
     if (
       (isPlainObject(beforeObj[key]) || isPlainObject(afterObj[key])) &&
       (beforeObj[key] == null || isPlainObject(beforeObj[key])) &&

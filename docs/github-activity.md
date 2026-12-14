@@ -75,6 +75,12 @@ login, and the bare GitHub login for anyone who has not linked. This also works
 for teammates who never link a repository. Add the callback URL to the App's
 redirect URIs; it is the same one used for repository linking.
 
+The authorize request names the page it starts from (`returnTo`: account
+settings, public profile or onboarding), carried in the signed state. The
+callback returns there with `?github=linked`, `cancelled` (declined on GitHub) or
+`failed`. The public profile editor keeps unsaved edits in `sessionStorage`
+across the round trip.
+
 The linked account supplies the GitHub link in the public profile. Its
 visibility can be changed in **My profile → Public profile → Links** without
 unlinking the account.
@@ -82,7 +88,8 @@ unlinking the account.
 ## Staff view
 
 Project staff (`projects:read`) see commits and pull requests per team as columns
-of **Manage projects** (`GET /api/projects/github-activity`) and per person in
+of **Manage projects** (`GET /api/projects/github-activity`, optional
+`limit`/`offset` return a page of teams plus `total`; `repoIds` restricts it to the projects on screen) and per person in
 the staff project view (`GET /api/projects/:id/github-activity`), inside the same
 activity window as the ranking, with a totals row. Authors with a linked hackOS
 account show their name, others their GitHub login. The Judging view shows the

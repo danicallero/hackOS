@@ -122,6 +122,13 @@ describe("H22-H26 native scanner snapshot", () => {
       userId,
     ]);
 
+    const warm = await app.inject({
+      method: "GET",
+      url: "/api/scanner/snapshot",
+      headers: asUser(scanner),
+    });
+    expect(warm.json().people.some((p: { userId: number }) => p.userId === userId)).toBe(true);
+
     const admin = await createUserWithCapabilities(["*"]);
     const anon = await app.inject({
       method: "POST",

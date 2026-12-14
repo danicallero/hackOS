@@ -31,6 +31,7 @@
   /* H47: category identity, independent of operational success/warning/error states. */
   --schedule-activity: #53627c;
   --schedule-meal: #28745c;
+  --schedule-games: #a8416b;
   --schedule-workshop: #7753a0;
   --schedule-talk: #3568aa;
   --schedule-ceremony: #8b6a20;
@@ -133,6 +134,7 @@
 .dark {
   --schedule-activity: #aabbd5;
   --schedule-meal: #7ec8a6;
+  --schedule-games: #e59ab9;
   --schedule-workshop: #c2a3e5;
   --schedule-talk: #91b9ed;
   --schedule-ceremony: #dec27b;

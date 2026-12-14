@@ -281,6 +281,35 @@ describe("announcement CRUD (H50)", () => {
 });
 
 describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
+  it("rejects a screen window ending at or before it starts (H50)", async () => {
+    const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
+    const publishAt = iso(120_000);
+    for (const expiresAt of [iso(60_000), publishAt]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/announcements",
+        headers: asUser(adminId),
+        payload: {
+          title: "Invalid window",
+          body: "Body",
+          screenPlacement: "fullscreen",
+          publishAt,
+          expiresAt,
+        },
+      });
+      expect(response.statusCode, response.body).toBe(400);
+      expect(response.json().error.message).toMatch(/expire after/);
+    }
+
+    const listing = await app.inject({
+      method: "GET",
+      url: "/api/announcements",
+      headers: asUser(adminId),
+    });
+    expect(listing.statusCode, listing.body).toBe(200);
+    expect(listing.json().items).toEqual([]);
+  });
+
   it("public feed only returns announcements inside their window", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
     const make = (payload: Record<string, unknown>) =>
@@ -704,14 +733,17 @@ describe("private targeting and read markers (H50, H54)", () => {
           headers: asUser(userId),
         })
         .then((res) => res.statusCode);
-      // Wait until the insert is queued behind the table lock.
-      for (let i = 0; i < 100; i += 1) {
-        const waiting = await probe.query(
-          `SELECT 1 FROM pg_locks WHERE relation = 'announcement_reads'::regclass AND NOT granted`,
-        );
-        if (waiting.rows.length > 0) break;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
+      await expect
+        .poll(
+          async () => {
+            const { rows } = await probe.query(
+              `SELECT 1 FROM pg_locks WHERE relation = 'announcement_reads'::regclass AND NOT granted`,
+            );
+            return rows.length;
+          },
+          { timeout: 5000 },
+        )
+        .toBe(1);
       await expect(
         probe.query(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE NOWAIT`, [userId]),
       ).rejects.toThrow(/could not obtain lock/);

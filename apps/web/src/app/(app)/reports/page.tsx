@@ -23,6 +23,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
@@ -64,7 +65,13 @@ export default function ReportsPage() {
   const [busy, setBusy] = useState<number | null>(null);
   const reports = useServerResource(
     ["content-reports", status],
-    (signal) => api.get<{ items: Report[] }>(`/api/content-reports?status=${status}`, { signal }),
+    (signal) =>
+      loadAllPages((page) =>
+        api.get<{ items: Report[]; total: number }>("/api/content-reports", {
+          signal,
+          query: { status, ...page },
+        }),
+      ).then((items) => ({ items })),
     { enabled: allowed },
   );
   if (!allowed) return <AccessDenied ask={t("reportsAccessDeniedDesc")} />;

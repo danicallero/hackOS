@@ -45,28 +45,32 @@ export function QrCode({
           bgColor="#ffffff"
           fgColor="#000000"
           size={220}
-          className="rounded-md border bg-white p-2"
+          className="h-auto max-w-full rounded-md border bg-white p-2"
         />
-        <div className="w-full space-y-2">
-          {showLabel && <p className="text-muted-foreground text-xs">{label}</p>}
-          {showValue && (
-            <code className="bg-muted block overflow-x-auto rounded-md px-2 py-1 font-mono text-xs">
-              {value}
-            </code>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full"
-            onClick={() => {
-              void copyToClipboard(value);
-            }}
-          >
-            <CopyIcon aria-hidden="true" className="size-4" />
-            {t("copy")}
-          </Button>
-        </div>
+        {(showLabel || showValue) && (
+          <div className="w-full space-y-2">
+            {showLabel && <p className="text-muted-foreground text-xs">{label}</p>}
+            {showValue && (
+              <>
+                <code className="bg-muted block rounded-md px-2 py-1 font-mono text-xs break-all">
+                  {value}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    void copyToClipboard(value);
+                  }}
+                >
+                  <CopyIcon aria-hidden="true" className="size-4" />
+                  {t("copy")}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

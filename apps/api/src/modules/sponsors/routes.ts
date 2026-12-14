@@ -14,9 +14,11 @@ import { sendCsv, toCsv } from "../../lib/csv.js";
 import { BadRequestError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { putObject } from "../../lib/storage.js";
+import { serveLegacyAudiences } from "../logistics/legacy-audiences.js";
 import { callerScheduleAudiences } from "../logistics/schedule.js";
 import {
   enterpriseAccessFor,
@@ -211,6 +213,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/profile",
     {
+      preSerialization: serveLegacyAudiences,
       ...access({ kind: "authenticated" }),
       preHandler: requireAuth,
       schema: {
@@ -359,12 +362,16 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
       preHandler: requireEnterpriseJudgeManager(enterpriseParam),
       schema: {
         params: enterpriseIdParam,
+        querystring: z.object({
+          ...optionalPageQuery,
+          q: z.string().trim().min(1).max(200).optional(),
+        }),
         summary: "List judge candidates",
         description:
-          "Accounts that may be added to the enterprise's judge roster (H46). Deliberately unscoped: an enterprise may bring outside judges who are neither its representatives nor event participants.",
+          "Accounts that may be added to the enterprise's judge roster (H46). Deliberately unscoped: an enterprise may bring outside judges who are neither its representatives nor event participants. Optional `q` matches name, surname and email, ignoring case and accents. Without `limit` the first 500 accounts are returned; with `limit` (1..200) and `offset` the response is one page of all matches plus `total`.",
       },
     },
-    async (req) => ({ users: await listJudgeCandidates(actor(req.userId)) }),
+    async (req) => listJudgeCandidates(actor(req.userId), req.query, req.query.q),
   );
 
   r.post(

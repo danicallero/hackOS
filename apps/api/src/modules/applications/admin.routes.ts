@@ -2,6 +2,8 @@ import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import type { PoolClient } from "pg";
+import type { z } from "zod";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -89,6 +91,317 @@ async function replaceGrantedRoles(
       [applicationId, [...new Set(roleIds)]],
     );
   }
+}
+
+type UpdateBody = z.infer<typeof updateApplicationSchema>;
+type FormSections = NonNullable<UpdateBody["sections"]>;
+
+interface CurrentForm {
+  attendance_kind: string;
+  has_confirmed_responses: boolean;
+  template: TemplateField[];
+  sections: FormSections | null;
+  current_form_version: number | null;
+  grants_role_ids: number[];
+}
+
+interface SchemaPlan {
+  changed: boolean;
+  template: TemplateField[];
+  sections: FormSections;
+  version: number;
+}
+
+type ColumnPatch = readonly [column: string, value: unknown, cast?: string];
+
+/** Body keys that map one-to-one onto a column; `null` clears nullable ones. */
+const PLAIN_COLUMNS = [
+  "name",
+  "description",
+  "open_at",
+  "close_at",
+  "capacity",
+  "confirmation_window_hours",
+  "ask_shirt_size",
+  "ask_food_intolerances",
+  "waitlist_enabled",
+  "attendance_kind",
+] as const satisfies readonly (keyof UpdateBody)[];
+
+function assertUpdateAllowed(b: UpdateBody, current: CurrentForm): void {
+  if (
+    b.attendance_kind !== undefined &&
+    b.attendance_kind !== current.attendance_kind &&
+    current.has_confirmed_responses
+  ) {
+    throw new ConflictError("Attendance kind is locked after the first confirmation");
+  }
+  const schemaChanged = b.template !== undefined || b.sections !== undefined;
+  if (!schemaChanged && b.field_renames?.length) {
+    throw new ConflictError("Field renames require a template update");
+  }
+}
+
+async function planSchemaChange(
+  client: Queryable,
+  applicationId: number,
+  b: UpdateBody,
+  current: CurrentForm,
+): Promise<SchemaPlan> {
+  const currentVersion = Number(current.current_form_version ?? 1);
+  if (b.template === undefined && b.sections === undefined) {
+    return {
+      changed: false,
+      template: current.template,
+      sections: current.sections ?? [],
+      version: currentVersion,
+    };
+  }
+  const template = await syncFieldLibraries(
+    client,
+    applicationId,
+    normalizeTemplateForStorage(b.template ?? current.template),
+    b.library_deletions,
+  );
+  const sections = b.sections ?? current.sections ?? [];
+  if (!fieldsReferenceKnownSections(template, sections)) {
+    throw new BadRequestError(
+      "Every field's section_key or after_section_key must reference a defined section",
+    );
+  }
+  return { changed: true, template, sections, version: currentVersion + 1 };
+}
+
+function columnPatches(b: UpdateBody, plan: SchemaPlan): ColumnPatch[] {
+  const patches: ColumnPatch[] = [];
+  for (const column of PLAIN_COLUMNS) {
+    if (b[column] !== undefined) patches.push([column, b[column] ?? null]);
+  }
+  if (plan.changed) {
+    patches.push(
+      ["template", JSON.stringify(plan.template), "::jsonb"],
+      ["sections", JSON.stringify(plan.sections), "::jsonb"],
+      ["current_form_version", plan.version],
+    );
+  }
+  if (b.review_hidden_fields !== undefined) {
+    patches.push(["review_hidden_fields", [...new Set(b.review_hidden_fields)], "::text[]"]);
+  }
+  return patches;
+}
+
+async function authorizeRoleGrants(
+  client: PoolClient,
+  actorId: number,
+  roleIds: number[],
+): Promise<void> {
+  if (roleIds.length === 0) return;
+  await lockRoleGraph(client);
+  await assertRolesExist(client, roleIds);
+  await assertActorCanGrantRoles(client, actorId, roleIds);
+}
+
+function assertRenamesCompatible(
+  renames: { from: string; to: string }[],
+  previous: TemplateField[],
+  next: TemplateField[],
+): void {
+  const previousKinds = new Map(previous.map((field) => [field.key, field.kind]));
+  const nextKinds = new Map(next.map((field) => [field.key, field.kind]));
+  const seenSources = new Set<string>();
+  const seenTargets = new Set<string>();
+  for (const rename of renames) {
+    const incompatible =
+      rename.from === rename.to ||
+      seenSources.has(rename.from) ||
+      seenTargets.has(rename.to) ||
+      !previousKinds.has(rename.from) ||
+      nextKinds.has(rename.from) ||
+      previousKinds.get(rename.from) !== nextKinds.get(rename.to);
+    if (incompatible) {
+      throw new ConflictError("Field rename is not compatible with the existing form", {
+        from: rename.from,
+        to: rename.to,
+      });
+    }
+    seenSources.add(rename.from);
+    seenTargets.add(rename.to);
+  }
+}
+
+async function applyFieldRenames(
+  client: Queryable,
+  applicationId: number,
+  renames: { from: string; to: string }[],
+): Promise<void> {
+  // Sources and targets are disjoint (assertRenamesCompatible), so every
+  // rename can be applied to a response in one statement.
+  await client.query(
+    `WITH renames AS (
+       SELECT * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[])
+         AS t(from_key, to_key, from_share, to_share)
+     )
+     UPDATE application_responses ar
+        SET responses = ar.responses || COALESCE((
+          SELECT jsonb_object_agg(patch.key, patch.value)
+            FROM renames rn
+            CROSS JOIN LATERAL (
+              SELECT rn.to_key AS key, ar.responses -> rn.from_key AS value
+               WHERE NOT ar.responses ? rn.to_key
+              UNION ALL
+              SELECT rn.to_share, ar.responses -> rn.from_share
+               WHERE NOT ar.responses ? rn.to_share
+            ) patch
+           WHERE ar.responses ? rn.from_key OR ar.responses ? rn.from_share
+        ), '{}'::jsonb)
+      WHERE ar.application_id = $1
+        AND EXISTS (
+          SELECT 1 FROM renames rn
+           WHERE ar.responses ? rn.from_key OR ar.responses ? rn.from_share
+        )`,
+    [
+      applicationId,
+      renames.map((rename) => rename.from),
+      renames.map((rename) => rename.to),
+      renames.map((rename) => sponsorShareKey(rename.from)),
+      renames.map((rename) => sponsorShareKey(rename.to)),
+    ],
+  );
+}
+
+async function recordFormVersion(
+  client: Queryable,
+  applicationId: number,
+  actorId: number | null,
+  plan: SchemaPlan,
+): Promise<void> {
+  const { rows } = await client.query<{ id: number }>(
+    `INSERT INTO application_form_versions
+       (application_id, version, template, sections, created_by)
+     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5)
+     RETURNING id`,
+    [
+      applicationId,
+      plan.version,
+      JSON.stringify(plan.template),
+      JSON.stringify(plan.sections),
+      actorId,
+    ],
+  );
+  const formVersion = rows[0];
+  if (!formVersion) throw new Error("Application form version could not be created");
+  // Submitted responses must retain the version they were evaluated
+  // against. Drafts, however, are still being edited and must track
+  // the new form so visible fields and upload validation agree.
+  await client.query(
+    `UPDATE application_responses
+        SET application_form_version_id = $1
+      WHERE application_id = $2 AND status = 'draft'`,
+    [formVersion.id, applicationId],
+  );
+}
+
+async function applySchemaChange(
+  client: Queryable,
+  applicationId: number,
+  actorId: number | null,
+  b: UpdateBody,
+  current: CurrentForm,
+  plan: SchemaPlan,
+): Promise<void> {
+  const renames = b.field_renames ?? [];
+  if (renames.length > 0) {
+    assertRenamesCompatible(renames, current.template, plan.template);
+    await applyFieldRenames(client, applicationId, renames);
+  }
+  await recordFormVersion(client, applicationId, actorId, plan);
+}
+
+function updateAuditSnapshots(
+  b: UpdateBody,
+  current: CurrentForm,
+  plan: SchemaPlan,
+  nextRoleIds: number[] | undefined,
+): { before: unknown; after: unknown } {
+  const grants = nextRoleIds !== undefined;
+  if (!plan.changed) {
+    return {
+      before: grants ? { grantsRoleIds: current.grants_role_ids } : undefined,
+      after: { ...b, ...(grants ? { grants_role_ids: nextRoleIds } : {}) },
+    };
+  }
+  return {
+    before: {
+      formVersion: Number(current.current_form_version ?? 1),
+      anonymousRetention: anonymousRetentionConfiguration(current.template ?? []),
+      ...(grants ? { grantsRoleIds: current.grants_role_ids } : {}),
+    },
+    after: {
+      formVersion: plan.version,
+      anonymousRetention: anonymousRetentionConfiguration(plan.template),
+      ...(b.field_renames?.length ? { fieldRenames: b.field_renames } : {}),
+      ...(grants ? { grantsRoleIds: nextRoleIds } : {}),
+    },
+  };
+}
+
+async function applyColumnPatches(
+  client: Queryable,
+  applicationId: number,
+  patches: ColumnPatch[],
+): Promise<void> {
+  if (patches.length === 0) return;
+  const assignments = patches.map(
+    ([column, , cast = ""], index) => `${column} = $${index + 1}${cast}`,
+  );
+  const { rows } = await client.query(
+    `UPDATE applications SET ${assignments.join(", ")} WHERE id = $${patches.length + 1} RETURNING id`,
+    [...patches.map(([, value]) => value), applicationId],
+  );
+  if (!rows[0]) throw new NotFoundError("Application not found");
+}
+
+async function updateApplicationForm(
+  client: PoolClient,
+  applicationId: number,
+  actorId: number,
+  b: UpdateBody,
+  columns: string,
+) {
+  const { rows } = await client.query(
+    `SELECT ${columns} FROM applications WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+    [applicationId],
+  );
+  const current = rows[0] as CurrentForm | undefined;
+  if (!current) throw new NotFoundError("Application not found");
+  assertUpdateAllowed(b, current);
+
+  const plan = await planSchemaChange(client, applicationId, b, current);
+  const patches = columnPatches(b, plan);
+
+  // grants_role_ids replaces the form's full role-grant set (H8, H11).
+  // Omitted (undefined) leaves it unchanged; [] clears every grant.
+  const nextRoleIds = b.grants_role_ids === undefined ? undefined : (b.grants_role_ids ?? []);
+  await authorizeRoleGrants(client, actorId, nextRoleIds ?? []);
+
+  if (patches.length === 0 && nextRoleIds === undefined) return current;
+  await applyColumnPatches(client, applicationId, patches);
+  if (nextRoleIds !== undefined) await replaceGrantedRoles(client, applicationId, nextRoleIds);
+  if (plan.changed) await applySchemaChange(client, applicationId, actorId, b, current, plan);
+
+  await audit(client, {
+    actorId,
+    entityType: "application",
+    entityId: applicationId,
+    action: "updated",
+    changedFields: Object.keys(b),
+    ...updateAuditSnapshots(b, current, plan, nextRoleIds),
+  });
+  const { rows: finalRows } = await client.query(
+    `SELECT ${columns} FROM applications WHERE id = $1`,
+    [applicationId],
+  );
+  return finalRows[0];
 }
 
 /**
@@ -378,213 +691,9 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const b = req.body;
-      return withTransaction(async (client) => {
-        const { rows: currentRows } = await client.query(
-          `SELECT ${COLUMNS} FROM applications WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-          [req.params.id],
-        );
-        const current = currentRows[0];
-        if (!current) throw new NotFoundError("Application not found");
-        if (
-          b.attendance_kind !== undefined &&
-          b.attendance_kind !== current.attendance_kind &&
-          current.has_confirmed_responses
-        ) {
-          throw new ConflictError("Attendance kind is locked after the first confirmation");
-        }
-
-        const schemaChanged = b.template !== undefined || b.sections !== undefined;
-        if (!schemaChanged && b.field_renames?.length) {
-          throw new ConflictError("Field renames require a template update");
-        }
-        let nextTemplate = schemaChanged
-          ? normalizeTemplateForStorage(b.template ?? current.template)
-          : current.template;
-        if (schemaChanged)
-          nextTemplate = await syncFieldLibraries(
-            client,
-            req.params.id,
-            nextTemplate,
-            b.library_deletions,
-          );
-        const nextSections = b.sections ?? current.sections ?? [];
-        if (schemaChanged && !fieldsReferenceKnownSections(nextTemplate, nextSections)) {
-          throw new BadRequestError(
-            "Every field's section_key or after_section_key must reference a defined section",
-          );
-        }
-        const nextVersion = Number(current.current_form_version ?? 1) + (schemaChanged ? 1 : 0);
-
-        const sets: string[] = [];
-        const values: unknown[] = [];
-        let i = 1;
-        const put = (col: string, val: unknown, cast = "") => {
-          sets.push(`${col} = $${i}${cast}`);
-          values.push(val);
-          i += 1;
-        };
-        if (b.name !== undefined) put("name", b.name);
-        if (schemaChanged) {
-          put("template", JSON.stringify(nextTemplate), "::jsonb");
-          put("sections", JSON.stringify(nextSections), "::jsonb");
-          put("current_form_version", nextVersion);
-        }
-        if (b.description !== undefined) put("description", b.description ?? null);
-        if (b.open_at !== undefined) put("open_at", b.open_at ?? null);
-        if (b.close_at !== undefined) put("close_at", b.close_at ?? null);
-        if (b.capacity !== undefined) put("capacity", b.capacity ?? null);
-        if (b.confirmation_window_hours !== undefined)
-          put("confirmation_window_hours", b.confirmation_window_hours);
-        if (b.ask_shirt_size !== undefined) put("ask_shirt_size", b.ask_shirt_size);
-        if (b.ask_food_intolerances !== undefined)
-          put("ask_food_intolerances", b.ask_food_intolerances);
-        if (b.waitlist_enabled !== undefined) put("waitlist_enabled", b.waitlist_enabled);
-        if (b.attendance_kind !== undefined) put("attendance_kind", b.attendance_kind);
-        if (b.review_hidden_fields !== undefined)
-          put("review_hidden_fields", [...new Set(b.review_hidden_fields)], "::text[]");
-
-        // grants_role_ids replaces the form's full role-grant set (H8, H11).
-        // Omitted (undefined) leaves it unchanged; [] clears every grant.
-        const grantsChanged = b.grants_role_ids !== undefined;
-        const nextRoleIds = b.grants_role_ids ?? [];
-        if (grantsChanged && nextRoleIds.length > 0) {
-          await lockRoleGraph(client);
-          await assertRolesExist(client, nextRoleIds);
-          await assertActorCanGrantRoles(client, req.userId as number, nextRoleIds);
-        }
-
-        if (sets.length === 0 && !grantsChanged) return current;
-        let rows: Record<string, unknown>[];
-        if (sets.length > 0) {
-          values.push(req.params.id);
-          ({ rows } = await client.query(
-            `UPDATE applications SET ${sets.join(", ")} WHERE id = $${i} RETURNING id`,
-            values,
-          ));
-        } else {
-          rows = [{ id: req.params.id }];
-        }
-        if (!rows[0]) throw new NotFoundError("Application not found");
-        if (grantsChanged) await replaceGrantedRoles(client, req.params.id, nextRoleIds);
-
-        if (schemaChanged) {
-          const renames = b.field_renames ?? [];
-          if (renames.length > 0) {
-            const previousFields = new Map(
-              (current.template as TemplateField[]).map((field) => [field.key, field.kind]),
-            );
-            const nextFields = new Map(
-              (nextTemplate as TemplateField[]).map((field) => [field.key, field.kind]),
-            );
-            const seenSources = new Set<string>();
-            const seenTargets = new Set<string>();
-            for (const rename of renames) {
-              if (
-                rename.from === rename.to ||
-                seenSources.has(rename.from) ||
-                seenTargets.has(rename.to) ||
-                !previousFields.has(rename.from) ||
-                nextFields.has(rename.from) ||
-                previousFields.get(rename.from) !== nextFields.get(rename.to)
-              ) {
-                throw new ConflictError("Field rename is not compatible with the existing form", {
-                  from: rename.from,
-                  to: rename.to,
-                });
-              }
-              seenSources.add(rename.from);
-              seenTargets.add(rename.to);
-            }
-            // Sources and targets are disjoint (validated above), so every
-            // rename can be applied to a response in one statement.
-            await client.query(
-              `WITH renames AS (
-                 SELECT * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[])
-                   AS t(from_key, to_key, from_share, to_share)
-               )
-               UPDATE application_responses ar
-                  SET responses = ar.responses || COALESCE((
-                    SELECT jsonb_object_agg(patch.key, patch.value)
-                      FROM renames rn
-                      CROSS JOIN LATERAL (
-                        SELECT rn.to_key AS key, ar.responses -> rn.from_key AS value
-                         WHERE NOT ar.responses ? rn.to_key
-                        UNION ALL
-                        SELECT rn.to_share, ar.responses -> rn.from_share
-                         WHERE NOT ar.responses ? rn.to_share
-                      ) patch
-                     WHERE ar.responses ? rn.from_key OR ar.responses ? rn.from_share
-                  ), '{}'::jsonb)
-                WHERE ar.application_id = $1
-                  AND EXISTS (
-                    SELECT 1 FROM renames rn
-                     WHERE ar.responses ? rn.from_key OR ar.responses ? rn.from_share
-                  )`,
-              [
-                req.params.id,
-                renames.map((rename) => rename.from),
-                renames.map((rename) => rename.to),
-                renames.map((rename) => sponsorShareKey(rename.from)),
-                renames.map((rename) => sponsorShareKey(rename.to)),
-              ],
-            );
-          }
-          const { rows: versionRows } = await client.query<{ id: number }>(
-            `INSERT INTO application_form_versions
-               (application_id, version, template, sections, created_by)
-             VALUES ($1, $2, $3::jsonb, $4::jsonb, $5)
-             RETURNING id`,
-            [
-              req.params.id,
-              nextVersion,
-              JSON.stringify(nextTemplate),
-              JSON.stringify(nextSections),
-              req.userId,
-            ],
-          );
-          const formVersion = versionRows[0];
-          if (!formVersion) throw new Error("Application form version could not be created");
-          // Submitted responses must retain the version they were evaluated
-          // against. Drafts, however, are still being edited and must track
-          // the new form so visible fields and upload validation agree.
-          await client.query(
-            `UPDATE application_responses
-                SET application_form_version_id = $1
-              WHERE application_id = $2 AND status = 'draft'`,
-            [formVersion.id, req.params.id],
-          );
-        }
-        await audit(client, {
-          actorId: req.userId,
-          entityType: "application",
-          entityId: req.params.id,
-          action: "updated",
-          changedFields: Object.keys(b),
-          before: schemaChanged
-            ? {
-                formVersion: Number(current.current_form_version ?? 1),
-                anonymousRetention: anonymousRetentionConfiguration(current.template ?? []),
-                ...(grantsChanged ? { grantsRoleIds: current.grants_role_ids } : {}),
-              }
-            : grantsChanged
-              ? { grantsRoleIds: current.grants_role_ids }
-              : undefined,
-          after: schemaChanged
-            ? {
-                formVersion: nextVersion,
-                anonymousRetention: anonymousRetentionConfiguration(nextTemplate),
-                ...(b.field_renames?.length ? { fieldRenames: b.field_renames } : {}),
-                ...(grantsChanged ? { grantsRoleIds: nextRoleIds } : {}),
-              }
-            : { ...b, ...(grantsChanged ? { grants_role_ids: nextRoleIds } : {}) },
-        });
-        const { rows: finalRows } = await client.query(
-          `SELECT ${COLUMNS} FROM applications WHERE id = $1`,
-          [req.params.id],
-        );
-        return finalRows[0];
-      });
+      return withTransaction((client) =>
+        updateApplicationForm(client, req.params.id, req.userId as number, req.body, COLUMNS),
+      );
     },
   );
 

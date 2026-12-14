@@ -197,6 +197,72 @@ export async function notify(db: Queryable, opts: NotifyOptions): Promise<number
  * input order. Throws the same errors `notify` would for the first offending
  * item; callers run in a transaction, so a throw leaves nothing enqueued.
  */
+type NotifyUser = { id: number; is_test_account: boolean; language: string | null };
+
+function assertNotifyTargetsScoped(items: NotifyOptions[], userById: Map<number, NotifyUser>) {
+  for (const item of items) {
+    const user = userById.get(item.userId);
+    if (!user) throw new NotFoundError("User not found", { userId: item.userId });
+    if (item.fixtureMarker !== undefined && user.is_test_account !== item.fixtureMarker) {
+      throw new NotFoundError("User not found", { userId: item.userId });
+    }
+  }
+}
+
+// Actor boundary (same rules as assertFixtureSubjectScope).
+async function assertNotifyActorsScoped(
+  db: Queryable,
+  items: NotifyOptions[],
+  userById: Map<number, NotifyUser>,
+): Promise<void> {
+  const actorIds = [...new Set(items.flatMap((i) => (i.actorId != null ? [i.actorId] : [])))];
+  if (actorIds.length === 0) return;
+  const { rows: actorRows } = await db.query<{ id: number; is_test_account: boolean }>(
+    `SELECT id, is_test_account FROM users WHERE id = ANY($1::int[])`,
+    [actorIds],
+  );
+  const actorSynthetic = new Map(actorRows.map((a) => [a.id, a.is_test_account === true]));
+  for (const item of items) {
+    if (item.actorId == null) continue;
+    const actorIsTest = actorSynthetic.get(item.actorId);
+    if (actorIsTest === undefined) throw new NotFoundError("User not found");
+    const subjectIsTest = (userById.get(item.userId) as NotifyUser).is_test_account;
+    if (actorIsTest && !subjectIsTest) {
+      throw new ForbiddenError("Review fixture operators may only act on test accounts", {
+        code: "review_fixture_scope",
+      });
+    }
+    if (!actorIsTest && subjectIsTest) throw new NotFoundError("User not found");
+  }
+}
+
+function expandOutboxRows(
+  items: NotifyOptions[],
+  userById: Map<number, NotifyUser>,
+  resolved: NotificationChannel[][],
+) {
+  const rowItem: number[] = [];
+  const rowUser: number[] = [];
+  const rowCategory: string[] = [];
+  const rowChannel: string[] = [];
+  const rowPayload: string[] = [];
+  items.forEach((item, idx) => {
+    const user = userById.get(item.userId) as NotifyUser;
+    for (const channel of resolved[idx] as NotificationChannel[]) {
+      const payload =
+        channel === "in_app" && needsInboxRendering(item.payload)
+          ? renderInboxPayload(item.payload, user.language ?? undefined)
+          : item.payload;
+      rowItem.push(idx);
+      rowUser.push(item.userId);
+      rowCategory.push(item.category);
+      rowChannel.push(channel);
+      rowPayload.push(JSON.stringify(payload ?? {}));
+    }
+  });
+  return { rowItem, rowUser, rowCategory, rowChannel, rowPayload };
+}
+
 export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise<number[][]> {
   if (items.length === 0) return [];
   // Removal takes the same row lock before changing account_state. This share
@@ -216,36 +282,8 @@ export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise
     [userIds],
   );
   const userById = new Map(userRows.map((u) => [u.id, u]));
-  for (const item of items) {
-    const user = userById.get(item.userId);
-    if (!user) throw new NotFoundError("User not found", { userId: item.userId });
-    if (item.fixtureMarker !== undefined && user.is_test_account !== item.fixtureMarker) {
-      throw new NotFoundError("User not found", { userId: item.userId });
-    }
-  }
-
-  // Actor boundary (same rules as assertFixtureSubjectScope).
-  const actorIds = [...new Set(items.flatMap((i) => (i.actorId != null ? [i.actorId] : [])))];
-  if (actorIds.length > 0) {
-    const { rows: actorRows } = await db.query<{ id: number; is_test_account: boolean }>(
-      `SELECT id, is_test_account FROM users WHERE id = ANY($1::int[])`,
-      [actorIds],
-    );
-    const actorSynthetic = new Map(actorRows.map((a) => [a.id, a.is_test_account === true]));
-    for (const item of items) {
-      if (item.actorId == null) continue;
-      const actorIsTest = actorSynthetic.get(item.actorId);
-      if (actorIsTest === undefined) throw new NotFoundError("User not found");
-      const subjectIsTest = (userById.get(item.userId) as { is_test_account: boolean })
-        .is_test_account;
-      if (actorIsTest && !subjectIsTest) {
-        throw new ForbiddenError("Review fixture operators may only act on test accounts", {
-          code: "review_fixture_scope",
-        });
-      }
-      if (!actorIsTest && subjectIsTest) throw new NotFoundError("User not found");
-    }
-  }
+  assertNotifyTargetsScoped(items, userById);
+  await assertNotifyActorsScoped(db, items, userById);
 
   const resolved = await resolveChannelsMany(
     db,
@@ -256,25 +294,11 @@ export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise
     })),
   );
 
-  const rowItem: number[] = [];
-  const rowUser: number[] = [];
-  const rowCategory: string[] = [];
-  const rowChannel: string[] = [];
-  const rowPayload: string[] = [];
-  items.forEach((item, idx) => {
-    const user = userById.get(item.userId) as { language: string | null };
-    for (const channel of resolved[idx] as NotificationChannel[]) {
-      const payload =
-        channel === "in_app" && needsInboxRendering(item.payload)
-          ? renderInboxPayload(item.payload, user.language ?? undefined)
-          : item.payload;
-      rowItem.push(idx);
-      rowUser.push(item.userId);
-      rowCategory.push(item.category);
-      rowChannel.push(channel);
-      rowPayload.push(JSON.stringify(payload ?? {}));
-    }
-  });
+  const { rowItem, rowUser, rowCategory, rowChannel, rowPayload } = expandOutboxRows(
+    items,
+    userById,
+    resolved,
+  );
   const ids: number[][] = items.map(() => []);
   if (rowItem.length === 0) return ids;
   const { rows } = await db.query<{ id: number }>(
@@ -365,6 +389,35 @@ export async function completeNotificationOnboarding(
   );
 }
 
+function assertPreferenceItemsAllowed(items: PreferenceRow[]): void {
+  for (const item of items) {
+    if (item.category === QUEUE_CATEGORY && item.channel !== "email") {
+      throw new BadRequestError(
+        `Category "${QUEUE_CATEGORY}" is mandatory (H51); only its email can be chosen`,
+      );
+    }
+    if (item.category === QUEUE_STAFF_CATEGORY && item.channel !== "push") {
+      throw new BadRequestError(`Category "${QUEUE_STAFF_CATEGORY}" only supports push`);
+    }
+  }
+}
+
+// H29: staff queue alerts name teams and rooms; only queue or judging staff opt in.
+async function assertStaffAlertOptIn(
+  authorization: AuthorizationContext,
+  items: PreferenceRow[],
+): Promise<void> {
+  if (!items.some((item) => item.category === QUEUE_STAFF_CATEGORY && item.enabled)) return;
+  const allowed = await userHasAnyCapability(authorization, [
+    CAPABILITIES.QUEUE_OPERATE,
+    CAPABILITIES.QUEUE_ADMIN,
+    CAPABILITIES.JUDGE_PANEL,
+  ]);
+  if (!allowed) {
+    throw new ForbiddenError("Queue staff notifications require queue or judging access");
+  }
+}
+
 export async function setPreferences(
   db: Queryable,
   authorization: AuthorizationContext,
@@ -378,27 +431,8 @@ export async function setPreferences(
     [userId],
   );
   if (!activeRows[0]) throw new NotFoundError("User not found", { userId });
-  for (const item of items) {
-    if (item.category === QUEUE_CATEGORY && item.channel !== "email") {
-      throw new BadRequestError(
-        `Category "${QUEUE_CATEGORY}" is mandatory (H51); only its email can be chosen`,
-      );
-    }
-    if (item.category === QUEUE_STAFF_CATEGORY && item.channel !== "push") {
-      throw new BadRequestError(`Category "${QUEUE_STAFF_CATEGORY}" only supports push`);
-    }
-  }
-  // H29: staff queue alerts name teams and rooms; only queue or judging staff opt in.
-  if (items.some((item) => item.category === QUEUE_STAFF_CATEGORY && item.enabled)) {
-    const allowed = await userHasAnyCapability(authorization, [
-      CAPABILITIES.QUEUE_OPERATE,
-      CAPABILITIES.QUEUE_ADMIN,
-      CAPABILITIES.JUDGE_PANEL,
-    ]);
-    if (!allowed) {
-      throw new ForbiddenError("Queue staff notifications require queue or judging access");
-    }
-  }
+  assertPreferenceItemsAllowed(items);
+  await assertStaffAlertOptIn(authorization, items);
   if (items.length === 0) return;
   // Last write wins per (category, channel); one statement cannot upsert a key twice.
   const latest = new Map<string, PreferenceRow>();
