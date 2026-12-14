@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSimple";
+import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Fragment } from "react";
 import { InlineSelectCell } from "@/components/common/editable-cells";
 import { IconButton } from "@/components/common/icon-button";
 import { InsertRowDivider } from "@/components/common/insert-row-divider";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -175,7 +176,6 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
   const stack = STACK[props.stack];
   const ready = add.ready(draft) && !props.saving;
   const cancel = () => props.onDraftChange(null);
-  const lastField = props.columns.findLast((column) => column.draft)?.id;
 
   const context = {
     draft,
@@ -218,19 +218,31 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
           className={cn(CELL, stack.cell, stack.wide, !column.draft && stack.hidden)}
         >
           {column.draft?.(context)}
-          {column.id === lastField && (
-            <div className="flex gap-2 pt-2">
-              <Button size="sm" disabled={!ready} loading={props.saving} onClick={props.onCreate}>
-                {t("addAction")}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={props.saving} onClick={cancel}>
-                {t("cancel")}
-              </Button>
-            </div>
-          )}
         </TableCell>
       ))}
-      <TableCell className={stack.hidden} />
+      <TableCell className={cn(CELL, stack.cell, stack.actions, "text-right")}>
+        <div className="flex justify-end gap-1">
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            label={t("save")}
+            disabled={!add.ready(draft)}
+            loading={props.saving}
+            onClick={props.onCreate}
+          >
+            {!props.saving && <FloppyDiskIcon className="size-4" aria-hidden="true" />}
+          </IconButton>
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            label={t("cancel")}
+            disabled={props.saving}
+            onClick={cancel}
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </IconButton>
+        </div>
+      </TableCell>
     </TableRow>
   );
 }
@@ -251,7 +263,7 @@ export function SheetTable<R extends SheetRow, D extends SheetDraft>(props: Shee
           {columns.map((column) => (
             <col key={column.id} className={column.width} />
           ))}
-          <col className={props.rowActions ? "w-22" : "w-14"} />
+          <col className="w-22" />
         </colgroup>
         <TableHeader className={stack.head}>
           <TableRow className="hover:bg-transparent">

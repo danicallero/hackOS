@@ -157,6 +157,25 @@ describe("sponsor merchandising page", () => {
     });
     expect(document.querySelector("#merch-draft-item")).toBeNull();
   });
+  it("saves or cancels a new row with the icons at its end", async () => {
+    await renderPage();
+    await click("merchAdd");
+    const save = () => document.querySelector<HTMLButtonElement>('tbody [aria-label="save"]');
+    expect(save()?.disabled).toBe(true);
+    await click(document.querySelector('tbody [aria-label="cancel"]')!);
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+    await click("merchAdd");
+    await type("#merch-draft-item", "Stickers");
+    await click(save()!);
+    expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
+      location: "totebag",
+      item: "Stickers",
+      observations: "",
+    });
+    await click("merchAdd");
+    await type("#merch-draft-item", "{Escape}");
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+  });
   it("lists rows grouped in the company order the server sends", async () => {
     twoCompanies();
     await renderPage();
@@ -256,11 +275,7 @@ describe("sponsor merchandising page", () => {
     });
     const user = userEvent.setup();
     await act(async () => {
-      await user.click(
-        [...container.querySelectorAll("button")].find(
-          (button) => button.textContent === "versionHistory",
-        )!,
-      );
+      await user.click(container.querySelector('button[aria-label="versionHistory"]')!);
     });
     expect(await document.body.textContent).toContain("Deleted Tote");
     expect(document.body.textContent).toContain("merchHistoryDeleted");

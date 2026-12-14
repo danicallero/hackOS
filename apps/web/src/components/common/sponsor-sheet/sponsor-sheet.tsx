@@ -44,8 +44,8 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   /** Page-wide controls: instructions, history and the settings gear (H71). */
   actions?: React.ReactNode;
   /**
-   * The hosting page's heading, holding `actions`. Without it they sit in the
-   * toolbar, so an embedding host brings no second header.
+   * The hosting page's heading, holding `actions` and the add button. Without it
+   * they sit in the toolbar, so an embedding host brings no second header.
    */
   header?: (actions: React.ReactNode) => React.ReactNode;
   notice?: React.ReactNode;
@@ -189,7 +189,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
 
   return (
     <div className="min-w-0 space-y-(--page-section-gap)">
-      {header?.(actions)}
+      {header?.(
+        <>
+          {actions}
+          {!failure && addButton}
+        </>,
+      )}
       {notice}
       {failure ?? (
         <div className="space-y-4">
@@ -212,7 +217,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
                 </span>
                 {!header && actions}
-                {addButton}
+                {!header && addButton}
               </div>
             }
           />
