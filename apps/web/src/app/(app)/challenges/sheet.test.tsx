@@ -16,8 +16,9 @@ window.matchMedia = vi.fn().mockReturnValue({
   removeEventListener: vi.fn(),
 });
 const session = vi.hoisted(() => ({ admin: true }));
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   usePathname: () => "/challenges",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -127,43 +128,17 @@ const type = async (selector: string, text: string) => {
 };
 const names = () =>
   [...container.querySelectorAll('[data-challenges-column="title"]')].map(
-    (c) => c.querySelector("button")?.textContent,
+    (c) => c.querySelector("a span")?.textContent,
   );
 
 describe("challenges sheet (H44, H71)", () => {
-  it("renames an untranslated challenge in every language from its cell", async () => {
-    vi.mocked(api.patch).mockResolvedValue({
-      title: "Robots",
-      title_i18n: { en: "Robots", es: "Robots", gl: "Robots" },
-    });
+  it("takes a challenge pressed in the sheet to its editor", async () => {
     await render();
-    await click("editScheduleFieldAria: Challenge 1");
-    await type('textarea[aria-label="colChallenge"]', "{Control>}a{/Control}Robots{Enter}");
-    expect(api.patch).toHaveBeenCalledWith("/api/challenges/1", {
-      titleI18n: { en: "Robots", es: "Robots", gl: "Robots" },
-    });
-    expect(names()).toEqual(["Robots", "Challenge 2"]);
-  });
-
-  it("changes only the reader's language of a translated title", async () => {
-    rows = [challenge(1, 3, { title_i18n: { en: "Robots", es: "Autómatas", gl: "Autómatas" } })];
-    vi.mocked(api.patch).mockResolvedValue({ title_i18n: null, title: "Drones" });
-    await render();
-    await click("editScheduleFieldAria: Robots");
-    await type('textarea[aria-label="colChallenge"]', "{Control>}a{/Control}Drones{Enter}");
-    expect(api.patch).toHaveBeenCalledWith("/api/challenges/1", {
-      titleI18n: { en: "Drones", es: "Autómatas", gl: "Autómatas" },
-    });
-  });
-
-  it("keeps a visible challenge's title closed to its representative, not the notes", async () => {
-    session.admin = false;
-    rows = [challenge(1, 3, { visibility: "visible" })];
-    await render();
-    const row = container.querySelector('[data-challenges-column="title"]')!;
-    expect(row.querySelector("button")).toBeNull();
-    const notes = container.querySelector('[data-challenges-column="observations"]')!;
-    expect(notes.querySelector("button")).not.toBeNull();
+    const cell = container.querySelector('[data-challenges-column="title"]')!;
+    expect(cell.querySelector("a")?.getAttribute("href")).toBe("/challenges/1");
+    await click("sheetOpenRow");
+    expect(push).toHaveBeenCalledWith("/challenges/1");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("adds a challenge as a row of the sheet", async () => {

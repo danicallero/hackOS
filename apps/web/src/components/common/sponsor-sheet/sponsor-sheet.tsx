@@ -59,7 +59,8 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   /** Applies the company filter from a link into the page. */
   companyId?: number;
   emptyTitle: string;
-  detailFooter?: (row: R, writable: boolean) => React.ReactNode;
+  /** Returns true when the record has its own page, which replaces the detail. */
+  openRecord?: (row: R, writable: boolean) => boolean;
   children?: React.ReactNode;
 }
 
@@ -80,7 +81,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   onClearFilters,
   companyId,
   emptyTitle,
-  detailFooter,
+  openRecord,
   children,
   ...table
 }: SponsorSheetProps<R, D>) {
@@ -244,7 +245,9 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
             onDraftChange={setDraft}
             onInsert={insert}
             onCreate={create}
-            onOpen={(row) => setOpenId(row.id)}
+            onOpen={(row) => {
+              if (!openRecord?.(row, table.writable(row))) setOpenId(row.id);
+            }}
           />
         </div>
       )}
@@ -254,7 +257,6 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           onOpenChange={(open) => !open && setOpenId(null)}
           title={table.rowName(opened)}
           size="lg"
-          footer={detailFooter?.(opened, table.writable(opened))}
         >
           <dl className="divide-y divide-border/60">
             <div className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
