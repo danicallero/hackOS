@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
+import { useCallback, useMemo, useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -26,9 +29,9 @@ interface MerchVersion {
 type HistoryData = { versions: MerchVersion[]; total: number };
 const PAGE_SIZE = 50;
 
-export function MerchVersionHistory() {
+export function MerchVersionHistory({ onRestored }: { onRestored: () => Promise<void> }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
   const [versions, setVersions] = useState<MerchVersion[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<unknown>(null);
@@ -54,10 +57,6 @@ export function MerchVersionHistory() {
       setLoadingMore(false);
     }
   }, []);
-
-  useEffect(() => {
-    if (open && versions === null) void load();
-  }, [open, versions, load]);
 
   const entries = useMemo<VersionHistoryEntry[] | null>(() => {
     if (!versions) return null;
@@ -127,9 +126,15 @@ export function MerchVersionHistory() {
       description={t("restoreMerchVersionDesc")}
       recordName={t("sponsorMerch")}
       trigger={
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          {t("versionHistory")}
-        </Button>
+        isMobile ? (
+          <IconButton label={t("versionHistory")} variant="outline" onClick={() => void load()}>
+            <ClockCounterClockwiseIcon aria-hidden="true" />
+          </IconButton>
+        ) : (
+          <Button variant="outline" onClick={() => void load()}>
+            {t("versionHistory")}
+          </Button>
+        )
       }
       onRestore={async (entry, idempotencyKey) => {
         const version = versions?.find((item) => item.id === entry.id);
@@ -140,7 +145,7 @@ export function MerchVersionHistory() {
             {},
             { headers: { "Idempotency-Key": idempotencyKey } },
           );
-          await load();
+          await Promise.all([load(), onRestored()]);
         } catch (reason) {
           throw new Error(apiErrorText(reason, t, t("couldNotRestoreVersion")));
         }

@@ -214,8 +214,8 @@ export default function SponsorMerchPage() {
           ) : undefined
         }
         primaryAction={
-          <div className="flex flex-wrap gap-2">
-            <MerchVersionHistory />
+          <div className="flex gap-2">
+            <MerchVersionHistory onRestored={load} />
             {isMobile ? (
               <IconButton label={t("merchAdd")} disabled={!companies.length} onClick={() => add()}>
                 <PlusIcon aria-hidden="true" />

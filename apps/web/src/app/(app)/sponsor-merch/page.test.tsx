@@ -272,6 +272,19 @@ describe("sponsor merchandising page", () => {
         headers: expect.objectContaining({ "Idempotency-Key": expect.any(String) }),
       }),
     );
+    const reads = vi.mocked(api.get).mock.calls.map(([path]) => String(path));
+    expect(reads.filter((path) => path === "/api/sponsor-merch")).toHaveLength(2);
+  });
+  it("reloads the history each time the panel is opened (H74)", async () => {
+    await renderPage();
+    const reads = () =>
+      vi.mocked(api.get).mock.calls.filter(([path]) => String(path).includes("/versions")).length;
+    await click("versionHistory");
+    await act(async () => {
+      await userEvent.setup().keyboard("{Escape}");
+    });
+    await click("versionHistory");
+    expect(reads()).toBe(2);
   });
   it("offers retry for a transient load error", async () => {
     const { ApiError } = await import("@/lib/api");

@@ -119,11 +119,12 @@ export function registerMerchHistoryRoutes(app: FastifyInstance): void {
          SELECT v.id, v.merch_id AS "merchId", v.enterprise_id AS "enterpriseId", v.action,
                 v.snapshot, v.previous_snapshot AS "previousSnapshot", v.created_at AS "createdAt",
                 u.name, u.surname,
-                m.id IS NULL OR (m.location, m.item, m.observations) IS DISTINCT FROM
-                  (v.snapshot->>'location', v.snapshot->>'item', v.snapshot->>'observations') AS restorable,
+                m.id IS NULL OR (m.enterprise_id = v.enterprise_id
+                  AND (m.location, m.item, m.observations) IS DISTINCT FROM
+                  (v.snapshot->>'location', v.snapshot->>'item', v.snapshot->>'observations')) AS restorable,
                 count(*) OVER ()::int AS total
            FROM history v
-           LEFT JOIN sponsor_merch m ON m.id = v.merch_id AND m.enterprise_id = v.enterprise_id
+           LEFT JOIN sponsor_merch m ON m.id = v.merch_id
            LEFT JOIN users u ON u.id = v.editor_id
                 AND u.account_state = 'active' AND u.anonymized_at IS NULL
           ORDER BY v.id DESC

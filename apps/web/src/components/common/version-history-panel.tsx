@@ -34,6 +34,7 @@ export function VersionHistoryPanel({
   onRetry,
   onRestore,
   description,
+  restoreWarning,
   recordName,
   trigger,
   onLoadMore,
@@ -45,6 +46,7 @@ export function VersionHistoryPanel({
   onRetry?: () => void;
   onRestore: (entry: VersionHistoryEntry, idempotencyKey: string) => Promise<void>;
   description: string;
+  restoreWarning?: string;
   recordName: string;
   trigger: React.ReactNode;
   onLoadMore?: () => void;
@@ -180,7 +182,7 @@ export function VersionHistoryPanel({
           }
         }}
         title={t("restoreVersionTitle")}
-        description={description}
+        description={restoreWarning ? `${description} ${restoreWarning}` : description}
         cancelLabel={t("cancel")}
         confirmLabel={t("restore")}
         pending={pending}

@@ -161,6 +161,7 @@ export function VersionHistory({
       error={error ? apiErrorText(error, t, t("couldNotLoadVersions")) : undefined}
       onRetry={() => void refetch()}
       description={t("restoreChallengeVersionDesc")}
+      restoreWarning={t("restoreChallengeUnsavedDesc")}
       recordName={challengeName}
       trigger={<Button variant="outline">{t("versionHistory")}</Button>}
       onRestore={async (entry, idempotencyKey) => {

@@ -312,6 +312,38 @@ describe("sponsor merchandising (H72)", () => {
     expect(versions.rows[0].snapshot.item).toBe("Stickers");
   });
 
+  it("does not offer to restore a row that now belongs to another company (H74)", async () => {
+    const app = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const first = await company("First", await createUser());
+    const second = await company("Second", await createUser());
+    const created = await app.inject({
+      method: "POST",
+      url: `/api/enterprises/${first}/merch`,
+      headers: asUser(admin),
+      payload: body,
+    });
+    const id = created.json().id;
+    await app.inject({
+      method: "PATCH",
+      url: `/api/enterprises/${first}/merch/${id}`,
+      headers: asUser(admin),
+      payload: { enterpriseId: second },
+    });
+    const listed = await app.inject({
+      method: "GET",
+      url: `/api/sponsor-merch/versions?enterpriseId=${first}`,
+      headers: asUser(admin),
+    });
+    expect(listed.json().versions).toMatchObject([{ restorable: false }]);
+    const restored = await app.inject({
+      method: "POST",
+      url: `/api/enterprises/${first}/merch/${id}/versions/${listed.json().versions[0].id}/restore`,
+      headers: asUser(admin),
+    });
+    expect(restored.statusCode).toBe(404);
+  });
+
   it("lists a company's own history and restores edited and deleted rows", async () => {
     const app = await getApp();
     const rep = await createUser();
