@@ -47,7 +47,6 @@ import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
 import { ScheduleHeader } from "./schedule-header";
 import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
-  concurrentCounts,
   type DayGroup,
   draftWindowBetween,
   filterScheduleItems,
@@ -202,7 +201,6 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
     [items, query, audienceFilter, everyoneFilter, kindFilter, sponsorFilter],
   );
   // Counted over the whole programme: a filtered-out item still runs at that time.
-  const concurrency = useMemo(() => concurrentCounts(items ?? []), [items]);
 
   const groups = useMemo(() => groupByDay(filtered, language), [filtered, language]);
   const visibleColumns = tableConfig.order.filter(
@@ -540,7 +538,6 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
                         <Fragment key={item.id}>
                           <ActivityRow
                             item={item}
-                            concurrent={concurrency.get(item.id) ?? 1}
                             columns={visibleColumns}
                             canEdit={canEdit}
                             selected={selectedIds.has(item.id)}

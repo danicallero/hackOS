@@ -264,6 +264,16 @@ export function MentorStep(props: StepProps) {
                 {t("onboardingNoThanks")}
               </Button>
             )}
+            {props.allowed.includes("decline") && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={props.pending}
+                onClick={() => props.decide("decline")}
+              >
+                {t("onboardingNotTechnical")}
+              </Button>
+            )}
             <Button type="button" onClick={() => setPhase("what")}>
               {t("onboardingMentorYes")}
             </Button>

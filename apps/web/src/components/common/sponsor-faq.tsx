@@ -1,0 +1,54 @@
+"use client";
+
+import { Markdown } from "@/components/common/markdown";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { textForDisplay } from "@/lib/challenges";
+import { type I18nText, useLocale } from "@/lib/i18n";
+
+export interface FaqItem {
+  kind: "qa" | "text";
+  heading: I18nText;
+  body: I18nText;
+}
+
+export interface SponsorFaqResponse {
+  items: FaqItem[];
+}
+
+/** H58: the organisation's answers for sponsors, questions collapsed. */
+export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
+  const { t } = useLocale();
+  if (items.length === 0) {
+    return <p className="text-muted-foreground text-sm">{t("noSponsorFaqYet")}</p>;
+  }
+  return (
+    <div className="space-y-6">
+      {items.map((item, index) =>
+        item.kind === "text" ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
+          <div key={index} className="space-y-1">
+            <h3 className="type-subheading">{textForDisplay(item.heading)}</h3>
+            <Markdown className="text-muted-foreground text-sm">
+              {textForDisplay(item.body)}
+            </Markdown>
+          </div>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
+          <Accordion key={index} type="multiple">
+            <AccordionItem value={String(index)}>
+              <AccordionTrigger>{textForDisplay(item.heading)}</AccordionTrigger>
+              <AccordionContent>
+                <Markdown>{textForDisplay(item.body)}</Markdown>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        ),
+      )}
+    </div>
+  );
+}

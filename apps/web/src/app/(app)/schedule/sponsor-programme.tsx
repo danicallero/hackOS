@@ -116,14 +116,12 @@ export function SponsorProgramme() {
         {data.slots.length === 0 ? (
           <EmptyState title={t("sponsorNoHours")} />
         ) : (
-          <SectionCard variant="plain" title={t("sponsorHours")}>
-            <SponsorHours
-              slots={data.slots}
-              references={data.references}
-              busy={false}
-              look={hourLook}
-            />
-          </SectionCard>
+          <SponsorHours
+            slots={data.slots}
+            references={data.references}
+            busy={false}
+            look={hourLook}
+          />
         )}
         {talks.length > 0 && (
           <SectionCard variant="plain" title={t("sponsorScheduleTab")}>

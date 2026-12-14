@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { Enterprise } from "../shared";
-import { EnterpriseSummaryTab } from "./enterprise-summary";
+import { EnterpriseOverview } from "./enterprise-overview";
 
 const get = vi.fn();
 const results = new Map<string, { data: unknown; error: unknown }>();
@@ -26,6 +26,8 @@ vi.mock("@/hooks/use-live-query", () => ({
   },
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
+
+vi.mock("./enterprise-talks", () => ({ EnterpriseTalks: () => null }));
 
 const enterprise = { id: 7, name: "Acme Example Labs" } as Enterprise;
 const challenge = (values: Record<string, unknown> = {}) => ({
@@ -58,7 +60,9 @@ afterEach(async () => {
 
 const render = (canManage = false) =>
   act(async () =>
-    root.render(<EnterpriseSummaryTab enterprise={enterprise} canManage={canManage} />),
+    root.render(
+      <EnterpriseOverview enterprise={enterprise} canManage={canManage} members={null} />,
+    ),
   );
 const links = () => [...node.querySelectorAll("a")].map((a) => a.getAttribute("href"));
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import {
   compareScheduleItems,
-  concurrentCounts,
   DRAFT_DEFAULT_MINUTES,
   draftWindowBetween,
   editingNavigationDirection,
@@ -483,30 +482,6 @@ describe("filterScheduleItems", () => {
         kindFilter: new Set(["talk"]),
       }).map((i) => i.id),
     ).toEqual([2]);
-  });
-});
-
-describe("concurrentCounts", () => {
-  it("counts what runs at the same time, touching ends excluded", () => {
-    const at = (id: number, from: string, to: string) =>
-      item({ id, startsAt: `2026-07-22T${from}:00Z`, endsAt: `2026-07-22T${to}:00Z` });
-    const counts = concurrentCounts([
-      at(1, "10:00", "11:00"),
-      at(2, "10:30", "11:30"),
-      at(3, "11:30", "12:00"),
-    ]);
-    expect([counts.get(1), counts.get(2), counts.get(3)]).toEqual([2, 2, 1]);
-  });
-
-  it("does not add up items that only overlap a long one in turn", () => {
-    const at = (id: number, from: string, to: string) =>
-      item({ id, startsAt: `2026-07-22T${from}:00Z`, endsAt: `2026-07-22T${to}:00Z` });
-    const counts = concurrentCounts([
-      at(1, "10:00", "14:00"),
-      at(2, "10:00", "11:00"),
-      at(3, "12:00", "13:00"),
-    ]);
-    expect(counts.get(1)).toBe(2);
   });
 });
 

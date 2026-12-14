@@ -8,7 +8,6 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { plainPreview } from "@hackos/shared/markdown-edit";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
@@ -67,7 +66,6 @@ import {
 export function ActivityRow({
   item,
   dayKey,
-  concurrent,
   columns,
   canEdit,
   selected,
@@ -79,8 +77,6 @@ export function ActivityRow({
 }: {
   item: PublicScheduleItem;
   dayKey: string;
-  /** Items running at the same time as this one, itself included. */
-  concurrent: number;
   columns: ColumnId[];
   canEdit: boolean;
   selected: boolean;
@@ -223,7 +219,6 @@ export function ActivityRow({
   }
 
   const status = scheduleStatus(item);
-  const preview = item.description && plainPreview(item.description);
   const sponsorship = sponsorshipStates(item);
   // The holder is named by its mark, so its company logo would say it twice.
   const links = item.claimedBy
@@ -392,15 +387,9 @@ export function ActivityRow({
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
             <p className="truncate font-medium">{item.title}</p>
-            {preview && <p className="text-muted-foreground line-clamp-1 text-sm">{preview}</p>}
             <ScheduleLinks item={links} className="mt-1" />
-            {(concurrent > 1 || sponsorship.length > 0) && (
+            {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                {concurrent > 1 && (
-                  <StatusDot tone="neutral">
-                    {t("scheduleConcurrent", { count: concurrent })}
-                  </StatusDot>
-                )}
                 {sponsorship.map((state) => (
                   <StatusDot key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
                     <span className="truncate">

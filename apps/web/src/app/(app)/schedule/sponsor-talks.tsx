@@ -8,7 +8,7 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { StatusDot } from "@/components/common/status-dot";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import type { SponsorActivity, SponsorSlot } from "@/lib/sponsor-slots";
+import type { SponsorActivity, SponsorSlot, SponsorWorkspace } from "@/lib/sponsor-slots";
 import { cn } from "@/lib/utils";
 import { hourRange } from "./sponsor-hours";
 
@@ -18,6 +18,21 @@ export interface SponsorTalk {
   company?: string;
   slot: SponsorSlot | null;
   activity: SponsorActivity | null;
+}
+
+/** A company's booked hours, then the talks still without one. */
+export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspace): SponsorTalk[] {
+  return [
+    ...slots
+      .filter((slot) => slot.claimedBy?.id === enterpriseId)
+      .map((slot) => ({
+        slot,
+        activity: activities.find((activity) => activity.scheduleId === slot.id) ?? null,
+      })),
+    ...activities
+      .filter((activity) => activity.scheduleId === null)
+      .map((activity) => ({ slot: null, activity })),
+  ];
 }
 
 export function SponsorTalks({

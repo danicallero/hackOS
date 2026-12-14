@@ -69,7 +69,7 @@ representatives; others are listed by name (`guestSpeakers`).
 
 ## Web
 
-`/schedule` shows `schedule:read` the programme as a sheet (or the [calendar](./schedule-calendar.md), H70). Each row marks, under its title, a free slot, the holding company, "No activity" (a held slot with nothing placed, from `sponsorActivityId` in the staff feed) and a meal reference; the sponsorship filter narrows to any of them. Rows also say how many activities run at once. Day headers count their activities and fold. The header row stays while the sheet scrolls, and start, end and title stay on the left while they are the first three columns. Duration, accreditation, Live Activity and notes columns start hidden. The item editor's Sponsorship section picks one mode (normal item, slot or reference) and, on an already saved slot, the company holding it and the activity placed there. Choosing a company or activity shows at once in the form what the item will say (title, description, type, speakers) and lists the company; Save writes the assignment first and then the item, so later edits reach the activity now placed. taking a slot from a company asks first. The mode cannot change while the slot is held.
+`/schedule` shows `schedule:read` the programme as a sheet (or the [calendar](./schedule-calendar.md), H70). Each row marks, under its title, a free slot, the holding company, "No activity" (a held slot with nothing placed, from `sponsorActivityId` in the staff feed) and a meal reference; the sponsorship filter narrows to any of them. Day headers count their activities and fold. The header row stays while the sheet scrolls, and start, end and title stay on the left while they are the first three columns. Duration, accreditation, Live Activity and notes columns start hidden. The item editor's Sponsorship section picks one mode (normal item, slot or reference) and, on an already saved slot, the company holding it and the activity placed there. Choosing a company or activity shows at once in the form what the item will say (title, description, type, speakers) and lists the company; Save writes the assignment first and then the item, so later edits reach the activity now placed. taking a slot from a company asks first. The mode cannot change while the slot is held.
 
 A sponsor representative without that capability books from the Talks view of
 Logistics (`/sponsor-logistics?tab=schedule`); `/schedule` takes them there. Its
@@ -93,8 +93,8 @@ books first: pick an hour, describe the talk, book. Both are one save.
   place and speakers, with edit and cancel. It also holds what is half done, an
   hour booked without a talk and a talk left without an hour, each with the
   button that completes it.
-- **Hours** (`sponsor-hours.tsx`): each day drawn like the staff
-  [calendar](./schedule-calendar.md), on the same `calendar-day.tsx`. Hours at
+- **Hours** (`sponsor-hours.tsx`): one section per day with hours
+  running down (`calendar-day.tsx`). Hours at
   the same time sit side by side, a lone one takes the whole width and height is
   duration. A free block says Book and opens the panel; the company's own opens
   its talk; taken ones name the company and references have no action. An
