@@ -113,7 +113,7 @@ export function EditCard({
         <SectionCard
           variant="plain"
           stickyFooter
-          footerClassName="border-t"
+          footerClassName="mt-4 border-t"
           footer={
             <FormActions
               pending={isSubmitting}
