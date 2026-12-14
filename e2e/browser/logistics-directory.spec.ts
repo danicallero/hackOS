@@ -70,9 +70,9 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
     return route.fulfill({ json: { items: [], unreadCount: 0 } });
   });
   await page.goto("/logistics/presence?tab=people");
-  const person = page.getByRole("button", { name: /Alex Rivera/ });
+  const person = page.getByRole("link", { name: /Alex Rivera/ });
   await expect(person).toBeVisible();
-  for (const label of ["Not confirmed", "No event access", "Currently inside"]) {
+  for (const label of ["No event access", "Inside"]) {
     const state = person.getByText(label, { exact: true });
     await expect(state).toBeVisible();
     const bounds = await state.boundingBox();

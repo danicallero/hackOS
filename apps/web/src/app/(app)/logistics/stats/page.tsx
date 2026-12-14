@@ -233,26 +233,27 @@ export default function LogisticsStatsPage() {
         title={t("logisticsStats")}
         secondaryActions={
           <>
-            {isMobile ? (
-              <IconButton
-                variant={editMode ? "secondary" : "outline"}
-                label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
-                aria-pressed={editMode}
-                onClick={() => setEditMode(!editMode)}
-              >
-                <SquaresFourIcon aria-hidden="true" />
-              </IconButton>
-            ) : (
-              <Button
-                variant={editMode ? "secondary" : "outline"}
-                size="default"
-                aria-pressed={editMode}
-                onClick={() => setEditMode(!editMode)}
-              >
-                <SquaresFourIcon aria-hidden="true" />
-                {t(editMode ? "finishCustomizePanel" : "customizePanel")}
-              </Button>
-            )}
+            {activePhase === "before" &&
+              (isMobile ? (
+                <IconButton
+                  variant={editMode ? "secondary" : "outline"}
+                  label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                  aria-pressed={editMode}
+                  onClick={() => setEditMode(!editMode)}
+                >
+                  <SquaresFourIcon aria-hidden="true" />
+                </IconButton>
+              ) : (
+                <Button
+                  variant={editMode ? "secondary" : "outline"}
+                  size="default"
+                  aria-pressed={editMode}
+                  onClick={() => setEditMode(!editMode)}
+                >
+                  <SquaresFourIcon aria-hidden="true" />
+                  {t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                </Button>
+              ))}
             {canExport && (
               <StatisticsExportPanel
                 trigger={

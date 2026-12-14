@@ -8,6 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import type { DataPhase, StatisticsScope } from "./model";
 
 export function StatisticsToolbar({
+  activePhase,
   canGeneralStats,
   scopes,
   selectedScopeKeys,
@@ -27,7 +28,8 @@ export function StatisticsToolbar({
 }) {
   const { t } = useLocale();
   const visibleScopes = scopes;
-  const hasVisibleScopes = visibleScopes.length > 0;
+  // The live figures of "during" take no scope filter.
+  const hasVisibleScopes = activePhase !== "during" && visibleScopes.length > 0;
 
   return (
     <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2">

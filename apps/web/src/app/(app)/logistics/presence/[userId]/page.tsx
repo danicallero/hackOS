@@ -7,15 +7,16 @@ import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
-import { PersonCardView } from "@/components/logistics/person-card";
+import { StatusBadge } from "@/components/common/status-badge";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { errorMessage } from "@/components/logistics/ui";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, personName } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import { PresenceSection } from "../../../users/[id]/presence-tab";
-import { BadgeForm } from "./badge-form";
+import { BadgeActions } from "./badge-actions";
+import { PersonFacts } from "./person-facts";
 
 /** H22-H24: where logistics repairs one person's badge and presence record. */
 export default function LogisticsPersonPage() {
@@ -42,12 +43,51 @@ export default function LogisticsPersonPage() {
   }
 
   const person = card.data ?? timeline.data?.person;
+  const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
+  const lastPass = timeline.data?.signals.findLast(
+    (signal) => signal.kind === "in" || signal.kind === "out",
+  );
+  const reload = () => {
+    void card.reload();
+    void timeline.reload();
+  };
 
   return (
     <PageLayout>
       <PageHeader
         context={<BackLink href="/logistics/presence?tab=people" label={t("peopleTab")} />}
-        title={person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId })}
+        leading={<UserAvatar name={name} userId={userId} image={null} decorative />}
+        title={name}
+        state={
+          (lastPass || card.data) && (
+            <>
+              {lastPass && (
+                <StatusBadge tone={lastPass.kind === "in" ? "success" : "neutral"}>
+                  {lastPass.kind === "in" ? t("presenceInside") : t("presenceOutside")}
+                </StatusBadge>
+              )}
+              {card.data?.hasEventAccess === false && (
+                <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
+              )}
+              {card.data?.confirmed === false && (
+                <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
+              )}
+            </>
+          )
+        }
+        meta={
+          card.data && (
+            <>
+              <span className="font-mono text-sm wrap-anywhere">
+                {card.data.currentBadge ?? t("noBadge")}
+              </span>
+              {card.data.email && (
+                <span className="text-muted-foreground text-sm break-all">{card.data.email}</span>
+              )}
+            </>
+          )
+        }
+        primaryAction={card.data && <BadgeActions person={card.data} onChanged={reload} />}
       />
       {card.error ? (
         <ContextualError
@@ -55,12 +95,7 @@ export default function LogisticsPersonPage() {
           onRetry={card.reload}
         />
       ) : null}
-      {card.data && (
-        <SectionCard title={t("accreditation")} bodyClassName="space-y-4">
-          <PersonCardView card={card.data} />
-          <BadgeForm person={card.data} onChanged={card.reload} />
-        </SectionCard>
-      )}
+      {card.data && <PersonFacts person={card.data} />}
       {canReadPresence && <PresenceSection userId={userId} />}
     </PageLayout>
   );

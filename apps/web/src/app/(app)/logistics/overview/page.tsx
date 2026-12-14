@@ -18,7 +18,7 @@ import {
 } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import { OpenSessions } from "./open-sessions";
-import { PresenceRepairs } from "./presence-repairs";
+import { ReviewList, reviewItems } from "./review-list";
 import { queryLoadError } from "./shared";
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
@@ -69,61 +69,55 @@ export default function LogisticsOverviewPage() {
   ) => queryLoadError(query.error, t, fallback, query.refetch);
   const footer = (error: ReturnType<typeof loadError>) => error && <ContextualError {...error} />;
   const sessionsError = loadError(sessions);
+  const repairsError = loadError(repairs);
   const openSessions = sessions.data ?? [];
+  const review = reviewItems(repairs.data ?? [], openSessions);
+  const reviewKnown = Boolean(repairs.data && sessions.data);
+  const refresh = () => {
+    estimate.refetch();
+    sessions.refetch();
+  };
 
   return (
     <PageLayout>
       <PageHeader title={t("logisticsOverview")} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {canAccredit && (
           <StatCard
             label={t("accredited")}
             value={accreditation.data?.reduce((total, item) => total + item.count, 0) ?? "—"}
-            hint={accreditation.data
-              ?.map((item) => `${item.role ?? t("roleUnassigned")}: ${item.count}`)
-              .join(", ")}
             footer={footer(loadError(accreditation, t("couldNotLoadStatistics")))}
           />
         )}
         {canReadPresence && (
           <>
             <StatCard
-              label={t("presentNow")}
+              label={t("presentEstimate")}
               value={estimate.data?.presentCount ?? "—"}
-              hint={estimate.connected ? t("liveEstimate") : t("reconnectsAutomatically")}
+              hint={estimate.connected ? undefined : t("reconnectsAutomatically")}
               footer={footer(loadError(estimate))}
             />
             <StatCard
-              label={t("openSessions")}
-              value={sessions.data?.length ?? "—"}
-              hint={t("enteredNotExited")}
-              footer={footer(sessionsError)}
-            />
-            <StatCard
-              label={t("staleSessions")}
-              value={sessions.data?.filter((session) => session.stale).length ?? "—"}
-              hint={t("staleSessionsHint")}
-              footer={footer(sessionsError)}
+              label={t("toReview")}
+              value={reviewKnown ? review.length : "—"}
+              tone={review.length > 0 ? "warning" : undefined}
             />
           </>
         )}
       </div>
       {canReadPresence && (
         <>
-          <PresenceRepairs
-            repairs={repairs.data ?? []}
-            loading={repairs.loading}
-            error={loadError(repairs)}
+          <ReviewList
+            items={review}
+            loading={repairs.loading || sessions.loading}
+            errors={[repairsError, sessionsError]}
+            canRecordExit={canScanDoor}
+            onExitRecorded={refresh}
           />
           <OpenSessions
-            sessions={openSessions}
+            sessions={openSessions.filter((session) => session.userId != null && !session.stale)}
             loading={sessions.loading}
             sessionsError={sessionsError}
-            canRecordExit={canScanDoor}
-            onExitRecorded={() => {
-              estimate.refetch();
-              sessions.refetch();
-            }}
           />
         </>
       )}

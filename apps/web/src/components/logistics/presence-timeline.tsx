@@ -1,42 +1,132 @@
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
-import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/ssr/DoorOpen";
+import { LifebuoyIcon } from "@phosphor-icons/react/dist/ssr/Lifebuoy";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr/PencilSimple";
 import { PulseIcon } from "@phosphor-icons/react/dist/ssr/Pulse";
-import { TimerIcon } from "@phosphor-icons/react/dist/ssr/Timer";
+import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import { WrenchIcon } from "@phosphor-icons/react/dist/ssr/Wrench";
+import { type Column, DataTable } from "@/components/common/data-table";
+import { MobileRow } from "@/components/common/mobile-row";
+import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useNow } from "@/hooks/use-now";
 import { eventDateFormat, formatDurationMinutes } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type {
-  PresenceCertaintyWindow,
   PresenceConflict,
   PresenceTimelineData,
   PresenceTimelineSignal,
 } from "@/lib/logistics";
-import { durationMinutes, timelineRows } from "@/lib/presence-timeline";
-import { cn } from "@/lib/utils";
+import { durationMinutes, type PresenceTimelineRow, timelineRows } from "@/lib/presence-timeline";
 
 export function PresenceTimeline({
   data,
+  compact = false,
   canEdit = false,
   onEdit,
   onDelete,
-  onResolve,
+  onAddExit,
+  onDeleteSecondEntry,
 }: {
   data: PresenceTimelineData;
+  /** A narrow container (a modal pane) lists rows instead of the table. */
+  compact?: boolean;
   canEdit?: boolean;
   onEdit?: (signal: PresenceTimelineSignal) => void;
   onDelete?: (signal: PresenceTimelineSignal) => void;
-  onResolve?: (conflict: PresenceConflict) => void;
+  onAddExit?: (conflict: PresenceConflict) => void;
+  onDeleteSecondEntry?: (conflict: PresenceConflict) => void;
 }) {
   const { language, t } = useLocale();
   const dateTime = eventDateFormat(language, "dayMonthTime");
+  const format = (iso: string) => dateTime.format(new Date(iso));
   const rows = timelineRows(data.signals, data.windows);
-  const gapLabel = formatDurationMinutes(data.certaintyWindowMinutes, t);
+
+  const title = ({ signal }: PresenceTimelineRow) => {
+    if (signal.kind === "activity") return signal.activityName ?? t("activitySignal");
+    if (signal.kind === "help") return t("helpDesk");
+    return signal.kind === "in" ? t("entryOption") : t("exitOption");
+  };
+  const signalCell = (row: PresenceTimelineRow) => {
+    const Icon =
+      row.signal.kind === "activity"
+        ? PulseIcon
+        : row.signal.kind === "help"
+          ? LifebuoyIcon
+          : DoorOpenIcon;
+    return (
+      <span className="flex min-w-0 items-start gap-2">
+        <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block font-medium wrap-break-word">{title(row)}</span>
+          {row.signal.notes && (
+            <span className="text-muted-foreground block text-xs wrap-break-word">
+              {row.signal.notes}
+            </span>
+          )}
+        </span>
+      </span>
+    );
+  };
+  const counts = ({ window }: PresenceTimelineRow) => {
+    if (!window) return "—";
+    if (window.conflict) return <StatusBadge tone="danger">{t("presenceNotCounted")}</StatusBadge>;
+    if (window.status === "invalid")
+      return <StatusBadge tone="warning">{t("presenceNotCounted")}</StatusBadge>;
+    if (window.status === "provisional")
+      return (
+        <StatusBadge tone="neutral">
+          {t("presenceProvisionalUntil", { time: format(window.deadline) })}
+        </StatusBadge>
+      );
+    return window.securedUntil
+      ? formatDurationMinutes(durationMinutes(window.start, window.securedUntil), t)
+      : "—";
+  };
+  const recordedBy = ({ signal }: PresenceTimelineRow) => {
+    if (!signal.recordedBy) return t("presenceSystem");
+    const { name, surname, userId } = signal.recordedBy;
+    return [name, surname].filter(Boolean).join(" ") || `#${userId}`;
+  };
+  // A help checkpoint belongs to the help desk (H66) and is not corrected here.
+  const actions = (row: PresenceTimelineRow): RowAction[] =>
+    canEdit && onEdit && onDelete && row.signal.source !== "help"
+      ? [
+          {
+            id: "edit",
+            label: `${t("edit")} ${title(row)}`,
+            icon: <PencilSimpleIcon aria-hidden="true" />,
+            onSelect: () => onEdit(row.signal),
+          },
+          {
+            id: "delete",
+            label: `${t("deleteAction")} ${title(row)}`,
+            icon: <TrashIcon aria-hidden="true" />,
+            onSelect: () => onDelete(row.signal),
+            destructive: true,
+          },
+        ]
+      : [];
+
+  const columns: Column<PresenceTimelineRow>[] = [
+    { id: "signal", header: t("columnSignal"), cell: signalCell },
+    {
+      id: "time",
+      header: t("timeLabel"),
+      className: "tabular-nums",
+      cell: (row) => format(row.signal.occurredAt),
+    },
+    { id: "counts", header: t("columnCounts"), className: "tabular-nums", cell: counts },
+    { id: "by", header: t("columnRecordedBy"), cell: recordedBy },
+  ];
+  const getRowId = ({ signal }: PresenceTimelineRow) => `${signal.source}-${signal.id}`;
+  const mobileRow = (row: PresenceTimelineRow) => (
+    <MobileRow title={signalCell(row)} name={title(row)} actions={actions(row)}>
+      <span className="tabular-nums">{format(row.signal.occurredAt)}</span>
+      {row.window && <span className="tabular-nums">{counts(row)}</span>}
+      <span>{recordedBy(row)}</span>
+    </MobileRow>
+  );
 
   return (
     <div className="space-y-4">
@@ -51,255 +141,52 @@ export function PresenceTimeline({
             <p className="text-destructive font-medium">{t("presenceConflictTitle")}</p>
             <p className="text-foreground text-pretty text-sm">
               {t("presenceConflictBody", {
-                from: dateTime.format(new Date(conflict.from)),
-                to: dateTime.format(new Date(conflict.to)),
+                from: format(conflict.from),
+                to: format(conflict.to),
               })}
             </p>
-            {canEdit && onResolve && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="mt-3"
-                onClick={() => onResolve(conflict)}
-              >
-                <WrenchIcon className="size-4" aria-hidden="true" />
-                {t("presenceResolveConflict")}
-              </Button>
+            {canEdit && onAddExit && onDeleteSecondEntry && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onAddExit(conflict)}
+                >
+                  {t("presenceAddExit")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onDeleteSecondEntry(conflict)}
+                >
+                  {t("presenceDeleteEntry", { time: format(conflict.to) })}
+                </Button>
+              </div>
             )}
           </AlertDescription>
         </Alert>
       ))}
 
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="bg-success size-2.5 rounded-full" aria-hidden="true" />
-          {t("securedTime")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="border-primary size-2.5 rounded-full border-2" aria-hidden="true" />
-          {t("provisionalWindow")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="border-muted-foreground size-2.5 rounded-full border border-dashed"
-            aria-hidden="true"
-          />
-          {t("invalidatedWindow")}
-        </span>
-      </div>
-
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-6 text-center">
-          <ClockIcon className="text-muted-foreground mx-auto size-5" aria-hidden="true" />
-          <p className="mt-2 font-medium">{t("noPresenceWindows")}</p>
-          <p className="text-muted-foreground text-pretty mt-1 text-sm">
-            {t("addSignalToStartWindow")}
-          </p>
-        </div>
-      ) : (
-        <ol className="space-y-3" aria-label={t("presenceWindows")}>
-          {rows.map(({ signal, window }) => (
-            <PresenceTimelineRow
-              key={`${signal.source}-${signal.id}`}
-              signal={signal}
-              window={window}
-              dateTime={dateTime}
-              gapLabel={gapLabel}
-              canEdit={canEdit}
-              onEdit={onEdit}
-              onDelete={onDelete}
-            />
+        <p className="text-muted-foreground text-sm">{t("noPresenceWindows")}</p>
+      ) : compact ? (
+        <ul className="divide-y" aria-label={t("presenceTimeline")}>
+          {rows.map((row) => (
+            <li key={getRowId(row)}>{mobileRow(row)}</li>
           ))}
-        </ol>
+        </ul>
+      ) : (
+        <DataTable
+          grid="presence-signals"
+          columns={columns}
+          data={rows}
+          getRowId={getRowId}
+          rowActions={canEdit ? actions : undefined}
+          renderMobileRow={mobileRow}
+        />
       )}
-    </div>
-  );
-}
-
-function PresenceTimelineRow({
-  signal,
-  window,
-  dateTime,
-  gapLabel,
-  canEdit,
-  onEdit,
-  onDelete,
-}: {
-  signal: PresenceTimelineSignal;
-  window: PresenceCertaintyWindow | null;
-  dateTime: Intl.DateTimeFormat;
-  gapLabel: string;
-  canEdit: boolean;
-  onEdit?: (signal: PresenceTimelineSignal) => void;
-  onDelete?: (signal: PresenceTimelineSignal) => void;
-}) {
-  const { t } = useLocale();
-  const title =
-    signal.kind === "activity"
-      ? (signal.activityName ?? t("activitySignal"))
-      : signal.kind === "in"
-        ? t("entryOption")
-        : t("exitOption");
-  const StatusIcon = window?.conflict
-    ? WarningIcon
-    : window?.status === "secured"
-      ? CheckCircleIcon
-      : window?.status === "provisional"
-        ? ClockIcon
-        : TimerIcon;
-  const statusTone: "danger" | "success" | "warning" | "neutral" = window?.conflict
-    ? "danger"
-    : window?.status === "secured"
-      ? "success"
-      : window?.status === "provisional"
-        ? "warning"
-        : "neutral";
-  const recordedBy = signal.recordedBy
-    ? [signal.recordedBy.name, signal.recordedBy.surname].filter(Boolean).join(" ") ||
-      `#${signal.recordedBy.userId}`
-    : null;
-
-  return (
-    <li className="rounded-lg border p-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 items-start gap-2 font-medium">
-            {signal.kind === "activity" ? (
-              <PulseIcon className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <DoorOpenIcon className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            )}
-            <span className="min-w-0 wrap-break-word text-pretty">{title}</span>
-          </p>
-          <p className="text-muted-foreground mt-1 text-xs tabular-nums">
-            {dateTime.format(new Date(signal.occurredAt))}
-          </p>
-          {recordedBy ? (
-            <p className="text-muted-foreground mt-1 text-xs">
-              {t("presenceRecordedBy", { name: recordedBy })}
-            </p>
-          ) : (
-            <p className="text-muted-foreground mt-1 text-xs">{t("presenceRecordedBySystem")}</p>
-          )}
-          {signal.notes && (
-            <p className="text-muted-foreground text-pretty mt-2 wrap-break-word text-sm">
-              {signal.notes}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          {window && (
-            <StatusBadge tone={statusTone} icon={<StatusIcon aria-hidden="true" />}>
-              {window.conflict
-                ? t("presenceWindow_conflict")
-                : t(
-                    window.status === "secured"
-                      ? "presenceSecured"
-                      : window.status === "provisional"
-                        ? "presenceProvisional"
-                        : "presenceInvalid",
-                  )}
-            </StatusBadge>
-          )}
-        </div>
-      </div>
-
-      {window && <WindowMeter window={window} dateTime={dateTime} gapLabel={gapLabel} />}
-
-      {canEdit && onEdit && onDelete && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t pt-3">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label={`${t("edit")} ${title}`}
-            onClick={() => onEdit(signal)}
-          >
-            {t("edit")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="text-destructive"
-            aria-label={`${t("deleteAction")} ${title}`}
-            onClick={() => onDelete(signal)}
-          >
-            {t("deleteAction")}
-          </Button>
-        </div>
-      )}
-    </li>
-  );
-}
-
-function WindowMeter({
-  window,
-  dateTime,
-  gapLabel,
-}: {
-  window: PresenceCertaintyWindow;
-  dateTime: Intl.DateTimeFormat;
-  gapLabel: string;
-}) {
-  const { t } = useLocale();
-  const now = useNow(1000);
-
-  const total = Date.parse(window.deadline) - Date.parse(window.start);
-  const secured = window.securedUntil
-    ? Date.parse(window.securedUntil) - Date.parse(window.start)
-    : 0;
-  const securedPercent = total > 0 ? Math.min(100, Math.max(0, (secured / total) * 100)) : 0;
-  const provisional =
-    window.status === "provisional"
-      ? Math.min(now, Date.parse(window.deadline)) - Date.parse(window.start)
-      : 0;
-  const provisionalPercent =
-    total > 0 ? Math.min(100, Math.max(0, (provisional / total) * 100)) : 0;
-
-  return (
-    <div className="mt-4" role="img" aria-label={t("windowGraphicDescription")}>
-      <div
-        className={cn(
-          "bg-muted relative h-3 overflow-hidden rounded-full border",
-          window.status === "invalid" && "border-dashed bg-transparent",
-        )}
-      >
-        {provisionalPercent > 0 && (
-          <div
-            className="bg-warning/50 absolute inset-y-0 left-0"
-            style={{ width: `${provisionalPercent}%` }}
-          />
-        )}
-        {securedPercent > 0 && (
-          <div
-            className="bg-success absolute inset-y-0 left-0"
-            style={{ width: `${securedPercent}%` }}
-          />
-        )}
-        <span className="bg-primary absolute inset-y-0 left-0 w-0.5" />
-        <span className="bg-foreground/50 absolute inset-y-0 right-0 w-0.5" />
-      </div>
-      <div className="text-muted-foreground mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums">
-        <span>{dateTime.format(new Date(window.start))}</span>
-        {window.securedUntil && (
-          <span className="text-success font-medium">
-            {t("presenceSecuredFor", {
-              duration: formatDurationMinutes(
-                durationMinutes(window.start, window.securedUntil),
-                t,
-              ),
-            })}
-          </span>
-        )}
-        <span>
-          {t("presenceDeadline", {
-            time: dateTime.format(new Date(window.deadline)),
-          })}
-        </span>
-      </div>
-      <p className="text-muted-foreground mt-1 text-xs">{t("windowOf", { duration: gapLabel })}</p>
     </div>
   );
 }

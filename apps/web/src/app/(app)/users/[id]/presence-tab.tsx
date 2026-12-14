@@ -5,18 +5,16 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
 import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
-import { StatCard } from "@/components/common/stat-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { errorMessage, InlineError } from "@/components/logistics/ui";
@@ -29,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError } from "@/lib/api";
@@ -101,27 +99,28 @@ export function PresenceSection({ userId }: { userId: number }) {
   }
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
+      <div className="space-y-2">
+        <Skeleton className="h-10 w-40" />
+        <Skeleton className="h-32 w-full" />
       </div>
     );
   }
   if (error || !timeline) {
     return (
-      <EmptyState
-        title={t("couldNotLoadPresenceTitle")}
-        description={errorMessage(error, t, t("attendanceDataUnavailable"))}
-        action={
-          <Button variant="outline" onClick={() => void load()}>
-            {t("tryAgain")}
-          </Button>
-        }
+      <ContextualError
+        message={errorMessage(error, t, t("couldNotLoadPresenceTitle"))}
+        onRetry={() => void load()}
       />
     );
   }
 
+  const guaranteed = guaranteedMinutes(timeline.windows);
+  const provisional = provisionalMinutes(timeline.windows);
+
   return (
     <SectionCard
+      variant="plain"
+      bodyClassName="space-y-4"
       title={t("presence")}
       action={
         canEdit || canExport ? (
@@ -144,59 +143,59 @@ export function PresenceSection({ userId }: { userId: number }) {
         ) : undefined
       }
     >
-      <h3 className="type-subheading text-balance">{t("presenceSummary")}</h3>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <StatCard
-          label={t("presenceGuaranteedHours")}
-          value={formatDurationMinutes(guaranteedMinutes(timeline.windows), t)}
-          hint={t("securedTime")}
-          icon={ClockIcon}
-        />
-        <StatCard
-          label={t("presenceProvisionalHours")}
-          value={formatDurationMinutes(provisionalMinutes(timeline.windows), t)}
-          hint={t("provisionalWindow")}
-        />
-      </div>
-      <div className="border-t pt-5">
-        <div className="mb-4">
-          <h3 className="type-subheading text-balance">{t("presenceTimeline")}</h3>
-          <p className="text-muted-foreground text-pretty mt-1 text-sm">
-            {t("presenceTimelineFooter")}
-          </p>
-        </div>
-        <PresenceTimeline
-          data={timeline}
-          canEdit={canEdit}
-          onEdit={(signal) => {
-            if (signal.source === "door") {
-              setEditing({
-                id: signal.id,
-                kind: signal.kind as "in" | "out",
-                scannedAt: signal.occurredAt,
-                notes: signal.notes,
-                scannedBy: signal.recordedBy,
-              });
-            } else {
-              setEditingActivity(signal);
-            }
-          }}
-          onDelete={(signal) => {
-            if (signal.source === "door") {
-              setDeleting({
-                id: signal.id,
-                kind: signal.kind as "in" | "out",
-                scannedAt: signal.occurredAt,
-                notes: signal.notes,
-                scannedBy: signal.recordedBy,
-              });
-            } else {
-              setDeletingActivity(signal);
-            }
-          }}
-          onResolve={setResolvingConflict}
-        />
-      </div>
+      <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <dt className="sr-only">{t("columnHours")}</dt>
+        <dd className="text-2xl font-semibold tabular-nums">
+          {formatDurationMinutes(guaranteed + provisional, t)}
+        </dd>
+        {provisional > 0 && (
+          <dd className="text-muted-foreground text-sm tabular-nums">
+            {t("presenceProvisionalTotal", {
+              duration: formatDurationMinutes(provisional, t),
+            })}
+          </dd>
+        )}
+      </dl>
+      <PresenceTimeline
+        data={timeline}
+        canEdit={canEdit}
+        onEdit={(signal) => {
+          if (signal.source === "door") {
+            setEditing({
+              id: signal.id,
+              kind: signal.kind as "in" | "out",
+              scannedAt: signal.occurredAt,
+              notes: signal.notes,
+              scannedBy: signal.recordedBy,
+            });
+          } else {
+            setEditingActivity(signal);
+          }
+        }}
+        onDelete={(signal) => {
+          if (signal.source === "door") {
+            setDeleting({
+              id: signal.id,
+              kind: signal.kind as "in" | "out",
+              scannedAt: signal.occurredAt,
+              notes: signal.notes,
+              scannedBy: signal.recordedBy,
+            });
+          } else {
+            setDeletingActivity(signal);
+          }
+        }}
+        onAddExit={setResolvingConflict}
+        onDeleteSecondEntry={(conflict) =>
+          setDeleting({
+            id: conflict.secondLogId,
+            kind: "in",
+            scannedAt: conflict.to,
+            notes: null,
+            scannedBy: null,
+          })
+        }
+      />
       {addingSignal && (
         <PresenceSignalModal
           userId={userId}
@@ -278,7 +277,6 @@ function EditTimeLogModal({
   const { t } = useLocale();
   const [kind, setKind] = useState<"in" | "out">(log.kind);
   const [scannedAt, setScannedAt] = useState(toDatetimeLocal(log.scannedAt));
-  const [notes, setNotes] = useState(log.notes ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -289,7 +287,6 @@ function EditTimeLogModal({
       await logisticsApi.updateTimeLog(log.id, {
         kind,
         scannedAt: fromDatetimeLocal(scannedAt) as string,
-        notes: notes.trim() || null,
       });
       toast.success(t("scanUpdated"), { compactTitle: t("toastEditScan") });
       onSaved();
@@ -305,7 +302,6 @@ function EditTimeLogModal({
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("editDoorScan")}
-      description={t("changesRecordedAuditLog")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -333,14 +329,6 @@ function EditTimeLogModal({
         <div className="space-y-2">
           <Label htmlFor="edit-presence-time">{t("timeLabel")}</Label>
           <DateTimeInput id="edit-presence-time" value={scannedAt} onChange={setScannedAt} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="edit-presence-notes">{t("notesLabel")}</Label>
-          <Textarea
-            id="edit-presence-notes"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
         </div>
         {error && <InlineError message={error} />}
       </div>
@@ -417,16 +405,8 @@ function PresenceSignalModal({
     signal?.activityId ? String(signal.activityId) : activities[0] ? String(activities[0].id) : "",
   );
   const [occurredAt, setOccurredAt] = useState(
-    signal
-      ? toDatetimeLocal(signal.occurredAt)
-      : conflict && bounds
-        ? toDatetimeLocal(
-            new Date((bounds.min.getTime() + bounds.max.getTime()) / 2).toISOString(),
-            true,
-          )
-        : toDatetimeLocal(new Date().toISOString()),
+    conflict ? "" : toDatetimeLocal(signal?.occurredAt ?? new Date().toISOString()),
   );
-  const [notes, setNotes] = useState(signal?.notes ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -449,20 +429,17 @@ function PresenceSignalModal({
         await logisticsApi.updatePresenceActivity(signal.id, {
           activityId: Number(activityId),
           occurredAt: fromDatetimeLocal(occurredAt) as string,
-          notes: notes.trim() || null,
         });
       } else if (kind === "activity") {
         await logisticsApi.createPresenceSignal(userId, {
           kind,
           activityId: Number(activityId),
           occurredAt: fromDatetimeLocal(occurredAt) as string,
-          notes: notes.trim() || null,
         });
       } else {
         await logisticsApi.createPresenceSignal(userId, {
           kind,
           occurredAt: fromDatetimeLocal(occurredAt) as string,
-          notes: notes.trim() || null,
         });
       }
       toast.success(editingActivity ? t("presenceSignalUpdated") : t("presenceSignalAdded"), {
@@ -488,12 +465,12 @@ function PresenceSignalModal({
             : t("addPresenceSignal")
       }
       description={
-        resolvingConflict && conflict
+        conflict
           ? t("presenceConflictBounds", {
-              from: conflictDateTime.format(bounds?.min ?? new Date(conflict.from)),
-              to: conflictDateTime.format(bounds?.max ?? new Date(conflict.to)),
+              from: conflictDateTime.format(new Date(conflict.from)),
+              to: conflictDateTime.format(new Date(conflict.to)),
             })
-          : t("presenceSignalFormDesc")
+          : undefined
       }
       footer={
         <>
@@ -536,7 +513,7 @@ function PresenceSignalModal({
               value={activityId}
               onChange={setActivityId}
               getId={(activity) => activity.id}
-              getLabel={(activity) => `${activity.name} · ${activity.category}`}
+              getLabel={(activity) => activity.name}
               placeholder={t("chooseActivityOption")}
             />
           </div>
@@ -550,15 +527,6 @@ function PresenceSignalModal({
             max={toDatetimeLocal((bounds?.max ?? new Date()).toISOString(), Boolean(bounds))}
             step={bounds ? 1 : undefined}
             onChange={setOccurredAt}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="presence-signal-notes">{t("notesLabel")}</Label>
-          <Textarea
-            id="presence-signal-notes"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder={t("presenceSignalNotesPlaceholder")}
           />
         </div>
         {error && <InlineError message={error} />}

@@ -533,10 +533,6 @@ export const WORKSPACES: Workspace[] = [
         title: "mealsAndActivities",
         href: "/logistics/activities",
         icon: ClipboardTextIcon,
-        subItems: [
-          sub("activities", "/logistics/activities?tab=activity", ClipboardTextIcon),
-          sub("meals", "/logistics/activities?tab=meal", ClipboardTextIcon),
-        ],
         capability: CAPABILITIES.ACTIVITY_SCAN,
       },
       {

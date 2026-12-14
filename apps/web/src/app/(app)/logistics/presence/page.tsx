@@ -29,9 +29,10 @@ export default function PresencePage() {
   const canPresence = useCan(CAPABILITIES.PRESENCE_SCAN);
   const canManage = useCan(CAPABILITIES.PRESENCE_MANAGE);
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
+  const canRecords = canAccredit || canPresence || canStats;
   const { tab, setTab } = useUrlTab<PresenceTab>({
     values: PRESENCE_TABS,
-    defaultValue: canManage && !canAccredit && !canPresence ? "certificates" : "people",
+    defaultValue: canRecords ? "people" : "certificates",
   });
 
   const hours = useLiveQuery<PresenceHours[]>(
@@ -57,15 +58,15 @@ export default function PresencePage() {
         onValueChange={(value) => setTab(value)}
         className="gap-(--page-section-gap)"
       >
-        <TabBar aria-label={t("presenceSections")}>
-          {canManage && <TabsTrigger value="certificates">{t("certificates")}</TabsTrigger>}
-          <TabsTrigger value="people">{t("peopleTab")}</TabsTrigger>
+        <TabBar width="content" aria-label={t("presenceSections")}>
+          {canRecords && <TabsTrigger value="people">{t("peopleTab")}</TabsTrigger>}
           {canPresence && <TabsTrigger value="hours">{t("presenceHoursTab")}</TabsTrigger>}
+          {canManage && <TabsTrigger value="certificates">{t("certificates")}</TabsTrigger>}
         </TabBar>
         {/* Mount the active panel so each trigger's aria-controls resolves (#1177). */}
         <TabsContent value={tab} className="space-y-(--page-section-gap)">
           {tab === "certificates" && canManage && <AttendanceCertificatesTab />}
-          {tab === "people" && <PeopleTab />}
+          {tab === "people" && canRecords && <PeopleTab />}
           {tab === "hours" && canPresence && (
             <HoursTab
               hours={hours.data ?? []}

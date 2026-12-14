@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecordExitModal } from "./overview/record-exit-modal";
-import { BadgeForm } from "./presence/[userId]/badge-form";
+import { BadgeActions } from "./presence/[userId]/badge-actions";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -59,7 +59,8 @@ describe("badge corrections (H22, H23)", () => {
   const accredited = { ...person, alreadyAccredited: true, currentBadge: "B-1" };
   const confirmRemoval = async () => {
     const user = userEvent.setup();
-    await user.click(button("removeBadge"));
+    await user.click(button("badge"));
+    await user.click(screen.getByRole("menuitem", { name: "removeBadge" }));
     expect(api.removeBadge).not.toHaveBeenCalled();
     const dialog = screen.getByRole("alertdialog");
     await user.click(
@@ -69,7 +70,7 @@ describe("badge corrections (H22, H23)", () => {
 
   it("removes a badge only after confirmation", async () => {
     const onRemoved = vi.fn();
-    await render(<BadgeForm person={accredited} onChanged={onRemoved} />);
+    await render(<BadgeActions person={accredited} onChanged={onRemoved} />);
     await confirmRemoval();
     expect(api.removeBadge).toHaveBeenCalledWith({ userId: 7 });
     await waitFor(() => expect(onRemoved).toHaveBeenCalled());
@@ -77,7 +78,7 @@ describe("badge corrections (H22, H23)", () => {
 
   it("shows why a removal was rejected", async () => {
     api.removeBadge.mockRejectedValue(new Error("nope"));
-    await render(<BadgeForm person={accredited} onChanged={vi.fn()} />);
+    await render(<BadgeActions person={accredited} onChanged={vi.fn()} />);
     await confirmRemoval();
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
   });
@@ -85,19 +86,24 @@ describe("badge corrections (H22, H23)", () => {
   it("assigns a typed code to someone without a badge", async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn();
-    await render(<BadgeForm person={person} onChanged={onChanged} />);
-    await user.type(screen.getByLabelText("badgeIdLabel"), " B-1 ");
+    await render(<BadgeActions person={person} onChanged={onChanged} />);
     await user.click(button("assignBadgeAction"));
+    await user.type(screen.getByLabelText("badgeIdLabel"), " B-1 {Enter}");
     expect(api.checkInUser).toHaveBeenCalledWith({ userId: 7, badgeId: "B-1", method: "manual" });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 
   it("replaces a badge with a typed code", async () => {
     const user = userEvent.setup();
-    await render(<BadgeForm person={accredited} onChanged={vi.fn()} />);
-    await user.type(screen.getByLabelText("newBadgeLabel"), "B-2");
-    await user.click(button("rotateBadge"));
-    expect(api.rotate).toHaveBeenCalledWith({ userId: 7, newBadgeId: "B-2" });
+    await render(<BadgeActions person={accredited} onChanged={vi.fn()} />);
+    await user.click(button("badge"));
+    await user.click(screen.getByRole("menuitem", { name: "rotateBadge" }));
+    await user.type(screen.getByLabelText("badgeIdLabel"), "B-2{Enter}");
+    expect(api.rotate).toHaveBeenCalledWith({
+      userId: 7,
+      currentBadgeId: accredited.currentBadge,
+      newBadgeId: "B-2",
+    });
   });
 });
 

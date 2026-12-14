@@ -6,6 +6,7 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatDurationMinutes } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsPersonHref, type PresenceHours } from "@/lib/logistics";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -40,14 +41,16 @@ export function HoursTab({
   const filtered = useMemo(() => {
     const min = Number(minHours) || 0;
     const search = normalizeSearchText(query.trim());
-    return hours.filter(
+    const matches = hours.filter(
       (row) =>
         row.hours >= min &&
         normalizeSearchText(`${row.userId} ${row.name ?? ""} ${row.surname ?? ""}`).includes(
           search,
         ),
     );
+    return matches.sort((a, b) => b.hours - a.hours);
   }, [hours, minHours, query]);
+  const duration = (value: number) => formatDurationMinutes(Math.round(value * 60), t);
 
   const columns: Column<PresenceHours>[] = [
     {
@@ -59,17 +62,16 @@ export function HoursTab({
     },
     {
       id: "hours",
-      header: t("columnHours"),
+      header: t("columnEstimatedHours"),
       align: "right",
       sortValue: (row) => row.hours,
       className: "tabular-nums",
-      cell: (row) => row.hours.toFixed(2),
+      cell: (row) => duration(row.hours),
     },
   ];
 
   return (
     <div className="space-y-4">
-      <p className="text-muted-foreground text-sm">{t("attendanceHoursDesc")}</p>
       <ListToolbar
         stackActionsWhenNarrow
         search={{ label: t("filterUsers"), value: query, onValueChange: setQuery }}
@@ -100,9 +102,7 @@ export function HoursTab({
         getRowLabel={(row) => `${row.name ?? ""} ${row.surname ?? ""}`.trim() || String(row.userId)}
         renderMobileRow={(row) => (
           <MobileLinkRow title={<PersonName row={row} />} href={logisticsPersonHref(row.userId)}>
-            <span className="tabular-nums">
-              {t("columnHours")}: {row.hours.toFixed(2)}
-            </span>
+            <span className="tabular-nums">{duration(row.hours)}</span>
           </MobileLinkRow>
         )}
         filteredEmpty={{ active: Boolean(minHours.trim() || query.trim()), onClear: clearFilters }}

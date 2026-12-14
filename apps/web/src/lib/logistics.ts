@@ -98,7 +98,7 @@ export interface TimeLogEntry {
 
 export interface PresenceTimelineSignal {
   id: number;
-  source: "door" | "activity";
+  source: "door" | "activity" | "help";
   kind: "in" | "out" | "activity" | "help";
   occurredAt: string;
   activityId: number | null;
@@ -404,7 +404,7 @@ export const logisticsApi = {
     api.get<{ byRole: AccreditationRoleCount[] }>("/api/accreditation/stats"),
   checkInUser: (body: { userId: number; badgeId: string; method: "qr" | "manual" | "nfc" }) =>
     api.post<CheckInResult>("/api/accreditation/check-in-user", body),
-  rotate: (body: { userId: number; newBadgeId: string }) =>
+  rotate: (body: { userId: number; currentBadgeId?: string; newBadgeId: string }) =>
     api.post<RotateBadgeResult>("/api/accreditation/rotate", body),
   removeBadge: (body: { userId: number }) => api.post("/api/accreditation/remove", body),
   presenceLookup: (badgeId: string) =>

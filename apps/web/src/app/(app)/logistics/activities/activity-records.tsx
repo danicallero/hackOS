@@ -15,19 +15,19 @@ import { useCan } from "@/lib/session";
 const SCAN_EVENTS = [EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.LOGISTICS_MEAL_SCAN_BATCH];
 
 /** H25/H26: live totals of what the scanners have registered. */
-export function ActivityRecords({ category }: { category: "meal" | "activity" }) {
+export function ActivityRecords() {
   const { t } = useLocale();
   const canManageSchedule = useCan(CAPABILITIES.SCHEDULE_MANAGE);
-  const isMeal = category === "meal";
   const activities = useLiveQuery(
-    () => logisticsApi.scannableActivities(category),
+    () => logisticsApi.scannableActivities(),
     REALTIME_SCOPES.LOGISTICS,
     SCAN_EVENTS,
-    { debounceMs: 400, resourceKey: ["logistics", "scannable-activities", category] },
+    { debounceMs: 400, resourceKey: ["logistics", "scannable-activities"] },
   );
 
+  const typeOf = (row: ScannableActivity) => (row.category === "meal" ? t("meal") : t("activity"));
   const figures = [
-    { id: "count", header: isMeal ? t("servingsLabel") : t("columnScans") },
+    { id: "count", header: t("columnScans") },
     { id: "distinctPeople", header: t("columnPeople") },
     { id: "repeats", header: t("columnRepeats") },
   ] as const;
@@ -39,6 +39,7 @@ export function ActivityRecords({ category }: { category: "meal" | "activity" })
       sortValue: (row) => row.name.toLowerCase(),
       cell: (row) => row.name,
     },
+    { id: "type", header: t("columnType"), sortValue: typeOf, cell: typeOf },
     ...figures.map(({ id, header }) => ({
       id,
       header,
@@ -57,6 +58,7 @@ export function ActivityRecords({ category }: { category: "meal" | "activity" })
       getRowId={(row) => String(row.activityId)}
       renderMobileRow={(row) => (
         <MobileRow title={row.name} name={row.name}>
+          <span>{typeOf(row)}</span>
           {figures.map(({ id, header }) => (
             <span key={id} className="tabular-nums">
               {header}: {row[id]}
@@ -74,7 +76,7 @@ export function ActivityRecords({ category }: { category: "meal" | "activity" })
           : undefined
       }
       empty={{
-        title: isMeal ? t("noMealsDefinedTitle") : t("noRegistrableActivitiesTitle"),
+        title: t("noRegistrableActivitiesTitle"),
         action: canManageSchedule ? (
           <Button asChild variant="outline">
             <Link href="/schedule">{t("manageSchedule")}</Link>
