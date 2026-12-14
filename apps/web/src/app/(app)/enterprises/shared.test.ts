@@ -10,24 +10,24 @@ import {
 describe("enterpriseTabs (#928, #929)", () => {
   it("shows every tab to managers", () => {
     expect(enterpriseTabs({ canManage: true, isSponsorRep: false })).toEqual([
+      "summary",
       "profile",
-      "challenges",
       "judges",
       "members",
       "stand",
     ]);
   });
 
-  it("shows challenges and stand tags but not members to the enterprise's rep", () => {
+  it("shows the summary and stand tags but not members to the enterprise's rep", () => {
     expect(enterpriseTabs({ canManage: false, isSponsorRep: true })).toEqual([
+      "summary",
       "profile",
-      "challenges",
       "judges",
       "stand",
     ]);
   });
 
-  it("hides the challenges tab when it could only be empty", () => {
+  it("hides sponsor planning tabs when the account has no sponsor access", () => {
     expect(enterpriseTabs({ canManage: false, isSponsorRep: false })).toEqual([
       "profile",
       "judges",
@@ -43,6 +43,7 @@ describe("enterpriseTabs (#928, #929)", () => {
     expect(resolveUrlTab("overview", options)).toBe("profile");
     expect(resolveUrlTab("invitations", options)).toBe("profile");
     expect(resolveUrlTab("members", options)).toBe("members");
+    expect(resolveUrlTab("challenges", options)).toBe("summary");
   });
 });
 

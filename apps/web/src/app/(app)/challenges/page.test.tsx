@@ -24,11 +24,15 @@ vi.mock("@/lib/i18n", () => {
   };
 });
 vi.mock("@/lib/session", () => ({
-  useSessionContext: () => ({ canAny: () => true, me: { isSponsorRep: false } }),
+  // A queue admin: sees every challenge, without the sponsor page settings (H71).
+  useSessionContext: () => ({
+    canAny: (...capabilities: string[]) => capabilities.includes("queue:admin"),
+    me: { isSponsorRep: false },
+  }),
 }));
 vi.mock("@/hooks/use-event-source", () => ({
-  useEventSource: (_scope: string, opts: { onEvent: (e: unknown) => void }) => {
-    stream.onEvent = opts.onEvent;
+  useEventSource: (_scope: string, opts: { enabled?: boolean; onEvent: (e: unknown) => void }) => {
+    if (opts.enabled !== false) stream.onEvent = opts.onEvent;
     return { connected: true };
   },
 }));

@@ -36,7 +36,7 @@ export type Draft = {
   item: string;
   observations: string;
 };
-export type Item = Draft & { id: number };
+export type Item = Draft & { id: number; enterpriseName?: string };
 
 const GRID = "merch";
 const COLUMNS = 5;
@@ -73,16 +73,21 @@ function cellProps(row: number, column: string) {
 function MerchRow({
   row,
   companies,
+  groupStart,
+  writable,
   onSave,
   onDelete,
 }: {
   row: Item;
   companies: Company[];
+  groupStart: boolean;
+  writable: boolean;
   onSave: (row: Item, patch: Partial<Draft>) => Promise<void>;
   onDelete: (row: Item) => void;
 }) {
   const { t } = useLocale();
-  const nameOf = (id: string) => companies.find((company) => String(company.id) === id)?.name ?? "";
+  const nameOf = (id: string) =>
+    companies.find((company) => String(company.id) === id)?.name ?? row.enterpriseName ?? "";
   const common = {
     grid: GRID,
     errorMessage: t("merchSaveError"),
@@ -95,9 +100,9 @@ function MerchRow({
   }
 
   return (
-    <TableRow className={ROW}>
+    <TableRow className={cn(ROW, groupStart && "border-t-border border-t")}>
       <TableCell className={cn(CELL, "font-medium")} {...cellProps(row.id, "company")}>
-        {companies.length > 1 ? (
+        {writable && companies.length > 1 ? (
           <InlineSelectCell
             {...common}
             wrap
@@ -113,53 +118,71 @@ function MerchRow({
         )}
       </TableCell>
       <TableCell className={cn(CELL, WIDE)} {...cellProps(row.id, "location")}>
-        <InlineSelectCell
-          {...common}
-          className={SELECT}
-          fieldLabel={t("merchLocation")}
-          value={row.location}
-          options={[...LOCATIONS]}
-          labelForOption={(value) => t(value === "stand" ? "merchStand" : "merchTotebag")}
-          renderValue={(value) => <LocationTag location={value as Location} />}
-          onSave={(next) => save({ location: next as Location })}
-        />
+        {writable ? (
+          <InlineSelectCell
+            {...common}
+            className={SELECT}
+            fieldLabel={t("merchLocation")}
+            value={row.location}
+            options={[...LOCATIONS]}
+            labelForOption={(value) => t(value === "stand" ? "merchStand" : "merchTotebag")}
+            renderValue={(value) => <LocationTag location={value as Location} />}
+            onSave={(next) => save({ location: next as Location })}
+          />
+        ) : (
+          <span className="block py-1">
+            <LocationTag location={row.location} />
+          </span>
+        )}
       </TableCell>
       <TableCell className={cn(CELL, WIDE)} {...cellProps(row.id, "item")}>
-        <InlineTextCell
-          {...common}
-          multiline
-          maxLength={500}
-          className="py-1"
-          fieldLabel={t("merchItem")}
-          value={row.item}
-          onSave={async (next) => {
-            const item = next.trim();
-            // An item cannot be blank: leaving it empty restores the old name.
-            return !item || item === row.item ? true : save({ item });
-          }}
-        />
+        {writable ? (
+          <InlineTextCell
+            {...common}
+            multiline
+            maxLength={500}
+            className="py-1"
+            fieldLabel={t("merchItem")}
+            value={row.item}
+            onSave={async (next) => {
+              const item = next.trim();
+              // An item cannot be blank: leaving it empty restores the old name.
+              return !item || item === row.item ? true : save({ item });
+            }}
+          />
+        ) : (
+          <span className="block py-1">{row.item}</span>
+        )}
       </TableCell>
       <TableCell className={cn(CELL, WIDE)} {...cellProps(row.id, "observations")}>
-        <InlineTextCell
-          {...common}
-          multiline
-          maxLength={5000}
-          className="py-1"
-          fieldLabel={t("merchObservations")}
-          value={row.observations}
-          onSave={async (next) => (next === row.observations ? true : save({ observations: next }))}
-        />
+        {writable ? (
+          <InlineTextCell
+            {...common}
+            multiline
+            maxLength={5000}
+            className="py-1"
+            fieldLabel={t("merchObservations")}
+            value={row.observations}
+            onSave={async (next) =>
+              next === row.observations ? true : save({ observations: next })
+            }
+          />
+        ) : (
+          <span className="block py-1 whitespace-pre-wrap">{row.observations}</span>
+        )}
       </TableCell>
       <TableCell className={cn(CELL, ACTIONS)}>
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className="text-destructive"
-          label={t("merchDeleteNamed", { item: row.item })}
-          onClick={() => onDelete(row)}
-        >
-          <TrashIcon className="size-4" aria-hidden="true" />
-        </IconButton>
+        {writable && (
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            className="text-destructive"
+            label={t("merchDeleteNamed", { item: row.item })}
+            onClick={() => onDelete(row)}
+          >
+            <TrashIcon className="size-4" aria-hidden="true" />
+          </IconButton>
+        )}
       </TableCell>
     </TableRow>
   );
@@ -272,6 +295,7 @@ function DraftRow({
 export function MerchTable({
   rows,
   companies,
+  writableIds,
   loading,
   empty,
   draft,
@@ -284,6 +308,7 @@ export function MerchTable({
 }: {
   rows: Item[];
   companies: Company[];
+  writableIds: Set<number>;
   loading: boolean;
   empty: React.ReactNode;
   draft: Draft | null;
@@ -343,9 +368,16 @@ export function MerchTable({
             const groupEnd = next?.enterpriseId !== row.enterpriseId;
             return (
               <Fragment key={row.id}>
-                <MerchRow row={row} companies={companies} onSave={onSave} onDelete={onDelete} />
+                <MerchRow
+                  row={row}
+                  companies={companies}
+                  writable={writableIds.has(row.enterpriseId)}
+                  groupStart={index > 0 && rows[index - 1]?.enterpriseId !== row.enterpriseId}
+                  onSave={onSave}
+                  onDelete={onDelete}
+                />
                 {groupEnd && draft?.enterpriseId === row.enterpriseId && draftRow}
-                {groupEnd && !draft && (
+                {groupEnd && !draft && writableIds.has(row.enterpriseId) && (
                   <InsertRowDivider
                     className="@max-3xl:hidden"
                     colSpan={COLUMNS}

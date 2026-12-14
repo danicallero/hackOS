@@ -455,7 +455,12 @@ hand-roll tinted boxes), `ContextualError`,
 `FullPageError`,
 `AccessDenied`, `Spinner`, `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
-`EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`.
+`EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`,
+`WritingLanguageMenu`.
+
+Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
+time. Filled locales carry a marker, and the active locale carries a check.
+Use the shared menu instead of adding a separate expandable translation grid.
 
 The schedule's fixed-layout table sets its minimum width to the sum of its
 visible column widths, including selection/actions for editors. Avoid intrinsic
