@@ -21,13 +21,11 @@ import {
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { dayInstant } from "../help-desk/schedule";
+import { CalendarDay, HOUR_PX, hoursInUse, placeInDay } from "./calendar-day";
 import { CalendarItem } from "./calendar-item";
 import {
-  type CalendarPiece,
   calendarDays,
   calendarLanes,
-  clusterWidths,
   createdRange,
   draggedRange,
   type EditMode,
@@ -37,21 +35,11 @@ import {
   rowSpan,
   visualPiece,
 } from "./calendar-model";
-import { scheduleDayLabel } from "./schedule-model";
 
 /** Pointer travel below this, on both axes, is a click. */
 const CLICK_SLOP_PX = 4;
-const HOUR_PX = 64;
 /** Hours shown when a day has nothing on it yet. */
 const EMPTY_DAY = { from: 9, to: 19 };
-
-/** The day is cut to the hours in use, with one spare each side to drag into. */
-function dayHours(pieces: CalendarPiece[]) {
-  if (pieces.length === 0) return EMPTY_DAY;
-  const from = Math.floor(Math.min(...pieces.map((piece) => piece.start)) / 60) - 1;
-  const to = Math.ceil(Math.max(...pieces.map((piece) => piece.end)) / 60) + 1;
-  return { from: Math.max(0, from), to: Math.min(24, to) };
-}
 
 function useNow() {
   const [now, setNow] = useState<number | null>(null);
@@ -106,7 +94,7 @@ export function ScheduleCalendar({
   onEdit?: (item: PublicScheduleItem) => void;
   onUpdate?: (item: PublicScheduleItem) => void;
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const zone = useEventTimeZone();
   const [extraDay, setExtraDay] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -119,7 +107,7 @@ export function ScheduleCalendar({
   const publicEvent = usePublicEvent();
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
-  const hours = rows.map(dayHours);
+  const hours = rows.map((pieces) => (pieces.length > 0 ? hoursInUse(pieces, 1) : EMPTY_DAY));
   const now = useNow();
   const nowWall = now === null ? "" : instantToWallClock(new Date(now).toISOString(), zone);
   const total = rowDays.length * DAY_MINUTES;
@@ -227,12 +215,6 @@ export function ScheduleCalendar({
       apply(drag.item, draggedRange(drag.item, drag.mode, span, rowDays, zone));
     }
   }
-  function place(row: number, start: number, end: number): React.CSSProperties {
-    return {
-      top: ((start - hours[row].from * 60) / 60) * HOUR_PX,
-      height: ((end - start) / 60) * HOUR_PX - 2,
-    };
-  }
   function previewOn(row: number) {
     if (!drag?.moved) return null;
     const span = preview(drag);
@@ -244,7 +226,7 @@ export function ScheduleCalendar({
       <span
         data-calendar-preview=""
         className="pointer-events-none absolute inset-x-1 z-20 rounded bg-chart-1/40 px-2 text-xs font-medium"
-        style={place(row, start, end)}
+        style={placeInDay(hours[row], start, end)}
       >
         {drag.item?.title}
       </span>
@@ -299,85 +281,48 @@ export function ScheduleCalendar({
           onPointerCancel={() => setDrag(null)}
         >
           {rowDays.map((day, row) => {
-            const pieces = rows[row];
-            const lanes = Math.max(1, ...pieces.map((piece) => piece.lane + 1));
             const { from, to } = hours[row];
-            const widths = clusterWidths(pieces);
             const nowMinute = nowWall.startsWith(day)
               ? Number(nowWall.slice(11, 13)) * 60 + Number(nowWall.slice(14, 16))
               : null;
             return (
-              <section key={day} className="space-y-2">
-                <h3 className="type-subheading">
-                  {scheduleDayLabel(dayInstant(day, zone), language, zone)}
-                </h3>
-                <div className="overflow-x-auto py-2">
-                  <div
-                    className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2"
-                    style={{ minWidth: `${lanes * 8 + 3}rem` }}
-                  >
-                    <div className="relative">
-                      {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((hour) => (
-                        <span
-                          key={hour}
-                          className="absolute right-0 -translate-y-1/2 text-[0.6875rem] text-muted-foreground tabular-nums"
-                          style={{ top: (hour - from) * HOUR_PX }}
-                        >
-                          {String(hour % 24).padStart(2, "0")}
-                        </span>
-                      ))}
-                    </div>
-                    <div
-                      ref={(node) => {
-                        tracks.current[row] = node;
-                      }}
-                      data-calendar-track=""
-                      className={cn(
-                        "relative rounded-control bg-muted/60",
-                        canEdit && "cursor-crosshair touch-pan-x touch-pan-y",
-                      )}
-                      style={{ height: (to - from) * HOUR_PX }}
-                    >
-                      {Array.from({ length: to - from - 1 }, (_, i) => i + 1).map((hour) => (
-                        <span
-                          key={hour}
-                          className="pointer-events-none absolute inset-x-0 h-px bg-border"
-                          style={{ top: hour * HOUR_PX }}
-                        />
-                      ))}
-                      {pieces.map((piece) => (
-                        <CalendarItem
-                          key={piece.item.id}
-                          piece={piece}
-                          row={row}
-                          zone={zone}
-                          style={{
-                            ...place(row, piece.start, piece.end),
-                            left: `calc(${(piece.lane / (widths.get(piece.item.id) ?? 1)) * 100}% + 2px)`,
-                            width: `calc(${100 / (widths.get(piece.item.id) ?? 1)}% - 4px)`,
-                          }}
-                          canEdit={canEdit}
-                          dragging={Boolean(drag?.moved) && drag?.item?.id === piece.item.id}
-                          hintId={hintId}
-                          onDragStart={(event, mode: EditMode) => begin(event, mode, piece.item)}
-                          onEdit={() => onEdit?.(piece.item)}
-                          onNudge={(mode, minutes) =>
-                            apply(piece.item, nudgedRange(piece.item, mode, minutes))
-                          }
-                        />
-                      ))}
-                      {nowMinute !== null && nowMinute >= from * 60 && nowMinute <= to * 60 && (
-                        <span
-                          data-calendar-now=""
-                          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-destructive"
-                          style={{ top: ((nowMinute - from * 60) / 60) * HOUR_PX }}
-                        />
-                      )}
-                      {previewOn(row)}
-                    </div>
-                  </div>
-                </div>
-              </section>
+              <CalendarDay
+                key={day}
+                day={day}
+                hours={hours[row]}
+                pieces={rows[row]}
+                laneRem={8}
+                trackRef={(node) => {
+                  tracks.current[row] = node;
+                }}
+                trackClassName={cn(canEdit && "cursor-crosshair touch-pan-x touch-pan-y")}
+                renderPiece={(piece, style) => (
+                  <CalendarItem
+                    key={piece.item.id}
+                    piece={piece}
+                    row={row}
+                    zone={zone}
+                    style={style}
+                    canEdit={canEdit}
+                    dragging={Boolean(drag?.moved) && drag?.item?.id === piece.item.id}
+                    hintId={hintId}
+                    onDragStart={(event, mode: EditMode) => begin(event, mode, piece.item)}
+                    onEdit={() => onEdit?.(piece.item)}
+                    onNudge={(mode, minutes) =>
+                      apply(piece.item, nudgedRange(piece.item, mode, minutes))
+                    }
+                  />
+                )}
+              >
+                {nowMinute !== null && nowMinute >= from * 60 && nowMinute <= to * 60 && (
+                  <span
+                    data-calendar-now=""
+                    className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-destructive"
+                    style={{ top: ((nowMinute - from * 60) / 60) * HOUR_PX }}
+                  />
+                )}
+                {previewOn(row)}
+              </CalendarDay>
             );
           })}
         </fieldset>

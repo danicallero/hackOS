@@ -22,4 +22,4 @@ A move keeps the real duration. Resizing changes only the dragged edge, never be
 
 Changes to the time of a published activity require confirmation, including in its full editor unless the same save hides it. `schedule:read` holders see a non-interactive calendar that scrolls horizontally when overlaps do not fit a narrow screen.
 
-The drag snapping and span geometry are shared with the help-desk availability timeline in `apps/web/src/lib/timeline-geometry.ts`. Calendar days, lane assignment and event-zone conversion live in `apps/web/src/app/(app)/schedule/calendar-model.ts`; the list and calendar share schedule loading and mutations.
+The drag snapping and span geometry are shared with the help-desk availability timeline in `apps/web/src/lib/timeline-geometry.ts`. Calendar days, lane assignment and event-zone conversion live in `apps/web/src/app/(app)/schedule/calendar-model.ts`; `calendar-day.tsx` draws one day and is shared with the company hours ([sponsor planning](./sponsor-planning.md)); the list and calendar share schedule loading and mutations.

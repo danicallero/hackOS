@@ -155,6 +155,12 @@ export function SponsorScheduleTab() {
             onBook={(slot) =>
               setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } })
             }
+            onEdit={(slot) =>
+              setOpen({
+                kind: "talk",
+                talk: talks.find((own) => own.slot?.id === slot.id) ?? { slot, activity: null },
+              })
+            }
           />
         </SectionCard>
       )}

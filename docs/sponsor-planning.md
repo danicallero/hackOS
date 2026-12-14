@@ -84,9 +84,12 @@ books first: pick an hour, describe the talk, book. Both are one save.
   place and speakers, with edit and cancel. It also holds what is half done, an
   hour booked without a talk and a talk left without an hour, each with the
   button that completes it.
-- **Hours** (`sponsor-hours.tsx`): one list by day. Each free hour has its own
-  Book button; taken ones name the company and references have no action.
-  Concurrent hours are separate rows, and an undecided place says so.
+- **Hours** (`sponsor-hours.tsx`): each day drawn like the staff
+  [calendar](./schedule-calendar.md), on the same `calendar-day.tsx`. Hours at
+  the same time sit side by side, a lone one takes the whole width and height is
+  duration. A free block says Book and opens the panel; the company's own opens
+  its talk; taken ones name the company and references have no action. An
+  undecided place says so.
 - **One panel** (`sponsor-talk-panel.tsx`) books, completes and edits. The hour
   is a field of the talk, so moving it is an edit and never risks losing the
   current one. "Book and fill in later" claims the hour alone. If another

@@ -111,6 +111,14 @@ describe("SponsorSlotsView (H68)", () => {
     ],
   });
 
+  const hours = (state: string) => [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      `[data-calendar-track] button[aria-label*="${state}"]`,
+    ),
+  ];
+
+  const pickHour = () => act(async () => hours("Reservar")[0]?.click());
+
   const click = (name: string) => act(async () => buttons(name)[0]?.click());
 
   const typeTitle = (value: string) =>
@@ -123,9 +131,9 @@ describe("SponsorSlotsView (H68)", () => {
   it("books a free hour with its talk in one save", async () => {
     act(() => root.render(view));
     expect(container.textContent).toContain("Globex");
-    expect(buttons("Reservar")).toHaveLength(1);
+    expect(hours("Reservar")).toHaveLength(1);
 
-    await click("Reservar");
+    await pickHour();
     await act(async () => buttons("Reservar").at(-1)?.click());
     expect(document.querySelector('[role="alert"]')?.textContent).toBe("Escribe el título.");
     expect(slotsApi.createActivity).not.toHaveBeenCalled();
@@ -146,7 +154,7 @@ describe("SponsorSlotsView (H68)", () => {
 
   it("books the hour alone when the talk is not decided yet", async () => {
     act(() => root.render(view));
-    await click("Reservar");
+    await pickHour();
     await click("Reservar y completar luego");
     expect(slotsApi.claim).toHaveBeenCalledWith(1, 10);
     expect(slotsApi.createActivity).not.toHaveBeenCalled();
@@ -157,7 +165,7 @@ describe("SponsorSlotsView (H68)", () => {
       new ApiError(409, "conflict", "taken", { code: "sponsor_slot_taken" }),
     );
     act(() => root.render(view));
-    await click("Reservar");
+    await pickHour();
     typeTitle("Soldering");
     await act(async () => buttons("Reservar").at(-1)?.click());
 
@@ -169,7 +177,7 @@ describe("SponsorSlotsView (H68)", () => {
   it("stops offering hours at the cap and says why", () => {
     query.data = held(true);
     act(() => root.render(view));
-    expect(buttons("Reservar")).toHaveLength(0);
+    expect(hours("Reservar")).toHaveLength(0);
     expect(container.textContent).toContain("No te quedan reservas");
     expect(container.textContent).toContain("Our talk");
     expect(container.textContent).toContain("Grace Guest");
@@ -212,7 +220,7 @@ describe("SponsorSlotsView (H68)", () => {
     act(() => root.render(view));
     expect(container.textContent).toContain("Sin hora");
 
-    await click("Reservar");
+    await pickHour();
     await act(async () => buttons("Reservar").at(-1)?.click());
 
     expect(slotsApi.updateActivity).toHaveBeenCalledWith(
@@ -220,6 +228,26 @@ describe("SponsorSlotsView (H68)", () => {
       7,
       expect.objectContaining({ title: "Our talk", scheduleId: 10 }),
     );
+  });
+
+  it("opens the company's own talk from its hour", async () => {
+    query.data = held(true);
+    act(() => root.render(view));
+    await act(async () => hours("Tu reserva")[0]?.click());
+    expect(document.querySelector<HTMLInputElement>("#talk-title")?.value).toBe("Our talk");
+  });
+
+  it("puts hours at the same time side by side and gives a lone one the full width", () => {
+    const later = { startsAt: "2030-05-01T12:00:00.000Z", endsAt: "2030-05-01T13:00:00.000Z" };
+    query.data = {
+      ...workspace,
+      slots: [...workspace.slots, { ...workspace.slots[0], id: 13, ...later }],
+    };
+    act(() => root.render(view));
+    expect(hours("Reservar").map((block) => block.style.width)).toEqual([
+      "calc(50% - 4px)",
+      "calc(100% - 4px)",
+    ]);
   });
 
   it("cancels a booking only after confirming", async () => {
