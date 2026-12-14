@@ -8,17 +8,19 @@ import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { Row, RowGroup } from "@/components/common/form-rows";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
+import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { languageName, type MessageKey, useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
   readOnboardingSettings,
   type SettingsForm,
@@ -37,6 +39,8 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   staff: "onboardingKindStaff",
 };
 
+const LANGUAGES: Language[] = ["es", "gl", "en"];
+
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
   const settings = useServerResource(["event", "onboarding"], (signal) =>
@@ -45,6 +49,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [baseline, setBaseline] = useState<string>("");
   const [pending, setPending] = useState(false);
+  const [writing, setWriting] = useState<Language>("es");
   const stored = settings.data;
 
   useEffect(() => {
@@ -114,26 +119,28 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           return (
             <SettingsSection key={step} title={t(STEP_TITLES[step])}>
               <RowGroup>
-                <SwitchRow
-                  id={`${id}-enabled`}
-                  label={t("onboardingSettingEnabled")}
-                  checked={item.enabled}
-                  onCheckedChange={(enabled) => patchStep(step, { enabled })}
-                />
-                <SwitchRow
-                  id={`${id}-required`}
-                  label={t("onboardingSettingRequired")}
-                  checked={item.required}
-                  disabled={!item.enabled || step === "networking"}
-                  onCheckedChange={(required) => patchStep(step, { required })}
-                />
-                <SwitchRow
-                  id={`${id}-reask`}
-                  label={t("onboardingSettingReask")}
-                  checked={item.reaskOnChange}
-                  disabled={!item.enabled}
-                  onCheckedChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
-                />
+                <Row className="flex-wrap gap-x-6 gap-y-2 py-3">
+                  <ToggleField
+                    id={`${id}-enabled`}
+                    label={t("onboardingSettingEnabled")}
+                    checked={item.enabled}
+                    onChange={(enabled) => patchStep(step, { enabled })}
+                  />
+                  <ToggleField
+                    id={`${id}-required`}
+                    label={t("onboardingSettingRequired")}
+                    checked={item.required}
+                    disabled={!item.enabled || step === "networking"}
+                    onChange={(required) => patchStep(step, { required })}
+                  />
+                  <ToggleField
+                    id={`${id}-reask`}
+                    label={t("onboardingSettingReask")}
+                    checked={item.reaskOnChange}
+                    disabled={!item.enabled}
+                    onChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
+                  />
+                </Row>
                 <Row>
                   <fieldset
                     disabled={!item.enabled}
@@ -164,29 +171,35 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                 </Row>
                 {step === "welcome" && (
                   <Row>
-                    <div className="grid w-full gap-3 py-3 sm:grid-cols-3">
-                      {(["es", "gl", "en"] as Language[]).map((lang) => (
-                        <div key={lang} className="space-y-1">
-                          <Label htmlFor={`${id}-message-${lang}`}>
-                            {t("onboardingWelcomeMessage")} ({languageName(lang)})
-                          </Label>
-                          <Textarea
-                            id={`${id}-message-${lang}`}
-                            rows={3}
-                            maxLength={1000}
-                            value={form.welcomeMessage[lang]}
-                            onChange={(event) =>
-                              setForm({
-                                ...form,
-                                welcomeMessage: {
-                                  ...form.welcomeMessage,
-                                  [lang]: event.target.value,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                      ))}
+                    <div className="w-full space-y-1 py-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <Label htmlFor={`${id}-message`} className="font-normal">
+                          {t("onboardingWelcomeMessage")}
+                        </Label>
+                        <WritingLanguageMenu
+                          writing={writing}
+                          onWriting={setWriting}
+                          filled={
+                            new Set(LANGUAGES.filter((lang) => form.welcomeMessage[lang].trim()))
+                          }
+                        />
+                      </div>
+                      <Textarea
+                        id={`${id}-message`}
+                        lang={writing}
+                        rows={3}
+                        maxLength={1000}
+                        value={form.welcomeMessage[writing]}
+                        onChange={(event) =>
+                          setForm({
+                            ...form,
+                            welcomeMessage: {
+                              ...form.welcomeMessage,
+                              [writing]: event.target.value,
+                            },
+                          })
+                        }
+                      />
                     </div>
                   </Row>
                 )}
@@ -196,5 +209,28 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         })}
       </SectionCard>
     </form>
+  );
+}
+
+function ToggleField({
+  id,
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Label htmlFor={id} className="font-normal">
+        {label}
+      </Label>
+    </div>
   );
 }
