@@ -69,6 +69,12 @@ export function operatorRowsForRooms(
   );
 }
 
+/** Teams, not entries: rooms share queues and a team can wait in several (H30, H46). */
+export function queuedTeams(rooms: RoomView[]): number {
+  return new Set(rooms.flatMap((room) => [...room.called, ...room.next]).map((e) => e.repo_id))
+    .size;
+}
+
 export function sortOperatorRows(rows: OperatorEntryRow[]): OperatorEntryRow[] {
   const kindOrder: Record<OperatorEntryKind, number> = { called: 0, waiting: 1, active: 2 };
   return [...rows].sort((a, b) => {

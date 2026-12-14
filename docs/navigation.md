@@ -133,6 +133,11 @@ workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the 
 deliberately does not add a second sidebar destination.
 The invitation list and its record inspector stay together on that route (#777).
 
+A representative of exactly one company, without `sponsors:manage`, sees the
+Enterprises destination as **My company**, linking straight to
+`/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
+`ownCompanyNavItem`); that page has no back link (H73).
+
 The enterprise detail page (`/enterprises/[id]`) has Summary (default for
 representatives), Profile (default for sponsor managers) and Members for
 `sponsors:manage` and the enterprise's own representatives, plus Tags for
@@ -561,7 +566,7 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/applications/:id` | `/applications` |
 | `/audit/:id` | `/audit` |
 | `/challenges/:id` | `/challenges` |
-| `/enterprises/:id` | `/enterprises` |
+| `/enterprises/:id` | `/enterprises` (none on a representative's only company) |
 | `/gallery/:id` | `/gallery` |
 | `/my-applications/:id` | `/my-applications` |
 | `/my-project/:id` | `/my-project?view=all` |

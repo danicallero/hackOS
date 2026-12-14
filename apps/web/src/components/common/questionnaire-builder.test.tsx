@@ -1,0 +1,43 @@
+import type { Question } from "@hackos/shared/questions";
+import { fireEvent, getByRole, getByText } from "@testing-library/dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import { JudgingPanelBuilder } from "./questionnaire-builder";
+
+const t = (key: string) => key;
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
+window.matchMedia = (() => ({
+  matches: false,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+})) as unknown as typeof window.matchMedia;
+
+it("adds criteria as required and leaves the existing ones alone (H44)", async () => {
+  const label = { en: "Impact", es: "Impacto", gl: "Impacto" };
+  const existing: Question = {
+    key: "impact",
+    kind: "scale",
+    label,
+    min: 0,
+    max: 10,
+    required: false,
+  };
+  const onChange = vi.fn();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(<JudgingPanelBuilder value={[existing]} onChange={onChange} />),
+  );
+  await act(async () =>
+    fireEvent.keyDown(getByRole(container, "button", { name: "addField" }), { key: "Enter" }),
+  );
+  await act(async () => fireEvent.click(getByText(document.body, "typeMultiChoiceDesc")));
+  expect(onChange).toHaveBeenCalledWith([
+    existing,
+    expect.objectContaining({ kind: "multi_choice", required: true }),
+  ]);
+  act(() => root.unmount());
+  container.remove();
+});

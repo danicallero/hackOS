@@ -4,6 +4,7 @@ import { LANGS, translateMessage } from "./i18n";
 import {
   isNavItemVisible,
   type NavVisibilityContext,
+  ownCompanyNavItem,
   PERSONAL_NAV,
   readLastWorkspace,
   visibleNavGroups,
@@ -487,5 +488,21 @@ describe("help desk navigation", () => {
       CAPABILITIES.ADMIN_ALL,
     ])
       expect(isNavItemVisible(item, contextFor([cap]))).toBe(true);
+  });
+});
+
+describe("a representative of one company (H73)", () => {
+  const enterprises = WORKSPACES.flatMap((w) => w.items).find((i) => i.href === "/enterprises")!;
+
+  it("names the destination after their company and opens its page", () => {
+    const item = ownCompanyNavItem(enterprises, 7);
+    expect(item).toMatchObject({ title: "myEnterprise", href: "/enterprises/7" });
+    expect(workspaceForPath(item.href)?.id).toBe("sponsors");
+  });
+
+  it("leaves the list destination for everyone else and other items alone", () => {
+    expect(ownCompanyNavItem(enterprises, null)).toBe(enterprises);
+    const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
+    expect(ownCompanyNavItem(profile, 7)).toBe(profile);
   });
 });
