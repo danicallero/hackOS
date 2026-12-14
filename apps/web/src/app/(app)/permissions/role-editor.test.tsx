@@ -103,6 +103,7 @@ describe("RoleEditor mobile drill-down", () => {
       root.render(
         <RoleEditor
           role={role}
+          roles={[role]}
           users={new Map()}
           onSaveDetails={vi.fn().mockResolvedValue(undefined)}
           onSaveCapabilities={onSaveCapabilities}
@@ -151,7 +152,7 @@ describe("RoleEditor mobile drill-down", () => {
 
     // role -> permissions
     await act(async () => user.click(buttonWithText(container, "capabilitiesLabel")));
-    expect(container.textContent).toContain("Users · Read");
+    expect(container.textContent).toContain("capabilityDescriptionUsersRead");
     expect(container.textContent).not.toContain("users:read");
     // the back button on a sub-screen is labeled with the role's name
     const backFromCapabilities = buttonWithText(container, "Judges");
@@ -193,6 +194,7 @@ describe("RoleEditor mobile drill-down", () => {
       root.render(
         <RoleEditor
           role={role}
+          roles={[role]}
           users={new Map()}
           onSaveDetails={vi.fn().mockResolvedValue(undefined)}
           onSaveCapabilities={vi.fn().mockResolvedValue(undefined)}
@@ -267,6 +269,7 @@ describe("RoleEditor members panel", () => {
       root.render(
         <RoleEditor
           role={roleWithMembers}
+          roles={[roleWithMembers]}
           users={users}
           onSaveDetails={vi.fn().mockResolvedValue(undefined)}
           onSaveCapabilities={vi.fn().mockResolvedValue(undefined)}
@@ -321,5 +324,59 @@ describe("RoleEditor members panel", () => {
     // Cid's row is untouched — role.memberIds itself only changes once the
     // parent re-syncs (applyRole), which this fixture doesn't simulate.
     expect(container.textContent).toContain("Cid");
+  });
+});
+
+describe("RoleEditor capabilities", () => {
+  it("lists what the role allows first and names the lower roles an inherit depends on", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const editing: RoleSummary = {
+      ...role,
+      capabilities: [{ capability: "tv:control", state: "allow" }],
+    };
+    const lower: RoleSummary = {
+      ...role,
+      id: 2,
+      name: "Volunteers",
+      position: 50,
+      capabilities: [{ capability: "users:read", state: "allow" }],
+    };
+    const higher: RoleSummary = { ...lower, id: 3, name: "Leads", position: 200 };
+
+    act(() => {
+      root.render(
+        <RoleEditor
+          role={editing}
+          roles={[higher, editing, lower]}
+          users={new Map()}
+          onSaveDetails={vi.fn()}
+          onSaveCapabilities={vi.fn()}
+          onAddMember={vi.fn()}
+          onRemoveMember={vi.fn()}
+          onRemoveMembers={vi.fn()}
+          onDelete={vi.fn()}
+          searchUsers={vi.fn()}
+          loadSeedDiff={vi.fn()}
+          onResetToDefault={vi.fn()}
+          mobile
+        />,
+      );
+    });
+    act(() => buttonWithText(container, "capabilitiesLabel").click());
+
+    const text = container.textContent ?? "";
+    expect(text.indexOf("capabilitiesAllowedByRole")).toBeLessThan(
+      text.indexOf("capabilityDescriptionTvControl"),
+    );
+    expect(text.indexOf("capabilityDescriptionTvControl")).toBeLessThan(
+      text.indexOf("helpDeskTitle"),
+    );
+    expect(text).toContain("capabilityDescriptionUsersReadcapabilityInheritedFrom");
+    expect(text).not.toContain("Leads");
+
+    act(() => root.unmount());
+    container.remove();
   });
 });
