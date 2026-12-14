@@ -18,10 +18,9 @@ then **Tags** for staff or the sponsor **FAQ** for representatives.
 
 The Details, Logo and Publication dialogs each save only their own fields. Each
 logo variant has its own preview with upload, removal (both immediate) and an
-optional URL field. **Members** lists everyone who judges the company: members,
-plus outside judges marked **Judge**, whom representatives add with **Add judge**
-(H46). Only staff add or remove members; representatives remove outside judges
-only.
+optional URL field. **Members** lists the company's members plus anyone linked from outside it
+(H46). Only staff add or remove members; representatives remove outside people.
+The web offers no way to link someone from outside.
 
 Old `?tab=` links still work: `profile` opens Details, `members` and `judges`
 scroll to Members, `stand` to Tags, and `invitations` opens `/users/invites` for

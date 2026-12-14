@@ -65,6 +65,50 @@ describe("HackUDC 2027 onboarding", () => {
     expect(later.json().steps).toEqual([]);
   });
 
+  it("lets only the configured kinds turn mentoring down (H61)", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    await grantAttendeeRole(userId, "mentor");
+    await assignRole(userId, await createRole(["helpdesk:offer"], { eventAccess: false }));
+    const mentorStep = async () =>
+      (await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) }))
+        .json()
+        .steps.find((s: { step: string }) => s.step === "mentor_profile");
+    const decide = (action: string, deferUntil?: string) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/me/onboarding/mentor_profile",
+        headers: asUser(userId),
+        payload: { action, ...(deferUntil ? { deferUntil } : {}) },
+      });
+
+    expect((await mentorStep()).actions).toEqual(["complete", "defer"]);
+    expect((await decide("decline")).statusCode).toBe(400);
+    expect((await decide("skip")).statusCode).toBe(400);
+    expect(
+      (await decide("defer", new Date(Date.now() + 86_400_000).toISOString())).statusCode,
+    ).toBe(200);
+    expect((await mentorStep()).actions).toEqual(["complete", "defer"]);
+
+    const manager = await createUserWithCapabilities(["event:manage"]);
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/event/onboarding",
+      headers: asUser(manager),
+      payload: {
+        mentor_profile: {
+          enabled: true,
+          required: false,
+          kinds: [],
+          reaskOnChange: false,
+          optOutKinds: ["mentor"],
+        },
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await decide("decline")).statusCode).toBe(200);
+  });
+
   it("resolves current-edition steps and reasks after a config revision", async () => {
     const app = await getApp();
     const userId = await attendee();

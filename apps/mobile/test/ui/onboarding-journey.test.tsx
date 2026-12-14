@@ -128,7 +128,7 @@ const step = (name: string, status: string) => ({
   status,
   required: false,
   deferredUntil: null,
-  actions: [],
+  actions: status === "pending" ? ["complete", "defer", "skip", "decline"] : [],
 });
 
 beforeEach(() => {
@@ -195,6 +195,25 @@ describe("OnboardingJourneyScreen", () => {
     expect(
       mockApiFetch.mock.calls.filter(([path]) => path === "/api/me/onboarding/mentor_profile"),
     ).toHaveLength(1);
+  });
+
+  it("offers no way out of mentoring to someone who may not opt out (H61)", async () => {
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me/onboarding" && !init?.method
+        ? Promise.resolve({
+            eventKey: "default",
+            revision: 1,
+            steps: [{ ...step("mentor_profile", "pending"), actions: ["complete", "defer"] }],
+          })
+        : Promise.resolve({}),
+    );
+    await render(<OnboardingJourneyScreen />);
+    expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
+    expect(screen.queryByLabelText("I'm not a tech profile")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Start"));
+    expect(await screen.findByLabelText("Yes, I want to help")).toBeTruthy();
+    expect(screen.queryByLabelText("No thanks")).toBeNull();
+    expect(screen.queryByLabelText("I'm not a tech profile")).toBeNull();
   });
 
   it("puts a step off with Later", async () => {

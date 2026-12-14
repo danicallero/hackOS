@@ -73,7 +73,12 @@ function isDecidable({ step, action, resolved, current, hadDecision }: DecisionC
 }
 
 function assertStepAnswerable({ step, action, resolved, current }: DecisionContext) {
-  if (resolved.required && (action === "skip" || action === "decline"))
+  const optingOut = action === "skip" || action === "decline";
+  if (step === "mentor_profile" && optingOut && !resolved.actions.includes(action))
+    throw new BadRequestError("Mentoring cannot be turned down", {
+      code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
+    });
+  if (resolved.required && optingOut)
     throw new BadRequestError("Required step cannot be skipped or declined", {
       code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
     });

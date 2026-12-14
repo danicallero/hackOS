@@ -116,6 +116,9 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         {ONBOARDING_STEPS.map((step) => {
           const item = form.steps[step];
           const id = `onboarding-${step}`;
+          // Mentoring applies by permission, so its kinds say who may turn it down.
+          const optOut = step === "mentor_profile";
+          const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
           return (
             <SettingsSection key={step} title={t(STEP_TITLES[step])}>
               <RowGroup>
@@ -130,7 +133,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                     id={`${id}-required`}
                     label={t("onboardingSettingRequired")}
                     checked={item.required}
-                    disabled={!item.enabled || step === "networking"}
+                    disabled={!item.enabled || step === "networking" || optOut}
                     onChange={(required) => patchStep(step, { required })}
                   />
                   <ToggleField
@@ -146,21 +149,21 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                     disabled={!item.enabled}
                     className="flex flex-wrap gap-x-6 gap-y-2 py-3"
                   >
-                    <legend className="sr-only">{t("onboardingSettingKinds")}</legend>
+                    <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
+                      {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
+                    </legend>
                     {ATTENDANCE_KINDS.map((kind) => (
                       <div key={kind} className="flex items-center gap-2">
                         <Checkbox
                           id={`${id}-${kind}`}
-                          checked={item.kinds.includes(kind)}
-                          onCheckedChange={(checked) =>
-                            patchStep(step, {
-                              kinds: checked
-                                ? ATTENDANCE_KINDS.filter(
-                                    (k) => k === kind || item.kinds.includes(k),
-                                  )
-                                : item.kinds.filter((k) => k !== kind),
-                            })
-                          }
+                          checked={kinds.includes(kind)}
+                          onCheckedChange={(checked) => {
+                            const next = ATTENDANCE_KINDS.filter((k) =>
+                              k === kind ? checked === true : kinds.includes(k),
+                            );
+                            if (optOut) setForm({ ...form, mentorOptOutKinds: next });
+                            else patchStep(step, { kinds: next });
+                          }}
                         />
                         <Label htmlFor={`${id}-${kind}`} className="font-normal">
                           {t(KIND_LABELS[kind])}

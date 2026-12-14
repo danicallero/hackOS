@@ -127,6 +127,8 @@ export default function OnboardingJourneyScreen() {
   const { me, refetch } = useMeContext();
   const [queue, setQueue] = useState<JourneyStep[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  // H61: accepted mentors are not offered a way to turn mentoring down.
+  const [mentorOptOut, setMentorOptOut] = useState(false);
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
   const [index, setIndex] = useState(-1);
   const [dragging, setDragging] = useState(false);
@@ -143,6 +145,11 @@ export default function OnboardingJourneyScreen() {
       for (const item of journey.steps) {
         if (item.status !== "pending" && item.status !== "deferred") decided.add(item.step);
       }
+      setMentorOptOut(
+        journey.steps.some(
+          (item) => item.step === "mentor_profile" && item.actions.includes("decline"),
+        ),
+      );
       setQueue(journeySteps(journey, me, local));
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error("Failed to load"));
@@ -192,6 +199,7 @@ export default function OnboardingJourneyScreen() {
   const page = {
     dragging,
     decided,
+    mentorOptOut,
     data,
     forward,
     back: step
@@ -246,6 +254,11 @@ export default function OnboardingJourneyScreen() {
                   steps={queue}
                   onStart={() => (queue.length ? setIndex(0) : router.back())}
                   onLater={() => router.back()}
+                  onNotTechnical={() =>
+                    setQueue(
+                      (current) => current?.filter((item) => item !== "mentor_profile") ?? [],
+                    )
+                  }
                 />
               )}
             </PhaseFractionContext.Provider>
@@ -259,6 +272,7 @@ export default function OnboardingJourneyScreen() {
 const PhaseFractionContext = createContext<(fraction: number | null) => void>(() => {});
 
 const PageContext = createContext<{
+  mentorOptOut: boolean;
   dragging: boolean;
   decided: Set<OnboardingStep>;
   data: StepData;
@@ -470,19 +484,36 @@ function Intro({
   steps,
   onStart,
   onLater,
+  onNotTechnical,
 }: {
   steps: JourneyStep[];
   onStart: () => void;
   onLater: () => void;
+  onNotTechnical: () => void;
 }) {
   const { t } = useLocale();
+  const optOut = useContext(PageContext)?.mentorOptOut && steps.includes("mentor_profile");
+  const mentor = useDecide("mentor_profile", onNotTechnical);
   return (
     <StepPage
       actions={
         <Dock
           primary={{ label: t("onboardingStart"), onPress: onStart }}
-          links={[{ label: t("onboardingLater"), onPress: onLater }]}
-        />
+          links={[
+            ...(optOut
+              ? [
+                  {
+                    label: t("onboardingNotTechnical"),
+                    disabled: mentor.busy,
+                    onPress: () => void mentor.answer("decline"),
+                  },
+                ]
+              : []),
+            { label: t("onboardingLater"), onPress: onLater },
+          ]}
+        >
+          <Failure error={mentor.error} />
+        </Dock>
       }
     >
       <Text style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
@@ -593,7 +624,7 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
     case "notifications":
       return <NotificationsStep onDone={onDone} />;
     default:
-      return <Intro steps={[]} onStart={onLeave} onLater={onLeave} />;
+      return <Intro steps={[]} onStart={onLeave} onLater={onLeave} onNotTechnical={onLeave} />;
   }
 }
 
@@ -851,6 +882,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const router = useRouter();
   const decide = useDecide("mentor_profile", onDone);
+  const optOut = useContext(PageContext)?.mentorOptOut;
   const opened = useRef(false);
   // Back from the help desk settings: a published profile is the opt-in.
   useFocusEffect(
@@ -881,16 +913,20 @@ function MentorStep({ onDone }: { onDone: () => void }) {
             },
           }}
           links={[
-            {
-              label: t("onboardingNoThanks"),
-              disabled: decide.busy,
-              onPress: () => void decide.answer("skip"),
-            },
-            {
-              label: t("onboardingNotTechnical"),
-              disabled: decide.busy,
-              onPress: () => void decide.answer("decline"),
-            },
+            ...(optOut
+              ? [
+                  {
+                    label: t("onboardingNoThanks"),
+                    disabled: decide.busy,
+                    onPress: () => void decide.answer("skip"),
+                  },
+                  {
+                    label: t("onboardingNotTechnical"),
+                    disabled: decide.busy,
+                    onPress: () => void decide.answer("decline"),
+                  },
+                ]
+              : []),
             {
               label: t("onboardingLater"),
               disabled: decide.busy,
