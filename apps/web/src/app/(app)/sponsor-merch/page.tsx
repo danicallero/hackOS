@@ -13,22 +13,22 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
-import { PageInstructions } from "@/components/common/page-instructions";
 import { PageLayout } from "@/components/common/page-layout";
+import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type I18nText, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
 import { type Company, type Draft, type Item, LOCATIONS, MerchTable } from "./merch-table";
 
-type Data = { enterprises: Company[]; items: Item[] };
+type Data = { enterprises: Company[]; items: Item[]; settings: SponsorPage };
 
 export default function SponsorMerchPage() {
   const { t } = useLocale();
@@ -37,7 +37,6 @@ export default function SponsorMerchPage() {
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const canView = canManage || Boolean(me?.isSponsorRep);
   const [data, setData] = useState<Data | null>(null);
-  const [instructions, setInstructions] = useState<I18nText | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [deleteError, setDeleteError] = useState<unknown>(null);
   const [query, setQuery] = usePersistedState("merch-list:q", "");
@@ -53,13 +52,12 @@ export default function SponsorMerchPage() {
     const version = ++loadVersion.current;
     setLoadError(null);
     try {
-      const [next, content] = await Promise.all([
+      const [merch, settings] = await Promise.all([
         api.get<Data>("/api/sponsor-merch"),
-        api.get<{ body: I18nText }>("/api/sponsor-merch/instructions"),
+        api.get<SponsorPage>("/api/sponsor-pages/merch"),
       ]);
       if (version !== loadVersion.current) return;
-      setData(next);
-      setInstructions(content.body);
+      setData({ ...merch, settings });
     } catch (error) {
       if (version === loadVersion.current) setLoadError(error);
     }
@@ -71,7 +69,6 @@ export default function SponsorMerchPage() {
     () =>
       subscribeViewedEdition(() => {
         setData(null);
-        setInstructions(null);
         setDraft(null);
         setDeleting(null);
         if (canView) void load();
@@ -82,18 +79,19 @@ export default function SponsorMerchPage() {
 
   const companies = data?.enterprises ?? [];
   const items = data?.items ?? [];
+  const writableIds = new Set(companies.map((company) => company.id));
   const manyCompanies = companies.length > 1;
   const companyName = new Map(companies.map((company) => [company.id, company.name]));
   const companyOrder = new Map(companies.map((company, index) => [company.id, index]));
   const needle = normalizeSearchText(query.trim());
   // A remembered company filter must not hide rows from a user who cannot see its control.
   const activeCompanies = manyCompanies ? companyFilter : [];
-  const matches = (row: Draft) =>
+  const matches = (row: Draft & { enterpriseName?: string }) =>
     (locations.length === 0 || locations.includes(row.location)) &&
     (activeCompanies.length === 0 || activeCompanies.includes(String(row.enterpriseId))) &&
     (!needle ||
       normalizeSearchText(
-        `${row.item} ${row.observations} ${companyName.get(row.enterpriseId) ?? ""}`,
+        `${row.item} ${row.observations} ${companyName.get(row.enterpriseId) ?? row.enterpriseName ?? ""}`,
       ).includes(needle));
   const rows = items
     .filter(matches)
@@ -238,19 +236,12 @@ export default function SponsorMerchPage() {
         />
       ) : (
         <>
-          {instructions && (
-            <PageInstructions
-              title={t("merchInstructions")}
-              saveError={t("merchSaveError")}
-              body={instructions}
-              canEdit={canManage}
-              onSave={async (body) => {
-                const result = await api.put<{ body: I18nText }>(
-                  "/api/sponsor-merch/instructions",
-                  { body },
-                );
-                setInstructions(result.body);
-              }}
+          {data && (
+            <SponsorPageSettings
+              page="merch"
+              settings={data.settings}
+              canManage={canManage}
+              onChange={(settings) => setData((current) => current && { ...current, settings })}
             />
           )}
           <div className="space-y-4">
@@ -275,6 +266,7 @@ export default function SponsorMerchPage() {
             <MerchTable
               rows={rows}
               companies={companies}
+              writableIds={writableIds}
               loading={!data}
               empty={
                 hasFilters ? (

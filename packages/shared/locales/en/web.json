@@ -4718,5 +4718,10 @@
   "merchAddFor": "Add an item for {company}",
   "merchSearch": "Search merchandising",
   "merchCountOne": "{count} item",
-  "merchCountOther": "{count} items"
+  "merchCountOther": "{count} items",
+  "visibleToOtherCompanies": "Visible to other companies",
+  "sponsorPageInstructions": "Instructions",
+  "sponsorPageSaveError": "Unable to save changes.",
+  "sharedChallengesLoadError": "Unable to load other companies’ challenges.",
+  "auditEntitySponsorPage": "Sponsor page"
 }

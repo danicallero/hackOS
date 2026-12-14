@@ -18,6 +18,7 @@ import {
   requireEnterpriseAccess,
   requireSponsorPortalAccess,
 } from "./access.js";
+import { isSponsorPageShared } from "./pages.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
 
 const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
@@ -65,16 +66,30 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       const enterprises = admin
         ? await listEnterprises(req.userId)
         : await listUserEnterprises(req.userId, req.userId);
+      const ownIds = enterprises.map((e) => Number(e.id));
+      const readableIds =
+        !admin && (await isSponsorPageShared("merch"))
+          ? [
+              ...new Set([
+                ...ownIds,
+                ...(await listEnterprises(req.userId)).map((e) => Number(e.id)),
+              ]),
+            ]
+          : ownIds;
       // Same order as the public sponsor listing, so rows group the way sponsors rank.
       const { rows: companies } = await pool.query(
         `SELECT id, name FROM enterprises WHERE id = ANY($1::int[])
           ORDER BY priority ASC NULLS LAST, position ASC NULLS LAST, id ASC`,
         [enterprises.map((e) => Number(e.id))],
       );
-      const ids = companies.map((e) => Number(e.id));
       const { rows } = await pool.query(
-        `SELECT ${columns} FROM sponsor_merch WHERE event_key = current_edition() AND enterprise_id = ANY($1::int[]) AND ($2::text IS NULL OR location = $2) ORDER BY id`,
-        [ids, req.query.location ?? null],
+        `SELECT m.id, m.enterprise_id AS "enterpriseId", m.location, m.item, m.observations,
+                m.created_at AS "createdAt", m.updated_at AS "updatedAt",
+                e.name AS "enterpriseName"
+           FROM sponsor_merch m JOIN enterprises e ON e.id = m.enterprise_id
+          WHERE m.event_key = current_edition() AND m.enterprise_id = ANY($1::int[])
+            AND ($2::text IS NULL OR m.location = $2) ORDER BY m.id`,
+        [readableIds, req.query.location ?? null],
       );
       return {
         enterprises: companies.map((e) => ({ id: Number(e.id), name: e.name })),

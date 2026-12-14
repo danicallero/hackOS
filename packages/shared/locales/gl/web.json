@@ -4718,5 +4718,10 @@
   "merchAddFor": "Engadir un artigo de {company}",
   "merchSearch": "Buscar merchandising",
   "merchCountOne": "{count} artigo",
-  "merchCountOther": "{count} artigos"
+  "merchCountOther": "{count} artigos",
+  "visibleToOtherCompanies": "Visible para outras empresas",
+  "sponsorPageInstructions": "Instrucións",
+  "sponsorPageSaveError": "Non se puideron gardar os cambios.",
+  "sharedChallengesLoadError": "Non se puideron cargar os retos doutras empresas.",
+  "auditEntitySponsorPage": "Páxina de patrocinadores"
 }
