@@ -229,7 +229,6 @@ export function CreateProjectPanel({
                   field={{ ...field, required: false }}
                   value={responses[field.key] as FieldValue}
                   lang={language}
-                  inDialog
                   disabled={busy}
                   error={errors[field.key]}
                   onChange={(value) =>
@@ -316,7 +315,6 @@ export function CreateProjectPanel({
               }
               minQueryLength={2}
               disabled={busy}
-              inDialog
               aria-describedby={metadataErrors.members ? "staff-project-team-error" : undefined}
             />
             {metadataErrors.members && (
@@ -329,7 +327,6 @@ export function CreateProjectPanel({
             <Label htmlFor="staff-project-challenges">{t("challenges")}</Label>
             <MultiSelect
               id="staff-project-challenges"
-              inDialog
               options={(challenges.data ?? [])
                 .filter((challenge) => !challenge.mandatory)
                 .map((challenge) => ({

@@ -183,7 +183,6 @@ export function MembersCard({
           }
         >
           <UserPicker
-            inDialog
             id={`enterprise-member-${enterpriseId}`}
             value={selectedUserId}
             onChange={setSelectedUserId}

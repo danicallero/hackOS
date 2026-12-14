@@ -41,7 +41,6 @@ export function UniversityPicker({
   onChange,
   onBlur,
   disabled,
-  inDialog = false,
   className,
   allowPropose = true,
   id,
@@ -55,7 +54,6 @@ export function UniversityPicker({
   onChange: (value: string) => void;
   onBlur?: () => void;
   disabled?: boolean;
-  inDialog?: boolean;
   className?: string;
   /** Shows the "add <query>" option for authenticated users when no exact match exists. */
   allowPropose?: boolean;
@@ -66,7 +64,7 @@ export function UniversityPicker({
   "aria-required"?: React.AriaAttributes["aria-required"];
 }) {
   const { t } = useLocale();
-  const { ref: anchorRef, portalProps, contentProps } = useDialogPortal(inDialog);
+  const { ref: anchorRef, portalProps } = useDialogPortal();
   const { status } = useSessionContext();
   const listboxId = useId();
   const [open, setOpen] = useState(false);
@@ -185,7 +183,6 @@ export function UniversityPicker({
       align="start"
       sideOffset={4}
       collisionPadding={8}
-      {...contentProps}
       id={listboxId}
       className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
     >
@@ -226,7 +223,7 @@ export function UniversityPicker({
                 // an outside interaction and dismisses the list before cmdk
                 // can emit its selection; keyboard selection is unaffected.
                 onPointerDown={(event) => {
-                  if (inDialog) event.preventDefault();
+                  if (portalProps.container) event.preventDefault();
                 }}
                 onSelect={() => select(u)}
               >

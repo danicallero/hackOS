@@ -42,7 +42,7 @@ vi.mock("@/components/ui/command", () => ({
   CommandList: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/hooks/use-dialog-portal", () => ({
-  useDialogPortal: () => ({ ref: vi.fn(), portalProps: {}, contentProps: {} }),
+  useDialogPortal: () => ({ ref: vi.fn(), portalProps: {} }),
 }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({

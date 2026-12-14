@@ -115,7 +115,6 @@ export function ScheduleLinksFields({
           {/* Remount after each pick: UserPicker keeps its chosen user as the trigger label. */}
           <UserPicker
             key={speakerUserIds.length}
-            inDialog
             value=""
             className={BARE_FIELD}
             search={searchUsers}
@@ -147,7 +146,6 @@ export function ScheduleLinksFields({
           <Row icon={PlusIcon}>
             <EntityCombobox
               key={enterpriseIds.length}
-              inDialog
               value=""
               className={BARE_FIELD}
               placeholder={t("scheduleCompaniesPlaceholder")}

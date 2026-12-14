@@ -35,7 +35,6 @@ type Props = {
   onChange: (value: string) => void;
   onBlur?: () => void;
   disabled?: boolean;
-  inDialog?: boolean;
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -43,19 +42,11 @@ type Props = {
   "aria-required"?: React.AriaAttributes["aria-required"];
 };
 
-export function DegreePicker({
-  value,
-  onChange,
-  onBlur,
-  disabled,
-  inDialog = false,
-  id,
-  ...aria
-}: Props) {
+export function DegreePicker({ value, onChange, onBlur, disabled, id, ...aria }: Props) {
   const { t } = useLocale();
   const { status } = useSessionContext();
   const listboxId = useId();
-  const { ref, portalProps, contentProps } = useDialogPortal(inDialog);
+  const { ref, portalProps } = useDialogPortal();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [resolvedLabel, setResolvedLabel] = useState<{ id: string; name: string } | null>(null);
@@ -154,7 +145,6 @@ export function DegreePicker({
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal {...portalProps}>
         <PopoverPrimitive.Content
-          {...contentProps}
           id={listboxId}
           align="start"
           sideOffset={4}
@@ -183,7 +173,7 @@ export function DegreePicker({
                     key={degree.id}
                     value={String(degree.id)}
                     onPointerDown={(event) => {
-                      if (inDialog) event.preventDefault();
+                      if (portalProps.container) event.preventDefault();
                     }}
                     onSelect={() => select(degree)}
                   >

@@ -25,7 +25,6 @@ export function AssignmentsEditor({
   roomId,
   assignments,
   enterprises,
-  inDialog = false,
   onSetEnterprise,
   onClearEnterprise,
 }: {
@@ -34,7 +33,6 @@ export function AssignmentsEditor({
   enterprises: EnterpriseSummary[];
   onSetEnterprise: (enterpriseId: number) => Promise<void>;
   onClearEnterprise: () => Promise<void>;
-  inDialog?: boolean;
 }) {
   const { t } = useLocale();
   const assigned = assignments?.enterprise ?? null;
@@ -67,7 +65,6 @@ export function AssignmentsEditor({
             searchPlaceholder={t("searchEnterprisesPlaceholder")}
             emptyText={t("noMatchingResultsPeriod")}
             aria-labelledby={`room-enterprise-label-${roomId}`}
-            inDialog={inDialog}
             disabled={busy !== null}
           />
         ) : (

@@ -598,11 +598,9 @@ wrap. `ActionGroup` owns wrapping and the 8 px gap for adjacent actions, while
 consistent.
 
 Popovers (`MultiSelect`, `UniversityPicker`, `TimezonePicker`, `UserPicker`,
-`EntityCombobox`) take an `inDialog` prop: inside a `Modal`, `SidePanelEditor`,
-`AlertModal`, or another overlay it portals the list into that surface via
-`useDialogPortal`, which keeps the list inside the active focus/dismissal scope.
-Pass it, or the option list either refuses to scroll or spills past the overlay
-edge.
+`EntityCombobox`, `CityPicker`) find the overlay they live in by themselves
+(`useDialogPortal`): call sites pass nothing. Sizing rules are in
+[`docs/DESIGN.md` § Lists that open](../../docs/DESIGN.md#lists-that-open-select-menu-combobox).
 
 Searchable pickers expose their real dialog popup through `aria-controls` and
 `aria-haspopup="dialog"`; ArrowUp/ArrowDown opens it, then cmdk owns search and
@@ -991,7 +989,7 @@ Directory pickers for degrees and universities keep long selected names within t
 field width; option names wrap inside a scrollable list. Confirmation dialogs,
 like editors, provide a dedicated child portal layer outside their scrolling body
 so nested pickers remain above actions and inside the modal focus scope. Directory
-lists in compact confirmations use the viewport as their collision boundary.
+lists use the viewport as their collision boundary.
 
 Form validation runs on blur: React Hook Form uses `mode: "onBlur"` and
 `reValidateMode: "onBlur"`; `FormControl` also validates custom controls when
