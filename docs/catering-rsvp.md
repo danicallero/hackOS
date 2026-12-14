@@ -66,6 +66,26 @@ someone who could not have answered.
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
 
+## Company members
+
+Sponsor logistics › RSVP (`/sponsor-logistics?tab=rsvp`, H43, H55).
+`GET /api/enterprises/:id/rsvps` lists the company's active members with the
+RSVPs offered to each.
+
+- **Who sees it:** anyone linked to that company, no capability needed. Never
+  another company's; `sponsors:manage` without the link is refused
+  (`403 not_enterprise_member`).
+- **What it shows:** names and answers, meals or not, including members who are
+  also participants (who are never offered meals). Food intolerances, dietary
+  notes and other health or personal data are not part of the response: each
+  person sees only their own, where they already do.
+- **Read-only:** nobody answers for a colleague. The viewer's own row links to
+  My profile › RSVP (`/settings/profile?tab=attendance`).
+- **Layout:** one sheet, members by activity in time order with a totals row;
+  each cell names its state with a glyph and words, and a dash means the person
+  is not asked. On narrow screens the name column stays put and the activities
+  scroll sideways, so people remain comparable.
+
 ## Counts
 
 `GET /api/logistics/rsvps` (`logistics:stats`) and `GET /api/schedule/:id/rsvp`

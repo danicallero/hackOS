@@ -6,8 +6,6 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
 import { SectionCard } from "@/components/common/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -25,17 +23,6 @@ type Open =
   | { kind: "talk"; talk: SponsorTalk }
   | { kind: "cancel"; slot: SponsorSlot }
   | { kind: "delete"; activity: SponsorActivity };
-
-/** H68: the representative's page on /schedule. */
-export function SponsorSlotsView() {
-  const { t } = useLocale();
-  return (
-    <PageLayout>
-      <PageHeader title={t("sponsorSlotsTitle")} />
-      <SponsorScheduleTab />
-    </PageLayout>
-  );
-}
 
 /**
  * H68/H69: a company books an hour and says what it gives there. Content only,

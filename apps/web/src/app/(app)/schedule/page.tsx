@@ -10,6 +10,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
+import { redirect } from "next/navigation";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -70,7 +71,6 @@ import {
   sheetFrame,
   useScheduleTableConfig,
 } from "./schedule-table-config";
-import { SponsorSlotsView } from "./sponsor-slots-view";
 import { useScheduleLoader } from "./use-schedule-loader";
 
 export default function SchedulePage() {
@@ -80,9 +80,11 @@ export default function SchedulePage() {
   const canRead = useCan(CAPABILITIES.SCHEDULE_READ) || canEdit;
   const { me } = useSessionContext();
 
-  // H68: a company representative without the staff view works with the slots.
-  if (!canRead)
-    return me?.isSponsorRep ? <SponsorSlotsView /> : <AccessDenied ask={t("manageSchedule")} />;
+  if (!canRead) {
+    // H68: a company representative without the staff view books hours from Logistics.
+    if (me?.isSponsorRep) redirect("/sponsor-logistics?tab=schedule");
+    return <AccessDenied ask={t("manageSchedule")} />;
+  }
   return <ManageSchedule canEdit={canEdit} />;
 }
 

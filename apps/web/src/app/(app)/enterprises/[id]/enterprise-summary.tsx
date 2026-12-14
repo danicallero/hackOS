@@ -106,6 +106,17 @@ export function EnterpriseSummaryTab({
             </RowList>
           )}
         </Records>
+        <Button asChild variant="link" size="sm" className="px-0">
+          <Link
+            href={
+              canManage
+                ? `/challenges?company=${enterprise.id}`
+                : "/sponsor-logistics?tab=challenges"
+            }
+          >
+            {t("summaryAllChallenges")}
+          </Link>
+        </Button>
       </PageSection>
 
       <PageSection title={t("sponsorMerch")}>
@@ -136,7 +147,7 @@ export function EnterpriseSummaryTab({
           )}
         </Records>
         <Button asChild variant="link" size="sm" className="px-0">
-          <Link href="/sponsor-merch">
+          <Link href={canManage ? "/sponsor-merch" : "/sponsor-logistics?tab=merch"}>
             {t(merch.data?.length === 0 ? "merchAdd" : "summaryManageMerch")}
           </Link>
         </Button>

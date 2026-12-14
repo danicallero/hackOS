@@ -43,8 +43,10 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import userEvent from "@testing-library/user-event";
+import { PageHeader } from "@/components/common/page-header";
 import { api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
+import { ChallengesSheet } from "./challenges-sheet";
 import ChallengesPage from "./page";
 
 const challenge = (id: number, company: number, extra: object = {}) => ({
@@ -105,7 +107,12 @@ afterEach(() => {
 
 const render = () =>
   act(async () => {
-    root.render(<ChallengesPage />);
+    root.render(
+      <ChallengesSheet
+        scope="all"
+        header={(actions) => <PageHeader title="challenges" secondaryActions={actions} />}
+      />,
+    );
   });
 const click = async (label: string) => {
   const button = [...document.querySelectorAll("button")].find(
@@ -177,7 +184,9 @@ describe("challenges sheet (H44, H71)", () => {
 
   it("opens filtered by the company in the address and then drops the parameter", async () => {
     navigation.search = "company=4";
-    await render();
+    await act(async () => {
+      root.render(<ChallengesPage />);
+    });
     expect(names()).toEqual(["Challenge 2"]);
     expect(navigation.replace).toHaveBeenCalledWith("/challenges", { scroll: false });
   });

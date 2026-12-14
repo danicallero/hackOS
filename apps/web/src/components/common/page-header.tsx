@@ -1,4 +1,8 @@
+"use client";
+
+import { useContext } from "react";
 import { ActionGroup } from "@/components/common/action-group";
+import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { PageTitle } from "@/components/common/page-title";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +64,7 @@ export function PageHeader({
   actions?: React.ReactNode;
   className?: string;
 }) {
+  const hosted = useContext(HeaderHostContext) !== undefined;
   const contextBelowTitle = Boolean(context && reserveNavigation);
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const actionContent =
@@ -71,6 +76,16 @@ export function PageHeader({
     ) : (
       actions
     );
+
+  // Under a shared header this is one of its views: that header already names the page.
+  if (hosted) {
+    return (
+      <>
+        <h2 className="sr-only">{title}</h2>
+        {actionContent && <HeaderActions>{actionContent}</HeaderActions>}
+      </>
+    );
+  }
 
   return (
     <header
