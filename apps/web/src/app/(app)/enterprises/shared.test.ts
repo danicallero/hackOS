@@ -5,6 +5,9 @@ import {
   type Enterprise,
   enterpriseTabs,
   groupEnterprises,
+  moveEnterprise,
+  priorityFromText,
+  websiteFromLabel,
 } from "./shared";
 
 describe("enterpriseTabs (#928, #929, #935)", () => {
@@ -72,5 +75,50 @@ describe("groupEnterprises (H45)", () => {
       [2, ["Beta", "Alpha", "Zed"]],
       [null, ["Loose"]],
     ]);
+  });
+});
+
+describe("inline enterprise fields (H43, H44)", () => {
+  it("completes a website typed without its scheme", () => {
+    expect(websiteFromLabel(" acme.example.com ", null)).toBe("https://acme.example.com");
+    expect(websiteFromLabel("acme.example.com/jobs", "http://acme.example.com")).toBe(
+      "http://acme.example.com/jobs",
+    );
+    expect(websiteFromLabel("http://acme.example.com", null)).toBe("http://acme.example.com");
+    expect(websiteFromLabel("  ", "https://acme.example.com")).toBeNull();
+    expect(websiteFromLabel("not a website", null)).toBeUndefined();
+  });
+
+  it("accepts only positive whole priorities", () => {
+    expect(priorityFromText(" 3 ")).toBe(3);
+    expect(priorityFromText("")).toBeNull();
+    for (const invalid of ["0", "-1", "1.5", "first"])
+      expect(priorityFromText(invalid)).toBeUndefined();
+  });
+});
+
+describe("moveEnterprise (H45)", () => {
+  const list = [
+    { id: 1, priority: 1, position: 1 },
+    { id: 2, priority: 1, position: 2 },
+    { id: 3, priority: 1, position: 3 },
+    { id: 4, priority: 2, position: 1 },
+    { id: 5, priority: null, position: null },
+  ] as Enterprise[];
+
+  it("reorders inside a tier and returns the whole tier", () => {
+    expect(moveEnterprise(list, 1, "3")).toEqual({ ids: [2, 3, 1], priority: 1 });
+    expect(moveEnterprise(list, 3, "1")).toEqual({ ids: [3, 1, 2], priority: 1 });
+  });
+
+  it("moves into another tier, at a row or at its end", () => {
+    expect(moveEnterprise(list, 5, "2")).toEqual({ ids: [1, 5, 2, 3], priority: 1 });
+    expect(moveEnterprise(list, 1, "group:2")).toEqual({ ids: [4, 1], priority: 2 });
+    expect(moveEnterprise(list, 1, "group:3")).toEqual({ ids: [1], priority: 3 });
+  });
+
+  it("ignores a drop on the enterprises without priority", () => {
+    expect(moveEnterprise(list, 1, "5")).toBeNull();
+    expect(moveEnterprise(list, 1, "group:none")).toBeNull();
   });
 });
