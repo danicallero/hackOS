@@ -816,7 +816,7 @@ never overwrite newer edits; conflicts retain local answers and stop autosave.
 Required fields block submission, not draft persistence. Submitted projects
 remain editable until the server closes editing; resubmission snapshots answers.
 
-The project form editor (`/settings/event?tab=projectForm`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
+The project form editor (`/settings/event?tab=projects&view=form`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
 section model. `saveDefinition` supplies the project persistence endpoint and
 skips application-specific reserved-key nudges. `TemplateFieldControl` and
 `FileUploadField` accept the project-scoped upload path. Staff and participants
@@ -1078,6 +1078,7 @@ per-screen table or row layout.
 | Need | API |
 | --- | --- |
 | Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Totals row | `footer` on the columns; totals cover all of `data`, not the page. Not shown by `renderMobileRow` |
 | Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
 | Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
 | Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |

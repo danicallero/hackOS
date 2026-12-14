@@ -9,23 +9,22 @@ import { allEnterpriseRsvps, enterpriseRsvps } from "./enterprise.js";
 
 const enterpriseParam = { source: "params", field: "id" } as const;
 
-const members = z.array(
-  z.object({
-    userId: z.number(),
-    name: z.string().nullable(),
-    surname: z.string().nullable(),
-    items: z.array(
-      z.object({
-        activityId: z.number(),
-        name: z.string(),
-        date: z.string(),
-        startsAt: z.string(),
-        isMeal: z.boolean(),
-        answer: z.enum(["yes", "no", "unsure"]).nullable(),
-      }),
-    ),
-  }),
-);
+export const rsvpMember = z.object({
+  userId: z.number(),
+  name: z.string().nullable(),
+  surname: z.string().nullable(),
+  items: z.array(
+    z.object({
+      activityId: z.number(),
+      name: z.string(),
+      date: z.string(),
+      startsAt: z.string(),
+      isMeal: z.boolean(),
+      answer: z.enum(["yes", "no", "unsure"]).nullable(),
+    }),
+  ),
+});
+const members = z.array(rsvpMember);
 
 export function registerEnterpriseRsvpRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();

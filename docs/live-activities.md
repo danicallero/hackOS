@@ -301,16 +301,20 @@ data-gated kinds. **Roles created
 later are not added to any kind automatically**; organizers tick them in the
 editor. A missing kind row reads as disabled with no roles (fail closed).
 
-**Admin UI.** Event settings → Live Activities (`/settings/event?tab=liveActivities`,
-`apps/web/src/app/(app)/settings/event/live-activities-tab.tsx`) follows the
-roles manager's list/editor layout (drill-down below `md`). The list is the
-priority order: reorder by drag handle (pointer or keyboard) or the editor's
-move up/down buttons; each row has its on/off switch and a plain-text role
-summary. The editor shows the kind's description, the read-only
-`requiredCapability` and role checkboxes from the response's `roles`. The
-shown-at-once limit, the lead time ("Show before start", minutes, 0–240, with a
-reset to the deployment default) and every kind share one draft; the deadline and accreditation editors also carry their own timing fields (deadline: appears before the deadline, urgent when time left; accreditation: opens before the event, open after hacking starts), each with inline range validation and a "Default (N min)" reset. They and the category's single
-Save footer and unsaved-changes guard, sent as one `PUT`. Per schedule item,
+**Admin UI.** Event settings → Notifications
+(`/settings/event?tab=notifications`,
+`apps/web/src/app/(app)/settings/event/live-activities-section.tsx`). The
+shown-at-once limit and the lead time ("Show before start", minutes, 0–240, with
+a reset to the deployment default) come first. Below them the kinds are one list
+in priority order: reorder by drag handle (pointer or keyboard) or the open
+row's move up/down buttons; each row has its on/off switch and a plain-text role
+summary. A row opens in place with the kind's description, the deadline or
+accreditation timing fields (deadline: appears before the deadline, urgent when
+time left; accreditation: opens before the event, open after hacking starts),
+the read-only `requiredCapability` and role checkboxes from the response's
+`roles`. Timing fields validate their range inline and offer "Default (N min)".
+Every kind shares one draft, saved as one `PUT` by the section's single Save
+footer and unsaved-changes guard. Per schedule item,
 the item editor's "Show Live Activity to audience" switch (web and mobile) sets `liveActivityAudience`, and the schedule
 roster's "Live Activity" column is an inline checkbox like "Scannable" (same
 `PATCH /api/schedule/:id`, disabled for `schedule:read`-only viewers).

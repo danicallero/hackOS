@@ -477,11 +477,23 @@ despite a working API.
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 
 Event settings (`/settings/event`) is a list of the sections the caller's
-capabilities allow, grouped as General (event, dates and times, editions, venue,
-onboarding), Participation (projects, project form, judging alerts, presence),
-Access (invites, wallet, certificates) and Notifications, never a second sidebar
-(#932): `?tab=event|dates|editions|venue|onboarding|projects|projectForm|judging|presence|invites|wallet|certificates|notifications|liveActivities|danger`
-(`?tab=schedule` opens `dates`)
+capabilities allow, grouped as General (event, dates and times, venue,
+notifications, editions), Participation (onboarding, projects, presence and
+certificates), Access (invites, wallet) and the danger zone, never a second
+sidebar (#932):
+`?tab=event|dates|venue|notifications|editions|onboarding|projects|certificates|invites|wallet|danger`.
+Three sections merge related settings, each part behind its own capability
+(H8):
+
+| Section | Parts |
+| --- | --- |
+| `notifications` | activity reminders and Live Activities (`event:manage`), judging alerts (`queue:admin`), one Save |
+| `projects` | `&view=participation` (`event:manage`), `&view=form` (`projects:edit`) |
+| `certificates` | `&view=issued\|types\|policy\|presence` (`presence:manage`) |
+
+Saved links keep working: `?tab=schedule` opens `dates`, `judging` and
+`liveActivities` open `notifications`, `projectForm` opens the form view and
+`presence` the presence view. Each
 opens one section with a back link (page header context slot) to the list. A
 lone visible section opens directly only when no `?tab=` is requested; a
 `?tab=` the caller cannot manage shows the list. The URL is the only state, so
@@ -495,8 +507,8 @@ the hook, e.g. the profile and application builder, guard links and unload only)
 Editions (`/settings/event?tab=editions`, `event:manage`) lists the installation's editions with Make current, Close (confirmed, with its consequences) and Reopen, and creates draft editions. The edition selector lives in the account menu and shows only when more than one edition exists; a closed edition shows a non-dismissable read-only notice in the shell.
 
 Judging hours are in Event settings (`/settings/event?tab=dates`) and retain
-the `queue:admin` gate. `/queue/settings` preserves saved links by directing
-them there. `/queue/rooms` remains available as the room configuration page;
+the `queue:admin` gate. `/queue/settings` redirects to the judging alerts
+(`/settings/event?tab=notifications`). `/queue/rooms` remains available as the room configuration page;
 it is embedded in Queue operations' Room configuration tab and has no sidebar entry of its own.
 
 The Home overview keeps the active countdown without a separate milestones list.
@@ -576,7 +588,7 @@ separate saves. Explicit help desk publication makes the helper and stated
 schedule browsable without creating a diary contact or changing networking
 sharing consent (H61–H63).
 
-The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59).
+The Logistics `/logistics/rsvps` destination is labeled **Asistencia** in both the sidebar and page header, and holds the RSVP and Dietas views ([`catering-rsvp.md`](./catering-rsvp.md#attendance-page)).
 
 At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/others/rsvps`, using the same root-stack push and native back navigation as notification preferences (H59, H55).
 

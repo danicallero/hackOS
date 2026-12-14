@@ -7,8 +7,6 @@ import { BrainIcon } from "@phosphor-icons/react/dist/ssr/Brain";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
-import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
-import { DeviceMobileIcon } from "@phosphor-icons/react/dist/ssr/DeviceMobile";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
@@ -235,16 +233,7 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
     ],
   }),
   sub("projectParticipationTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
-  }),
-  sub("judgingAlertsTitle", "/settings/event?tab=judging", ClockIcon, {
-    capability: CAPABILITIES.QUEUE_ADMIN,
-  }),
-  sub("presencePolicyTitle", "/settings/event?tab=presence", UserCheckIcon, {
-    capability: CAPABILITIES.PRESENCE_MANAGE,
-  }),
-  sub("projectFormTitle", "/settings/event?tab=projectForm", FileTextIcon, {
-    capability: CAPABILITIES.PROJECTS_EDIT,
+    anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.PROJECTS_EDIT],
   }),
   sub("invitesSectionTitle", "/settings/event?tab=invites", EnvelopeSimpleIcon, {
     capability: CAPABILITIES.INVITES_MANAGE,
@@ -252,14 +241,11 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   sub("walletPassSectionTitle", "/settings/event?tab=wallet", WalletIcon, {
     capability: CAPABILITIES.WALLET_MANAGE,
   }),
-  sub("certificates", "/settings/event?tab=certificates", SealCheckIcon, {
+  sub("attendanceSettingsTitle", "/settings/event?tab=certificates", SealCheckIcon, {
     capability: CAPABILITIES.PRESENCE_MANAGE,
   }),
   sub("notificationsAutomationTitle", "/settings/event?tab=notifications", BellIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
-  }),
-  sub("liveActivitiesTitle", "/settings/event?tab=liveActivities", DeviceMobileIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
+    anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.QUEUE_ADMIN],
   }),
   sub("dangerZone", "/settings/event?tab=danger", WarningIcon, {
     capability: CAPABILITIES.ADMIN_ALL,
@@ -288,17 +274,32 @@ export function visibleSubDestinations(isVisible: (item: NavItem) => boolean): S
 
 const inEventTab = (tab: string) => EVENT_SETTINGS_TABS.find((i) => i.href.endsWith(`tab=${tab}`));
 
-/** Each date shows only to whoever may change it. */
-const eventDate =
-  (capability: Capability) =>
+/** A field or block inside a section, shown only to whoever may change it. */
+const eventPart =
+  (tab: string, capability: Capability) =>
   (title: NavItem["title"]): NavItem => ({
-    ...deep(inEventTab("dates"), title),
+    ...deep(inEventTab(tab), title),
     capability,
     anyCapability: undefined,
   });
+const eventDate = (capability: Capability) => eventPart("dates", capability);
+const projectRule = eventPart("projects", CAPABILITIES.EVENT_MANAGE);
+
+/** Views inside a section that are also search destinations of their own. */
+const EVENT_SETTINGS_VIEWS: NavItem[] = [
+  sub("projectFormTitle", "/settings/event?tab=projects&view=form", FileTextIcon, {
+    capability: CAPABILITIES.PROJECTS_EDIT,
+  }),
+  sub("presencePolicyTitle", "/settings/event?tab=certificates&view=presence", UserCheckIcon, {
+    capability: CAPABILITIES.PRESENCE_MANAGE,
+  }),
+];
 
 const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   ...EVENT_SETTINGS_TABS,
+  ...EVENT_SETTINGS_VIEWS,
+  eventPart("notifications", CAPABILITIES.QUEUE_ADMIN)("judgingAlertsTitle"),
+  eventPart("notifications", CAPABILITIES.EVENT_MANAGE)("liveActivitiesTitle"),
   ...(
     [
       "eventReminderTitle",
@@ -322,11 +323,11 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   deep(inEventTab("venue"), "venueLongitudeLabel"),
   deep(inEventTab("venue"), "venueWifiSectionTitle"),
   deep(inEventTab("venue"), "networkNameLabel"),
-  deep(inEventTab("projects"), "projectDraftVisibilityLabel"),
-  deep(inEventTab("projects"), "projectGalleryAudienceLabel"),
-  deep(inEventTab("projects"), "projectGithubRequired"),
-  deep(inEventTab("projects"), "projectMaxTeamSize"),
-  deep(inEventTab("presence"), "certaintyWindow"),
+  projectRule("projectDraftVisibilityLabel"),
+  projectRule("projectGalleryAudienceLabel"),
+  projectRule("projectGithubRequired"),
+  projectRule("projectMaxTeamSize"),
+  deep(EVENT_SETTINGS_VIEWS[1], "certaintyWindow"),
   deep(inEventTab("invites"), "invitesSponsorsGroup"),
   deep(inEventTab("invites"), "requireSponsorDietaryLabel"),
   deep(inEventTab("invites"), "requireStaffDietaryLabel"),
@@ -342,7 +343,7 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   deep(inEventTab("certificates"), "certificateMinConfirmedHours"),
   deep(inEventTab("certificates"), "certificateMinReviewHours"),
   deep(inEventTab("certificates"), "certificatePolicyAwardHours"),
-  deep(inEventTab("liveActivities"), "liveActivitiesMaxConcurrent"),
+  eventPart("notifications", CAPABILITIES.EVENT_MANAGE)("liveActivitiesMaxConcurrent"),
   deep(inEventTab("danger"), "resetJudgingDataTitle"),
 ];
 
@@ -539,7 +540,7 @@ export const WORKSPACES: Workspace[] = [
         capability: CAPABILITIES.ACTIVITY_SCAN,
       },
       {
-        title: "rsvpOverviewTitle",
+        title: "attendanceTab",
         href: "/logistics/rsvps",
         icon: UserCheckIcon,
         anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],

@@ -1,0 +1,63 @@
+"use client";
+
+// One category of the event configuration: its own form, save scope and
+// unsaved-changes report over `PUT /api/event` (R011).
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
+import { type DefaultValues, type FieldValues, useForm } from "react-hook-form";
+import type { z } from "zod";
+import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { api } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
+import type { EventConfig } from "@/lib/types";
+import { useEventConfig } from "./event-config-context";
+
+export function useConfigForm<V extends FieldValues>({
+  schema,
+  defaultValues,
+  fromConfig,
+  toastKey,
+  onDirtyChange,
+}: {
+  schema: z.ZodType<V, V>;
+  defaultValues: DefaultValues<V>;
+  fromConfig: (config: EventConfig) => V;
+  toastKey: MessageKey;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const { t } = useLocale();
+  const { config, status, applyConfig } = useEventConfig();
+  const form = useForm<V>({
+    mode: "onBlur",
+    reValidateMode: "onBlur",
+    resolver: zodResolver(schema),
+    defaultValues,
+  });
+  const { reset, formState } = form;
+  // The subscription lets react-hook-form preserve dirty values during reset.
+  void formState.dirtyFields;
+  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
+
+  useEffect(() => {
+    if (config) reset(fromConfig(config), { keepDirtyValues: true });
+  }, [config, reset, fromConfig]);
+
+  async function save(payload: Record<string, unknown>) {
+    setSaveState("saving");
+    try {
+      const next = await api.put<EventConfig>("/api/event", payload);
+      applyConfig(next);
+      reset(fromConfig(next));
+      setSaveState("saved");
+      toast.success(t("saved"), { compactTitle: t(toastKey) });
+    } catch (err) {
+      setSaveState("error");
+      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t(toastKey));
+    }
+  }
+
+  return { form, saveState, save, ready: config !== null && status !== "error" };
+}

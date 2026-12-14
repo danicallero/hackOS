@@ -22,6 +22,36 @@ test.beforeEach(async ({ page }) => {
           CAPABILITIES.ADMIN_ALL,
         ],
       };
+    if (path === "/api/event/onboarding") body = { eventKey: "e2e", revision: 1, config: {} };
+    if (path === "/api/projects/form") body = { template: [], sections: [] };
+    if (path === "/api/notifications/automation")
+      body = {
+        scheduleRemindersEnabled: true,
+        scheduleReminderLeadMinutes: 15,
+        defaultScheduleReminderLeadMinutes: 15,
+      };
+    if (path === "/api/live-activities/settings")
+      body = {
+        maxConcurrent: 2,
+        leadMinutes: 15,
+        defaultLeadMinutes: 15,
+        timings: {
+          deadlineLead: { value: 180, default: 180 },
+          deadlineClosing: { value: 15, default: 15 },
+          accreditationLead: { value: 60, default: 60 },
+          accreditationTail: { value: 60, default: 60 },
+        },
+        roles: [{ id: 1, name: "Staff" }],
+        kinds: ["activity", "attendee_activity", "queue", "accreditation", "deadline"].map(
+          (kind, priority) => ({
+            kind,
+            priority,
+            enabled: true,
+            roleIds: [1],
+            requiredCapability: null,
+          }),
+        ),
+      };
     if (path === "/api/public/food-intolerances") body = { intolerances: [] };
     if (path === "/api/me/certificates")
       body = {
@@ -212,6 +242,8 @@ for (const tab of [
   "wallet",
   "presence",
   "invites",
+  "onboarding",
+  "notifications",
   "danger",
 ] as const) {
   test(`event settings ${tab} fits the viewport`, async ({ page }) => {
@@ -267,6 +299,14 @@ for (const tab of [
       await panel.getByRole("button", { name: "Project submissions close" }).click();
       await panel.getByText("Choose date and time", { exact: true }).click();
       await expect(panel.locator("input[type=time]")).toHaveValue("09:00");
+    }
+    if (tab === "notifications") {
+      await panel
+        .getByRole("button", { name: new RegExp(`^${webEn.liveActivityKindDeadline}`) })
+        .click();
+      await expect(
+        panel.getByLabel(webEn.liveActivityTimingDeadlineClosing, { exact: true }),
+      ).toHaveValue("15");
     }
     if (tab === "presence") {
       await expect(panel.getByText(webEn.certaintyWindowDesc)).toBeVisible();
@@ -484,9 +524,10 @@ test("queue administrator edits judging timings without reading private event se
   await page.goto("/settings/event?tab=judging");
   await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Judging alerts", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Notifications", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Judging alerts", exact: true })).toBeVisible();
+  await page.getByLabel(webEn.judgingPreCallMinutes, { exact: true }).fill("20");
   expect(eventReads).toBe(0);
   const write = page.waitForRequest(
     (request) =>
@@ -494,7 +535,7 @@ test("queue administrator edits judging timings without reading private event se
   );
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   expect((await write).postDataJSON()).toEqual({
-    preCallNotificationEtaMinutes: 10,
+    preCallNotificationEtaMinutes: 20,
     calledTooLongThresholdMinutes: 10,
   });
   expect(eventReads).toBe(0);

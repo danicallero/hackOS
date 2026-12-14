@@ -1,9 +1,8 @@
-import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { ForbiddenError } from "../../lib/errors.js";
 import { currentEventKey } from "../event/context.js";
 import { listEnterprises } from "../sponsors/service.js";
-import { offeredRsvpsByUser } from "./service.js";
+import { type OfferedPerson, withAnswers } from "./asked-people.js";
 
 /**
  * Company members' RSVPs, read-only (H43, H55): a member sees their own
@@ -26,50 +25,21 @@ async function assertBelongs(userId: number, enterpriseId: number) {
 
 async function membersByEnterprise(viewerId: number, enterpriseIds: number[]) {
   const eventKey = await currentEventKey(pool);
-  const [viewer, { rows }] = await Promise.all([
-    pool.query<{ language: Language }>(`SELECT language FROM users WHERE id = $1`, [viewerId]),
-    pool.query<{
-      enterprise_id: number;
-      id: number;
-      name: string | null;
-      surname: string | null;
-      kind: string | null;
-    }>(
-      `SELECT s.enterprise_id, u.id, u.name, u.surname, k.kind
-         FROM sponsors s
-         JOIN users u ON u.id = s.user_id
-         LEFT JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = $2
-        WHERE s.enterprise_id = ANY($1::int[])
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL
-        ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
-      [enterpriseIds, eventKey],
-    ),
-  ]);
-  const kinds = new Map(rows.map((row) => [row.id, row.kind]));
-  const offered = await offeredRsvpsByUser(
-    pool,
-    [...kinds].map(([userId, kind]) => ({ userId, kind })),
-    eventKey,
-    viewer.rows[0]?.language ?? "en",
+  const { rows } = await pool.query<OfferedPerson & { enterpriseId: number }>(
+    `SELECT s.enterprise_id AS "enterpriseId", u.id AS "userId", u.name, u.surname, k.kind
+       FROM sponsors s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = $2
+      WHERE s.enterprise_id = ANY($1::int[])
+        AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
+    [enterpriseIds, eventKey],
   );
+  const members = await withAnswers(viewerId, rows, eventKey);
   return (enterpriseId: number) =>
-    rows
-      .filter((row) => row.enterprise_id === enterpriseId)
-      .map((row) => ({
-        userId: row.id,
-        name: row.name,
-        surname: row.surname,
-        items: (offered.get(row.id) ?? []).map(
-          ({ activityId, name, date, startsAt, isMeal, answer }) => ({
-            activityId,
-            name,
-            date,
-            startsAt,
-            isMeal,
-            answer,
-          }),
-        ),
-      }));
+    members
+      .filter((member) => member.enterpriseId === enterpriseId)
+      .map(({ userId, name, surname, items }) => ({ userId, name, surname, items }));
 }
 
 export async function enterpriseRsvps(actorId: number, enterpriseId: number) {
