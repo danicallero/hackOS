@@ -34,6 +34,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -101,6 +102,8 @@ export interface Column<T> {
   sortValue?: (row: T) => string | number;
   /** Sortable without a `sortValue`: the order comes from the server (see `sort`). */
   sortable?: boolean;
+  /** Cell of the totals row that closes the table, over all of `data`; any column with one adds the row. Not shown by `renderMobileRow`. */
+  footer?: React.ReactNode;
   align?: "left" | "right" | "center";
   className?: string;
   headerClassName?: string;
@@ -230,6 +233,9 @@ const ACTIONS_WIDTH = [
 ] as const;
 /** Fits the longest translated label of a `showLabel` action. */
 const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
+
+/** The rule that sets a totals row apart from the hairlines between records. */
+export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
 
@@ -509,8 +515,8 @@ export function DataTable<T>({
   const showToolbar = Boolean(searchable || toolbar);
   const checkboxCol = selectable ? 1 : 0;
   const rowInteractionCol = onRowClick || getRowHref ? 1 : 0;
-  const colCount =
-    columns.length + checkboxCol + rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  const trailingCols = rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  const colCount = columns.length + checkboxCol + trailingCols;
   // Every row of the data, not only the page, so paging never moves columns.
   const allRowActions = rowActions ? data.map(rowActions) : [];
   const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
@@ -873,6 +879,27 @@ export function DataTable<T>({
                     })
                   )}
                 </TableBody>
+                {!error && !loading && columns.some((col) => col.footer !== undefined) && (
+                  <TableFooter className={TOTALS_ROW}>
+                    <TableRow className="hover:bg-transparent">
+                      {selectable && <TableCell />}
+                      {columns.map((col, index) => (
+                        <TableCell
+                          key={col.id}
+                          className={cn(
+                            alignClass[col.align ?? "left"],
+                            grid && followsNumbers(columns, index) && "pl-6",
+                            col.className,
+                            "h-auto bg-muted py-2.5 align-top",
+                          )}
+                        >
+                          {col.footer}
+                        </TableCell>
+                      ))}
+                      {trailingCols > 0 && <TableCell colSpan={trailingCols} />}
+                    </TableRow>
+                  </TableFooter>
+                )}
               </Table>
             )}
           </div>

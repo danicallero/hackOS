@@ -152,13 +152,3 @@ export function settingsDraftError(draft: RsvpSettingsDraft): "rsvpKindsRequired
     return "rsvpKindsRequired";
   return null;
 }
-
-/** GET /api/logistics/rsvps/:activityId/people: everyone asked, with their answer. */
-export interface RsvpPerson {
-  userId: number;
-  name: string | null;
-  surname: string | null;
-  kind: RsvpKind;
-  enterprise: string | null;
-  state: RsvpAnswer | "unanswered";
-}

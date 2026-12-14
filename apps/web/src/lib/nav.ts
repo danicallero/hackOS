@@ -536,7 +536,7 @@ export const WORKSPACES: Workspace[] = [
         capability: CAPABILITIES.ACTIVITY_SCAN,
       },
       {
-        title: "rsvpOverviewTitle",
+        title: "attendanceTab",
         href: "/logistics/rsvps",
         icon: UserCheckIcon,
         anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],

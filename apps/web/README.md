@@ -1079,6 +1079,7 @@ per-screen table or row layout.
 | Need | API |
 | --- | --- |
 | Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Totals row | `footer` on the columns; totals cover all of `data`, not the page. Not shown by `renderMobileRow` |
 | Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
 | Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
 | Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |

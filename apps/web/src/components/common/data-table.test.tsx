@@ -100,6 +100,31 @@ describe("DataTable accessibility and interactions", () => {
     act(() => root.render(table));
   }
 
+  it("closes every page with the totals of its columns, aligned with them (H43)", () => {
+    render(
+      <DataTable
+        columns={[
+          { id: "name", header: "Name", cell: (row: Row) => row.name, footer: "Total" },
+          { id: "id", header: "Id", cell: (row: Row) => row.id, footer: rows.length },
+        ]}
+        data={rows}
+        getRowId={(row) => row.id}
+        pageSize={1}
+        selectable
+        selectedIds={new Set()}
+        onSelectionChange={vi.fn()}
+        onRowClick={vi.fn()}
+      />,
+    );
+    const totals = () =>
+      [...container.querySelectorAll("tfoot td")].map((cell) => cell.textContent);
+    expect(totals()).toEqual(["", "Total", String(rows.length), ""]);
+    act(() =>
+      [...container.querySelectorAll("button")].find((b) => b.textContent === "Next")?.click(),
+    );
+    expect(totals()).toEqual(["", "Total", String(rows.length), ""]);
+  });
+
   it("marks the cells of an editable table and leaves Tab to a cell's own controls (H46)", async () => {
     const user = userEvent.setup();
     render(

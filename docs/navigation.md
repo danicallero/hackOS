@@ -576,7 +576,7 @@ separate saves. Explicit help desk publication makes the helper and stated
 schedule browsable without creating a diary contact or changing networking
 sharing consent (H61–H63).
 
-The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59).
+The Logistics `/logistics/rsvps` destination is labeled **Asistencia** in both the sidebar and page header, and holds the RSVP and Dietas views ([`catering-rsvp.md`](./catering-rsvp.md#attendance-page)).
 
 At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/others/rsvps`, using the same root-stack push and native back navigation as notification preferences (H59, H55).
 

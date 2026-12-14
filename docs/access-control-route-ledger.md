@@ -260,8 +260,8 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/logistics/people` | capability:anyOf(accredit:scan,presence:scan,activity:scan,logistics:stats,schedule:manage) |
 | POST | `/api/logistics/people/search` | capability:anyOf(accredit:scan,presence:scan,activity:scan,logistics:stats,schedule:manage) + email-verification:none |
 | GET | `/api/logistics/rsvps` | capability:logistics:stats |
-| GET | `/api/logistics/rsvps/:activityId/people` | capability:logistics:stats |
 | GET | `/api/logistics/rsvps/enterprises` | capability:logistics:stats |
+| GET | `/api/logistics/rsvps/people` | capability:logistics:stats |
 | GET | `/api/logistics/scan-log` | capability:anyOf(accredit:scan,presence:scan,activity:scan,logistics:stats,schedule:manage) |
 | GET | `/api/logistics/stats` | capability:logistics:stats |
 | GET | `/api/logistics/stats/by-staff` | capability:logistics:stats |

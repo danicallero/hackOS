@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { HeaderHostContext } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
-import { askedActivities, FilteredMatrix, type Member, RsvpMatrix } from "./rsvp-tab";
+import { askedActivities, type Member, RsvpMatrix } from "@/components/logistics/rsvp-matrix";
+import { FilteredMatrix } from "./rsvp-tab";
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({ useMe: () => ({ id: 2 }) }));
