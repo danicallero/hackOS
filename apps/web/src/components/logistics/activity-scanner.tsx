@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { BowlFoodIcon } from "@phosphor-icons/react/dist/csr/BowlFood";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
@@ -10,6 +11,7 @@ import { RepeatIcon } from "@phosphor-icons/react/dist/csr/Repeat";
 import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
@@ -30,7 +32,7 @@ import {
   type OfflineScan,
   updateOfflineQueue,
 } from "@/lib/offline-queue";
-import { useSessionContext } from "@/lib/session";
+import { useCan, useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { OfflineQueue } from "./offline-queue";
 import { PersonSearchResults } from "./person-search-results";
@@ -49,6 +51,7 @@ export function ActivityScannerCard({ category }: { category: "meal" | "activity
   const { t } = useLocale();
   const { me } = useSessionContext();
   const isMeal = category === "meal";
+  const canManageSchedule = useCan(CAPABILITIES.SCHEDULE_MANAGE);
   const ownerId = me?.id ?? null;
   const ownerRef = useRef(ownerId);
   ownerRef.current = ownerId;
@@ -350,26 +353,28 @@ export function ActivityScannerCard({ category }: { category: "meal" | "activity
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label={isMeal ? t("servingsLabel") : t("columnScans")}
-          value={selected ? selected.count : "—"}
-          icon={isMeal ? BowlFoodIcon : PulseIcon}
-          hint={selected ? selected.name : t("selectToSeeCounts")}
-        />
-        <StatCard
-          label={t("columnPeople")}
-          value={selected ? selected.distinctPeople : "—"}
-          icon={UsersIcon}
-          hint={t("distinctAttendees")}
-        />
-        <StatCard
-          label={t("columnRepeats")}
-          value={selected ? selected.repeats : "—"}
-          icon={RepeatIcon}
-          hint={activities.connected ? t("live") : t("reconnectsAutomatically")}
-        />
-      </div>
+      {selected && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard
+            label={isMeal ? t("servingsLabel") : t("columnScans")}
+            value={selected.count}
+            icon={isMeal ? BowlFoodIcon : PulseIcon}
+            hint={selected.name}
+          />
+          <StatCard
+            label={t("columnPeople")}
+            value={selected.distinctPeople}
+            icon={UsersIcon}
+            hint={t("distinctAttendees")}
+          />
+          <StatCard
+            label={t("columnRepeats")}
+            value={selected.repeats}
+            icon={RepeatIcon}
+            hint={activities.connected ? t("live") : t("reconnectsAutomatically")}
+          />
+        </div>
+      )}
 
       <SectionCard
         title={isMeal ? t("mealLineTitle") : t("activityDoorTitle")}
@@ -384,8 +389,21 @@ export function ActivityScannerCard({ category }: { category: "meal" | "activity
         ) : items.length === 0 ? (
           <EmptyState
             title={isMeal ? t("noMealsDefinedTitle") : t("noRegistrableActivitiesTitle")}
-            description={
-              isMeal ? t("mealsCreatedInScheduleDesc") : t("markActivitiesRequiresScanDesc")
+            description={t(
+              canManageSchedule
+                ? isMeal
+                  ? "mealsCreatedInScheduleDesc"
+                  : "markActivitiesRequiresScanDesc"
+                : isMeal
+                  ? "askOrganizersForMealsDesc"
+                  : "askOrganizersForActivitiesDesc",
+            )}
+            action={
+              canManageSchedule ? (
+                <Button asChild variant="outline">
+                  <Link href="/schedule">{t("manageSchedule")}</Link>
+                </Button>
+              ) : undefined
             }
           />
         ) : (

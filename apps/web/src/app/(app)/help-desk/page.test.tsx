@@ -50,6 +50,9 @@ vi.mock("./shared", () => ({
     return { data: enabled ? { requests: [] } : undefined, refetch: env.reload };
   },
 }));
+vi.mock("./publish-profile-notice", () => ({
+  PublishProfileNotice: () => <span>publish-notice</span>,
+}));
 vi.mock("./request-list", () => ({
   RequestTable: ({
     audience,
@@ -112,11 +115,13 @@ describe("unified Help desk (H64-H66)", () => {
     ).toBe("true");
     expect(container.textContent).toContain("helper");
     expect(window.location.search).toBe("");
+    expect(container.textContent).toContain("publish-notice");
     await act(async () =>
       userEvent.click(getByRole(container, "tab", { name: "helpDeskRequests" })),
     );
     expect(window.location.search).toBe("?tab=mine");
     expect(container.textContent).toContain("requester");
+    expect(container.textContent).not.toContain("publish-notice");
   });
   it("stays on Help after claiming, where the claimed request moves to the top", async () => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
@@ -168,7 +173,7 @@ describe("unified Help desk (H64-H66)", () => {
   });
   it("denies callers without capabilities and exposes profile retry failures", async () => {
     await render();
-    expect(container.textContent).toContain("noAccessTitle");
+    expect(container.textContent).toContain("helpDeskDeniedDesc");
     expect(env.reads).toEqual([]);
     env.caps = [CAPABILITIES.HELPDESK_OFFER];
     env.error = new Error("offline");
