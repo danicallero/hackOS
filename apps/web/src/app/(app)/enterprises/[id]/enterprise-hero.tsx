@@ -2,17 +2,19 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
+import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyLogoTile } from "@/components/common/company-mark";
 import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageTitle } from "@/components/common/page-title";
-import { PublicationCell } from "@/components/common/publication-status";
 import { Button } from "@/components/ui/button";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
-import { textForDisplay } from "@/lib/challenges";
+import { isScheduled, textForDisplay } from "@/lib/challenges";
 import { companyAmbient } from "@/lib/company";
+import { formatEventDate } from "@/lib/datetime";
 import { socialLinkText } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { Enterprise } from "../shared";
@@ -36,8 +38,22 @@ export function EnterpriseHero({
     enterprise.description_i18n ?? enterprise.description ?? "",
     language,
   );
+  const scheduled = enterprise.visibility === "hidden" && isScheduled(enterprise.available_from);
+  const Eye = enterprise.visibility === "visible" ? EyeIcon : EyeSlashIcon;
   const publication = (
-    <PublicationCell visibility={enterprise.visibility} availableFrom={enterprise.available_from} />
+    <>
+      <Eye aria-hidden="true" className="size-4" />
+      {scheduled ? (
+        <>
+          {t("dataStatusScheduled")}
+          <time dateTime={enterprise.available_from ?? undefined} className="tabular-nums">
+            {formatEventDate(enterprise.available_from, language, "dayMonthTime")}
+          </time>
+        </>
+      ) : (
+        t(enterprise.visibility === "visible" ? "visibleLabel" : "hiddenOption")
+      )}
+    </>
   );
   const missing = [
     !enterprise.logo_url && { kind: "logo" as const, label: t("uploadLogo") },
@@ -140,11 +156,11 @@ export function EnterpriseHero({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canManage ? (
-            <Button type="button" variant="outline" onClick={() => onEdit("publication")}>
+            <Button type="button" variant="ghost" onClick={() => onEdit("publication")}>
               {publication}
             </Button>
           ) : (
-            <span className="text-sm">{publication}</span>
+            <span className="inline-flex items-center gap-2 text-sm">{publication}</span>
           )}
           <Button type="button" variant="outline" onClick={() => onEdit("details")}>
             <PencilSimpleIcon aria-hidden="true" className="size-4" />
