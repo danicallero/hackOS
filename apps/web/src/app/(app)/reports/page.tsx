@@ -257,13 +257,7 @@ export default function ReportsPage() {
           cell: (r) => (
             <div className="flex items-center justify-end gap-1">
               {handleButton(r)}
-              {r.status === "open" && (
-                <RowActions
-                  menuOnly
-                  menuLabel={t("rowActionsAria", { name: reportedName(r) })}
-                  actions={menuActions(r)}
-                />
-              )}
+              {r.status === "open" && <RowActions actions={menuActions(r)} />}
             </div>
           ),
         }}

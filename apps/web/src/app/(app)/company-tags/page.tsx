@@ -24,10 +24,11 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { VisibilityBadge } from "@/components/common/publication-status";
-import { type RowAction, RowActions } from "@/components/common/row-actions";
+import type { RowAction } from "@/components/common/row-actions";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { CompanyTagChip } from "@/components/sponsors/company-tag-chip";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -220,25 +221,23 @@ function StandMobileRow({
   t: Translate;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-2.5 px-2 py-3">
-      <StandLogo stand={stand} className="mt-0.5 size-9" />
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Link
-            href={`/enterprises/${stand.enterpriseId}?tab=stand`}
-            className="focus-visible:ring-ring min-w-0 wrap-anywhere rounded-sm font-semibold outline-none focus-visible:ring-2"
-          >
-            {stand.name}
-          </Link>
-          <VisibilityBadge visibility={stand.visibility} availableFrom={stand.availableFrom} />
-        </div>
-        {stand.tags.length > 0 && <TagList stand={stand} />}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <ScannableSwitch stand={stand} actions={actions} t={t} />
-        <RowActions actions={rowActions} slots={1} />
-      </div>
-    </div>
+    <MobileRow
+      leading={<StandLogo stand={stand} />}
+      title={
+        <Link
+          href={`/enterprises/${stand.enterpriseId}?tab=stand`}
+          className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
+        >
+          {stand.name}
+        </Link>
+      }
+      name={stand.name}
+      control={<ScannableSwitch stand={stand} actions={actions} t={t} />}
+      actions={rowActions}
+    >
+      <VisibilityBadge visibility={stand.visibility} availableFrom={stand.availableFrom} />
+      {stand.tags.length > 0 && <TagList stand={stand} />}
+    </MobileRow>
   );
 }
 

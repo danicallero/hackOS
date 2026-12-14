@@ -12,7 +12,6 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -36,6 +35,7 @@ import { pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { Intolerance } from "@/lib/types";
+import { useLibraryDelete } from "./library-delete";
 import { libraryRowActions } from "./library-row-actions";
 import { LibraryTable } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
@@ -115,8 +115,15 @@ export function IntolerancesManager() {
   const entries = data ?? [];
   // `null` => closed; a partial with no id => create; with id => edit.
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
-  const [deleteTarget, setDeleteTarget] = useState<Intolerance | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const removal = useLibraryDelete<Intolerance>({
+    path: "/api/food-intolerances",
+    title: t("deleteIntoleranceTitle"),
+    describe: (row) => t("removeFromDictionaryInline", { label: pickText(row.label, "es") }),
+    deletedMessage: t("intoleranceDeleted"),
+    deletedTitle: t("toastDeleteDietaryNeed"),
+    errorMessage: (error) => apiErrorText(error, t, t("couldNotDeleteEntry")),
+    onDeleted: () => load(),
+  });
 
   const form = useForm<Values>({
     mode: "onBlur",
@@ -168,21 +175,6 @@ export function IntolerancesManager() {
     }
   }
 
-  async function onDelete() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await api.delete(`/api/food-intolerances/${deleteTarget.id}`);
-      toast.success(t("intoleranceDeleted"), { compactTitle: t("toastDeleteDietaryNeed") });
-      setDeleteTarget(null);
-      load();
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotDeleteEntry")), t("toastDeleteDietaryNeed"));
-    } finally {
-      setDeleting(false);
-    }
-  }
-
   const columns: Column<Intolerance>[] = [
     {
       id: "label",
@@ -204,7 +196,7 @@ export function IntolerancesManager() {
   ];
 
   const menuActions = (row: Intolerance) =>
-    libraryRowActions(t, { onDelete: () => setDeleteTarget(row) });
+    libraryRowActions(t, { onDelete: () => removal.request(row) });
   const filteredEntries = filterIntolerancesBySearch(entries, search);
 
   return (
@@ -296,23 +288,7 @@ export function IntolerancesManager() {
           </form>
         </Form>
       </SidePanelEditor>
-
-      {/* Delete confirm */}
-      <AlertModal
-        open={deleteTarget !== null}
-        onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title={t("deleteIntoleranceTitle")}
-        description={
-          deleteTarget
-            ? t("removeFromDictionaryInline", { label: pickText(deleteTarget.label, "es") })
-            : ""
-        }
-        cancelLabel={t("cancel")}
-        confirmLabel={t("deleteAction")}
-        destructive
-        pending={deleting}
-        onConfirm={onDelete}
-      />
+      {removal.dialog}
     </div>
   );
 }

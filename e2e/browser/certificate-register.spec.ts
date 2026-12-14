@@ -124,8 +124,18 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: "Actions for Grace Hopper", exact: true }).click();
-  await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
+  // A table row shows revoke as an icon; a narrow list keeps it in the row menu.
+  const menu = page.getByRole("button", { name: "Actions for Grace Hopper", exact: true });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
+  } else {
+    await page
+      .getByRole("row")
+      .filter({ hasText: "Grace Hopper" })
+      .getByRole("button", { name: webEn.certificateRevoke, exact: true })
+      .click();
+  }
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: webEn.reasonLabel })

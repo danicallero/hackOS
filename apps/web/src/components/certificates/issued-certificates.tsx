@@ -7,6 +7,7 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useState } from "react";
 import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
@@ -104,16 +105,7 @@ export function IssuedCertificates() {
   ];
   /** A revoked certificate is only a record: nothing left to download, verify or revoke. */
   const rowControls = (c: Certificate) =>
-    !c.revokedAt && (
-      <div className="flex items-center justify-end gap-0.5">
-        <RowActions actions={[downloadAction(c)]} />
-        <RowActions
-          menuOnly
-          menuLabel={t("rowActionsAria", { name: c.recipientName })}
-          actions={menuActions(c)}
-        />
-      </div>
-    );
+    !c.revokedAt && <RowActions actions={[downloadAction(c), ...menuActions(c)]} />;
   const columns: Column<Certificate>[] = [
     {
       id: "recipient",
@@ -208,9 +200,14 @@ export function IssuedCertificates() {
               }
             : undefined
         }
-        rowControl={{ width: "w-24", cell: rowControls }}
+        rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell: rowControls }}
         renderMobileRow={(c) => (
-          <MobileRow title={c.recipientName} name={c.recipientName} control={rowControls(c)}>
+          <MobileRow
+            title={c.recipientName}
+            name={c.recipientName}
+            control={!c.revokedAt && <RowActions actions={[downloadAction(c)]} />}
+            actions={c.revokedAt ? [] : menuActions(c)}
+          >
             <span>{c.typeName}</span>
             {c.activityName && <span>{c.activityName}</span>}
             <span className="tabular-nums">{formatEventDate(c.issuedAt, language, "date")}</span>

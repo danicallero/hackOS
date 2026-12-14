@@ -82,9 +82,9 @@ award. Each approval and resulting revocation is audited.
 
 Presence settings (`/settings/event?tab=presence`) and Badges both expose the
 **Presence and attendance register** (`logistics:stats`) and **Activity
-attendance** (`exports:run`) panels: in Badges the register is the page's
-**Export** action, on every tab, and Activity attendance sits in the review
-roster's **Export CSV** menu. The individual review also
+attendance** (`exports:run`) panels. In Badges both open from the review
+roster's **Export CSV** menu; on the other tabs the register is the page's
+**Export** action, so each tab has one export button. The individual review also
 provides a detailed attendance-evidence CSV for that person (`logistics:stats`).
 These raw exports keep their original semantics; they do not substitute the
 manual award for measured or provisional presence. Presence settings links

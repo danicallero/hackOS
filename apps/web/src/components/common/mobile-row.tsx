@@ -14,6 +14,8 @@ export function MobileRow({
   name,
   actions = [],
   control,
+  leading,
+  trailing,
   children,
 }: {
   title: React.ReactNode;
@@ -22,21 +24,29 @@ export function MobileRow({
   actions?: RowAction[];
   /** The row's one direct control, e.g. a switch or a labelled button. */
   control?: React.ReactNode;
+  /** The record's logo or avatar; the facts line up with the title beside it. */
+  leading?: React.ReactNode;
+  /** After the menu, e.g. a drag handle. */
+  trailing?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { t } = useLocale();
   return (
-    <div className="space-y-1 px-1 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 text-sm font-semibold wrap-anywhere">{title}</div>
-        <div className="flex shrink-0 items-center gap-1">
-          {control}
-          {actions.length > 0 && (
-            <RowActions menuOnly menuLabel={t("rowActionsAria", { name })} actions={actions} />
-          )}
+    <div className="flex items-start gap-3 px-1 py-2.5">
+      {leading && <div className="flex h-9 shrink-0 items-center">{leading}</div>}
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 text-sm font-semibold wrap-anywhere">{title}</div>
+          <div className="flex shrink-0 items-center gap-1">
+            {control}
+            {actions.length > 0 && (
+              <RowActions menuOnly menuLabel={t("rowActionsAria", { name })} actions={actions} />
+            )}
+            {trailing}
+          </div>
         </div>
+        {children && <div className={FACTS}>{children}</div>}
       </div>
-      {children && <div className={FACTS}>{children}</div>}
     </div>
   );
 }

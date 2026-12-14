@@ -56,7 +56,7 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
   };
 }
 
-/** Every catalog's list: names edited in place or an Edit action, then the rest in the row menu. */
+/** Every catalog's list: names edited in place or an edit action, then merge and delete. */
 export function LibraryTable<T extends { id: number }>({
   columns,
   entries,
@@ -97,9 +97,10 @@ export function LibraryTable<T extends { id: number }>({
       error={error ? { message: error, onRetry } : undefined}
       empty={{ title: emptyTitle }}
       rowControl={{
-        width: onEdit ? EDITABLE_ROW_ACTIONS_WIDTH : "w-14",
+        width: EDITABLE_ROW_ACTIONS_WIDTH,
         cell: (row) => (
           <EditableRowActions
+            icons
             grid={GRID}
             name={getName(row)}
             onEdit={onEdit && (() => onEdit(row))}

@@ -113,7 +113,8 @@ export default function PresencePage() {
     <PageLayout>
       <PageHeader
         title={t("accreditationAndPresence")}
-        secondaryActions={canStats ? <PresenceExportPanel /> : undefined}
+        // The certificates toolbar has its own export menu, which includes this panel.
+        secondaryActions={canStats && tab !== "certificates" ? <PresenceExportPanel /> : undefined}
       />
       <Tabs
         value={tab}

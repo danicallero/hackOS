@@ -16,6 +16,7 @@ import { RangePager } from "@/components/common/range-pager";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ActivityExportPanel } from "@/components/exports/activity-export-panel";
+import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +64,7 @@ export function AttendanceCertificatesTab() {
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canExportActivities = useCan(CAPABILITIES.EXPORTS_RUN);
   const [activityExportOpen, setActivityExportOpen] = useState(false);
+  const [presenceExportOpen, setPresenceExportOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [university, setUniversity] = useState("");
   const [chosenStatus, setStatus] = useState<ParticipantStatus | null>(null);
@@ -156,8 +158,6 @@ export function AttendanceCertificatesTab() {
     {
       id: "status",
       header: t("statusColumn"),
-      headerClassName: "pl-6",
-      className: "pl-6",
       cell: (p) => <AwardStatus eligibility={p.eligibility} />,
     },
   ];
@@ -215,6 +215,10 @@ export function AttendanceCertificatesTab() {
                       <p className="text-muted-foreground px-2 py-1.5 text-xs text-pretty">
                         {t("certificateExportScope")}
                       </p>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => setPresenceExportOpen(true)}>
+                        {t("presenceExportTitle")}
+                      </DropdownMenuItem>
                     </>
                   )}
                   {canExport && canExportActivities && <DropdownMenuSeparator />}
@@ -230,6 +234,9 @@ export function AttendanceCertificatesTab() {
           </div>
         }
       />
+      {canExport && (
+        <PresenceExportPanel open={presenceExportOpen} onOpenChange={setPresenceExportOpen} />
+      )}
       {canExportActivities && (
         <ActivityExportPanel open={activityExportOpen} onOpenChange={setActivityExportOpen} />
       )}

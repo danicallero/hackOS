@@ -68,6 +68,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("adding a university", () => {
+  it("posts the trimmed name and reloads the directory", async () => {
+    vi.mocked(api.post).mockResolvedValue({});
+    const user = userEvent.setup();
+    const add = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("addUniversity"),
+    );
+    await act(async () => user.click(add as HTMLElement));
+    await act(async () =>
+      user.type(document.querySelector('input[name="name"]') as HTMLElement, "  Beta {Enter}"),
+    );
+    expect(api.post).toHaveBeenCalledWith("/api/universities", { name: "Beta" });
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("renaming a university in its row", () => {
   it("saves the trimmed name and shows it without a reload", async () => {
     await rename("Alpha", "  Alpha   One ");

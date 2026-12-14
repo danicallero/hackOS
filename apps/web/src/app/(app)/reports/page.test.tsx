@@ -111,9 +111,8 @@ describe("Reports inbox (H18)", () => {
     expect(api.patch).toHaveBeenCalledWith("/api/content-reports/4", { status: "actioned" });
     expect(resource.reload).toHaveBeenCalledTimes(1);
     await act(async () =>
-      user.click(container.querySelector('[aria-label="rowActionsAria"]') as HTMLElement),
+      user.click(container.querySelector('[aria-label="dismiss"]') as HTMLElement),
     );
-    await act(async () => user.click(document.querySelector('[role="menuitem"]') as HTMLElement));
     expect(api.patch).toHaveBeenLastCalledWith("/api/content-reports/4", { status: "dismissed" });
   });
 
@@ -122,7 +121,7 @@ describe("Reports inbox (H18)", () => {
     await render();
     expect(container.querySelector("tbody")?.textContent).toContain("reportStatusActioned");
     expect(button("reportMarkHandled")).toBeUndefined();
-    expect(container.querySelector('[aria-label="rowActionsAria"]')).toBeNull();
+    expect(container.querySelector('[aria-label="dismiss"]')).toBeNull();
   });
 
   it("searches what was reported, why and by whom", async () => {

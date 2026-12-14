@@ -138,6 +138,25 @@ describe("DataTable accessibility and interactions", () => {
     ).toBe("1");
   });
 
+  it("spaces the column after a right-aligned one in editable tables (H46)", () => {
+    const table = (grid?: string) => (
+      <DataTable
+        grid={grid}
+        columns={[{ id: "score", header: "Score", align: "right", cell: () => 7 }, ...columns]}
+        data={rows}
+        getRowId={(row) => row.id}
+      />
+    );
+    const spaced = () =>
+      [...document.querySelectorAll("th.pl-6, td.pl-6")].map((cell) => cell.textContent);
+
+    render(table("demo"));
+    expect(spaced()).toEqual(["Name", "Ada", "Grace"]);
+
+    render(table());
+    expect(spaced()).toEqual([]);
+  });
+
   it("settles sorted row notifications when a parent recreates columns (H13)", async () => {
     const report = vi.fn();
     function ReviewTable({ data = rows }: { data?: Row[] }) {

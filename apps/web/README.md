@@ -1070,13 +1070,26 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
-`DataTable` `grid="<prefix>"` is the management table (Rooms, Enterprises, Announcements, Libraries…):
-frameless, tinted header, arrow-key navigation. Mark inline-editor columns
-`editable`, pass the same prefix to their `InlineTextCell`/`InlineSelectCell`, and end
-the row with `EditableRowActions` in `rowControl` (omit `onEdit` for rows without an
-editor). On narrow screens `renderMobileRow` returns `MobileRow` (name, menu, facts) or
-`MobileLinkRow` when the whole row opens the record. A table with `renderRow` mounts one
-layout at a time, because sortable rows register their id on mount.
+### Management table (`DataTable grid`)
+
+Every management list is the one shared `DataTable` (`components/common/data-table.tsx`)
+with `grid="<prefix>"`: frameless, tinted header, arrow-key navigation. Do not build a
+per-screen table or row layout.
+
+| Need | API |
+| --- | --- |
+| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
+| Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
+| Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |
+| Row actions | `rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell }}` rendering `EditableRowActions` (omit `onEdit` without an editor), or `rowActions` (icons, up to three) |
+| Icons instead of "Edit" + "⋯" | `<EditableRowActions icons>` when a row has at most three actions and the menu would only hide them |
+| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
+
+Change the look in those shared files, not in screens; spacing after a right-aligned
+column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
+layout at a time, because sortable rows register their id on mount. Manage schedule and
+the sponsor sheet are spreadsheets and do not use it.
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions

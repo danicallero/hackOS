@@ -276,6 +276,7 @@ export default function AnnouncementsPage() {
           width: EDITABLE_ROW_ACTIONS_WIDTH,
           cell: (a) => (
             <EditableRowActions
+              icons
               grid={GRID}
               name={a.title}
               onEdit={editAction(a)}

@@ -157,7 +157,7 @@ export function GroupedEnterprises({
                         enterprise={e}
                         showPriority={false}
                         onVisibility={onVisibility}
-                        control={
+                        dragHandle={
                           <DragHandle {...drag} label={t("dragToReorderAria", { name: e.name })} />
                         }
                       />

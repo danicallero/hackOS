@@ -139,8 +139,6 @@ export default function ReviewsOverviewPage() {
       {
         id: "judges",
         header: t("colJudges"),
-        headerClassName: "pl-6",
-        className: "pl-6",
         cell: (r) =>
           r.judges.length === 0 ? (
             <span className="text-muted-foreground">—</span>

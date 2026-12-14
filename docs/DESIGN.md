@@ -1191,7 +1191,8 @@ Tables and lists:
   hairlines and no frame or boxed controls in cells. Short fields are edited in
   place (`InlineTextCell`, `InlineSelectCell` on `editable` columns); state is a
   dot and label, with its date beside it rather than in a second column. Each row
-  ends in a labelled Edit and a "⋯" menu (`EditableRowActions`). Search, filters
+  ends in a labelled Edit and a "⋯" menu (`EditableRowActions`), or in icons
+  (`icons`) when the row has at most three actions. A view has one export button. Search, filters
   and the create action share one toolbar row; narrow screens show the name, one
   line of metadata and the menu, with create in the page header. When the
   container gets tight, hide the least useful column instead of scrolling.
