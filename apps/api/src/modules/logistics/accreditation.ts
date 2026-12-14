@@ -482,7 +482,7 @@ export async function rotateBadge(
 }
 
 /** Remove an active accreditation; the old code moves to the edition's history and is audited. */
-export async function removeBadge(actorId: number, input: { userId: number; reason: string }) {
+export async function removeBadge(actorId: number, input: { userId: number; reason?: string }) {
   let voidedPassIds: number[] = [];
   const result = await withTransaction(async (client) => {
     const found = await client.query(

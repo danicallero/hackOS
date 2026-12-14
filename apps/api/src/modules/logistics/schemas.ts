@@ -46,7 +46,7 @@ export const rotateBody = z
 
 export const removeBadgeBody = z.object({
   userId: z.coerce.number().int().positive(),
-  reason: z.string().min(1),
+  reason: z.string().min(1).optional(),
 });
 
 export const presenceLookupBody = z.object({ badgeId: z.string().min(1) });

@@ -11,8 +11,9 @@ state of the event and repairing what went wrong.
 |---|---|---|---|
 | `/logistics/overview` | Accredited by role, people inside, open and stale sessions, entries without an exit | Exit of a person waiting for account removal | `accredit:scan`, `presence:scan` or `logistics:stats` (each block by its own) |
 | `/logistics/presence` | Roster, attendance hours, certificates | Through the person record | any of `accredit:scan`, `presence:scan`, `logistics:stats`, `presence:manage` |
-| `/logistics/presence/:userId` | One person's card, badge and presence timeline | Assign, replace or remove a badge (`accredit:scan`); add, edit or delete door passes and activity scans (`presence:scan`) | as above |
+| `/logistics/presence/:userId` | One person's card, badge and presence timeline | Remove a badge (`accredit:scan`); add, edit or delete door passes and activity scans (`presence:scan`) | as above |
 | `/logistics/activities` | Records, people and repeats per meal or activity; export | Through the person record | `activity:scan` or `logistics:stats`; export `exports:run` |
+| `/logistics/rsvps` | Attendance: RSVP answers and diets ([catering-rsvp.md](./catering-rsvp.md#attendance-page)) | | `logistics:stats` or `meal-plans:export` |
 | `/logistics/stats` | Statistics dashboards ([statistics-dashboard.md](./statistics-dashboard.md)) | | `logistics:stats`, `statistics:manage` |
 
 `/logistics` redirects to the first screen the operator can open;
@@ -23,10 +24,10 @@ state of the event and repairing what went wrong.
 | Task | Mobile | Web |
 |---|---|---|
 | Scan a ticket, badge or RFID tag | yes | no |
-| Accredit at the desk | yes | only from a person's record |
+| Accredit, link or replace a badge | yes | no |
 | Door entry or exit at the moment | yes | no; a past pass can be added to the timeline |
 | Meal and activity check-in, repeat decision, offline queue | yes | no |
-| Replace or remove a badge | yes | yes |
+| Remove a badge | yes | yes |
 | Edit or delete a presence signal | yes | yes |
 | Find duplicated entries and stale sessions across people | no | yes |
 | Record the exit of a person waiting for account removal | no | yes |
