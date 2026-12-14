@@ -45,8 +45,8 @@ the company summary for sponsor managers.
 |---|---|---|
 | Sponsor | owning company | on creation |
 | Challenge | `title_i18n`, `description_i18n` | full editor |
-| Challenge notes | `observations` | inline |
 | Prizes | `prizes` | full editor |
+| Observations | `observations` | inline |
 
 The notes are private to the company and the organisation (and to other
 companies while the page is shared), never public, and stay editable after the

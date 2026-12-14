@@ -4853,7 +4853,7 @@
   "sponsorRsvpNotAsked": "No se le pregunta",
   "sheetFilteredCount": "{shown} de {total}",
   "sheetOpenRow": "Ver {name}",
-  "challengeObservations": "Observaciones del reto",
+  "challengeObservations": "Observaciones",
   "sheetEditField": "Editar {field} de {name}",
   "challengeAddFor": "Añadir un reto de {company}"
 }

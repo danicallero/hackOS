@@ -113,39 +113,6 @@ export function challengeColumns({
       ),
     },
     {
-      id: "observations",
-      label: t("challengeObservations"),
-      width: "w-[30%]",
-      cell: (row, { writable, grid }) =>
-        writable ? (
-          <InlineTextCell
-            {...editor(grid, row)}
-            multiline
-            maxLength={5000}
-            className="py-1"
-            fieldLabel={t("challengeObservations")}
-            value={row.observations ?? ""}
-            onSave={async (next) =>
-              next === (row.observations ?? "") ? true : saved(row, { observations: next })
-            }
-          />
-        ) : (
-          <span className="block py-1 whitespace-pre-wrap">{row.observations || "—"}</span>
-        ),
-      draft: ({ draft, patch, onKeyDown }) => (
-        <Textarea
-          rows={1}
-          maxLength={5000}
-          className="min-h-[var(--control-height-compact)] py-1"
-          aria-label={t("challengeObservations")}
-          placeholder={t("challengeObservations")}
-          value={draft.observations}
-          onKeyDown={onKeyDown}
-          onChange={(event) => patch({ observations: event.target.value })}
-        />
-      ),
-    },
-    {
       id: "prizes",
       label: t("colPrizes"),
       cell: (row, { writable }) =>
@@ -189,6 +156,40 @@ export function challengeColumns({
         ) : (
           <span className="block py-1">—</span>
         ),
+    },
+    {
+      id: "observations",
+      label: t("challengeObservations"),
+      width: "w-[30%]",
+      divided: true,
+      cell: (row, { writable, grid }) =>
+        writable ? (
+          <InlineTextCell
+            {...editor(grid, row)}
+            multiline
+            maxLength={5000}
+            className="py-1"
+            fieldLabel={t("challengeObservations")}
+            value={row.observations ?? ""}
+            onSave={async (next) =>
+              next === (row.observations ?? "") ? true : saved(row, { observations: next })
+            }
+          />
+        ) : (
+          <span className="block py-1 whitespace-pre-wrap">{row.observations || "—"}</span>
+        ),
+      draft: ({ draft, patch, onKeyDown }) => (
+        <Textarea
+          rows={1}
+          maxLength={5000}
+          className="min-h-[var(--control-height-compact)] py-1"
+          aria-label={t("challengeObservations")}
+          placeholder={t("challengeObservations")}
+          value={draft.observations}
+          onKeyDown={onKeyDown}
+          onChange={(event) => patch({ observations: event.target.value })}
+        />
+      ),
     },
   ];
 }
