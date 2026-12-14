@@ -44,7 +44,7 @@ export function SaveStatus({
           )}
         />
       )}
-      {saveStateLabel(state, t)}
+      <span className="self-baseline">{saveStateLabel(state, t)}</span>
     </span>
   );
 }
