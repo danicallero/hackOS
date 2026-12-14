@@ -64,6 +64,7 @@ import {
 import { registerForPushNotifications } from "@/lib/push";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
+import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
@@ -356,8 +357,9 @@ function WalletCacheWarmup({ authenticated }: { authenticated: boolean }) {
 
 /** Scan staff keep the latest agenda on device for the offline scanner entry (H23). */
 function ScheduleCacheWarmup({ authenticated }: { authenticated: boolean }) {
-  const { me, offline } = useMeContext();
+  const { me, offline, loading, error, viewedEdition } = useMeContext();
   const scanStaff = authenticated && !offline && canScanActivities(me?.capabilities ?? []);
+  useScheduleBackgroundRefresh({ me, loading, error, viewedEdition });
 
   useEffect(() => {
     if (!scanStaff) return;

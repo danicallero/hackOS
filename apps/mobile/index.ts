@@ -1,5 +1,6 @@
-// Live Activities (#966): the background notification task (Android Live
-// Updates, iOS push-triggered refresh) must be defined before Expo Router
-// boots, so it lives in the entry file's module scope.
+// Background tasks must be defined before Expo Router boots, so they live in
+// the entry file's module scope: Live Activities (#966) and the periodic
+// schedule refresh (H23).
 import "./lib/live-activities/background-task";
+import "./lib/schedule-background-task";
 import "expo-router/entry";
