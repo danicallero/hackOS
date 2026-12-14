@@ -329,8 +329,10 @@ API and the form: the event, hacking and judging end after they start, project
 submissions close after creation opens, and the email goes out before the event
 starts. An application window closes after it opens. A 400 names the pair
 (`later`, `earlier`). Only a pair the request changes is checked, so an older
-conflict does not block someone who cannot edit it. Nothing relates one phase to
-another: submissions may close during judging.
+conflict does not block someone who cannot edit it. Nothing else
+relates one phase to another. Submissions may close after judging starts: the form
+warns on that row, without blocking the save, because queues are generated from
+the projects already submitted and later ones do not join them on their own.
 
 `projectDraftsOpenAt` and `projectSubmissionsCloseAt` are null while they follow
 hacking. The common entry time is always its own instant; the form ties it to

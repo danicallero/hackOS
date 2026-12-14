@@ -3,6 +3,7 @@
 // One event date in the calendar: its time and name, and its editor in place (H17, H24, H47).
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { ChoiceRow, Row } from "@/components/common/form-rows";
 import { useLocale } from "@/lib/i18n";
@@ -19,6 +20,7 @@ export function DateRow({
   before,
   status,
   error,
+  warning,
   open,
   custom,
   suggestedDay,
@@ -37,6 +39,8 @@ export function DateRow({
   before?: string;
   status?: string;
   error?: string;
+  /** A consequence worth knowing that does not stop the save. */
+  warning?: string;
   open: boolean;
   /** The row has, or is being given, a date of its own. */
   custom: boolean;
@@ -58,6 +62,7 @@ export function DateRow({
       ? moment.unset
       : undefined;
   const details = [moment.context, choice && t(choice)].filter(Boolean);
+  const note = error ? `${id}-error` : warning ? `${id}-warning` : undefined;
   const choices = moment.follows !== undefined || moment.unset !== undefined;
 
   return (
@@ -76,7 +81,7 @@ export function DateRow({
         id={id}
         aria-expanded={open}
         aria-controls={open ? `${id}-editor` : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={note}
         onClick={onToggle}
         className="flex min-h-13 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
@@ -152,7 +157,7 @@ export function DateRow({
               <DateTimeInput
                 aria-label={label}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${id}-error` : undefined}
+                aria-describedby={note}
                 value={values[moment.key]}
                 suggestedDate={suggestedDay}
                 onChange={onChange}
@@ -161,6 +166,12 @@ export function DateRow({
             </div>
           )}
         </div>
+      )}
+      {warning && !error && (
+        <p id={`${id}-warning`} role="status" className="flex gap-2 pb-3 text-sm">
+          <WarningIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+          {warning}
+        </p>
       )}
     </Row>
   );

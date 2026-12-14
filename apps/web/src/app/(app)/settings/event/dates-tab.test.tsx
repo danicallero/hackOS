@@ -260,3 +260,42 @@ describe("dates out of order (H17, H39)", () => {
     expect(document.activeElement).toBe(row("judgingEndsAt"));
   });
 });
+
+describe("submissions closing after judging starts (H17, H39)", () => {
+  const warning = () => document.getElementById("date-projectSubmissionsCloseAt-warning");
+
+  it("warns on the submissions row before saving and still saves", async () => {
+    await render(filled);
+    expect(warning()).toBeNull();
+    await toggle("projectSubmissionsCloseAt");
+    await choose("chooseDateAndTime");
+    await type(input("time"), "10:00");
+    expect(warning()).toBeNull();
+    await type(input("time"), "10:30");
+    expect(warning()?.textContent).toBe("submissionsCloseDuringJudging");
+    expect(row("projectSubmissionsCloseAt").getAttribute("aria-describedby")).toBe(warning()?.id);
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledExactlyOnceWith("/api/event/dates", {
+      projectSubmissionsCloseAt: "2027-02-28T09:30:00.000Z",
+    });
+  });
+
+  it("warns when judging moves before the hacking end that submissions follow", async () => {
+    await render(filled);
+    await toggle("judgingStartsAt");
+    await type(input("time"), "08:30");
+    expect(warning()).not.toBeNull();
+    await type(input("time"), "09:30");
+    expect(warning()).toBeNull();
+  });
+
+  it("shows the order error alone when the close is also before creation opens", async () => {
+    await render({ ...filled, judgingStartsAt: "2027-02-26T08:00:00.000Z" });
+    await toggle("projectSubmissionsCloseAt");
+    await choose("chooseDateAndTime");
+    await type(input("date"), "2027-02-26");
+    await toggle("projectSubmissionsCloseAt");
+    expect(document.getElementById("date-projectSubmissionsCloseAt-error")).not.toBeNull();
+    expect(warning()).toBeNull();
+  });
+});

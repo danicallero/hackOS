@@ -26,6 +26,7 @@ import {
   ACCESS_CAPABILITIES,
   type Access,
   changedDates,
+  closesAfterJudgingStarts,
   type DateIssue,
   dateIssues,
   editableMoments,
@@ -324,6 +325,13 @@ function DatesForm({
                     before={savedText(moment)}
                     status={reminderStatus(moment)}
                     error={issue && issueText(issue)}
+                    warning={
+                      closesAfterJudgingStarts(moment, values)
+                        ? t("submissionsCloseDuringJudging", {
+                            date: formatWall(values.judgingStartsAt, language, "dayMonthTime"),
+                          })
+                        : undefined
+                    }
                     open={isOpen}
                     custom={isOpen && editing.custom}
                     suggestedDay={suggestedDay(moments, values, moment.key)}
