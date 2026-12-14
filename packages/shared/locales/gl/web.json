@@ -1607,6 +1607,8 @@
   "revealPublicNowDesc": "Xa é público na web e nas pantallas.",
   "untitledChallenge": "Reto sen título",
   "judgingModeTitle": "Modo de avaliación",
+  "addExternalLabel": "Engadir externo",
+  "externalPerson": "Externo",
   "externalJudgingBadge": "Avaliación externa",
   "externalJudgingDesc": "Sen sala asignada: este reto non bloquea a chamada doutras salas. Usa o CSV de avaliacións para xestionalo pola túa conta.",
   "queueJudgingBadge": "Cola de sala",

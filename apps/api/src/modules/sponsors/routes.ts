@@ -361,7 +361,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         params: enterpriseIdParam,
         summary: "List enterprise judges",
         description:
-          "The enterprise's judge roster. Roster membership grants judging access to every room currently serving one of the enterprise's challenges (H46). Readable by a queue:admin or the enterprise's own representatives.",
+          "Everyone who judges the enterprise (H46): all its members plus the outside judges added with POST, flagged `external`. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives.",
       },
     },
     async (req) => ({ judges: await listEnterpriseJudges(req.params.id, actor(req.userId)) }),

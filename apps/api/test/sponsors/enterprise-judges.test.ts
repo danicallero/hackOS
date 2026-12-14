@@ -54,7 +54,12 @@ describe("enterprise judge roster", () => {
       headers: asUser(rep),
     });
     expect(listed.statusCode).toBe(200);
-    expect(listed.json().judges.map((j: { userId: number }) => j.userId)).toEqual([judge]);
+    expect(
+      listed
+        .json()
+        .judges.map((j: { userId: number }) => j.userId)
+        .sort(),
+    ).toEqual([rep, judge].sort());
 
     const removed = await a.inject({
       method: "DELETE",
@@ -350,5 +355,87 @@ describe("enterprise judge roster", () => {
       headers: asUser(judge),
     });
     expect(afterRemoval.json().isEnterpriseJudge).toBe(false);
+  });
+});
+
+describe("company members judge by default (H46)", () => {
+  it("lists a member as a room judge, scoped to their company, until removed", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([
+      CAPABILITIES.SPONSORS_MANAGE,
+      CAPABILITIES.QUEUE_ADMIN,
+    ]);
+    const own = await createEnterpriseWithChallenge("MembersCo");
+    const other = await createEnterpriseWithChallenge("ElsewhereCo");
+    const member = await createUser();
+    const external = await createUser();
+    const url = `/api/enterprises/${own.enterpriseId}`;
+    for (const [path, userId] of [
+      ["members", member],
+      ["judges", external],
+    ] as const)
+      expect(
+        (
+          await a.inject({
+            method: "POST",
+            url: `${url}/${path}`,
+            headers: asUser(admin),
+            payload: { userId },
+          })
+        ).statusCode,
+      ).toBe(201);
+
+    const listed = await a.inject({ method: "GET", url: `${url}/judges`, headers: asUser(member) });
+    expect(
+      listed
+        .json()
+        .judges.map((j: { userId: number; external: boolean }) => [j.userId, j.external])
+        .sort(),
+    ).toEqual(
+      [
+        [own.rep, false],
+        [member, false],
+        [external, true],
+      ].sort(),
+    );
+
+    const room = await pool.query(`INSERT INTO rooms (name) VALUES ('Sala 1') RETURNING id`);
+    const group = await pool.query(
+      `SELECT queue_group_id AS id FROM queue_group_challenges WHERE challenge_id = $1`,
+      [own.challengeId],
+    );
+    await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
+      room.rows[0].id,
+      own.enterpriseId,
+    ]);
+    await pool.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
+      room.rows[0].id,
+      group.rows[0].id,
+    ]);
+    const assignments = await a.inject({
+      method: "GET",
+      url: `/api/queue/rooms/${room.rows[0].id}/assignments`,
+      headers: asUser(admin),
+    });
+    expect(
+      assignments
+        .json()
+        .judges.map((j: { user_id: number }) => j.user_id)
+        .sort(),
+    ).toEqual([own.rep, member, external].sort());
+
+    const panel = (challengeId: number, userId: number) =>
+      a.inject({
+        method: "GET",
+        url: `/api/challenges/${challengeId}/panel/preview`,
+        headers: asUser(userId),
+      });
+    expect((await panel(own.challengeId, member)).statusCode).toBe(200);
+    expect((await panel(own.challengeId, external)).statusCode).toBe(200);
+    expect((await panel(other.challengeId, member)).statusCode).toBe(403);
+
+    await a.inject({ method: "DELETE", url: `${url}/members/${member}`, headers: asUser(admin) });
+    expect((await panel(own.challengeId, member)).statusCode).toBe(403);
+    expect((await panel(own.challengeId, external)).statusCode).toBe(200);
   });
 });

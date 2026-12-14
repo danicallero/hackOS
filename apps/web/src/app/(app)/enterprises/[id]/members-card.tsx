@@ -1,7 +1,7 @@
 "use client";
 
-// Everyone tied to a company (H43, H46). Its own people all see each other;
-// memberships are changed by sponsors:manage only.
+// Everyone tied to a company (H43, H46): its members, who all judge it, and
+// outside judges without portal access.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useMemo, useState } from "react";
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { UserPicker } from "@/components/common/user-picker";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -19,31 +20,16 @@ import { useLocale } from "@/lib/i18n";
 import type { UserList } from "@/lib/types";
 import { mutateMembership } from "./membership-mutation";
 
-interface Affiliate {
+interface Person {
   userId: number;
   name: string | null;
-  surname?: string | null;
+  surname: string | null;
   email: string;
+  /** Judges the company without belonging to it. */
+  external: boolean;
 }
 
-interface Person extends Affiliate {
-  /** Which of the two links ties them to the company; both are removed together. */
-  member: boolean;
-  roster: boolean;
-}
-
-function mergePeople(members: Affiliate[], roster: Affiliate[]): Person[] {
-  const people = new Map<number, Person>();
-  for (const row of members) people.set(row.userId, { ...row, member: true, roster: false });
-  for (const row of roster) {
-    const known = people.get(row.userId);
-    people.set(row.userId, { ...row, member: known?.member ?? false, roster: true });
-  }
-  const label = (p: Person) => fullName(p) || p.email;
-  return [...people.values()].sort((a, b) => label(a).localeCompare(label(b)));
-}
-
-function fullName(person: Affiliate): string {
+function fullName(person: Person): string {
   return [person.name, person.surname].filter(Boolean).join(" ").trim();
 }
 
@@ -52,22 +38,17 @@ export function MembersCard({
   canManage,
 }: {
   enterpriseId: number;
-  /** `sponsors:manage`: without it, only people who are not members can be removed. */
+  /** `sponsors:manage`: without it, only outside judges can be removed. */
   canManage: boolean;
 }) {
   const { t } = useLocale();
   const [selectedUserId, setSelectedUserId] = useState("");
   const [busy, setBusy] = useState(false);
   const base = `/api/enterprises/${enterpriseId}`;
+  const addLabel = t(canManage ? "addMemberLabel" : "addExternalLabel");
 
   const { data, error, refetch } = useLiveQuery(
-    async () => {
-      const [members, roster] = await Promise.all([
-        api.get<{ members: Affiliate[] }>(`${base}/members`),
-        api.get<{ judges: Affiliate[] }>(`${base}/judges`),
-      ]);
-      return mergePeople(members.members, roster.judges);
-    },
+    async () => (await api.get<{ judges: Person[] }>(`${base}/judges`)).judges,
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["enterprise", enterpriseId, "people"] },
@@ -93,16 +74,14 @@ export function MembersCard({
       t,
       success: t("userAffiliated"),
       failure: t("couldNotAddUser"),
-      title: t("addMemberLabel"),
+      title: addLabel,
     });
   }
 
   function remove(person: Person) {
     return mutateMembership({
-      request: async () => {
-        if (person.member) await api.delete(`${base}/members/${person.userId}`);
-        if (person.roster) await api.delete(`${base}/judges/${person.userId}`);
-      },
+      request: () =>
+        api.delete(`${base}/${person.external ? "judges" : "members"}/${person.userId}`),
       refresh: refetch,
       setBusy,
       t,
@@ -118,7 +97,7 @@ export function MembersCard({
     <SectionCard variant="plain" bodyClassName="pt-0">
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor={`enterprise-member-${enterpriseId}`}>{t("addMemberLabel")}</Label>
+          <Label htmlFor={`enterprise-member-${enterpriseId}`}>{addLabel}</Label>
           <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <UserPicker
               id={`enterprise-member-${enterpriseId}`}
@@ -152,10 +131,13 @@ export function MembersCard({
             {data.map((person) => (
               <li key={person.userId} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{fullName(person) || person.email}</span>
+                    {person.external && <Badge variant="secondary">{t("externalPerson")}</Badge>}
+                  </p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>
-                {(canManage || !person.member) && (
+                {(canManage || person.external) && (
                   <Button
                     size="sm"
                     variant="ghost"

@@ -67,40 +67,22 @@ export async function repositoryAccessForUser(
     };
   }
 
-  const [judgeRows, sponsorRows] = await Promise.all([
-    // A roster judge (`enterprise_judges`) reaches every challenge authored by
-    // an enterprise they judge for — the enterprise, not a room, is the scope.
-    pool.query(
-      `SELECT DISTINCT c.id AS challenge_id
-         FROM enterprise_judges ej
-         JOIN sponsors author ON author.enterprise_id = ej.enterprise_id
-         JOIN challenges c ON c.author = author.id
-        WHERE ej.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()`,
-      [userId, fixtureMarker],
-    ),
-    pool.query(
-      `SELECT DISTINCT c.id
-         FROM challenges c
-         JOIN sponsors author ON author.id = c.author
-         JOIN sponsors mine ON mine.enterprise_id = author.enterprise_id
-        WHERE mine.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()`,
-      [userId, fixtureMarker],
-    ),
-  ]);
-  const challengeIds = new Set<number>();
-  for (const row of judgeRows.rows as Array<{ challenge_id: number }>) {
-    challengeIds.add(Number(row.challenge_id));
-  }
-  for (const row of sponsorRows.rows as Array<{ id: number }>) challengeIds.add(Number(row.id));
+  // H46: whoever judges a company reaches every challenge it authors.
+  const { rows } = await pool.query<{ id: number }>(
+    `SELECT DISTINCT c.id
+       FROM enterprise_judge_links j
+       JOIN sponsors author ON author.enterprise_id = j.enterprise_id
+       JOIN challenges c ON c.author = author.id
+      WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()`,
+    [userId, fixtureMarker],
+  );
+  const challengeIds = new Set(rows.map((row) => Number(row.id)));
   if (challengeIds.size === 0) {
     // A declared judge/sponsor relation grants a valid empty project list;
     // an unrelated authenticated account must still receive a 403.
     const relationship = await pool.query(
-      `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-        WHERE s.user_id = $1 AND e.event_key = current_edition()
-       UNION ALL
-       SELECT 1 FROM enterprise_judges ej JOIN enterprises e ON e.id = ej.enterprise_id
-        WHERE ej.user_id = $1 AND e.event_key = current_edition()
+      `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
+        WHERE j.user_id = $1 AND e.event_key = current_edition()
        LIMIT 1`,
       [userId],
     );

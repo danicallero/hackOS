@@ -402,7 +402,7 @@ Several domain pages gate access on association facts (`isEnterpriseJudge`,
 `isSponsorRep`) in addition to capabilities, because a judge or sponsor
 rep can be granted access to a domain without holding the matching
 capability directly — the backend already authorizes them through the
-association (`enterprise_judges`, sponsor-rep links), so the frontend gate must
+association (`enterprise_judge_links`, sponsor-rep links), so the frontend gate must
 check the same fact or it strands them on a client-side "no access" screen
 despite a working API.
 

@@ -226,16 +226,16 @@ export async function listOwnedChallenges(userId: number) {
   return rows.map(challengeReadModel);
 }
 
-/** Challenges a user judges through `enterprise_judges` (H46 contextual judge access). */
+/** Challenges of every company the user judges, as member or outside judge (H46). */
 export async function listAssignedJudgeChallenges(userId: number) {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rows } = await pool.query(
     `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
-       FROM enterprise_judges ej
-       JOIN sponsors author ON author.enterprise_id = ej.enterprise_id
+       FROM enterprise_judge_links j
+       JOIN sponsors author ON author.enterprise_id = j.enterprise_id
        JOIN challenges c ON c.author = author.id
        JOIN enterprises ent ON ent.id = author.enterprise_id
-      WHERE ej.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
+      WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [userId, fixtureMarker],
   );

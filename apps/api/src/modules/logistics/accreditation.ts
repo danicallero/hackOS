@@ -189,12 +189,9 @@ async function classifyAttendee(
      UNION ALL SELECT 1 FROM application_responses ar
        JOIN applications a ON a.id = ar.application_id AND a.event_key = current_edition()
       WHERE ar.user_id = $1 AND ar.status <> 'draft'
-     UNION ALL SELECT 1 FROM sponsors s
-       JOIN enterprises en ON en.id = s.enterprise_id AND en.event_key = current_edition()
-      WHERE s.user_id = $1
-     UNION ALL SELECT 1 FROM enterprise_judges ej
-       JOIN enterprises en ON en.id = ej.enterprise_id AND en.event_key = current_edition()
-      WHERE ej.user_id = $1
+     UNION ALL SELECT 1 FROM enterprise_judge_links j
+       JOIN enterprises en ON en.id = j.enterprise_id AND en.event_key = current_edition()
+      WHERE j.user_id = $1
      UNION ALL SELECT 1 FROM user_effective_capabilities WHERE user_id = $1
      LIMIT 1`,
     [userId],
