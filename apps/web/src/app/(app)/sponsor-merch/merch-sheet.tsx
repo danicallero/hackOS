@@ -162,9 +162,9 @@ export function MerchSheet({
         ) : undefined
       }
       header={header}
+      notice={data && <PageInstructions page="merch" body={data.settings.body} />}
       actions={
         <>
-          {data && <PageInstructions page="merch" body={data.settings.body} variant="button" />}
           <MerchVersionHistory onRestored={load} />
           {data && (
             <SponsorPageSettings

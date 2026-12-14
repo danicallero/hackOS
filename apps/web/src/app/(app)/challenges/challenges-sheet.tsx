@@ -167,6 +167,7 @@ export function ChallengesSheet({
               onRetry={transient(sharingError) ? () => sharing.refetch() : undefined}
             />
           ) : null}
+          {sharing.data && <PageInstructions page="challenges" body={sharing.data.settings.body} />}
         </>
       }
       failure={
@@ -180,11 +181,6 @@ export function ChallengesSheet({
       actions={
         sharing.data && (
           <>
-            <PageInstructions
-              page="challenges"
-              body={sharing.data.settings.body}
-              variant="button"
-            />
             <SponsorPageSettings
               page="challenges"
               settings={sharing.data.settings}

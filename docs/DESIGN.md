@@ -671,6 +671,11 @@ may instead use `aside`, anchored to the trailing edge level with the title
   instructions editor or similar setting that applies to the whole page is an
   item of one gear menu before the primary action, never a row above the
   content. Show the gear only to people who can change something in it.
+  The instructions themselves are reading content: Markdown, above the sheet,
+  in a section each account can collapse.
+- **Header navigation gives way before the title.** Where the content column is
+  too narrow for title, sibling navigation and actions, `PageHeader` moves the
+  navigation to its own row.
 - **One primary action per scope.** Supporting work uses outline/ghost
   buttons; rare or exceptional actions live in a dropdown/overflow menu.
 - Destructive styling appears only on the destructive action and its

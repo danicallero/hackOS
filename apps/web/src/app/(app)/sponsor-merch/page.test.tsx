@@ -149,11 +149,7 @@ describe("sponsor merchandising page", () => {
   it("adds a row inline for a single-company rep", async () => {
     await renderPage();
     expect(container.textContent).toContain("Example");
-    await click("sponsorPageInstructions");
-    expect(document.body.textContent).toContain("Bring items");
-    await act(async () => {
-      await userEvent.setup().keyboard("{Escape}");
-    });
+    expect(container.textContent).toContain("Bring items");
     await click("merchAdd");
     await type("#merch-draft-item", "Stickers{Enter}");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
