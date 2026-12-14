@@ -143,11 +143,12 @@ export async function fetchPublicSchedule(): Promise<ScheduleItem[]> {
  * Scan staff open the offline scanner from the schedule, so a connected device
  * always stores the latest agenda (H23). The schedule screen reads the same key.
  */
-export async function refreshScheduleCache(): Promise<void> {
+export async function refreshScheduleCache(): Promise<boolean> {
   try {
     await writeCachedValue("schedule", await fetchPublicSchedule());
+    return true;
   } catch {
-    // A failed refresh keeps the stored agenda.
+    return false;
   }
 }
 
