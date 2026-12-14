@@ -44,15 +44,15 @@ the company summary for sponsor managers.
 | Spreadsheet column | Field | Edited |
 |---|---|---|
 | Sponsor | owning company | on creation |
-| Challenge | `title_i18n`, `description_i18n` | title inline, description in the full editor |
+| Challenge | `title_i18n`, `description_i18n` | full editor |
 | Challenge notes | `observations` | inline |
 | Prizes | `prizes` | full editor |
 
 The notes are private to the company and the organisation (and to other
 companies while the page is shared), never public, and stay editable after the
 reveal. Criteria and visibility are not on the sheet; they are edited in the full
-editor. A title typed inline replaces every language while it has never been
-translated, and only the reader's language afterwards.
+editor. Pressing a challenge the reader can edit opens that editor; another
+company's challenge opens as a read-only detail.
 
 When merch sharing is on, the merchandising list includes other companies'
 rows. Those rows have no edit or delete actions, and the response's

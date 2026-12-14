@@ -4855,7 +4855,6 @@
   "sheetFilteredCount": "{shown} de {total}",
   "sheetOpenRow": "Ver {name}",
   "challengeObservations": "Observaciones del reto",
-  "editChallenge": "Editar reto",
   "sheetEditField": "Editar {field} de {name}",
   "challengeAddFor": "Añadir un reto de {company}"
 }

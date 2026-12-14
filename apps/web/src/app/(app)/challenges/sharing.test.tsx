@@ -17,8 +17,9 @@ window.matchMedia = vi.fn().mockReturnValue({
   removeEventListener: vi.fn(),
 });
 const session = vi.hoisted(() => ({ rep: true, manager: false }));
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn() }),
   usePathname: () => "/challenges",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -158,17 +159,14 @@ describe("cross-company challenges (H71)", () => {
     expect(dialog.textContent).toContain("Bring a charger");
     expect(dialog.querySelector('a[href="https://example.com/drone"]')?.textContent).toBe("Drone");
     expect(dialog.querySelector("input, textarea")).toBeNull();
-    expect(dialog.textContent).not.toContain("editChallenge");
   });
 
-  it("links the representative's own row to the full editor", async () => {
+  it("opens the representative's own row in the full editor", async () => {
     respond(true);
     await render(sheet);
     await act(async () => opener("Own challenge").click());
-    const link = [...document.querySelectorAll('[role="dialog"] a')].find(
-      (a) => a.textContent === "editChallenge",
-    );
-    expect(link?.getAttribute("href")).toBe("/challenges/1");
+    expect(push).toHaveBeenCalledWith("/challenges/1");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("does not ask for other companies' challenges while the page is not shared", async () => {

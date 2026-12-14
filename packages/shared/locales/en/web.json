@@ -4855,7 +4855,6 @@
   "sheetFilteredCount": "{shown} of {total}",
   "sheetOpenRow": "Open {name}",
   "challengeObservations": "Challenge notes",
-  "editChallenge": "Edit challenge",
   "sheetEditField": "Edit {field} of {name}",
   "challengeAddFor": "Add a challenge for {company}"
 }

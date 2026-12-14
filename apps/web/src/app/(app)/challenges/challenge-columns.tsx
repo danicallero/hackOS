@@ -4,7 +4,7 @@ import { InlineTextCell } from "@/components/common/editable-cells";
 import type { SheetColumn, SheetRow } from "@/components/common/sponsor-sheet/types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { asI18n, type Challenge, i18nWithEnglishFallback, textForDisplay } from "@/lib/challenges";
+import { type Challenge, textForDisplay } from "@/lib/challenges";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
@@ -24,36 +24,18 @@ export type ChallengeDraft = {
   observations: string;
 };
 
-export type ChallengePatch = {
-  titleI18n?: ReturnType<typeof i18nWithEnglishFallback>;
-  observations?: string;
-};
+export type ChallengePatch = { observations: string };
 
 export const challengeTitle = (row: ChallengeRow, language: Language) =>
   textForDisplay(row.title_i18n ?? row.title, language);
 
-/**
- * A title typed in one cell: it replaces every language while the title has never
- * been translated, and only the reader's language once it has.
- */
-export function retitled(row: ChallengeRow, language: Language, title: string) {
-  const texts = asI18n(row.title_i18n ?? row.title, textForDisplay(row.title));
-  const untranslated = [texts.es, texts.gl].every((text) => !text || text === texts.en);
-  return i18nWithEnglishFallback(
-    untranslated ? { en: title, es: title, gl: title } : { ...texts, [language]: title },
-  );
-}
-
 export function challengeColumns({
   t,
   language,
-  canEditPublished,
   save,
 }: {
   t: Translate;
   language: Language;
-  /** Sponsor representatives cannot change a visible challenge's public content (H44). */
-  canEditPublished: boolean;
   save: (row: ChallengeRow, patch: ChallengePatch) => Promise<void>;
 }): SheetColumn<ChallengeRow, ChallengeDraft>[] {
   const saved = async (row: ChallengeRow, patch: ChallengePatch) => {
@@ -66,27 +48,10 @@ export function challengeColumns({
     errorTitle: challengeTitle(row, language),
   });
 
-  const title = (row: ChallengeRow, writable: boolean, grid: string) =>
-    writable && (canEditPublished || row.visibility !== "visible") ? (
-      <InlineTextCell
-        {...editor(grid, row)}
-        multiline
-        maxLength={500}
-        className="py-1 font-medium"
-        fieldLabel={t("colChallenge")}
-        value={challengeTitle(row, language)}
-        onSave={async (next) => {
-          const value = next.trim();
-          return !value || value === challengeTitle(row, language)
-            ? true
-            : saved(row, { titleI18n: retitled(row, language, value) });
-        }}
-      />
-    ) : (
-      <span className="block py-1 font-medium">{challengeTitle(row, language)}</span>
-    );
-
   const description = (row: ChallengeRow) => textForDisplay(row.description, language);
+  const title = (row: ChallengeRow) => (
+    <span className="block font-medium">{challengeTitle(row, language)}</span>
+  );
 
   /** Long or translated values are edited in the full editor. */
   const inEditor = (
@@ -115,19 +80,23 @@ export function challengeColumns({
       id: "title",
       label: t("colChallenge"),
       width: "w-[34%]",
-      cell: (row, { writable, grid }) => (
-        <>
-          {title(row, writable, grid)}
-          {description(row) && (
-            <p className="text-muted-foreground type-meta line-clamp-3">{description(row)}</p>
-          )}
-        </>
-      ),
-      detail: (row, { writable, grid }) => (
-        <>
-          {title(row, writable, grid)}
-          {description(row) && <p className="py-1 whitespace-pre-wrap">{description(row)}</p>}
-        </>
+      cell: (row, { writable }) =>
+        inEditor(
+          row,
+          writable,
+          "colChallenge",
+          <>
+            {title(row)}
+            {description(row) && (
+              <p className="text-muted-foreground type-meta line-clamp-3">{description(row)}</p>
+            )}
+          </>,
+        ),
+      detail: (row) => (
+        <div className="py-1">
+          {title(row)}
+          {description(row) && <p className="whitespace-pre-wrap">{description(row)}</p>}
+        </div>
       ),
       draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
         <Input

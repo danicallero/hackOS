@@ -2,7 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -12,7 +12,6 @@ import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponso
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
 import type { SheetCompany } from "@/components/common/sponsor-sheet/types";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { Button } from "@/components/ui/button";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -47,6 +46,7 @@ export function ChallengesSheet({
   companyId?: number;
   header?: (actions: React.ReactNode) => React.ReactNode;
 }) {
+  const router = useRouter();
   const { t, language } = useLocale();
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
@@ -122,14 +122,8 @@ export function ChallengesSheet({
   const save = useCallback(
     async (row: ChallengeRow, patch: ChallengePatch) => {
       const updated = await api.patch<Challenge>(`/api/challenges/${row.id}`, patch);
-      // Only the saved fields: a slower sibling response must not undo a later edit.
-      const saved: Partial<Challenge> = {
-        ...(patch.titleI18n && {
-          title: updated.title_i18n ?? updated.title,
-          title_i18n: updated.title_i18n,
-        }),
-        ...(patch.observations !== undefined && { observations: updated.observations }),
-      };
+      // Only the saved field: a slower sibling response must not undo a later edit.
+      const saved: Partial<Challenge> = { observations: updated.observations };
       const current = peekServerState<{ challenges: Challenge[] }>(resource.key);
       if (!current) return;
       writeServerState(resource.key, {
@@ -216,7 +210,7 @@ export function ChallengesSheet({
           : `${value.title} ${value.observations}`
       }
       companyId={companyId}
-      columns={challengeColumns({ t, language, canEditPublished: canAdmin, save })}
+      columns={challengeColumns({ t, language, save })}
       companyLabel={t("colEnterprise")}
       companies={companies}
       rows={rows}
@@ -253,13 +247,10 @@ export function ChallengesSheet({
             }
           : undefined
       }
-      detailFooter={(row, canEdit) =>
-        canEdit && (
-          <Button asChild>
-            <Link href={`/challenges/${row.id}`}>{t("editChallenge")}</Link>
-          </Button>
-        )
-      }
+      openRecord={(row, canEdit) => {
+        if (canEdit) router.push(`/challenges/${row.id}`);
+        return canEdit;
+      }}
     />
   );
 }
