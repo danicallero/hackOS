@@ -106,11 +106,14 @@ describe("company summary (H73)", () => {
     expect(node.textContent).toContain("summaryManageMerch");
   });
 
-  it("links a manager to the organisation's pages, filtered by the company", async () => {
+  it("links a manager to the organisation's views, filtered by the company", async () => {
     results.set("challenges", { data: [], error: null });
     results.set("merch", { data: [], error: null });
     await render(true);
-    expect(links()).toEqual(["/challenges?company=7", "/sponsor-merch"]);
+    expect(links()).toEqual([
+      "/sponsor-logistics?tab=challenges&company=7",
+      "/sponsor-logistics?tab=merch&company=7",
+    ]);
   });
 
   it.each([

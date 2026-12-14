@@ -1,39 +1,37 @@
 "use client";
 
 import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneStage";
 import { StatusDot } from "@/components/common/status-dot";
-import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorActivity, SponsorSlot } from "@/lib/sponsor-slots";
+import { cn } from "@/lib/utils";
 import { hourRange } from "./sponsor-hours";
 
-/** What the company gives: a booked hour, the talk written for it, or both (H68, H69). */
+/** What a company gives: a booked hour, the talk written for it, or both (H68, H69). */
 export interface SponsorTalk {
+  /** Named where talks of several companies are listed together. */
+  company?: string;
   slot: SponsorSlot | null;
   activity: SponsorActivity | null;
 }
 
 export function SponsorTalks({
   talks,
-  busy,
-  onEdit,
-  onCancel,
-  onDelete,
+  actions,
 }: {
   talks: SponsorTalk[];
-  busy: boolean;
-  onEdit: (talk: SponsorTalk) => void;
-  onCancel: (slot: SponsorSlot) => void;
-  onDelete: (activity: SponsorActivity) => void;
+  actions?: (talk: SponsorTalk) => React.ReactNode;
 }) {
   const { t, language } = useLocale();
   return (
     <ul className="divide-y divide-border/60">
-      {talks.map(({ slot, activity }) => {
+      {talks.map((talk) => {
+        const { company, slot, activity } = talk;
         const title = activity && resolveScheduleText(activity, language).title;
         const speakers = activity
           ? [...activity.speakers.map((s) => s.name), ...activity.guestSpeakers]
@@ -45,12 +43,22 @@ export function SponsorTalks({
           >
             <div className="min-w-0 space-y-1.5">
               {title ? (
-                <h3 className="font-display text-xl leading-snug wrap-anywhere">{title}</h3>
+                <h3
+                  className={cn(
+                    "wrap-anywhere",
+                    company ? "type-subheading" : "font-display text-xl leading-snug",
+                  )}
+                >
+                  {title}
+                </h3>
               ) : (
                 <h3>
-                  <StatusDot tone="warning">{t("sponsorTalkUntitled")}</StatusDot>
+                  <StatusDot tone="warning">
+                    {t(company ? "sponsorTalkMissing" : "sponsorTalkUntitled")}
+                  </StatusDot>
                 </h3>
               )}
+              {company && <Fact icon={BuildingsIcon}>{company}</Fact>}
               {slot ? (
                 <>
                   <Fact icon={ClockIcon}>
@@ -64,22 +72,9 @@ export function SponsorTalks({
               )}
               {speakers.length > 0 && <Fact icon={MicrophoneStageIcon}>{speakers.join(", ")}</Fact>}
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button
-                variant={slot && activity ? "outline" : "default"}
-                disabled={busy}
-                onClick={() => onEdit({ slot, activity })}
-              >
-                {t(!slot ? "sponsorChooseHour" : activity ? "sponsorTalkEdit" : "sponsorTalkWrite")}
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => (slot ? onCancel(slot) : activity && onDelete(activity))}
-              >
-                {t(slot ? "sponsorCancelBooking" : "deleteAction")}
-              </Button>
-            </div>
+            {actions && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">{actions(talk)}</div>
+            )}
           </li>
         );
       })}

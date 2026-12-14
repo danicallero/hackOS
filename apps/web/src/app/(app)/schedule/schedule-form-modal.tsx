@@ -81,7 +81,12 @@ import type { Language } from "@/lib/types";
 import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
-import { SponsorshipFields, sponsorMode, useSlotAssignment } from "./schedule-sponsorship-section";
+import {
+  ConfirmSlotTakeaway,
+  SponsorshipFields,
+  sponsorMode,
+  useSlotAssignment,
+} from "./schedule-sponsorship-section";
 
 export { pendingOwnerToInput } from "./schedule-coordinator-field";
 
@@ -1078,18 +1083,9 @@ export function ScheduleFormModal({
         />
       )}
       {confirming === "release" && (
-        <AlertModal
-          open
-          title={t(assignment.enterpriseId === null ? "slotReleaseTitle" : "slotReassignTitle")}
-          description={
-            assignment.enterpriseId === null
-              ? t("slotReleaseConsequence")
-              : t("slotReassignConsequence", { name: claim?.name ?? "" })
-          }
-          cancelLabel={t("cancel")}
-          confirmLabel={t(assignment.enterpriseId === null ? "slotRelease" : "slotReassign")}
-          destructive
-          onOpenChange={() => setConfirming(null)}
+        <ConfirmSlotTakeaway
+          assignment={assignment}
+          onCancel={() => setConfirming(null)}
           onConfirm={() => {
             setConfirming(null);
             void submit(new Set(["retime", "release"]));

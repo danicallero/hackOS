@@ -5,6 +5,7 @@ import { audit } from "../../lib/audit.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import type { Language } from "../notifications/translate/index.js";
 import { isTranslationAvailable } from "../notifications/translate/index.js";
+import { listEnterprises } from "../sponsors/service.js";
 import {
   applyScheduleTranslations,
   applyScheduleUpdate,
@@ -143,38 +144,38 @@ async function speakerNames(ids: number[]) {
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-export async function listActivities(enterpriseId: number) {
+async function readActivities(enterpriseIds: number[]) {
   const { rows } = await pool.query<ActivityRow>(
     `SELECT * FROM sponsor_activities
-      WHERE enterprise_id = $1 AND event_key = current_edition()
+      WHERE enterprise_id = ANY($1::int[]) AND event_key = current_edition()
       ORDER BY id`,
-    [enterpriseId],
+    [enterpriseIds],
   );
   const names = await speakerNames(rows.flatMap((row) => row.speaker_user_ids));
-  return {
-    activities: rows.map((row) => ({
-      id: row.id,
-      scheduleId: row.schedule_id,
-      title: row.title,
-      description: row.description,
-      type: row.type,
-      primaryLanguage: row.primary_language,
-      titleI18n: row.title_i18n,
-      descriptionI18n: row.description_i18n,
-      guestSpeakers: row.guest_speakers,
-      speakers: row.speaker_user_ids.map((userId) => ({
-        userId,
-        name: names.get(userId) ?? String(userId),
-      })),
+  return rows.map((row) => ({
+    id: row.id,
+    enterpriseId: row.enterprise_id,
+    scheduleId: row.schedule_id,
+    title: row.title,
+    description: row.description,
+    type: row.type,
+    primaryLanguage: row.primary_language,
+    titleI18n: row.title_i18n,
+    descriptionI18n: row.description_i18n,
+    guestSpeakers: row.guest_speakers,
+    speakers: row.speaker_user_ids.map((userId) => ({
+      userId,
+      name: names.get(userId) ?? String(userId),
     })),
-  };
+  }));
 }
 
-/**
- * Every slot of the edition as one company sees it: free ones and its own with
- * their content, other companies' only as time, place and holder (H68).
- */
-export async function listSlotsForEnterprise(enterpriseId: number) {
+export async function listActivities(enterpriseId: number) {
+  return { activities: await readActivities([enterpriseId]) };
+}
+
+/** Every slot of the edition; those `reads` refuses only as time, place and holder (H68). */
+async function readSlots(reads: (holderId: number | null) => boolean) {
   const { rows } = await pool.query(
     `SELECT s.*, e.name AS claimed_name,
             (SELECT a.id FROM sponsor_activities a WHERE a.schedule_id = s.id) AS activity_id
@@ -184,19 +185,45 @@ export async function listSlotsForEnterprise(enterpriseId: number) {
       ORDER BY s.starts_at, s.id`,
   );
   const readable = (row: Record<string, unknown>) =>
-    row.claimed_enterprise_id === null || row.claimed_enterprise_id === enterpriseId;
+    reads(row.claimed_enterprise_id === null ? null : Number(row.claimed_enterprise_id));
   const links = await loadScheduleLinks(
     rows.filter(readable).map((row) => Number(row.id)),
     true,
   );
-  const { rows: representatives } = await pool.query<{ userId: number; name: string }>(
-    `SELECT u.id AS "userId", COALESCE(NULLIF(concat_ws(' ', u.name, u.surname), ''), u.email) AS name
-       FROM sponsors s
-       JOIN users u ON u.id = s.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL
-      WHERE s.enterprise_id = $1
-      ORDER BY name, u.id`,
-    [enterpriseId],
-  );
+  return rows.map((row) => {
+    const item = serialize(row);
+    const slot = {
+      id: item.id,
+      startsAt: item.startsAt,
+      endsAt: item.endsAt,
+      location: item.location,
+      claimedBy:
+        row.claimed_enterprise_id === null
+          ? null
+          : { id: Number(row.claimed_enterprise_id), name: String(row.claimed_name) },
+    };
+    if (!readable(row)) return { ...slot, content: null };
+    return {
+      ...slot,
+      content: {
+        activityId: row.activity_id === null ? null : Number(row.activity_id),
+        title: item.title,
+        description: item.description,
+        type: item.type,
+        primaryLanguage: item.primaryLanguage,
+        titleI18n: item.titleI18n,
+        descriptionI18n: item.descriptionI18n,
+        guestSpeakers: item.guestSpeakers,
+        speakers: (links.get(item.id)?.speakers ?? []).map((s) => ({
+          userId: s.userId,
+          name: s.name,
+        })),
+      },
+    };
+  });
+}
+
+async function readReferences() {
   // Only public, live items: a company must never read a draft or an audience-restricted entry.
   const { rows: referenceRows } = await pool.query(
     `SELECT id, title, description, location, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
@@ -207,55 +234,62 @@ export async function listSlotsForEnterprise(enterpriseId: number) {
         AND cardinality(audiences) = 0
       ORDER BY starts_at, id`,
   );
+  return referenceRows.map((row) => ({
+    id: Number(row.id),
+    title: String(row.title),
+    description: (row.description as string | null) ?? null,
+    type: (row.type as string | null) ?? null,
+    location: (row.location as string | null) ?? null,
+    startsAt: (row.starts_at as Date).toISOString(),
+    endsAt: (row.ends_at as Date).toISOString(),
+    primaryLanguage: row.primary_language,
+    titleI18n: row.title_i18n ?? {},
+    descriptionI18n: row.description_i18n ?? {},
+  }));
+}
+
+/**
+ * The slots as one company sees them: free ones and its own with their
+ * content, other companies' without it (H68).
+ */
+export async function listSlotsForEnterprise(enterpriseId: number) {
+  const slots = await readSlots((holderId) => holderId === null || holderId === enterpriseId);
+  const { rows: representatives } = await pool.query<{ userId: number; name: string }>(
+    `SELECT u.id AS "userId", COALESCE(NULLIF(concat_ws(' ', u.name, u.surname), ''), u.email) AS name
+       FROM sponsors s
+       JOIN users u ON u.id = s.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL
+      WHERE s.enterprise_id = $1
+      ORDER BY name, u.id`,
+    [enterpriseId],
+  );
   return {
     representatives,
     claimsLeft: Math.max(
       0,
       (await getEnterpriseClaimLimit(pool, enterpriseId)) - (await countClaims(pool, enterpriseId)),
     ),
-    references: referenceRows.map((row) => ({
-      id: Number(row.id),
-      title: String(row.title),
-      description: (row.description as string | null) ?? null,
-      type: (row.type as string | null) ?? null,
-      location: (row.location as string | null) ?? null,
-      startsAt: (row.starts_at as Date).toISOString(),
-      endsAt: (row.ends_at as Date).toISOString(),
-      primaryLanguage: row.primary_language,
-      titleI18n: row.title_i18n ?? {},
-      descriptionI18n: row.description_i18n ?? {},
+    references: await readReferences(),
+    slots,
+  };
+}
+
+/** The organisation's view: every slot and every company's activities (H68, H69). */
+export async function listSponsorProgramme(actorId: number) {
+  const enterprises = new Map(
+    (await listEnterprises(actorId)).map((row) => [Number(row.id), String(row.name)]),
+  );
+  const [slots, references, activities] = await Promise.all([
+    readSlots((holderId) => holderId === null || enterprises.has(holderId)),
+    readReferences(),
+    readActivities([...enterprises.keys()]),
+  ]);
+  return {
+    references,
+    slots,
+    activities: activities.map(({ enterpriseId, ...activity }) => ({
+      ...activity,
+      enterprise: { id: enterpriseId, name: enterprises.get(enterpriseId) ?? "" },
     })),
-    slots: rows.map((row) => {
-      const item = serialize(row);
-      const slot = {
-        id: item.id,
-        startsAt: item.startsAt,
-        endsAt: item.endsAt,
-        location: item.location,
-        claimedBy:
-          row.claimed_enterprise_id === null
-            ? null
-            : { id: Number(row.claimed_enterprise_id), name: String(row.claimed_name) },
-      };
-      if (!readable(row)) return { ...slot, content: null };
-      return {
-        ...slot,
-        content: {
-          activityId: row.activity_id === null ? null : Number(row.activity_id),
-          title: item.title,
-          description: item.description,
-          type: item.type,
-          primaryLanguage: item.primaryLanguage,
-          titleI18n: item.titleI18n,
-          descriptionI18n: item.descriptionI18n,
-          guestSpeakers: item.guestSpeakers,
-          speakers: (links.get(item.id)?.speakers ?? []).map((s) => ({
-            userId: s.userId,
-            name: s.name,
-          })),
-        },
-      };
-    }),
   };
 }
 

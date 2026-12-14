@@ -57,6 +57,7 @@ import {
 } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
@@ -452,7 +453,7 @@ export function EditCard({
                         toast.success(t("challengeDeleted"), {
                           compactTitle: t("deleteChallenge"),
                         });
-                        router.push("/challenges");
+                        router.push(sponsorLogisticsHref("challenges"));
                       } catch (err) {
                         toast.error(
                           apiErrorText(err, t, t("couldNotDeleteChallenge")),

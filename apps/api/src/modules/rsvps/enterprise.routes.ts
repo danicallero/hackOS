@@ -1,11 +1,31 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { requireCapability } from "../../lib/capabilities.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { requireEnterpriseAccess } from "../sponsors/access.js";
-import { enterpriseRsvps } from "./enterprise.js";
+import { allEnterpriseRsvps, enterpriseRsvps } from "./enterprise.js";
 
 const enterpriseParam = { source: "params", field: "id" } as const;
+
+const members = z.array(
+  z.object({
+    userId: z.number(),
+    name: z.string().nullable(),
+    surname: z.string().nullable(),
+    items: z.array(
+      z.object({
+        activityId: z.number(),
+        name: z.string(),
+        date: z.string(),
+        startsAt: z.string(),
+        isMeal: z.boolean(),
+        answer: z.enum(["yes", "no", "unsure"]).nullable(),
+      }),
+    ),
+  }),
+);
 
 export function registerEnterpriseRsvpRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
@@ -28,29 +48,31 @@ export function registerEnterpriseRsvpRoutes(app: FastifyInstance): void {
           "(same eligibility as GET /api/me/rsvps, meals or not), names in the caller's language. Read-only: " +
           "each person answers through their own RSVP. Carries names and answers only, never food " +
           "intolerances, dietary notes or other personal data.",
+        response: { 200: z.object({ members }) },
+      },
+    },
+    async (req) => enterpriseRsvps(req.userId as number, req.params.id),
+  );
+
+  api.get(
+    "/api/logistics/rsvps/enterprises",
+    {
+      preHandler: requireCapability(CAPABILITIES.LOGISTICS_STATS),
+      config: routeAccess({ kind: "capability", capability: CAPABILITIES.LOGISTICS_STATS }),
+      schema: {
+        summary: "Every company's members and their RSVPs",
+        description:
+          "The view of GET /api/enterprises/:id/rsvps for all companies of the viewed edition, by name, including " +
+          "those without members (H43, H55). Same eligibility and fields: names and answers only, never food " +
+          "intolerances, dietary notes or other personal data. Read-only, and within the review-fixture boundary. " +
+          "Requires logistics statistics access, like the per-person RSVP list.",
         response: {
           200: z.object({
-            members: z.array(
-              z.object({
-                userId: z.number(),
-                name: z.string().nullable(),
-                surname: z.string().nullable(),
-                items: z.array(
-                  z.object({
-                    activityId: z.number(),
-                    name: z.string(),
-                    date: z.string(),
-                    startsAt: z.string(),
-                    isMeal: z.boolean(),
-                    answer: z.enum(["yes", "no", "unsure"]).nullable(),
-                  }),
-                ),
-              }),
-            ),
+            enterprises: z.array(z.object({ id: z.number(), name: z.string(), members })),
           }),
         },
       },
     },
-    async (req) => enterpriseRsvps(req.userId as number, req.params.id),
+    async (req) => allEnterpriseRsvps(req.userId as number),
   );
 }

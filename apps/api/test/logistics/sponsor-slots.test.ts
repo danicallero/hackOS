@@ -827,3 +827,53 @@ describe("staff slot assignment", () => {
     expect([a.id, b.id]).toContain((await item(id)).claimed_enterprise_id);
   });
 });
+
+describe("the organisation's view of slots and activities", () => {
+  const overview = (as: number) => call(as, "GET", "/api/schedule/sponsor-slots");
+
+  it("shows every company's hours and talks, placed or not", async () => {
+    const manager = await staff();
+    const [acme, globex] = [await company("Acme"), await company("Globex")];
+    const [taken, free] = [await slot(manager), await slot(manager, { title: "Open talk" })];
+    const placed = await activity(acme);
+    const waiting = await activity(globex, { title: "Still looking for a time" });
+    await claim(acme, taken, placed);
+
+    const sponsors = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    for (const actor of [manager, sponsors]) {
+      const res = await overview(actor);
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.slots).toMatchObject([
+        {
+          id: taken,
+          claimedBy: { id: acme.id, name: "Acme" },
+          content: { title: "Rust at scale", activityId: placed },
+        },
+        { id: free, claimedBy: null, content: { title: "Open talk", activityId: null } },
+      ]);
+      expect(body.activities).toMatchObject([
+        { id: placed, scheduleId: taken, enterprise: { id: acme.id, name: "Acme" } },
+        { id: waiting, scheduleId: null, enterprise: { id: globex.id, name: "Globex" } },
+      ]);
+    }
+  });
+
+  it("refuses representatives and read-only schedule holders", async () => {
+    const acme = await company("Acme");
+    const reader = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_READ]);
+    for (const actor of [acme.rep, reader]) expect((await overview(actor)).statusCode).toBe(403);
+  });
+
+  it("leaves out what a review-fixture company wrote", async () => {
+    const manager = await staff();
+    const demo = await company("Demo");
+    const slotId = await slot(manager);
+    await claim(demo, slotId, await activity(demo));
+    await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [demo.rep]);
+
+    const body = (await overview(manager)).json();
+    expect(body.activities).toEqual([]);
+    expect(body.slots).toMatchObject([{ id: slotId, content: null }]);
+  });
+});

@@ -20,6 +20,7 @@ import { useLocale } from "@/lib/i18n";
 import { isFromBuilder, type JudgingDemoForm, readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
 import { useSessionContext } from "@/lib/session";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { JUDGING_ANCHORS, judgingAnchor } from "../judging-anchors";
 import { JudgingSourceProvider } from "../judging-source";
 import { JudgingWorkspace } from "../judging-workspace";
@@ -208,7 +209,7 @@ function DemoBanner({ fromBuilder }: { fromBuilder: boolean }) {
           </Button>
           <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} size="sm" variant="outline" asChild>
             <Link
-              href={canUseJudging ? "/judging" : "/challenges"}
+              href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
               onClick={(event) => {
                 // Back to the builder, still open in the tab this one came from.
                 if (!fromBuilder || !window.opener) return;

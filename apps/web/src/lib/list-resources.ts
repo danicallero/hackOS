@@ -40,10 +40,6 @@ export function fetchListResource<T>(resource: ListResource, signal?: AbortSigna
 /** List resources a link to `href` will read, for the caller's capabilities. */
 function resourcesFor(href: string, can: (capability: Capability) => boolean): ListResource[] {
   switch (href) {
-    case "/challenges":
-      return [
-        challengesResource(can(CAPABILITIES.SPONSORS_MANAGE) || can(CAPABILITIES.QUEUE_ADMIN)),
-      ];
     case "/enterprises":
       return can(CAPABILITIES.SPONSORS_MANAGE) ? [enterprisesResource] : [];
     case "/applications":

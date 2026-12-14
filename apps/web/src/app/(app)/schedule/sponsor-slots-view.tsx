@@ -7,6 +7,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { SectionCard } from "@/components/common/section-card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
@@ -14,7 +15,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
-import { SponsorHours } from "./sponsor-hours";
+import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
@@ -102,6 +103,32 @@ export function SponsorScheduleTab() {
     return slots.filter((option) => option.id === slot.id || !option.claimedBy);
   }
 
+  function hourLook(slot: SponsorSlot): HourLook {
+    if (!slot.claimedBy) {
+      if (claimsLeft === 0) return { state: "free", name: t("slotFree") };
+      return {
+        state: "free",
+        name: t("sponsorBook"),
+        add: true,
+        onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
+      };
+    }
+    if (slot.claimedBy.id !== enterpriseId)
+      return { state: "other", name: `${t("slotTaken")}, ${slot.claimedBy.name}` };
+    return {
+      state: "filled",
+      name: slot.content?.activityId
+        ? resolveScheduleText(slot.content, language).title
+        : t("sponsorTalkUntitled"),
+      note: t("sponsorMine"),
+      onPress: () =>
+        setOpen({
+          kind: "talk",
+          talk: talks.find((own) => own.slot?.id === slot.id) ?? { slot, activity: null },
+        }),
+    };
+  }
+
   const talk = open?.kind === "talk" ? open.talk : null;
   const booked = talk?.slot?.claimedBy?.id === enterpriseId;
 
@@ -111,10 +138,36 @@ export function SponsorScheduleTab() {
         <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
           <SponsorTalks
             talks={talks}
-            busy={busy}
-            onEdit={(next) => setOpen({ kind: "talk", talk: next })}
-            onCancel={(slot) => setOpen({ kind: "cancel", slot })}
-            onDelete={(activity) => setOpen({ kind: "delete", activity })}
+            actions={(next) => {
+              const { slot, activity } = next;
+              return (
+                <>
+                  <Button
+                    variant={slot && activity ? "outline" : "default"}
+                    disabled={busy}
+                    onClick={() => setOpen({ kind: "talk", talk: next })}
+                  >
+                    {t(
+                      !slot
+                        ? "sponsorChooseHour"
+                        : activity
+                          ? "sponsorTalkEdit"
+                          : "sponsorTalkWrite",
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      if (slot) setOpen({ kind: "cancel", slot });
+                      else if (activity) setOpen({ kind: "delete", activity });
+                    }}
+                  >
+                    {t(slot ? "sponsorCancelBooking" : "deleteAction")}
+                  </Button>
+                </>
+              );
+            }}
           />
         </SectionCard>
       )}
@@ -133,22 +186,7 @@ export function SponsorScheduleTab() {
             </span>
           }
         >
-          <SponsorHours
-            slots={slots}
-            references={data.references}
-            enterpriseId={enterpriseId}
-            canBook={claimsLeft > 0}
-            busy={busy}
-            onBook={(slot) =>
-              setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } })
-            }
-            onEdit={(slot) =>
-              setOpen({
-                kind: "talk",
-                talk: talks.find((own) => own.slot?.id === slot.id) ?? { slot, activity: null },
-              })
-            }
-          />
+          <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
         </SectionCard>
       )}
 

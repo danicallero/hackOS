@@ -23,23 +23,30 @@ type Entry = SponsorSlot | SponsorReference;
 
 const isSlot = (entry: Entry): entry is SponsorSlot => "claimedBy" in entry;
 
-/** H68: every hour for companies on the day's agenda; a free one is booked from its block. */
+/** What an hour's block says to whoever is looking, and what pressing it does. */
+export interface HourLook {
+  /** `free` to take, `filled` by a company of interest, or somebody else's. */
+  state: "free" | "filled" | "other";
+  name: string;
+  detail?: string;
+  /** Read out with the block, where only its colour says it. */
+  note?: string;
+  /** A free hour offered as something to add. */
+  add?: boolean;
+  onPress?: () => void;
+}
+
+/** H68: every hour for companies on the day's agenda, pressed to act on it. */
 export function SponsorHours({
   slots,
   references,
-  enterpriseId,
-  canBook,
   busy,
-  onBook,
-  onEdit,
+  look,
 }: {
   slots: SponsorSlot[];
   references: SponsorReference[];
-  enterpriseId: number;
-  canBook: boolean;
   busy: boolean;
-  onBook: (slot: SponsorSlot) => void;
-  onEdit: (slot: SponsorSlot) => void;
+  look: (slot: SponsorSlot) => HourLook;
 }) {
   const zone = useEventTimeZone();
   const days = calendarDays(slots, [], "", zone);
@@ -61,13 +68,10 @@ export function SponsorHours({
             <HourBlock
               key={item.id}
               entry={item}
-              mine={isSlot(item) && item.claimedBy?.id === enterpriseId}
-              canBook={canBook}
+              look={isSlot(item) ? look(item) : null}
               busy={busy}
               short={end - start < 60}
               style={style}
-              onBook={onBook}
-              onEdit={onEdit}
             />
           )}
         />
@@ -78,69 +82,63 @@ export function SponsorHours({
 
 function HourBlock({
   entry,
-  mine,
-  canBook,
+  look,
   busy,
   short,
   style,
-  onBook,
-  onEdit,
 }: {
   entry: Entry;
-  mine: boolean;
-  canBook: boolean;
+  /** Null for an item shown only as context. */
+  look: HourLook | null;
   busy: boolean;
   /** Under an hour there is room for one line only. */
   short: boolean;
   style: React.CSSProperties;
-  onBook: (slot: SponsorSlot) => void;
-  onEdit: (slot: SponsorSlot) => void;
 }) {
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
-  const slot = isSlot(entry) ? entry : null;
-  const free = slot !== null && !slot.claimedBy;
-  const bookable = free && canBook;
   const time = hourRange(entry, language, zone);
-  const place = entry.location ?? (free || mine ? t("sponsorRoomPending") : null);
-
-  let name: string;
-  if (!isSlot(entry)) name = resolveScheduleText(entry, language).title;
-  else if (bookable) name = t("sponsorBook");
-  else if (free) name = t("slotFree");
-  else if (!mine) name = `${t("slotTaken")}, ${entry.claimedBy?.name}`;
-  else if (entry.content?.activityId) name = resolveScheduleText(entry.content, language).title;
-  else name = t("sponsorTalkUntitled");
-
-  const label = [time, mine && t("sponsorMine"), name, place].filter(Boolean).join(", ");
+  const place = entry.location ?? (look && look.state !== "other" ? t("sponsorRoomPending") : null);
+  const name = look ? look.name : resolveScheduleText(entry as SponsorReference, language).title;
+  const label = [time, look?.note, name, look?.detail, place].filter(Boolean).join(", ");
   const className = cn(
     "absolute overflow-hidden rounded px-2 py-1 text-left text-xs leading-tight",
     short ? "flex items-center gap-2 whitespace-nowrap" : "flex flex-col justify-start",
-    !slot && "border bg-muted text-muted-foreground",
-    slot && !free && !mine && "bg-border text-muted-foreground",
-    free && "border-2 border-dashed border-chart-1 bg-background",
-    mine && "bg-chart-1 text-background",
-    (bookable || mine) &&
+    !look && "border bg-muted text-muted-foreground",
+    look?.state === "other" && "bg-border text-muted-foreground",
+    look?.state === "free" && "border-2 border-dashed border-chart-1 bg-background",
+    look?.state === "filled" && "bg-chart-1 text-background",
+    look?.onPress &&
       "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
-    bookable && "hover:border-solid hover:bg-accent",
+    look?.onPress && look.state === "free" && "hover:border-solid hover:bg-accent",
   );
   const body = (
     <>
-      <span className="font-medium tabular-nums">{time}</span>
+      <span className={cn("font-medium tabular-nums", look?.detail && "truncate")}>
+        {look?.detail && place ? `${time}, ${place}` : time}
+      </span>
       <span
         className={cn(
           "flex min-w-0 items-center gap-1 text-sm",
-          (bookable || mine) && "font-semibold",
+          (look?.onPress || look?.state === "filled") && "font-semibold",
         )}
       >
-        {bookable && <PlusIcon aria-hidden="true" weight="bold" className="size-3.5 shrink-0" />}
-        <span className={cn("wrap-anywhere", short ? "truncate" : "line-clamp-2")}>{name}</span>
+        {look?.add && <PlusIcon aria-hidden="true" weight="bold" className="size-3.5 shrink-0" />}
+        <span
+          className={cn(
+            "wrap-anywhere",
+            short ? "truncate" : look?.detail ? "line-clamp-1" : "line-clamp-2",
+          )}
+        >
+          {name}
+        </span>
       </span>
-      {place && <span className="truncate">{place}</span>}
+      {look?.detail && <span className="truncate">{look.detail}</span>}
+      {place && !look?.detail && <span className="truncate">{place}</span>}
     </>
   );
 
-  if (slot && (bookable || mine))
+  if (look?.onPress)
     return (
       <button
         type="button"
@@ -149,7 +147,7 @@ function HourBlock({
         disabled={busy}
         className={className}
         style={style}
-        onClick={() => (mine ? onEdit(slot) : onBook(slot))}
+        onClick={look.onPress}
       >
         {body}
       </button>

@@ -28,9 +28,11 @@ type Data = { enterprises: SheetCompany[]; items: Item[]; settings: SponsorPage 
 /** H72: merchandising as an embeddable sheet; the host supplies layout and heading. */
 export function MerchSheet({
   scope,
+  companyId,
   header,
 }: {
   scope: SheetScope;
+  companyId?: number;
   header?: (actions: React.ReactNode) => React.ReactNode;
 }) {
   const { t } = useLocale();
@@ -175,6 +177,7 @@ export function MerchSheet({
         </>
       }
       searchLabel={t("merchSearch")}
+      companyId={companyId}
       searchText={(row) => `${row.item} ${row.observations}`}
       filters={filters}
       passes={(row) => locations.length === 0 || locations.includes(row.location)}

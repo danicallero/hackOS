@@ -221,17 +221,34 @@ describe("sponsor queue management (H46/H55)", () => {
 });
 
 describe("sponsor logistics page (H55)", () => {
-  it("replaces the separate challenges and merchandising entries for representatives", () => {
-    const hrefs = visibleHrefs(contextFor([], { isSponsorRep: true }));
+  const views = (ctx: NavVisibilityContext) =>
+    visibleSubDestinations((item) => isNavItemVisible(item, ctx))
+      .filter(({ parent }) => parent.href === "/sponsor-logistics")
+      .map(({ item }) => item.href.split("tab=")[1]);
+
+  it.each([
+    ["a representative", contextFor([], { isSponsorRep: true })],
+    ["a sponsor manager", contextFor([CAPABILITIES.SPONSORS_MANAGE])],
+  ])("is the one entry for challenges and merchandising of %s", (_who, ctx) => {
+    const hrefs = visibleHrefs(ctx);
     expect(hrefs).toContain("/sponsor-logistics");
     expect(hrefs).not.toContain("/challenges");
     expect(hrefs).not.toContain("/sponsor-merch");
   });
 
-  it("keeps the global pages, and no portal page, for staff", () => {
-    const hrefs = visibleHrefs(contextFor([CAPABILITIES.SPONSORS_MANAGE]));
-    expect(hrefs).toEqual(expect.arrayContaining(["/challenges", "/sponsor-merch"]));
-    expect(hrefs).not.toContain("/sponsor-logistics");
+  it("lists only the views each capability opens", () => {
+    expect(views(contextFor([], { isSponsorRep: true }))).toEqual([
+      "merch",
+      "challenges",
+      "rsvp",
+      "schedule",
+    ]);
+    expect(views(contextFor([CAPABILITIES.SPONSORS_MANAGE]))).toEqual([
+      "merch",
+      "challenges",
+      "schedule",
+    ]);
+    expect(views(contextFor([CAPABILITIES.QUEUE_ADMIN]))).toEqual(["challenges"]);
   });
 });
 
@@ -241,8 +258,7 @@ describe("admin wildcard (H8)", () => {
   it("sees every workspace and every item", () => {
     expect(visibleWorkspaceIds(ctx)).toEqual(WORKSPACES.map((w) => w.id));
     for (const item of WORKSPACES.flatMap((w) => w.items)) {
-      // The representatives' page follows the company link, not capabilities.
-      expect(isNavItemVisible(item, ctx)).toBe(!item.sponsorOnly);
+      expect(isNavItemVisible(item, ctx)).toBe(true);
     }
   });
 });

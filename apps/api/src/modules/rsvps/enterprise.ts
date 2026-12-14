@@ -1,13 +1,15 @@
+import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { ForbiddenError } from "../../lib/errors.js";
 import { currentEventKey } from "../event/context.js";
-import { attendanceKind } from "../identity/attendance.js";
-import { offeredRsvps } from "./service.js";
+import { listEnterprises } from "../sponsors/service.js";
+import { offeredRsvpsByUser } from "./service.js";
 
 /**
- * Company members see each other's RSVPs, read-only (H43, H55). Being linked to
- * the company is the only grant, so sponsors:manage alone does not open it, and
- * no dietary or health data is part of the view.
+ * Company members' RSVPs, read-only (H43, H55): a member sees their own
+ * company through the link alone, so sponsors:manage alone does not open it;
+ * logistics:stats, which already reads who answered what, sees every company.
+ * No dietary or health data is part of either view.
  */
 
 async function assertBelongs(userId: number, enterpriseId: number) {
@@ -22,40 +24,71 @@ async function assertBelongs(userId: number, enterpriseId: number) {
     });
 }
 
-export async function enterpriseRsvps(actorId: number, enterpriseId: number) {
-  await assertBelongs(actorId, enterpriseId);
-  const [eventKey, viewer, { rows }] = await Promise.all([
-    currentEventKey(pool),
-    pool.query<{ language: "es" | "gl" | "en" }>(`SELECT language FROM users WHERE id = $1`, [
-      actorId,
-    ]),
-    pool.query<{ id: number; name: string | null; surname: string | null }>(
-      `SELECT u.id, u.name, u.surname
-         FROM sponsors s JOIN users u ON u.id = s.user_id
-        WHERE s.enterprise_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL
+async function membersByEnterprise(viewerId: number, enterpriseIds: number[]) {
+  const eventKey = await currentEventKey(pool);
+  const [viewer, { rows }] = await Promise.all([
+    pool.query<{ language: Language }>(`SELECT language FROM users WHERE id = $1`, [viewerId]),
+    pool.query<{
+      enterprise_id: number;
+      id: number;
+      name: string | null;
+      surname: string | null;
+      kind: string | null;
+    }>(
+      `SELECT s.enterprise_id, u.id, u.name, u.surname, k.kind
+         FROM sponsors s
+         JOIN users u ON u.id = s.user_id
+         LEFT JOIN event_attendance_kinds k ON k.user_id = u.id AND k.event_key = $2
+        WHERE s.enterprise_id = ANY($1::int[])
+          AND u.account_state = 'active' AND u.anonymized_at IS NULL
         ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
-      [enterpriseId],
+      [enterpriseIds, eventKey],
     ),
   ]);
-  const language = viewer.rows[0]?.language ?? "en";
-  const members = await Promise.all(
-    rows.map(async (row) => {
-      const kind = await attendanceKind(pool, row.id);
-      const offered = await offeredRsvps(pool, row.id, kind, eventKey, language);
-      return {
+  const kinds = new Map(rows.map((row) => [row.id, row.kind]));
+  const offered = await offeredRsvpsByUser(
+    pool,
+    [...kinds].map(([userId, kind]) => ({ userId, kind })),
+    eventKey,
+    viewer.rows[0]?.language ?? "en",
+  );
+  return (enterpriseId: number) =>
+    rows
+      .filter((row) => row.enterprise_id === enterpriseId)
+      .map((row) => ({
         userId: row.id,
         name: row.name,
         surname: row.surname,
-        items: offered.map(({ activityId, name, date, startsAt, isMeal, answer }) => ({
-          activityId,
-          name,
-          date,
-          startsAt,
-          isMeal,
-          answer,
-        })),
-      };
-    }),
+        items: (offered.get(row.id) ?? []).map(
+          ({ activityId, name, date, startsAt, isMeal, answer }) => ({
+            activityId,
+            name,
+            date,
+            startsAt,
+            isMeal,
+            answer,
+          }),
+        ),
+      }));
+}
+
+export async function enterpriseRsvps(actorId: number, enterpriseId: number) {
+  await assertBelongs(actorId, enterpriseId);
+  const members = await membersByEnterprise(actorId, [enterpriseId]);
+  return { members: members(enterpriseId) };
+}
+
+export async function allEnterpriseRsvps(actorId: number) {
+  const enterprises = await listEnterprises(actorId);
+  const members = await membersByEnterprise(
+    actorId,
+    enterprises.map((enterprise) => Number(enterprise.id)),
   );
-  return { members };
+  return {
+    enterprises: enterprises.map((enterprise) => ({
+      id: Number(enterprise.id),
+      name: String(enterprise.name),
+      members: members(Number(enterprise.id)),
+    })),
+  };
 }

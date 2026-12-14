@@ -60,6 +60,11 @@ export interface SponsorWorkspace {
   activities: SponsorActivity[];
 }
 
+/** Every company's hours and talks, as the organisation sees them (H68, H69). */
+export interface SponsorProgrammeData extends Pick<SponsorWorkspace, "references" | "slots"> {
+  activities: (SponsorActivity & { enterprise: { id: number; name: string } })[];
+}
+
 /** H68: a company staff can give a slot to, with the activities it could place there. */
 export interface AssignmentCompany {
   id: number;
@@ -95,6 +100,8 @@ const once = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } });
 
 export const sponsorSlotsApi = {
   workspace,
+  programme: (signal?: AbortSignal) =>
+    api.get<SponsorProgrammeData>("/api/schedule/sponsor-slots", { signal }),
   claim: (enterpriseId: number, slotId: number) =>
     api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`, undefined, once()),
   release: (enterpriseId: number, slotId: number) =>

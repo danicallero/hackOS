@@ -4,6 +4,7 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
+import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { Label } from "@/components/ui/label";
@@ -89,6 +90,36 @@ export function useSlotAssignment(
   };
 }
 
+/** Taking a slot from the company that holds it asks first. */
+export function ConfirmSlotTakeaway({
+  assignment,
+  onCancel,
+  onConfirm,
+}: {
+  assignment: Pick<ReturnType<typeof useSlotAssignment>, "enterpriseId" | "claim">;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useLocale();
+  const releasing = assignment.enterpriseId === null;
+  return (
+    <AlertModal
+      open
+      title={t(releasing ? "slotReleaseTitle" : "slotReassignTitle")}
+      description={
+        releasing
+          ? t("slotReleaseConsequence")
+          : t("slotReassignConsequence", { name: assignment.claim?.name ?? "" })
+      }
+      cancelLabel={t("cancel")}
+      confirmLabel={t(releasing ? "slotRelease" : "slotReassign")}
+      destructive
+      onOpenChange={onCancel}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
 export function SponsorshipFields({
   values,
   setValues,
@@ -153,7 +184,11 @@ export function SponsorshipFields({
   );
 }
 
-function SlotAssignment({ assignment }: { assignment: ReturnType<typeof useSlotAssignment> }) {
+export function SlotAssignment({
+  assignment,
+}: {
+  assignment: ReturnType<typeof useSlotAssignment>;
+}) {
   const { t } = useLocale();
   const { claim, companies, enterpriseId, activityId } = assignment;
   // The holder stays selectable and named while the options load, or if it is no longer listed.

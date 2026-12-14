@@ -28,12 +28,12 @@ import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/ssr/Storefront";
 import { TagIcon } from "@phosphor-icons/react/dist/ssr/Tag";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/ssr/TelevisionSimple";
-import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
+import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logistics";
 
 export interface NavItem {
   title: import("./i18n").MessageKey;
@@ -46,8 +46,6 @@ export interface NavItem {
   anyCapability?: Capability[];
   /** Visible to linked sponsor representatives (association-based portal, H55). */
   sponsorVisible?: boolean;
-  /** Only for linked sponsor representatives: their portal page (H55). */
-  sponsorOnly?: boolean;
   /** Visible to users assigned as judges to at least one room (association-based, H55). */
   judgeVisible?: boolean;
   /** Hidden from accounts without current role-derived event access. */
@@ -91,9 +89,12 @@ interface Workspace {
 export function workspaceForPath(pathname: string): Workspace | null {
   let best: { workspace: Workspace; length: number } | null = null;
   for (const workspace of WORKSPACES) {
-    for (const item of workspace.items) {
-      if (pathname !== item.href && !pathname.startsWith(`${item.href}/`)) continue;
-      if (!best || item.href.length > best.length) best = { workspace, length: item.href.length };
+    for (const path of workspace.items.flatMap((item) => [
+      item.href,
+      ...(item.activePaths ?? []),
+    ])) {
+      if (pathname !== path && !pathname.startsWith(`${path}/`)) continue;
+      if (!best || path.length > best.length) best = { workspace, length: path.length };
     }
   }
   return best?.workspace ?? null;
@@ -148,7 +149,6 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
-  if (item.sponsorOnly) return ctx.isSponsorRep;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
   if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
   if (item.statisticsVisible && ctx.hasStatisticsPanels) return true;
@@ -191,7 +191,10 @@ const sub = (
   title: NavItem["title"],
   href: string,
   icon: PhosphorIcon,
-  gate: Pick<NavItem, "capability" | "anyCapability" | "hideForPureApplicant"> = {},
+  gate: Pick<
+    NavItem,
+    "capability" | "anyCapability" | "sponsorVisible" | "hideForPureApplicant"
+  > = {},
 ): NavItem => ({ title, href, icon, ...gate });
 
 /**
@@ -561,24 +564,20 @@ export const WORKSPACES: Workspace[] = [
         sponsorVisible: true,
       },
       {
-        // H55/H71/H72: a representative's merchandising, challenges, company
-        // RSVPs and schedule. Staff keep the global pages below.
+        // H55/H71/H72: the same page for a company member and for staff, who
+        // see every company. Each view keeps its own gate.
         title: "sponsorLogistics",
         href: "/sponsor-logistics",
         icon: PackageIcon,
-        sponsorOnly: true,
-        subItems: [
-          sub("sponsorMerch", "/sponsor-logistics?tab=merch", PackageIcon),
-          sub("challenges", "/sponsor-logistics?tab=challenges", TrophyIcon),
-          sub("rsvpOverviewTitle", "/sponsor-logistics?tab=rsvp", UserCheckIcon),
-          sub("sponsorScheduleTab", "/sponsor-logistics?tab=schedule", CalendarDotsIcon),
-        ],
-      },
-      {
-        title: "challenges",
-        href: "/challenges",
-        icon: TrophyIcon,
+        activePaths: ["/challenges"],
         anyCapability: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN],
+        sponsorVisible: true,
+        subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
+          sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
+            anyCapability: view.staff,
+            sponsorVisible: true,
+          }),
+        ),
       },
       {
         // #935: which companies attendees can collect by scanning, and the
@@ -587,12 +586,6 @@ export const WORKSPACES: Workspace[] = [
         title: "companyTags",
         href: "/company-tags",
         icon: StorefrontIcon,
-        capability: CAPABILITIES.SPONSORS_MANAGE,
-      },
-      {
-        title: "sponsorMerch",
-        href: "/sponsor-merch",
-        icon: PackageIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
       },
       {

@@ -37,6 +37,7 @@ import { scheduleResource } from "@/lib/list-resources";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { peekServerState } from "@/lib/server-state";
 import { useCan, useSessionContext } from "@/lib/session";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
@@ -82,7 +83,7 @@ export default function SchedulePage() {
 
   if (!canRead) {
     // H68: a company representative without the staff view books hours from Logistics.
-    if (me?.isSponsorRep) redirect("/sponsor-logistics?tab=schedule");
+    if (me?.isSponsorRep) redirect(sponsorLogisticsHref("schedule"));
     return <AccessDenied ask={t("manageSchedule")} />;
   }
   return <ManageSchedule canEdit={canEdit} />;

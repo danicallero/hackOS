@@ -16,11 +16,10 @@ window.matchMedia = vi.fn().mockReturnValue({
   removeEventListener: vi.fn(),
 });
 const session = vi.hoisted(() => ({ admin: true }));
-const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: navigation.replace }),
+  useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/challenges",
-  useSearchParams: () => new URLSearchParams(navigation.search),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/i18n", () => {
   const value = { t: (key: string) => key, language: "en" };
@@ -47,7 +46,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import { ChallengesSheet } from "./challenges-sheet";
-import ChallengesPage from "./page";
 
 const challenge = (id: number, company: number, extra: object = {}) => ({
   id,
@@ -80,7 +78,6 @@ beforeEach(() => {
   resetServerStateForTests();
   sessionStorage.clear();
   session.admin = true;
-  navigation.search = "";
   rows = [challenge(1, 3), challenge(2, 4)];
   vi.mocked(api.get).mockImplementation((async (path: string) => {
     if (path === "/api/sponsor-pages/challenges") {
@@ -182,12 +179,10 @@ describe("challenges sheet (H44, H71)", () => {
     expect(document.querySelector("#challenges-draft-item")).toBeNull();
   });
 
-  it("opens filtered by the company in the address and then drops the parameter", async () => {
-    navigation.search = "company=4";
+  it("opens filtered by the company a link names", async () => {
     await act(async () => {
-      root.render(<ChallengesPage />);
+      root.render(<ChallengesSheet scope="all" companyId={4} />);
     });
     expect(names()).toEqual(["Challenge 2"]);
-    expect(navigation.replace).toHaveBeenCalledWith("/challenges", { scroll: false });
   });
 });

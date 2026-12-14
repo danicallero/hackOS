@@ -135,9 +135,34 @@ workspace never over-grants access.
 | Live judging | Queue operations (tabs: All rooms overview · Judging queues · Room configuration), Judging, Reviews | `queue:operate`, `queue:admin`, `judge:panel`, an assigned-judge association (Judging); The Room configuration tab is `queue:admin` only — a sponsor rep routes their queues to their pooled rooms from Queue operations' Queues tab, not from room administration |
 | Logistics | Accreditation and presence, Meals and activities (tabs: Activities · Meals), Logistics stats | `accredit:scan` or `presence:scan` (Accreditation and presence — a single unified scan/people-finder/hours station), `activity:scan` (Meals and activities — one unified scan station), `logistics:stats` (each item its own capability — H22-H27 per-station gating) |
 | Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage`. Representatives without the staff view book their hours from Logistics; `/schedule` takes them there (H68) |
-| Sponsors | Enterprises, Logistics (`/sponsor-logistics`), Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Logistics: sponsor-rep association only; views beside the title, as on Home, with the open view's actions on the same row: Merchandising · Challenges · RSVP · Talks; it replaces the Challenges, Merchandising and schedule entries for representatives, and `/challenges` and `/sponsor-merch` take representatives without a staff capability there; Challenges: `sponsors:manage` or `queue:admin`; Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Merchandising: `sponsors:manage`; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
+| Sponsors | Enterprises, Logistics (`/sponsor-logistics`), Company tags (`/company-tags`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Logistics: any of the three; see [Sponsor logistics](#sponsor-logistics); Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
 | Event setup (`Configuración` in es/gl) | Event settings, Libraries | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab |
 | Access and audit | Users, Permissions, Reports, Audit log | `users:read`, `permissions:manage`, `users:write` or `projects:edit` (Reports), `audit:read` |
+
+#### Sponsor logistics
+
+`/sponsor-logistics` is one page for company members and for the organisation
+(H55, H71, H72). Its views sit beside the title, as on Home, with the open
+view's actions on the same row. Each view decides whose data it shows: every
+company's with one of its capabilities, otherwise the viewer's own company's
+for a member, otherwise the view is hidden. Staff who also belong to a company
+therefore see every company wherever they hold the capability, and keep their
+company's side of the rest.
+
+| View (`?tab=`) | Every company with |
+| --- | --- |
+| Merchandising (`merch`) | `sponsors:manage` |
+| Challenges (`challenges`) | `sponsors:manage`, `queue:admin` or `challenges:manage` |
+| RSVP (`rsvp`) | `logistics:stats` |
+| Talks (`schedule`) | `schedule:manage` or `sponsors:manage` |
+
+The views and their capabilities are declared once, in
+`apps/web/src/lib/sponsor-logistics.ts`. The sidebar entry needs
+`sponsors:manage`, `queue:admin` or the company association; holders of only
+another view's capability can still open the page by link. `?company=<id>` opens
+Merchandising, Challenges or RSVP filtered by that company. `/challenges` and
+`/sponsor-merch` redirect to their view, keeping `company`; `/challenges/:id`
+is still the challenge editor.
 
 The web navigation uses Phosphor concept icons: `Package` for the Logistics
 workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the Audit log.
@@ -439,7 +464,7 @@ despite a working API.
   [Principle](#principle)). `GET /api/repos`
   (`resolveRepoScope` in `apps/api/src/modules/projects/routes.ts`) scopes
   correctly for both already; only the frontend gate needs to match.
-- `apps/web/src/app/(app)/challenges/page.tsx` and
+- `apps/web/src/app/(app)/sponsor-logistics/layout.tsx` and
   `apps/web/src/app/(app)/enterprises/page.tsx` gate on `isSponsorRep`.
   `apps/web/src/app/(app)/queue/rooms/page.tsx` does not: pooling a
   room into an enterprise is `queue:admin` only.
@@ -583,7 +608,7 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/challenge/:id` | `/event` (public: `/`) |
 | `/applications/:id` | `/applications` |
 | `/audit/:id` | `/audit` |
-| `/challenges/:id` | `/challenges` |
+| `/challenges/:id` | `/sponsor-logistics?tab=challenges` |
 | `/enterprises/:id` | `/enterprises` (none on a representative's only company) |
 | `/gallery/:id` | `/gallery` |
 | `/my-applications/:id` | `/my-applications` |
