@@ -51,7 +51,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { capabilityDescription, prettifyCapability } from "@/lib/capability-presentation";
+import { capabilityTitle } from "@/lib/capability-presentation";
 import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -546,12 +546,7 @@ function KindEditor({
       {setting.requiredCapability && (
         <div className="space-y-1">
           <p className="type-label text-muted-foreground">{t("liveActivityRequiredPermission")}</p>
-          <p className="text-sm font-medium">{prettifyCapability(setting.requiredCapability, t)}</p>
-          {capabilityDescription(setting.requiredCapability, t) && (
-            <p className="text-muted-foreground text-xs">
-              {capabilityDescription(setting.requiredCapability, t)}
-            </p>
-          )}
+          <p className="text-sm font-medium">{capabilityTitle(setting.requiredCapability, t)}</p>
         </div>
       )}
 
