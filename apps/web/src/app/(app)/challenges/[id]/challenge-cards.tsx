@@ -393,12 +393,17 @@ export function EditCard({
                 <BulkEnrollment challengeId={challenge.id} />
               </EditorSection>
             )}
-            <EditorSection title={t("historyTabLabel")}>
-              <VersionHistory
-                challengeId={challenge.id}
-                challengeName={textForDisplay(challenge.title)}
-                onRestored={onSaved}
-              />
+            <EditorSection
+              title={t("historyTabLabel")}
+              action={
+                <VersionHistory
+                  challengeId={challenge.id}
+                  challengeName={textForDisplay(challenge.title)}
+                  onRestored={onSaved}
+                />
+              }
+            >
+              {null}
             </EditorSection>
             {canAdmin && (
               <EditorSection title={t("dangerZoneTitle")}>
