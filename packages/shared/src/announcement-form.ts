@@ -61,7 +61,7 @@ export function emptyAnnouncementForm(): AnnouncementFormValues {
       gl: { title: "", body: "" },
       en: { title: "", body: "" },
     },
-    notifyUsers: false,
+    notifyUsers: true,
     screenPlacement: "none",
     publishAt: null,
     expiresAt: null,
@@ -77,4 +77,79 @@ export function targetingModeOf(values: AnnouncementInput): TargetingMode {
   if (values.recipientUserIds.length > 0) return "specific";
   if (values.roleIds.length > 0 || values.intoleranceIds.length > 0) return "roles";
   return "everyone";
+}
+
+export type AnnouncementDestinationProblem = "destination" | "channel" | "audience";
+
+/** H50: blocks saving. The API reads an empty role or person selection as everyone. */
+export function announcementDestinationProblem(
+  values: AnnouncementInput,
+  mode: TargetingMode,
+): AnnouncementDestinationProblem | null {
+  if (!values.notifyUsers) return values.screenPlacement === "none" ? "destination" : null;
+  if (values.channels.length === 0) return "channel";
+  if (mode === "roles" && values.roleIds.length + values.intoleranceIds.length === 0)
+    return "audience";
+  if (mode === "specific" && values.recipientUserIds.length === 0) return "audience";
+  return null;
+}
+
+/** H50: announcements saved before a destination was required. */
+export function announcementLacksDestination(
+  a: Pick<AnnouncementFormSource, "notify_users" | "screen_placement">,
+): boolean {
+  return !a.notify_users && a.screen_placement === "none";
+}
+
+type DestinationKey =
+  | "announcementDestinations"
+  | "announcementDestinationNotify"
+  | "announcementDestinationScreens"
+  | "announcementAudienceEveryone"
+  | "announcementAudienceRoles"
+  | "announcementAudienceIntolerances"
+  | "announcementAudienceRolesIntolerances"
+  | "announcementAudiencePeople_one"
+  | "announcementAudiencePeople_other"
+  | "announcementNeedsDestination"
+  | "announcementNeedsChannel"
+  | "announcementNeedsAudience";
+
+/** H50: the sentence shown before saving, naming only the chosen destinations. */
+export function announcementDestinationText(
+  values: AnnouncementInput,
+  mode: TargetingMode,
+  names: { roles: string[]; intolerances: string[] },
+  t: (key: DestinationKey, vars?: Record<string, string>) => string,
+): string {
+  const problem = announcementDestinationProblem(values, mode);
+  if (problem === "destination") return t("announcementNeedsDestination");
+  if (problem === "channel") return t("announcementNeedsChannel");
+  if (problem === "audience") return t("announcementNeedsAudience");
+
+  const audience = () => {
+    if (mode === "specific") {
+      const count = values.recipientUserIds.length;
+      return t(
+        count === 1 ? "announcementAudiencePeople_one" : "announcementAudiencePeople_other",
+        {
+          count: String(count),
+        },
+      );
+    }
+    const roles = names.roles.join(", ");
+    const intolerances = names.intolerances.join(", ");
+    if (values.roleIds.length > 0 && values.intoleranceIds.length > 0)
+      return t("announcementAudienceRolesIntolerances", { roles, intolerances });
+    if (values.roleIds.length > 0) return t("announcementAudienceRoles", { roles });
+    if (values.intoleranceIds.length > 0)
+      return t("announcementAudienceIntolerances", { intolerances });
+    return t("announcementAudienceEveryone");
+  };
+
+  const destinations: string[] = [];
+  if (values.notifyUsers)
+    destinations.push(t("announcementDestinationNotify", { audience: audience() }));
+  if (values.screenPlacement !== "none") destinations.push(t("announcementDestinationScreens"));
+  return t("announcementDestinations", { destinations: destinations.join(", ") });
 }

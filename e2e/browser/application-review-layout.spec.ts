@@ -188,18 +188,14 @@ for (const width of [320, 393, 1440]) {
           .boundingBox();
         expect(Math.abs(nav!.y - close!.y)).toBeLessThan(2);
         const decision = await header
-          .getByRole("button", { name: "Decision actions", exact: true })
+          .getByRole("button", { name: "Decide", exact: true })
           .boundingBox();
         const stateBox = await state.boundingBox();
         expect(stateBox!.x).toBeGreaterThan(decision!.x + decision!.width);
         expect(
           Math.abs(stateBox!.y + stateBox!.height / 2 - decision!.y - decision!.height / 2),
         ).toBeLessThan(3);
-        if (
-          !(await dialog.getByRole("button", { name: "Export answers", exact: true }).isVisible())
-        ) {
-          await dialog.getByRole("button", { name: "More actions", exact: true }).click();
-        }
+        await dialog.getByRole("button", { name: "More actions", exact: true }).click();
         await page.screenshot({
           path: info.outputPath(`export-menu-${width}-${theme}.png`),
           animations: "disabled",
@@ -207,9 +203,9 @@ for (const width of [320, 393, 1440]) {
         });
       }
       const download = page.waitForEvent("download");
-      const directExport = dialog.getByRole("button", { name: "Export answers", exact: true });
-      if (await directExport.isVisible()) await directExport.click();
-      else await page.getByRole("menuitem", { name: "Export answers", exact: true }).click();
+      if (width >= 640)
+        await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Export answers", exact: true }).click();
       expect((await download).suggestedFilename()).toBe(
         `${applicantName.replaceAll(" ", "-")}-answers.csv`,
       );
@@ -240,14 +236,9 @@ for (const width of [320, 393, 1440]) {
           .poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth))
           .toBe(true);
         await page.setViewportSize({ width: 393, height: 844 });
-        await expect(
-          dialog.getByRole("button", { name: "Export answers", exact: true }),
-        ).toBeVisible();
-        await expect(dialog.getByRole("button", { name: "More actions", exact: true })).toHaveCount(
-          0,
-        );
-        await dialog.getByRole("button", { name: "Decision actions", exact: true }).click();
+        await dialog.getByRole("button", { name: "Decide", exact: true }).click();
         await expect(page.getByRole("menuitem", { name: "Accept", exact: true })).toBeVisible();
+        await page.keyboard.press("Escape");
         for (const access of ["reviewer", "exporter", "decider"] as const) {
           const capabilities =
             access === "decider"
@@ -261,31 +252,25 @@ for (const width of [320, 393, 1440]) {
           );
           await page.reload();
           const limited = page.getByRole("dialog", { name: applicantName, exact: true });
+          await limited.getByRole("button", { name: "More actions", exact: true }).click();
           await expect(
-            limited.getByRole("button", { name: "Copy response link", exact: true }),
+            page.getByRole("menuitem", { name: "Copy response link", exact: true }),
           ).toBeVisible();
           await expect(
-            limited.getByRole("button", { name: "More actions", exact: true }),
+            page.getByRole("menuitem", { name: "Edit answers", exact: true }),
           ).toHaveCount(0);
           await expect(
-            limited.getByRole("button", { name: "Edit answers", exact: true }),
-          ).toHaveCount(0);
-          if (access === "exporter")
-            await expect(
-              limited.getByRole("button", { name: "Export answers", exact: true }),
-            ).toBeVisible();
-          else
-            await expect(
-              limited.getByRole("button", { name: "Export answers", exact: true }),
-            ).toHaveCount(0);
+            page.getByRole("menuitem", { name: "Export answers", exact: true }),
+          ).toHaveCount(access === "exporter" ? 1 : 0);
+          await page.keyboard.press("Escape");
           if (access === "decider")
             await expect(
-              limited.getByRole("button", { name: "Decision actions", exact: true }),
+              limited.getByRole("button", { name: "Decide", exact: true }),
             ).toBeVisible();
           else
-            await expect(
-              limited.getByRole("button", { name: "Decision actions", exact: true }),
-            ).toHaveCount(0);
+            await expect(limited.getByRole("button", { name: "Decide", exact: true })).toHaveCount(
+              0,
+            );
           await page.screenshot({
             path: info.outputPath(`review-permissions-${access}.png`),
             animations: "disabled",

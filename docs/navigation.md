@@ -167,6 +167,9 @@ is still the challenge editor.
 The web navigation uses Phosphor concept icons: `Package` for the Logistics
 workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the Audit log.
 
+Users shows **Invite user** as its header action to holders of `invites:manage`
+(H10).
+
 `/users/invites` is a focused child workspace reached from Users for holders of
 `invites:manage`, and from an enterprise's header for holders of
 `sponsors:manage`, who see and create only sponsor links (#929); it

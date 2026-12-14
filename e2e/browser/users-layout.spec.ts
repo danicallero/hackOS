@@ -46,7 +46,8 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
     .filter({ has: page.getByRole("heading", { name: "Users", exact: true }) });
   const actions = header.locator('[data-slot="action-group"]');
   const more = actions.getByRole("button", { name: "More actions", exact: true });
-  await expect(actions.getByRole("button")).toHaveCount(1);
+  await expect(actions.getByRole("button")).toHaveCount(2);
+  await expect(actions.getByRole("button", { name: "Invite user", exact: true })).toBeVisible();
   await more.click();
   await expect(page.getByRole("menuitem", { name: "Invitations", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Export", exact: true }).click();

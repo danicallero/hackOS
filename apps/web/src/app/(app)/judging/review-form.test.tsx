@@ -98,6 +98,17 @@ it("saves numeric edits without untouched notes or text leases (H36)", async () 
   expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: { score: 6 }, submit: false });
   expect(queue.acquireReviewFieldLease).not.toHaveBeenCalled();
 });
+it("claims a save only once this judge's edits are stored (H36)", async () => {
+  const status = () => container.querySelector('header [role="status"]')?.textContent;
+  expect(status()).toBe("");
+  queue.saveReview.mockRejectedValueOnce(new Error("Save failed"));
+  await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "saveDraft" })));
+  expect(status()).toBe("");
+  await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "6" })));
+  expect(status()).toBe("unsavedChanges");
+  await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "saveDraft" })));
+  expect(status()).toBe("saved");
+});
 it("holds unsaved notes on blur and refreshes their lease before saving (H36)", async () => {
   const notes = getByLabelText(document.body, "notesLabel");
   await act(async () => fireEvent.focusIn(notes));

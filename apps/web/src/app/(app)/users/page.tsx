@@ -214,7 +214,7 @@ function buildColumns(
       header: t("colApplication"),
       sortValue: (u) => APPLICATION_FILTER_ORDER.indexOf(u.applicationStatus ?? NO_APPLICATION),
       cell: (u) => (
-        <StatusBadge tone={applicationStatusTone(u.applicationStatus ?? "")} className="capitalize">
+        <StatusBadge tone={applicationStatusTone(u.applicationStatus ?? "")}>
           {applicationLabel(u.applicationStatus, t)}
         </StatusBadge>
       ),
