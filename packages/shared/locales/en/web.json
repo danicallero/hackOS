@@ -4854,7 +4854,7 @@
   "sponsorRsvpNotAsked": "Not asked",
   "sheetFilteredCount": "{shown} of {total}",
   "sheetOpenRow": "Open {name}",
-  "challengeObservations": "Challenge notes",
+  "challengeObservations": "Observations",
   "sheetEditField": "Edit {field} of {name}",
   "challengeAddFor": "Add a challenge for {company}"
 }
