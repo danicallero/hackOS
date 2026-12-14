@@ -116,40 +116,6 @@ export function EnterpriseProfileFields({
   );
 }
 
-export function EnterpriseLogoUrlFields({ form }: { form: EnterpriseForm }) {
-  const { t } = useLocale();
-  return (
-    <>
-      <FormField
-        control={form.control}
-        name="logoUrl"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("logoUrlLabel")}</FormLabel>
-            <FormControl>
-              <Input type="url" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="logoNegativeUrl"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("darkBackgroundLogoUrlLabel")}</FormLabel>
-            <FormControl>
-              <Input type="url" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    </>
-  );
-}
-
 export function EnterpriseKindPriorityFields({ form }: { form: EnterpriseForm }) {
   const { t } = useLocale();
   return (

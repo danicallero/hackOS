@@ -28,6 +28,7 @@ import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -147,7 +148,7 @@ export default function ApplicationDetailPage() {
   const [responsesReload, setResponsesReload] = useState(0);
   const [sendTarget, setSendTarget] = useState<{
     wave: number;
-    canSend: boolean;
+    count: number;
     waves: number[];
   } | null>(null);
 
@@ -192,6 +193,26 @@ export default function ApplicationDetailPage() {
     }
     setTab(next);
   }
+
+  async function newDecisionWave(activeWave: number) {
+    try {
+      await api.post(
+        `/api/applications/${id}/decision-waves`,
+        { active_wave: activeWave },
+        { headers: { "Idempotency-Key": crypto.randomUUID() } },
+      );
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("decisionWaveCreateFailed")), t("newDecisionWave"));
+    } finally {
+      setResponsesReload((n) => n + 1);
+    }
+  }
+
+  const sendLabel =
+    sendTarget &&
+    (sendTarget.waves.length > 1
+      ? t("sendDecisionWaveCount", { wave: sendTarget.wave, total: sendTarget.count })
+      : t("sendDecisionsCount", { total: sendTarget.count }));
 
   if (Number.isFinite(id) && formLoading && !form) {
     return (
@@ -287,23 +308,29 @@ export default function ApplicationDetailPage() {
                         {t("duplicatesTab")}
                       </DropdownMenuItem>
                     )}
+                    {canDecide && tab === "outbox" && sendTarget?.waves.length === 1 && (
+                      <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
+                        <PlusIcon aria-hidden="true" />
+                        {t("newDecisionWave")}
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {canDecide && tab === "outbox" && sendTarget && (
+              {canDecide && tab === "outbox" && sendTarget && sendLabel && (
                 <>
                   <Button
                     className="hidden sm:inline-flex"
-                    disabled={!sendTarget.canSend}
+                    disabled={sendTarget.count === 0}
                     onClick={() => setSendOpen(true)}
                   >
                     <PaperPlaneTiltIcon aria-hidden="true" />
-                    {t("sendDecisionWave", { wave: sendTarget.wave })}
+                    {sendLabel}
                   </Button>
                   <IconButton
                     className="sm:hidden"
-                    label={t("sendDecisionWave", { wave: sendTarget.wave })}
-                    disabled={!sendTarget.canSend}
+                    label={sendLabel}
+                    disabled={sendTarget.count === 0}
                     onClick={() => setSendOpen(true)}
                   >
                     <PaperPlaneTiltIcon aria-hidden="true" />

@@ -19,6 +19,13 @@ An announcement (`announcements` table) has three mostly-independent axes:
    (inbox/email/push) to its resolved recipients.
 3. **Targeting** — who a delivery reaches, when `notify_users` is true.
 
+Web and mobile create with the notification on and do not save without a
+destination (`announcementDestinationProblem` in
+`packages/shared/src/announcement-form.ts`): a role or person target with
+nothing selected counts as none, because the API reads it as everyone. The API
+accepts an announcement with neither axis so published mobile builds keep
+working; the list shows it as having no recipients.
+
 These are set independently: a purely informational screen banner
 (`notify_users = false`) needs no targeting at all; a pure notification
 (`screen_placement = 'none'`) needs no screen config.

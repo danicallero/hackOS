@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  announcementDestinationProblem,
+  announcementDestinationText,
   emptyAnnouncementForm,
   type TargetingMode,
   targetingModeOf,
@@ -179,6 +181,19 @@ export function AnnouncementFormModal({
       new Date(values.publishAt as string).getTime();
 
   const canTargetSpecific = values.screenPlacement === "none";
+  const destinationProblem = announcementDestinationProblem(values, targetingMode);
+
+  const destinationText = announcementDestinationText(
+    values,
+    targetingMode,
+    {
+      roles: roles.filter((role) => values.roleIds.includes(role.id)).map((role) => role.name),
+      intolerances: intolerances
+        .filter((intolerance) => values.intoleranceIds.includes(intolerance.id))
+        .map((intolerance) => pickText(intolerance.label, language)),
+    },
+    t,
+  );
 
   function setTargetingMode(mode: TargetingMode) {
     setTargetingModeState(mode);
@@ -227,6 +242,7 @@ export function AnnouncementFormModal({
   }
 
   async function submit() {
+    if (destinationProblem) return;
     const publishAt = values.publishAt ? fromDatetimeLocal(values.publishAt) : null;
     const expiresAt = values.expiresAt ? fromDatetimeLocal(values.expiresAt) : null;
     if ((values.publishAt && !publishAt) || (values.expiresAt && !expiresAt)) {
@@ -296,10 +312,20 @@ export function AnnouncementFormModal({
       icon={MegaphoneIcon}
       footer={
         <>
+          <p
+            aria-live="polite"
+            className={cn("w-full text-sm text-pretty", destinationProblem && "text-destructive")}
+          >
+            {destinationText}
+          </p>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {t("cancel")}
           </Button>
-          <SubmitButton pending={pending} onClick={submit} disabled={!values.title}>
+          <SubmitButton
+            pending={pending}
+            onClick={submit}
+            disabled={!values.title || Boolean(destinationProblem)}
+          >
             {submitLabel}
           </SubmitButton>
         </>

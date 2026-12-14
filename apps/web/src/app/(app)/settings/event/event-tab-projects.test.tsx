@@ -73,4 +73,25 @@ describe("project deadlines view", () => {
     expect(triggers()).toEqual(expected);
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
+
+  it("says what a blank project deadline means (H17)", async () => {
+    apiMock.get.mockResolvedValue({
+      timezone: "Europe/Madrid",
+      projectDraftsOpenAt: null,
+      projectSubmissionsCloseAt: null,
+      projectGalleryOpensAt: null,
+      projectDraftVisibility: "team_only",
+      projectGalleryAudience: "public",
+    } as unknown as EventConfig);
+    await act(async () =>
+      root.render(
+        <EventConfigProvider>
+          <EventTab view="participants" onDirtyChange={() => {}} />
+        </EventConfigProvider>,
+      ),
+    );
+    await vi.waitFor(() => expect(container.textContent).toContain("projectGalleryNeverOpens"));
+    expect(container.textContent).toContain("projectOpensWithHacking");
+    expect(container.textContent).toContain("projectClosesWithHacking");
+  });
 });

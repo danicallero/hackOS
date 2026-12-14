@@ -467,11 +467,19 @@ export function EventTab({
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 {(
                   [
-                    ["projectDraftsOpenAt", "projectDraftsOpenAtLabel"],
-                    ["projectSubmissionsCloseAt", "projectSubmissionsCloseAtLabel"],
-                    ["projectGalleryOpensAt", "projectGalleryOpensAtLabel"],
+                    ["projectDraftsOpenAt", "projectDraftsOpenAtLabel", "projectOpensWithHacking"],
+                    [
+                      "projectSubmissionsCloseAt",
+                      "projectSubmissionsCloseAtLabel",
+                      "projectClosesWithHacking",
+                    ],
+                    [
+                      "projectGalleryOpensAt",
+                      "projectGalleryOpensAtLabel",
+                      "projectGalleryNeverOpens",
+                    ],
                   ] as const
-                ).map(([name, label]) => (
+                ).map(([name, label, blank]) => (
                   <FormField
                     key={name}
                     control={form.control}
@@ -483,6 +491,7 @@ export function EventTab({
                           <DateTimeInput
                             value={field.value}
                             onChange={field.onChange}
+                            nullOption={{ label: t(blank) }}
                             className={EQUAL_SPLIT}
                           />
                         </FormControl>

@@ -6,11 +6,16 @@
 
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
@@ -53,6 +58,7 @@ export function ReviewViewMenu({
   hidden,
   customized,
   lang,
+  disabled,
   onChange,
   onSaveStandard,
   savingStandard,
@@ -61,6 +67,7 @@ export function ReviewViewMenu({
   hidden: Set<string>;
   customized: boolean;
   lang: Language;
+  disabled?: boolean;
   /** Replaces this reviewer's hidden set; null returns to the standard view. */
   onChange: (next: string[] | null) => void;
   /** Present only for reviewers who may change the form's standard view. */
@@ -75,62 +82,41 @@ export function ReviewViewMenu({
     onChange([...next]);
   };
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
-          label={t("customizeReviewView")}
-        >
-          <SlidersHorizontalIcon aria-hidden="true" />
-        </IconButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[70dvh] w-80 space-y-4 overflow-y-auto">
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger disabled={disabled}>
+        <SlidersHorizontalIcon aria-hidden="true" />
+        {t("customizeReviewView")}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-h-[60dvh] w-72 overflow-y-auto">
         {groups.map((group, index) => (
-          <fieldset key={group.section?.key ?? `ungrouped-${index}`} className="space-y-1">
+          <DropdownMenuGroup key={group.section?.key ?? `ungrouped-${index}`}>
             {group.section && (
-              <legend className="type-section-title mb-1">
-                {pickText(group.section.title, lang)}
-              </legend>
+              <DropdownMenuLabel>{pickText(group.section.title, lang)}</DropdownMenuLabel>
             )}
-            {group.fields.map((field) => {
-              const id = `review-view-${field.key}`;
-              return (
-                <div key={field.key} className="flex items-center gap-2">
-                  <Checkbox
-                    id={id}
-                    checked={!hidden.has(field.key)}
-                    onCheckedChange={(checked) => toggle(field.key, checked === true)}
-                  />
-                  <Label htmlFor={id} className="min-w-0 flex-1 font-normal">
-                    {pickText(field.label, lang) || field.key}
-                  </Label>
-                </div>
-              );
-            })}
-          </fieldset>
+            {group.fields.map((field) => (
+              <DropdownMenuCheckboxItem
+                key={field.key}
+                checked={!hidden.has(field.key)}
+                onCheckedChange={(checked) => toggle(field.key, checked === true)}
+                onSelect={(event) => event.preventDefault()}
+              >
+                {pickText(field.label, lang) || field.key}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
         ))}
-        <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
-          {customized && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
-              {t("resetReviewView")}
-            </Button>
-          )}
-          {onSaveStandard && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              loading={savingStandard}
-              onClick={() => onSaveStandard([...hidden])}
-            >
-              {t("saveStandardReviewView")}
-            </Button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+        {(customized || onSaveStandard) && <DropdownMenuSeparator />}
+        {customized && (
+          <DropdownMenuItem onSelect={() => onChange(null)}>
+            {t("resetReviewView")}
+          </DropdownMenuItem>
+        )}
+        {onSaveStandard && (
+          <DropdownMenuItem disabled={savingStandard} onSelect={() => onSaveStandard([...hidden])}>
+            {t("saveStandardReviewView")}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

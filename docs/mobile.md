@@ -1163,7 +1163,9 @@ they are not device screenshots or proof of native toolbar behavior.
   `AnnouncementFormModal` field-for-field (H50) — same
   audience/specific-recipient targeting exclusivity, per-announcement
   channel candidates, and the notify-only-vs-screen-placed window
-  distinction. The recipient picker hits
+  distinction. It states who will receive the announcement and disables save
+  without a destination; a stored announcement with none reads as having no
+  recipients. The recipient picker hits
   `GET /api/announcements/recipient-candidates`
   (`lib/announcements-admin.ts`'s `fetchAnnouncementRecipientCandidates`),
   scoped to `ANNOUNCEMENTS_MANAGE` rather than the broader `USERS_READ`,

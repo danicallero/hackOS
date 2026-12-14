@@ -250,7 +250,8 @@ waves. Sending a wave processes only its selected outcomes, and rechecks the
 wave on each locked response before sending. Outbox readers can switch between
 waves with pending decisions. Communicating the last decision in the active
 wave re-activates the latest wave that still has pending decisions, and starts a new wave only when none is left. The form-wide send endpoint defaults
-to the active wave if none is given. Single-form statistics include pending acceptances,
+to the active wave if none is given. While a form has a single wave the web
+hides wave numbers and offers **New wave** in the application settings menu. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
 **Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
@@ -329,6 +330,8 @@ The review modal opens on a standard view: `applications.review_hidden_fields` l
 hidden by default (set with `PATCH /api/applications/:id`, `applications:manage`, no form-version
 bump). Reviewers can reveal everything with **View all details** (editing also shows everything) and
 keep their own hidden set in the browser; birth years read as ages in the standard view (H13).
+Its header shows **Decide**; the response link, visible answers, editing and export sit in the
+**…** menu.
 
 Form fields can belong to a named section via `section_key`, or remain ungrouped
 and appear immediately after a section via `after_section_key` (H11). These
