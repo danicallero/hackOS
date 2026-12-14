@@ -1,602 +1,361 @@
 "use client";
 
-// Every event date in one chronological form (H14, H17, H24, H39, H47-H49, H52).
-// Each row keeps the capability and endpoint of the resource that stores it.
+// Every event date as one calendar, grouped by day and saved together
+// (H11, H17, H24, H39, H47-H49, H52).
 
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { isValidTimeZone } from "@hackos/shared/event-time";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { LinkBreakIcon } from "@phosphor-icons/react/dist/csr/LinkBreak";
-import { LinkSimpleIcon } from "@phosphor-icons/react/dist/csr/LinkSimple";
-import { useCallback, useEffect, useId, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { z } from "zod";
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { DateTimeInput } from "@/components/common/datetime-input";
 import { FormActions } from "@/components/common/form-actions";
-import { IconButton } from "@/components/common/icon-button";
+import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { SectionCard } from "@/components/common/section-card";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import type { ApplicationForm } from "@/lib/applications";
-import { fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
-import { getEventTimeZone } from "@/lib/event-time";
-import { type Translate, useLocale } from "@/lib/i18n";
-import { getQueueSettings, type QueueSettings, updateQueueSettings } from "@/lib/queue";
+import { formatEventDate, fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
+import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type { EventConfig } from "@/lib/types";
-import { EventConfigLoadState, useEventConfig } from "./event-config-context";
+import type { EventDatesConfig, Language } from "@/lib/types";
+import { DateRow, dateRowId } from "./date-row";
+import {
+  ACCESS_CAPABILITIES,
+  type Access,
+  changedDates,
+  type DateIssue,
+  dateIssues,
+  editableMoments,
+  FOLLOW,
+  groupByDay,
+  isFollowing,
+  type Moment,
+  type MomentKey,
+  resolvedValue,
+  savedValues,
+  suggestedDay,
+  type Values,
+  withoutBlanks,
+} from "./dates-model";
+import { useEventConfig } from "./event-config-context";
 
-const EVENT_DATES = [
-  "eventStartsAt",
-  "eventEndsAt",
-  "hackingStartsAt",
-  "hackingEndsAt",
-  "projectGalleryOpensAt",
-] as const;
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
-type DateName =
-  | (typeof EVENT_DATES)[number]
-  | "presenceAutoEntryAt"
-  | "projectDraftsOpenAt"
-  | "projectSubmissionsCloseAt"
-  | "judgingStartsAt"
-  | "judgingEndsAt";
-type LinkFlag = "presenceLinked" | "draftsLinked" | "submissionsLinked";
+type Edits = Partial<Values>;
 
-type Values = Record<DateName, string> &
-  Record<LinkFlag, boolean> & {
-    eventReminderScheduledAt: string;
-    showStartCountdown: boolean;
-    applications: { id: number; name: string; openAt: string; closeAt: string }[];
+const withEdits = (stored: Values, edits: Edits) => ({ ...stored, ...edits }) as Values;
+
+interface Editing {
+  edits: Edits;
+  /** Edits the reader has finished typing: what errors are checked against. */
+  settled: Edits;
+  /** Edits that decide each row's place, so an open row never moves away. */
+  placed: Edits;
+  open: MomentKey | null;
+  custom: boolean;
+  showStartCountdown?: boolean;
+}
+
+const UNEDITED: Editing = { edits: {}, settled: {}, placed: {}, open: null, custom: false };
+
+/** Wall clocks carry no zone: read as UTC so nothing shifts them. */
+const formatWall = (
+  value: string,
+  language: Language,
+  preset: "clock" | "dayMonthTime" | "weekdayLong" | "dateLong",
+) => formatEventDate(`${value.length === 10 ? `${value}T00:00` : value}Z`, language, preset, "UTC");
+
+export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const { t } = useLocale();
+  const access: Access = {
+    event: useCan(ACCESS_CAPABILITIES.event),
+    presence: useCan(ACCESS_CAPABILITIES.presence),
+    judging: useCan(ACCESS_CAPABILITIES.judging),
+    applications: useCan(ACCESS_CAPABILITIES.applications),
   };
+  const {
+    data: saved,
+    error,
+    reload,
+    mutate,
+  } = useServerResource(["event", "dates"], (signal) =>
+    api.get<EventDatesConfig>("/api/event/dates", { signal }),
+  );
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
 
-interface Access {
-  event: boolean;
-  presence: boolean;
-  judging: boolean;
-  applications: boolean;
-}
-
-interface Sources {
-  config: EventConfig | null;
-  queue: QueueSettings | null;
-  applications: ApplicationForm[];
-}
-
-interface Row {
-  name: DateName;
-  label: string;
-  description?: string;
-  link?: { flag: LinkFlag; name: DateName; label: string };
-  linkBack?: LinkFlag;
-}
-
-function fromSources({ config, queue, applications }: Sources, access: Access): Values {
-  const zone = config?.timezone || getEventTimeZone();
-  const local = (iso: string | null | undefined) => toLocalInputValue(iso ?? null, zone);
-  return {
-    eventReminderScheduledAt:
-      config?.eventReminder?.status === "scheduled" ? local(config.eventReminder.scheduled_at) : "",
-    eventStartsAt: local(config?.eventStartsAt),
-    eventEndsAt: local(config?.eventEndsAt),
-    hackingStartsAt: local(config?.hackingStartsAt),
-    hackingEndsAt: local(config?.hackingEndsAt),
-    presenceAutoEntryAt: local(config?.presenceAutoEntryAt),
-    projectDraftsOpenAt: local(config?.projectDraftsOpenAt),
-    projectSubmissionsCloseAt: local(config?.projectSubmissionsCloseAt),
-    projectGalleryOpensAt: local(config?.projectGalleryOpensAt),
-    judgingStartsAt: local(queue?.schedule_start_at),
-    judgingEndsAt: local(queue?.schedule_end_at),
-    presenceLinked:
-      access.event &&
-      access.presence &&
-      local(config?.presenceAutoEntryAt) === local(config?.eventStartsAt),
-    draftsLinked: !config?.projectDraftsOpenAt,
-    submissionsLinked: !config?.projectSubmissionsCloseAt,
-    showStartCountdown: config?.showStartCountdown ?? false,
-    applications: applications.map((form) => ({
-      id: form.id,
-      name: form.name,
-      openAt: local(form.open_at),
-      closeAt: local(form.close_at),
-    })),
-  };
-}
-
-/** The wall-clock values each resource would be sent; linked rows resolve here. */
-function eventPayload(values: Values, access: Access): Record<string, string | boolean> {
-  const payload: Record<string, string | boolean> = {};
-  if (access.event) {
-    for (const name of EVENT_DATES) payload[name] = values[name];
-    payload.projectDraftsOpenAt = values.draftsLinked ? "" : values.projectDraftsOpenAt;
-    payload.projectSubmissionsCloseAt = values.submissionsLinked
-      ? ""
-      : values.projectSubmissionsCloseAt;
-    payload.eventReminderScheduledAt = values.eventReminderScheduledAt;
-    payload.showStartCountdown = values.showStartCountdown;
+  if (error) {
+    return (
+      <ContextualError message={apiErrorText(error, t, t("couldNotLoadDates"))} onRetry={reload} />
+    );
   }
-  if (access.presence) {
-    payload.presenceAutoEntryAt = values.presenceLinked
-      ? values.eventStartsAt
-      : values.presenceAutoEntryAt;
+  if (!saved) {
+    return (
+      <div className="max-w-4xl space-y-6" role="status" aria-busy="true" aria-label={t("loading")}>
+        {[1, 4, 4].map((rows, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder geometry.
+          <DaySection key={index} title={<Skeleton className="h-5 w-36" />}>
+            <Skeleton style={{ height: `${rows * 3.25}rem` }} className="w-full" />
+          </DaySection>
+        ))}
+      </div>
+    );
   }
-  return payload;
+  return <DatesForm saved={saved} access={access} onSaved={mutate} onDirtyChange={onDirtyChange} />;
 }
 
-const createSchema = (t: Translate, config: EventConfig | null) =>
-  z.custom<Values>().superRefine((values, ctx) => {
-    const after = (end: string, start: string, path: (string | number)[]) => {
-      if (start && end && end <= start)
-        ctx.addIssue({ code: "custom", path, message: t("mustBeAfterStartTime") });
-    };
-    after(values.eventEndsAt, values.eventStartsAt, ["eventEndsAt"]);
-    after(values.hackingEndsAt, values.hackingStartsAt, ["hackingEndsAt"]);
-    after(values.judgingEndsAt, values.judgingStartsAt, ["judgingEndsAt"]);
-    values.applications.forEach((form, index) => {
-      after(form.closeAt, form.openAt, ["applications", index, "closeAt"]);
-    });
+/** The day on the left and what happens on it; stacked where there is no room. */
+function DaySection({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"
+    >
+      <h2 id={id} className="type-subheading px-4 text-balance md:px-0 md:pt-4">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
-    const sendAt = values.eventReminderScheduledAt;
-    if (!sendAt) return;
-    const fail = (message: string) =>
-      ctx.addIssue({ code: "custom", path: ["eventReminderScheduledAt"], message });
-    if (!config?.name?.trim() || !values.eventStartsAt) return fail(t("eventReminderNeedsDetails"));
-    const zone = config.timezone || getEventTimeZone();
-    const sendInstant = Date.parse(fromLocalInputValue(sendAt, zone) ?? "");
-    const startInstant = Date.parse(fromLocalInputValue(values.eventStartsAt, zone) ?? "");
-    if (!(sendInstant > Date.now() && sendInstant < startInstant))
-      fail(t("eventReminderInvalidDate"));
-  });
-
-function CountdownPreview({ values, zone }: { values: Values; zone: string }) {
+function CountdownRow({ values, saved }: { values: Values; saved: EventDatesConfig }) {
+  const instant = (value: string) => fromLocalInputValue(value, saved.timezone);
   const phase = useEventPhase({
     name: null,
     tagline: null,
     timezone: "",
-    hackingStartsAt: fromLocalInputValue(values.hackingStartsAt, zone),
-    hackingEndsAt: fromLocalInputValue(values.hackingEndsAt, zone),
-    showStartCountdown: values.showStartCountdown,
-    judgingStartsAt: fromLocalInputValue(values.judgingStartsAt, zone),
-    judgingEndsAt: fromLocalInputValue(values.judgingEndsAt, zone),
+    hackingStartsAt: instant(values.hackingStartsAt),
+    hackingEndsAt: instant(values.hackingEndsAt),
+    showStartCountdown: saved.showStartCountdown,
+    judgingStartsAt: instant(values.judgingStartsAt),
+    judgingEndsAt: instant(values.judgingEndsAt),
   });
-
   if (phase.kind === "none") return null;
-
   return (
-    <div className="rounded-lg border p-4">
+    <Row className="py-3">
       <EventPhaseDisplay phase={phase} className="type-page-title tabular-nums" />
-    </div>
+    </Row>
   );
 }
 
-export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
-  const { t } = useLocale();
-  const reminderLabelId = useId();
-  const access: Access = {
-    event: useCan(CAPABILITIES.EVENT_MANAGE),
-    presence: useCan(CAPABILITIES.PRESENCE_MANAGE),
-    judging: useCan(CAPABILITIES.QUEUE_ADMIN),
-    applications: useCan(CAPABILITIES.APPLICATIONS_MANAGE),
+function DatesForm({
+  saved,
+  access,
+  onSaved,
+  onDirtyChange,
+}: {
+  saved: EventDatesConfig;
+  access: Access;
+  onSaved: (next: EventDatesConfig) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const { t, language } = useLocale();
+  const { retry: reloadEventConfig } = useEventConfig();
+  const [editing, setEditing] = useState<Editing>(UNEDITED);
+  const [pending, setPending] = useState(false);
+  const countdownId = useId();
+  const anchor = useRef<{ key: MomentKey; top: number } | null>(null);
+
+  const moments = editableMoments(saved, access);
+  const stored = savedValues(saved, access);
+  const values = withEdits(stored, editing.edits);
+  const placed = editing.open === null ? values : withEdits(stored, editing.placed);
+  const settled = withEdits(stored, editing.settled);
+  const issues = dateIssues(moments, settled, saved, Date.now());
+  const showStartCountdown = editing.showStartCountdown ?? saved.showStartCountdown;
+  const changes = {
+    ...changedDates(moments, saved, stored, values),
+    ...(showStartCountdown !== saved.showStartCountdown ? { showStartCountdown } : {}),
   };
-  const needsConfig = access.event || access.presence;
-  const { config, status, applyConfig } = useEventConfig();
-  const [own, setOwn] = useState<Pick<Sources, "queue" | "applications"> | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
+  const dirty = Object.keys(changes).length > 0;
+  const [saveState, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const byKey = new Map(moments.map((moment) => [moment.key, moment]));
 
-  const load = useCallback(async () => {
-    const [queue, forms] = await Promise.all([
-      access.judging ? getQueueSettings() : null,
-      access.applications
-        ? api.get<{ applications: ApplicationForm[] }>("/api/applications")
-        : null,
-    ]);
-    return { queue, applications: forms?.applications ?? [] };
-  }, [access.judging, access.applications]);
+  // A closed row may land on another day: keep it under the pointer, with focus (R004).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opening or closing a row is what moves the list.
+  useLayoutEffect(() => {
+    const target = anchor.current;
+    anchor.current = null;
+    const row = target && document.getElementById(dateRowId(target.key));
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    window.scrollBy({ top: row.getBoundingClientRect().top - target.top, behavior: "instant" });
+    row.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [editing.open]);
 
-  const reload = useCallback(() => {
-    setLoadError(null);
-    load().then(setOwn, setLoadError);
-  }, [load]);
-
-  useEffect(reload, [reload]);
-
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(createSchema(t, config)),
-    defaultValues: fromSources({ config: null, queue: null, applications: [] }, access),
-  });
-  const { reset, formState, control, setValue } = form;
-  const dirtyFields = formState.dirtyFields;
-  // The subscription lets react-hook-form preserve dirty values during reset.
-  void dirtyFields;
-  const values = useWatch({ control }) as Values;
-  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
-  const ready = own !== null && (!needsConfig || config !== null);
-
-  useEffect(() => {
-    if (!own || (needsConfig && !config)) return;
-    reset(
-      fromSources(
-        { config, ...own },
-        {
-          event: access.event,
-          presence: access.presence,
-          judging: access.judging,
-          applications: access.applications,
-        },
-      ),
-      { keepDirtyValues: true },
-    );
-  }, [
-    config,
-    own,
-    needsConfig,
-    reset,
-    access.event,
-    access.presence,
-    access.judging,
-    access.applications,
-  ]);
-
-  if (needsConfig && status === "error") return <EventConfigLoadState />;
-  if (loadError) {
-    return (
-      <ContextualError
-        message={apiErrorText(loadError, t, t("couldNotLoadDates"))}
-        onRetry={reload}
-      />
-    );
-  }
-  if (!ready) {
-    return (
-      <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
-        <Skeleton className="h-[var(--control-height-default)] w-full" />
-        <Skeleton className="h-[var(--control-height-default)] w-full" />
-      </div>
-    );
+  function openRow(key: MomentKey | null) {
+    setEditing((current) => {
+      const edits = withoutBlanks(moments, current.edits);
+      const now = withEdits(stored, edits);
+      const moment = key && byKey.get(key);
+      return {
+        ...current,
+        edits,
+        settled: edits,
+        placed: edits,
+        open: key,
+        custom: !!moment && !isFollowing(moment, now) && now[moment.key] !== "",
+      };
+    });
   }
 
-  const zone =
-    config?.timezone && isValidTimeZone(config.timezone) ? config.timezone : getEventTimeZone();
-  const instant = (value: string) => fromLocalInputValue(value, zone);
+  function toggle(key: MomentKey) {
+    const row = document.getElementById(dateRowId(key));
+    anchor.current = { key, top: row?.getBoundingClientRect().top ?? 0 };
+    openRow(editing.open === key ? null : key);
+  }
 
-  async function onSubmit(next: Values) {
+  const change = (key: MomentKey, value: string, custom: boolean) =>
+    setEditing((current) => ({
+      ...current,
+      custom,
+      edits: { ...current.edits, [key]: value },
+    }));
+
+  /** A date to start editing from: the one it had, or a likely one. */
+  function proposedValue(moment: Moment): string {
+    const own = stored[moment.key];
+    if (own && own !== FOLLOW) return own;
+    if (moment.follows) return values[moment.follows.key];
+    if (moment.key === "eventReminderScheduledAt") {
+      const start = fromLocalInputValue(values.eventStartsAt, saved.timezone);
+      const dayBefore = start ? Date.parse(start) - DAY_MS : 0;
+      const sendAt = new Date(Math.max(Date.now() + HOUR_MS, dayBefore));
+      return toLocalInputValue(sendAt.toISOString(), saved.timezone);
+    }
+    const day = suggestedDay(moments, values, moment.key);
+    return day && `${day}T00:00`;
+  }
+
+  function issueText(issue: DateIssue): string {
+    if (issue.kind === "reminderDetails") return t("eventReminderNeedsDetails");
+    if (issue.kind === "reminderDate") return t("eventReminderInvalidDate");
+    const earlier = byKey.get(issue.earlier);
+    if (!earlier) return t("mustBeAfterStartTime");
+    return t("dateMustFollow", {
+      name: t(earlier.label),
+      date: formatWall(resolvedValue(earlier, settled), language, "dayMonthTime"),
+    });
+  }
+
+  function reminderStatus(moment: Moment): string | undefined {
+    if (moment.key !== "eventReminderScheduledAt") return undefined;
+    if (saved.eventReminder?.status === "queued")
+      return t("eventReminderQueued", { count: saved.eventReminder.recipient_count });
+    return saved.eventReminder?.status === "expired" ? t("eventReminderExpired") : undefined;
+  }
+
+  function savedText(moment: Moment): string | undefined {
+    const was = resolvedValue(moment, stored);
+    if (was === resolvedValue(moment, values)) return undefined;
+    return was ? formatWall(was, language, "dayMonthTime") : t("withoutDate");
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending || !dirty) return;
+    const [invalid] = dateIssues(moments, values, saved, Date.now()).keys();
+    if (invalid) {
+      openRow(invalid);
+      const row = document.getElementById(dateRowId(invalid));
+      row?.focus();
+      row?.scrollIntoView({ block: "center" });
+      return;
+    }
+    setPending(true);
     setSaveState("saving");
-    const saved = formState.defaultValues as Values;
     try {
-      const before = eventPayload(saved, access);
-      const event = Object.fromEntries(
-        Object.entries(eventPayload(next, access))
-          .filter(([key, value]) => before[key] !== value)
-          .map(([key, value]) => [key, typeof value === "string" ? instant(value) : value]),
-      );
-      const nextConfig =
-        Object.keys(event).length > 0 ? await api.put<EventConfig>("/api/event", event) : config;
-      if (nextConfig) applyConfig(nextConfig);
-
-      if (
-        access.judging &&
-        (next.judgingStartsAt !== saved.judgingStartsAt ||
-          next.judgingEndsAt !== saved.judgingEndsAt)
-      ) {
-        await updateQueueSettings({
-          scheduleStartAt: instant(next.judgingStartsAt),
-          scheduleEndAt: instant(next.judgingEndsAt),
-        });
-      }
-
-      for (const [index, application] of next.applications.entries()) {
-        const previous = saved.applications[index];
-        if (application.openAt === previous?.openAt && application.closeAt === previous?.closeAt) {
-          continue;
-        }
-        await api.patch(`/api/applications/${application.id}`, {
-          open_at: instant(application.openAt),
-          close_at: instant(application.closeAt),
-        });
-      }
-
-      const fresh = await load();
-      reset(fromSources({ config: nextConfig, ...fresh }, access));
-      setOwn(fresh);
+      onSaved(await api.patch<EventDatesConfig>("/api/event/dates", changes));
+      setEditing(UNEDITED);
+      reloadEventConfig();
       setSaveState("saved");
       toast.success(t("saved"), { compactTitle: t("datesSettingsTitle") });
     } catch (err) {
       setSaveState("error");
       toast.error(apiErrorText(err, t, t("couldNotSaveDates")), t("datesSettingsTitle"));
+    } finally {
+      setPending(false);
     }
   }
-
-  const rows: Row[] = [];
-  if (access.event) {
-    rows.push({
-      name: "eventStartsAt",
-      label: t("eventStartsLabel"),
-      description: t("eventStartsDesc"),
-      link: access.presence
-        ? { flag: "presenceLinked", name: "presenceAutoEntryAt", label: t("automaticEntryTime") }
-        : undefined,
-    });
-  }
-  if (access.presence && !values.presenceLinked) {
-    rows.push({
-      name: "presenceAutoEntryAt",
-      label: t("automaticEntryTime"),
-      description: t("automaticEntryTimeDesc"),
-      linkBack: access.event ? "presenceLinked" : undefined,
-    });
-  }
-  if (access.event) {
-    rows.push({
-      name: "hackingStartsAt",
-      label: t("hackingStartsLabel"),
-      link: {
-        flag: "draftsLinked",
-        name: "projectDraftsOpenAt",
-        label: t("projectDraftsOpenAtLabel"),
-      },
-    });
-    if (!values.draftsLinked) {
-      rows.push({
-        name: "projectDraftsOpenAt",
-        label: t("projectDraftsOpenAtLabel"),
-        linkBack: "draftsLinked",
-      });
-    }
-    rows.push({
-      name: "hackingEndsAt",
-      label: t("hackingEndsLabel"),
-      link: {
-        flag: "submissionsLinked",
-        name: "projectSubmissionsCloseAt",
-        label: t("projectSubmissionsCloseAtLabel"),
-      },
-    });
-    if (!values.submissionsLinked) {
-      rows.push({
-        name: "projectSubmissionsCloseAt",
-        label: t("projectSubmissionsCloseAtLabel"),
-        linkBack: "submissionsLinked",
-      });
-    }
-  }
-  if (access.judging) {
-    rows.push(
-      { name: "judgingStartsAt", label: t("judgingStartsLabel") },
-      { name: "judgingEndsAt", label: t("judgingEndsLabel") },
-    );
-  }
-  if (access.event) {
-    rows.push(
-      { name: "eventEndsAt", label: t("eventEndsLabel"), description: t("eventEndsDesc") },
-      { name: "projectGalleryOpensAt", label: t("projectGalleryOpensAtLabel") },
-    );
-  }
-
-  // An empty row proposes the day of the nearest filled row above it. The
-  // proposal is never stored, so a date set further down stays put (H47).
-  let day = "";
-  const dayFor = new Map<DateName, string>();
-  for (const row of rows) {
-    dayFor.set(row.name, day);
-    day = values[row.name].slice(0, 10) || day;
-  }
-
-  function toggleLink(flag: LinkFlag, linked: boolean, name: DateName, primary: DateName) {
-    setValue(flag, linked, { shouldDirty: true });
-    if (!linked) setValue(name, values[primary], { shouldDirty: true });
-  }
-
-  const linkTargets: Record<LinkFlag, [name: DateName, primary: DateName]> = {
-    presenceLinked: ["presenceAutoEntryAt", "eventStartsAt"],
-    draftsLinked: ["projectDraftsOpenAt", "hackingStartsAt"],
-    submissionsLinked: ["projectSubmissionsCloseAt", "hackingEndsAt"],
-  };
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        <SectionCard
-          variant="plain"
-          footerClassName="justify-start"
-          stickyFooter
-          footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-        >
-          <div className="max-w-md space-y-4">
-            {values.applications.flatMap((application, index) =>
-              (
-                [
-                  ["openAt", "applicationOpensAt"],
-                  ["closeAt", "applicationClosesAt"],
-                ] as const
-              ).map(([key, label]) => (
-                <FormField
-                  key={`${application.id}-${key}`}
-                  control={control}
-                  name={`applications.${index}.${key}`}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t(label, { name: application.name })}</FormLabel>
-                      <FormControl>
-                        <DateTimeInput value={field.value} onChange={field.onChange} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )),
-            )}
-
-            {access.event && (
-              <div className="space-y-4 py-2">
-                <div className="flex items-center justify-between gap-4">
-                  <span id={reminderLabelId} className="font-medium text-sm">
-                    {t("eventReminderTitle")}
+    <form onSubmit={submit} noValidate className="max-w-4xl">
+      <SectionCard
+        variant="plain"
+        stickyFooter
+        bodyClassName="space-y-6 pt-0"
+        footer={<FormActions pending={pending} state={saveState} />}
+      >
+        {groupByDay(moments, placed).map(({ day, moments: rows }) => (
+          <DaySection
+            key={day}
+            title={
+              day ? (
+                <span className="flex flex-wrap gap-x-2">
+                  <span className="inline-block first-letter:uppercase md:w-full">
+                    {formatWall(day, language, "weekdayLong")}
                   </span>
-                  <Switch
-                    aria-labelledby={reminderLabelId}
-                    checked={!!values.eventReminderScheduledAt}
-                    onCheckedChange={(checked) => {
-                      const start = instant(values.eventStartsAt);
-                      const dayBefore = start ? Date.parse(start) - 86_400_000 : 0;
-                      setValue(
-                        "eventReminderScheduledAt",
-                        checked
-                          ? toLocalInputValue(
-                              new Date(Math.max(Date.now() + 3_600_000, dayBefore)).toISOString(),
-                              zone,
-                            )
-                          : "",
-                        { shouldDirty: true, shouldValidate: true },
-                      );
-                    }}
+                  <span className="font-normal text-muted-foreground">
+                    {formatWall(day, language, "dateLong")}
+                  </span>
+                </span>
+              ) : (
+                t("withoutDate")
+              )
+            }
+          >
+            <RowGroup>
+              {rows.map((moment) => {
+                const at = resolvedValue(moment, values);
+                const issue = issues.get(moment.key);
+                const isOpen = editing.open === moment.key;
+                return (
+                  <DateRow
+                    key={moment.key}
+                    moment={moment}
+                    values={values}
+                    dated={day !== ""}
+                    time={at && formatWall(at, language, "clock")}
+                    before={savedText(moment)}
+                    status={reminderStatus(moment)}
+                    error={issue && issueText(issue)}
+                    open={isOpen}
+                    custom={isOpen && editing.custom}
+                    suggestedDay={suggestedDay(moments, values, moment.key)}
+                    onToggle={() => toggle(moment.key)}
+                    onChoose={(value) => change(moment.key, value, false)}
+                    onChange={(value) => change(moment.key, value, true)}
+                    onCustom={() => change(moment.key, proposedValue(moment), true)}
+                    onSettled={() =>
+                      setEditing((current) => ({ ...current, settled: current.edits }))
+                    }
                   />
-                </div>
-                {values.eventReminderScheduledAt && (
-                  <FormField
-                    control={control}
-                    name="eventReminderScheduledAt"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("eventReminderSendAt")}</FormLabel>
-                        <FormControl>
-                          <DateTimeInput
-                            value={field.value}
-                            onChange={field.onChange}
-                            max={values.eventStartsAt}
-                          />
-                        </FormControl>
-                        <FormDescription>{t("eventReminderAudience")}</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-                {config?.eventReminder?.status === "queued" && (
-                  <p className="text-sm">
-                    {t("eventReminderQueued", { count: config.eventReminder.recipient_count })}
-                  </p>
-                )}
-                {config?.eventReminder?.status === "expired" && (
-                  <p className="text-sm">{t("eventReminderExpired")}</p>
-                )}
-              </div>
-            )}
-
-            {rows.map((row) => {
-              const suggested = dayFor.get(row.name);
-              const gallery = row.name === "projectGalleryOpensAt";
-              return (
-                <FormField
-                  key={row.name}
-                  control={control}
-                  name={row.name}
-                  render={({ field }) => {
-                    const linked = row.link && values[row.link.flag];
-                    return (
-                      <FormItem>
-                        <div className="flex min-h-8 items-center justify-between gap-2">
-                          <FormLabel>
-                            {linked ? `${row.label}, ${row.link?.label}` : row.label}
-                          </FormLabel>
-                          {linked && row.link && (
-                            <IconButton
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              label={t("unlinkDates", { name: row.link.label })}
-                              onClick={() =>
-                                row.link &&
-                                toggleLink(row.link.flag, false, row.link.name, row.name)
-                              }
-                            >
-                              <LinkSimpleIcon aria-hidden="true" className="size-4" />
-                            </IconButton>
-                          )}
-                          {row.linkBack && (
-                            <IconButton
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              label={t("linkDates", { name: row.label })}
-                              onClick={() =>
-                                row.linkBack &&
-                                toggleLink(row.linkBack, true, ...linkTargets[row.linkBack])
-                              }
-                            >
-                              <LinkBreakIcon aria-hidden="true" className="size-4" />
-                            </IconButton>
-                          )}
-                        </div>
-                        <FormControl>
-                          <DateTimeInput
-                            value={field.value}
-                            onChange={field.onChange}
-                            suggestedDate={suggested}
-                            nullOption={
-                              gallery
-                                ? {
-                                    label: t("projectGalleryNeverOpens"),
-                                    defaultValue: suggested
-                                      ? () => `${suggested}T00:00`
-                                      : undefined,
-                                  }
-                                : undefined
-                            }
-                          />
-                        </FormControl>
-                        {row.description && <FormDescription>{row.description}</FormDescription>}
-                        <FormMessage />
-                      </FormItem>
-                    );
-                  }}
-                />
-              );
-            })}
-
-            {access.event && (
-              <>
-                <FormField
-                  control={control}
-                  name="showStartCountdown"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center justify-between gap-4 py-3">
-                        <div>
-                          <FormLabel className="font-normal">
-                            {t("countdownToStartLabel")}
-                          </FormLabel>
-                          <FormDescription>{t("countdownDesc")}</FormDescription>
-                        </div>
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                      </div>
-                    </FormItem>
-                  )}
-                />
-                <CountdownPreview values={values} zone={zone} />
-              </>
-            )}
-          </div>
-        </SectionCard>
-      </form>
-    </Form>
+                );
+              })}
+            </RowGroup>
+          </DaySection>
+        ))}
+        {access.event && (
+          <DaySection title={t("countdownTitle")}>
+            <RowGroup>
+              <SwitchRow
+                id={countdownId}
+                label={t("countdownToStartLabel")}
+                checked={showStartCountdown}
+                onCheckedChange={(checked) =>
+                  setEditing((current) => ({ ...current, showStartCountdown: checked }))
+                }
+              />
+              <CountdownRow values={values} saved={{ ...saved, showStartCountdown }} />
+            </RowGroup>
+          </DaySection>
+        )}
+      </SectionCard>
+    </form>
   );
 }

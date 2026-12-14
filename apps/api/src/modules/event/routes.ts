@@ -7,6 +7,7 @@ import {
 } from "@hackos/shared/wallet-pass-labels";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { config } from "../../config.js";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
@@ -81,6 +82,13 @@ const EVENT_SETTINGS_CAPABILITIES: Record<string, Capability> = {
   mealPlanCutoffHours: CAPABILITIES.INTOLERANCES_MANAGE,
 };
 
+/** Dates owned by other modules that `/api/event/dates` saves alongside (H11, H39). */
+const FOREIGN_DATE_CAPABILITIES: Record<string, Capability> = {
+  judgingStartsAt: CAPABILITIES.QUEUE_ADMIN,
+  judgingEndsAt: CAPABILITIES.QUEUE_ADMIN,
+  applications: CAPABILITIES.APPLICATIONS_MANAGE,
+};
+
 const EVENT_SETTINGS_ANY_CAPABILITY = [
   ...new Set(Object.values(EVENT_SETTINGS_CAPABILITIES)),
 ] as Capability[];
@@ -91,13 +99,13 @@ const EVENT_SETTINGS_ANY_CAPABILITY = [
  * admin can save `passBackFields` but gets a 403 naming the field/capability
  * if the same request also carries `venueName`.
  */
-async function assertFieldCapabilities(
+export async function assertFieldCapabilities(
   context: AuthorizationContext,
   body: Record<string, unknown>,
 ): Promise<void> {
   const missing: { field: string; capability: Capability }[] = [];
   for (const field of Object.keys(body)) {
-    const capability = EVENT_SETTINGS_CAPABILITIES[field];
+    const capability = EVENT_SETTINGS_CAPABILITIES[field] ?? FOREIGN_DATE_CAPABILITIES[field];
     if (!capability) continue; // unknown keys are already rejected by .strict()
     if (!(await userHasCapability(context, capability))) {
       missing.push({ field, capability });
@@ -228,7 +236,7 @@ const DEFAULTS = {
   project_github_required: false,
 } as const;
 
-interface EventConfigRow {
+export interface EventConfigRow {
   event_key: string;
   project_drafts_open_at: string | null;
   project_submissions_close_at: string | null;
@@ -265,7 +273,7 @@ interface EventConfigRow {
   meal_plan_cutoff_hours: number;
 }
 
-type EventConfigBody = z.infer<typeof eventConfigBody>;
+export type EventConfigBody = z.infer<typeof eventConfigBody>;
 
 // Fields where an explicit null clears the stored value.
 const CLEARABLE_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
@@ -358,7 +366,7 @@ async function applyExtraSettings(client: Queryable, b: EventConfigBody) {
   }
 }
 
-async function readConfig(db: Queryable = pool): Promise<EventConfigRow> {
+export async function readConfig(db: Queryable = pool): Promise<EventConfigRow> {
   const { rows } = await db.query(
     `SELECT event_key, name, tagline, timezone, event_starts_at, event_ends_at,
             hacking_starts_at, hacking_ends_at,
@@ -381,11 +389,11 @@ async function readConfig(db: Queryable = pool): Promise<EventConfigRow> {
  * passthrough so the public countdown can show "judging starts/ends in" once
  * hacking_ends_at passes.
  */
-async function readJudgingWindow(): Promise<{
+export async function readJudgingWindow(db: Queryable = pool): Promise<{
   judging_starts_at: string | null;
   judging_ends_at: string | null;
 }> {
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `SELECT schedule_start_at, schedule_end_at FROM queue_settings WHERE id = 1`,
   );
   return {
@@ -471,6 +479,150 @@ function isKnownTimeZone(timeZone: string): boolean {
   }
 }
 
+/** Locks the singleton, so every writer of the event's settings runs one at a time (H45, H52). */
+export async function lockEventConfig(client: Queryable): Promise<void> {
+  await client.query("SELECT pg_advisory_xact_lock(603, 1)");
+}
+
+/** Validates, writes and audits a partial event config inside the caller's transaction (H45, H53). */
+export async function saveEventConfig(
+  client: PoolClient,
+  actorId: number | null,
+  b: EventConfigBody,
+) {
+  // H45/H52: serialize singleton edits, including first-save scheduling.
+  await lockEventConfig(client);
+  const current = await readConfig(client);
+  const reminderBefore = await readEventReminder(client);
+  // A key change opens or activates the target edition FIRST: activation
+  // replaces the live row with that edition's saved values, so this
+  // request's edits must be computed from and written onto the target,
+  // never onto the edition being left. `current` stays the pre-change
+  // state for the audit `before` and the wallet diff.
+  if (b.eventKey !== undefined && b.eventKey !== current.event_key) {
+    if (current.event_key !== "default" && b.eventKey === "default") {
+      throw new BadRequestError("The legacy default event key cannot be reused");
+    }
+    // The first rename adopts the legacy default edition (its key
+    // cascades to every edition row). A later key opens or activates
+    // that edition through the edition lifecycle and leaves the
+    // previous one intact (docs/multi-edition-plan.md).
+    await changeCurrentEditionKey(client, actorId, current.event_key, b.eventKey);
+  }
+  const base =
+    b.eventKey !== undefined && b.eventKey !== current.event_key
+      ? await readConfig(client)
+      : current;
+  const next = applyConfigPatch(base, b);
+  assertEndAfterStart(next.hacking_starts_at, next.hacking_ends_at, "hacking");
+  await assertShirtSizesRemovable(client, base.shirt_sizes, next.shirt_sizes);
+  assertEndAfterStart(next.event_starts_at, next.event_ends_at, "event");
+  assertVenueCoordinatesPaired(next);
+  const { rows } = await client.query(
+    `INSERT INTO event_config
+      (id, name, tagline, timezone, event_starts_at, event_ends_at,
+       hacking_starts_at, hacking_ends_at,
+       show_start_countdown,
+       presence_auto_entry_at, presence_certainty_window_minutes,
+       venue_name, venue_latitude, venue_longitude,
+       wifi_ssid, wifi_password,
+       pass_back_fields, pass_field_labels, pass_field_visibility,
+       require_sponsor_shirt_size, require_sponsor_dietary,
+       require_staff_shirt_size, require_staff_dietary, shirt_sizes,
+       meal_plan_cutoff_hours, event_key)
+   VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17::jsonb, $18::jsonb, $19, $20, $21, $22, $23, $24, $25)
+   ON CONFLICT (id) DO UPDATE
+      SET name = EXCLUDED.name, tagline = EXCLUDED.tagline, timezone = EXCLUDED.timezone,
+          event_starts_at = EXCLUDED.event_starts_at,
+          event_ends_at = EXCLUDED.event_ends_at,
+          hacking_starts_at = EXCLUDED.hacking_starts_at,
+          hacking_ends_at = EXCLUDED.hacking_ends_at,
+          show_start_countdown = EXCLUDED.show_start_countdown,
+          presence_auto_entry_at = EXCLUDED.presence_auto_entry_at,
+          presence_certainty_window_minutes = EXCLUDED.presence_certainty_window_minutes,
+          venue_name = EXCLUDED.venue_name,
+          venue_latitude = EXCLUDED.venue_latitude,
+          venue_longitude = EXCLUDED.venue_longitude,
+          wifi_ssid = EXCLUDED.wifi_ssid,
+          wifi_password = EXCLUDED.wifi_password,
+          pass_back_fields = EXCLUDED.pass_back_fields,
+          pass_field_labels = EXCLUDED.pass_field_labels,
+          pass_field_visibility = EXCLUDED.pass_field_visibility,
+          require_sponsor_shirt_size = EXCLUDED.require_sponsor_shirt_size,
+          require_sponsor_dietary = EXCLUDED.require_sponsor_dietary,
+          require_staff_shirt_size = EXCLUDED.require_staff_shirt_size,
+          require_staff_dietary = EXCLUDED.require_staff_dietary,
+          shirt_sizes = EXCLUDED.shirt_sizes,
+          meal_plan_cutoff_hours = EXCLUDED.meal_plan_cutoff_hours
+   RETURNING name, tagline, timezone, event_starts_at, event_ends_at,
+             hacking_starts_at, hacking_ends_at,
+             show_start_countdown,
+             presence_auto_entry_at, presence_certainty_window_minutes,
+             venue_name, venue_latitude, venue_longitude,
+             wifi_ssid, wifi_password,
+             pass_back_fields, pass_field_labels, pass_field_visibility,
+             require_sponsor_shirt_size, require_sponsor_dietary,
+             require_staff_shirt_size, require_staff_dietary, shirt_sizes,
+             meal_plan_cutoff_hours`,
+    [
+      next.name,
+      next.tagline,
+      next.timezone,
+      next.event_starts_at,
+      next.event_ends_at,
+      next.hacking_starts_at,
+      next.hacking_ends_at,
+      next.show_start_countdown,
+      next.presence_auto_entry_at,
+      next.presence_certainty_window_minutes,
+      next.venue_name,
+      next.venue_latitude,
+      next.venue_longitude,
+      next.wifi_ssid,
+      next.wifi_password,
+      JSON.stringify(next.pass_back_fields),
+      JSON.stringify(next.pass_field_labels),
+      JSON.stringify(next.pass_field_visibility),
+      next.require_sponsor_shirt_size,
+      next.require_sponsor_dietary,
+      next.require_staff_shirt_size,
+      next.require_staff_dietary,
+      next.shirt_sizes,
+      next.meal_plan_cutoff_hours,
+      // Explicit: the column default is the request-scoped edition, which
+      // is the one a key change just left behind.
+      next.event_key,
+    ],
+  );
+  await applyExtraSettings(client, b);
+  const phaseCheck = await client.query(
+    `SELECT COALESCE(project_submissions_close_at,hacking_ends_at) < COALESCE(project_drafts_open_at,hacking_starts_at) AS invalid FROM event_config WHERE id=1`,
+  );
+  if (phaseCheck.rows[0]?.invalid)
+    throw new BadRequestError("Project submission close must follow draft opening");
+  rows[0] = await readConfig(client);
+  if (b.eventReminderScheduledAt !== undefined)
+    await saveEventReminder(client, actorId, b.eventReminderScheduledAt);
+  const reminder = await readEventReminder(client);
+  const judging = await readJudgingWindow(client);
+  await audit(client, {
+    actorId: actorId,
+    entityType: "event_config",
+    entityId: 1,
+    action: "updated",
+    changedFields: Object.keys(b),
+    before: toAdmin(current, judging, reminderBefore),
+    // The Wi-Fi password is a credential: audit that it changed, never
+    // what it changed to.
+    after: {
+      ...toAdmin(rows[0], judging, reminder),
+      wifiPassword: rows[0].wifi_password ? "***" : null,
+    },
+  });
+
+  return { current, row: rows[0], judging, reminder };
+}
+
 export function registerEventRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const publicContent = {
@@ -536,140 +688,9 @@ export function registerEventRoutes(app: FastifyInstance): void {
     async (req) => {
       const b = req.body;
       await assertFieldCapabilities(getRequestAuthorizationContext(req), b);
-      const result = await withTransaction(async (client) => {
-        // H45/H52: serialize singleton edits, including first-save scheduling.
-        await client.query("SELECT pg_advisory_xact_lock(603, 1)");
-        const current = await readConfig(client);
-        const reminderBefore = await readEventReminder(client);
-        // A key change opens or activates the target edition FIRST: activation
-        // replaces the live row with that edition's saved values, so this
-        // request's edits must be computed from and written onto the target,
-        // never onto the edition being left. `current` stays the pre-change
-        // state for the audit `before` and the wallet diff.
-        if (b.eventKey !== undefined && b.eventKey !== current.event_key) {
-          if (current.event_key !== "default" && b.eventKey === "default") {
-            throw new BadRequestError("The legacy default event key cannot be reused");
-          }
-          // The first rename adopts the legacy default edition (its key
-          // cascades to every edition row). A later key opens or activates
-          // that edition through the edition lifecycle and leaves the
-          // previous one intact (docs/multi-edition-plan.md).
-          await changeCurrentEditionKey(client, req.userId, current.event_key, b.eventKey);
-        }
-        const base =
-          b.eventKey !== undefined && b.eventKey !== current.event_key
-            ? await readConfig(client)
-            : current;
-        const next = applyConfigPatch(base, b);
-        assertEndAfterStart(next.hacking_starts_at, next.hacking_ends_at, "hacking");
-        await assertShirtSizesRemovable(client, base.shirt_sizes, next.shirt_sizes);
-        assertEndAfterStart(next.event_starts_at, next.event_ends_at, "event");
-        assertVenueCoordinatesPaired(next);
-        const { rows } = await client.query(
-          `INSERT INTO event_config
-            (id, name, tagline, timezone, event_starts_at, event_ends_at,
-             hacking_starts_at, hacking_ends_at,
-             show_start_countdown,
-             presence_auto_entry_at, presence_certainty_window_minutes,
-             venue_name, venue_latitude, venue_longitude,
-             wifi_ssid, wifi_password,
-             pass_back_fields, pass_field_labels, pass_field_visibility,
-             require_sponsor_shirt_size, require_sponsor_dietary,
-             require_staff_shirt_size, require_staff_dietary, shirt_sizes,
-             meal_plan_cutoff_hours, event_key)
-         VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17::jsonb, $18::jsonb, $19, $20, $21, $22, $23, $24, $25)
-         ON CONFLICT (id) DO UPDATE
-            SET name = EXCLUDED.name, tagline = EXCLUDED.tagline, timezone = EXCLUDED.timezone,
-                event_starts_at = EXCLUDED.event_starts_at,
-                event_ends_at = EXCLUDED.event_ends_at,
-                hacking_starts_at = EXCLUDED.hacking_starts_at,
-                hacking_ends_at = EXCLUDED.hacking_ends_at,
-                show_start_countdown = EXCLUDED.show_start_countdown,
-                presence_auto_entry_at = EXCLUDED.presence_auto_entry_at,
-                presence_certainty_window_minutes = EXCLUDED.presence_certainty_window_minutes,
-                venue_name = EXCLUDED.venue_name,
-                venue_latitude = EXCLUDED.venue_latitude,
-                venue_longitude = EXCLUDED.venue_longitude,
-                wifi_ssid = EXCLUDED.wifi_ssid,
-                wifi_password = EXCLUDED.wifi_password,
-                pass_back_fields = EXCLUDED.pass_back_fields,
-                pass_field_labels = EXCLUDED.pass_field_labels,
-                pass_field_visibility = EXCLUDED.pass_field_visibility,
-                require_sponsor_shirt_size = EXCLUDED.require_sponsor_shirt_size,
-                require_sponsor_dietary = EXCLUDED.require_sponsor_dietary,
-                require_staff_shirt_size = EXCLUDED.require_staff_shirt_size,
-                require_staff_dietary = EXCLUDED.require_staff_dietary,
-                shirt_sizes = EXCLUDED.shirt_sizes,
-                meal_plan_cutoff_hours = EXCLUDED.meal_plan_cutoff_hours
-         RETURNING name, tagline, timezone, event_starts_at, event_ends_at,
-                   hacking_starts_at, hacking_ends_at,
-                   show_start_countdown,
-                   presence_auto_entry_at, presence_certainty_window_minutes,
-                   venue_name, venue_latitude, venue_longitude,
-                   wifi_ssid, wifi_password,
-                   pass_back_fields, pass_field_labels, pass_field_visibility,
-                   require_sponsor_shirt_size, require_sponsor_dietary,
-                   require_staff_shirt_size, require_staff_dietary, shirt_sizes,
-                   meal_plan_cutoff_hours`,
-          [
-            next.name,
-            next.tagline,
-            next.timezone,
-            next.event_starts_at,
-            next.event_ends_at,
-            next.hacking_starts_at,
-            next.hacking_ends_at,
-            next.show_start_countdown,
-            next.presence_auto_entry_at,
-            next.presence_certainty_window_minutes,
-            next.venue_name,
-            next.venue_latitude,
-            next.venue_longitude,
-            next.wifi_ssid,
-            next.wifi_password,
-            JSON.stringify(next.pass_back_fields),
-            JSON.stringify(next.pass_field_labels),
-            JSON.stringify(next.pass_field_visibility),
-            next.require_sponsor_shirt_size,
-            next.require_sponsor_dietary,
-            next.require_staff_shirt_size,
-            next.require_staff_dietary,
-            next.shirt_sizes,
-            next.meal_plan_cutoff_hours,
-            // Explicit: the column default is the request-scoped edition, which
-            // is the one a key change just left behind.
-            next.event_key,
-          ],
-        );
-        await applyExtraSettings(client, b);
-        const phaseCheck = await client.query(
-          `SELECT COALESCE(project_submissions_close_at,hacking_ends_at) < COALESCE(project_drafts_open_at,hacking_starts_at) AS invalid FROM event_config WHERE id=1`,
-        );
-        if (phaseCheck.rows[0]?.invalid)
-          throw new BadRequestError("Project submission close must follow draft opening");
-        rows[0] = await readConfig(client);
-        if (b.eventReminderScheduledAt !== undefined)
-          await saveEventReminder(client, req.userId, b.eventReminderScheduledAt);
-        const reminder = await readEventReminder(client);
-        const judging = await readJudgingWindow();
-        await audit(client, {
-          actorId: req.userId,
-          entityType: "event_config",
-          entityId: 1,
-          action: "updated",
-          changedFields: Object.keys(b),
-          before: toAdmin(current, judging, reminderBefore),
-          // The Wi-Fi password is a credential: audit that it changed, never
-          // what it changed to.
-          after: {
-            ...toAdmin(rows[0], judging, reminder),
-            wifiPassword: rows[0].wifi_password ? "***" : null,
-          },
-        });
-
-        return { current, row: rows[0], judging, reminder };
-      });
-      const { current, row, judging, reminder } = result;
+      const { current, row, judging, reminder } = await withTransaction((client) =>
+        saveEventConfig(client, req.userId, b),
+      );
 
       await propagateEventConfigChange(current, row);
 

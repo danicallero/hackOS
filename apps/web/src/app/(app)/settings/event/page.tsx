@@ -260,7 +260,7 @@ export default function EventSettingsPage() {
               </section>
             ))}
           </div>
-        ) : active === "projectForm" ? (
+        ) : active === "projectForm" || active === "dates" ? (
           SECTIONS[active](onDirtyChange)
         ) : (
           <section className={SECTION_CLASS}>{SECTIONS[active](onDirtyChange)}</section>

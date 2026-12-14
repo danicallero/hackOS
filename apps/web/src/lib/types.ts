@@ -183,6 +183,28 @@ export interface PassBackField {
 }
 
 /** GET/PUT /api/event. */
+/** Every event date, read and saved as one resource (`/api/event/dates`). */
+export type EventDatesConfig = Pick<
+  EventConfig,
+  | "name"
+  | "timezone"
+  | "showStartCountdown"
+  | "eventStartsAt"
+  | "eventEndsAt"
+  | "presenceAutoEntryAt"
+  | "hackingStartsAt"
+  | "hackingEndsAt"
+  | "projectDraftsOpenAt"
+  | "projectSubmissionsCloseAt"
+  | "projectGalleryOpensAt"
+  | "judgingStartsAt"
+  | "judgingEndsAt"
+> & {
+  eventReminder: NonNullable<EventConfig["eventReminder"]> | null;
+  /** Empty without access to application forms (H11). */
+  applications: { id: number; name: string; openAt: string | null; closeAt: string | null }[];
+};
+
 export interface EventConfig {
   eventReminder?: {
     id: number;
