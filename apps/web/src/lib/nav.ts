@@ -226,13 +226,17 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   sub("venueSectionTitle", "/settings/event?tab=venue", MapPinIcon, {
     capability: CAPABILITIES.VENUE_MANAGE,
   }),
-  sub("eventDatesTitle", "/settings/event?tab=schedule", CalendarDotsIcon, {
+  sub("datesSettingsTitle", "/settings/event?tab=dates", CalendarDotsIcon, {
+    anyCapability: [
+      CAPABILITIES.EVENT_MANAGE,
+      CAPABILITIES.PRESENCE_MANAGE,
+      CAPABILITIES.QUEUE_ADMIN,
+    ],
+  }),
+  sub("projectParticipationTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
     capability: CAPABILITIES.EVENT_MANAGE,
   }),
-  sub("projectDeadlinesTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
-  }),
-  sub("judgingWindowTitle", "/settings/event?tab=judging", ClockIcon, {
+  sub("judgingAlertsTitle", "/settings/event?tab=judging", ClockIcon, {
     capability: CAPABILITIES.QUEUE_ADMIN,
   }),
   sub("presencePolicyTitle", "/settings/event?tab=presence", UserCheckIcon, {

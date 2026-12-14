@@ -477,9 +477,11 @@ despite a working API.
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 
 Event settings (`/settings/event`) is a list of the sections the caller's
-capabilities allow, grouped as General (event, editions, venue), Dates and deadlines
-(event and hacking dates, project deadlines and visibility, judging window,
-presence), Forms (project form), Access (invites, wallet) and Notifications, never a second sidebar (#932): `?tab=event|editions|venue|schedule|projects|judging|presence|projectForm|invites|wallet|notifications|liveActivities|danger`
+capabilities allow, grouped as General (event, dates and times, editions, venue,
+onboarding), Participation (projects, project form, judging alerts, presence),
+Access (invites, wallet, certificates) and Notifications, never a second sidebar
+(#932): `?tab=event|dates|editions|venue|onboarding|projects|projectForm|judging|presence|invites|wallet|certificates|notifications|liveActivities|danger`
+(`?tab=schedule` opens `dates`)
 opens one section with a back link (page header context slot) to the list. A
 lone visible section opens directly only when no `?tab=` is requested; a
 `?tab=` the caller cannot manage shows the list. The URL is the only state, so
@@ -492,7 +494,7 @@ the hook, e.g. the profile and application builder, guard links and unload only)
 
 Editions (`/settings/event?tab=editions`, `event:manage`) lists the installation's editions with Make current, Close (confirmed, with its consequences) and Reopen, and creates draft editions. The edition selector lives in the account menu and shows only when more than one edition exists; a closed edition shows a non-dismissable read-only notice in the shell.
 
-Judging hours are in Event settings (`/settings/event?tab=judging`) and retain
+Judging hours are in Event settings (`/settings/event?tab=dates`) and retain
 the `queue:admin` gate. `/queue/settings` preserves saved links by directing
 them there. `/queue/rooms` remains available as the room configuration page;
 it is embedded in Queue operations' Room configuration tab and has no sidebar entry of its own.
@@ -624,3 +626,15 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 no header. `DrilldownBackButton` stays for in-page state (permissions role,
 live-activities settings): it is a state change, not a route, and is styled like
 `BackLink`.
+
+### Dates and times
+
+`?tab=dates` holds every event date in chronological order: application windows,
+pre-event email, doors open, hacking, judging, event end and gallery opening.
+`event:manage`, `presence:manage`, `queue:admin` and `applications:manage` each
+show their own rows; `applications:manage` alone does not open the section.
+
+Doors open / common entry time, hacking start / project creation and hacking end
+/ submissions close share one field until unlinked. An empty row shows the day of
+the row above it; that day is saved only once a time or day is picked, and a
+saved date never follows later changes above it.

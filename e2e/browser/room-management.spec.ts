@@ -131,7 +131,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
 
 test("legacy judging window URL redirects to event settings (H39)", async ({ page }) => {
   await page.goto("/queue/rooms?tab=window");
-  await expect(page).toHaveURL(/\/settings\/event\?tab=judging$/);
+  await expect(page).toHaveURL(/\/settings\/event\?tab=dates$/);
 });
 
 test("room actions open the side panel and confirm deletion (H29, H46)", async ({ page }) => {

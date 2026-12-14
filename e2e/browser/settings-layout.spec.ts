@@ -188,7 +188,7 @@ test("event settings fit the viewport", async ({ page }) => {
 
 // H19/H24/H28/H42: every settings category, including the expanded Wallet editor.
 for (const tab of [
-  "schedule",
+  "dates",
   "projects",
   "venue",
   "wallet",
@@ -437,7 +437,7 @@ test("expands a message and keeps deletion behind confirmation", async ({ page }
   await expect(page.getByRole("alertdialog")).toBeVisible();
 });
 
-test("queue administrator edits judging hours without reading private event settings", async ({
+test("queue administrator edits judging timings without reading private event settings", async ({
   page,
 }) => {
   let eventReads = 0;
@@ -461,7 +461,7 @@ test("queue administrator edits judging hours without reading private event sett
   await page.goto("/settings/event?tab=judging");
   await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Judging window", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Judging alerts", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
   expect(eventReads).toBe(0);
@@ -471,8 +471,6 @@ test("queue administrator edits judging hours without reading private event sett
   );
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   expect((await write).postDataJSON()).toEqual({
-    scheduleStartAt: null,
-    scheduleEndAt: null,
     preCallNotificationEtaMinutes: 10,
     calledTooLongThresholdMinutes: 10,
   });
