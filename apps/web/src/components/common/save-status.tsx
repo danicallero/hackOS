@@ -4,11 +4,16 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import { SpinnerGapIcon } from "@phosphor-icons/react/dist/csr/SpinnerGap";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
+import { useSaveMade } from "@/hooks/use-save-made";
 import { useLocale } from "@/lib/i18n";
 import { type SaveState, saveStateLabel } from "@/lib/save-state";
 import { cn } from "@/lib/utils";
 
-/** Icon + label for an autosave field's current state (saved/saving/unsaved/error). */
+/**
+ * Icon + label for a save scope's current state. Empty until the first change;
+ * the live region stays mounted so screen readers announce what follows. Give it
+ * a `key` when one instance serves several records.
+ */
 export function SaveStatus({
   state,
   className,
@@ -19,6 +24,8 @@ export function SaveStatus({
   showIcon?: boolean;
 }) {
   const { t } = useLocale();
+  const saveMade = useSaveMade(state);
+  const visible = state !== "saved" || saveMade;
   const Icon = {
     saved: CheckIcon,
     saving: SpinnerGapIcon,
@@ -35,7 +42,7 @@ export function SaveStatus({
         className,
       )}
     >
-      {showIcon && (
+      {visible && showIcon && (
         <Icon
           aria-hidden="true"
           className={cn(
@@ -44,7 +51,7 @@ export function SaveStatus({
           )}
         />
       )}
-      <span className="self-baseline">{saveStateLabel(state, t)}</span>
+      {visible && <span className="self-baseline">{saveStateLabel(state, t)}</span>}
     </span>
   );
 }

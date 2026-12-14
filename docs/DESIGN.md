@@ -739,7 +739,7 @@ build a universal page component with domain flags.
 | `PageToolbar` | Lower-level labeled control region for specialized operational controls that do not fit the list composition. |
 | `TabBar` | One segmented selector using Radix Tabs. `full` distributes width; `content` hugs labels. Same selection/focus behavior. |
 | `SectionCard` | Common heading/state/actions/body; `plain` for related open sections, bounded default for independent objects. |
-| `FormActions` | Actual save status first, secondary actions then Save last; one pending spinner, owned by the submit button. Save is the scope's ⌘S target (§9). |
+| `FormActions` | Actual save status first (empty until the first change), secondary actions then Save last; one pending spinner, owned by the submit button. Save is the scope's ⌘S target (§9). |
 | `Modal` / `AlertModal` / `SidePanelEditor` | Shared geometry and focus/close behavior; content-driven size. Domain dirty/pending guards remain with the editor. |
 
 Users and application responses consume `ListToolbar`; the generic `DataTable`
@@ -941,8 +941,11 @@ edge, with Save last. At narrow widths the groups wrap without changing this
 reading order. The button owns the pending spinner; the adjacent state text
 does not duplicate it. Autosave without a button keeps its own indicator.
 This is the shared action-bar anatomy, not a per-page choice.
-The initial loaded data is saved; a real edit becomes unsaved; request start
-becomes saving; only a successful response becomes saved. Failure retains the
+Nothing is shown until the first change, also when a saved draft is reopened: a
+"Saved" nobody caused reads as a claim about work not yet done. A real edit becomes
+unsaved; request start becomes saving; only a successful response becomes saved.
+`useSaveMade` owns this rule for `SaveStatus` and the judging form, and the
+live region stays mounted while empty so later states are announced. Failure retains the
 input and shows an inline error, plus optional toast. Never show saved merely
 because the button was clicked. A category's sections share one form,
 transaction and dirty guard; independently saved resources retain their own

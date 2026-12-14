@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { overlayVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { useEventSource } from "@/hooks/use-event-source";
+import { useSaveMade } from "@/hooks/use-save-made";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
 import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt-review";
@@ -402,6 +403,7 @@ export function ReviewForm({
   useUnsavedChangesGuard(canJudge && dirty);
 
   const syncState = collaborationState({ online, saving, conflict, dirty });
+  const saveMade = useSaveMade(saveError ? "error" : syncState);
   const syncLabel = {
     saving: t("saveStateSaving"),
     saved: t("saved"),
@@ -440,7 +442,7 @@ export function ReviewForm({
         "flex min-h-0 flex-col overflow-hidden",
       )}
     >
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3">
+      <header className="@container flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3">
         <CheckCircleIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
         <h2 className="type-section-title mr-auto truncate">
           {fill ? entryLabel(entry, t) : t("scoring")}
@@ -449,9 +451,12 @@ export function ReviewForm({
           {syncState === "offline" && (
             <WifiSlashIcon aria-hidden="true" className="mr-1 inline size-4" />
           )}
-          {syncLabel}
+          {(syncState !== "saved" || saveMade) && syncLabel}
         </span>
-        <ReviewStatusBadge status={status === "submitted" ? "submitted" : "draft"} />
+        {/* H36: a fixed second row, so the save state appearing never moves the scores being tapped. */}
+        <div className="flex @max-lg:order-last @max-lg:basis-full">
+          <ReviewStatusBadge status={status === "submitted" ? "submitted" : "draft"} />
+        </div>
         {column && onClose && (
           <IconButton
             type="button"
