@@ -207,6 +207,29 @@ describe("sponsor merchandising page", () => {
     expect(container.querySelector('[aria-label="merchDeleteNamed"]')).toBeNull();
     expect(container.querySelector('[data-slot="editable-cell-trigger"]')).toBeNull();
   });
+  it("filters by another company's rows while the rep has a single company", async () => {
+    window.sessionStorage.setItem("merch-list:company", JSON.stringify(["2"]));
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path === "/api/sponsor-pages/merch"
+        ? { body: { en: "", es: "", gl: "" }, shared: true }
+        : {
+            enterprises: [{ id: 1, name: "Example" }],
+            items: [
+              { id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "" },
+              {
+                id: 9,
+                enterpriseId: 2,
+                enterpriseName: "Rival",
+                item: "Mugs",
+                location: "stand",
+                observations: "",
+              },
+            ],
+          }) as typeof api.get);
+    await renderPage();
+    expect(container.textContent).toContain("Mugs");
+    expect(container.textContent).not.toContain("Pins");
+  });
   it("opens a draft under the company it was inserted into", async () => {
     twoCompanies();
     await renderPage();
