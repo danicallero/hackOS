@@ -4805,5 +4805,13 @@
   "topicTeam": "Team",
   "projectsByChallenge": "Projects per challenge",
   "projectCount": "{count} projects",
-  "noChallengesYet": "No challenges yet"
+  "noChallengesYet": "No challenges yet",
+  "shareDeclinePlace": "Give up your place",
+  "shareClaimAccount": "Activate your account",
+  "shareDuplicate": "Duplicate application",
+  "shareRegistrationOpenUntil": "Applications open until {date}",
+  "shareTerms": "Terms of use",
+  "shareForgotPassword": "Recover your password",
+  "shareResetPassword": "New password",
+  "shareConfirmPlace": "Confirm your place"
 }

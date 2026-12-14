@@ -4805,5 +4805,13 @@
   "topicTeam": "Equipo",
   "projectsByChallenge": "Proyectos por reto",
   "projectCount": "{count} proyectos",
-  "noChallengesYet": "Todavía no hay retos"
+  "noChallengesYet": "Todavía no hay retos",
+  "shareDeclinePlace": "Renuncia a tu plaza",
+  "shareClaimAccount": "Activa tu cuenta",
+  "shareDuplicate": "Solicitud duplicada",
+  "shareRegistrationOpenUntil": "Inscripción abierta hasta el {date}",
+  "shareTerms": "Términos de uso",
+  "shareForgotPassword": "Recupera tu contraseña",
+  "shareResetPassword": "Nueva contraseña",
+  "shareConfirmPlace": "Confirma tu plaza"
 }
