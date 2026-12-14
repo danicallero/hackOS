@@ -328,7 +328,7 @@ describe("sponsor merchandising (H72)", () => {
     });
     const id = created.json().id;
     await app.inject({
-      method: "PUT",
+      method: "PATCH",
       url: `${url}/${id}`,
       headers: asUser(rep),
       payload: { ...body, item: "Pins" },
