@@ -8,6 +8,7 @@ import { CompanyLogoTile } from "@/components/common/company-mark";
 import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageTitle } from "@/components/common/page-title";
 import { Button } from "@/components/ui/button";
+import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { companyAmbient } from "@/lib/company";
 import { socialLinkText } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
@@ -22,6 +23,7 @@ export function EnterpriseHero({
   canManage: boolean;
 }) {
   const { t } = useLocale();
+  const ownCompanyId = useOwnCompanyId();
   const logo = { logoUrl: enterprise.logo_url, logoNegativeUrl: enterprise.logo_negative_url };
 
   return (
@@ -31,7 +33,7 @@ export function EnterpriseHero({
       className="pb-4"
       contentClassName="max-w-(--page-width-content) space-y-4"
     >
-      <BackLink href="/enterprises" label={t("enterprises")} />
+      {ownCompanyId !== enterprise.id && <BackLink href="/enterprises" label={t("enterprises")} />}
       <header className="flex flex-wrap items-center gap-x-6 gap-y-4 pt-4">
         <PageTitle title={enterprise.name} />
         <CompanyLogoTile name={enterprise.name} {...logo} className="size-24 sm:size-32" />

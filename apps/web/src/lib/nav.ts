@@ -149,6 +149,12 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   return true;
 }
 
+/** A representative of one company opens it directly, under its own name (H73). */
+export function ownCompanyNavItem(item: NavItem, ownCompanyId: number | null): NavItem {
+  if (item.href !== "/enterprises" || ownCompanyId === null) return item;
+  return { ...item, title: "myEnterprise", href: `/enterprises/${ownCompanyId}` };
+}
+
 interface NavGroup {
   id: string;
   label: import("./i18n").MessageKey;

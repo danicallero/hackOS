@@ -46,6 +46,7 @@ export interface Me {
   /** Association facts underlying `visibleRoleName` (H55) — a sponsor rep who also judges needs both workspaces. */
   isEnterpriseJudge: boolean;
   isSponsorRep: boolean;
+  soleSponsorEnterpriseId: number | null;
   /** Current role-derived event entitlement — drives ticket/wallet exposure and participant-only nav. */
   hasEventAccess: boolean;
   /** Has a project of their own — drives My project nav visibility (issue #424). */
