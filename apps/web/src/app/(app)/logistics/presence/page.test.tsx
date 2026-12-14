@@ -8,11 +8,6 @@ import PresencePage from "./page";
 
 const view = vi.hoisted(() => ({ tab: "certificates" }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn() }),
-  usePathname: () => "/logistics/presence",
-  useSearchParams: () => new URLSearchParams(),
-}));
 vi.mock("@/lib/url-tab", () => ({
   useUrlTab: () => ({ tab: view.tab, setTab: vi.fn() }),
 }));
@@ -21,9 +16,7 @@ vi.mock("@/lib/session", () => ({ useCan: () => true }));
 vi.mock("@/hooks/use-live-query", () => ({
   useLiveQuery: () => ({ data: undefined, loading: false, connected: true, refetch: vi.fn() }),
 }));
-vi.mock("@/lib/logistics", () => ({
-  logisticsApi: { accreditationStats: () => Promise.resolve({ byRole: [] }) },
-}));
+vi.mock("@/lib/logistics", () => ({ logisticsApi: {} }));
 vi.mock("@/components/common/page-header", () => ({
   PageHeader: ({ secondaryActions }: { secondaryActions?: React.ReactNode }) => (
     <header>{secondaryActions}</header>
@@ -35,8 +28,6 @@ vi.mock("@/components/exports/presence-export-panel", () => ({
 vi.mock("./certificates-tab", () => ({ AttendanceCertificatesTab: () => null }));
 vi.mock("./hours-tab", () => ({ HoursTab: () => null }));
 vi.mock("./people-tab", () => ({ PeopleTab: () => null }));
-vi.mock("./scan-tab", () => ({ ScanTab: () => null }));
-vi.mock("./sessions-tab", () => ({ SessionsTab: () => null }));
 
 describe("PresencePage exports (H54)", () => {
   let container: HTMLDivElement;

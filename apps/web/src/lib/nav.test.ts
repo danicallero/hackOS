@@ -273,7 +273,7 @@ describe("capability-gated workspace, no association or wildcard", () => {
   it("does not expose Manage schedule to a logistics scanner", () => {
     const ctx = contextFor([CAPABILITIES.ACCREDIT_SCAN]);
     expect(visibleWorkspaceIds(ctx)).toEqual(["logistics"]);
-    expect(visibleHrefs(ctx)).toEqual(["/logistics/presence"]);
+    expect(visibleHrefs(ctx)).toEqual(["/logistics/overview", "/logistics/presence"]);
   });
 
   it("exposes Manage schedule only with schedule-management capability", () => {
@@ -322,6 +322,7 @@ describe("route stability (deep links, issue #187)", () => {
       // redirect server-side (see their page.tsx files) instead of being
       // live nav items — deep links still resolve, just not via nav.
       "/logistics/activities",
+      "/logistics/overview",
       "/logistics/presence",
       "/logistics/stats",
       "/schedule",

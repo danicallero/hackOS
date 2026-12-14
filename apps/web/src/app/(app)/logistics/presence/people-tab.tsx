@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
@@ -10,15 +11,17 @@ import { errorMessage } from "@/components/logistics/ui";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi, type PersonDirectoryEntry } from "@/lib/logistics";
+import { logisticsApi, logisticsPersonHref, type PersonDirectoryEntry } from "@/lib/logistics";
 
-// ── People tab: full roster finder, mirrors the mobile scanner directory ──
+// H22/H24: the roster is the way into one person's badge and presence corrections.
 
 const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
-export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => void }) {
+export function PeopleTab() {
   const { t } = useLocale();
+  const router = useRouter();
+  const openPerson = (row: PersonDirectoryEntry) => router.push(logisticsPersonHref(row.userId));
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const query = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
@@ -99,14 +102,14 @@ export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => 
         columns={columns}
         data={people}
         getRowId={(row) => String(row.userId)}
-        onRowClick={(row) => onOpenPerson(row.userId)}
+        onRowClick={openPerson}
         getRowLabel={(row) =>
           [row.name, row.surname].filter(Boolean).join(" ") || String(row.userId)
         }
         renderMobileRow={(row) => (
           <MobileLinkRow
             title={[row.name, row.surname].filter(Boolean).join(" ") || `#${row.userId}`}
-            onOpen={() => onOpenPerson(row.userId)}
+            onOpen={() => openPerson(row)}
           >
             {row.email && <span>{row.email}</span>}
             <span>{row.badgeId ?? t("noBadge")}</span>

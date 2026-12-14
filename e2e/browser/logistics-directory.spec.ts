@@ -40,7 +40,18 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
       });
     }
     if (path === "/api/presence/hours") return route.fulfill({ json: [] });
-    if (path === "/api/accreditation/stats") return route.fulfill({ json: { byRole: [] } });
+    if (path === "/api/presence/timeline/22") {
+      return route.fulfill({
+        json: {
+          person: { name: "Alex", surname: "Rivera" },
+          certaintyWindowMinutes: 120,
+          activities: [],
+          signals: [],
+          conflicts: [],
+          windows: [],
+        },
+      });
+    }
     if (path === "/api/accreditation/lookup-user") {
       return route.fulfill({
         json: {
@@ -70,6 +81,6 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390);
   }
   await person.click();
-  await expect(page).toHaveURL(/tab=scan&userId=22/);
+  await expect(page).toHaveURL(/\/logistics\/presence\/22$/);
   await expect(page.getByRole("heading", { name: "Alex Rivera", exact: true })).toBeVisible();
 });

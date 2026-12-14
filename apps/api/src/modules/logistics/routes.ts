@@ -49,6 +49,7 @@ import {
   listTimeLogs,
   occupancyEstimate,
   openSessions,
+  presenceConflicts,
   presenceLookup,
   presenceScan,
   presenceTimeline,
@@ -527,6 +528,20 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         ? { items: all }
         : { items: pageSlice(all, page), total: all.length };
     },
+  );
+
+  typed.get(
+    "/api/presence/conflicts",
+    {
+      ...routeAccess(access.presenceRead),
+      preHandler: presenceRead,
+      schema: {
+        summary: "Presence records to repair",
+        description:
+          "Every pair of door entries with no exit or activity between them this edition, newest first, with the person to correct (H24). Returns `{ items }`.",
+      },
+    },
+    async (req) => ({ items: await presenceConflicts({ actorId: actor(req.userId) }) }),
   );
 
   typed.get(

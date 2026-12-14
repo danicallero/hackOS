@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Accreditation and presence scanning merged into one station (H22, H24) —
-// this route stays as a redirect for existing bookmarks/deep links.
+// H22: desk scanning lives in the mobile app; old bookmarks land on the roster.
 export default function AccreditationPage() {
-  redirect("/logistics/presence?tab=scan");
+  redirect("/logistics/presence?tab=people");
 }

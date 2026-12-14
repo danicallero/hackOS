@@ -13,6 +13,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimpl
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/ssr/FolderSimple";
+import { GaugeIcon } from "@phosphor-icons/react/dist/ssr/Gauge";
 import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
@@ -496,10 +497,18 @@ export const WORKSPACES: Workspace[] = [
     label: "workspaceLogistics",
     icon: PackageIcon,
     items: [
-      // Logistics is split per physical station (H22-H27); each entry shows
-      // only for operators who hold that station's capability (H55).
-      // Accreditation and presence share one station/page (unified scan +
-      // people finder), so this entry shows for either capability.
+      // Each entry shows only for operators who hold its capability (H55);
+      // scanning itself lives in the mobile app (H22-H26).
+      {
+        title: "logisticsOverview",
+        href: "/logistics/overview",
+        icon: GaugeIcon,
+        anyCapability: [
+          CAPABILITIES.ACCREDIT_SCAN,
+          CAPABILITIES.PRESENCE_SCAN,
+          CAPABILITIES.LOGISTICS_STATS,
+        ],
+      },
       {
         title: "accreditationAndPresence",
         href: "/logistics/presence",
@@ -508,11 +517,7 @@ export const WORKSPACES: Workspace[] = [
           sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
             capability: CAPABILITIES.PRESENCE_MANAGE,
           }),
-          sub("presenceScanTab", "/logistics/presence?tab=scan", SealCheckIcon),
           sub("peopleTab", "/logistics/presence?tab=people", SealCheckIcon),
-          sub("presenceSessionsTab", "/logistics/presence?tab=sessions", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_SCAN,
-          }),
           sub("presenceHoursTab", "/logistics/presence?tab=hours", SealCheckIcon, {
             capability: CAPABILITIES.PRESENCE_SCAN,
           }),
@@ -524,8 +529,6 @@ export const WORKSPACES: Workspace[] = [
         ],
       },
       {
-        // Meals and activities share one station/page (unified scanner with
-        // a meal/activity tab), so this single entry covers both (H22-H27).
         title: "mealsAndActivities",
         href: "/logistics/activities",
         icon: ClipboardTextIcon,

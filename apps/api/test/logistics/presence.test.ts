@@ -572,6 +572,26 @@ describe("H24 illegal in→in conflicts in the timeline", () => {
       headers: asUser(statsStaff),
     });
     expect(hours.json().hours).toBeCloseTo(2, 1);
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/presence/conflicts",
+      headers: asUser(statsStaff),
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items).toEqual([
+      expect.objectContaining({ userId: uid, ...body.conflicts[0] }),
+    ]);
+    expect(body.person).toEqual(expect.objectContaining({ name: list.json().items[0].name }));
+  });
+
+  it("keeps the conflict list behind a presence or statistics capability", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/presence/conflicts",
+      headers: asUser(await createUser()),
+    });
+    expect(res.statusCode).toBe(403);
   });
 
   it("does not flag in→activity→in — the activity closes the pair", async () => {
@@ -598,6 +618,12 @@ describe("H24 illegal in→in conflicts in the timeline", () => {
       headers: asUser(statsStaff),
     });
     expect(timeline.json().conflicts).toHaveLength(0);
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/presence/conflicts",
+      headers: asUser(statsStaff),
+    });
+    expect(list.json().items).toEqual([]);
   });
 });
 

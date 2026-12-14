@@ -7,12 +7,10 @@ import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
-import type { PresenceHours } from "@/lib/logistics";
+import { logisticsPersonHref, type PresenceHours } from "@/lib/logistics";
 import { normalizeSearchText } from "@/lib/search-text";
 
 // H54: the CSV exports, with the same minimum, live in the page's Export panel.
-
-const presenceHref = (row: PresenceHours) => `/users/${row.userId}?tab=presence`;
 
 function PersonName({ row }: { row: PresenceHours }) {
   return (
@@ -98,10 +96,10 @@ export function HoursTab({
         columns={columns}
         data={filtered}
         getRowId={(row) => String(row.userId)}
-        getRowHref={presenceHref}
+        getRowHref={(row) => logisticsPersonHref(row.userId)}
         getRowLabel={(row) => `${row.name ?? ""} ${row.surname ?? ""}`.trim() || String(row.userId)}
         renderMobileRow={(row) => (
-          <MobileLinkRow title={<PersonName row={row} />} href={presenceHref(row)}>
+          <MobileLinkRow title={<PersonName row={row} />} href={logisticsPersonHref(row.userId)}>
             <span className="tabular-nums">
               {t("columnHours")}: {row.hours.toFixed(2)}
             </span>
