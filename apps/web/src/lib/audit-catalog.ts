@@ -112,6 +112,7 @@ export const AUDIT_ACTIONS = {
   reset_to_default: "auditEventResetToDefault",
   reset_to_environment: "auditEventResetToEnvironment",
   restore: "auditEventRestore",
+  restored: "auditEventRestore",
   returned_to_draft: "auditEventReturnedToDraft",
   reverted_to_review: "auditEventRevertedToReview",
   reverted_to_accepted: "auditEventRevertedToAccepted",

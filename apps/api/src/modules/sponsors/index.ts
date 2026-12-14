@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { registerMerchRoutes } from "./merch.js";
+import { registerMerchHistoryRoutes } from "./merch-history.js";
 import { registerSponsorPageRoutes } from "./pages.js";
 import { registerSponsorRoutes } from "./routes.js";
 import { registerSharedChallengeRoutes } from "./shared-challenges.js";
@@ -14,4 +15,5 @@ export async function registerSponsorsModule(app: FastifyInstance): Promise<void
   registerMerchRoutes(app);
   registerSponsorPageRoutes(app);
   registerSharedChallengeRoutes(app);
+  registerMerchHistoryRoutes(app);
 }

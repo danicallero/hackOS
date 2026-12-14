@@ -20,6 +20,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
 import { type Draft, type Item, LOCATIONS, locationKey, merchColumns } from "./merch-columns";
+import { MerchVersionHistory } from "./version-history";
 
 type Data = { enterprises: SheetCompany[]; items: Item[]; settings: SponsorPage };
 
@@ -160,6 +161,7 @@ export function MerchSheet({ scope }: { scope: SheetScope }) {
           />
         )
       }
+      settingsAction={<MerchVersionHistory onRestored={load} />}
       searchLabel={t("merchSearch")}
       searchText={(row) => `${row.item} ${row.observations}`}
       filters={filters}

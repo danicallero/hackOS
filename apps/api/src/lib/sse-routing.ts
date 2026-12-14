@@ -116,7 +116,7 @@ export function publicContentMutationForPath(url: string): boolean {
     path === "/api/challenges" ||
     path === "/api/challenges/visibility" ||
     singleResource("/api/challenges") ||
-    /^\/api\/challenges\/[^/]+\/(?:publish|unpublish)$/.test(path)
+    /^\/api\/challenges\/[^/]+\/(?:publish|unpublish|versions\/[^/]+\/restore)$/.test(path)
   );
 }
 
@@ -140,6 +140,6 @@ export function directoryMutationForPath(url: string): boolean {
     /^\/api\/users\/[^/]+$/.test(path) ||
     mutationDomainForPath(path) === SSE_TOPICS.PROJECTS ||
     path === "/api/challenges/visibility" ||
-    /^\/api\/challenges\/[^/]+(?:\/(?:publish|unpublish))?$/.test(path)
+    /^\/api\/challenges\/[^/]+(?:\/(?:publish|unpublish|versions\/[^/]+\/restore))?$/.test(path)
   );
 }
