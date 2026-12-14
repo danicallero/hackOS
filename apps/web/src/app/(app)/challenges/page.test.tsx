@@ -131,7 +131,6 @@ describe("ChallengesPage background refresh (#1012)", () => {
     await refresh();
 
     expect(container.textContent).not.toContain("Challenge 2");
-    expect(container.textContent).toContain("challengeCountOne");
   });
 
   it("shows the error only when the first load fails", async () => {

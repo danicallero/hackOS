@@ -139,13 +139,6 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
   return (
     <SponsorSheet<ChallengeRow, ChallengeDraft>
       id="challenges"
-      count={
-        rows.length > 0
-          ? t(rows.length === 1 ? "challengeCountOne" : "challengeCountOther", {
-              count: rows.length,
-            })
-          : undefined
-      }
       stack="5xl"
       stackedLabels
       notice={

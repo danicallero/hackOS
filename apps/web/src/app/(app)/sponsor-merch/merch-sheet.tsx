@@ -132,11 +132,6 @@ export function MerchSheet({ scope }: { scope: SheetScope }) {
     <SponsorSheet<Item, Draft>
       id="merch"
       stack="3xl"
-      count={
-        items.length > 0
-          ? t(items.length === 1 ? "merchCountOne" : "merchCountOther", { count: items.length })
-          : undefined
-      }
       failure={
         loadError ? (
           <ContextualError

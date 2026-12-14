@@ -41,7 +41,6 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   extends TableProps<R, D> {
   /** Prefixes element ids, persisted filters and keyboard navigation. */
   id: string;
-  count?: React.ReactNode;
   /** Sheet-level settings, beside the add button. */
   settingsAction?: React.ReactNode;
   notice?: React.ReactNode;
@@ -67,7 +66,6 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
  */
 export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   id,
-  count,
   settingsAction,
   notice,
   settings,
@@ -208,7 +206,8 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     aria-live="polite"
                     className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
                   >
-                    {hasFilters ? t("tableResultCount", { count: rows.length }) : count}
+                    {hasFilters &&
+                      t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
                   </span>
                   {settingsAction}
                   {addButton}
