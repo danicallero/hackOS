@@ -34,7 +34,9 @@ company, with inline editors for short values, a labelled detail view per row an
 quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
 organisation's pages (`/challenges`, `/sponsor-merch`) or `{ enterpriseId }`,
-which makes only that company's rows editable. `/challenges?company=<id>` opens
+which makes only that company's rows editable. A
+standalone page passes `header` to put the instructions, history and settings
+gear in its heading; an embedding host omits it and they sit in the toolbar. `/challenges?company=<id>` opens
 the challenges page filtered by a company.
 
 | Spreadsheet column | Field | Edited |
