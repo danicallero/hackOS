@@ -37,6 +37,7 @@ const STACK = {
     row: "align-top @max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:gap-x-2 @max-3xl:py-2",
     cell: "@max-3xl:px-1 @max-3xl:py-0.5",
     wide: "@max-3xl:col-span-2",
+    divided: "border-l border-border/60 @max-3xl:border-l-0",
     select: "@max-3xl:w-fit",
     actions: "@max-3xl:col-start-2 @max-3xl:row-start-1",
     label: "hidden @max-3xl:block",
@@ -49,6 +50,7 @@ const STACK = {
     row: "align-top @max-5xl:grid @max-5xl:grid-cols-[minmax(0,1fr)_auto] @max-5xl:gap-x-2 @max-5xl:py-2",
     cell: "@max-5xl:px-1 @max-5xl:py-0.5",
     wide: "@max-5xl:col-span-2",
+    divided: "border-l border-border/60 @max-5xl:border-l-0",
     select: "@max-5xl:w-fit",
     actions: "@max-5xl:col-start-2 @max-5xl:row-start-1",
     label: "hidden @max-5xl:block",
@@ -138,7 +140,7 @@ function SheetBodyRow<R extends SheetRow, D extends SheetDraft>({
       {columns.map((column) => (
         <TableCell
           key={column.id}
-          className={cn(CELL, stack.cell, stack.wide)}
+          className={cn(CELL, stack.cell, stack.wide, column.divided && stack.divided)}
           {...cellProps(column.id)}
         >
           {props.stackedLabels && (
@@ -215,7 +217,13 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
       {props.columns.map((column) => (
         <TableCell
           key={column.id}
-          className={cn(CELL, stack.cell, stack.wide, !column.draft && stack.hidden)}
+          className={cn(
+            CELL,
+            stack.cell,
+            stack.wide,
+            !column.draft && stack.hidden,
+            column.divided && stack.divided,
+          )}
         >
           {column.draft?.(context)}
         </TableCell>
@@ -269,7 +277,10 @@ export function SheetTable<R extends SheetRow, D extends SheetDraft>(props: Shee
           <TableRow className="hover:bg-transparent">
             <TableHead>{props.companyLabel}</TableHead>
             {columns.map((column) => (
-              <TableHead key={column.id} className="whitespace-normal">
+              <TableHead
+                key={column.id}
+                className={cn("whitespace-normal", column.divided && stack.divided)}
+              >
                 {column.label}
               </TableHead>
             ))}

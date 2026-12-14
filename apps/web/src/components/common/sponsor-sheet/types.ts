@@ -35,6 +35,8 @@ export interface SheetColumn<R, D> {
   label: string;
   /** Desktop column width utility; omitted columns share the rest. */
   width?: string;
+  /** Sets the column apart from the ones before it with a hairline. */
+  divided?: boolean;
   cell: (row: R, context: SheetCellContext) => ReactNode;
   /** The row's detail view, where the table shows a shortened value. */
   detail?: (row: R, context: SheetCellContext) => ReactNode;
