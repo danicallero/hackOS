@@ -48,7 +48,7 @@ Each domain is a directory under `apps/api/src/modules/<domain>/` exporting
 registerModules(app)
 ├─ applications    (H11-H15, H27)
 ├─ certificates    (#1083 attendance certificates)
-├─ challenges      (H44)
+├─ challenges      (H44, H74)
 ├─ diary           (#935)
 ├─ directory       (#934)
 ├─ event           (H45, H47)
@@ -408,12 +408,18 @@ available present helpers (with admin-set opening hours for new requests), singl
 `/api/helpdesk`. Full detail: [`help-desk.md`](./help-desk.md); client
 contract: [`help-desk-contract.md`](./help-desk-contract.md).
 
-### challenges (H44)
+### challenges (H44, H74)
 Sponsor-owned challenge templates bound to an enterprise: draft/published
 status, hidden/visible visibility, a scheduled `available_from` reveal,
 immutable version snapshots on edit, and winners. Admins control publication;
 sponsor reps (via a `sponsors` row on their enterprise, not necessarily an
 explicit capability) edit their own challenge's content and judging panel.
+`GET /api/challenges/:id/versions` lists those snapshots to the challenge owner
+or staff with challenge edit access. `POST /api/challenges/:id/versions/:versionId/restore`
+restores one snapshot's editable content, creates another immutable version,
+and writes an audit entry in the same transaction. Visibility, reveal timing
+and mandatory participation stay as they are; the normal public-content and
+judging-panel locks still apply.
 
 ### queue (H29–H42)
 The judging queue state machine's common path is `waiting → called → in_room →
@@ -606,7 +612,7 @@ narrower than `challenges`' judge-inclusive `challenge-directory` policy).
 
 When the challenges page is shared, `GET /api/sponsor-challenges` and `GET /api/sponsor-challenges/:id` let sponsor representatives read other companies’ challenge titles, descriptions, criteria and prizes. The explicit projection excludes judging panels, evaluations and queue data; own-company and unknown ids return 404. The ordinary challenge routes retain their existing permissions. This portal view is authenticated and is never part of public feeds.
 
-**Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
+**Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. `GET /api/sponsor-merch/versions` lists the caller's company history, supports pagination and optional enterprise/item filters, and `POST /api/enterprises/:enterpriseId/merch/:id/versions/:versionId/restore` restores one record under the same id when it was deleted, adding a new version and transactional audit entry. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
 
 Also owns the **judge roster** (`/api/enterprises/:id/judges`,
 `/api/enterprises/:id/judge-candidates`): an enterprise's `enterprise_judges`

@@ -28,6 +28,7 @@ import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
 import { type Company, type Draft, type Item, LOCATIONS, MerchTable } from "./merch-table";
+import { MerchVersionHistory } from "./version-history";
 
 type Data = { enterprises: Company[]; items: Item[]; settings: SponsorPage };
 
@@ -224,16 +225,19 @@ export default function SponsorMerchPage() {
           )
         }
         primaryAction={
-          isMobile ? (
-            <IconButton label={t("merchAdd")} disabled={!companies.length} onClick={() => add()}>
-              <PlusIcon aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <Button disabled={!companies.length} onClick={() => add()}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("merchAdd")}
-            </Button>
-          )
+          <div className="flex gap-2">
+            <MerchVersionHistory onRestored={load} />
+            {isMobile ? (
+              <IconButton label={t("merchAdd")} disabled={!companies.length} onClick={() => add()}>
+                <PlusIcon aria-hidden="true" />
+              </IconButton>
+            ) : (
+              <Button disabled={!companies.length} onClick={() => add()}>
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t("merchAdd")}
+              </Button>
+            )}
+          </div>
         }
       />
       {loadError ? (
