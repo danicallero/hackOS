@@ -210,6 +210,22 @@ export interface LogisticsStats {
     role: string | null;
     count: number;
   }>;
+  /** H27: expected (event access), accredited and estimated inside; a role can appear twice. */
+  attendanceByRole: Array<{
+    role: string;
+    eligible: number;
+    accredited: number;
+    inside: number;
+  }>;
+  projects: {
+    total: number;
+    challenges: Array<{
+      challengeId: number;
+      title: string;
+      titleI18n: Record<string, string> | null;
+      projects: number;
+    }>;
+  };
   hourly: {
     accreditations: HourlyBucket[];
     meals: HourlyBucket[];

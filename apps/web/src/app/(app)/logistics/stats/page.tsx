@@ -3,16 +3,19 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
+import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { FlagCheckeredIcon } from "@phosphor-icons/react/dist/csr/FlagCheckered";
+import { PulseIcon } from "@phosphor-icons/react/dist/csr/Pulse";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { SectionNavigation } from "@/components/common/section-navigation";
 import { StatisticsExportPanel } from "@/components/exports/statistics-export-panel";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -35,6 +38,12 @@ import {
 } from "./model";
 import { StatisticsToolbar } from "./statistics-toolbar";
 import { StatsVisibility } from "./stats-visibility";
+
+const PHASE_VIEWS = [
+  { phase: "before", label: "phaseBefore", icon: CalendarDotsIcon },
+  { phase: "during", label: "phaseDuring", icon: PulseIcon },
+  { phase: "after", label: "phaseAfter", icon: FlagCheckeredIcon },
+] as const;
 
 const LOGISTICS_EVENTS = [
   EVENTS.LOGISTICS_ACCREDITED,
@@ -70,7 +79,9 @@ export default function LogisticsStatsPage() {
     defaultValue: "before",
   });
   const activePhase = canGeneralStats ? phase : "before";
-  const phaseWasChosen = useRef(Boolean(requested && DATA_PHASES.includes(requested as DataPhase)));
+  const phaseWasChosen = useRef(false);
+  // A phase in the URL is a choice the event's default must not override.
+  if (requested && DATA_PHASES.includes(requested as DataPhase)) phaseWasChosen.current = true;
   const [scopes, setScopes] = useState<StatisticsScope[]>([]);
   const [selectedScopeKeys, setSelectedScopeKeys] = usePersistedState<string[] | null>(
     "logistics-stats:scope-filters",
@@ -221,61 +232,67 @@ export default function LogisticsStatsPage() {
     return <AccessDenied ask={t("logisticsStatsDeniedDesc")} />;
   }
 
-  const selectPhase = (value: string) => {
-    phaseWasChosen.current = true;
-    setPhase(value);
-  };
-
   return (
     <PageLayout width="workspace">
-      <PageHeader
-        className="flex-row items-center justify-between gap-2 md:items-center"
-        title={t("logisticsStats")}
-        secondaryActions={
-          <>
-            {activePhase === "before" &&
-              (isMobile ? (
-                <IconButton
-                  variant={editMode ? "secondary" : "outline"}
-                  label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
-                  aria-pressed={editMode}
-                  onClick={() => setEditMode(!editMode)}
-                >
-                  <SquaresFourIcon aria-hidden="true" />
-                </IconButton>
-              ) : (
-                <Button
-                  variant={editMode ? "secondary" : "outline"}
-                  size="default"
-                  aria-pressed={editMode}
-                  onClick={() => setEditMode(!editMode)}
-                >
-                  <SquaresFourIcon aria-hidden="true" />
-                  {t(editMode ? "finishCustomizePanel" : "customizePanel")}
-                </Button>
-              ))}
-            {canExport && (
+      <div className="flex flex-col gap-(--page-section-gap)">
+        <PageHeader
+          title={t("logisticsStats")}
+          nav={
+            canGeneralStats ? (
+              <SectionNavigation
+                label={t("eventPhaseLabel")}
+                items={PHASE_VIEWS.map((view) => ({
+                  href: `/logistics/stats?tab=${view.phase}`,
+                  label: t(view.label),
+                  icon: view.icon,
+                  current: view.phase === activePhase,
+                }))}
+              />
+            ) : undefined
+          }
+          secondaryActions={
+            <>
+              {activePhase === "before" &&
+                (isMobile ? (
+                  <IconButton
+                    variant={editMode ? "secondary" : "outline"}
+                    label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                    aria-pressed={editMode}
+                    onClick={() => setEditMode(!editMode)}
+                  >
+                    <SquaresFourIcon aria-hidden="true" />
+                  </IconButton>
+                ) : (
+                  <Button
+                    variant={editMode ? "secondary" : "outline"}
+                    size="default"
+                    aria-pressed={editMode}
+                    onClick={() => setEditMode(!editMode)}
+                  >
+                    <SquaresFourIcon aria-hidden="true" />
+                    {t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                  </Button>
+                ))}
+              {canExport && !isMobile && <StatisticsExportPanel />}
+            </>
+          }
+          mobileAction={
+            isMobile && canExport ? (
               <StatisticsExportPanel
                 trigger={
-                  isMobile ? (
-                    <IconButton variant="outline" label={t("export")}>
-                      <DownloadSimpleIcon aria-hidden="true" />
-                    </IconButton>
-                  ) : undefined
+                  <IconButton variant="outline" label={t("export")}>
+                    <DownloadSimpleIcon aria-hidden="true" />
+                  </IconButton>
                 }
               />
-            )}
-          </>
-        }
-      />
-      <Tabs value={activePhase} onValueChange={selectPhase}>
+            ) : undefined
+          }
+        />
         <StatisticsToolbar
           activePhase={activePhase}
-          canGeneralStats={canGeneralStats}
           scopes={scopes}
           selectedScopeKeys={activeScopeFilters}
           participantStatusesByApplication={activeParticipantStatusFilters}
-          isMobile={isMobile}
           onScopeChange={setSelectedScopeKeys}
           onParticipantStatusesChange={(scopeKey, statuses) =>
             setParticipantStatusesByApplication((current) => ({
@@ -284,7 +301,7 @@ export default function LogisticsStatsPage() {
             }))
           }
         />
-        <TabsContent value={activePhase} className="mt-4 space-y-4">
+        <div className="space-y-4">
           {activePhase === "before" && (
             <>
               <BeforePanel
@@ -311,11 +328,10 @@ export default function LogisticsStatsPage() {
               hours={hours}
               loading={afterLoading}
               error={afterError}
-              onRetry={loadAfter}
             />
           )}
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
     </PageLayout>
   );
 }

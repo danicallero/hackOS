@@ -68,7 +68,7 @@ export function OpenSessions({
         loading={loading}
         searchable={(row) => `${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`}
         searchPlaceholder={t("filterUsers")}
-        pageSize={25}
+        pageSize={10}
         error={sessionsError}
         empty={{ title: t("noOpenSessions") }}
       />

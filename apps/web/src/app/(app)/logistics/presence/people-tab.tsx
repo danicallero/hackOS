@@ -16,7 +16,7 @@ import { logisticsApi, logisticsPersonHref, type PersonDirectoryEntry } from "@/
 
 // H22/H24: the roster is the way into one person's badge and presence corrections.
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
 export function PeopleTab() {

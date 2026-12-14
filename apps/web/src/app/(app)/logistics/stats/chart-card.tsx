@@ -11,21 +11,21 @@ import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { SectionCard } from "@/components/common/section-card";
 import { type StatTone, statToneSurfaceClass } from "@/components/common/stat-card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { CityGlobe } from "./city-globe";
 import { StatsChart, type StatsChartDatum, type StatsChartType } from "./stats-chart";
 
 const FULLSCREEN_CHART_HEIGHT = "clamp(320px, calc(100dvh - 12rem), 900px)";
 
-function ChartTypeSelect({
+const CHART_TYPES: { type: StatsChartType; icon: PhosphorIcon; label: MessageKey }[] = [
+  { type: "bar", icon: ChartBarIcon, label: "chartTypeBar" },
+  { type: "pie", icon: ChartPieIcon, label: "chartTypePie" },
+  { type: "line", icon: ChartLineIcon, label: "chartTypeLine" },
+  { type: "globe", icon: GlobeHemisphereWestIcon, label: "chartTypeGlobe" },
+];
+
+function ChartTypeSwitch({
   title,
   value,
   onChange,
@@ -38,43 +38,22 @@ function ChartTypeSelect({
 }) {
   const { t } = useLocale();
   return (
-    <Select value={value} onValueChange={(next) => onChange(next as StatsChartType)}>
-      <SelectTrigger
-        size="sm"
-        className="w-auto min-w-36 shrink-0"
-        aria-label={t("selectChartTypeFor", { title })}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="bar">
-          <span className="flex items-center gap-2">
-            <ChartBarIcon aria-hidden="true" />
-            {t("chartTypeBar")}
-          </span>
-        </SelectItem>
-        <SelectItem value="pie">
-          <span className="flex items-center gap-2">
-            <ChartPieIcon aria-hidden="true" />
-            {t("chartTypePie")}
-          </span>
-        </SelectItem>
-        <SelectItem value="line">
-          <span className="flex items-center gap-2">
-            <ChartLineIcon aria-hidden="true" />
-            {t("chartTypeLine")}
-          </span>
-        </SelectItem>
-        {allowGlobe && (
-          <SelectItem value="globe">
-            <span className="flex items-center gap-2">
-              <GlobeHemisphereWestIcon aria-hidden="true" />
-              {t("chartTypeGlobe")}
-            </span>
-          </SelectItem>
-        )}
-      </SelectContent>
-    </Select>
+    <fieldset className="bg-muted flex shrink-0 gap-0.5 rounded-lg p-0.5">
+      <legend className="sr-only">{t("selectChartTypeFor", { title })}</legend>
+      {CHART_TYPES.filter((item) => item.type !== "globe" || allowGlobe).map((item) => (
+        <IconButton
+          key={item.type}
+          label={t(item.label)}
+          variant="ghost"
+          size="icon-sm"
+          className={cn(value === item.type && "bg-background shadow-xs")}
+          aria-pressed={value === item.type}
+          onClick={() => onChange(item.type)}
+        >
+          <item.icon aria-hidden="true" />
+        </IconButton>
+      ))}
+    </fieldset>
   );
 }
 
@@ -122,7 +101,7 @@ export function ChartCard({
       </p>
     ) : null;
   const typeSelect = onChartTypeChange && (
-    <ChartTypeSelect
+    <ChartTypeSwitch
       title={title}
       value={shownType}
       onChange={onChartTypeChange}

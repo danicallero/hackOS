@@ -134,7 +134,7 @@ export function ReviewList({
           loading={loading}
           searchable={(row) => `${row.userId ?? ""} ${row.name}`}
           searchPlaceholder={t("filterUsers")}
-          pageSize={25}
+          pageSize={10}
         />
       )}
       {recordingExit && (

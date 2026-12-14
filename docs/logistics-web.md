@@ -40,3 +40,17 @@ the API, and the other person lists are searchable and paged.
 The person-waiting-for-removal row carries no identity, so the exit is recorded
 from the badge they hand back: the web looks the badge up and only accepts one
 whose account is pending removal.
+
+## Statistics (H27)
+
+`/logistics/stats` shows one phase (before, during, after) and one topic at a time.
+
+- **During:** accredited (of expected), estimated inside (of accredited), meals
+  served and submitted projects, then People (per role, and the hourly flow),
+  Meals (who has eaten, who is inside and has not, planned headcount),
+  Activities and Projects. The project flow leaves mandatory challenges out,
+  since every project is in them; a project can count in several challenges.
+- **After:** summary figures, then People, Meals and activities, and Team (the
+  scan ranking). Hours per person are listed under Acreditaciones; the CSV
+  export is on this view too.
+

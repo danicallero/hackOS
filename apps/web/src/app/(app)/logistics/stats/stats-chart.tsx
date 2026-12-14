@@ -1,7 +1,12 @@
 "use client";
 
-import type { BarSeriesOption, LineSeriesOption, PieSeriesOption } from "echarts/charts";
-import { BarChart, LineChart as EChartsLineChart, PieChart } from "echarts/charts";
+import type {
+  BarSeriesOption,
+  LineSeriesOption,
+  PieSeriesOption,
+  SankeySeriesOption,
+} from "echarts/charts";
+import { BarChart, LineChart as EChartsLineChart, PieChart, SankeyChart } from "echarts/charts";
 import type {
   AriaComponentOption,
   AxisPointerComponentOption,
@@ -26,7 +31,8 @@ import { useLocale } from "@/lib/i18n";
 
 /** `globe` is rendered by `CityGlobe`, never by `StatsChart`. */
 export type StatsChartType = "bar" | "pie" | "line" | "globe";
-export type PlotChartType = Exclude<StatsChartType, "globe">;
+/** `flow` splits one total, named by `title`, into its parts. */
+export type PlotChartType = Exclude<StatsChartType, "globe"> | "flow";
 
 export interface StatsChartDatum {
   label: string;
@@ -40,6 +46,7 @@ type StatsChartOption = ComposeOption<
   | BarSeriesOption
   | LineSeriesOption
   | PieSeriesOption
+  | SankeySeriesOption
   | AriaComponentOption
   | AxisPointerComponentOption
   | GridComponentOption
@@ -67,6 +74,7 @@ echarts.use([
   GridComponent,
   LegendComponent,
   PieChart,
+  SankeyChart,
   SVGRenderer,
   TitleComponent,
   TooltipComponent,
@@ -96,7 +104,12 @@ export function StatsChart({
   const chartElement = useRef<HTMLDivElement>(null);
   const chartInstance = useRef<EChartsType | null>(null);
   const chartHeight =
-    height ?? (type === "bar" ? Math.max(184, Math.min(512, data.length * 40 + 88)) : 312);
+    height ??
+    (type === "bar"
+      ? Math.max(96, Math.min(512, data.length * 34 + 16))
+      : type === "flow"
+        ? Math.max(240, data.length * 48)
+        : 280);
 
   useEffect(() => {
     const element = chartElement.current;
@@ -194,10 +207,10 @@ export function StatsChart({
       </div>
       {note}
       <details className="mt-2 text-sm">
-        <summary className="button-interaction cursor-pointer rounded px-1 py-1">
+        <summary className="button-interaction text-muted-foreground cursor-pointer rounded px-1 py-1 text-xs">
           {t("statsChartData")}
         </summary>
-        <fieldset className="mt-2 min-w-0 space-y-2">
+        <fieldset className="mt-2 min-w-0 space-y-2" hidden={type === "flow"}>
           <legend className="sr-only">{title}</legend>
           {legendNames.map((name) => (
             <label key={name} className="flex items-start gap-2 py-1">
@@ -402,29 +415,84 @@ function createStatsChartOption(
     };
   }
 
-  if (type === "bar") {
-    const labels = data.map((row) => (row.series ? `${row.series}: ${row.label}` : row.label));
+  if (type === "flow") {
     return {
       ...common,
-      grid: { left: 8, right: 38, top: 12, bottom: 44, containLabel: true },
+      legend: { show: false },
+      aria: { enabled: true, description: title, decal: { show: false } },
+      series: [
+        {
+          type: "sankey",
+          left: 4,
+          right: 190,
+          top: 8,
+          bottom: 8,
+          nodeWidth: 14,
+          nodeGap: 14,
+          layoutIterations: 0,
+          draggable: false,
+          emphasis: { focus: "adjacency" },
+          lineStyle: { color: palette.colors[0], opacity: 0.22, curveness: 0.5 },
+          itemStyle: { color: palette.colors[0], borderWidth: 0 },
+          label: { color: palette.foreground, fontSize: 12, width: 176, overflow: "truncate" },
+          data: [
+            { name: "total", label: { position: "right", formatter: title } },
+            // Ids keep challenges with the same title apart.
+            ...data.map((row, index) => ({
+              name: String(index),
+              label: { formatter: `${row.label}: ${row.n}` },
+            })),
+          ],
+          links: data.map((row, index) => ({
+            source: "total",
+            target: String(index),
+            value: row.n,
+          })),
+          tooltip: {
+            formatter: (params: unknown) => {
+              const { dataType, data: item } = params as {
+                dataType: string;
+                data: { name?: string; target?: string };
+              };
+              const row = data[Number(dataType === "edge" ? item.target : item.name)];
+              const element = document.createElement("div");
+              element.textContent = row ? `${row.label}: ${row.n}` : title;
+              return element;
+            },
+          },
+        },
+      ],
+    };
+  }
+
+  if (type === "bar") {
+    const labels = data.map((row) => (row.series ? `${row.series}: ${row.label}` : row.label));
+    const seriesOrder = [...new Set(data.map((row) => row.series ?? ""))];
+    return {
+      ...common,
+      // Each bar is named on its axis, so a legend would only repeat those names.
+      legend: { ...common.legend, show: false },
+      aria: { enabled: true, description: title, decal: { show: seriesOrder.length > 1 } },
+      grid: { left: 0, right: 40, top: 4, bottom: 4, containLabel: true },
       xAxis: {
         type: "value",
         min: 0,
         max: ({ max }) => Math.max(1, Math.ceil(max)),
         minInterval: 1,
-        axisLabel: { color: palette.muted, fontSize: 11, hideOverlap: true },
+        // Every bar carries its value, so the value axis would only take room.
+        axisLabel: { show: false },
         axisLine: { show: false },
         axisTick: { show: false },
-        splitLine: { lineStyle: { color: palette.border, opacity: 0.55, type: "dashed" } },
+        splitLine: { show: false },
       },
       yAxis: {
         type: "category",
         inverse: true,
         data: labels,
         axisLabel: {
-          color: palette.muted,
-          fontSize: 11,
-          width: 148,
+          color: palette.foreground,
+          fontSize: 12,
+          width: 200,
           overflow: "truncate",
         },
         axisLine: { show: false },
@@ -434,10 +502,10 @@ function createStatsChartOption(
         name: labels[index],
         type: "bar",
         barGap: "-100%",
-        barMaxWidth: 20,
+        barMaxWidth: 22,
         itemStyle: {
-          color: palette.colors[index % palette.colors.length],
-          borderRadius: [0, 5, 5, 0],
+          color: palette.colors[seriesOrder.indexOf(row.series ?? "") % palette.colors.length],
+          borderRadius: [0, 4, 4, 0],
         },
         label: {
           show: true,
@@ -464,11 +532,12 @@ function createStatsChartOption(
 
   return {
     ...common,
+    legend: { ...common.legend, bottom: undefined, top: 0, left: "right" },
     grid: {
-      left: 8,
-      right: 12,
-      top: 16,
-      bottom: categories.length > 12 ? 88 : 64,
+      left: 0,
+      right: 16,
+      top: seriesNames.length > 1 ? 32 : 8,
+      bottom: categories.length > 12 ? 40 : 4,
       containLabel: true,
     },
     xAxis: {
@@ -489,6 +558,7 @@ function createStatsChartOption(
       type: "value",
       min: 0,
       minInterval: 1,
+      splitNumber: 4,
       axisLabel: { color: palette.muted, fontSize: 11 },
       axisLine: { show: false },
       axisTick: { show: false },

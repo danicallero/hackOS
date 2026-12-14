@@ -149,6 +149,35 @@ export async function hourlyFlow() {
 }
 
 /**
+ * H27: submitted projects, and how they spread over the challenges a team
+ * chooses. Mandatory challenges take every project, so they are left out.
+ */
+export async function projectStats() {
+  const projects = `FROM repos r
+      WHERE r.event_key = current_edition() AND r.is_test_account = false
+        AND r.submission_status = 'submitted'`;
+  const total = await pool.query<{ n: number }>(`SELECT count(*)::int AS n ${projects}`);
+  const challenges = await pool.query<{
+    challengeId: number;
+    title: string;
+    titleI18n: Record<string, string> | null;
+    projects: number;
+  }>(
+    `SELECT c.id AS "challengeId", c.title, c.title_i18n AS "titleI18n",
+            count(r.id)::int AS projects
+       FROM challenges c
+       LEFT JOIN project_challenges pc ON pc.challenge_id = c.id
+       LEFT JOIN repos r ON r.id = pc.repo_id AND r.is_test_account = false
+        AND r.submission_status = 'submitted'
+      WHERE c.event_key = current_edition() AND c.is_test_account = false
+        AND c.mandatory = false AND c.visibility = 'visible'
+      GROUP BY c.id
+      ORDER BY projects DESC, c.title, c.id`,
+  );
+  return { total: total.rows[0]?.n ?? 0, challenges: challenges.rows };
+}
+
+/**
  * H27 operational logistics panel (LOGISTICS_STATS): accredited count,
  * currently-present estimate, per-meal served/repeats, per-activity
  * attendance. The pre-event applications funnel belongs to the applications
@@ -166,6 +195,8 @@ export async function logisticsStats() {
   const activities = await scannableActivities("activity");
   const accreditedByRole = await accreditationCountsByRole();
   const hourly = await hourlyFlow();
+  const roles = await scannerRoleStats();
+  const projects = await projectStats();
   // H24/H27: intersect attendees with the same presence estimate as the denominator.
   const presentAttendance = await pool.query<{ activity_id: number; people: number }>(
     `SELECT al.activity_id, count(DISTINCT al.user_id)::int AS people
@@ -183,6 +214,13 @@ export async function logisticsStats() {
     accreditedCount: accredited.rows[0].n as number,
     currentlyPresent: occ.presentCount,
     accreditedByRole,
+    attendanceByRole: roles.map(({ role, eligible, accredited, inside }) => ({
+      role,
+      eligible,
+      accredited,
+      inside,
+    })),
+    projects,
     hourly,
     meals: meals.map((m) => ({
       activityId: m.activityId,

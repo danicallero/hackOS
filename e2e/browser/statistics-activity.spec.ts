@@ -65,6 +65,8 @@ test("application charts stay in Before while During shows live meal coverage", 
                   accreditedCount: 120,
                   currentlyPresent: 100,
                   accreditedByRole: [],
+                  attendanceByRole: [],
+                  projects: { total: 0, challenges: [] },
                   meals: [
                     {
                       activityId: 1,
@@ -90,11 +92,11 @@ test("application charts stay in Before while During shows live meal coverage", 
     await page.goto("/logistics/stats?tab=during");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
-    await expect(page.getByRole("row").filter({ hasText: "Lunch" })).toBeVisible();
+    await page.getByRole("tab", { name: "Meals", exact: true }).click();
     await expect(
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),
     ).toHaveCount(0);
-    await page.getByRole("row").filter({ hasText: "Lunch" }).click();
+    await page.getByText("Lunch", { exact: true }).click();
     const detail = page.getByRole("dialog", { name: "Lunch" });
     await expect(detail).toBeVisible();
     await expect(
@@ -122,14 +124,14 @@ test("application charts stay in Before while During shows live meal coverage", 
       animations: "disabled",
     });
     await detail.getByRole("button", { name: "Close", exact: true }).click();
-    await page.getByRole("tab", { name: "After", exact: true }).click();
+    await page.getByRole("link", { name: "After", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Participation funnel", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),
     ).toHaveCount(0);
-    await page.getByRole("tab", { name: "Before", exact: true }).click();
+    await page.getByRole("link", { name: "Before", exact: true }).click();
     await expect(
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),
     ).toBeVisible();

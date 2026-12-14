@@ -107,7 +107,7 @@ export function HoursTab({
         )}
         filteredEmpty={{ active: Boolean(minHours.trim() || query.trim()), onClear: clearFilters }}
         loading={loading}
-        pageSize={50}
+        pageSize={25}
         error={hoursError}
         empty={{
           title: t("noPresenceYet"),
