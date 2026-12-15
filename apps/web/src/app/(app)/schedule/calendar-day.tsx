@@ -6,7 +6,8 @@ import { dayInstant } from "../help-desk/schedule";
 import { type CalendarItemRange, type CalendarPiece, clusterWidths } from "./calendar-model";
 import { scheduleDayLabel } from "./schedule-model";
 
-const HOUR_PX = 56;
+/** An hour fits a block's three lines: time, name and detail or place. */
+const HOUR_PX = 72;
 
 type DayHours = { from: number; to: number };
 
@@ -49,7 +50,8 @@ export function CalendarDay<T extends CalendarItemRange>({
   return (
     <section className="space-y-2">
       <h3 className="type-subheading">{scheduleDayLabel(dayInstant(day, zone), language, zone)}</h3>
-      <div className="overflow-x-auto py-2">
+      {/* Sideways scrolling also clips vertically: the padding holds the hour labels. */}
+      <div className="overflow-x-auto py-3">
         <div
           className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2"
           style={{ minWidth: `${lanes * laneRem + 3}rem` }}

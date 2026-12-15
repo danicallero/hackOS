@@ -130,7 +130,6 @@ export function AnswersSection({
                           setEditValues((prev) => ({ ...prev, [sponsorShareKey(f.key)]: v }))
                         }
                         lang={lang}
-                        inDialog
                         onExternalLinkClick={onExternalLinkClick}
                       />
                     );

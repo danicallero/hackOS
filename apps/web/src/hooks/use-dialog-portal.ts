@@ -76,27 +76,21 @@ export function assignRef<T>(ref: ForwardedRef<T>, value: T | null) {
  * Body (the default) is outside the dialog's scroll-lock (react-remove-scroll),
  * so the option list silently refuses to scroll. Rendering inline instead keeps
  * it inside the lock, but the modal body's `overflow-y-auto` then clips the
- * list — it hangs off the dialog and gets cut mid-option. The dialog panel is
- * inside the lock *and* outside that scroller, so it satisfies both; using it as
- * the collision boundary as well makes the popover flip/shrink to stay within
- * the dialog.
+ * list. The panel's portal layer is inside the lock and outside that scroller.
+ * The panel only decides focus and scroll scope, never the list's size: a
+ * transformed panel is the containing block of that layer, so using it as a
+ * collision boundary squeezes the list into a short dialog (docs/DESIGN.md §9).
  *
- * Attach `ref` to any element inside the overlay and spread `props` onto the
- * `Popover.Portal` / `Popover.Content`. Outside an overlay (or when `inDialog`
- * is false) both are empty and the popover portals to the body as usual.
+ * Attach `ref` to any element inside the overlay and spread `portalProps` onto
+ * the `Popover.Portal`. Outside an overlay the container is
+ * undefined and the popover portals to the body as usual.
  */
-export function useDialogPortal(inDialog: boolean) {
+export function useDialogPortal() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const container = inDialog ? getOverlayContainer(anchor) : null;
+  const container = getOverlayContainer(anchor);
 
   return {
     ref: setAnchor,
-    portalProps: container ? { container } : {},
-    // Confirmations are compact; use viewport collisions so a directory list
-    // can extend beyond the panel without losing its modal focus/scroll scope.
-    contentProps:
-      container && container.dataset.slot !== "alert-dialog-portal-container"
-        ? { collisionBoundary: container }
-        : {},
+    portalProps: { container: container ?? undefined },
   };
 }

@@ -177,7 +177,6 @@ export function RoomFormPanel({
               searchPlaceholder={t("searchEnterprisesPlaceholder")}
               emptyText={t("noMatchingResultsPeriod")}
               aria-labelledby="room-form-enterprise-label"
-              inDialog
               disabled={pending || enterprises.length === 0}
             />
           </div>
@@ -192,7 +191,6 @@ export function RoomFormPanel({
                 roomId={room.id}
                 assignments={assignments}
                 enterprises={enterprises}
-                inDialog
                 onSetEnterprise={onSetEnterprise}
                 onClearEnterprise={onClearEnterprise}
               />

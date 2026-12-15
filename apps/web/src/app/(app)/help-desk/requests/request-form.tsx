@@ -121,7 +121,6 @@ export function RequestForm({
         <div className="space-y-2">
           <Label htmlFor={`${id}-topics`}>{t("helpDeskCategories")}</Label>
           <TopicsPicker
-            inDialog
             id={`${id}-topics`}
             value={topics}
             onChange={setTopics}

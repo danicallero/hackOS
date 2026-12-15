@@ -553,6 +553,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/schedule/translate` | capability:schedule:manage + email-verification:none |
 | GET | `/api/schedule/translate-availability` | capability:schedule:manage |
 | POST | `/api/schedule/visibility` | capability:schedule:manage + email-verification:caller |
+| GET | `/api/sponsor-activities` | contextual:sponsor-portal-access |
 | GET | `/api/sponsor-challenges` | contextual:sponsor-portal-access |
 | GET | `/api/sponsor-faq` | contextual:sponsor-portal-access |
 | PUT | `/api/sponsor-faq` | capability:sponsors:manage + email-verification:caller |

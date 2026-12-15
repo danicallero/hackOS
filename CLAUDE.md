@@ -57,6 +57,10 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     shortcut, known bug, race, swallowed error, skipped test or missing
     validation ("too complex", "best effort", "not worth it", "for now") is a
     defect: fix the problem, never document it.
+11. **Lists that open are sized by the window, never by their container.** Use
+    the shared `Select`/`DropdownMenu`/`Popover`/pickers, never a hand-positioned
+    list, and follow `docs/DESIGN.md` § Lists that open. Any change to an overlay
+    primitive runs `e2e/browser/overlay-lists.spec.ts`.
 
 ## Brand assets are not open-licensed
 

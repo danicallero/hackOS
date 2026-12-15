@@ -1,0 +1,64 @@
+import { expect, test } from "./fixtures";
+import { openSponsorTalks } from "./sponsor-talks-stub";
+
+const text = {
+  description: null,
+  primaryLanguage: "en",
+  titleI18n: {},
+  descriptionI18n: {},
+};
+const hour = (from: number) => ({
+  startsAt: `2027-02-27T${from}:00:00.000Z`,
+  endsAt: `2027-02-27T${from + 1}:00:00.000Z`,
+  location: "Planta 1",
+});
+
+// H68: an hour's block shows its whole text and a day never scrolls on its own.
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`sponsor hours are not cut at ${size.width}px`, async ({ page }, info) => {
+    await page.setViewportSize(size);
+    await openSponsorTalks(page, {
+      "/api/schedule/sponsor-slots": {
+        activities: [],
+        references: [{ ...text, ...hour(10), id: 1, title: "Breakfast", type: "meal" }],
+        slots: [
+          {
+            ...hour(11),
+            id: 2,
+            claimedBy: { id: 1, name: "Acme" },
+            content: { ...text, title: "Open talk", type: "talk", activityId: null },
+          },
+          { ...hour(12), id: 3, claimedBy: null, content: null },
+        ],
+      },
+    });
+    const track = page.locator("[data-calendar-track]");
+    await expect(track.locator("[aria-label]")).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: info.outputPath("sponsor-hours.png") });
+    // Text is squeezed inside its own line box, so the block itself never overflows.
+    expect(
+      await track
+        .locator("[aria-label] span")
+        .evaluateAll((lines) =>
+          lines
+            .filter(
+              (line) =>
+                line.getBoundingClientRect().height + 1 < line.scrollHeight ||
+                line.getBoundingClientRect().bottom >
+                  (line.closest("[aria-label]") as HTMLElement).getBoundingClientRect().bottom,
+            )
+            .map((line) => line.textContent),
+        ),
+    ).toEqual([]);
+    expect(
+      await track.evaluate((node) => {
+        const scroller = node.parentElement?.parentElement as HTMLElement;
+        return scroller.scrollHeight - scroller.clientHeight;
+      }),
+    ).toBe(0);
+  });
+}

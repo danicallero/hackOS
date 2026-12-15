@@ -18,7 +18,6 @@ export function LibraryPicker({
   onBlur,
   disabled,
   id,
-  inDialog = false,
   placeholder,
   searchPlaceholder,
   ...aria
@@ -29,7 +28,6 @@ export function LibraryPicker({
   onBlur?: () => void;
   disabled?: boolean;
   id?: string;
-  inDialog?: boolean;
   placeholder?: string;
   searchPlaceholder?: string;
   "aria-labelledby"?: string;
@@ -74,7 +72,6 @@ export function LibraryPicker({
         onChange={onChange}
         onBlur={onBlur}
         disabled={disabled || busy || !libraryId}
-        inDialog={inDialog}
         placeholder={placeholder}
         searchPlaceholder={searchPlaceholder ?? placeholder}
         searchQuery={query}

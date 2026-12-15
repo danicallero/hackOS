@@ -687,7 +687,6 @@ export function PreferencesTab() {
                     }
                     onChange={(id) => void addReminder(id)}
                     disabled={busy || pendingRemovalCount > 0}
-                    inDialog
                     aria-labelledby="reminder-activity-label"
                     placeholder={t("chooseActivity")}
                   />
@@ -705,7 +704,6 @@ export function PreferencesTab() {
                     getLabel={(kind) => kindLabel(kind, t)}
                     onChange={(kind) => void addKindReminder(kind)}
                     disabled={busy || pendingRemovalCount > 0}
-                    inDialog
                     aria-labelledby="reminder-kind-label"
                     placeholder={t("chooseActivityKind")}
                   />

@@ -93,7 +93,7 @@ describe("CityPicker (H12)", () => {
     language = locale;
     const user = await search();
     expect(fetchMock.mock.calls[0][0]).toContain(`lang=${locale === "en" ? "en" : "default"}`);
-    expect(container.textContent).toContain("Madrid, Comunidad de Madrid, España");
+    expect(document.body.textContent).toContain("Madrid, Comunidad de Madrid, España");
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onChange).toHaveBeenLastCalledWith(madrid);
     expect((container.querySelector("input") as HTMLInputElement).value).toBe(
@@ -104,7 +104,7 @@ describe("CityPicker (H12)", () => {
   it("finds A Coruña from an unaccented local query", async () => {
     await search("coruna");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("A Coruña, Galicia, España");
+    expect(document.body.textContent).toContain("A Coruña, Galicia, España");
   });
 
   it("sends normalized text to the remote geocoder", async () => {
@@ -120,13 +120,13 @@ describe("CityPicker (H12)", () => {
     });
     await search("SÃO PAULO");
     expect(fetchMock.mock.calls[0][0]).toContain("q=sao%20paulo");
-    expect(container.textContent).toContain("São Paulo, São Paulo, Brasil");
+    expect(document.body.textContent).toContain("São Paulo, São Paulo, Brasil");
   });
 
   it("shows a pending search and permits complete manual entry without waiting", async () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     const user = await search();
-    expect(container.textContent).toContain("searchingEllipsis");
+    expect(document.body.textContent).toContain("searchingEllipsis");
     const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
     await user.click(
       [...container.querySelectorAll("button")].find(
@@ -155,10 +155,10 @@ describe("CityPicker (H12)", () => {
     if (failure === "empty")
       fetchMock.mockResolvedValue({ ok: true, json: async () => ({ features: [] }) });
     await search();
-    expect(container.textContent).toContain(
+    expect(document.body.textContent).toContain(
       failure === "empty" ? "noResultsLabel" : "searchFailed",
     );
-    expect(container.textContent).toContain("cityEnterManually");
+    expect(document.body.textContent).toContain("cityEnterManually");
   });
 
   it("shows a search failure when the request deadline expires", async () => {
@@ -174,8 +174,8 @@ describe("CityPicker (H12)", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(11000);
     });
-    expect(container.textContent).toContain("searchFailed");
-    expect(container.textContent).toContain("cityEnterManually");
+    expect(document.body.textContent).toContain("searchFailed");
+    expect(document.body.textContent).toContain("cityEnterManually");
   });
 
   it("cancels stale searches and ignores their late results", async () => {
@@ -200,14 +200,14 @@ describe("CityPicker (H12)", () => {
         }),
       }),
     );
-    expect(container.textContent).toContain("Madrid");
-    expect(container.textContent).not.toContain("Wrong city");
+    expect(document.body.textContent).toContain("Madrid");
+    expect(document.body.textContent).not.toContain("Wrong city");
   });
 
   it("answers from the bundled index without calling any service", async () => {
     const user = await search("Vig");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Vigo, Galicia, España");
+    expect(document.body.textContent).toContain("Vigo, Galicia, España");
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onChange).toHaveBeenLastCalledWith({
       city: "Vigo",
@@ -230,7 +230,7 @@ describe("CityPicker (H12)", () => {
     await search();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][0]).toContain("geocoding-api.open-meteo.com");
-    expect(container.textContent).toContain("Madird, Somewhere, Nowhere");
+    expect(document.body.textContent).toContain("Madird, Somewhere, Nowhere");
   });
 
   it("keeps what was typed when leaving the field before the answer arrives", async () => {

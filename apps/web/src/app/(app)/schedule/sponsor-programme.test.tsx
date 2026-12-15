@@ -3,10 +3,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/lib/i18n";
 import type { SponsorProgrammeData } from "@/lib/sponsor-slots";
+import { query } from "./live-query-mock";
 import { SponsorProgramme } from "./sponsor-programme";
 
 const slotsApi = vi.hoisted(() => ({ assignAsStaff: vi.fn(), assignmentOptions: vi.fn() }));
-const query = vi.hoisted(() => ({ data: null as unknown, refetch: vi.fn() }));
 const session = vi.hoisted(() => ({ held: ["schedule:manage"] }));
 
 vi.mock("@/lib/session", () => ({
@@ -18,9 +18,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/sponsor-logistics" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
-vi.mock("@/hooks/use-live-query", () => ({
-  useLiveQuery: () => ({ data: query.data, error: null, refetch: query.refetch }),
-}));
+vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -81,6 +79,7 @@ describe("SponsorProgramme (H68, H69)", () => {
     root = createRoot(container);
     session.held = ["schedule:manage"];
     query.data = data;
+    query.instructions = null;
     query.refetch.mockReset();
     slotsApi.assignAsStaff.mockReset().mockResolvedValue({ id: 1 });
     slotsApi.assignmentOptions.mockReset().mockResolvedValue({
@@ -113,6 +112,24 @@ describe("SponsorProgramme (H68, H69)", () => {
         .at(-1)
         ?.click(),
     );
+
+  it("offers the instructions editor to sponsor managers only", async () => {
+    query.instructions = {
+      body: {
+        en: "One talk per company",
+        es: "Una charla por empresa",
+        gl: "Unha charla por empresa",
+      },
+      shared: false,
+    };
+    const gear = () => container.querySelector('[aria-label="Ajustes de página"]');
+    await render();
+    expect(gear()).toBeNull();
+    session.held = ["sponsors:manage"];
+    await render();
+    expect(gear()).not.toBeNull();
+    expect(container.textContent).toContain("Una charla por empresa");
+  });
 
   it("names the company of every hour and talk, and what is missing", async () => {
     await render();
