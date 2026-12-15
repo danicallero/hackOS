@@ -47,7 +47,7 @@ export const UNIVERSITIES: DirectoryDefinition = {
   collection: "universities",
   path: "/api/universities",
   pickerId: "university-normalization-target",
-  Picker: (props) => <UniversityPicker {...props} allowPropose={false} inDialog />,
+  Picker: (props) => <UniversityPicker {...props} allowPropose={false} />,
   namePlaceholder: "universityNamePlaceholder",
   inUse: { reason: "university_in_use", message: "universityInUse" },
   copy: {
@@ -78,7 +78,7 @@ export const DEGREES: DirectoryDefinition = {
   collection: "degrees",
   path: "/api/degrees",
   pickerId: "degree-normalization-target",
-  Picker: (props) => <DegreePicker {...props} inDialog />,
+  Picker: (props) => <DegreePicker {...props} />,
   copy: {
     search: "searchDegreesPlaceholder",
     add: "addDegree",

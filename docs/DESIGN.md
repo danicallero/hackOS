@@ -1120,8 +1120,8 @@ anything else.
 | A horizontal tab bar | `TabBar` (scrolls itself when the triggers outgrow the container) | Bare `TabsList` with a per-page `overflow-x-auto` wrapper or `flex-wrap`, which the fixed pill height clips |
 | A group of adjacent actions | `ActionGroup` (wraps with the shared 8 px gap) | Repeated per-page flex/gap wrappers with divergent wrapping |
 | An icon-only action | `IconButton` (localized `label`, token-backed hit area) | A bare `<button>` or `Button` with a hand-written `size-*` override |
-| A combobox/multi-select inside a `Modal` or `SidePanelEditor` | `MultiSelect`/`UniversityPicker`/`UserPicker`/`EntityCombobox` with `inDialog` | The same control without it — its list then either can't scroll or spills outside the overlay |
-| An interactive overlay inside another overlay | Use the shared `DropdownMenu`, `Select`, or `Popover`; their content stays in the nearest overlay scope. Give a common combobox `inDialog` so its list uses the same scope | A body-ported child that steals focus, clips, or makes the parent dismiss when its trigger is clicked again |
+| A combobox/multi-select inside a `Modal` or `SidePanelEditor` | `MultiSelect`/`UniversityPicker`/`UserPicker`/`EntityCombobox`, with no extra props | A hand-rolled `absolute` list, which the dialog's scroller cuts |
+| An interactive overlay inside another overlay | Use the shared `DropdownMenu`, `Select`, or `Popover`; their content stays in the nearest overlay scope (see Lists that open) | A body-ported child that steals focus, clips, or makes the parent dismiss when its trigger is clicked again |
 | Pick one row from a table-backed list (users, enterprises, activities, …) | `UserPicker` (server-searched) or `EntityCombobox` (client-filtered, already-fetched list) | A `Select` dumping every row flat — unusable once the table grows past a handful of rows |
 | A set of same-shaped objects users drill into (esp. mobile) | Cards / drill-down list rows | A horizontally scrolling table |
 | Zero-state | `EmptyState` (title, optional line, one direct CTA) | Prose explaining where to navigate, or an icon in a tinted circle |
@@ -1136,6 +1136,25 @@ there; domain behavior never belongs in the primitives. Project-specific
 compositions wrap them in `components/common/`. If a widget is needed twice,
 it moves to `components/common/` — one canonical component configured by props,
 never a forked second version.
+
+### Lists that open (select, menu, combobox)
+
+A list belongs to the window, not to the panel that holds its trigger. It may
+extend past a dialog's edges; it is never squeezed, cut or given its own tiny
+scroll because the dialog is short.
+
+- Use `Select`, `DropdownMenu`, `Popover` or the shared pickers. Never position a
+  list by hand (`absolute` + `z-50`).
+- The overlay only provides the focus and scroll-lock scope (the portal
+  container). Never pass it as `collisionBoundary`.
+- A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
+  does not. A `transform` on the panel makes it the containing block of the
+  list, so `overflow-hidden` there cuts every list.
+- A list is capped by Radix's `available-height` and `available-width`, and long
+  option names wrap.
+- Verify in a real browser at 390 px and desktop, from the **shortest** dialog
+  that uses the control, with a long option name
+  (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
 
 ## 6. Tables, forms, and states
 

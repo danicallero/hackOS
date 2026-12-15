@@ -1487,3 +1487,9 @@ to size or layout also needs an explicit check of each style value.
 A single-line chrome label inside a fixed-size control (listed in
 `scripts/check-font-shrink.mjs`), never one that sits in a row.
 
+
+## [R56] Lists that open are bounded by the window
+
+Status: promoted
+Date: 2026-12-14
+Promoted-To: `docs/DESIGN.md` § Lists that open (select, menu, combobox)

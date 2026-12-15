@@ -10,7 +10,7 @@ import { UnauthorizedError } from "../../lib/errors.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { requireSponsorPortalAccess } from "./access.js";
 
-const SPONSOR_PAGE_KEYS = ["challenges", "merch"] as const;
+const SPONSOR_PAGE_KEYS = ["challenges", "merch", "schedule"] as const;
 type SponsorPageKey = (typeof SPONSOR_PAGE_KEYS)[number];
 
 const params = z.object({ page: z.enum(SPONSOR_PAGE_KEYS) });

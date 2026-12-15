@@ -52,7 +52,7 @@ step. The intro lists the open steps as a timeline of icon, title and purpose.
 | `profile` | Account photo and identity fields (`PersonalDetails part="identity"`) | complete, defer (skip when optional) |
 | `dietary` | The dietary answer (`PersonalDetails part="dietary"`) | same |
 | `networking` | The public-profile card: **create** (explicit opt-in), **decline**, **later** | complete / decline / defer, three distinct rows |
-| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required, and declining it ("not a technical profile") drops the step in later editions too | complete, skip, decline, defer |
+| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may skip or decline it, and declining it ("not a tech profile", also offered on the intro) drops the step in later editions too | complete, skip, decline, defer |
 | `rsvp` | Per-activity attendance (catering RSVP component); only while the person has an open item to answer for their kind | complete, skip, defer |
 | `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, skip, defer |
 | `share` | `SocialSharing` card | complete, skip |

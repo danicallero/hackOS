@@ -618,7 +618,7 @@ rep or a `sponsors:manage` admin, writable only by the latter; access is a
 "sponsor-portal-access" contextual policy (any row in `sponsors`, deliberately
 narrower than `challenges`' judge-inclusive `challenge-directory` policy).
 
-**Sponsor planning visibility (H71):** `GET/PUT /api/sponsor-pages/:page` reads or updates per-edition trilingual instructions for `challenges` or `merch`, plus an independent `shared` switch. Sponsor managers alone can change these settings; writes preserve omitted fields and are audited transactionally. Both switches default off. No activity switch is exposed in this release.
+**Sponsor planning visibility (H71):** `GET/PUT /api/sponsor-pages/:page` reads or updates per-edition trilingual instructions for `challenges`, `merch` or `schedule`. each with an independent `shared` switch. With `schedule` shared, representatives read other companies' activities at `GET /api/sponsor-activities`. Sponsor managers alone can change these settings; writes preserve omitted fields and are audited transactionally. Both switches default off.
 
 When the challenges page is shared, `GET /api/sponsor-challenges` lets sponsor representatives read the titles, descriptions, prizes and notes of other companies’ challenges, unrevealed ones included. The explicit projection excludes criteria, judging panels, evaluations and queue data. `observations` is a note to the organisation: written on challenge create and `PATCH` (at most 5000 characters, also after the reveal), versioned and audited, and never part of public reads. Challenge lists carry `enterprise_id` beside `enterprise_name`. The ordinary challenge routes retain their existing permissions. This portal view is authenticated and is never part of public feeds.
 
@@ -635,7 +635,8 @@ adding one is silent. Outside judges get **no** sponsor-portal/FAQ access.
 Adding or removing a member applies the judge role rules, audit and realtime
 events in the same way; removing one also drops any outside entry, so they stop
 judging. The company page's Members section shows this single list: `sponsors:manage`
-adds and removes members, representatives remove outside judges only.
+adds and removes members, representatives remove outside judges only (the web
+offers no way to add one).
 `GET /api/enterprises/:id/members` is also readable by the company's own
 representatives.
 

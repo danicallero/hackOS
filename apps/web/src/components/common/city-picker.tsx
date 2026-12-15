@@ -9,6 +9,7 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { type CityValue, formatCityValue, searchCities } from "@/lib/city-search";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -162,81 +163,92 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
 
   return (
     <div className="relative">
-      <div className="relative">
-        <MapPinIcon
-          aria-hidden="true"
-          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-        />
-        <Input
-          id={id}
-          value={query}
-          disabled={disabled}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setOpen(true);
-          }}
-          onFocus={(event) => {
-            event.currentTarget.select();
-            setSettling(false);
-            setOpen(true);
-          }}
-          onBlur={() => {
-            // Delay so a click on a suggestion lands before the list closes.
-            window.setTimeout(() => {
-              setOpen(false);
-              if (dirty && search.length > 0) setSettling(true);
-              else onBlur?.();
-            }, 150);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              event.preventDefault();
+      <Popover open={open && options.length > 0}>
+        <PopoverAnchor className="relative block">
+          <MapPinIcon
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+          />
+          <Input
+            id={id}
+            value={query}
+            disabled={disabled}
+            onChange={(event) => {
+              setQuery(event.target.value);
               setOpen(true);
-              setActiveIndex((index) =>
-                options.length
-                  ? (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length
-                  : -1,
-              );
-            } else if (event.key === "Enter" && open) {
-              event.preventDefault();
-              if (options[activeIndex]) selectCity(options[activeIndex]);
-            } else if (event.key === "Escape") {
-              setOpen(false);
+            }}
+            onFocus={(event) => {
+              event.currentTarget.select();
+              setSettling(false);
+              setOpen(true);
+            }}
+            onBlur={() => {
+              // Delay so a click on a suggestion lands before the list closes.
+              window.setTimeout(() => {
+                setOpen(false);
+                if (dirty && search.length > 0) setSettling(true);
+                else onBlur?.();
+              }, 150);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                setOpen(true);
+                setActiveIndex((index) =>
+                  options.length
+                    ? (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) %
+                      options.length
+                    : -1,
+                );
+              } else if (event.key === "Enter" && open) {
+                event.preventDefault();
+                if (options[activeIndex]) selectCity(options[activeIndex]);
+              } else if (event.key === "Escape") {
+                setOpen(false);
+              }
+            }}
+            placeholder={t("cityPlaceholder")}
+            className="pl-9"
+            role="combobox"
+            aria-controls={open && options.length > 0 ? listId : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined
             }
-          }}
-          placeholder={t("cityPlaceholder")}
-          className="pl-9"
-          role="combobox"
-          aria-controls={open && options.length > 0 ? listId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-          aria-expanded={open && options.length > 0}
-          {...aria}
-        />
-      </div>
-      {open && options.length > 0 && (
-        <div
-          id={listId}
-          role="listbox"
-          className="bg-popover absolute z-50 mt-1 w-full overflow-hidden rounded-md border shadow-md"
+            aria-expanded={open && options.length > 0}
+            {...aria}
+          />
+        </PopoverAnchor>
+        <PopoverContent
+          role="presentation"
+          align="start"
+          className="w-(--radix-popover-trigger-width) p-0"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onEscapeKeyDown={() => setOpen(false)}
         >
-          {options.map((city, index) => (
-            <button
-              key={`${city.city}-${city.province}-${city.country}`}
-              id={`${listId}-${index}`}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              aria-selected={index === activeIndex}
-              className="button-interaction hover:bg-muted aria-selected:bg-muted w-full px-3 py-2 text-left text-sm"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => selectCity(city)}
-            >
-              {[city.city, city.province, city.country].filter(Boolean).join(", ")}
-            </button>
-          ))}
-        </div>
-      )}
+          <div
+            id={listId}
+            role="listbox"
+            className="max-h-(--radix-popover-content-available-height) overflow-y-auto"
+          >
+            {options.map((city, index) => (
+              <button
+                key={`${city.city}-${city.province}-${city.country}`}
+                id={`${listId}-${index}`}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={index === activeIndex}
+                className="button-interaction hover:bg-muted aria-selected:bg-muted w-full px-3 py-2 text-left text-sm"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => selectCity(city)}
+              >
+                {[city.city, city.province, city.country].filter(Boolean).join(", ")}
+              </button>
+            ))}
+          </div>
+        </PopoverContent>
+      </Popover>
       {open && status !== "idle" && (
         <p role="status" className="text-muted-foreground mt-1 text-sm">
           {t(

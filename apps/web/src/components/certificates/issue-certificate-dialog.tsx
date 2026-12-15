@@ -127,7 +127,6 @@ function IssueForm({
           <Label htmlFor="issue-certificate-type">{t("certificateType")}</Label>
           <EntityCombobox
             id="issue-certificate-type"
-            inDialog
             options={enabled}
             value={typeId}
             onChange={(id) => {
@@ -170,7 +169,6 @@ function IssueForm({
             <Label htmlFor="issue-recipient-account">{t("certificateRecipientAccount")}</Label>
             <UserPicker
               id="issue-recipient-account"
-              inDialog
               value={recipient}
               onChange={setRecipient}
               search={async (q) =>

@@ -1,8 +1,8 @@
 "use client";
 
-import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -15,7 +15,9 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
+import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
+import { programmeTalks } from "./sponsor-programme";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
@@ -40,6 +42,19 @@ export function SponsorScheduleTab() {
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const instructions = useScheduleInstructions(true);
+  const shared = instructions.settings?.shared === true;
+  const others = useLiveQuery(
+    (signal) => sponsorSlotsApi.others(signal),
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: ["sponsor-activities"], enabled: shared },
+  );
+  // Staff place talks through the schedule, which only reaches the workspace's stream.
+  const refetchOthers = others.refetch;
+  useEffect(() => {
+    if (shared && data) refetchOthers();
+  }, [shared, data, refetchOthers]);
 
   if (!data) {
     if (!error)
@@ -62,6 +77,12 @@ export function SponsorScheduleTab() {
   const free = slots.filter((slot) => !slot.claimedBy);
   const withoutHour = activities.filter((activity) => activity.scheduleId === null);
   const talks = companyTalks(data);
+  const theirs = shared ? (others.data?.activities ?? []) : [];
+  const theirTalks = programmeTalks({
+    ...data,
+    slots: slots.filter((slot) => slot.claimedBy?.id !== enterpriseId),
+    activities: theirs,
+  }).filter((talk) => talk.activity);
 
   function done(booked: boolean) {
     setOpen(null);
@@ -105,8 +126,14 @@ export function SponsorScheduleTab() {
         onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
       };
     }
-    if (slot.claimedBy.id !== enterpriseId)
-      return { state: "other", name: `${t("slotTaken")}, ${slot.claimedBy.name}` };
+    if (slot.claimedBy.id !== enterpriseId) {
+      const theirTalk = theirs.find((activity) => activity.scheduleId === slot.id);
+      return {
+        state: "other",
+        name: `${t("slotTaken")}, ${slot.claimedBy.name}`,
+        detail: theirTalk && resolveScheduleText(theirTalk, language).title,
+      };
+    }
     return {
       state: "filled",
       name: slot.content?.activityId
@@ -126,6 +153,7 @@ export function SponsorScheduleTab() {
 
   return (
     <div ref={top} className="max-w-3xl space-y-10">
+      {instructions.notice}
       {talks.length > 0 && (
         <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
           <SponsorTalks
@@ -181,6 +209,15 @@ export function SponsorScheduleTab() {
           <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
         </SectionCard>
       )}
+
+      {theirTalks.length > 0 && (
+        <SectionCard variant="plain" title={t("sponsorOtherTalks")}>
+          <SponsorTalks talks={theirTalks} detailed />
+        </SectionCard>
+      )}
+      {shared && others.error && !others.data ? (
+        <ContextualError message={apiErrorText(others.error, t, t("couldNotLoadSchedule"))} />
+      ) : null}
 
       {talk && (
         <SponsorTalkPanel

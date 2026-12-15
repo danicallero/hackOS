@@ -1,7 +1,7 @@
 "use client";
 
-// Everyone tied to a company (H43, H46): its members, who all judge it, and
-// outside judges without portal access.
+// Everyone tied to a company (H43, H46). People linked from outside the company
+// are listed so they can be removed; the UI does not create those links.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
@@ -16,7 +16,6 @@ import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { UserPicker } from "@/components/common/user-picker";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
@@ -29,7 +28,7 @@ interface Person {
   name: string | null;
   surname: string | null;
   email: string;
-  /** Judges the company without belonging to it. */
+  /** Linked to the company without belonging to it. */
   external: boolean;
 }
 
@@ -42,7 +41,7 @@ export function MembersCard({
   canManage,
 }: {
   enterpriseId: number;
-  /** `sponsors:manage`: without it, only outside judges can be removed. */
+  /** `sponsors:manage`: without it, only outside people can be removed. */
   canManage: boolean;
 }) {
   const { t } = useLocale();
@@ -50,7 +49,7 @@ export function MembersCard({
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const base = `/api/enterprises/${enterpriseId}`;
-  const addLabel = t(canManage ? "addMemberLabel" : "addJudgeLabel");
+  const addLabel = t("addMemberLabel");
 
   const { data, error, refetch } = useLiveQuery(
     async () => (await api.get<{ judges: Person[] }>(`${base}/judges`)).judges,
@@ -72,7 +71,7 @@ export function MembersCard({
 
   function add(userId: number) {
     return mutateMembership({
-      request: () => api.post(`${base}/${canManage ? "members" : "judges"}`, { userId }),
+      request: () => api.post(`${base}/members`, { userId }),
       refresh: refetch,
       afterRequest: () => {
         setSelectedUserId("");
@@ -105,24 +104,24 @@ export function MembersCard({
       title={t("membersTitle")}
       anchor="enterprise-members"
       action={
-        <>
-          {canManage && (
+        canManage && (
+          <>
             <IconButton variant="ghost" size="icon-sm" label={t("invitationManagement")} asChild>
               <Link href="/users/invites" aria-label={t("invitationManagement")}>
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-          )}
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="px-0"
-            onClick={() => setAdding(true)}
-          >
-            {addLabel}
-          </Button>
-        </>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="px-0"
+              onClick={() => setAdding(true)}
+            >
+              {addLabel}
+            </Button>
+          </>
+        )
       }
     >
       <SectionRecords
@@ -142,10 +141,7 @@ export function MembersCard({
                   className="size-9"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    <span className="truncate">{fullName(person) || person.email}</span>
-                    {person.external && <Badge variant="secondary">{t("judgeBadge")}</Badge>}
-                  </p>
+                  <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>
                 {(canManage || person.external) && (
@@ -183,7 +179,6 @@ export function MembersCard({
           }
         >
           <UserPicker
-            inDialog
             id={`enterprise-member-${enterpriseId}`}
             value={selectedUserId}
             onChange={setSelectedUserId}

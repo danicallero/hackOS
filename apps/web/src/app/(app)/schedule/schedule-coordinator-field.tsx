@@ -203,7 +203,6 @@ function OwnerList({
         {/* Remount after each pick: UserPicker keeps its chosen user as the trigger label. */}
         <UserPicker
           key={owners.length}
-          inDialog
           value=""
           className={BARE_FIELD}
           search={search}

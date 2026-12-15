@@ -42,6 +42,7 @@ import {
   forPerson,
   markOnboardingOffered,
   type OnboardingState,
+  openSteps,
   pendingSteps,
   readOnboarding,
 } from "@/lib/onboarding";
@@ -85,8 +86,10 @@ export function OnboardingFlow() {
   const requested = local ?? params.get("step");
   const step = data ? currentStep(data, requested) : null;
   if (data && started.current === null)
-    started.current = new Set(pendingSteps(data).map((item) => item.step));
-  const nothingOpen = data !== null && pendingSteps(data).length === 0 && !requested;
+    started.current = new Set(openSteps(data).map((item) => item.step));
+  // Same notion of "open" as the banner that links here, or Continue would bounce back.
+  const nothingOpen =
+    data !== null && openSteps(data).length + pendingSteps(data).length === 0 && !requested;
   useEffect(() => {
     if (nothingOpen) router.replace(leaveTo);
   }, [nothingOpen, router, leaveTo]);
@@ -128,6 +131,7 @@ export function OnboardingFlow() {
         const next =
           after.find((item) => item.status === "pending") ??
           pendingSteps(fresh)[0] ??
+          after.find((item) => item.status === "deferred") ??
           fresh.steps.find((item) => item.step === "completion");
         // Leaving through a marker saved the step first: continue to where they pointed.
         const target = heading.current;
@@ -162,6 +166,22 @@ export function OnboardingFlow() {
     handle.submit?.();
   }
 
+  /** Turned down from the entry list: stay there with what is left. */
+  async function declineMentoring() {
+    setBusy(true);
+    try {
+      await decideStep("mentor_profile", "decline");
+      state.mutate(await readOnboarding());
+      void refresh();
+    } catch (cause) {
+      toast.error(apiErrorText(cause, t, t("onboardingCouldNotSave")), {
+        compactTitle: t(STEP_TITLES.mentor_profile),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (state.error)
     return (
       <ContextualError
@@ -182,11 +202,19 @@ export function OnboardingFlow() {
       item.step !== "completion" &&
       (started.current?.has(item.step) || item.step === step.step),
   );
-  const first = pendingSteps(data).find((item) => item.step !== "completion");
-  if (intro && first && first.step !== "welcome" && step.step === first.step)
+  const first = currentStep(data, null);
+  if (
+    intro &&
+    first &&
+    first.step !== "welcome" &&
+    first.step !== "completion" &&
+    step.step === first.step
+  )
     return (
       <Intro
-        steps={numbered.filter((item) => item.status === "pending")}
+        steps={openSteps(data)}
+        pending={busy}
+        onNotTechnical={() => void declineMentoring()}
         onStart={() => {
           setIntro(false);
           show(first.step);
@@ -337,8 +365,12 @@ function Intro({
   steps,
   onStart,
   onLater,
+  pending,
+  onNotTechnical,
 }: {
-  steps: { step: OnboardingStep }[];
+  steps: { step: OnboardingStep; actions: readonly OnboardingAction[] }[];
+  pending: boolean;
+  onNotTechnical: () => void;
   onStart: () => void;
   onLater: () => void;
 }) {
@@ -369,6 +401,18 @@ function Intro({
                   <p className="text-muted-foreground max-w-prose text-sm text-pretty">
                     {t(description)}
                   </p>
+                )}
+                {item.step === "mentor_profile" && item.actions.includes("decline") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    disabled={pending}
+                    onClick={onNotTechnical}
+                  >
+                    {t("onboardingNotTechnical")}
+                  </Button>
                 )}
               </div>
             </li>

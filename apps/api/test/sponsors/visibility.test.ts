@@ -146,6 +146,45 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await get("/api/sponsor-challenges", admin)).json().challenges).toHaveLength(2);
   });
 
+  it("gives the schedule page instructions", async () => {
+    const { rep, get, put } = await setup();
+    const body = {
+      en: "One talk per company",
+      es: "Una charla por empresa",
+      gl: "Unha charla por empresa",
+    };
+    expect((await put("schedule", { body }, rep)).statusCode).toBe(403);
+    expect((await put("schedule", { body })).statusCode).toBe(200);
+    expect((await get("/api/sponsor-pages/schedule", rep)).json()).toEqual({ body, shared: false });
+  });
+
+  it("shows other companies' talks only while the schedule page is shared", async () => {
+    const { rep, admin, theirs, get, put } = await setup();
+    const speaker = await createUser({ name: "Ada Speaker" });
+    await pool.query(
+      `INSERT INTO sponsor_activities
+         (enterprise_id, title, description, primary_language, guest_speakers, speaker_user_ids)
+       VALUES ($1, 'Their talk', 'About it', 'en', '{Grace Guest}', $2)`,
+      [theirs.id, [speaker]],
+    );
+    expect((await get("/api/sponsor-activities", rep)).statusCode).toBe(403);
+    expect((await get("/api/sponsor-activities", admin)).statusCode).toBe(200);
+
+    await put("schedule", { shared: true });
+    const list = (await get("/api/sponsor-activities", rep)).json().activities;
+    expect(list).toMatchObject([
+      {
+        title: "Their talk",
+        description: "About it",
+        speakers: [],
+        guestSpeakers: ["Ada Speaker", "Grace Guest"],
+        enterprise: { id: theirs.id, name: "Theirs" },
+      },
+    ]);
+    expect((await get("/api/sponsor-activities", await createUser())).statusCode).toBe(403);
+    expect((await get("/api/sponsor-activities")).statusCode).toBe(401);
+  });
+
   it("keeps omitted fields and audits each change with before and after", async () => {
     const { admin, get, put } = await setup();
     const body = { en: "Do not repeat prizes", es: "No repitáis", gl: "Non repitades" };

@@ -303,7 +303,7 @@ describe("OnboardingFlow", () => {
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent);
     expect(items).toEqual([
       "title:networkingdesc:networking",
-      "title:mentor_profiledesc:mentor_profile",
+      "title:mentor_profiledesc:mentor_profileonboardingNotTechnical",
     ]);
     await click("onboardingStart");
     expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=networking", { scroll: false });
@@ -314,6 +314,20 @@ describe("OnboardingFlow", () => {
     await mountIntro();
     await click("onboardingLater");
     expect(mocks.push).toHaveBeenCalledWith("/event");
+  });
+
+  it("opens a step put off with Later instead of bouncing back from the banner", async () => {
+    mocks.read.mockResolvedValue(
+      journey({
+        networking: step("networking", "deferred"),
+        mentor_profile: step("mentor_profile", "completed"),
+        completion: step("completion", "completed"),
+      }),
+    );
+    await mountIntro();
+    expect(mocks.replace).not.toHaveBeenCalledWith("/event");
+    await click("onboardingStart");
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
   it("goes straight home when nothing is left to answer", async () => {

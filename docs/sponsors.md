@@ -11,7 +11,7 @@ feature.
 
 Each page has its own organization-managed sharing switch, stored with that
 edition's `sponsor_page_instructions` row. `challenges` and `merch` default to
-private. Their instructions are trilingual and shown by `page-instructions.tsx`:
+private. `schedule` (the talks page) is private too. Instructions are trilingual and shown by `page-instructions.tsx`:
 one collapsible line, open until the account collapses it, or an icon button
 (`variant="button"`) for toolbars. Sponsor managers change both from the page header's
 settings gear (`sponsor-page-settings.tsx`): the sharing switch is a menu item
@@ -25,6 +25,11 @@ projection without judging panels, evaluations or queue data. It is an
 authenticated portal route and does not add content to public feeds. Turning the
 switch off makes it return 403 to representatives; a representative's own
 records stay editable.
+
+When the talks page is shared, `GET /api/sponsor-activities` returns other
+companies' activities, placed or not, with title, description, type and speaker
+names (never their accounts). Representatives read them below the hours and see
+each talk's title on the hour it takes; they cannot edit them.
 
 ## Planning sheets (H71, H72)
 

@@ -137,6 +137,7 @@ const TAG_RULES: readonly TagRule[] = [
       "/api/sponsor-pages",
       "/api/sponsor-merch",
       "/api/sponsor-challenges",
+      "/api/sponsor-activities",
     ),
   ],
   ["diary", underPrefix("/api/diary")],

@@ -31,10 +31,6 @@ interface MultiSelectOption {
  * One multi-select for the whole app (food intolerances, capabilities on a
  * group, filters…). Options are `{ value, label, description }`; `value` is a
  * string[] of selected values. Fully controlled and prop-driven.
- *
- * `inDialog`: set it true when this lives inside a <Modal>/<Dialog>,
- * <SidePanelEditor>, or another overlay so the popover stays in that surface
- * — see `useDialogPortal`.
  */
 export function MultiSelect({
   options,
@@ -49,7 +45,6 @@ export function MultiSelect({
   searchPlaceholder,
   emptyText,
   disabled,
-  inDialog = false,
   className,
   id,
   name,
@@ -75,7 +70,6 @@ export function MultiSelect({
   /** Shown when the search matches no options. */
   emptyText?: string;
   disabled?: boolean;
-  inDialog?: boolean;
   className?: string;
   id?: string;
   name?: string;
@@ -89,7 +83,7 @@ export function MultiSelect({
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const listboxId = useId();
-  const { ref: boxRef, portalProps, contentProps } = useDialogPortal(inDialog);
+  const { ref: boxRef, portalProps } = useDialogPortal();
   const selected = new Set(value);
   const toggle = (v: string) =>
     onChange(selected.has(v) ? value.filter((x) => x !== v) : [...value, v]);
@@ -102,7 +96,6 @@ export function MultiSelect({
       align="start"
       sideOffset={4}
       collisionPadding={8}
-      {...contentProps}
       id={listboxId}
       className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
     >

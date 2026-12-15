@@ -303,7 +303,6 @@ export function InviteUserDialog({
               <div className={fieldClass}>
                 <Label htmlFor="invite-roles">{t("rolesTitle")}</Label>
                 <MultiSelect
-                  inDialog
                   id="invite-roles"
                   options={roles.map((role) => ({ value: String(role.id), label: role.name }))}
                   value={roleIds}
@@ -327,7 +326,6 @@ export function InviteUserDialog({
               <Label htmlFor="invite-enterprise">{t("enterpriseLabel")}</Label>
               <EntityCombobox
                 id="invite-enterprise"
-                inDialog
                 options={enterprises}
                 value={enterpriseId}
                 onChange={(value) => setEnterpriseId(value)}
@@ -367,7 +365,6 @@ export function InviteUserDialog({
                 <Label htmlFor="invite-form">{t("lateFormLabel")}</Label>
                 <EntityCombobox
                   id="invite-form"
-                  inDialog
                   options={[{ id: "", name: t("lateFormPlaceholder") }, ...forms]}
                   value={enterpriseId ? "" : applicationId}
                   onChange={(value) => setApplicationId(value)}

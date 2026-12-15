@@ -53,7 +53,14 @@ export function currentStep(
 ): ResolvedOnboardingStep | null {
   const found = state.steps.find((step) => step.step === requested);
   if (found) return found;
-  return pendingSteps(state)[0] ?? state.steps[state.steps.length - 1] ?? null;
+  const open = openSteps(state);
+  return (
+    open.find((step) => step.status === "pending") ??
+    open[0] ??
+    pendingSteps(state)[0] ??
+    state.steps[state.steps.length - 1] ??
+    null
+  );
 }
 
 /** The step after `step` in server order, whatever its status. Null at the end. */

@@ -5,6 +5,7 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneStage";
+import { Markdown } from "@/components/common/markdown";
 import { StatusDot } from "@/components/common/status-dot";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -38,8 +39,11 @@ export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspa
 export function SponsorTalks({
   talks,
   actions,
+  detailed = false,
 }: {
   talks: SponsorTalk[];
+  /** Also shows each talk's description, for reading another company's (H71). */
+  detailed?: boolean;
   actions?: (talk: SponsorTalk) => React.ReactNode;
 }) {
   const { t, language } = useLocale();
@@ -86,6 +90,11 @@ export function SponsorTalks({
                 <StatusDot tone="warning">{t("sponsorNoHour")}</StatusDot>
               )}
               {speakers.length > 0 && <Fact icon={MicrophoneStageIcon}>{speakers.join(", ")}</Fact>}
+              {detailed && activity && (
+                <Markdown className="text-sm">
+                  {resolveScheduleText(activity, language).description ?? ""}
+                </Markdown>
+              )}
             </div>
             {actions && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">{actions(talk)}</div>

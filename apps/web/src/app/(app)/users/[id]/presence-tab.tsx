@@ -508,7 +508,6 @@ function PresenceSignalModal({
             <Label htmlFor="presence-activity">{t("columnActivity")}</Label>
             <EntityCombobox
               id="presence-activity"
-              inDialog
               options={activities}
               value={activityId}
               onChange={setActivityId}

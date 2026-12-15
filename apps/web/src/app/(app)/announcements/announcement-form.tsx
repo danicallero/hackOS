@@ -451,7 +451,6 @@ export function AnnouncementFormModal({
                       placeholder={t("announcementRolesPlaceholder")}
                       searchPlaceholder={t("searchRoles")}
                       emptyText={t("noRoles")}
-                      inDialog
                       maxVisibleBadges={2}
                     />
                   </Row>
@@ -470,7 +469,6 @@ export function AnnouncementFormModal({
                       placeholder={t("selectIntolerances")}
                       searchPlaceholder={t("searchIntolerances")}
                       emptyText={t("noIntolerances")}
-                      inDialog
                       maxVisibleBadges={2}
                     />
                   </Row>
@@ -487,7 +485,6 @@ export function AnnouncementFormModal({
                       }}
                       search={searchRecipients}
                       minQueryLength={2}
-                      inDialog
                     />
                     {recipients.length === 0 ? (
                       <p className="text-muted-foreground text-sm">

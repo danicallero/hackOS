@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { SectionCard } from "@/components/common/section-card";
+import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -21,6 +22,7 @@ import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { type SponsorProgrammeData, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
+import { useScheduleInstructions } from "./schedule-instructions";
 import {
   ConfirmSlotTakeaway,
   SlotAssignment,
@@ -61,16 +63,28 @@ export function SponsorProgramme() {
     { resourceKey: ["sponsor-slots", "all"] },
   );
   const [assigning, setAssigning] = useState<SponsorSlot | null>(null);
+  const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
+  const instructions = useScheduleInstructions(canInstruct);
 
   const header = (
     <PageHeader
       title={t("sponsorScheduleTab")}
       secondaryActions={
-        canAny(CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE) && (
-          <Button asChild variant="outline">
-            <Link href="/schedule">{t("manageSchedule")}</Link>
-          </Button>
-        )
+        <>
+          {instructions.settings && (
+            <SponsorPageSettings
+              page="schedule"
+              settings={instructions.settings}
+              canManage={canInstruct}
+              onChange={instructions.refetch}
+            />
+          )}
+          {canAny(CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE) && (
+            <Button asChild variant="outline">
+              <Link href="/schedule">{t("manageSchedule")}</Link>
+            </Button>
+          )}
+        </>
       }
     />
   );
@@ -113,6 +127,7 @@ export function SponsorProgramme() {
     <>
       {header}
       <div className="max-w-3xl space-y-10">
+        {instructions.notice}
         {data.slots.length === 0 ? (
           <EmptyState title={t("sponsorNoHours")} />
         ) : (
