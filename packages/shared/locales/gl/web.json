@@ -179,6 +179,7 @@
   "resendVerificationEmail": "Reenviar correo de verificación",
   "verificationEmailSent": "Correo de verificación enviado. Revisa a túa caixa de entrada.",
   "resendIn": "Reenviar en {seconds}s",
+  "signInToConfirm": "Iniciar sesión para confirmar",
   "confirmingPlace": "Confirmando a túa praza…",
   "releasingPlace": "Liberando a túa praza…",
   "viewApplications": "Ver as miñas solicitudes",

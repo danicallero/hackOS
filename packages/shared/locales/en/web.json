@@ -179,6 +179,7 @@
   "resendVerificationEmail": "Resend verification email",
   "verificationEmailSent": "Verification email sent. Check your inbox.",
   "resendIn": "Resend in {seconds}s",
+  "signInToConfirm": "Sign in to confirm",
   "confirmingPlace": "Confirming your place…",
   "releasingPlace": "Releasing your spot…",
   "viewApplications": "View my applications",

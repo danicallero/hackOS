@@ -315,8 +315,9 @@ already accepted, confirms deleting the other account); see
 Acceptance email links carry their bearer token in a URL fragment so the web
 server, referrer and request logs do not receive it. Landing pages do not act on
 load. The confirmation button requires a signed-in applicant, and the API checks
-that the session belongs to the response owner. Signed-out visitors sign in to
-My applications, where they can confirm from their own response. The decline
+that the session belongs to the response owner. Signed-out visitors press
+**Sign in to confirm**; after sign-in the landing page checks the link and
+confirms without a second click. The decline
 route still accepts the email token directly. Each route checks purpose, unused
 state, expiry, association with the response, owner and current email while
 holding user, response and
