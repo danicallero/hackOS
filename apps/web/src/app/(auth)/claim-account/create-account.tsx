@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
+import { AccountFields, accountShape } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter, OrDivider } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -22,18 +22,32 @@ import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import type { InviteLookup } from "@/lib/types";
 
-function claimSchema(t: Translate) {
+function claimSchema(t: Translate, lookup: InviteLookup) {
   return z
     .object({
       ...accountShape(t),
-      email: z.string().email(t("validEmail")).or(z.literal("")),
+      email: z.string().email(t("validEmail")),
       shirtSize: z.string(),
       noRestrictions: z.boolean(),
       foodIntolerances: z.array(z.string()),
       // Optional free-text dietary notes (M1.3). Optional here and everywhere else.
       foodIntoleranceNotes: z.string().max(2000),
     })
-    .refine(...passwordsMatch(t));
+    .superRefine((values, ctx) => {
+      const refuse = (path: "noRestrictions" | "shirtSize", message: string) =>
+        ctx.addIssue({ code: "custom", path: [path], message });
+      if (
+        lookup.requireDietary &&
+        !values.noRestrictions &&
+        values.foodIntolerances.length === 0 &&
+        !values.foodIntoleranceNotes.trim()
+      ) {
+        refuse("noRestrictions", t("dietaryAnswerRequired"));
+      }
+      if (lookup.requireShirtSize && values.shirtSize === NO_SHIRT_SIZE) {
+        refuse("shirtSize", t("shirtSizeRequiredDesc"));
+      }
+    });
 }
 type Values = z.infer<ReturnType<typeof claimSchema>>;
 
@@ -69,45 +83,23 @@ export function CreateAccount({
   useEffect(() => {
     if (done) confirmationHeading.current?.focus();
   }, [done]);
-  const schema = useMemo(() => claimSchema(t), [t]);
+  const schema = useMemo(() => claimSchema(t, lookup), [t, lookup]);
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
     resolver: zodResolver(schema),
     defaultValues: {
-      email: "",
+      email: lookup.email ?? "",
       name: "",
       surname: "",
       password: "",
-      confirmPassword: "",
-      language,
       shirtSize: NO_SHIRT_SIZE,
       noRestrictions: false,
       foodIntolerances: [],
       foodIntoleranceNotes: "",
     },
   });
-  const { setValue } = form;
-  useEffect(() => {
-    // H7/H10: the account preference follows language changes during onboarding.
-    setValue("language", language);
-  }, [language, setValue]);
-
   async function onSubmit(values: Values) {
-    const refuse = (field: "email" | "noRestrictions" | "shirtSize", message: string) =>
-      form.setError(field, { message });
-    if (lookup.reusable && !values.email.trim()) return refuse("email", t("validEmail"));
-    if (
-      lookup.requireDietary &&
-      !values.noRestrictions &&
-      values.foodIntolerances.length === 0 &&
-      !values.foodIntoleranceNotes.trim()
-    ) {
-      return refuse("noRestrictions", t("dietaryAnswerRequired"));
-    }
-    if (lookup.requireShirtSize && values.shirtSize === NO_SHIRT_SIZE) {
-      return refuse("shirtSize", t("shirtSizeRequiredDesc"));
-    }
     try {
       const account = await api.post<{ email: string }>("/api/invites/accept", {
         token,
@@ -201,11 +193,10 @@ export function CreateAccount({
       <AuthForm form={form} onSubmit={onSubmit} submit={t("createAccount")} legal>
         <AccountFields
           control={form.control}
-          showEmail={lookup.reusable}
-          emailHint={t("enterpriseInviteEmailNote")}
-        >
-          {lookup.requireShirtSize && <ShirtSizeField control={form.control} name="shirtSize" />}
-        </AccountFields>
+          emailLocked={!lookup.reusable}
+          emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
+        />
+        {lookup.requireShirtSize && <ShirtSizeField control={form.control} name="shirtSize" />}
         {lookup.requireDietary && (
           <section className="space-y-4 pt-2">
             <h3 className="type-label text-muted-foreground flex items-center gap-3">

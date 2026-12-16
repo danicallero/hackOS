@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
+import { AccountFields, accountShape } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
 import { Spinner } from "@/components/common/spinner";
@@ -17,9 +17,7 @@ import { safeReturnPath, withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
 function signupSchema(t: Translate) {
-  return z
-    .object({ ...accountShape(t), email: z.string().email(t("validEmail")) })
-    .refine(...passwordsMatch(t));
+  return z.object({ ...accountShape(t), email: z.string().email(t("validEmail")) });
 }
 
 type Values = z.infer<ReturnType<typeof signupSchema>>;
@@ -78,15 +76,8 @@ function SignUpInner() {
       surname: "",
       email: "",
       password: "",
-      confirmPassword: "",
-      language,
     },
   });
-
-  // The top-bar language switch carries into the field until the visitor sets it here.
-  useEffect(() => {
-    if (!form.getFieldState("language").isDirty) form.setValue("language", language);
-  }, [language, form]);
 
   // Already signed in: no reason to show the sign-up form again.
   useEffect(() => {
@@ -109,7 +100,7 @@ function SignUpInner() {
       password: values.password,
       name: values.name,
       surname: values.surname,
-      language: values.language,
+      language,
       // Carried through to the verification email's redirect (#188): the API
       // decodes this back into `next` on /verify-email.
       ...(verificationCallbackURL ? { callbackURL: verificationCallbackURL } : {}),

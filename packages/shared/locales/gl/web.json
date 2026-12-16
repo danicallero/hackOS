@@ -1950,6 +1950,7 @@
   "noEventAccessStatus": "Sen acceso ao evento",
   "foodLabel": "Comida",
   "noRestrictions": "Sen restricións",
+  "hasRestrictions": "Teño restricións",
   "queueStatusInRoom": "Dentro",
   "auditLogAccessDeniedDesc": "Pide a un administrador acceso ao rexistro de auditoría.",
   "userInline": "usuario #{id}",

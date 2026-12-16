@@ -1950,6 +1950,7 @@
   "noEventAccessStatus": "No event access",
   "foodLabel": "Food",
   "noRestrictions": "No restrictions",
+  "hasRestrictions": "I have restrictions",
   "queueStatusInRoom": "Inside",
   "auditLogAccessDeniedDesc": "Ask an administrator for audit-log access.",
   "userInline": "user #{id}",

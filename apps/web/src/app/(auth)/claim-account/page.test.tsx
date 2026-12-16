@@ -193,14 +193,23 @@ describe("claim-account page with an existing account", () => {
     expect(() => button("createNewAccountInstead")).toThrow();
   });
 
-  it("asks for an explicit no-restrictions answer instead of free text saying nothing", async () => {
+  it("opens the dietary details only for an invitee who has restrictions", async () => {
     state.get.mockResolvedValue({ ...lookup, requireDietary: true });
     await render();
-    expect(container.querySelector("textarea")).not.toBeNull();
-
-    const toggle = container.querySelector<HTMLButtonElement>('button[role="checkbox"]');
-    expect(toggle).not.toBeNull();
-    await act(async () => toggle?.click());
     expect(container.querySelector("textarea")).toBeNull();
+
+    const [none, some] = container.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    await act(async () => some?.click());
+    expect(container.querySelector("textarea")).not.toBeNull();
+    await act(async () => none?.click());
+    expect(container.querySelector("textarea")).toBeNull();
+  });
+
+  it("shows the invited address of an email-bound invite and keeps it fixed", async () => {
+    state.get.mockResolvedValue({ ...lookup, reusable: false, email: "invited@example.org" });
+    await render();
+    const email = container.querySelector<HTMLInputElement>('input[type="email"]');
+    expect(email?.value).toBe("invited@example.org");
+    expect(email?.readOnly).toBe(true);
   });
 });

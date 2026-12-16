@@ -477,8 +477,8 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   canvas, regardless of how narrow the page body is.
 - **Language and theme are ghost controls.** Language is a globe + code menu
   (radio list of names), theme an icon menu; both sit after the session button
-  with 8/12 px gaps. A language field inside a form (signup) drives the page
-  language too. The first Tab stop is a "Skip to content" link targeting the
+  with 8/12 px gaps. Sign-up and invite claim ask for no language: this menu
+  sets it (H7/H10). The first Tab stop is a "Skip to content" link targeting the
   page's `main#main-content`.
 - **One footer.** `PublicFooter` (legal links, same container as the bar) closes
   landing, legal and auth pages; do not inline another.

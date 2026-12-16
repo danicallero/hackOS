@@ -105,7 +105,9 @@ describe("My profile dietary answer (#933)", () => {
     await act(async () => root.render(<PersonalDetails onDirtyChange={() => {}} />));
   }
 
-  const noneBox = () => container.querySelector('button[role="checkbox"]') as HTMLButtonElement;
+  const radios = () => container.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+  const noneBox = () => radios()[0] as HTMLInputElement;
+  const someBox = () => radios()[1] as HTMLInputElement;
   const notes = () => container.querySelector("textarea") as HTMLTextAreaElement;
   const picker = () => container.querySelector('[data-testid="intolerances"]') as HTMLElement;
   const save = () =>
@@ -131,25 +133,25 @@ describe("My profile dietary answer (#933)", () => {
   it("keeps dietary data editable after acceptance until a first answer locks it (H7)", async () => {
     session.me = { ...baseMe, profileLocked: true, dietaryLocked: false };
     await render();
-    expect(noneBox().disabled).toBe(false);
+    expect(noneBox().matches(":disabled")).toBe(false);
     expect(notes().disabled).toBe(false);
   });
 
   it("locks the recorded dietary data for the participant (H7)", async () => {
     session.me = { ...baseMe, profileLocked: true, dietaryLocked: true };
     await render();
-    expect(noneBox().disabled).toBe(true);
+    expect(noneBox().matches(":disabled")).toBe(true);
     expect(notes().disabled).toBe(true);
   });
 
-  it("restores the previous answer when No restrictions is unticked", async () => {
+  it("restores the previous answer after switching back from No restrictions", async () => {
     const user = userEvent.setup();
     await render();
     await act(async () => user.click(noneBox()));
     expect(picker()).toBeNull();
     expect(notes()).toBeNull();
 
-    await act(async () => user.click(noneBox()));
+    await act(async () => user.click(someBox()));
     expect(picker().dataset.value).toBe("3");
     expect(notes().value).toBe("No nuts");
   });
