@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   linkStatus: "other" as "other" | "confirmed" | "declined" | "expired",
   pending: false,
   requestError: null as Error | null,
+  submit: vi.fn(),
   refresh: vi.fn(async () => {}),
   signOut: vi.fn(async () => ({ error: null })),
 }));
@@ -63,7 +64,7 @@ vi.mock("../lib", () => ({
     },
     errorMsg: "",
     linkInvalid: false,
-    retry: vi.fn(),
+    retry: state.submit,
   }),
 }));
 vi.mock("@/components/common/qr-code", () => ({
@@ -93,6 +94,7 @@ describe("acceptance confirmation", () => {
     state.pending = false;
     state.requestError = null;
     sessionStorage.clear();
+    state.submit.mockClear();
     state.refresh.mockClear();
     state.signOut.mockClear();
     container = document.createElement("div");
@@ -162,6 +164,41 @@ describe("acceptance confirmation", () => {
     await act(async () => root.render(<ConfirmSpotPage />));
     expect(state.replace).not.toHaveBeenCalled();
     expect(container.textContent).toContain("confirmPlace");
+  });
+
+  it("confirms on return when sign-in was started to confirm", async () => {
+    state.actionState = "ready";
+    state.currentUserId = null;
+    state.sessionStatus = "unauthenticated";
+    await act(async () => root.render(<ConfirmSpotPage />));
+    const link = container.querySelector<HTMLAnchorElement>('a[href^="/login"]');
+    link?.addEventListener("click", (event) => event.preventDefault());
+    await act(async () => link?.click());
+    act(() => root.unmount());
+    root = createRoot(container);
+    state.currentUserId = 42;
+    state.sessionStatus = "authenticated";
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(state.submit).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the button when already signed in", async () => {
+    state.actionState = "ready";
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(state.submit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "confirmed",
+    "declined",
+    "expired",
+  ] as const)("does not confirm a %s spot after sign-in", async (status) => {
+    state.actionState = "ready";
+    state.linkStatus = status;
+    sessionStorage.setItem("confirmation-link-token", "confirmation");
+    sessionStorage.setItem("confirmation-link-intent", "true");
+    await act(async () => root.render(<ConfirmSpotPage />));
+    expect(state.submit).not.toHaveBeenCalled();
   });
 
   it("closes a different account's session", async () => {
