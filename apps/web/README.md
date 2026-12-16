@@ -839,9 +839,10 @@ top-bar switcher's language is saved as the new account preference. Dietary
 restrictions are submitted as dictionary IDs, so changing language preserves the
 selection and other entered data.
 
-The account fields (shared with sign-up) ask for one password, with the show
-toggle instead of a repeat field. An email-bound invite shows its address
-read-only. Dietary details open only after "I have restrictions" (#933).
+The account fields (shared with sign-up) ask for the password twice. An
+email-bound invite shows its address read-only. When the invite asks for shirt
+size or dietary answers, they are a second step before the account is created. Dietary details open only after ticking "I have restrictions";
+unticked means none (#933).
 
 The next step after an invited account is created (automatic sign-in), or a spot
 is confirmed (H15), is the onboarding journey below.

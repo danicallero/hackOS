@@ -38,6 +38,11 @@ for (const initial of ["es", "gl", "en"] as const) {
     });
     await page.goto("/claim-account?token=language-test");
     const form = page.locator("form");
+    await form.locator('input[autocomplete="given-name"]').fill("Test");
+    await form.locator('input[autocomplete="family-name"]').fill("Invite");
+    await form.locator('input[autocomplete="new-password"]').nth(0).fill("Secret123!");
+    await form.locator('input[autocomplete="new-password"]').nth(1).fill("Secret123!");
+    await form.locator('button[type="submit"]').click();
     await form
       .getByText(
         { es: "Tengo restricciones", gl: "Teño restricións", en: "I have restrictions" }[initial],
@@ -47,10 +52,6 @@ for (const initial of ["es", "gl", "en"] as const) {
     await form.getByRole("combobox").click();
     await page.getByRole("option", { name: labels[initial], exact: true }).click();
     await page.keyboard.press("Escape");
-    await form.locator('input[autocomplete="given-name"]').fill("Test");
-    await form.locator('input[autocomplete="family-name"]').fill("Invite");
-    await form.locator('input[autocomplete="new-password"]').fill("Secret123!");
-
     await page
       .locator("header")
       .getByRole("button", { name: /language|idioma/i })

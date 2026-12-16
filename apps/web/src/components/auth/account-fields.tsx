@@ -14,12 +14,26 @@ export function accountShape(t: Translate) {
     name: z.string().min(1, t("required")).max(200),
     surname: z.string().min(1, t("required")).max(200),
     password: passwordSchema(t),
+    confirmPassword: z.string(),
   };
+}
+
+/** Spread into `.refine(...)` on a schema built from `accountShape`. */
+export function passwordsMatch(
+  t: Translate,
+): [
+  (values: { password: string; confirmPassword: string }) => boolean,
+  { message: string; path: string[] },
+] {
+  return [
+    (values) => values.password === values.confirmPassword,
+    { message: t("passwordsDontMatch"), path: ["confirmPassword"] },
+  ];
 }
 
 /**
  * The one account-creation field set (sign up, invite claim): name, surname,
- * email and password. Language is not asked: the top bar already sets it
+ * email and password pair. Language is not asked: the top bar already sets it
  * (H7/H10). Place inside a `Form` whose values extend `accountShape`.
  */
 export function AccountFields<T extends FieldValues>({
@@ -44,12 +58,15 @@ export function AccountFields<T extends FieldValues>({
         readOnly={emailLocked}
         hint={emailHint}
       />
-      <AuthPasswordField
-        control={fields}
-        name="password"
-        label={t("password")}
-        hint={t("atLeastEight")}
-      />
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <AuthPasswordField
+          control={fields}
+          name="password"
+          label={t("password")}
+          hint={t("atLeastEight")}
+        />
+        <AuthPasswordField control={fields} name="confirmPassword" label={t("confirmPassword")} />
+      </div>
     </>
   );
 }
@@ -59,4 +76,5 @@ interface AccountFormValues extends FieldValues {
   name: string;
   surname: string;
   password: string;
+  confirmPassword: string;
 }

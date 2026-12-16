@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AccountFields, accountShape } from "@/components/auth/account-fields";
+import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter, OrDivider } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -22,27 +22,29 @@ import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import type { InviteLookup } from "@/lib/types";
 
-function claimSchema(t: Translate, lookup: InviteLookup) {
+/** The event answers are only required once their step is on screen. */
+function claimSchema(t: Translate, lookup: InviteLookup, checkEventAnswers: boolean) {
   return z
     .object({
       ...accountShape(t),
       email: z.string().email(t("validEmail")),
       shirtSize: z.string(),
-      noRestrictions: z.boolean(),
+      hasRestrictions: z.boolean(),
       foodIntolerances: z.array(z.string()),
       // Optional free-text dietary notes (M1.3). Optional here and everywhere else.
       foodIntoleranceNotes: z.string().max(2000),
     })
+    .refine(...passwordsMatch(t))
     .superRefine((values, ctx) => {
-      const refuse = (path: "noRestrictions" | "shirtSize", message: string) =>
+      if (!checkEventAnswers) return;
+      const refuse = (path: "hasRestrictions" | "shirtSize", message: string) =>
         ctx.addIssue({ code: "custom", path: [path], message });
       if (
-        lookup.requireDietary &&
-        !values.noRestrictions &&
+        values.hasRestrictions &&
         values.foodIntolerances.length === 0 &&
         !values.foodIntoleranceNotes.trim()
       ) {
-        refuse("noRestrictions", t("dietaryAnswerRequired"));
+        refuse("hasRestrictions", t("dietaryAnswerRequired"));
       }
       if (lookup.requireShirtSize && values.shirtSize === NO_SHIRT_SIZE) {
         refuse("shirtSize", t("shirtSizeRequiredDesc"));
@@ -83,7 +85,15 @@ export function CreateAccount({
   useEffect(() => {
     if (done) confirmationHeading.current?.focus();
   }, [done]);
-  const schema = useMemo(() => claimSchema(t, lookup), [t, lookup]);
+  // Shirt size and dietary answers get their own step, only when the invite asks for them.
+  const twoSteps = lookup.requireShirtSize || lookup.requireDietary;
+  const [step, setStep] = useState<1 | 2>(1);
+  const lastStep = !twoSteps || step === 2;
+  const eventStep = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (step === 2) eventStep.current?.focus();
+  }, [step]);
+  const schema = useMemo(() => claimSchema(t, lookup, lastStep), [t, lookup, lastStep]);
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -93,13 +103,15 @@ export function CreateAccount({
       name: "",
       surname: "",
       password: "",
+      confirmPassword: "",
       shirtSize: NO_SHIRT_SIZE,
-      noRestrictions: false,
+      hasRestrictions: false,
       foodIntolerances: [],
       foodIntoleranceNotes: "",
     },
   });
   async function onSubmit(values: Values) {
+    if (!lastStep) return setStep(2);
     try {
       const account = await api.post<{ email: string }>("/api/invites/accept", {
         token,
@@ -109,8 +121,8 @@ export function CreateAccount({
         password: values.password,
         language,
         ...(values.shirtSize !== NO_SHIRT_SIZE ? { shirtSize: values.shirtSize } : {}),
-        foodIntolerances: values.foodIntolerances.map(Number),
-        ...(values.foodIntoleranceNotes.trim()
+        foodIntolerances: values.hasRestrictions ? values.foodIntolerances.map(Number) : [],
+        ...(values.hasRestrictions && values.foodIntoleranceNotes.trim()
           ? { foodIntoleranceNotes: values.foodIntoleranceNotes.trim() }
           : {}),
       });
@@ -162,21 +174,30 @@ export function CreateAccount({
     <AuthCard
       title={t("createYourAccount")}
       header={
-        lookup.reusable && (
-          <>
-            <p className="text-muted-foreground text-pretty text-sm">
-              {t("reusableInviteRole", { role: t(role) })}
-            </p>
-            {lookup.enterpriseName && (
+        <>
+          {twoSteps && <p className="text-muted-foreground text-sm tabular-nums">{step} / 2</p>}
+          {lookup.reusable && (
+            <>
               <p className="text-muted-foreground text-pretty text-sm">
-                {t("enterpriseInviteJoin", { enterprise: lookup.enterpriseName })}
+                {t("reusableInviteRole", { role: t(role) })}
               </p>
-            )}
-          </>
-        )
+              {lookup.enterpriseName && (
+                <p className="text-muted-foreground text-pretty text-sm">
+                  {t("enterpriseInviteJoin", { enterprise: lookup.enterpriseName })}
+                </p>
+              )}
+            </>
+          )}
+        </>
       }
       footer={
-        signedIn ? (
+        step === 2 ? (
+          <CardFooter className="flex-col">
+            <Button variant="link" onClick={() => setStep(1)}>
+              {t("back")}
+            </Button>
+          </CardFooter>
+        ) : signedIn ? (
           <CardFooter className="text-muted-foreground flex-col items-stretch gap-3 text-sm">
             <OrDivider />
             <Button variant="link" onClick={onLinkInstead}>
@@ -190,21 +211,32 @@ export function CreateAccount({
         )
       }
     >
-      <AuthForm form={form} onSubmit={onSubmit} submit={t("createAccount")} legal>
-        <AccountFields
-          control={form.control}
-          emailLocked={!lookup.reusable}
-          emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
-        />
-        {lookup.requireShirtSize && <ShirtSizeField control={form.control} name="shirtSize" />}
-        {lookup.requireDietary && (
-          <section className="space-y-4 pt-2">
-            <h3 className="type-label text-muted-foreground flex items-center gap-3">
-              {t("dietaryRestrictions")}
-              <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
-            </h3>
-            <DietaryFields note={t("dietaryDataHandlingNote")} />
-          </section>
+      <AuthForm
+        form={form}
+        onSubmit={onSubmit}
+        submit={lastStep ? t("createAccount") : t("continue")}
+        legal={lastStep}
+      >
+        <div className="space-y-4" hidden={step !== 1}>
+          <AccountFields
+            control={form.control}
+            emailLocked={!lookup.reusable}
+            emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
+          />
+        </div>
+        {twoSteps && (
+          <div ref={eventStep} tabIndex={-1} className="space-y-4 outline-none" hidden={step !== 2}>
+            {lookup.requireShirtSize && <ShirtSizeField control={form.control} name="shirtSize" />}
+            {lookup.requireDietary && (
+              <section className="space-y-4 pt-2">
+                <h3 className="type-label text-muted-foreground flex items-center gap-3">
+                  {t("dietaryRestrictions")}
+                  <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
+                </h3>
+                <DietaryFields note={t("dietaryDataHandlingNote")} />
+              </section>
+            )}
+          </div>
         )}
       </AuthForm>
     </AuthCard>

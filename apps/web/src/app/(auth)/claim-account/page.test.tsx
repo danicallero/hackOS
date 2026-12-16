@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -198,10 +199,11 @@ describe("claim-account page with an existing account", () => {
     await render();
     expect(container.querySelector("textarea")).toBeNull();
 
-    const [none, some] = container.querySelectorAll<HTMLInputElement>('input[type="radio"]');
-    await act(async () => some?.click());
+    const box = container.querySelector<HTMLButtonElement>('button[role="checkbox"]');
+    expect(box?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => box?.click());
     expect(container.querySelector("textarea")).not.toBeNull();
-    await act(async () => none?.click());
+    await act(async () => box?.click());
     expect(container.querySelector("textarea")).toBeNull();
   });
 
@@ -211,5 +213,35 @@ describe("claim-account page with an existing account", () => {
     const email = container.querySelector<HTMLInputElement>('input[type="email"]');
     expect(email?.value).toBe("invited@example.org");
     expect(email?.readOnly).toBe(true);
+  });
+
+  it("asks for the event answers in a second step, after a matching password", async () => {
+    state.get.mockResolvedValue({
+      ...lookup,
+      reusable: false,
+      email: "invited@example.org",
+      requireShirtSize: true,
+    });
+    await render();
+    const user = userEvent.setup();
+    const field = (selector: string, index = 0) =>
+      container.querySelectorAll<HTMLInputElement>(selector)[index] as HTMLInputElement;
+    await act(async () => user.type(field('input[autocomplete="given-name"]'), "Ada"));
+    await act(async () => user.type(field('input[autocomplete="family-name"]'), "Lovelace"));
+    await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
+    await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret124!"));
+    await act(async () => button("continue").click());
+    expect(container.textContent).toContain("passwordsDontMatch");
+    expect(container.textContent).toContain("1 / 2");
+
+    await act(async () => user.clear(field('input[autocomplete="new-password"]', 1)));
+    await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
+    await act(async () => button("continue").click());
+    expect(container.textContent).toContain("2 / 2");
+    expect(state.post).not.toHaveBeenCalled();
+
+    await act(async () => button("createAccount").click());
+    expect(container.textContent).toContain("shirtSizeRequiredDesc");
+    expect(state.post).not.toHaveBeenCalled();
   });
 });

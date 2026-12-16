@@ -178,9 +178,9 @@ receiving the expected `403 meal_plan_not_eligible`.
 On the web, the `(app)` layout shows a dismissable dialog with one step per
 pending task ("Later" hides it for the browser session via `sessionStorage`),
 and My profile shows a sponsor-only Meals section plus an explicit "No
-restrictions" option; the profile form only sends dietary fields when they were
+restrictions" box; the profile form only sends dietary fields when they were
 edited, so saving a name never records an empty dietary answer, and both
-refuse an empty answer unless "No restrictions" is chosen; the invite claim uses the
+refuse a ticked box with nothing chosen (unticked means none); the invite claim uses the
 same `DietaryFields` component, so nobody has to type "nothing" into the notes. Both surfaces share
 one copy of the meal plan; a save refused because the plan changed
 (`meal_plan_incomplete`, `meal_plan_locked`, `meal_not_offered`) reloads it.

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AccountFields, accountShape } from "@/components/auth/account-fields";
+import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
 import { Spinner } from "@/components/common/spinner";
@@ -17,7 +17,9 @@ import { safeReturnPath, withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
 function signupSchema(t: Translate) {
-  return z.object({ ...accountShape(t), email: z.string().email(t("validEmail")) });
+  return z
+    .object({ ...accountShape(t), email: z.string().email(t("validEmail")) })
+    .refine(...passwordsMatch(t));
 }
 
 type Values = z.infer<ReturnType<typeof signupSchema>>;
@@ -76,6 +78,7 @@ function SignUpInner() {
       surname: "",
       email: "",
       password: "",
+      confirmPassword: "",
     },
   });
 

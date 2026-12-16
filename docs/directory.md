@@ -464,9 +464,8 @@ and H54 removal clears it together with the user's project uploads.
 Public profile is its own tab of My profile (see
 [`navigation.md`](./navigation.md)); switching tabs preserves edits. It has its
 own Save; the live preview sits below the fields, one grid column wide. Personal dietary fields are
-grouped separately in Personal details (Account tab), and choosing No restrictions hides the
-optional fields while preserving their previous values for restoration when
-unticked. Email, password and GitHub live in Account and security; roles and
+grouped separately in Personal details (Account tab) behind an "I have restrictions"
+box; unticking it hides the fields and keeps their values until saved. Email, password and GitHub live in Account and security; roles and
 account removal have their own sections.
 
 ## Help desk categories (H61)
