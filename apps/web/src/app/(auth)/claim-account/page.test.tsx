@@ -241,6 +241,7 @@ describe("claim-account page with an existing account", () => {
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
     await act(async () => button("continue").click());
     expect(step()).toBe("3 / 3");
+    expect(container.textContent).toContain("enterpriseInviteJoin");
     expect(state.post).not.toHaveBeenCalled();
 
     await act(async () => button("createAccount").click());

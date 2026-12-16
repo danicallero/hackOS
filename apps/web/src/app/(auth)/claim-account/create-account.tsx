@@ -213,17 +213,15 @@ export function CreateAccount({
             value={((index + 1) / steps.length) * 100}
             aria-label={`${index + 1} / ${steps.length}`}
           />
-          {index === 0 && lookup.reusable && (
-            <>
-              <p className="text-muted-foreground text-pretty text-sm">
-                {t("reusableInviteRole", { role: t(role) })}
-              </p>
-              {lookup.enterpriseName && (
-                <p className="text-muted-foreground text-pretty text-sm">
-                  {t("enterpriseInviteJoin", { enterprise: lookup.enterpriseName })}
-                </p>
-              )}
-            </>
+          {lookup.reusable && (
+            <p className="text-muted-foreground text-pretty text-sm">
+              {t("reusableInviteRole", { role: t(role) })}
+            </p>
+          )}
+          {lookup.enterpriseName && (
+            <p className="text-muted-foreground text-pretty text-sm">
+              {t("enterpriseInviteJoin", { enterprise: lookup.enterpriseName })}
+            </p>
           )}
         </>
       }
