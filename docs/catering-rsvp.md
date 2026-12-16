@@ -123,9 +123,9 @@ The facade still requires every open meal in a self submission.
 - Locale strings live in `packages/shared/locales/{es,gl,en}/web.json` and
   `mobile.json`.
 
-## Attendance page
+## RSVP and diets page
 
-Logistics › Asistencia (`/logistics/rsvps`, H27, H43, H55) is the
+Logistics › RSVP y dietas (`/logistics/rsvps`, H27, H43, H55) is the
 organisation's page, read-only, with two views switched in the toolbar
 (`?tab=rsvp|diets`; the earlier `activities` and `dietary` still open them).
 Each has its own capability, and whoever holds only one sees no switch.

@@ -16,7 +16,7 @@ export default function AttendancePage() {
   if (!canStats && !canDiets) return <AccessDenied ask={t("logisticsDeniedDesc")} />;
   return (
     <PageLayout width="content">
-      <PageHeader title={t("attendanceTab")} />
+      <PageHeader title={t("rsvpAndDiets")} />
       <AttendancePanel
         views={[
           ...(canStats ? (["rsvp"] as const) : []),

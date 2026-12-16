@@ -999,6 +999,7 @@ it("suggests diary contacts and invites them by account (H19)", async () => {
       .accessibilityState.disabled,
   ).toBe(true);
   await fireEvent.press(screen.getByRole("button", { name: "Leo" }));
+  expect(await screen.findByRole("button", { name: "remove Leo" })).toBeTruthy();
   await act(async () => {
     mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
   });
