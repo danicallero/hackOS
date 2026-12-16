@@ -33,18 +33,24 @@ interface ConfirmResult {
   wallet_token_expires_at: string;
 }
 
+const TOKEN_KEY = "confirmation-link-token";
+const INTENT_KEY = "confirmation-link-intent";
+
 /** Which notice to show about the session we just ended, if any. */
 type SessionNotice = "none" | "other_account";
 
 function ConfirmInner() {
   const linkToken = useEmailLinkToken(useSearchParams().get("token"));
   const [savedToken, setSavedToken] = useState<string | null>(null);
+  const [confirmAfterSignIn, setConfirmAfterSignIn] = useState(false);
   useEffect(() => {
-    const saved = sessionStorage.getItem("confirmation-link-token");
+    const saved = sessionStorage.getItem(TOKEN_KEY);
     if (saved) {
       setSavedToken(saved);
-      sessionStorage.removeItem("confirmation-link-token");
+      setConfirmAfterSignIn(sessionStorage.getItem(INTENT_KEY) === "true");
     }
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(INTENT_KEY);
   }, []);
   const token = linkToken ?? savedToken;
   const router = useRouter();
@@ -71,6 +77,7 @@ function ConfirmInner() {
   const [checkingConfirmation, setCheckingConfirmation] = useState(true);
   const [checkError, setCheckError] = useState<unknown>(null);
   const [unavailable, setUnavailable] = useState<"declined" | "expired" | null>(null);
+  const [confirmableToken, setConfirmableToken] = useState<string | null>(null);
   const userId = me?.id;
   const profileLocked = me?.profileLocked ?? false;
   const dietaryLocked = me?.dietaryLocked ?? false;
@@ -93,7 +100,10 @@ function ConfirmInner() {
           if (!cancelled) setUnavailable(status);
           return;
         }
-        if (status !== "confirmed") return;
+        if (status !== "confirmed") {
+          if (!cancelled) setConfirmableToken(token);
+          return;
+        }
         const onboarding = forPerson(await readOnboarding(), { profileLocked, dietaryLocked });
         if (!cancelled) {
           const wallet = "/settings/profile?tab=wallet";
@@ -111,6 +121,13 @@ function ConfirmInner() {
       cancelled = true;
     };
   }, [sessionStatus, userId, profileLocked, dietaryLocked, state, router, token]);
+
+  // H15: pressing "sign in to confirm" is the deliberate act that confirms.
+  useEffect(() => {
+    if (!confirmAfterSignIn || !token || confirmableToken !== token) return;
+    setConfirmAfterSignIn(false);
+    void submit();
+  }, [confirmAfterSignIn, confirmableToken, token, submit]);
 
   // H15 / #369: preserve the ticket holder’s own session; close a different
   // account’s session. Scoped Wallet requests always use the token’s owner.
@@ -168,10 +185,12 @@ function ConfirmInner() {
             <Link
               href={withReturnPath("/login", "/applications/confirm")}
               onClick={() => {
-                if (token) sessionStorage.setItem("confirmation-link-token", token);
+                if (!token) return;
+                sessionStorage.setItem(TOKEN_KEY, token);
+                sessionStorage.setItem(INTENT_KEY, "true");
               }}
             >
-              {t("signIn")}
+              {t("signInToConfirm")}
             </Link>
           </Button>
         </CardContent>
@@ -195,7 +214,7 @@ function ConfirmInner() {
             <Button
               type="button"
               onClick={() => {
-                if (token) sessionStorage.setItem("confirmation-link-token", token);
+                if (token) sessionStorage.setItem(TOKEN_KEY, token);
                 window.location.reload();
               }}
             >
