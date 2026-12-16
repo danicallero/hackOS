@@ -840,8 +840,9 @@ restrictions are submitted as dictionary IDs, so changing language preserves the
 selection and other entered data.
 
 The account fields (shared with sign-up) ask for the password twice. An
-email-bound invite shows its address read-only. When the invite asks for shirt
-size or dietary answers, they are a second step before the account is created. Dietary details open only after ticking "I have restrictions";
+email-bound invite shows its address read-only. The claim asks one
+subject per step: name, then email and password, then shirt size and dietary
+answers when the invite wants them. The account is created at the end. Dietary details open only after ticking "I have restrictions";
 unticked means none (#933).
 
 The next step after an invited account is created (automatic sign-in), or a spot

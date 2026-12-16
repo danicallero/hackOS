@@ -215,7 +215,7 @@ describe("claim-account page with an existing account", () => {
     expect(email?.readOnly).toBe(true);
   });
 
-  it("asks for the event answers in a second step, after a matching password", async () => {
+  it("asks for the name, then a matching password, then the event answers", async () => {
     state.get.mockResolvedValue({
       ...lookup,
       reusable: false,
@@ -228,16 +228,18 @@ describe("claim-account page with an existing account", () => {
       container.querySelectorAll<HTMLInputElement>(selector)[index] as HTMLInputElement;
     await act(async () => user.type(field('input[autocomplete="given-name"]'), "Ada"));
     await act(async () => user.type(field('input[autocomplete="family-name"]'), "Lovelace"));
+    await act(async () => button("continue").click());
+    expect(container.textContent).toContain("2 / 3");
     await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret124!"));
     await act(async () => button("continue").click());
     expect(container.textContent).toContain("passwordsDontMatch");
-    expect(container.textContent).toContain("1 / 2");
+    expect(container.textContent).toContain("2 / 3");
 
     await act(async () => user.clear(field('input[autocomplete="new-password"]', 1)));
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
     await act(async () => button("continue").click());
-    expect(container.textContent).toContain("2 / 2");
+    expect(container.textContent).toContain("3 / 3");
     expect(state.post).not.toHaveBeenCalled();
 
     await act(async () => button("createAccount").click());

@@ -40,6 +40,7 @@ for (const initial of ["es", "gl", "en"] as const) {
     const form = page.locator("form");
     await form.locator('input[autocomplete="given-name"]').fill("Test");
     await form.locator('input[autocomplete="family-name"]').fill("Invite");
+    await form.locator('button[type="submit"]').click();
     await form.locator('input[autocomplete="new-password"]').nth(0).fill("Secret123!");
     await form.locator('input[autocomplete="new-password"]').nth(1).fill("Secret123!");
     await form.locator('button[type="submit"]').click();

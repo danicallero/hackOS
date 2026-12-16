@@ -1950,6 +1950,8 @@
   "noEventAccessStatus": "Sin acceso al evento",
   "foodLabel": "Comida",
   "hasRestrictions": "Tengo restricciones",
+  "claimCredentialsTitle": "Correo y contraseña",
+  "claimEventTitle": "Para el evento",
   "queueStatusInRoom": "Dentro",
   "auditLogAccessDeniedDesc": "Pide a un administrador acceso al registro de auditoría.",
   "userInline": "usuario #{id}",

@@ -33,24 +33,36 @@ export function passwordsMatch(
 
 /**
  * The one account-creation field set (sign up, invite claim): name, surname,
- * email and password pair. Language is not asked: the top bar already sets it
+ * then the credentials. Language is not asked: the top bar already sets it
  * (H7/H10). Place inside a `Form` whose values extend `accountShape`.
  */
-export function AccountFields<T extends FieldValues>({
-  control,
-  emailLocked,
-  emailHint,
-}: {
-  control: Control<T>;
-  emailLocked?: boolean;
-  emailHint?: ReactNode;
-}) {
-  const { t } = useLocale();
+export function AccountFields<T extends FieldValues>(props: CredentialProps<T>) {
   // The form's field names are fixed by `accountShape`; the control is generic only to accept any superset.
-  const fields = control as unknown as Control<AccountFormValues>;
+  const fields = props.control as unknown as Control<AccountFormValues>;
   return (
     <>
       <AuthNameFields control={fields} nameKey="name" surnameKey="surname" />
+      <CredentialFields {...props} />
+    </>
+  );
+}
+
+interface CredentialProps<T extends FieldValues> {
+  control: Control<T>;
+  emailLocked?: boolean;
+  emailHint?: ReactNode;
+}
+
+/** Email and password pair, on its own where the claim asks for the name first. */
+export function CredentialFields<T extends FieldValues>({
+  control,
+  emailLocked,
+  emailHint,
+}: CredentialProps<T>) {
+  const { t } = useLocale();
+  const fields = control as unknown as Control<AccountFormValues>;
+  return (
+    <>
       <AuthEmailField
         control={fields}
         name="email"

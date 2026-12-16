@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
+import { accountShape, CredentialFields, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter, OrDivider } from "@/components/auth/auth-card";
+import { AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SubmitButton } from "@/components/common/submit-button";
 import { DietaryFields } from "@/components/profile/dietary-fields";
@@ -22,21 +23,41 @@ import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import type { InviteLookup } from "@/lib/types";
 
-/** The event answers are only required once their step is on screen. */
-function claimSchema(t: Translate, lookup: InviteLookup, checkEventAnswers: boolean) {
+type Step = "name" | "credentials" | "event";
+
+const STEP_TITLES = {
+  name: "createYourAccount",
+  credentials: "claimCredentialsTitle",
+  event: "claimEventTitle",
+} as const;
+
+function claimShape(t: Translate) {
+  return {
+    ...accountShape(t),
+    email: z.string().email(t("validEmail")),
+    shirtSize: z.string(),
+    hasRestrictions: z.boolean(),
+    foodIntolerances: z.array(z.string()),
+    // Optional free-text dietary notes (M1.3). Optional here and everywhere else.
+    foodIntoleranceNotes: z.string().max(2000),
+  };
+}
+
+/** Each step validates only what has been on screen so far. */
+function claimSchema(t: Translate, lookup: InviteLookup, step: Step) {
+  const shape = claimShape(t);
+  const { name, surname, email, password, confirmPassword } = shape;
+  if (step === "name") return z.object({ name, surname }).passthrough();
+  if (step === "credentials") {
+    return z
+      .object({ name, surname, email, password, confirmPassword })
+      .passthrough()
+      .refine(...passwordsMatch(t));
+  }
   return z
-    .object({
-      ...accountShape(t),
-      email: z.string().email(t("validEmail")),
-      shirtSize: z.string(),
-      hasRestrictions: z.boolean(),
-      foodIntolerances: z.array(z.string()),
-      // Optional free-text dietary notes (M1.3). Optional here and everywhere else.
-      foodIntoleranceNotes: z.string().max(2000),
-    })
+    .object(shape)
     .refine(...passwordsMatch(t))
     .superRefine((values, ctx) => {
-      if (!checkEventAnswers) return;
       const refuse = (path: "hasRestrictions" | "shirtSize", message: string) =>
         ctx.addIssue({ code: "custom", path: [path], message });
       if (
@@ -51,7 +72,7 @@ function claimSchema(t: Translate, lookup: InviteLookup, checkEventAnswers: bool
       }
     });
 }
-type Values = z.infer<ReturnType<typeof claimSchema>>;
+type Values = z.infer<z.ZodObject<ReturnType<typeof claimShape>>>;
 
 /** Keep API details in diagnostics while preserving H9/H10 recovery copy. */
 function claimErrorText(error: ApiError, t: Translate): string {
@@ -85,15 +106,26 @@ export function CreateAccount({
   useEffect(() => {
     if (done) confirmationHeading.current?.focus();
   }, [done]);
-  // Shirt size and dietary answers get their own step, only when the invite asks for them.
-  const twoSteps = lookup.requireShirtSize || lookup.requireDietary;
-  const [step, setStep] = useState<1 | 2>(1);
-  const lastStep = !twoSteps || step === 2;
-  const eventStep = useRef<HTMLDivElement>(null);
+  // One subject per step; the event one only when the invite asks for it.
+  const asksForEvent = lookup.requireShirtSize || lookup.requireDietary;
+  const steps: Step[] = asksForEvent ? ["name", "credentials", "event"] : ["name", "credentials"];
+  const [index, setIndex] = useState(0);
+  const step = steps[index] ?? "name";
+  const lastStep = index === steps.length - 1;
+  const panels = useRef<Partial<Record<Step, HTMLDivElement | null>>>({});
+  const moved = useRef(false);
   useEffect(() => {
-    if (step === 2) eventStep.current?.focus();
+    if (!moved.current) return;
+    panels.current[step]?.querySelector<HTMLElement>("input:not([readonly]), button")?.focus();
   }, [step]);
-  const schema = useMemo(() => claimSchema(t, lookup, lastStep), [t, lookup, lastStep]);
+  function goTo(next: number) {
+    moved.current = true;
+    setIndex(next);
+  }
+  const schema = useMemo(
+    () => claimSchema(t, lookup, step) as unknown as z.ZodType<Values, Values>,
+    [t, lookup, step],
+  );
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -111,7 +143,7 @@ export function CreateAccount({
     },
   });
   async function onSubmit(values: Values) {
-    if (!lastStep) return setStep(2);
+    if (!lastStep) return goTo(index + 1);
     try {
       const account = await api.post<{ email: string }>("/api/invites/accept", {
         token,
@@ -172,11 +204,13 @@ export function CreateAccount({
 
   return (
     <AuthCard
-      title={t("createYourAccount")}
+      title={t(STEP_TITLES[step])}
       header={
         <>
-          {twoSteps && <p className="text-muted-foreground text-sm tabular-nums">{step} / 2</p>}
-          {lookup.reusable && (
+          <p className="text-muted-foreground text-sm tabular-nums">
+            {index + 1} / {steps.length}
+          </p>
+          {index === 0 && lookup.reusable && (
             <>
               <p className="text-muted-foreground text-pretty text-sm">
                 {t("reusableInviteRole", { role: t(role) })}
@@ -191,9 +225,9 @@ export function CreateAccount({
         </>
       }
       footer={
-        step === 2 ? (
+        index > 0 ? (
           <CardFooter className="flex-col">
-            <Button variant="link" onClick={() => setStep(1)}>
+            <Button variant="link" onClick={() => goTo(index - 1)}>
               {t("back")}
             </Button>
           </CardFooter>
@@ -217,15 +251,35 @@ export function CreateAccount({
         submit={lastStep ? t("createAccount") : t("continue")}
         legal={lastStep}
       >
-        <div className="space-y-4" hidden={step !== 1}>
-          <AccountFields
+        <div
+          ref={(node) => {
+            panels.current.name = node;
+          }}
+          hidden={step !== "name"}
+        >
+          <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
+        </div>
+        <div
+          ref={(node) => {
+            panels.current.credentials = node;
+          }}
+          className="space-y-4"
+          hidden={step !== "credentials"}
+        >
+          <CredentialFields
             control={form.control}
             emailLocked={!lookup.reusable}
             emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
           />
         </div>
-        {twoSteps && (
-          <div ref={eventStep} tabIndex={-1} className="space-y-4 outline-none" hidden={step !== 2}>
+        {asksForEvent && (
+          <div
+            ref={(node) => {
+              panels.current.event = node;
+            }}
+            className="space-y-4"
+            hidden={step !== "event"}
+          >
             {lookup.requireShirtSize && <ShirtSizeField control={form.control} name="shirtSize" />}
             {lookup.requireDietary && (
               <section className="space-y-4 pt-2">

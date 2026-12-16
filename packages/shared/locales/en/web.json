@@ -1950,6 +1950,8 @@
   "noEventAccessStatus": "No event access",
   "foodLabel": "Food",
   "hasRestrictions": "I have restrictions",
+  "claimCredentialsTitle": "Email and password",
+  "claimEventTitle": "For the event",
   "queueStatusInRoom": "Inside",
   "auditLogAccessDeniedDesc": "Ask an administrator for audit-log access.",
   "userInline": "user #{id}",
