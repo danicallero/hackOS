@@ -7,13 +7,14 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { accountShape, CredentialFields, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter, OrDivider } from "@/components/auth/auth-card";
-import { AuthNameFields } from "@/components/auth/auth-fields";
+import { AuthLanguageSelect, AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SubmitButton } from "@/components/common/submit-button";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { NO_SHIRT_SIZE, ShirtSizeField } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
 import { CardFooter } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { ApiError, api } from "@/lib/api";
 import { signIn } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -207,9 +208,11 @@ export function CreateAccount({
       title={t(STEP_TITLES[step])}
       header={
         <>
-          <p className="text-muted-foreground text-sm tabular-nums">
-            {index + 1} / {steps.length}
-          </p>
+          <Progress
+            className="h-1"
+            value={((index + 1) / steps.length) * 100}
+            aria-label={`${index + 1} / ${steps.length}`}
+          />
           {index === 0 && lookup.reusable && (
             <>
               <p className="text-muted-foreground text-pretty text-sm">
@@ -255,9 +258,11 @@ export function CreateAccount({
           ref={(node) => {
             panels.current.name = node;
           }}
+          className="space-y-4"
           hidden={step !== "name"}
         >
           <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
+          <AuthLanguageSelect />
         </div>
         <div
           ref={(node) => {

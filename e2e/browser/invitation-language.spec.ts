@@ -38,6 +38,9 @@ for (const initial of ["es", "gl", "en"] as const) {
     });
     await page.goto("/claim-account?token=language-test");
     const form = page.locator("form");
+    await expect(form.getByRole("combobox")).toHaveText(
+      { es: "Castellano", gl: "Galego", en: "English" }[initial],
+    );
     await form.locator('input[autocomplete="given-name"]').fill("Test");
     await form.locator('input[autocomplete="family-name"]').fill("Invite");
     await form.locator('button[type="submit"]').click();

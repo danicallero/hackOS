@@ -3,7 +3,12 @@
 import type { ReactNode } from "react";
 import type { Control, FieldValues } from "react-hook-form";
 import { z } from "zod";
-import { AuthEmailField, AuthNameFields, AuthPasswordField } from "@/components/auth/auth-fields";
+import {
+  AuthEmailField,
+  AuthLanguageSelect,
+  AuthNameFields,
+  AuthPasswordField,
+} from "@/components/auth/auth-fields";
 import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
@@ -33,8 +38,7 @@ export function passwordsMatch(
 
 /**
  * The one account-creation field set (sign up, invite claim): name, surname,
- * then the credentials. Language is not asked: the top bar already sets it
- * (H7/H10). Place inside a `Form` whose values extend `accountShape`.
+ * the credentials and the language. Place inside a `Form` whose values extend `accountShape`.
  */
 export function AccountFields<T extends FieldValues>(props: CredentialProps<T>) {
   // The form's field names are fixed by `accountShape`; the control is generic only to accept any superset.
@@ -43,6 +47,7 @@ export function AccountFields<T extends FieldValues>(props: CredentialProps<T>) 
     <>
       <AuthNameFields control={fields} nameKey="name" surnameKey="surname" />
       <CredentialFields {...props} />
+      <AuthLanguageSelect />
     </>
   );
 }

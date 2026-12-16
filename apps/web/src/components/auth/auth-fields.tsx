@@ -1,12 +1,22 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { PasswordInput } from "@/components/common/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useLocale } from "@/lib/i18n";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { LANGS, languageName, useLocale } from "@/lib/i18n";
+
+import type { Language } from "@/lib/types";
 
 interface FieldProps<T extends FieldValues> {
   control: Control<T>;
@@ -125,6 +135,32 @@ export function AuthNameFields<T extends FieldValues>({
         label={t("surname")}
         autoComplete="family-name"
       />
+    </div>
+  );
+}
+
+/**
+ * The interface language, which account creation saves as the preference
+ * (H7/H10). It is the locale itself, so it is not a form value.
+ */
+export function AuthLanguageSelect() {
+  const { t, language, setLanguage } = useLocale();
+  const id = useId();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{t("language")}</Label>
+      <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {LANGS.map((code) => (
+            <SelectItem key={code} value={code}>
+              {languageName(code)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
