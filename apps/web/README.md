@@ -834,10 +834,16 @@ reach gallery content or social metadata.
 ## Invitation onboarding (H7/H9/H10)
 
 The claim-account form follows the active web language, including dietary
-restriction options and selected labels. Changing either the web language
-switcher or the form language selector updates both and saves that language
-as the new account preference. Dietary restrictions are submitted as dictionary
-IDs, so changing language preserves the selection and other entered data.
+restriction options and selected labels. The form's language selector and the
+top-bar switcher are one setting, saved as the new account preference. Dietary
+restrictions are submitted as dictionary IDs, so changing language preserves the
+selection and other entered data.
+
+The account fields (shared with sign-up) ask for the password twice. An
+email-bound invite shows its address read-only. The claim asks one
+subject per step, with a progress bar: name and language, then email and password, then shirt size and dietary
+answers when the invite wants them. The account is created at the end. Dietary details open only after ticking "I have restrictions";
+unticked means none (#933).
 
 The next step after an invited account is created (automatic sign-in), or a spot
 is confirmed (H15), is the onboarding journey below.

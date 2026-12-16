@@ -28,7 +28,7 @@ persists each answer. Nothing here gates event access.
 ## Journey
 
 Details and food end in one primary **Continue** that saves any edits and moves
-on (food needs an answer first, "No restrictions" counts); the only alternative
+on (on food, an unticked "I have restrictions" records none); the only alternative
 is **Remind me later**. Notifications offer Skip, not Later. The public-profile
 and mentor steps are sub-steps inside the step: first why (three short points)
 with the opt-out (Remind me later, Do not create / No thanks) and the opt-in;

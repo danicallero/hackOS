@@ -1,26 +1,27 @@
 "use client";
 
-import { useRef } from "react";
+import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { pickText, useLocale } from "@/lib/i18n";
 
 export interface DietaryFormValues {
-  noRestrictions: boolean;
+  hasRestrictions: boolean;
   foodIntolerances: string[];
   foodIntoleranceNotes: string;
 }
 
 /**
- * Dietary answer shared by the profile and the invite claim (#933): an empty
- * answer must be an explicit "No restrictions", so the notes field never has to
- * carry a "nothing". Place it inside a `Form` whose values extend
- * `DietaryFormValues`.
+ * Dietary answer shared by the profile and the invite claim (#933): one
+ * unticked box means none, and the details open only once it is ticked. Place it
+ * inside a `Form` whose values extend `DietaryFormValues`; hidden details are
+ * kept, so callers send them only while the box is ticked.
  */
 export function DietaryFields({
   locked: dietaryLocked = false,
@@ -33,52 +34,38 @@ export function DietaryFields({
   const { t, language } = useLocale();
   const form = useFormContext<DietaryFormValues>();
   const dictionary = useFoodIntolerances();
-  const noRestrictions = form.watch("noRestrictions");
-  // Restored when "No restrictions" is unticked again.
-  const dietaryBeforeNone = useRef({ foodIntolerances: [] as string[], foodIntoleranceNotes: "" });
+  const hasRestrictions = form.watch("hasRestrictions");
+  const boxId = useId();
+  const clearBoxError = () => form.clearErrors("hasRestrictions");
   const intoleranceOptions = dictionary.intolerances.map((i) => ({
     value: String(i.id),
     label: pickText(i.label, language),
     description: i.description ? pickText(i.description, language) : undefined,
   }));
-
   return (
     <>
       <FormField
         control={form.control}
-        name="noRestrictions"
+        name="hasRestrictions"
         render={({ field }) => (
           <FormItem className="flex flex-wrap items-center gap-2">
-            <FormControl>
-              <Checkbox
-                checked={field.value}
-                disabled={dietaryLocked}
-                onCheckedChange={(checked) => {
-                  const none = checked === true;
-                  field.onChange(none);
-                  form.clearErrors("noRestrictions");
-                  const opts = { shouldDirty: true };
-                  if (none) {
-                    dietaryBeforeNone.current = {
-                      foodIntolerances: form.getValues("foodIntolerances"),
-                      foodIntoleranceNotes: form.getValues("foodIntoleranceNotes"),
-                    };
-                    form.setValue("foodIntolerances", [], opts);
-                    form.setValue("foodIntoleranceNotes", "", opts);
-                  } else {
-                    const before = dietaryBeforeNone.current;
-                    form.setValue("foodIntolerances", before.foodIntolerances, opts);
-                    form.setValue("foodIntoleranceNotes", before.foodIntoleranceNotes, opts);
-                  }
-                }}
-              />
-            </FormControl>
-            <FormLabel className="font-normal">{t("noRestrictions")}</FormLabel>
+            <Checkbox
+              id={boxId}
+              checked={field.value}
+              disabled={dietaryLocked}
+              onCheckedChange={(checked) => {
+                field.onChange(checked === true);
+                clearBoxError();
+              }}
+            />
+            <Label htmlFor={boxId} className="font-normal">
+              {t("hasRestrictions")}
+            </Label>
             <FormMessage className="basis-full" />
           </FormItem>
         )}
       />
-      {!noRestrictions && (
+      {hasRestrictions && (
         <div className="space-y-4">
           <FormField
             control={form.control}
@@ -96,11 +83,14 @@ export function DietaryFields({
                   <MultiSelect
                     options={intoleranceOptions}
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      clearBoxError();
+                    }}
                     placeholder={t("selectIntolerances")}
                     searchPlaceholder={t("searchIntolerances")}
                     emptyText={t("noIntolerances")}
-                    disabled={dietaryLocked || noRestrictions}
+                    disabled={dietaryLocked}
                   />
                 </FormControl>
                 {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}
@@ -118,8 +108,12 @@ export function DietaryFields({
                   <Textarea
                     rows={3}
                     placeholder={t("cateringNotes")}
-                    disabled={dietaryLocked || noRestrictions}
+                    disabled={dietaryLocked}
                     {...field}
+                    onChange={(event) => {
+                      field.onChange(event);
+                      clearBoxError();
+                    }}
                   />
                 </FormControl>
                 <FormMessage />

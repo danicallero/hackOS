@@ -5,7 +5,7 @@ import type { Control, FieldValues } from "react-hook-form";
 import { z } from "zod";
 import {
   AuthEmailField,
-  AuthLanguageField,
+  AuthLanguageSelect,
   AuthNameFields,
   AuthPasswordField,
 } from "@/components/auth/auth-fields";
@@ -20,7 +20,6 @@ export function accountShape(t: Translate) {
     surname: z.string().min(1, t("required")).max(200),
     password: passwordSchema(t),
     confirmPassword: z.string(),
-    language: z.enum(["en", "es", "gl"]),
   };
 }
 
@@ -38,38 +37,52 @@ export function passwordsMatch(
 }
 
 /**
- * The one account-creation field set (sign up, invite claim): optional email,
- * name, password pair, language. Extra fields that belong beside the language
- * (shirt size) go in `children`. Place inside a `Form` whose values extend
- * `accountShape`.
+ * The one account-creation field set (sign up, invite claim): name, surname,
+ * the credentials and the language. Place inside a `Form` whose values extend `accountShape`.
  */
-export function AccountFields<T extends FieldValues>({
-  control,
-  showEmail = true,
-  emailHint,
-  children,
-}: {
-  control: Control<T>;
-  showEmail?: boolean;
-  emailHint?: ReactNode;
-  children?: ReactNode;
-}) {
-  const { t } = useLocale();
+export function AccountFields<T extends FieldValues>(props: CredentialProps<T>) {
   // The form's field names are fixed by `accountShape`; the control is generic only to accept any superset.
+  const fields = props.control as unknown as Control<AccountFormValues>;
+  return (
+    <>
+      <AuthNameFields control={fields} nameKey="name" surnameKey="surname" />
+      <CredentialFields {...props} />
+      <AuthLanguageSelect />
+    </>
+  );
+}
+
+interface CredentialProps<T extends FieldValues> {
+  control: Control<T>;
+  emailLocked?: boolean;
+  emailHint?: ReactNode;
+}
+
+/** Email and password pair, on its own where the claim asks for the name first. */
+export function CredentialFields<T extends FieldValues>({
+  control,
+  emailLocked,
+  emailHint,
+}: CredentialProps<T>) {
+  const { t } = useLocale();
   const fields = control as unknown as Control<AccountFormValues>;
   return (
     <>
-      {showEmail && (
-        <AuthEmailField control={fields} name="email" label={t("email")} hint={emailHint} />
-      )}
-      <AuthNameFields control={fields} nameKey="name" surnameKey="surname" />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <AuthPasswordField control={fields} name="password" label={t("password")} />
-        <AuthPasswordField control={fields} name="confirmPassword" label={t("confirmPassword")} />
-      </div>
+      <AuthEmailField
+        control={fields}
+        name="email"
+        label={t("email")}
+        readOnly={emailLocked}
+        hint={emailHint}
+      />
       <div className="grid items-start gap-3 sm:grid-cols-2">
-        <AuthLanguageField control={fields} name="language" />
-        {children}
+        <AuthPasswordField
+          control={fields}
+          name="password"
+          label={t("password")}
+          hint={t("atLeastEight")}
+        />
+        <AuthPasswordField control={fields} name="confirmPassword" label={t("confirmPassword")} />
       </div>
     </>
   );
@@ -81,5 +94,4 @@ interface AccountFormValues extends FieldValues {
   surname: string;
   password: string;
   confirmPassword: string;
-  language: "en" | "es" | "gl";
 }
