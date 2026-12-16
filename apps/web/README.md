@@ -843,7 +843,8 @@ The account fields (shared with sign-up) ask for the password twice. An
 email-bound invite shows its address read-only. The claim asks one
 subject per step, with a progress bar: name and language, then email and password, then shirt size and dietary
 answers when the invite wants them. The account is created at the end. Dietary details open only after ticking "I have restrictions";
-unticked means none (#933).
+unticked means none (#933). Signing in from a claim keeps it: the login names the
+company, and "Create an account" returns to that claim instead of the public sign-up.
 
 The next step after an invited account is created (automatic sign-in), or a spot
 is confirmed (H15), is the onboarding journey below.
