@@ -523,18 +523,14 @@ export const WORKSPACES: Workspace[] = [
       {
         title: "mealsAndActivities",
         href: "/logistics/activities",
-        activePaths: ["/logistics/rsvps"],
         icon: ClipboardTextIcon,
-        subItems: [
-          sub("attendanceTab", "/logistics/rsvps?tab=rsvp", UserCheckIcon, {
-            anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
-          }),
-        ],
-        anyCapability: [
-          CAPABILITIES.ACTIVITY_SCAN,
-          CAPABILITIES.LOGISTICS_STATS,
-          CAPABILITIES.MEAL_PLANS_EXPORT,
-        ],
+        anyCapability: [CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.LOGISTICS_STATS],
+      },
+      {
+        title: "rsvpAndDiets",
+        href: "/logistics/rsvps",
+        icon: UserCheckIcon,
+        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
       },
       {
         title: "logisticsStats",

@@ -45,7 +45,7 @@ const PAGES: [string, MessageKey][] = [
   ["/logistics/activities", "mealsAndActivities"],
   ["/logistics/meals", "mealsAndActivities"],
   ["/logistics/presence", "accreditationAndPresence"],
-  ["/logistics/rsvps", "attendanceTab"],
+  ["/logistics/rsvps", "rsvpAndDiets"],
   ["/logistics/stats", "logisticsStats"],
   ["/logistics", "logistics"],
   ["/my-applications", "myApplications"],
