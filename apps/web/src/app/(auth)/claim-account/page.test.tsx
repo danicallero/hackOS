@@ -227,6 +227,7 @@ describe("claim-account page with an existing account", () => {
     const step = () => container.querySelector('[role="progressbar"]')?.getAttribute("aria-label");
     const field = (selector: string, index = 0) =>
       container.querySelectorAll<HTMLInputElement>(selector)[index] as HTMLInputElement;
+    expect(container.textContent).toContain("enterpriseInviteJoin");
     await act(async () => user.type(field('input[autocomplete="given-name"]'), "Ada"));
     await act(async () => user.type(field('input[autocomplete="family-name"]'), "Lovelace"));
     await act(async () => button("continue").click());
@@ -241,7 +242,6 @@ describe("claim-account page with an existing account", () => {
     await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
     await act(async () => button("continue").click());
     expect(step()).toBe("3 / 3");
-    expect(container.textContent).toContain("enterpriseInviteJoin");
     expect(state.post).not.toHaveBeenCalled();
 
     await act(async () => button("createAccount").click());
