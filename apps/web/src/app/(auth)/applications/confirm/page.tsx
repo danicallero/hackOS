@@ -4,14 +4,12 @@ import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { AuthCard } from "@/components/auth/auth-card";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { QrCode } from "@/components/common/qr-code";
-import { Spinner } from "@/components/common/spinner";
 import { WalletButtons } from "@/components/common/wallet-buttons";
 import { ShareCardPreview } from "@/components/onboarding/share-card-preview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -254,16 +252,7 @@ function ConfirmInner() {
     );
   }
   if (state === "loading") {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <Spinner className="size-6" />
-          <p role="status" className="text-muted-foreground text-sm">
-            {t("confirmingPlace")}
-          </p>
-        </CardContent>
-      </Card>
-    );
+    return <ConfirmLoadingCard />;
   }
 
   if (state === "expired") {
@@ -395,14 +384,5 @@ export default function ConfirmSpotPage() {
 
 function ConfirmLoadingCard() {
   const { t } = useLocale();
-  return (
-    <Card aria-busy="true">
-      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-        <Spinner className="size-6" />
-        <p role="status" className="text-muted-foreground text-sm">
-          {t("confirmingPlace")}
-        </p>
-      </CardContent>
-    </Card>
-  );
+  return <AuthLoading label={t("confirmingPlace")} />;
 }

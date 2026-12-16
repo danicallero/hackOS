@@ -97,12 +97,17 @@ export function AuthCardFooter({
   );
 }
 
-/** Placeholder card while the session or an invite lookup loads. */
-export function AuthLoading() {
+/** Placeholder card while the session, an invite lookup or an email link loads. */
+export function AuthLoading({ label }: { label?: string }) {
   return (
-    <Card>
-      <CardContent className="flex items-center justify-center py-10">
+    <Card aria-busy="true">
+      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
         <Spinner className="size-6" />
+        {label && (
+          <p role="status" className="text-muted-foreground text-sm">
+            {label}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

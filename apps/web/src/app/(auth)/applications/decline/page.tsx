@@ -7,10 +7,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { AuthCard } from "@/components/auth/auth-card";
-import { Spinner } from "@/components/common/spinner";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { useLocale } from "@/lib/i18n";
 import { isDeclineExpiredError, useTokenAction } from "../lib";
@@ -60,16 +58,7 @@ function DeclineInner() {
   }
 
   if (state === "loading") {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <Spinner className="size-6" />
-          <p role="status" className="text-muted-foreground text-sm">
-            {t("releasingPlace")}
-          </p>
-        </CardContent>
-      </Card>
-    );
+    return <DeclineLoadingCard />;
   }
 
   if (state === "expired") {
@@ -137,14 +126,5 @@ export default function DeclineSpotPage() {
 
 function DeclineLoadingCard() {
   const { t } = useLocale();
-  return (
-    <Card aria-busy="true">
-      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-        <Spinner className="size-6" />
-        <p role="status" className="text-muted-foreground text-sm">
-          {t("releasingPlace")}
-        </p>
-      </CardContent>
-    </Card>
-  );
+  return <AuthLoading label={t("releasingPlace")} />;
 }
