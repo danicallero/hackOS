@@ -28,6 +28,16 @@ describe("api error copy", () => {
     expect(apiErrorText(err, tGl as never, "fb")).toBe(commonGl.apiError_idempotency_in_flight);
   });
 
+  it("passes the limit an oversize upload exceeded to its copy", () => {
+    const t = jest.fn((key: string) => key);
+    const err = new ApiError("English", 413, "payload_too_large", {
+      code: ERROR_REASONS.FILE_TOO_LARGE,
+      maxMb: 2,
+    });
+    expect(apiErrorText(err, t as never, "fb")).toBe("apiError_file_too_large");
+    expect(t).toHaveBeenCalledWith("apiError_file_too_large", { maxMb: "2" });
+  });
+
   it("falls back to status copy, then to the caller's copy", () => {
     expect(apiErrorText(new ApiError("x", 500), tGl as never, "fb")).toBe(commonGl.apiErrorServer);
     expect(apiErrorText(new ApiError("x", 400, "bad_request"), tGl as never, "fb")).toBe("fb");

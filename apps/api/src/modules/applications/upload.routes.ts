@@ -12,12 +12,14 @@ import {
 } from "../../lib/capabilities.js";
 import {
   BadRequestError,
+  FileTooLargeError,
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
 } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { receiveUpload, UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { getObjectIfPresent, putObject } from "../../lib/storage.js";
 import { uploadPhaseTimer, withUploadTransaction } from "../../lib/upload-phases.js";
@@ -86,7 +88,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Upload a file for an application field",
         description:
-          "Uploads a file for a template field of kind 'file' on the caller's application form, or on a specified response while staff correct it (H12). Validated against that field's allowed_file_types and max_file_size_mb before being stored privately in MinIO; the response key is not a public URL — reads go through GET /api/files/download.",
+          "Uploads a file for a template field of kind 'file' on the caller's application form, or on a specified response while staff correct it (H12). Validated against that field's allowed_file_types and max_file_size_mb before being stored privately in MinIO; the response key is not a public URL — reads go through GET /api/files/download. A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
         params: uploadParamsSchema,
         querystring: uploadQuerySchema,
       },
@@ -96,11 +98,9 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       const actorId = req.userId as number;
 
       const timed = uploadPhaseTimer("application_field");
-      const { file, bytes } = await timed("receive", async () => {
-        const received = await req.file();
-        if (!received) throw new BadRequestError("No file uploaded");
-        return { file: received, bytes: await received.toBuffer() };
-      });
+      const { file, bytes, truncated } = await timed("receive", () =>
+        receiveUpload(req, UPLOAD_MAX_BYTES),
+      );
 
       const name = file.filename ?? "upload";
       const ext = `.${(name.split(".").pop() ?? "").toLowerCase()}`;
@@ -177,10 +177,9 @@ export function registerUploadRoutes(app: FastifyInstance): void {
               `File type ${ext} is not allowed. Allowed: ${allowedTypes.join(", ")}`,
             );
           }
-          const maxSizeMb = field.max_file_size_mb ?? 10;
-          if (bytes.length > maxSizeMb * 1024 * 1024) {
-            throw new BadRequestError(`File exceeds maximum size of ${maxSizeMb}MB`);
-          }
+          const fieldLimit = (field.max_file_size_mb ?? 10) * 1024 * 1024;
+          const maxBytes = Math.min(fieldLimit, UPLOAD_MAX_BYTES);
+          if (truncated || bytes.length > maxBytes) throw new FileTooLargeError(maxBytes);
         });
 
         // The bucket's uploads/ prefix is private (H12): store the KEY in the

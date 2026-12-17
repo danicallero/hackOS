@@ -1,6 +1,7 @@
 import "./env.js";
 import "./wallet-fixtures.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
@@ -76,6 +77,16 @@ describe("Wallet artwork upload route", () => {
       { field: "file4x", bytes: await png() },
     ]);
     expect(res.statusCode).toBe(400);
+  });
+
+  it("refuses an image over 5 MB with the limit", async () => {
+    const manager = await createUserWithCapabilities([CAPABILITIES.WALLET_MANAGE]);
+    const res = await uploadArtwork(manager, "appleStrip", [
+      { field: "file", bytes: await png() },
+      { field: "file2x", bytes: Buffer.alloc(5 * 1024 * 1024 + 1) },
+    ]);
+    expect(res.statusCode, res.body).toBe(413);
+    expect(res.json().error.details).toEqual({ code: ERROR_REASONS.FILE_TOO_LARGE, maxMb: 5 });
   });
 
   it("rejects the same scale sent twice", async () => {

@@ -353,7 +353,7 @@ describe("profile CV (#935)", () => {
     const url = "/api/me/public-profile/cv";
     expect((await upload(url, me, PNG, "cv.pdf", "application/pdf")).statusCode).toBe(400);
     const oversize = Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024)]);
-    expect((await upload(url, me, oversize, "cv.pdf", "application/pdf")).statusCode).toBe(400);
+    expect((await upload(url, me, oversize, "cv.pdf", "application/pdf")).statusCode).toBe(413);
     expect((await upload(url, me, Buffer.alloc(0), "cv.pdf", "application/pdf")).statusCode).toBe(
       400,
     );
@@ -626,7 +626,7 @@ describe("account photo (#934)", () => {
     ).toBe(400);
     expect((await upload(url, me, PDF, "a.png", "image/png")).statusCode).toBe(400);
     const oversize = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]);
-    expect((await upload(url, me, oversize, "a.png", "image/png")).statusCode).toBe(400);
+    expect((await upload(url, me, oversize, "a.png", "image/png")).statusCode).toBe(413);
     expect((await upload(url, me, Buffer.alloc(0), "a.png", "image/png")).statusCode).toBe(400);
     const patch = await app.inject({
       method: "PATCH",
