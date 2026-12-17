@@ -1,7 +1,10 @@
 "use client";
 
+import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useId } from "react";
 import { useFormContext } from "react-hook-form";
+import { ChoiceCard } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,10 +29,13 @@ export interface DietaryFormValues {
 export function DietaryFields({
   locked: dietaryLocked = false,
   note,
+  question,
 }: {
   locked?: boolean;
   /** Data-handling policy shown under the picker. */
   note?: string;
+  /** Guided flow: two explicit answers instead of a box whose default could pass for one. */
+  question?: { answered: boolean; onAnswer: () => void };
 }) {
   const { t, language } = useLocale();
   const form = useFormContext<DietaryFormValues>();
@@ -47,23 +53,57 @@ export function DietaryFields({
       <FormField
         control={form.control}
         name="hasRestrictions"
-        render={({ field }) => (
-          <FormItem className="flex flex-wrap items-center gap-2">
-            <Checkbox
-              id={boxId}
-              checked={field.value}
-              disabled={dietaryLocked}
-              onCheckedChange={(checked) => {
-                field.onChange(checked === true);
-                clearBoxError();
-              }}
-            />
-            <Label htmlFor={boxId} className="font-normal">
-              {t("hasRestrictions")}
-            </Label>
-            <FormMessage className="basis-full" />
-          </FormItem>
-        )}
+        render={({ field }) => {
+          if (question) {
+            const answer = (value: boolean) => {
+              field.onChange(value);
+              question.onAnswer();
+              clearBoxError();
+            };
+            return (
+              <FormItem>
+                <div
+                  role="radiogroup"
+                  aria-label={t("dietaryRestrictions")}
+                  className="grid gap-3 sm:grid-cols-2"
+                >
+                  <ChoiceCard
+                    icon={ForkKnifeIcon}
+                    title={t("onboardingDietaryNone")}
+                    body={t("onboardingDietaryNoneBody")}
+                    checked={question.answered && !field.value}
+                    onSelect={() => answer(false)}
+                  />
+                  <ChoiceCard
+                    icon={WarningCircleIcon}
+                    title={t("onboardingDietarySome")}
+                    body={t("onboardingDietarySomeBody")}
+                    checked={question.answered && field.value}
+                    onSelect={() => answer(true)}
+                  />
+                </div>
+                <FormMessage />
+              </FormItem>
+            );
+          }
+          return (
+            <FormItem className="flex flex-wrap items-center gap-2">
+              <Checkbox
+                id={boxId}
+                checked={field.value}
+                disabled={dietaryLocked}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked === true);
+                  clearBoxError();
+                }}
+              />
+              <Label htmlFor={boxId} className="font-normal">
+                {t("hasRestrictions")}
+              </Label>
+              <FormMessage className="basis-full" />
+            </FormItem>
+          );
+        }}
       />
       {hasRestrictions && (
         <div className="space-y-4">

@@ -58,7 +58,8 @@ export type OnboardingState = {
 export type OnboardingFacts = {
   attendanceKind: AttendanceKind | null;
   mentorEligible: boolean;
-  openRsvps: boolean;
+  /** Asked about an activity whose answers are still open, answered or not. */
+  offeredRsvps: boolean;
   complete: Partial<Record<OnboardingStep, boolean>>;
 };
 export type ResolvedOnboardingStep = {
@@ -66,6 +67,8 @@ export type ResolvedOnboardingStep = {
   status: OnboardingStatus | "pending";
   required: boolean;
   deferredUntil: string | null;
+  /** False while the step is only known to be done from data given elsewhere, such as the invite form. */
+  decided: boolean;
   actions: OnboardingAction[];
 };
 
@@ -128,7 +131,7 @@ export function resolveOnboarding(
     } else if (!facts.attendanceKind || !settings.kinds.includes(facts.attendanceKind)) {
       return [];
     }
-    if (step === "rsvp" && !facts.openRsvps) return [];
+    if (step === "rsvp" && !facts.offeredRsvps) return [];
     const state = byStep.get(step);
     const changed = Boolean(state && state.configRevision < revision);
     const optOut =
@@ -139,24 +142,33 @@ export function resolveOnboarding(
       !optOut &&
       (state?.status === "skipped" || state?.status === "declined") &&
       facts.complete[step] !== true;
+    // Put off or turned down here, then done from the profile: the task itself is the newer answer.
+    const doneElsewhere =
+      state !== undefined &&
+      state.status !== "completed" &&
+      facts.complete[step] === true &&
+      !settings.reaskOnChange;
     const pending =
       refusedOptOut ||
       (!state && facts.complete[step] !== true) ||
-      (state?.status === "deferred" &&
+      (!doneElsewhere &&
+        state?.status === "deferred" &&
         state?.deferredUntil !== null &&
         new Date(state?.deferredUntil ?? 0) <= now) ||
-      (state?.status === "skipped" && changed) ||
+      (!doneElsewhere && state?.status === "skipped" && changed) ||
       (state?.status === "declined" && settings.required && settings.reaskOnChange && changed) ||
       (state?.status === "completed" &&
         (facts.complete[step] === false || (settings.reaskOnChange && changed)));
+    const settled = doneElsewhere ? "completed" : (state?.status ?? "completed");
     return [
       {
         step,
-        status: pending ? ("pending" as const) : (state?.status ?? "completed"),
+        status: pending ? ("pending" as const) : settled,
         required: settings.required,
-        deferredUntil: pending ? null : (state?.deferredUntil ?? null),
+        deferredUntil: settled === "deferred" && !pending ? (state?.deferredUntil ?? null) : null,
+        decided: state !== undefined,
         actions:
-          pending || state?.status === "deferred"
+          pending || settled === "deferred"
             ? (["complete", "defer", ...(optOut ? ["skip", "decline"] : [])] as OnboardingAction[])
             : [],
       },

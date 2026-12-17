@@ -149,6 +149,11 @@ function PersonalDetailsForm({
   // Dietary data takes one late write, then only staff change it.
   const dietaryLocked = me.dietaryLocked;
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The guided step asks outright: an untouched default is not an answer about somebody's food.
+  const asksDietary = Boolean(submitLabel) && part === "dietary" && !dietaryLocked;
+  const [dietaryChosen, setDietaryChosen] = useState(
+    me.dietaryConfirmedAt !== null || valuesFromMe(me).hasRestrictions,
+  );
   const isDirty = form.formState.isDirty;
   useUnsavedChangesGuard(isDirty);
   useEffect(() => onDirtyChange(isDirty), [onDirtyChange, isDirty]);
@@ -156,12 +161,12 @@ function PersonalDetailsForm({
 
   async function onSubmit(values: Values) {
     setSaveError(null);
-    // Continuing past the onboarding step records the unticked box as "none" (#933).
-    const confirming =
-      Boolean(submitLabel) &&
-      part === "dietary" &&
-      !dietaryLocked &&
-      me.dietaryConfirmedAt === null;
+    // Continuing past the onboarding step records the answer, also when it is none (#933).
+    const confirming = asksDietary && me.dietaryConfirmedAt === null;
+    if (asksDietary && !dietaryChosen) {
+      form.setError("hasRestrictions", { message: t("onboardingDietaryChoose") });
+      return;
+    }
     if (!form.formState.isDirty && !confirming) {
       if (submitLabel) onSaved?.();
       return;
@@ -320,12 +325,19 @@ function PersonalDetailsForm({
               />
             </div>
           )}
-          {SHOWS[part].dietary && (
-            <section className="space-y-4 pt-2">
-              <h3 className="type-label text-muted-foreground">{t("dietaryRestrictions")}</h3>
-              <DietaryFields locked={dietaryLocked} />
-            </section>
-          )}
+          {SHOWS[part].dietary &&
+            (asksDietary ? (
+              <div className="space-y-4">
+                <DietaryFields
+                  question={{ answered: dietaryChosen, onAnswer: () => setDietaryChosen(true) }}
+                />
+              </div>
+            ) : (
+              <section className="space-y-4 pt-2">
+                <h3 className="type-label text-muted-foreground">{t("dietaryRestrictions")}</h3>
+                <DietaryFields locked={dietaryLocked} />
+              </section>
+            ))}
         </div>
         <div className="mt-6">
           <FormActions
