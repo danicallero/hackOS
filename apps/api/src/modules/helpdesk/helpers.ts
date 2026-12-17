@@ -19,6 +19,7 @@ import { photoUrl } from "../../lib/profile-files.js";
 import { type DirectoryEntry, helperProfileEntry, OWN_CV_PATH } from "../directory/service.js";
 import { getEventTimezone } from "../event/service.js";
 import { highestVisibleRoleNameSql } from "../identity/role.js";
+import { sponsorChallengeIds } from "../queue/reviews.js";
 import type { AvailabilityInput, HelperProfileInput } from "./schemas.js";
 import { assertTopicsExist } from "./topics.js";
 
@@ -235,17 +236,18 @@ export async function getMyHelperProfile(
   userId: number,
   db: Queryable = pool,
 ): Promise<MyHelperProfile> {
-  const [card, profile, eligible, challenges, challengeOptions, suggestedInterval] =
+  const [card, profile, eligible, challenges, challengeOptions, suggestedInterval, company] =
     await Promise.all([
       readOwnCard(db, userId),
-      db.query<{ published: boolean; published_at: Date | null }>(
-        "SELECT published, published_at FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition()",
+      db.query<{ published: boolean; published_at: Date | null; own_challenges_only: boolean }>(
+        "SELECT published, published_at, own_challenges_only FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition()",
         [userId],
       ),
       isEligibleHelper(db, userId),
       namedHelperChallenges(db, userId),
       eventChallengeOptions(db, userId),
       suggestedAvailability(db),
+      representedCompany(db, userId),
     ]);
   const row = profile.rows[0];
   // H63: exactly what others get from GET /api/helpdesk/helpers/:id, even
@@ -267,6 +269,8 @@ export async function getMyHelperProfile(
     challengeIds: challenges.map((c) => c.id).sort((x, y) => x - y),
     challenges,
     challengeOptions: eligible ? challengeOptions : [],
+    company: eligible ? company : null,
+    ownChallengesOnly: company !== null && (row?.own_challenges_only ?? false),
     preview,
   };
 }
@@ -303,6 +307,10 @@ async function namedHelperChallenges(
   return rows.map((r) => ({ id: Number(r.id), name: r.title }));
 }
 
+/** Binds the profile as `hp`; the choice lapses with the sponsorship, so nobody is left with no requests. */
+export const OWN_CHALLENGES_ONLY = `(hp.own_challenges_only
+  AND EXISTS (SELECT 1 FROM sponsors rep WHERE rep.user_id = hp.user_id))`;
+
 /**
  * H65: a helper may choose the visible, non-test challenges a help request may
  * be about, plus the hidden ones of their own company when they are a sponsor
@@ -332,16 +340,38 @@ async function eventChallengeOptions(
   return rows.map((r) => ({ id: Number(r.id), name: r.title }));
 }
 
-/**
- * H65: challenge ids a helper limited their alerts and inbox to, or null when
- * they see every request (no challenges chosen).
- */
-export async function challengeLimit(db: Queryable, userId: number): Promise<number[] | null> {
+/** The company a sponsor representative belongs to, or null. */
+async function representedCompany(db: Queryable, userId: number): Promise<string | null> {
+  const { rows } = await db.query<{ name: string }>(
+    `SELECT e.name FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
+      WHERE s.user_id = $1 ORDER BY s.id LIMIT 1`,
+    [userId],
+  );
+  return rows[0]?.name ?? null;
+}
+
+async function chosenChallengeIds(db: Queryable, userId: number): Promise<number[]> {
   const { rows } = await db.query<{ challenge_id: number }>(
     "SELECT challenge_id FROM helper_profile_challenges WHERE user_id = $1 AND event_key = current_edition() ORDER BY challenge_id",
     [userId],
   );
-  return rows.length > 0 ? rows.map((r) => Number(r.challenge_id)) : null;
+  return rows.map((r) => Number(r.challenge_id));
+}
+
+/**
+ * H65: challenge ids a helper limited their alerts and inbox to, or null when
+ * they see every request. Empty is a limit too: a representative whose company
+ * has no challenges yet, and wants only those, sees none.
+ */
+export async function challengeLimit(db: Queryable, userId: number): Promise<number[] | null> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM helper_profiles hp
+      WHERE hp.user_id = $1 AND hp.event_key = current_edition() AND ${OWN_CHALLENGES_ONLY}`,
+    [userId],
+  );
+  if (rows[0]) return sponsorChallengeIds(db, userId);
+  const chosen = await chosenChallengeIds(db, userId);
+  return chosen.length > 0 ? chosen : null;
 }
 
 /** Lock the caller's users row: H54 removal takes the same lock. */
@@ -356,16 +386,21 @@ async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   }
 }
 
-async function ensureProfileRow(db: Queryable, userId: number) {
+interface StoredProfile {
+  published: boolean;
+  own_challenges_only: boolean;
+}
+
+async function ensureProfileRow(db: Queryable, userId: number): Promise<StoredProfile> {
   await db.query(
     "INSERT INTO helper_profiles (user_id) VALUES ($1) ON CONFLICT (user_id, event_key) DO NOTHING",
     [userId],
   );
-  const { rows } = await db.query<{ published: boolean }>(
-    "SELECT published FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition() FOR UPDATE",
+  const { rows } = await db.query<StoredProfile>(
+    "SELECT published, own_challenges_only FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition() FOR UPDATE",
     [userId],
   );
-  return rows[0] as { published: boolean };
+  return rows[0] as StoredProfile;
 }
 
 // Publishing is the person's own consent (it shares their public profile with
@@ -412,12 +447,26 @@ async function resolveChallengeIds(
   return challengeIds;
 }
 
+async function resolveOwnChallengesOnly(
+  client: Queryable,
+  userId: number,
+  input: HelperProfileInput,
+  before: boolean,
+): Promise<boolean> {
+  const wanted = input.ownChallengesOnly ?? before;
+  if (input.ownChallengesOnly && (await representedCompany(client, userId)) === null) {
+    throw new BadRequestError("Only sponsor representatives can limit requests to their company");
+  }
+  return wanted;
+}
+
 function changedProfileFields(v: {
-  current: { published: boolean };
+  current: StoredProfile;
   input: HelperProfileInput;
   shares: boolean;
   beforeChallenges: number[];
   challengeIds: number[];
+  ownChallengesOnly: boolean;
   beforeTopics: number[];
   topicIds: number[];
 }): string[] {
@@ -425,6 +474,7 @@ function changedProfileFields(v: {
   if (v.current.published !== v.input.published) changed.push("published");
   if (v.shares) changed.push("directoryVisible");
   if (v.beforeChallenges.join(",") !== v.challengeIds.join(",")) changed.push("challengeIds");
+  if (v.current.own_challenges_only !== v.ownChallengesOnly) changed.push("ownChallengesOnly");
   if (v.beforeTopics.join(",") !== v.topicIds.join(",")) changed.push("topics");
   return changed;
 }
@@ -482,8 +532,14 @@ export async function updateMyHelperProfile(
     const current = await ensureProfileRow(client, userId);
     assertPublishAllowed(actor, input, current);
     const beforeTopics = await currentTopicIds(client, userId);
-    const beforeChallenges = (await challengeLimit(client, userId)) ?? [];
+    const beforeChallenges = await chosenChallengeIds(client, userId);
     const challengeIds = await resolveChallengeIds(client, userId, input, beforeChallenges);
+    const ownChallengesOnly = await resolveOwnChallengesOnly(
+      client,
+      userId,
+      input,
+      current.own_challenges_only,
+    );
 
     // H61: turning the helper publication on also shares the public profile
     // (never undone by unpublishing).
@@ -494,6 +550,7 @@ export async function updateMyHelperProfile(
       shares,
       beforeChallenges,
       challengeIds,
+      ownChallengesOnly,
       beforeTopics,
       topicIds,
     });
@@ -501,9 +558,10 @@ export async function updateMyHelperProfile(
 
     await client.query(
       `UPDATE helper_profiles
-          SET published = $2, published_at = CASE WHEN $2 AND NOT published THEN now() ELSE published_at END
+          SET published = $2, published_at = CASE WHEN $2 AND NOT published THEN now() ELSE published_at END,
+              own_challenges_only = $3
         WHERE user_id = $1 AND event_key = current_edition()`,
-      [userId, input.published],
+      [userId, input.published, ownChallengesOnly],
     );
     if (shares) await sharePublicProfile(client, userId);
     if (changedFields.includes("topics")) {
@@ -529,8 +587,15 @@ export async function updateMyHelperProfile(
         published: current.published,
         topicIds: beforeTopics,
         challengeIds: beforeChallenges,
+        ownChallengesOnly: current.own_challenges_only,
       },
-      after: { published: input.published, topicIds, challengeIds, changedFields },
+      after: {
+        published: input.published,
+        topicIds,
+        challengeIds,
+        ownChallengesOnly,
+        changedFields,
+      },
     });
     return true;
   });
