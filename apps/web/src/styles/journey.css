@@ -1,0 +1,282 @@
+/*
+ * The onboarding stage (docs/DESIGN.md, onboarding): the web's own canvas and
+ * controls, tinted flat with the step's schedule category and its large symbol.
+ * A registered custom property lets the tint crossfade between steps.
+ */
+@property --journey-hue {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: gray;
+}
+
+.journey {
+  --journey-hue: var(--schedule-talk);
+  --journey-tint: 12%;
+  --journey-canvas: color-mix(in srgb, var(--journey-hue) var(--journey-tint), var(--background));
+  --journey-symbol: color-mix(in srgb, var(--journey-hue) 16%, var(--journey-canvas));
+  --journey-track: color-mix(in srgb, var(--journey-hue) 28%, var(--journey-canvas));
+  /* The edition's red alone falls short of AA on a tint. */
+  --journey-error: color-mix(in srgb, var(--destructive) 78%, var(--foreground));
+  --journey-dock-room: 9rem;
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: clip;
+  background-color: var(--journey-canvas);
+}
+
+/* Dark cards are only a step above the canvas, so a stronger tint would sink them. */
+.dark .journey {
+  --journey-tint: 5%;
+}
+
+.journey[data-wash="activity"] {
+  --journey-hue: var(--schedule-activity);
+}
+.journey[data-wash="meal"] {
+  --journey-hue: var(--schedule-meal);
+}
+.journey[data-wash="workshop"] {
+  --journey-hue: var(--schedule-workshop);
+}
+.journey[data-wash="games"] {
+  --journey-hue: var(--schedule-games);
+}
+.journey[data-wash="ceremony"] {
+  --journey-hue: var(--schedule-ceremony);
+}
+.journey[data-wash="deadline"] {
+  --journey-hue: var(--schedule-deadline);
+}
+
+/* Holds still behind the page while a long step scrolls, and takes no room of its own. */
+.journey-backdrop {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.journey-symbol {
+  position: absolute;
+  top: 3.5rem;
+  right: -2.25rem;
+  width: 13rem;
+  height: 13rem;
+  color: var(--journey-symbol);
+  transform: rotate(-12deg);
+}
+
+.journey-hue {
+  color: var(--journey-hue);
+}
+.journey-hue-fill {
+  background-color: var(--journey-hue);
+}
+.journey-track {
+  background-color: var(--journey-track);
+}
+.journey p[role="alert"].text-destructive {
+  color: var(--journey-error);
+}
+
+.journey-body {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto 1fr;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: calc(2rem + env(safe-area-inset-top)) 1rem 0;
+}
+
+.journey-title {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.journey :is(h2, h3)[tabindex="-1"]:focus:not(:focus-visible),
+.journey-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.journey-title:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: var(--hackos-radius-control);
+}
+
+.journey-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.journey-content {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 1.5rem;
+}
+
+/* A focused field must stay clear of the dock it would otherwise scroll under. */
+.journey-content :focus-visible {
+  scroll-margin-block: 2rem var(--journey-dock-room);
+}
+
+.journey-card {
+  border: 1px solid var(--border);
+  border-radius: var(--hackos-radius-surface);
+  background-color: var(--card);
+  padding: 1.25rem;
+}
+
+.journey-dock {
+  --control-height-prominent: 3rem;
+
+  position: sticky;
+  bottom: var(--cookie-notice-inset, 0px);
+  z-index: 10;
+  margin-inline: -1rem;
+  padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+/* The dock's own surface, faded at its top edge so content slides under it instead of being cut. */
+.journey-dock::before {
+  content: "";
+  position: absolute;
+  inset: -1.5rem 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--journey-canvas);
+  mask-image: linear-gradient(to bottom, transparent, black 1.75rem);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .journey-dock::before {
+    background-color: color-mix(in srgb, var(--journey-canvas) 82%, transparent);
+    backdrop-filter: blur(16px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .journey-dock::before {
+    background-color: var(--journey-canvas);
+    backdrop-filter: none;
+  }
+}
+
+/* A route marked `data-immersive-page` owns the window: only the shell's notices stay above it. */
+[data-slot="sidebar-wrapper"]:has([data-immersive-page]) {
+  & [data-slot="sidebar"],
+  & [data-shell-sidebar-trigger] {
+    display: none;
+  }
+  & [data-app-main] {
+    padding: 0;
+  }
+  & [data-app-main] > div {
+    max-width: none;
+  }
+  & [data-shell-notice] {
+    padding-inline: 1rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
+[data-immersive-page] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* An open keyboard or a landscape phone leaves no height to spare for a pinned row. */
+@media (max-height: 30rem) {
+  .journey {
+    --journey-dock-room: 2rem;
+  }
+  .journey-dock {
+    position: relative;
+    bottom: auto;
+  }
+}
+
+@media (min-width: 64rem) {
+  .journey-dock {
+    --control-height-prominent: 2.75rem;
+  }
+  .journey-body {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 4rem;
+    padding: 5rem 2.5rem 0;
+  }
+  .journey-header {
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+  }
+  .journey-title {
+    font-size: 2.75rem;
+    line-height: 3.25rem;
+  }
+  .journey-symbol {
+    top: auto;
+    right: auto;
+    bottom: -5rem;
+    left: -4rem;
+    width: 30rem;
+    height: 30rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .journey {
+    transition: --journey-hue 450ms ease-in-out;
+  }
+  .journey-symbol {
+    animation:
+      journey-symbol-in 450ms ease-out,
+      journey-symbol-drift 6s ease-in-out infinite alternate;
+  }
+  .journey-enter[data-direction="forward"] {
+    --journey-enter-x: 1.5rem;
+    animation: journey-step-in 320ms ease-out;
+  }
+  .journey-enter[data-direction="back"] {
+    --journey-enter-x: -1.5rem;
+    animation: journey-step-in 320ms ease-out;
+  }
+  .journey-segment > span {
+    transition: background-color 320ms ease-out;
+  }
+}
+
+@keyframes journey-symbol-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes journey-symbol-drift {
+  from {
+    transform: translate(0, 0) rotate(-14deg);
+  }
+  to {
+    transform: translate(0.875rem, 1.125rem) rotate(-10deg) scale(1.03);
+  }
+}
+@keyframes journey-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--journey-enter-x));
+  }
+}

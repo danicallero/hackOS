@@ -2,11 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
@@ -89,16 +90,16 @@ export function PersonalDetails({
   onDirtyChange,
   onSaved,
   part = "all",
-  actions,
   submitLabel,
+  onCancel,
 }: {
   onDirtyChange: (dirty: boolean) => void;
   onSaved?: () => void;
   part?: PersonalDetailsPart;
-  /** Extra trailing actions beside Save (onboarding's Later). */
-  actions?: React.ReactNode;
-  /** Inside onboarding the one primary action is "Continue": it saves any edits, then moves on. */
+  /** Inside onboarding the actions sit in its dock and the primary one saves any edits, then moves on. */
   submitLabel?: string;
+  /** Onboarding: drop the edits and go back to reading the stored answer. */
+  onCancel?: () => void;
 }) {
   const { me } = useSessionContext();
   if (!me) return null;
@@ -109,8 +110,8 @@ export function PersonalDetails({
       onDirtyChange={onDirtyChange}
       onSaved={onSaved}
       part={part}
-      actions={actions}
       submitLabel={submitLabel}
+      onCancel={onCancel}
     />
   );
 }
@@ -120,16 +121,17 @@ function PersonalDetailsForm({
   onDirtyChange,
   onSaved,
   part,
-  actions,
   submitLabel,
+  onCancel,
 }: {
   me: Me;
   onDirtyChange: (dirty: boolean) => void;
   onSaved?: () => void;
   part: PersonalDetailsPart;
-  actions?: React.ReactNode;
   submitLabel?: string;
+  onCancel?: () => void;
 }) {
+  const formId = useId();
   const { refresh } = useSessionContext();
   const { t } = useLocale();
   const _lang = (me.language as Language) ?? "es";
@@ -211,7 +213,7 @@ function PersonalDetailsForm({
 
   return (
     <Form {...form}>
-      <form className="@container min-w-0" onSubmit={form.handleSubmit(onSubmit)}>
+      <form id={formId} className="@container min-w-0" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="min-w-0 space-y-6">
           {saveError && <ContextualError message={saveError} />}
           {SHOWS[part].who && (
@@ -339,15 +341,21 @@ function PersonalDetailsForm({
               </section>
             ))}
         </div>
-        <div className="mt-6">
-          <FormActions
+        {submitLabel ? (
+          <JourneyDock
             pending={form.formState.isSubmitting}
-            disabled={!isDirty}
-            state={saveError ? "error" : isDirty ? "unsaved" : "saved"}
-            secondaryActions={actions}
-            submitLabel={submitLabel}
+            secondary={onCancel && { label: t("cancel"), onClick: onCancel }}
+            primary={{ label: submitLabel, form: formId }}
           />
-        </div>
+        ) : (
+          <div className="mt-6">
+            <FormActions
+              pending={form.formState.isSubmitting}
+              disabled={!isDirty}
+              state={saveError ? "error" : isDirty ? "unsaved" : "saved"}
+            />
+          </div>
+        )}
       </form>
     </Form>
   );

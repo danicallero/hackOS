@@ -25,6 +25,14 @@ export const FIELD_KINDS = [
  */
 export const MAX_IMAGES_PER_FIELD = 10;
 
+/** H12, H16: no upload is larger than this; a field's own limit can only lower it. */
+export const UPLOAD_MAX_MB = 5;
+
+/** The limit a file field enforces; a stored limit above the cap counts as the cap. */
+export function fieldUploadMaxMb(field: { max_file_size_mb?: number | null }): number {
+  return Math.min(field.max_file_size_mb ?? UPLOAD_MAX_MB, UPLOAD_MAX_MB);
+}
+
 /**
  * Retention is an extensible field policy, not a collection of booleans.  A
  * missing value is treated as `none` by the storage boundary so legacy forms

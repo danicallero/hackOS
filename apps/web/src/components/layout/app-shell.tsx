@@ -21,7 +21,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SkipLink />
         <AppSidebar />
         <SidebarInset className="group/shell min-h-0 min-w-0 bg-shell xl:has-data-judging-page:overflow-hidden">
-          <div className="pointer-events-none absolute top-3 left-3 z-40 md:hidden">
+          <div
+            data-shell-sidebar-trigger
+            className="pointer-events-none absolute top-3 left-3 z-40 md:hidden"
+          >
             <NotificationSidebarTrigger className="pointer-events-auto bg-background/90 backdrop-blur" />
           </div>
           <EditionNotice />

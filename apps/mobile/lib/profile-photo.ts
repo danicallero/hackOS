@@ -30,15 +30,20 @@ export async function preparePhoto(picked: PickedPhoto): Promise<string> {
   return savePhotoWithin(await context.renderAsync());
 }
 
-/** The API replaces the stored photo and answers its new `?v=` route. */
+/**
+ * The API replaces the stored photo and answers its new `?v=` route.
+ * `showOnProfile` also turns on the public profile's photo switch, atomically.
+ */
 export function uploadPhoto(
   uri: string,
   idempotencyKey: string = createIdempotencyKey(),
+  showOnProfile = false,
 ): Promise<{ image: string | null }> {
   const body = new FormData();
   // Expo fetch serializes File bytes; legacy React Native uri parts are unsupported.
   body.append(PHOTO_FIELD_NAME, new File(uri), "photo.jpg");
-  return apiFetch<{ image: string | null }>("/api/me/photo", {
+  const path = showOnProfile ? "/api/me/photo?showOnProfile=true" : "/api/me/photo";
+  return apiFetch<{ image: string | null }>(path, {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
     body,

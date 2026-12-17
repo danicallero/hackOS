@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 const mockApiFetch = jest.fn();
@@ -104,6 +104,25 @@ describe("ProfilePhotoMenu (#934)", () => {
     expect(screen.getByLabelText("profilePhotoChange")).toBeTruthy();
   });
 
+  it("offers enlarging as an accessibility action only when the photo can open (H7, H55)", async () => {
+    const onEnlarge = jest.fn();
+    const image = "/api/users/1/photo?v=1";
+    await renderMobile(
+      <ProfilePhotoMenu name="Ada Lovelace" image={image} size={96} onEnlarge={onEnlarge} />,
+    );
+    const avatar = screen.getByLabelText("profilePhotoChange");
+    expect(avatar.props.accessibilityActions).toEqual([
+      { name: "enlarge", label: "profilePhotoEnlarge" },
+    ]);
+    await fireEvent(avatar, "accessibilityAction", { nativeEvent: { actionName: "enlarge" } });
+    expect(onEnlarge).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no enlarge action without a photo to open (H7, H55)", async () => {
+    await renderMobile(<ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />);
+    expect(screen.getByLabelText("profilePhotoAdd").props.accessibilityActions).toBeUndefined();
+  });
+
   it("crops to a centered square, uploads a JPEG with an idempotency key and refreshes me", async () => {
     await renderMobile(<ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />);
     await press("library");
@@ -121,6 +140,32 @@ describe("ProfilePhotoMenu (#934)", () => {
     expect(init.body.get("file")).toBeInstanceOf(Blob);
     await waitFor(() => expect(mockRefetch).toHaveBeenCalledTimes(1));
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it("shows the photo on the profile only from the public profile editor", async () => {
+    const publicProfile = { onShown: jest.fn(), onBusyChange: jest.fn() };
+    await renderMobile(
+      <ProfilePhotoMenu
+        name="Ada Lovelace"
+        image="/api/users/1/photo?v=1"
+        size={96}
+        publicProfile={publicProfile}
+      />,
+    );
+    mockLibrary.mockResolvedValueOnce({ canceled: true, assets: null });
+    await press("library");
+    expect(mockApiFetch).not.toHaveBeenCalled();
+
+    mockApiFetch.mockRejectedValueOnce(new ApiError("boom", 500));
+    await press("library");
+    await press("remove");
+    expect(mockApiFetch.mock.calls.at(-1)?.[0]).toBe("/api/me/photo");
+    expect(publicProfile.onShown).not.toHaveBeenCalled();
+
+    await press("library");
+    expect(mockApiFetch.mock.calls.at(-1)?.[0]).toBe("/api/me/photo?showOnProfile=true");
+    expect(publicProfile.onShown).toHaveBeenCalledTimes(1);
+    expect(publicProfile.onBusyChange).toHaveBeenLastCalledWith(false);
   });
 
   it("does nothing when the picker is cancelled", async () => {

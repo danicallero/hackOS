@@ -1,5 +1,9 @@
 import { EDITION_CLOSED_CODE } from "@hackos/shared/editions";
-import { errorDetailsReason, errorReasonCopyKey } from "@hackos/shared/error-reasons";
+import {
+  errorDetailsReason,
+  errorDetailsValues,
+  errorReasonCopyKey,
+} from "@hackos/shared/error-reasons";
 import { SCAN_REPLAY_EXPIRED, SCANNER_REPLAY_MAX_AGE_DAYS } from "@hackos/shared/idempotency";
 import commonEn from "@hackos/shared/locales/en/common.json";
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
@@ -28,7 +32,7 @@ export function apiErrorCopy(err: unknown, t: Translate): string | null {
   if (reason === EDITION_CLOSED_CODE) return t("editionClosedError");
   if (reason) {
     const key = errorReasonCopyKey(reason);
-    if (key in commonEn) return t(key as MessageKey);
+    if (key in commonEn) return t(key as MessageKey, errorDetailsValues(err.details));
   }
   if (err.status === 401) return t("apiErrorSessionExpired");
   if (err.status === 403) return t("apiErrorForbidden");

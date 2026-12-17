@@ -331,7 +331,8 @@ distributed to other Expo Router apps without importing hackOS code.
   Tapping the Account avatar (or the one at the top of the networking profile
   editor) opens a native menu (#934): Take photo, Choose from library and, when
   a photo exists, Remove photo (`components/profile-photo-menu.tsx`, one hook
-  `lib/use-profile-photo.ts`). The picker crops square (`allowsEditing`), then
+  `lib/use-profile-photo.ts`). Pulling the page down enlarges the photo (see
+  "Pulling the photo open"). The picker crops square (`allowsEditing`), then
   `lib/profile-photo.ts` re-crops the center square, downsizes to 1024 px and
   re-encodes as JPEG at 0.8, far under the API's 5 MB cap, and posts it as
   multipart `file` to `POST /api/me/photo` (removal is `DELETE`), each attempt
@@ -797,7 +798,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -869,8 +870,9 @@ they are not device screenshots or proof of native toolbar behavior.
   surfaces and is always the editor: X leaves without saving, the checkmark saves
   and closes. A glass panel docked at the bottom, as wide as the cards, holds the
   "Share my profile" switch with a line saying what the checkmark will do (shared,
-  not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, public
-  event screens, which can be photographed or copied, and turning sharing off) and
+  not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
+  dot in the connections graph on public screens, which can be photographed, and
+  turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
   (`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
   only control that saves: the switch just changes the draft, and a save that
@@ -878,8 +880,13 @@ they are not device screenshots or proof of native toolbar behavior.
   canceling it keeps the edits. Opened from onboarding while nothing is shared, the
   switch starts on, so the checkmark shares right away (after that confirmation).
   The card keeps its layout and is edited in place: headline under the name,
-  bio and where-to-find-you as inputs, the account photo through
-  `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
+  bio and where-to-find-you as inputs (headline and location carry a visible
+  label and an example, the location also a line saying it is optional and what
+  it is for; same wording as web), the account photo through
+  `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
+  stored by the upload itself (`?showOnProfile=true`), while the other edits stay
+  a draft and Save waits for the upload; the Account avatar never changes it
+  ([`directory.md`](./directory.md)). Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
   tile; open is a filled circle, closed (`eye.slash`) a hollow one that means
   scanners do not get it, and the label reads the field and its state ("Project,
@@ -935,12 +942,14 @@ they are not device screenshots or proof of native toolbar behavior.
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
   one step at a time: food, public profile, mentor profile, RSVP and email
   notifications. It and `/notification-onboarding` take the full screen and cannot
-  be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
-  completed on any device, skipped or declined never returns; "Remind me
-  later" defers to the next morning and the server brings the step back. Food and
+  be swiped or backed away; their own actions leave them. Only `pending` and `deferred` steps are offered, so anything
+  completed on any device, skipped or declined never returns. "Remind me later" is
+  the same card in the same place on the intro and every step; the step comes back
+  the next time the app is opened from scratch. Food and
   RSVP open with why the organization asks. Public
   profile and mentor start with why, and each way out (opting out, not
-  being a mentor, later) says what it means under its label; opting out of the
+  being a mentor, later) says what it means under its label; not being a mentor is
+  only offered in the mentor step; opting out of the
   public profile saves it hidden with `completeOnboarding`. Both complete only after
   the profile is actually shared or published. Food answered elsewhere is read back
   once per phone, with Change while it is still editable and a pointer to the staff
@@ -949,9 +958,13 @@ they are not device screenshots or proof of native toolbar behavior.
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
   be turned off. Without a registered phone only the email choices appear
-  (queue email stays on). Identity and the share card stay on the web.
-  `OnboardingPrompts` in `_layout.tsx` pushes it once per session while steps are
-  open; the two older sheets below wait until the journey has nothing left.
+  (queue email stays on), and the same when the permission is refused here even if
+  another phone is registered; the step then says so and offers the system settings (or
+  Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
+  email is never judged on an earlier state. Identity and the share card stay on the web.
+  `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
+  steps are open, only in the foreground, and not when a link, widget, shortcut or
+  notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
   The same `app/profile-tasks.tsx` modal is the next-entry prompt: the root
   `_layout.tsx` (`ProfileTasksPrompt`, `lib/profile-tasks.ts`) pushes it once per
   signed-in session when a fresh `/api/me` lists `pendingProfileTasks`, never
@@ -1678,6 +1691,41 @@ lower-lip track of the path (bezier handles included) is narrowed to the
 straight run of the island's lower edge (`width - height`; a circular hole
 punch gets the chord at the lip's depth), so it never reaches into the
 island's curved corners.
+**Pulling the photo open (H7, H55).** On Account and on every `PersonProfileScreen`
+(diary, networking preview, help desk) a real photo also goes the other way: pulling
+32 pt past the true top with the finger down opens it from the circle to a full-width
+square, with one medium haptic. It stays open when let go; scrolling up closes it to
+the circle and carries on into the drop. `lib/profile-photo-expansion.ts` holds the
+geometry, `components/profile-photo-expansion.tsx` draws it and
+`useProfileAvatarCollapse` owns the gesture.
+
+- One shared value, `expansion`, covers the whole path: 1 is the open photo, 0 the
+  circle and -1/3 rest. Scroll made while the photo is still closing is held at the
+  point where the drop starts (`profilePhotoHeldOffset`) and released between 0 and
+  -1/3, so even a flick goes photo, circle, drop.
+- The open photo is always a square that spans its pane (not the window) from the very
+  top; a picture that is not square is cropped to its center. Where less than 220 pt of
+  page would remain below (a wide tablet pane) it is contained under the status bar with
+  rounded corners, and where that would not enlarge it (phone landscape) it does not
+  open. The page moves down by transform, so the name sits below the photo in its
+  normal colours. Floating controls stay above the photo;
+  Account's ticket button also stays put while the photo stretches (`ProfilePhotoPinned`).
+- **Refresh.** With a loaded photo the pull no longer drives the refresh control: the
+  same commit that opens the photo refreshes the page (`onExpand`). Without a photo
+  (mascot, still loading, failed) pull-to-refresh is unchanged
+  (`profileRefreshControl`).
+- Without the gesture: tapping another person's photo opens it, Account's avatar keeps
+  its menu and offers an "Enlarge photo" accessibility action, and tapping the open
+  photo, or the VoiceOver escape gesture, closes it.
+- The zoom transition a profile opens with also closes it on a downward drag, the same
+  drag that opens the photo. With a photo only the swipe from the left edge closes it
+  (`usePreventZoomTransitionDismissal`); without one, pulling down still does.
+- Reduce Motion crossfades the photo in place. Android scroll views do not move past
+  their top, so a pan beside the scroll supplies the elastic pull there
+  (`ProfilePhotoPull`).
+- The API stores a single size of each photo. Photos taken in the app are 1024 px
+  square, slightly under the width of a 3x phone.
+
 The morph only runs where a real camera cutout exists:
 
 - **iPhone with Dynamic Island** (safe-area top >= 55 pt, portrait): the island
@@ -2109,7 +2157,9 @@ access). The checkmark saves the card; the help desk settings are always live. T
 renders as an accent pill. Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
-switch on, and the screen mirrors it; unpublishing leaves sharing as is); for
+switch on, and the screen mirrors it; unpublishing leaves sharing as is); for a company's
+representative, a switch to take only requests about its challenges
+(`ownChallengesOnly`), which hides the next row while it is on; for
 any eligible helper with challenges in the event, a "Challenge alerts" row
 (All requests, or the chosen challenge names) that opens the same searchable
 multi-select sheet used by the request creator (`challengeIds`; none selected
@@ -3411,7 +3461,9 @@ resolved by the API; event access alone does not show the row.
 It pushes `/(tabs)/others/rsvps`, a subpage in the same native stack as
 notification preferences, with its own large title and native Back item. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
-with explicit Yes / No / Not sure choices. Closed or cached offline answers
+with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
+whatever is still open and unanswered in one tap, and can be undone before saving;
+the onboarding step and the next-entry sheet have it too. Closed or cached offline answers
 are read-only. An empty offer list has an explicit empty state; read errors
 have Retry. Save sends only changed, unlocked answers, leaving unanswered
 items untouched.

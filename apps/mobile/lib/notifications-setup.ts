@@ -1,5 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { noteOpenedNotification } from "./launch-destination";
 import { handleLiveUpdatePayload } from "./live-activities/background-task";
 import { notifyLiveActivityPush } from "./live-activities/push-refresh";
 import { emitCategory } from "./notification-events";
@@ -67,6 +68,7 @@ export function setupNotificationListeners(
   });
 
   const handleResponse = (data: Record<string, unknown> | undefined) => {
+    noteOpenedNotification();
     const category = categoryOf(data);
     notifyLiveActivityPush(data);
     emitCategory(category);
