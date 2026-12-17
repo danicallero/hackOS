@@ -176,7 +176,7 @@ export default function ProfileTasksScreen() {
               items={rsvps.items}
               draft={rsvps.draft}
               disabled={saving}
-              onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
+              setDraft={rsvps.setDraft}
             />
           </>
         ) : null}

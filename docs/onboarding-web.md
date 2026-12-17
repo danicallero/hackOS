@@ -80,7 +80,8 @@ opens that step, finished ones included. Back returns to the previous step, and
   client, so participants, mentors, sponsors and staff share one code path.
 - **Never blocking.** `OnboardingEntry` (in `AuthGuard`) offers the journey on
   the first page of each sign-in session (the flag is cleared on sign-in and
-  sign-out), wherever the person lands, and only when steps are pending. The
+  sign-out), wherever the person lands, and only when steps are pending or were
+  put off with Later. The
   page they came for travels as `?next=`, so **Later** (and finishing) returns
   there. Every page renders immediately and a failed read is ignored. Required
   steps are completion constraints only.

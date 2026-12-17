@@ -64,7 +64,6 @@ it("rejects malformed, required-skip, unfinished-fact and inapplicable decisions
     });
   const future = new Date(Date.now() + 3600_000).toISOString();
 
-  expect((await decide("welcome", { action: "defer" })).statusCode).toBe(400);
   expect((await decide("welcome", { action: "skip", deferUntil: future })).statusCode).toBe(400);
   const past = new Date(Date.now() - 3600_000).toISOString();
   expect((await decide("welcome", { action: "defer", deferUntil: past })).statusCode).toBe(400);

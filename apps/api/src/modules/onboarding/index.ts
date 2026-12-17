@@ -38,9 +38,12 @@ const STATUS_BY_ACTION = {
   decline: "declined",
 } as const satisfies Record<Action, string>;
 
+/** The table requires a date on every deferral; this one never comes due. */
+const OPEN_ENDED = "infinity";
+
 function assertDecisionShape(action: Action, deferUntil: Date | undefined) {
-  if ((action === "defer") !== (deferUntil !== undefined))
-    throw new BadRequestError("deferUntil is required only for defer");
+  if (action !== "defer" && deferUntil)
+    throw new BadRequestError("deferUntil only applies to defer");
   if (deferUntil && deferUntil <= new Date())
     throw new BadRequestError("deferUntil must be future");
 }
@@ -144,7 +147,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Decide an onboarding step",
         description:
-          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. A skipped or declined step can later be completed; any other repeated decision is a 409. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent.",
+          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. A skipped or declined step can later be completed; any other repeated decision is a 409. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent. A deferral needs no date: the step stays `deferred` and each client decides when to offer it again. `deferUntil` is optional and kept for released app versions; once it passes the step reads `pending`.",
         params: z.object({ step: z.enum(ONBOARDING_STEPS) }),
         body: actionBody,
       },
@@ -188,7 +191,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
             current.eventKey,
             step,
             STATUS_BY_ACTION[action],
-            deferUntil ?? null,
+            action === "defer" ? (deferUntil ?? OPEN_ENDED) : null,
             current.revision,
           ],
         );
