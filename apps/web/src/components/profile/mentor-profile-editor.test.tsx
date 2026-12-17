@@ -69,6 +69,8 @@ const helperProfile = (over: Record<string, unknown> = {}) => ({
   topics: [{ id: 5, name: "Design" }],
   challengeIds: [3],
   challengeOptions: [],
+  company: null,
+  ownChallengesOnly: false,
   preview: { userId: 7 },
   ...over,
 });
@@ -173,5 +175,34 @@ describe("MentorProfileEditor", () => {
     await act(async () => undefined);
     expect(container.querySelector<HTMLButtonElement>("button[role=switch]")?.disabled).toBe(true);
     expect(container.textContent).toContain("mentorPublishOwnConsent");
+  });
+
+  it("lets a sponsor take only their company's requests, even before it has challenges (H65)", async () => {
+    mocks.read.mockResolvedValue(profile());
+    mocks.helper = helperProfile({ company: "Acme", challengeIds: [] });
+    mocks.save.mockResolvedValue(profile());
+    mocks.putHelper.mockResolvedValue(helperProfile());
+    await mount();
+    const own = [...container.querySelectorAll("label")].find(
+      (label) => label.textContent === "helpDeskOwnChallengesOnly",
+    );
+    await act(async () => document.getElementById(own?.htmlFor ?? "")?.click());
+    await submit();
+    expect(mocks.putHelper).toHaveBeenCalledWith(
+      "/api/me/helper-profile",
+      expect.objectContaining({ ownChallengesOnly: true }),
+    );
+  });
+
+  it("replaces the challenge picker with the company rule, and offers it to sponsors only", async () => {
+    mocks.read.mockResolvedValue(profile());
+    const options = { challengeOptions: [{ id: 3, name: "Maps" }] };
+    mocks.helper = helperProfile({ ...options, company: "Acme", ownChallengesOnly: true });
+    await mount();
+    expect(container.textContent).not.toContain("helpDeskChallengeAlerts");
+    mocks.helper = helperProfile(options);
+    await mount();
+    expect(container.textContent).toContain("helpDeskChallengeAlerts");
+    expect(container.textContent).not.toContain("helpDeskOwnChallengesOnly");
   });
 });

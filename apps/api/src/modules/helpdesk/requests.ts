@@ -22,6 +22,7 @@ import {
   type HelpTopic,
   isEligibleHelper,
   LISTED_HELPER_WHERE,
+  OWN_CHALLENGES_ONLY,
   presentSql,
   toCard,
 } from "./helpers.js";
@@ -469,7 +470,8 @@ async function recipientIds(db: Queryable, requestId: number): Promise<number[]>
  * H65 audience at this moment, among present
  * listed helpers:
  *  1. a helper who limited their alerts to some challenges is a candidate
- *     only for requests on one of those challenges;
+ *     only for requests on one of those challenges, and a representative who
+ *     takes only their company's, for requests on any of the company's;
  *  2. sponsors of the request's challenge match regardless of topic;
  *  3. with `preferSponsor` and a sponsor of the chosen challenge, only those sponsors
  *     are notified (`sponsor`); otherwise the usual matched/fallback/none.
@@ -489,6 +491,7 @@ async function routeAudience(
     user_id: number;
     matches: boolean;
     challenge_ok: boolean;
+    own_only: boolean;
   }>(
     `SELECT u.id AS user_id,
             -- A helper with no topics is a generalist: any request matches (H61, H65).
@@ -501,7 +504,8 @@ async function routeAudience(
                          WHERE hc.user_id = u.id AND hc.event_key = hp.event_key)
               OR EXISTS (SELECT 1 FROM helper_profile_challenges hc
                           WHERE hc.user_id = u.id AND hc.event_key = hp.event_key
-                            AND hc.challenge_id = $3::int) AS challenge_ok
+                            AND hc.challenge_id = $3::int) AS challenge_ok,
+            ${OWN_CHALLENGES_ONLY} AS own_only
        FROM helper_profiles hp
        JOIN users u ON u.id = hp.user_id
       WHERE hp.event_key = current_edition() AND ${LISTED_HELPER_WHERE}
@@ -510,7 +514,9 @@ async function routeAudience(
       ORDER BY u.id`,
     [requesterSide, topicIds, challengeId],
   );
-  const candidates = rows.filter((r) => r.challenge_ok);
+  const candidates = rows.filter((r) =>
+    r.own_only ? challengeSponsors.has(Number(r.user_id)) : r.challenge_ok,
+  );
   const matched = candidates.filter((r) => r.matches || challengeSponsors.has(Number(r.user_id)));
   if (preferSponsor) {
     const sponsors = matched
