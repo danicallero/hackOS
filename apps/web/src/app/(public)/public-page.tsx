@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar, syncPublicHeaderHeight } from "@/components/layout/public-top-bar";
+import { AppStoreNotice } from "@/components/public/app-store-notice";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { HomeOverview } from "@/components/public/home-overview";
 import type {
@@ -117,6 +118,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className="relative min-w-0">
       {!embedded && <PublicTopBar />}
+      {!embedded && <AppStoreNotice />}
       {/* Embedded in the app shell, whose canvas is already the page's only <main> (#1172). */}
       <Landmark
         id={embedded ? undefined : "main-content"}

@@ -4843,5 +4843,7 @@
   "shareTerms": "Termos de uso",
   "shareForgotPassword": "Recupera o teu contrasinal",
   "shareResetPassword": "Novo contrasinal",
-  "shareConfirmPlace": "Confirma a túa praza"
+  "shareConfirmPlace": "Confirma a túa praza",
+  "appStoreNotice": "Descarga ou actualiza a app de hackOS.",
+  "openAppStore": "Abrir App Store"
 }

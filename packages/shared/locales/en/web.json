@@ -4843,5 +4843,7 @@
   "shareTerms": "Terms of use",
   "shareForgotPassword": "Recover your password",
   "shareResetPassword": "New password",
-  "shareConfirmPlace": "Confirm your place"
+  "shareConfirmPlace": "Confirm your place",
+  "appStoreNotice": "Get or update the hackOS app.",
+  "openAppStore": "Open App Store"
 }
