@@ -45,7 +45,6 @@ const phone = {
   paneHeight: 874,
   side: { left: 0, right: 0 },
   topInset: 62,
-  aspect: 1,
   avatarSize: 112,
 };
 const circle = { centerX: 201, centerY: 180, size: 112 };
@@ -59,12 +58,6 @@ describe("profile photo expansion geometry (H7, H55)", () => {
       height: 402,
       bleeds: true,
     });
-  });
-
-  it("keeps a picture's own proportions, cropping only extreme panoramas", () => {
-    expect(profilePhotoExpandedFrame({ ...phone, aspect: 4 / 3 })?.height).toBeCloseTo(301.5);
-    expect(profilePhotoExpandedFrame({ ...phone, aspect: 3 / 4 })?.height).toBeCloseTo(536);
-    expect(profilePhotoExpandedFrame({ ...phone, aspect: 10 })?.height).toBeCloseTo(201);
   });
 
   it("spans its pane between the system side columns", () => {
@@ -106,8 +99,8 @@ describe("profile photo expansion geometry (H7, H55)", () => {
     });
   });
 
-  it("always covers its clip with the picture, whatever the proportions", () => {
-    const expanded = profilePhotoExpandedFrame({ ...phone, aspect: 3 / 2 });
+  it("always covers its clip with the picture", () => {
+    const expanded = profilePhotoExpandedFrame(phone);
     if (!expanded) throw new Error("expected a frame");
     for (let shape = 0; shape <= 1; shape += 0.05) {
       const at = profilePhotoFrameAt(circle, expanded, shape, 0);

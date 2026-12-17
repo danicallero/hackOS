@@ -58,6 +58,7 @@ import {
 import {
   ProfilePhotoExpansion,
   ProfilePhotoPage,
+  ProfilePhotoPinned,
   ProfilePhotoPull,
   profileRefreshControl,
 } from "@/components/profile-photo-expansion";
@@ -297,7 +298,9 @@ export default function AccountScreen() {
           })}
         >
           {/* H28: scrolls away with the content instead of staying pinned. */}
-          <AccountWalletButton wallet={wallet} />
+          <ProfilePhotoPinned controller={avatarCollapse}>
+            <AccountWalletButton wallet={wallet} />
+          </ProfilePhotoPinned>
           <ProfilePhotoPage
             controller={avatarCollapse}
             style={{

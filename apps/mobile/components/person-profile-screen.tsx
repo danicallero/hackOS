@@ -1,4 +1,9 @@
-import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  Link,
+  useLocalSearchParams,
+  usePreventZoomTransitionDismissal,
+  useRouter,
+} from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -73,6 +78,23 @@ import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+
+/** Touches starting this close to the left edge still swipe the screen away. */
+const EDGE_SWIPE_WIDTH = 32;
+
+/**
+ * The zoom transition from a list also closes the screen on a downward drag, the same drag that
+ * opens the photo (H55). With a photo, only the edge swipe keeps closing it. The bounds wait for
+ * the mount: expo-router drops bounds given before its transition registers, and never retries.
+ */
+function PhotoPullDismissal({ hasPhoto }: { hasPhoto: boolean }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  usePreventZoomTransitionDismissal(
+    mounted && hasPhoto ? { unstable_dismissalBoundsRect: { maxX: EDGE_SWIPE_WIDTH } } : undefined,
+  );
+  return null;
+}
 
 const notFound = () => new ApiError("Person not found", 404, "not_found");
 const profileUserId = (value: DirectoryEntry | HelperDetail<DirectoryEntry>) =>
@@ -354,6 +376,7 @@ export function PersonProfileScreen({
   return (
     <View ref={avatarCollapse.hostRef} onLayout={avatarCollapse.onHostLayout} style={{ flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
+      {preview ? null : <PhotoPullDismissal hasPhoto={Boolean(shown?.photoUrl)} />}
       {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
       {cv.viewer}
       <DiaryNoteEditor

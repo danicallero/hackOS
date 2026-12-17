@@ -198,16 +198,15 @@ export function useProfileAvatarCollapse(
 
   const side = useSideInsets();
   const [paneWidth, setPaneWidth] = useState(0);
-  const [photoAspect, setPhotoAspect] = useState<number | null>(null);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
   const expandedFrame = useMemo(
     () =>
-      anchorFrame && photoAspect !== null
+      anchorFrame && photoLoaded
         ? profilePhotoExpandedFrame({
             paneWidth,
             paneHeight: viewport,
             side: { left: side.left, right: side.right },
             topInset: Math.max(0, Math.max(safeAreaTop, headerHeight) - hostOrigin.y),
-            aspect: photoAspect,
             avatarSize: anchorFrame.width,
           })
         : null,
@@ -216,7 +215,7 @@ export function useProfileAvatarCollapse(
       headerHeight,
       hostOrigin.y,
       paneWidth,
-      photoAspect,
+      photoLoaded,
       safeAreaTop,
       side.left,
       side.right,
@@ -554,7 +553,7 @@ export function useProfileAvatarCollapse(
     paneWidth,
     pull,
     reduceMotion,
-    setPhotoAspect,
+    setPhotoLoaded,
     setPhotoExpanded,
     touching,
     trackExpansion,

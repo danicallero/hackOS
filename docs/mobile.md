@@ -329,7 +329,7 @@ distributed to other Expo Router apps without importing hackOS code.
   Tapping the Account avatar (or the one at the top of the networking profile
   editor) opens a native menu (#934): Take photo, Choose from library and, when
   a photo exists, Remove photo (`components/profile-photo-menu.tsx`, one hook
-  `lib/use-profile-photo.ts`). Pulling the page down opens the photo whole (see
+  `lib/use-profile-photo.ts`). Pulling the page down enlarges the photo (see
   "Pulling the photo open"). The picker crops square (`allowsEditing`), then
   `lib/profile-photo.ts` re-crops the center square, downsizes to 1024 px and
   re-encodes as JPEG at 0.8, far under the API's 5 MB cap, and posts it as
@@ -796,7 +796,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -1658,8 +1658,8 @@ punch gets the chord at the lip's depth), so it never reaches into the
 island's curved corners.
 **Pulling the photo open (H7, H55).** On Account and on every `PersonProfileScreen`
 (diary, networking preview, help desk) a real photo also goes the other way: pulling
-32 pt past the true top with the finger down opens it from the circle to the whole
-picture, with one medium haptic. It stays open when let go; scrolling up closes it to
+32 pt past the true top with the finger down opens it from the circle to a full-width
+square, with one medium haptic. It stays open when let go; scrolling up closes it to
 the circle and carries on into the drop. `lib/profile-photo-expansion.ts` holds the
 geometry, `components/profile-photo-expansion.tsx` draws it and
 `useProfileAvatarCollapse` owns the gesture.
@@ -1668,12 +1668,13 @@ geometry, `components/profile-photo-expansion.tsx` draws it and
   circle and -1/3 rest. Scroll made while the photo is still closing is held at the
   point where the drop starts (`profilePhotoHeldOffset`) and released between 0 and
   -1/3, so even a flick goes photo, circle, drop.
-- The open photo spans its pane (not the window) from the very top, in its own
-  proportions, limited to 2:1 either way. Where less than 220 pt of page would remain
-  below (a wide tablet pane, a tall picture) it is contained under the status bar with
+- The open photo is always a square that spans its pane (not the window) from the very
+  top; a picture that is not square is cropped to its center. Where less than 220 pt of
+  page would remain below (a wide tablet pane) it is contained under the status bar with
   rounded corners, and where that would not enlarge it (phone landscape) it does not
   open. The page moves down by transform, so the name sits below the photo in its
-  normal colours. Floating controls stay above the photo.
+  normal colours. Floating controls stay above the photo;
+  Account's ticket button also stays put while the photo stretches (`ProfilePhotoPinned`).
 - **Refresh.** With a loaded photo the pull no longer drives the refresh control: the
   same commit that opens the photo refreshes the page (`onExpand`). Without a photo
   (mascot, still loading, failed) pull-to-refresh is unchanged
@@ -1681,6 +1682,9 @@ geometry, `components/profile-photo-expansion.tsx` draws it and
 - Without the gesture: tapping another person's photo opens it, Account's avatar keeps
   its menu and offers an "Enlarge photo" accessibility action, and tapping the open
   photo, or the VoiceOver escape gesture, closes it.
+- The zoom transition a profile opens with also closes it on a downward drag, the same
+  drag that opens the photo. With a photo only the swipe from the left edge closes it
+  (`usePreventZoomTransitionDismissal`); without one, pulling down still does.
 - Reduce Motion crossfades the photo in place. Android scroll views do not move past
   their top, so a pan beside the scroll supplies the elastic pull there
   (`ProfilePhotoPull`).

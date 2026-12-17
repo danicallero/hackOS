@@ -18,12 +18,10 @@ export const PROFILE_PHOTO_REST = -1 / 3;
 const PULL_GROWTH = 0.1;
 /** Kept on screen below the photo: the name, its line and the tab bar. */
 const RESERVED_BELOW = 220;
-/** Margin of a photo too tall to span its pane; it also gets a container's corners. */
+/** Margin of a photo that cannot span its pane; it also gets a container's corners. */
 const INSET_MARGIN = 16;
 /** Below this many avatar sizes, opening the photo would not enlarge it. */
 const MIN_ENLARGEMENT = 1.5;
-/** Extreme panoramas are cropped to this proportion, either way. */
-const MAX_ASPECT = 2;
 
 export type ProfilePhotoFrame = { left: number; top: number; width: number; height: number };
 
@@ -62,16 +60,15 @@ export function profilePhotoHeldOffset(offset: number, carry: number, expansion:
 }
 
 /**
- * The open photo in its pane's coordinates, whole and in its own proportions: edge to edge from
- * the very top, or, where that would leave no page below it (landscape, a wide tablet pane, a tall
- * picture), as large as fits under the status bar. Null where opening would not enlarge it.
+ * The open photo in its pane's coordinates, always square: edge to edge from the very top, or,
+ * where that would leave no page below it (landscape, a wide tablet pane), as large as fits under
+ * the status bar. Null where opening would not enlarge it.
  */
 export function profilePhotoExpandedFrame({
   paneWidth,
   paneHeight,
   side,
   topInset,
-  aspect,
   avatarSize,
 }: {
   paneWidth: number;
@@ -79,33 +76,19 @@ export function profilePhotoExpandedFrame({
   /** System side columns the pane runs under. */
   side: { left: number; right: number };
   topInset: number;
-  /** Source width over height. */
-  aspect: number;
   avatarSize: number;
 }): ProfilePhotoExpandedFrame | null {
-  const ratio = Math.max(1 / MAX_ASPECT, Math.min(MAX_ASPECT, aspect));
   const available = paneWidth - side.left - side.right;
-  if (!(available > 0 && paneHeight > 0 && ratio > 0)) return null;
   const bottom = paneHeight - RESERVED_BELOW;
-  if (available / ratio <= bottom) {
-    if (available < avatarSize * MIN_ENLARGEMENT) return null;
-    return {
-      left: side.left,
-      top: 0,
-      width: available,
-      height: available / ratio,
-      bleeds: true,
-    };
-  }
-  const width = Math.min(available - 2 * INSET_MARGIN, (bottom - topInset) * ratio);
-  const height = width / ratio;
-  if (Math.min(width, height) < avatarSize * MIN_ENLARGEMENT) return null;
+  const bleeds = available <= bottom;
+  const size = bleeds ? available : Math.min(available - 2 * INSET_MARGIN, bottom - topInset);
+  if (size < avatarSize * MIN_ENLARGEMENT) return null;
   return {
-    left: side.left + (available - width) / 2,
-    top: topInset,
-    width,
-    height,
-    bleeds: false,
+    left: side.left + (available - size) / 2,
+    top: bleeds ? 0 : topInset,
+    width: size,
+    height: size,
+    bleeds,
   };
 }
 

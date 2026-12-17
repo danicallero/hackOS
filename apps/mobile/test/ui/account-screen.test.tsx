@@ -428,14 +428,12 @@ describe("account removal UI flow", () => {
     me.image = "/api/users/1/photo?v=1";
     try {
       await renderMobile(<AccountScreen />);
-      const layer = (element: ReturnType<typeof screen.getByTestId>) => {
-        let node: typeof element | null = element;
-        while (node && StyleSheet.flatten(node.props.style)?.zIndex === undefined)
-          node = node.parent;
-        return StyleSheet.flatten(node?.props.style).zIndex;
-      };
-      const photo = screen.getByTestId("profile-photo-expansion", { includeHiddenElements: true });
-      expect(layer(screen.getByTestId("account-wallet-button"))).toBeGreaterThan(layer(photo));
+      const layer = (testID: string) =>
+        StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style)
+          .zIndex;
+      expect(layer("profile-photo-pinned")).toBeGreaterThan(layer("profile-photo-expansion"));
+      const pinned = within(screen.getByTestId("profile-photo-pinned"));
+      expect(pinned.getByTestId("account-wallet-button")).toBeTruthy();
     } finally {
       me.image = null;
     }

@@ -27,6 +27,9 @@ import {
 
 /** Dark behind the status bar's light text, gone before the photo's middle. */
 const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 100%)";
+/** Stacking inside the scroll content: page, photo, floating controls. */
+const PHOTO_LAYER = 20;
+const PINNED_LAYER = 31;
 /** Room for a floating control below the status bar, inside the scrim. */
 const SCRIM_BELOW_INSET = 64;
 /** iOS moves the content itself past its top; Android's scroll views stay put. */
@@ -69,6 +72,33 @@ export function ProfilePhotoPage({
 }
 
 /**
+ * Controls of the scroll content that float over the photo (H28, H55): they scroll away with the
+ * page but stay put while the photo stretches under them.
+ */
+export function ProfilePhotoPinned({
+  controller,
+  children,
+}: {
+  controller: ProfileAvatarCollapseController;
+  children: ReactNode;
+}) {
+  const { expandable, pull } = controller;
+  const pinned = useAnimatedStyle(
+    () => ({ transform: [{ translateY: CONTENT_BOUNCES && expandable ? -pull.value : 0 }] }),
+    [expandable],
+  );
+  return (
+    <Animated.View
+      testID="profile-photo-pinned"
+      pointerEvents="box-none"
+      style={[StyleSheet.absoluteFill, { zIndex: PINNED_LAYER }, pinned]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
  * The real photo, over its own circle and up to its whole size (H7, H55). It lives in the scroll
  * content, under the page's floating controls. Place it after the content it covers; `left` is
  * where that content container starts in the pane.
@@ -97,15 +127,15 @@ export function ProfilePhotoExpansion({
     reduceMotion,
     restingOffset,
     scrollOffset,
-    setPhotoAspect,
+    setPhotoLoaded,
     setPhotoExpanded,
   } = controller;
   const [failed, setFailed] = useState<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new photo is measured again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new photo loads again.
   useEffect(() => {
     setFailed(null);
-    return () => setPhotoAspect(null);
-  }, [image, setPhotoAspect]);
+    return () => setPhotoLoaded(false);
+  }, [image, setPhotoLoaded]);
 
   const anchor = anchorFrame ?? { left: 0, top: 0, width: 1, height: 1 };
   const frame = expandedFrame ?? { ...anchor, bleeds: false };
@@ -157,7 +187,10 @@ export function ProfilePhotoExpansion({
       accessibilityElementsHidden={!expanded}
       importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
       onAccessibilityEscape={() => setPhotoExpanded(false)}
-      style={[{ left: 0, overflow: "hidden", position: "absolute", top: 0, zIndex: 20 }, clipStyle]}
+      style={[
+        { left: 0, overflow: "hidden", position: "absolute", top: 0, zIndex: PHOTO_LAYER },
+        clipStyle,
+      ]}
     >
       {expanded && frame.bleeds ? <StatusBar style="light" animated /> : null}
       <Animated.View
@@ -169,12 +202,10 @@ export function ProfilePhotoExpansion({
           source={source}
           cachePolicy={persist ? "disk" : "memory"}
           contentFit="cover"
-          onLoad={({ source: { width, height } }) => {
-            if (width > 0 && height > 0) setPhotoAspect(width / height);
-          }}
+          onLoad={() => setPhotoLoaded(true)}
           onError={() => {
             setFailed(image ?? null);
-            setPhotoAspect(null);
+            setPhotoLoaded(false);
           }}
           style={StyleSheet.absoluteFill}
         />

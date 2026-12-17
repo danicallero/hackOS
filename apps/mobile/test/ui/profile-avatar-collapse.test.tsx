@@ -529,15 +529,23 @@ describe("profile camera target", () => {
     [430, 932, 59],
     [440, 956, 62],
   ])("targets a Dynamic Island inside the hardware island on %i pt wide devices", (screenWidth, height, safeAreaTop) => {
-    const target = resolveProfileCameraTarget({ ...base, height, safeAreaTop, screenWidth });
+    const target = resolveProfileCameraTarget({
+      ...base,
+      height,
+      modelId: "iPhone17,1",
+      safeAreaTop,
+      screenWidth,
+    });
     expect(target.hasCutout).toBe(true);
     insideIsland(target, screenWidth, safeAreaTop);
   });
 
-  it("uses the narrower island of the iPhone 18 generation, and the old size for unknown models", () => {
-    const wide = resolveProfileCameraTarget({
+  it("uses the narrower island of the iPhone 18 generation, also for unknown models", () => {
+    const unknown = resolveProfileCameraTarget({
       ...base,
+      deviceName: "my-simulator",
       height: 874,
+      modelId: "arm64",
       safeAreaTop: 62,
       screenWidth: 402,
     });
@@ -549,7 +557,7 @@ describe("profile camera target", () => {
       screenWidth: 402,
     });
     expect(narrow.width).toBeCloseTo(94 - 2);
-    expect(narrow.width).toBeLessThan(wide.width);
+    expect(unknown).toEqual(narrow);
     // Centered, so it still sits inside the hardware island.
     expect(narrow.left + narrow.width / 2).toBeCloseTo(201);
     const old = resolveProfileCameraTarget({
@@ -559,7 +567,7 @@ describe("profile camera target", () => {
       safeAreaTop: 62,
       screenWidth: 402,
     });
-    expect(old.width).toBe(wide.width);
+    expect(old.width).toBeCloseTo(126 - 2);
     // iPhone 17 Pro is "iPhone18,1": still the 126 pt island.
     const iPhone17 = resolveProfileCameraTarget({
       ...base,
@@ -568,7 +576,7 @@ describe("profile camera target", () => {
       safeAreaTop: 62,
       screenWidth: 402,
     });
-    expect(iPhone17.width).toBe(wide.width);
+    expect(iPhone17.width).toBe(old.width);
     // The simulator reports "arm64"; its name is the only hint.
     const sim = (deviceName: string) =>
       resolveProfileCameraTarget({
@@ -580,7 +588,7 @@ describe("profile camera target", () => {
         screenWidth: 402,
       });
     expect(sim("QA iPhone 18 Pro").width).toBe(narrow.width);
-    expect(sim("QA iPhone 17 Pro").width).toBe(wide.width);
+    expect(sim("QA iPhone 17 Pro").width).toBe(old.width);
   });
 
   it.each([
