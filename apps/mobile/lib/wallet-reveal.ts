@@ -2,7 +2,9 @@ import { ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE } from "@/lib/router-tabs-inset";
 
 /** Gap between the safe-area top and the floating wallet button (H28). */
 export const ACCOUNT_WALLET_BUTTON_GAP = 8;
-/** Diameter of the floating wallet button, the same as a native back button. */
+/** Leading margin of the floating wallet button. */
+export const ACCOUNT_WALLET_BUTTON_LEFT = 16;
+/** Height of the floating wallet button, the same as a native back button. */
 export const ACCOUNT_WALLET_BUTTON_SIZE = 44;
 
 export const WALLET_OPEN_SPRING = { duration: 380, dampingRatio: 1 } as const;
@@ -35,6 +37,25 @@ export function accountWalletChrome(safeAreaTop: number, platform: string) {
     scrollButtonTop: platform === "ios" ? ACCOUNT_WALLET_BUTTON_GAP : buttonTop,
     walletContentTop: buttonTop + ACCOUNT_WALLET_BUTTON_SIZE,
   };
+}
+
+/**
+ * How far Account's centered avatar moves down so the ticket button never touches it: nothing
+ * while both fit side by side, below the button on a narrow phone or with large text (H28).
+ */
+export function accountAvatarDrop({
+  contentWidth,
+  avatarSize,
+  buttonWidth,
+}: {
+  contentWidth: number;
+  avatarSize: number;
+  buttonWidth: number;
+}) {
+  const avatarLeft = (contentWidth - avatarSize) / 2;
+  return ACCOUNT_WALLET_BUTTON_LEFT + buttonWidth + ACCOUNT_WALLET_BUTTON_GAP <= avatarLeft
+    ? 0
+    : ACCOUNT_WALLET_BUTTON_SIZE - ACCOUNT_WALLET_BUTTON_GAP;
 }
 
 /**

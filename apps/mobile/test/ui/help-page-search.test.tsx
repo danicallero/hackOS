@@ -1,6 +1,13 @@
-import { screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
+import { Pressable as MockPressable, Text as MockText, View as MockView, Text } from "react-native";
 import { renderMobile } from "./render";
+
+type MockItem = {
+  accessibilityLabel?: string;
+  children?: React.ReactNode;
+  icon?: string;
+  onPress?: () => void;
+};
 
 const mockSetOptions = jest.fn();
 let mockGlass = false;
@@ -15,7 +22,19 @@ jest.mock("expo-router/stack", () => {
       mockSetOptions(props.options);
       return null;
     },
-    Toolbar: Object.assign(() => null, { View: () => null, Button: () => null }),
+    Toolbar: Object.assign(({ children }: { children: React.ReactNode }) => children, {
+      Button: ({ icon, accessibilityLabel, onPress }: MockItem) => (
+        <MockPressable accessibilityLabel={accessibilityLabel} onPress={onPress} testID={icon} />
+      ),
+      Menu: ({ accessibilityLabel, children }: MockItem) => (
+        <MockView accessibilityLabel={accessibilityLabel} testID="native-menu">
+          {children}
+        </MockView>
+      ),
+      MenuAction: ({ children }: MockItem) => <MockText>{children}</MockText>,
+      Spacer: () => null,
+      View: () => null,
+    }),
   };
   return { __esModule: true, default: Stack, Stack };
 });
@@ -24,7 +43,17 @@ jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => 
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("@/components/native-ui", () => ({ Section: () => null, StatusPill: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
-jest.mock("@/components/project-ui", () => ({ CircleButton: () => null }));
+jest.mock("@/components/project-ui", () => ({
+  CircleButton: ({
+    icon,
+    label,
+    onPress,
+  }: {
+    icon: string;
+    label: string;
+    onPress: () => void;
+  }) => <MockPressable accessibilityLabel={label} onPress={onPress} testID={icon} />,
+}));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000" }) }));
@@ -153,5 +182,52 @@ describe("help desk search surface", () => {
       </HelpPage>,
     );
     expect(scrollOf(screen.getByText("body")).props.keyboardDismissMode).toBe("on-drag");
+  });
+});
+
+describe("help desk bar destinations (H63)", () => {
+  const team = { id: "helpers", title: "Support team", icon: "person.2" as const };
+  const coverage = { id: "coverage", title: "Coverage", icon: "chart.bar" as const };
+
+  async function renderBar(items: (typeof team | typeof coverage)[], onPress = jest.fn()) {
+    await renderMobile(
+      <HelpPage
+        title="Help desk"
+        fixedTitle
+        showBack={false}
+        menu={{ label: "More", items: items.map((item) => ({ ...item, onPress })) }}
+      >
+        <Text>body</Text>
+      </HelpPage>,
+    );
+    if (!mockGlass) {
+      const { headerRight } = mockSetOptions.mock.calls.at(-1)?.[0] ?? {};
+      await renderMobile(headerRight());
+    }
+    return onPress;
+  }
+
+  const bars = [
+    ["Liquid Glass iOS", "ios", true],
+    ["earlier iOS", "ios", false],
+    ["Android", "android", false],
+  ] as const;
+
+  it.each(bars)("%s: a single destination is its own button", async (_name, os, glass) => {
+    setOs(os);
+    mockGlass = glass;
+    const onPress = await renderBar([team]);
+    expect(screen.queryByLabelText("More")).toBeNull();
+    expect(screen.getByTestId("person.2")).toBe(screen.getByLabelText("Support team"));
+    await fireEvent.press(screen.getByLabelText("Support team"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(bars)("%s: two destinations stay in the menu", async (_name, os, glass) => {
+    setOs(os);
+    mockGlass = glass;
+    await renderBar([team, coverage]);
+    expect(screen.getByLabelText("More")).toBeTruthy();
+    expect(screen.queryByLabelText("Support team")).toBeNull();
   });
 });

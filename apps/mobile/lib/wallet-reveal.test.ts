@@ -1,4 +1,5 @@
 import {
+  accountAvatarDrop,
   accountWalletChrome,
   toolbarWalletRect,
   walletCardFrame,
@@ -16,6 +17,11 @@ describe("walletCardFrame (H28)", () => {
     expect(frame.presence).toBe(0);
     expect(frame.stage).toBe(0);
     expect(frame.content.opacity).toBe(0);
+  });
+
+  it("leaves a capsule at its own width, with its round ends", () => {
+    const frame = walletCardFrame(0, { x: 16, y: 60, width: 112, height: 44 }, screen);
+    expect(frame.card).toEqual({ left: 16, top: 60, width: 112, height: 44, borderRadius: 22 });
   });
 
   it("ends as the whole display with the wallet at rest", () => {
@@ -36,6 +42,13 @@ describe("wallet button placement (H28)", () => {
       walletContentTop: 102,
     });
     expect(accountWalletChrome(50, "android").scrollButtonTop).toBe(58);
+  });
+
+  it("moves the avatar below the ticket button only where they would touch", () => {
+    const place = { avatarSize: 96, buttonWidth: 112 };
+    expect(accountAvatarDrop({ ...place, contentWidth: 375 })).toBe(0);
+    expect(accountAvatarDrop({ ...place, contentWidth: 320 })).toBe(36);
+    expect(accountAvatarDrop({ ...place, buttonWidth: 133, contentWidth: 375 })).toBe(36);
   });
 
   it("places a toolbar item from the edge it hangs on", () => {

@@ -23,6 +23,7 @@ import {
   type ScrollView,
   Text,
   useColorScheme,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
@@ -57,6 +58,7 @@ import {
 } from "@/components/profile-avatar-collapse";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { rolePillWidth } from "@/components/role-pill";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { VersionText } from "@/components/version-text";
@@ -79,6 +81,7 @@ import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs"
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
+import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -89,7 +92,7 @@ const TRANSITION_SETTLE_MS = 450;
 const SCROLL_SETTLE_MS = 450;
 
 /** Account overview with the same participant-owned profile fields exposed on web. */
-/** Height of the floating wallet circle plus a gap, for content that starts at the top. */
+/** Height of the floating ticket button plus a gap, for content that starts at the top. */
 const WALLET_BUTTON_CLEARANCE = 52;
 
 export default function AccountScreen() {
@@ -101,7 +104,7 @@ export default function AccountScreen() {
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const scrollRef = useRef<ScrollView>(null);
   const avatarSize = isPadIdiom() ? 144 : 96;
-  const wallet = useAccountWallet();
+  const wallet = useAccountWallet(t("ticketLabel"));
   const navigation = useNavigation();
   const side = useSideRegion();
   const nativeHeader = isRealLiquidGlassAvailable() && (Boolean(side.edge) || isPadIdiom());
@@ -121,6 +124,14 @@ export default function AccountScreen() {
       scrollEdgeEffects: { top: "soft" },
     });
   }, [navigation, nativeHeader]);
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const ticketDrop = nativeHeader
+    ? 0
+    : accountAvatarDrop({
+        contentWidth: windowWidth - side.size,
+        avatarSize,
+        buttonWidth: rolePillWidth(t("ticketLabel"), fontScale),
+      });
   const avatarCollapse = useProfileAvatarCollapse(scrollRef);
   useScrollToTop(avatarCollapse.scrollToTopRef);
   useFocusEffect(avatarCollapse.settleAtRest);
@@ -283,7 +294,7 @@ export default function AccountScreen() {
         {/* H28: scrolls away with the content instead of staying pinned. */}
         <AccountWalletButton wallet={wallet} />
         {intolerancesError || languageError ? (
-          // The wallet circle floats over the top-left corner: keep notices clear of it.
+          // The ticket button floats over the top-left corner: keep notices clear of it.
           <View style={{ gap: 20, paddingTop: WALLET_BUTTON_CLEARANCE }}>
             {intolerancesError ? (
               <RequestFeedback
@@ -301,7 +312,15 @@ export default function AccountScreen() {
           </View>
         ) : null}
 
-        <View style={{ alignItems: "center", gap: 12, paddingVertical: 10 }}>
+        <View
+          style={{
+            alignItems: "center",
+            gap: 12,
+            paddingBottom: 10,
+            // The notices above already start clear of the button.
+            paddingTop: 10 + (intolerancesError || languageError ? 0 : ticketDrop),
+          }}
+        >
           <ProfileAvatarCollapseAnchor controller={avatarCollapse} size={avatarSize}>
             <ProfilePhotoMenu
               userId={me.id}

@@ -110,7 +110,7 @@ export function DiaryScreen() {
   const androidTopInset = useAndroidTopInset();
   const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const wallet = useAccountWallet();
+  const wallet = useAccountWallet(t("tabWallet"));
   const scrollRef = useRef<ScrollView>(null);
   // iOS rests at a negative offset under `contentInsetAdjustmentBehavior=
   // "automatic"`, so `y: 0` would leave the first rows under the status bar.

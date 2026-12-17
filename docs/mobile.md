@@ -290,9 +290,13 @@ distributed to other Expo Router apps without importing hackOS code.
   Scanner — and Queue,
   Diary, Account, and any secondary operations join them directly while five
   fit, moving to Others only beyond that. Wallet is not a tab: a
-  back-button-sized glass circle at the top-left of Account's scrolling content
-  (it scrolls away with the content, on both platforms) opens it (H28), as does
-  the wallet button in Contacts. `components/account-wallet.tsx` shows it in a
+  glass capsule at the top-left of Account's scrolling content, with the wallet
+  symbol and the word Ticket (`RolePill`, the shape the holder's role takes on the
+  wallet stage), opens it (H28), as does the wallet button in Contacts. The capsule
+  scrolls away with the content on both platforms, and where it would touch the
+  centered avatar (a narrow phone, large text) the avatar starts below it
+  (`accountAvatarDrop`). Beside a side column or on iPad it is a native toolbar
+  item, which shows only the symbol and carries Ticket as its accessible name. `components/account-wallet.tsx` shows it in a
   transparent modal over the whole display: a card grows out of the button into
   the wallet and folds back into it, and the QR modules spread from the center
   (`components/reveal-qr.tsx`). Reduce Motion fades instead. Pulling the dark
@@ -2047,8 +2051,10 @@ list (queue order for the open queue, newest, oldest, by challenge) and filters 
 challenge; the choice is kept for the session per list (`lib/help-list-prefs.ts`). An empty
 list uses the shared empty state.
 Support team, My support profile (opens the help desk settings page) and Support coverage follow as one
-grouped list, each gated by capability; a gear menu (Coverage, My support profile) sits left of the Request help
-button, which is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
+set of bar destinations, each gated by capability, left of the Request help button: a person who only has
+Support team gets that destination as its own button (`person.2`) on every platform, and two or more share the
+"..." menu. Holders of `helpdesk:offer` get the menu from the first frame, before `GET /api/me/helper-profile`
+answers, so the button never changes shape while it loads. Request help is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
 helper actions.
 
 **Opening hours (H64).** `lib/use-help-schedule.ts` reads `GET /api/helpdesk/schedule`
@@ -3354,7 +3360,7 @@ catalog deletion. See [question-owned libraries](./form-libraries.md).
 
 ### Responsive Account and Wallet (H28, H55)
 
-Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Wallet action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
+Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
 
 Android navigation responds to the current window. Compact passport proportions use a rail; tall covers keep the phone bottom bar. Opened windows at least 640 × 600 dp use list/detail panes, including portrait folds; narrower or short landscape windows keep one pane. This is window geometry, not physical hinge occlusion detection. The overflow hub uses the same visible-tab budget as the bar, lists only hidden destinations, and redirects to Account when none remain.
 
