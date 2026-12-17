@@ -4,7 +4,7 @@ import { MenuView } from "@/components/app-menu";
 import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
 import { useLocale } from "@/lib/i18n";
-import { useProfilePhoto } from "@/lib/use-profile-photo";
+import { type PublicProfilePhoto, useProfilePhoto } from "@/lib/use-profile-photo";
 import { colors } from "@/theme/colors";
 
 /**
@@ -20,6 +20,7 @@ export function ProfilePhotoMenu({
   size,
   testID,
   onEnlarge,
+  publicProfile,
 }: {
   name: string;
   userId?: number;
@@ -28,9 +29,10 @@ export function ProfilePhotoMenu({
   testID?: string;
   /** Opens the photo whole, for anyone who cannot pull the page down to do it. */
   onEnlarge?: () => void;
+  publicProfile?: PublicProfilePhoto;
 }) {
   const { t } = useLocale();
-  const { pending, run } = useProfilePhoto();
+  const { pending, run } = useProfilePhoto(publicProfile);
   const busy = pending !== null;
   const badge = Math.max(22, Math.round(size * 0.3));
 

@@ -142,6 +142,32 @@ describe("ProfilePhotoMenu (#934)", () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
+  it("shows the photo on the profile only from the public profile editor", async () => {
+    const publicProfile = { onShown: jest.fn(), onBusyChange: jest.fn() };
+    await renderMobile(
+      <ProfilePhotoMenu
+        name="Ada Lovelace"
+        image="/api/users/1/photo?v=1"
+        size={96}
+        publicProfile={publicProfile}
+      />,
+    );
+    mockLibrary.mockResolvedValueOnce({ canceled: true, assets: null });
+    await press("library");
+    expect(mockApiFetch).not.toHaveBeenCalled();
+
+    mockApiFetch.mockRejectedValueOnce(new ApiError("boom", 500));
+    await press("library");
+    await press("remove");
+    expect(mockApiFetch.mock.calls.at(-1)?.[0]).toBe("/api/me/photo");
+    expect(publicProfile.onShown).not.toHaveBeenCalled();
+
+    await press("library");
+    expect(mockApiFetch.mock.calls.at(-1)?.[0]).toBe("/api/me/photo?showOnProfile=true");
+    expect(publicProfile.onShown).toHaveBeenCalledTimes(1);
+    expect(publicProfile.onBusyChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("does nothing when the picker is cancelled", async () => {
     mockLibrary.mockResolvedValue({ canceled: true, assets: null });
     await renderMobile(<ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />);

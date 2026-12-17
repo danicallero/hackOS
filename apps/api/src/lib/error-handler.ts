@@ -16,13 +16,14 @@ function messageOf(err: unknown): string {
   return (err as { message?: string }).message ?? "Invalid request";
 }
 
-// Fastify's own request rejections (empty or malformed JSON body, unsupported
-// media type, oversized payload) are the client's fault, never a 500.
+// Request rejections from Fastify (`FST_ERR_*`) and its multipart plugin (other
+// `FST_*` codes), such as a malformed body or an unsupported media type, are
+// the client's fault, never a 500.
 function fastifyClientErrorStatus(err: unknown): number | null {
   const status = (err as { statusCode?: unknown } | null)?.statusCode;
   const code = (err as { code?: unknown } | null)?.code;
   const isClientError = typeof status === "number" && status >= 400 && status < 500;
-  return isClientError && typeof code === "string" && code.startsWith("FST_ERR_") ? status : null;
+  return isClientError && typeof code === "string" && code.startsWith("FST_") ? status : null;
 }
 
 // #1367: no pooled connection freed up in time. That is overload, not a

@@ -1,3 +1,4 @@
+import { noteOpenedLink } from "@/lib/launch-destination";
 import { liveActivityRedirectPath } from "@/lib/live-activities/model";
 
 /**
@@ -30,6 +31,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
       const handled = sample.handleDevLiveActivityLink(path);
       if (handled) return handled;
     }
+    noteOpenedLink(path);
     const trimmed = path.trim();
     for (const [pattern, target] of SCREENLESS_LINKS) if (pattern.test(trimmed)) return target;
     return liveActivityRedirectPath(path) ?? path;

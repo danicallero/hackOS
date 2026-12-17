@@ -154,6 +154,7 @@
   "apiError_sponsor_activity_placed": "La actividad está en un hueco.",
   "apiError_version_matches_current": "Esta versión ya coincide con el contenido actual.",
   "apiError_challenge_visible_locked": "Este reto ya es público: ahora solo la organización puede editar el contenido público.",
+  "apiError_file_too_large": "El archivo supera el límite de {maxMb} MB.",
   "helpDeskOwnChallengesOnly": "Solo peticiones de los retos de {company}",
   "helpDeskOwnChallengesOnlyHint": "Incluye los que la empresa añada más adelante. No te avisaremos de otras dudas."
 }
