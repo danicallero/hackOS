@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -22,6 +22,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
 import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
+import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
@@ -47,6 +48,7 @@ import {
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
+import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -62,6 +64,7 @@ const NOTICE = [
     body: "networkingNoticeScanBody",
   },
   { icon: "tv", title: "networkingNoticeScreensTitle", body: "networkingNoticeScreensBody" },
+  { icon: "eye", title: "networkingTourEyeTitle", body: "networkingTourEyeBody" },
   { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "networkingNoticeOffBody" },
 ] as const;
 
@@ -106,6 +109,13 @@ export default function NetworkingProfileScreen() {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [githubAccount, setGithubAccount] = useState<GithubAccount | null>(null);
   const [linkingGithub, setLinkingGithub] = useState(false);
+  const focused = useIsFocused();
+  const tutorial = useFirstVisitTutorial({
+    name: "profile-visibility",
+    userId: me?.id,
+    ready: draft !== null,
+    interrupted: !focused || explaining || previewing || saving || cvBusy !== null || linkingGithub,
+  });
   // One key per pending change set, so a retried save replays instead of re-applying.
   const idempotencyKey = useRef<string | null>(null);
   // The card omits projects while they are hidden; keep the last ones seen so
@@ -705,6 +715,7 @@ export default function NetworkingProfileScreen() {
           </InkContext.Provider>
         </Modal>
         {cv.viewer}
+        <ProfileVisibilityTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
 
         <FloatingGlassButton
           top={insets.top}

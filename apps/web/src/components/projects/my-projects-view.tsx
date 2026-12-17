@@ -1,5 +1,6 @@
 "use client";
 
+import { projectCreationHold } from "@hackos/shared/event-dates";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import {
   fetchMyProjects,
@@ -23,7 +25,24 @@ import {
   MY_PROJECTS_KEY,
   nativeProjects,
 } from "@/lib/native-projects";
+import { fetchPublicEvent, PUBLIC_EVENT_KEY } from "@/lib/public-content";
 import { useSessionContext } from "@/lib/session";
+
+/** H19: why creating is not offered, in the words the event's own dates support. */
+function useCreationHoldText(held: boolean): string | null {
+  const { t, language } = useLocale();
+  const { me } = useSessionContext();
+  // The dates describe the current edition only.
+  const enabled = held && me?.edition?.isCurrent !== false;
+  const { data, error } = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent, { enabled });
+  if (!held || (enabled && !data && !error)) return null;
+  const hold = projectCreationHold(enabled ? data : null);
+  if (hold.reason === "closed") return t("projectCreationClosed");
+  if (hold.reason === "unavailable") return t("projectCreationUnavailable");
+  return t("projectCreationOpensOn", {
+    date: formatEventDate(hold.opensAt, language, "dateTime"),
+  });
+}
 
 export function MyProjectsView() {
   const { t } = useLocale();
@@ -39,6 +58,7 @@ export function MyProjectsView() {
   const projects = data?.projects ?? null;
   const invites = data?.invites ?? [];
   const canCreate = data?.canCreate ?? false;
+  const creationHold = useCreationHoldText(projects?.length === 0 && !canCreate);
   const [actionError, setActionError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -130,7 +150,13 @@ export function MyProjectsView() {
           </ul>
         </SectionCard>
       )}
-      {projects?.length === 0 && <EmptyState framed title={t("myProjectsEmptyTitle")} />}
+      {projects?.length === 0 && (
+        <EmptyState
+          framed
+          title={t("myProjectsEmptyTitle")}
+          description={[t("myProjectsEmptyDescription"), creationHold].filter(Boolean).join(" ")}
+        />
+      )}
       {projects && projects.length > 0 && (
         <div className="space-y-2">
           {projects.map((project) => (
