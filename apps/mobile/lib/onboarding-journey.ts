@@ -38,11 +38,11 @@ export type JourneyStep = (typeof JOURNEY_STEPS)[number];
 export const readOnboarding = (signal?: AbortSignal) =>
   apiFetch<OnboardingJourney>("/api/me/onboarding", { signal });
 
-export const decideStep = (step: OnboardingStep, action: OnboardingAction, deferUntil?: string) =>
+export const decideStep = (step: OnboardingStep, action: OnboardingAction) =>
   apiFetch<unknown>(`/api/me/onboarding/${step}`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action, ...(deferUntil ? { deferUntil } : {}) }),
+    body: JSON.stringify({ action }),
   });
 
 /** What this phone and the public profile add to the server's journey. */
@@ -102,14 +102,6 @@ export function journeySteps(
     notifications: !local.answered.includes("notifications"),
   };
   return JOURNEY_STEPS.filter((step) => owed[step]);
-}
-
-/** Tomorrow's morning: a "later" answer returns the next day. */
-export function deferUntilTomorrow(now: Date = new Date()): string {
-  const next = new Date(now);
-  next.setDate(next.getDate() + 1);
-  next.setHours(9, 0, 0, 0);
-  return next.toISOString();
 }
 
 /**

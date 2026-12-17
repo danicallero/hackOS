@@ -926,12 +926,14 @@ they are not device screenshots or proof of native toolbar behavior.
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
   one step at a time: food, public profile, mentor profile, RSVP and email
   notifications. It and `/notification-onboarding` take the full screen and cannot
-  be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
-  completed on any device, skipped or declined never returns; "Remind me
-  later" defers to the next morning and the server brings the step back. Food and
+  be swiped or backed away; their own actions leave them. Only `pending` and `deferred` steps are offered, so anything
+  completed on any device, skipped or declined never returns. "Remind me later" is
+  the same card in the same place on the intro and every step; the step comes back
+  the next time the app is opened from scratch. Food and
   RSVP open with why the organization asks. Public
   profile and mentor start with why, and each way out (opting out, not
-  being a mentor, later) says what it means under its label; opting out of the
+  being a mentor, later) says what it means under its label; not being a mentor is
+  only offered in the mentor step; opting out of the
   public profile saves it hidden with `completeOnboarding`. Both complete only after
   the profile is actually shared or published. Food answered elsewhere is read back
   once per phone, with Change while it is still editable and a pointer to the staff
@@ -940,9 +942,12 @@ they are not device screenshots or proof of native toolbar behavior.
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
   be turned off. Without a registered phone only the email choices appear
-  (queue email stays on). Identity and the share card stay on the web.
-  `OnboardingPrompts` in `_layout.tsx` pushes it once per session while steps are
-  open; the two older sheets below wait until the journey has nothing left.
+  (queue email stays on), and the same when the permission is refused here even if
+  another phone is registered. The choices are read again after registering, so
+  email is never judged on an earlier state. Identity and the share card stay on the web.
+  `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
+  steps are open, only in the foreground, and not when a link, widget, shortcut or
+  notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
   The same `app/profile-tasks.tsx` modal is the next-entry prompt: the root
   `_layout.tsx` (`ProfileTasksPrompt`, `lib/profile-tasks.ts`) pushes it once per
   signed-in session when a fresh `/api/me` lists `pendingProfileTasks`, never
@@ -3388,7 +3393,9 @@ resolved by the API; event access alone does not show the row.
 It pushes `/(tabs)/others/rsvps`, a subpage in the same native stack as
 notification preferences, with its own large title and native Back item. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
-with explicit Yes / No / Not sure choices. Closed or cached offline answers
+with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
+whatever is still open and unanswered in one tap, and can be undone before saving;
+the onboarding step and the next-entry sheet have it too. Closed or cached offline answers
 are read-only. An empty offer list has an explicit empty state; read errors
 have Retry. Save sends only changed, unlocked answers, leaving unanswered
 items untouched.

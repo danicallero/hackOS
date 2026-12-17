@@ -14,6 +14,13 @@ export interface RsvpItem {
   locked: boolean;
   isMeal: boolean;
 }
+/** Activities the person can still answer and has not, neither saved nor in this draft. */
+export function unansweredRsvps(items: RsvpItem[], draft: Record<number, RsvpAnswer>): number[] {
+  return items
+    .filter((item) => !item.locked && !(draft[item.activityId] ?? item.answer))
+    .map((item) => item.activityId);
+}
+
 type Response = { items: RsvpItem[] };
 export const rsvpsCacheKey = (userId: number | null) => `user:${userId}:rsvps`;
 const fetchRsvps = (signal?: AbortSignal) => apiFetch<Response>("/api/me/rsvps", { signal });

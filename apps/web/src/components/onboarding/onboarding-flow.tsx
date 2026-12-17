@@ -41,7 +41,6 @@ import {
   APP_HOME_PATH,
   currentStep,
   decideStep,
-  deferUntilTomorrow,
   forPerson,
   markOnboardingOffered,
   needsReview,
@@ -144,8 +143,7 @@ export function OnboardingFlow() {
       try {
         const decided = state.data?.steps.find((item) => item.step === from);
         // Going through a finished step again leaves its answer alone.
-        if (changesAnswer(decided, action))
-          await decideStep(from, action, action === "defer" ? deferUntilTomorrow() : undefined);
+        if (changesAnswer(decided, action)) await decideStep(from, action);
         const fresh = await readOnboarding();
         state.mutate(fresh);
         void refresh();

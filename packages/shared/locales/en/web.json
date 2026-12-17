@@ -4333,7 +4333,7 @@
   "onboardingMentorQuestion": "Will you help teams with technical questions?",
   "onboardingMentorYesBody": "Choose what you can help with and roughly when you will be there.",
   "onboardingNotTechnicalBody": "For example, if you are not technical. We won't ask again, and you can create it later in Profile and account.",
-  "onboardingLaterBody": "We will ask you again from tomorrow.",
+  "onboardingLaterBody": "We will ask you again later.",
   "onboardingMentorWhat": "What can you help with?",
   "onboardingMentorWhen": "When will you be at the venue?",
   "onboardingMentorWhenBody": "A rough idea is enough. If you don't know yet, finish without it and fill it in before the event in Profile and account.",

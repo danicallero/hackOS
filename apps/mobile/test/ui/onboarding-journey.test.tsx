@@ -6,8 +6,9 @@ import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 const mockBack = jest.fn();
 const mockApiFetch = jest.fn();
 
+let mockPermission = "granted";
 jest.mock("expo-notifications", () => ({
-  getPermissionsAsync: jest.fn(async () => ({ status: "granted" })),
+  getPermissionsAsync: jest.fn(async () => ({ status: mockPermission })),
 }));
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -79,7 +80,15 @@ jest.mock("@/components/native-ui", () => {
         footer ? ReactLib.createElement(Native.Text, null, footer) : null,
       ),
     Separator: () => null,
-    ToggleRow: () => null,
+    ToggleRow: ({
+      label,
+      value,
+      disabled,
+    }: {
+      label: string;
+      value: boolean;
+      disabled?: boolean;
+    }) => ReactLib.createElement(Native.Switch, { accessibilityLabel: label, value, disabled }),
   };
 });
 jest.mock("@/components/rsvp-fields", () => ({ RsvpFields: () => null }));
@@ -87,6 +96,7 @@ jest.mock("@/lib/use-food-intolerances", () => ({
   useFoodIntolerances: () => ({ intolerances: [], error: null, loading: false, reload: jest.fn() }),
 }));
 let mockHasPushDevice = true;
+const mockLoadPreferences = jest.fn().mockResolvedValue(undefined);
 jest.mock("@/lib/use-notification-preferences", () => ({
   useNotificationPreferences: () => ({
     prefs: {
@@ -99,15 +109,16 @@ jest.mock("@/lib/use-notification-preferences", () => ({
     channels: ["in_app", "email", "push"],
     loading: false,
     error: null,
-    load: jest.fn().mockResolvedValue(undefined),
+    load: mockLoadPreferences,
     enabledFor: () => true,
     toggle: jest.fn(),
     savingKey: null,
     actionError: null,
   }),
 }));
+const mockRegister = jest.fn().mockResolvedValue(undefined);
 jest.mock("@/lib/push", () => ({
-  registerForPushNotifications: jest.fn().mockResolvedValue(undefined),
+  registerForPushNotifications: (...args: unknown[]) => mockRegister(...args),
 }));
 jest.mock("@/components/live-activity-kinds-screen", () => ({ KindOrderList: () => null }));
 jest.mock("@/components/sortable-list", () => ({
@@ -122,6 +133,7 @@ jest.mock("@/lib/live-activities/use-live-activity-kinds", () => ({
 }));
 let mockRsvps: Record<string, unknown> = {};
 jest.mock("@/lib/rsvps", () => ({
+  ...jest.requireActual("@/lib/rsvps"),
   useRsvps: () => ({
     data: null,
     items: [],
@@ -144,6 +156,7 @@ beforeEach(() => {
   mockMe = { foodIntolerances: [] };
   mockRsvps = {};
   mockDeviceSteps = ["notifications"];
+  mockPermission = "granted";
   mockBack.mockReset();
   mockApiFetch.mockReset();
   mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
@@ -224,7 +237,6 @@ describe("OnboardingJourneyScreen", () => {
     );
     await render(<OnboardingJourneyScreen />);
     expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
-    expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Start"));
     expect(await screen.findByLabelText("Yes, I want to help")).toBeTruthy();
     expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
@@ -238,7 +250,34 @@ describe("OnboardingJourneyScreen", () => {
     const call = mockApiFetch.mock.calls.find(
       ([path]) => path === "/api/me/onboarding/mentor_profile",
     );
-    expect(JSON.parse(call?.[1].body).action).toBe("defer");
+    expect(JSON.parse(call?.[1].body)).toEqual({ action: "defer" });
+  });
+
+  it("leaves turning mentoring down to its own step", async () => {
+    await render(<OnboardingJourneyScreen />);
+    expect(await screen.findByLabelText("Start")).toBeTruthy();
+    expect(screen.queryByLabelText("I won't be a mentor")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Start"));
+    expect(await screen.findByLabelText("I won't be a mentor")).toBeTruthy();
+  });
+
+  it.each([
+    "dietary",
+    "networking",
+    "mentor_profile",
+    "rsvp",
+    "notifications",
+  ])("offers the same Later, with what it means, in %s", async (name) => {
+    if (name === "notifications") onlyNotificationsOpen();
+    else onlyOpen(name);
+    await render(<OnboardingJourneyScreen />);
+    expect((await screen.findByLabelText("Remind me later")).props.accessibilityHint).toBe(
+      "We will ask you again later.",
+    );
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect((await screen.findByLabelText("Remind me later")).props.accessibilityHint).toBe(
+      "We will ask you again later.",
+    );
   });
 
   it("asks what this phone shows before the email choices when the app is registered", async () => {
@@ -257,8 +296,79 @@ describe("OnboardingJourneyScreen", () => {
     onlyNotificationsOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
+    expect(await screen.findByText(/queue calls reach you by email/)).toBeTruthy();
     expect(screen.queryByText("Push notifications")).toBeNull();
+  });
+
+  it("judges the emails on preferences read after this phone was registered", async () => {
+    mockHasPushDevice = true;
+    mockPermission = "undetermined";
+    mockLoadPreferences.mockClear();
+    mockRegister.mockReset();
+    let registered: () => void = () => undefined;
+    mockRegister.mockReturnValue(
+      new Promise<void>((resolve) => {
+        registered = resolve;
+      }),
+    );
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(7, { prompt: true }));
+    expect(screen.queryByLabelText("Continue")).toBeNull();
+    const before = mockLoadPreferences.mock.calls.length;
+    mockPermission = "granted";
+    registered();
+    expect(await screen.findByText("Push notifications")).toBeTruthy();
+    expect(mockLoadPreferences.mock.calls.length).toBeGreaterThan(before);
+    mockRegister.mockResolvedValue(undefined);
+  });
+
+  it("keeps queue emails on when notifications were refused, whatever else is registered", async () => {
+    mockHasPushDevice = true;
+    mockPermission = "denied";
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    const queue = await screen.findByLabelText("Queue calls");
+    expect(queue.props.value).toBe(true);
+    expect(queue.props.disabled).toBe(true);
+    expect(screen.queryByText("Push notifications")).toBeNull();
+    expect(screen.getByText(/queue calls reach you by email/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const saved = mockApiFetch.mock.calls.find(
+      ([path]) => path === "/api/me/notification-preferences/onboarding",
+    );
+    expect(JSON.parse(saved?.[1].body).preferences).toContainEqual({
+      category: "queue",
+      channel: "email",
+      enabled: true,
+    });
+  });
+
+  it("asks this phone about notifications already answered elsewhere without deciding twice", async () => {
+    mockHasPushDevice = true;
+    mockDeviceSteps = [];
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+      path === "/api/me/onboarding" && !init?.method
+        ? Promise.resolve({
+            eventKey: "default",
+            revision: 1,
+            steps: [step("notifications", "completed")],
+          })
+        : Promise.resolve({}),
+    );
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("Push notifications")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    expect((await screen.findByLabelText("Queue calls")).props.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApiFetch.mock.calls.map(([path]) => path)).not.toContain(
+      "/api/me/onboarding/notifications",
+    );
   });
 
   it("says what each answer about the public profile means", async () => {
@@ -269,7 +379,7 @@ describe("OnboardingJourneyScreen", () => {
     expect(
       screen.getByText("Nobody sees your profile. You can turn it on later in Account."),
     ).toBeTruthy();
-    expect(screen.getByText("We will ask you again tomorrow.")).toBeTruthy();
+    expect(screen.getByText("We will ask you again later.")).toBeTruthy();
   });
 
   it("explains why attendance is asked", async () => {
@@ -320,7 +430,7 @@ describe("OnboardingJourneyScreen", () => {
     const view = await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     await fireEvent.press(await screen.findByLabelText("Continue"));
-    expect(await screen.findByText(/Answer all of them/)).toBeTruthy();
+    expect(await screen.findByText(/Some activities have no answer yet/)).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
 
     mockRsvps = { ...mockRsvps, draft: { 2: "unsure" } };

@@ -92,7 +92,7 @@ function RsvpEditor({
         items={rsvps.items}
         draft={rsvps.draft}
         disabled={offline || saving}
-        onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
+        setDraft={rsvps.setDraft}
       />
       {error ? <RequestFeedback error={error} message={t("couldNotSaveRsvps")} /> : null}
       {rsvps.changed ? (
