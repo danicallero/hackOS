@@ -9,6 +9,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
+import { requireCapability } from "../../lib/capabilities.js";
 import { BadRequestError, FileTooLargeError, NotFoundError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
@@ -123,6 +124,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet",
     {
       ...access(capability),
+      preHandler: requireCapability(CAPABILITIES.WALLET_MANAGE),
       schema: {
         summary: "Read Wallet appearance and actions",
         description:
@@ -135,6 +137,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet",
     {
       ...access(capability),
+      preHandler: requireCapability(CAPABILITIES.WALLET_MANAGE),
       schema: {
         body: settingsBody,
         summary: "Save Wallet appearance and actions",
@@ -152,6 +155,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet",
     {
       ...access(capability),
+      preHandler: requireCapability(CAPABILITIES.WALLET_MANAGE),
       schema: {
         summary: "Restore deployment Wallet defaults",
         description:
@@ -164,7 +168,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet/artwork/:slot",
     {
       ...access(capability),
-      preHandler: idempotencyGuard,
+      preHandler: [requireCapability(CAPABILITIES.WALLET_MANAGE), idempotencyGuard],
       schema: {
         params: slotParams,
         summary: "Upload Wallet artwork",
@@ -192,6 +196,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet/artwork/:slot",
     {
       ...access(capability),
+      preHandler: requireCapability(CAPABILITIES.WALLET_MANAGE),
       schema: {
         params: slotParams,
         summary: "Reset Wallet artwork",
@@ -244,7 +249,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet/operations",
     {
       ...access(capability),
-      preHandler: idempotencyGuard,
+      preHandler: [requireCapability(CAPABILITIES.WALLET_MANAGE), idempotencyGuard],
       schema: {
         body: z.discriminatedUnion("kind", [
           z.object({ kind: z.literal("refresh") }).strict(),
@@ -278,6 +283,7 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
     "/api/event/wallet/operations/:id",
     {
       ...access(capability),
+      preHandler: requireCapability(CAPABILITIES.WALLET_MANAGE),
       schema: {
         params: z.object({ id: z.string().uuid() }),
         summary: "Read Wallet operation delivery counts",
