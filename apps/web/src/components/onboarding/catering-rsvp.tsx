@@ -39,9 +39,11 @@ export function CateringRsvpSection({
   onSaved,
   footer = true,
   actions,
+  submitLabel,
 }: {
   userId: number;
   actions?: React.ReactNode;
+  submitLabel?: string;
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: () => void | Promise<void>;
   /** Hosts that supply their own Save/Skip controls pass false and use `formId`. */
@@ -66,6 +68,7 @@ export function CateringRsvpSection({
       onSaved={onSaved}
       footer={footer}
       actions={actions}
+      submitLabel={submitLabel}
     />
   );
 }
@@ -106,6 +109,7 @@ export function CateringRsvpForm({
   footer = true,
   formId,
   actions,
+  submitLabel,
 }: {
   items: readonly RsvpItem[];
   save: (items: readonly RsvpItem[], draft: RsvpDraft) => Promise<unknown>;
@@ -115,6 +119,8 @@ export function CateringRsvpForm({
   formId?: string;
   /** Host buttons (Later / Skip / Continue) shown beside Save. */
   actions?: React.ReactNode;
+  /** Guided flow: one always-enabled action that needs every open activity answered to move on. */
+  submitLabel?: string;
 }) {
   const { t } = useLocale();
   const [draft, setDraft] = useState<RsvpDraft>(() => draftFromItems(items));
@@ -137,6 +143,13 @@ export function CateringRsvpForm({
     event.preventDefault();
     if (pending) return;
     setSaveError(null);
+    if (submitLabel) {
+      if (items.some((item) => !item.locked && draft[item.activityId].answer === null)) {
+        setSaveError(t("onboardingRsvpMissing"));
+        return;
+      }
+      if (!changed) return void onSaved?.();
+    }
     setPending(true);
     try {
       await save(items, draft);
@@ -164,6 +177,7 @@ export function CateringRsvpForm({
               pending={pending}
               state={saveError ? "error" : changed ? "unsaved" : "saved"}
               secondaryActions={actions}
+              submitLabel={submitLabel}
             />
           ) : undefined
         }

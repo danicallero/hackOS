@@ -1,13 +1,17 @@
 "use client";
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { AddressBookIcon } from "@phosphor-icons/react/dist/csr/AddressBook";
+import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
+import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
+import { MonitorIcon } from "@phosphor-icons/react/dist/csr/Monitor";
+import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
 import { ToggleRightIcon } from "@phosphor-icons/react/dist/csr/ToggleRight";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useEffect, useId, useRef, useState } from "react";
+import { ChoiceCard } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
@@ -98,7 +102,10 @@ export function PublicProfileCard({
   /** `onFinished` says which explicit choice was saved: create (opt in) or hidden (decline). */
   onboarding?: {
     onFinished: (choice: "create" | "hidden") => void;
-    onLater: () => void;
+    /** Absent when the step is no longer open and cannot be put off. */
+    onLater?: () => void;
+    /** Reopened after publishing: straight to the fields, to change them. */
+    published?: boolean;
     /** Filled with a draft save while there are edits: keeps them without opting in or answering the step. */
     saveDraft?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   };
@@ -132,7 +139,9 @@ export function PublicProfileCard({
   // Unsaved edits; null means the form shows the stored settings.
   const [edits, setEdits] = useState<Settings | null>(null);
   // Journey only: the first screen explains and asks; the fields open once the person wants a profile.
-  const [phase, setPhase] = useState<"why" | "shows" | "about">("why");
+  const [phase, setPhase] = useState<"why" | "shows" | "about">(
+    onboarding?.published ? "shows" : "why",
+  );
   const editing = phase !== "why";
   const [savingChoice, setSavingChoice] = useState<"create" | "hidden" | null>(null);
   const pending = savingChoice !== null;
@@ -218,8 +227,12 @@ export function PublicProfileCard({
     setSaved({ generation: generation.current, profile: next });
   }
 
-  async function onSubmit(event: React.FormEvent, directoryVisible = settings?.directoryVisible) {
+  function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    void submitChoice(settings?.directoryVisible);
+  }
+
+  async function submitChoice(directoryVisible: boolean | undefined) {
     if (!settings || !stored) return;
     // Turning the opt-in off keeps the stored public fields: nothing hidden is
     // published. A published helper still edits them for the help desk (H61).
@@ -328,34 +341,18 @@ export function PublicProfileCard({
         stickyFooter={!onboarding}
         variant="plain"
         footer={
-          onboarding && !editing ? (
+          onboarding && !editing ? undefined : onboarding ? (
             <div className="flex w-full flex-wrap justify-end gap-2">
-              <Button type="button" variant="ghost" disabled={pending} onClick={onboarding.onLater}>
-                {t("networkingOnboardingLater")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                loading={savingChoice === "hidden"}
-                onClick={(event) => void onSubmit(event, false)}
-              >
-                {t("networkingOnboardingHidden")}
-              </Button>
-              <Button type="button" disabled={pending} onClick={() => setPhase("shows")}>
-                {t("networkingOnboardingSetUp")}
-              </Button>
-            </div>
-          ) : onboarding ? (
-            <div className="flex w-full flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={pending}
-                onClick={() => setPhase(phase === "about" ? "shows" : "why")}
-              >
-                {t("onboardingBack")}
-              </Button>
+              {(phase === "about" || !onboarding.published) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => setPhase(phase === "about" ? "shows" : "why")}
+                >
+                  {t("onboardingBack")}
+                </Button>
+              )}
               {phase === "shows" ? (
                 <Button key="next" type="button" onClick={() => setPhase("about")}>
                   {t("onboardingNext")}
@@ -367,7 +364,11 @@ export function PublicProfileCard({
                   disabled={pending}
                   loading={savingChoice === "create"}
                 >
-                  {t("networkingOnboardingCreate")}
+                  {t(
+                    onboarding.published
+                      ? "onboardingSaveAndContinue"
+                      : "networkingOnboardingCreate",
+                  )}
                 </Button>
               )}
             </div>
@@ -400,25 +401,48 @@ export function PublicProfileCard({
                 <WhyIntro
                   points={[
                     {
-                      icon: UsersThreeIcon,
+                      icon: ScanIcon,
                       title: "publicProfileWhy1Title",
                       body: "publicProfileWhy1Body",
                     },
                     {
-                      icon: AddressBookIcon,
+                      icon: ToggleRightIcon,
                       title: "publicProfileWhy2Title",
                       body: "publicProfileWhy2Body",
                     },
                     {
-                      icon: ToggleRightIcon,
+                      icon: MonitorIcon,
                       title: "publicProfileWhy3Title",
                       body: "publicProfileWhy3Body",
                     },
                   ]}
                 />
-                <p className="text-muted-foreground text-sm text-pretty">
-                  {t("publicProfileExplainScreensBody")}
-                </p>
+                <section aria-labelledby="networking-question" className="space-y-3 pt-2">
+                  <h2 id="networking-question" className="type-section-title">
+                    {t("networkingOnboardingQuestion")}
+                  </h2>
+                  <ChoiceCard
+                    icon={IdentificationBadgeIcon}
+                    title={t("networkingOnboardingSetUp")}
+                    body={t("networkingOnboardingSetUpBody")}
+                    onSelect={() => setPhase("shows")}
+                  />
+                  <ChoiceCard
+                    icon={EyeSlashIcon}
+                    title={t("networkingOnboardingHidden")}
+                    body={t("networkingOnboardingHiddenBody")}
+                    loading={savingChoice === "hidden"}
+                    onSelect={() => void submitChoice(false)}
+                  />
+                  {onboarding.onLater && (
+                    <ChoiceCard
+                      icon={ClockIcon}
+                      title={t("onboardingLater")}
+                      body={t("onboardingLaterBody")}
+                      onSelect={onboarding.onLater}
+                    />
+                  )}
+                </section>
               </div>
             )
           ) : (

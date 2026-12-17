@@ -857,6 +857,8 @@ steps and allowed decisions; web components receive `StepProps` and persist
 answers through `lib/onboarding.ts`. Reusable pieces that moved out of routes:
 `components/profile/personal-details.tsx` (`part` and `onSaved`),
 `components/profile/wallet-section.tsx`, `components/onboarding/notification-choices.tsx`.
+Questions whose options need a consequence spelled out use
+`components/common/choice-card.tsx` (`ChoiceCard`).
 
 Acceptance and verification email links keep bearer tokens in URL fragments.
 Their landing pages clear the fragment and require a deliberate action before

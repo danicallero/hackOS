@@ -10,7 +10,7 @@ import { FormActions } from "@/components/common/form-actions";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
-import { ShareToggleCard } from "@/components/profile/public-profile-form";
+import { ShareToggleCard, SwitchRow } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
@@ -71,6 +71,7 @@ export function MentorProfileEditor({
   const [published, setPublished] = useState<boolean | null>(null);
   const [topics, setTopics] = useState<MyHelperProfile["topics"] | null>(null);
   const [challengeIds, setChallengeIds] = useState<number[] | null>(null);
+  const [ownOnly, setOwnOnly] = useState<boolean | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,9 +81,11 @@ export function MentorProfileEditor({
   const shownPublished = published ?? storedPublished;
   const shownTopics = topics ?? helper?.topics ?? [];
   const shownChallenges = challengeIds ?? helper?.challengeIds ?? [];
+  const shownOwnOnly = ownOnly ?? helper?.ownChallengesOnly ?? false;
   const dirty =
     stored !== null &&
     (shownPublished !== storedPublished ||
+      shownOwnOnly !== (helper?.ownChallengesOnly ?? false) ||
       shownTopics.map((topic) => topic.id).join() !==
         (helper?.topics ?? []).map((topic) => topic.id).join() ||
       shownChallenges.join() !== (helper?.challengeIds ?? []).join());
@@ -126,6 +129,7 @@ export function MentorProfileEditor({
                 published: publishNow,
                 topicIds: shownTopics.map((topic) => topic.id),
                 challengeIds: shownChallenges,
+                ...(ownOnly === null ? {} : { ownChallengesOnly: ownOnly }),
               },
             )
           : Promise.resolve(null),
@@ -141,6 +145,7 @@ export function MentorProfileEditor({
       setPublished(null);
       setTopics(null);
       setChallengeIds(null);
+      setOwnOnly(null);
       toast.success(t("mentorProfileSaved"));
       onSaved?.(saved);
     } catch (cause) {
@@ -178,7 +183,16 @@ export function MentorProfileEditor({
             <p className="text-muted-foreground text-sm text-pretty">{t("mentorExpertiseHint")}</p>
           </div>
         )}
-        {helper && helper.challengeOptions.length > 0 && (
+        {helper?.company && (
+          <SwitchRow
+            checked={shownOwnOnly}
+            onChange={setOwnOnly}
+            label={t("helpDeskOwnChallengesOnly", { company: helper.company })}
+            hint={t("helpDeskOwnChallengesOnlyHint")}
+            disabled={pending}
+          />
+        )}
+        {helper && !shownOwnOnly && helper.challengeOptions.length > 0 && (
           <div className="space-y-2">
             <Label htmlFor={`${labelId}-challenges`}>{t("helpDeskChallengeAlerts")}</Label>
             <MultiSelect
