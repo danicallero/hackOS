@@ -1,4 +1,8 @@
-import type { TvConnectionEdge, TvConnectionNode } from "@hackos/shared/tv-connections";
+import {
+  TV_NAMED_PER_SECTION,
+  type TvConnectionEdge,
+  type TvConnectionNode,
+} from "@hackos/shared/tv-connections";
 import { act, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -17,7 +21,6 @@ import {
   MOVE_MS,
   nodeScale,
   OVERVIEW_DWELL_MS,
-  TOP_LABELS,
 } from "./connections-graph";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -38,7 +41,7 @@ describe("ConnectionsGraph", () => {
     const nodes: TvConnectionNode[] = Array.from({ length: 520 }, (_, i) => ({
       id: `n${i}`,
       kind: i % 40 === 0 ? "company" : "person",
-      label: i % 2 ? (null as unknown as string) : `Name ${i}`,
+      label: i % 2 ? null : `Name ${i}`,
       degree: 2,
     }));
     const edges: TvConnectionEdge[] = nodes.slice(1).map((node, i) => ({
@@ -158,7 +161,7 @@ describe("ConnectionsGraph", () => {
       // Plain text names: few, and no stroke or halo.
       const texts = container.querySelectorAll("svg > g:last-child text");
       expect(texts.length).toBeGreaterThan(0);
-      expect(texts.length).toBeLessThanOrEqual(TOP_LABELS);
+      expect(texts.length).toBeLessThanOrEqual(TV_NAMED_PER_SECTION);
       const group = container.querySelector("svg > g:last-child");
       expect(group?.getAttribute("stroke")).toBeNull();
       expect(group?.getAttribute("paint-order")).toBeNull();

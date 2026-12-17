@@ -64,6 +64,33 @@ describe("ProfilePhoto (#934)", () => {
     expect(session.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the photo on the public profile only for that editor and only once stored", async () => {
+    const publicProfile = { onShown: vi.fn(), onBusyChange: vi.fn() };
+    await act(async () => root.render(<ProfilePhoto publicProfile={publicProfile} />));
+    const user = userEvent.setup();
+    const pick = () =>
+      act(async () =>
+        user.upload(
+          container.querySelector("input[type=file]") as HTMLInputElement,
+          new File(["png"], "me.png", { type: "image/png" }),
+        ),
+      );
+
+    vi.mocked(apiUpload).mockRejectedValueOnce(new Error("offline"));
+    await pick();
+    expect(publicProfile.onShown).not.toHaveBeenCalled();
+
+    vi.mocked(apiUpload).mockResolvedValueOnce({ image: "/api/users/7/photo?v=abc" });
+    await pick();
+    expect(apiUpload).toHaveBeenLastCalledWith(
+      "/api/me/photo?showOnProfile=true",
+      expect.any(FormData),
+    );
+    expect(publicProfile.onShown).toHaveBeenCalledTimes(1);
+    expect(publicProfile.onBusyChange).toHaveBeenCalledWith(true);
+    expect(publicProfile.onBusyChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("offers photo upload as a labeled button beside the share card", async () => {
     vi.mocked(apiUpload).mockResolvedValue({ image: "/api/users/7/photo?v=shared" });
     await act(async () => root.render(<ProfilePhoto variant="button" />));

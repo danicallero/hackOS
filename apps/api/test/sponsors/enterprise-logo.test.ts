@@ -1,5 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
@@ -16,7 +17,13 @@ const PNG = Buffer.from(
 async function upload(
   userId: number,
   enterpriseId: number,
-  opts: { variant?: string; contentType?: string; key?: string; omitFile?: boolean } = {},
+  opts: {
+    variant?: string;
+    contentType?: string;
+    key?: string;
+    omitFile?: boolean;
+    bytes?: Buffer;
+  } = {},
 ) {
   const a = await getApp();
   const boundary = `----hackos-${crypto.randomUUID()}`;
@@ -26,7 +33,7 @@ async function upload(
         Buffer.from(
           `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="logo"\r\nContent-Type: ${opts.contentType ?? "image/png"}\r\n\r\n`,
         ),
-        PNG,
+        opts.bytes ?? PNG,
         Buffer.from("\r\n"),
       ]);
   return a.inject({
@@ -77,6 +84,16 @@ describe("enterprise logo upload (H44)", () => {
     expect(html.statusCode).toBe(400);
     expect((await upload(admin, id, { omitFile: true })).statusCode).toBe(400);
     expect((await upload(await createUser(), id)).statusCode).toBe(403);
+    const { rows } = await pool.query("SELECT logo_url FROM enterprises WHERE id = $1", [id]);
+    expect(rows[0].logo_url).toBeNull();
+  });
+
+  it("refuses a logo over 5 MB with the limit", async () => {
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const id = await enterprise("Heavy Co");
+    const res = await upload(admin, id, { bytes: Buffer.alloc(5 * 1024 * 1024 + 1) });
+    expect(res.statusCode, res.body).toBe(413);
+    expect(res.json().error.details).toEqual({ code: ERROR_REASONS.FILE_TOO_LARGE, maxMb: 5 });
     const { rows } = await pool.query("SELECT logo_url FROM enterprises WHERE id = $1", [id]);
     expect(rows[0].logo_url).toBeNull();
   });

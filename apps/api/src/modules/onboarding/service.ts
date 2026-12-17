@@ -60,7 +60,7 @@ async function loadStepStates(db: Queryable, userId: number, eventKey: string) {
     deferred_until: Date | null;
     config_revision: number;
   }>(
-    "SELECT step,status,deferred_until,config_revision FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2",
+    "SELECT step,status,NULLIF(deferred_until,'infinity') AS deferred_until,config_revision FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2",
     [userId, eventKey],
   );
   return rows.map(

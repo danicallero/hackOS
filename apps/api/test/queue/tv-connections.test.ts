@@ -77,7 +77,14 @@ async function graphRaw(): Promise<{ raw: string; body: TvConnectionsResponse }>
   return { raw: res.body, body: res.json() };
 }
 
-const labels = (g: TvConnectionsResponse) => g.nodes.map((n) => n.label).sort();
+const names = (g: TvConnectionsResponse) =>
+  g.nodes.flatMap((n) => (n.kind === "person" && n.label !== null ? [n.label] : [])).sort();
+
+/** Everybody meets everybody: one section of the graph. */
+async function meetAll(people: number[]) {
+  for (const [i, owner] of people.entries())
+    for (const user of people.slice(i + 1)) await meet(owner, { user });
+}
 
 describe("GET /api/tv/connections eligibility", () => {
   it("is public and empty without connections", async () => {
@@ -101,8 +108,7 @@ describe("GET /api/tv/connections eligibility", () => {
     const { body } = await graphRaw();
     expect(body.edges).toHaveLength(2);
     expect(body.totals).toEqual({ people: 3, companies: 0, connections: 2 });
-    expect(labels(body)).toEqual(["Ana L.", "Berta L.", "Carlos L."]);
-    expect(body.nodes.find((n) => n.label === "Ana L.")?.degree).toBe(2);
+    expect(body.nodes.map((n) => n.degree)).toEqual([2, 1, 1]);
   });
 
   it("keeps the edge when one side deleted its entry", async () => {
@@ -114,23 +120,47 @@ describe("GET /api/tv/connections eligibility", () => {
     expect((await graphRaw()).body.edges).toHaveLength(1);
   });
 
-  it("shows every visible person by name, honoring show_surname, and omits people not sharing", async () => {
+  it("names people of a section honoring show_surname, and omits people not sharing", async () => {
     const shown = await person({ showSurname: true, name: "Sol", surname: "Pérez" });
     const initial = await person({ name: "Rio", surname: "Vega" });
     const hidden = await person({ visible: false, name: "Hidden" });
     const noProfile = await person({ name: "NoProfile", noProfile: true });
-    await meet(shown, { user: initial });
+    const others: number[] = [];
+    for (const name of ["Ada", "Bea", "Cai", "Dora"]) others.push(await person({ name }));
+    await meetAll([shown, initial, ...others]);
     await meet(hidden, { user: noProfile });
     await meet(hidden, { user: shown });
     await meet(noProfile, { user: initial });
     const { body, raw } = await graphRaw();
-    expect(labels(body)).toEqual(["Rio V.", "Sol Pérez"]);
-    expect(body.nodes.every((n) => typeof n.label === "string" && n.label !== "")).toBe(true);
-    expect(body.edges).toHaveLength(1);
-    expect(body.nodes.map((n) => n.degree)).toEqual([1, 1]);
-    expect(body.totals).toEqual({ people: 2, companies: 0, connections: 1 });
+    expect(names(body)).toEqual(["Ada L.", "Bea L.", "Cai L.", "Dora L.", "Rio V.", "Sol Pérez"]);
+    expect(body.edges).toHaveLength(15);
+    expect(body.totals).toEqual({ people: 6, companies: 0, connections: 15 });
     expect(raw).not.toContain("Hidden");
     expect(raw).not.toContain("NoProfile");
+  });
+
+  it("publishes only the names the wall can draw: the nine most connected of a section", async () => {
+    const core: number[] = [];
+    for (let i = 0; i < 9; i++) core.push(await person({ name: `Core${i}` }));
+    await meetAll(core);
+    for (let i = 0; i < 3; i++) {
+      const quiet = await person({ name: `Quiet${i}` });
+      for (const user of core.slice(0, 4)) await meet(quiet, { user });
+    }
+    const { body, raw } = await graphRaw();
+    expect(body.totals.people).toBe(12);
+    expect(body.nodes).toHaveLength(12);
+    expect(names(body)).toEqual(core.map((_, i) => `Core${i} L.`));
+    expect(body.nodes.filter((n) => n.label === null)).toHaveLength(3);
+    expect(raw).not.toContain("Quiet");
+  });
+
+  it("names nobody in a graph too small to have sections", async () => {
+    await meetAll([await person({ name: "Solo" }), await person({ name: "Duo" })]);
+    const { body, raw } = await graphRaw();
+    expect(body.nodes).toHaveLength(2);
+    expect(names(body)).toEqual([]);
+    expect(raw).not.toMatch(/Solo|Duo/);
   });
 
   it("drops a person and all incident edges when sharing is off; degrees count visible people only", async () => {
@@ -413,6 +443,7 @@ describe("bound and density", () => {
     expect(body.nodes).toHaveLength(N);
     expect(body.edges.length).toBeLessThanOrEqual(TV_GRAPH_MAX_EDGES);
     expect(body.nodes.length).toBeLessThanOrEqual(TV_GRAPH_MAX_NODES);
+    expect(names(body).length).toBeLessThanOrEqual(12 * 9);
     expect(raw.length).toBeLessThan(2_000_000);
     expect(elapsed).toBeLessThan(1000);
   });

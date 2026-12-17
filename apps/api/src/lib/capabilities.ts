@@ -122,17 +122,22 @@ export function assertKnownCapabilities(
   }
 }
 
+export const capabilityGuardPolicy = Symbol("capabilityGuardPolicy");
+
 /**
  * Route guard. Requires an authenticated session (request.userId, set by the
  * auth plugin) holding `capability`.
  */
 export function requireCapability(capability: Capability): preHandlerHookHandler {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
-    if (req.userId == null) throw new UnauthorizedError();
-    if (!(await userHasCapability(getRequestAuthorizationContext(req), capability))) {
-      throw new ForbiddenError(`Missing capability: ${capability}`, { capability });
-    }
-  };
+  return Object.assign(
+    async (req: FastifyRequest, _reply: FastifyReply) => {
+      if (req.userId == null) throw new UnauthorizedError();
+      if (!(await userHasCapability(getRequestAuthorizationContext(req), capability))) {
+        throw new ForbiddenError(`Missing capability: ${capability}`, { capability });
+      }
+    },
+    { [capabilityGuardPolicy]: [capability] },
+  );
 }
 
 export async function userHasAnyCapability(
@@ -151,13 +156,16 @@ export async function userHasAnyCapability(
  * (e.g. a judge-view action that operators can also perform).
  */
 export function requireAnyCapability(...capabilities: Capability[]): preHandlerHookHandler {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
-    if (req.userId == null) throw new UnauthorizedError();
-    if (await userHasAnyCapability(getRequestAuthorizationContext(req), capabilities)) return;
-    throw new ForbiddenError(`Missing one of capabilities: ${capabilities.join(", ")}`, {
-      capabilities,
-    });
-  };
+  return Object.assign(
+    async (req: FastifyRequest, _reply: FastifyReply) => {
+      if (req.userId == null) throw new UnauthorizedError();
+      if (await userHasAnyCapability(getRequestAuthorizationContext(req), capabilities)) return;
+      throw new ForbiddenError(`Missing one of capabilities: ${capabilities.join(", ")}`, {
+        capabilities,
+      });
+    },
+    { [capabilityGuardPolicy]: capabilities },
+  );
 }
 
 /** Shared assertion for composed pre-handlers that cannot invoke Fastify's
