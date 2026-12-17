@@ -1,0 +1,267 @@
+/*
+ * The onboarding stage (docs/DESIGN.md, onboarding): a full-screen category wash
+ * with its symbol, translucent cards and light text in both themes. Registered
+ * custom properties let the gradient itself crossfade between steps.
+ */
+@property --journey-from {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+@property --journey-to {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+
+.journey {
+  --journey-from: var(--journey-talk);
+  --journey-to: var(--journey-workshop);
+  --journey-dock-room: 9rem;
+
+  /* The shared primitives read these, so forms keep their own components on the wash. */
+  --background: color-mix(in srgb, var(--journey-to) 62%, black);
+  --foreground: var(--journey-ink);
+  --field-foreground: var(--journey-ink);
+  --card: var(--journey-card);
+  --card-foreground: var(--journey-ink);
+  --primary: var(--journey-ink);
+  --primary-foreground: var(--brand-ink);
+  --secondary: color-mix(in srgb, var(--journey-ink) 16%, transparent);
+  --secondary-foreground: var(--journey-ink);
+  --muted: var(--journey-card);
+  --muted-foreground: var(--journey-ink-secondary);
+  --accent: color-mix(in srgb, var(--journey-ink) 14%, transparent);
+  --accent-foreground: var(--journey-ink);
+  --destructive: var(--journey-error);
+  --destructive-foreground: var(--brand-ink);
+  --success: var(--journey-ink);
+  --success-foreground: var(--brand-ink);
+  --info: var(--journey-ink);
+  --warning: var(--journey-ink);
+  --warning-foreground: var(--journey-ink);
+  --border: color-mix(in srgb, var(--journey-ink) 22%, transparent);
+  --input: var(--journey-outline);
+  --ring: var(--journey-ink);
+  --hackos-shell: transparent;
+  --button-primary-hover: color-mix(in srgb, var(--journey-ink) 88%, var(--brand-ink));
+  --button-primary-pressed: color-mix(in srgb, var(--journey-ink) 78%, var(--brand-ink));
+  --button-secondary-hover: color-mix(in srgb, var(--journey-ink) 22%, transparent);
+  --button-secondary-pressed: color-mix(in srgb, var(--journey-ink) 26%, transparent);
+  --button-outline-border: var(--input);
+  --button-quiet-hover: var(--accent);
+  --button-quiet-pressed: color-mix(in srgb, var(--journey-ink) 20%, transparent);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100dvh;
+  color: var(--journey-ink);
+  background-color: var(--journey-to);
+}
+
+.journey[data-wash="activity"] {
+  --journey-from: var(--journey-activity);
+  --journey-to: var(--journey-talk);
+}
+.journey[data-wash="meal"] {
+  --journey-from: var(--journey-meal);
+  --journey-to: var(--journey-talk);
+}
+.journey[data-wash="workshop"] {
+  --journey-from: var(--journey-workshop);
+  --journey-to: var(--journey-talk);
+}
+.journey[data-wash="games"] {
+  --journey-from: var(--journey-games);
+  --journey-to: var(--journey-workshop);
+}
+.journey[data-wash="ceremony"] {
+  --journey-from: var(--journey-ceremony);
+  --journey-to: var(--journey-workshop);
+}
+.journey[data-wash="deadline"] {
+  --journey-from: var(--journey-deadline);
+  --journey-to: var(--journey-games);
+}
+
+/* Holds still behind the page while a long step scrolls, and takes no room of its own. */
+.journey-backdrop {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  overflow: hidden;
+  pointer-events: none;
+  background-image: linear-gradient(to bottom, var(--journey-from), var(--journey-to) 60%);
+}
+
+.journey-symbol {
+  position: absolute;
+  top: 3.5rem;
+  right: -2.25rem;
+  width: 13rem;
+  height: 13rem;
+  color: var(--journey-symbol);
+  transform: rotate(-12deg);
+}
+
+.journey-body {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto 1fr;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: calc(2rem + env(safe-area-inset-top)) 1rem 0;
+}
+
+.journey-title {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.journey-title:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: var(--hackos-radius-control);
+}
+
+.journey-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.journey-content {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 1.5rem;
+}
+
+/* A focused field must stay clear of the dock it would otherwise scroll under. */
+.journey-content :focus-visible {
+  scroll-margin-block: 2rem var(--journey-dock-room);
+}
+
+.journey-card {
+  border-radius: 1.25rem;
+  background-color: var(--journey-card);
+  padding: 1.25rem;
+}
+
+.journey-dock {
+  --control-height-prominent: 3.25rem;
+
+  position: sticky;
+  bottom: var(--cookie-notice-inset, 0px);
+  z-index: 10;
+  margin-inline: -1rem;
+  padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background-color: var(--journey-to);
+}
+
+.journey-dock:empty {
+  display: none;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .journey-dock {
+    background-color: color-mix(in srgb, var(--journey-to) 82%, transparent);
+    backdrop-filter: blur(16px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .journey-dock {
+    background-color: var(--journey-to);
+    backdrop-filter: none;
+  }
+}
+
+/* An open keyboard or a landscape phone leaves no height to spare for a pinned row. */
+@media (max-height: 30rem) {
+  .journey {
+    --journey-dock-room: 2rem;
+  }
+  .journey-dock {
+    position: static;
+  }
+}
+
+@media (min-width: 64rem) {
+  .journey-body {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 4rem;
+    padding: 5rem 2.5rem 0;
+  }
+  .journey-header {
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+  }
+  .journey-title {
+    font-size: 2.75rem;
+    line-height: 3.25rem;
+  }
+  .journey-symbol {
+    top: auto;
+    right: auto;
+    bottom: -5rem;
+    left: -4rem;
+    width: 30rem;
+    height: 30rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .journey {
+    transition:
+      --journey-from 450ms ease-in-out,
+      --journey-to 450ms ease-in-out;
+  }
+  .journey-symbol {
+    animation:
+      journey-symbol-in 450ms ease-out,
+      journey-symbol-drift 6s ease-in-out infinite alternate;
+  }
+  .journey-enter[data-direction="forward"] {
+    --journey-enter-x: 1.5rem;
+    animation: journey-step-in 320ms ease-out;
+  }
+  .journey-enter[data-direction="back"] {
+    --journey-enter-x: -1.5rem;
+    animation: journey-step-in 320ms ease-out;
+  }
+  .journey-segment > span {
+    transition: background-color 320ms ease-out;
+  }
+}
+
+@keyframes journey-symbol-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes journey-symbol-drift {
+  from {
+    transform: translate(0, 0) rotate(-14deg);
+  }
+  to {
+    transform: translate(0.875rem, 1.125rem) rotate(-10deg) scale(1.03);
+  }
+}
+@keyframes journey-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--journey-enter-x));
+  }
+}

@@ -1,0 +1,178 @@
+"use client";
+
+import type { Icon } from "@phosphor-icons/react";
+import { createContext, useEffect, useRef, useState } from "react";
+import { PageTitle } from "@/components/common/page-title";
+import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+/** The schedule category whose colour a step wears. */
+export type JourneyWash =
+  | "activity"
+  | "meal"
+  | "workshop"
+  | "games"
+  | "talk"
+  | "ceremony"
+  | "deadline";
+
+export interface JourneySegment<Id extends string = string> {
+  id: Id;
+  label: string;
+  /** What the person already answered, e.g. "done"; read after the label. */
+  status?: string;
+  done: boolean;
+}
+
+/** Where `JourneyDock` renders; null outside a stage or before it mounts. */
+export const JourneyDockSlot = createContext<HTMLElement | null>(null);
+
+/**
+ * The full-screen frame every onboarding screen shares: wash, symbol, title,
+ * progress, content and the dock. Changing `screen` plays the transition and
+ * moves focus to the new title; `order` decides which way it slides.
+ */
+export function JourneyStage<Id extends string>({
+  screen,
+  order,
+  wash,
+  symbol: StepSymbol,
+  title,
+  lead,
+  segments = [],
+  current,
+  onOpen,
+  children,
+}: {
+  screen: string;
+  order: number;
+  wash: JourneyWash;
+  symbol: Icon;
+  title: string;
+  lead?: React.ReactNode;
+  segments?: readonly JourneySegment<Id>[];
+  current?: Id;
+  onOpen?: (id: Id) => void;
+  children: React.ReactNode;
+}) {
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  const [shown, setShown] = useState<{
+    screen: string;
+    order: number;
+    direction?: "forward" | "back";
+  }>({ screen, order });
+  if (shown.screen !== screen)
+    setShown({ screen, order, direction: order < shown.order ? "back" : "forward" });
+
+  const stage = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focused = useRef(screen);
+  useEffect(() => {
+    if (focused.current === screen) return;
+    focused.current = screen;
+    stage.current?.scrollIntoView?.({ block: "start" });
+    heading.current?.focus({ preventScroll: true });
+  }, [screen]);
+
+  return (
+    <div ref={stage} className="journey" data-wash={wash}>
+      <PageTitle title={title} />
+      <div aria-hidden="true" className="journey-backdrop">
+        <StepSymbol key={wash} weight="fill" className="journey-symbol" />
+      </div>
+      <div className="journey-body">
+        <header className="journey-header space-y-5">
+          <h1 ref={heading} tabIndex={-1} className="journey-title">
+            {title}
+          </h1>
+          {segments.length > 1 && (
+            <JourneyProgress segments={segments} current={current} onOpen={onOpen} />
+          )}
+          {lead && (
+            <div className="text-muted-foreground max-w-prose text-base text-pretty">{lead}</div>
+          )}
+        </header>
+        <div className="journey-main">
+          <JourneyDockSlot.Provider value={dock}>
+            <div
+              key={screen}
+              data-direction={shown.direction}
+              className="journey-content journey-enter"
+            >
+              {children}
+            </div>
+          </JourneyDockSlot.Provider>
+          <div ref={setDock} className="journey-dock" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JourneyProgress<Id extends string>({
+  segments,
+  current,
+  onOpen,
+}: {
+  segments: readonly JourneySegment<Id>[];
+  current?: Id;
+  onOpen?: (id: Id) => void;
+}) {
+  const { t } = useLocale();
+  const position = segments.findIndex((item) => item.id === current);
+  return (
+    <nav aria-label={t("onboardingProgress")}>
+      <ol className="flex gap-1.5">
+        {segments.map((item, index) => (
+          <li key={item.id} className="min-w-0 flex-1">
+            <button
+              type="button"
+              title={item.label}
+              aria-label={item.status ? `${item.label}, ${item.status}` : item.label}
+              aria-current={index === position ? "step" : undefined}
+              onClick={() => onOpen?.(item.id)}
+              className="journey-segment button-interaction flex h-(--target-min) w-full items-center rounded-sm pointer-coarse:h-(--target-touch)"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "block w-full rounded-full",
+                  index === position ? "h-2" : "h-1",
+                  item.done || index <= position ? "bg-foreground" : "bg-border",
+                )}
+              />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** One translucent surface on the wash. */
+export function JourneyCard({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("journey-card", className)} {...props} />;
+}
+
+/** Icon, title and purpose in one card: the intro's steps and each step's reasons. */
+export function JourneyPoints({
+  points,
+}: {
+  points: readonly { id: string; icon: Icon; title: string; body?: string }[];
+}) {
+  return (
+    <JourneyCard>
+      <ul className="space-y-5">
+        {points.map(({ id, icon: PointIcon, title, body }) => (
+          <li key={id} className="flex gap-4">
+            <PointIcon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-base font-semibold">{title}</p>
+              {body && <p className="text-muted-foreground text-pretty">{body}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </JourneyCard>
+  );
+}
