@@ -44,21 +44,22 @@ change set saves with one `Idempotency-Key`.
 **Disclosure and the TV exception.** The profile stays visible only to people
 who scan the badge, but the public TV connections graph is a documented
 exception to "private" (#934, #935): while `directory_visible` is true, the owner
-appears by name (surname per `show_surname`) with their connections (people and
-company, including sponsor scans) on public event screens. People who do not share
+appears as a dot with their connections (people and company, including sponsor
+scans) on public event screens, and by name (surname per `show_surname`) when among
+the nine most connected people of their group. People who do not share
 do not appear at all: no anonymous dot and no line to or from them. There is no
 separate switch; sharing is the only control. That display and its data are public
 and can be photographed or copied; turning sharing off removes the person and all
 their connections on the next refresh, but cannot retract copies. The sharing
 copy on web and mobile and the onboarding step describe what the screen draws: a dot
 in the connections graph that grows with the people and companies met, lines to them,
-and possibly the name, most likely for well-connected people (the display names at most
-nine of a section's most connected). They must keep saying, before the opt-in, that the
-person is on public screens, that the name may show and that turning sharing off removes
-them; they never promise a name stays hidden, because the public
-`GET /api/tv/connections` payload carries the display name of every sharer with a
-connection, drawn or not. The privacy policy, section 3.4, holds the full detail,
-including that the screen and its data can be photographed or copied. People who already share newly appear publicly, so an announcement to
+and possibly the name, most likely for well-connected people. The public
+`GET /api/tv/connections` payload carries only the names the display can draw
+([`tv-screens.md`](./tv-screens.md)). The copy must keep saying, before the opt-in, that the
+person is on public screens, that the name may show, that the screens can be photographed
+and that turning sharing off removes them; it never promises a name stays hidden, because
+who is named changes with the connections. The privacy policy, section 3.4, says the same
+in full. People who already share newly appear publicly, so an announcement to
 existing users is needed before launch; it is not built here. Organizer privacy
 review is required before launch.
 

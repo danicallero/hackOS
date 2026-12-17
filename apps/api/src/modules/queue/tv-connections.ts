@@ -1,8 +1,10 @@
 import { createHmac } from "node:crypto";
-import type {
-  TvConnectionEdge,
-  TvConnectionNode,
-  TvConnectionsResponse,
+import {
+  detectSections,
+  namedPeople,
+  type TvConnectionEdge,
+  type TvConnectionNode,
+  type TvConnectionsResponse,
 } from "@hackos/shared/tv-connections";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
@@ -234,7 +236,11 @@ export function buildGraph(
     const b = nodes.get(e.b)!;
     return { source: idOf(a.kind, a.internal), target: idOf(b.kind, b.internal) };
   });
-  return { nodes: outNodes, edges: outEdges, truncated, totals };
+  const named = new Set(detectSections(outNodes, outEdges).flatMap(namedPeople));
+  const publicNodes = outNodes.map((n) =>
+    n.kind === "person" && !named.has(n.id) ? { ...n, label: null } : n,
+  );
+  return { nodes: publicNodes, edges: outEdges, truncated, totals };
 }
 
 export async function tvConnections(): Promise<TvConnectionsResponse> {

@@ -864,7 +864,8 @@ they are not device screenshots or proof of native toolbar behavior.
   and closes. A glass panel docked at the bottom, as wide as the cards, holds the
   "Share my profile" switch with a line saying what the checkmark will do (shared,
   not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
-  dot in the connections graph on public screens, and turning sharing off) and
+  dot in the connections graph on public screens, which can be photographed, and
+  turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
   (`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
   only control that saves: the switch just changes the draft, and a save that

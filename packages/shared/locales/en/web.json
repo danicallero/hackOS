@@ -3538,7 +3538,7 @@
   "dietaryAnswerRequired": "Choose your restrictions or untick the box.",
   "publicProfileTitle": "Public profile",
   "publicProfileVisible": "Share my profile",
-  "publicProfileAudience": "People who scan your badge see your profile. While you share your profile, you're a dot in the connections graph on the event's public screens: it grows with the people and companies you meet, and lines link you to them. Your name may show too, especially if you meet a lot of people. Stop sharing and you disappear from the graph.",
+  "publicProfileAudience": "People who scan your badge see your profile. While you share your profile, you're a dot in the connections graph on the event's public screens: it grows with the people and companies you meet, and lines link you to them. Your name may show too, especially if you meet a lot of people. Stop sharing and you disappear from the graph. Those screens can be photographed.",
   "publicProfileShowSurname": "Full surname",
   "publicProfileShowPhoto": "Photo",
   "publicProfileShowProject": "Project and challenges",

@@ -659,7 +659,7 @@ export default function NetworkingProfileScreen() {
           {/* The scanner's screen is an ordinary page, not this wash. */}
           <InkContext.Provider value={PAGE_INK}>
             {previewing && profile && draft && stored ? (
-              <View style={{ flex: 1 }}>
+              <View style={{ backgroundColor: colors.background, flex: 1 }}>
                 <PersonProfileScreen
                   preview={{
                     person: scannedEntry(profile, draft),
