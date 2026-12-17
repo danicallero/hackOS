@@ -25,7 +25,7 @@ placement, routing and the signed-in data.
   `blob:`/`data:image/`/`http(s)` URL). Other schemes are rejected.
 - `logo` is an optional same-origin or CORS-enabled image for non-HackUDC
   events; HackUDC uses the pass strip.
-- `onContinue` renders one footer button: **Skip** until the person downloads,
+- `onContinue` renders one button (in the journey's dock when `guided`): **Skip** until the person downloads,
   copies, shares or opens a network link, then **Continue**.
 
 `useShareImage(event, attendee, format)` is the drawing pipeline on its own

@@ -127,6 +127,7 @@ export const STEP_LEADS: Partial<Record<OnboardingStep, MessageKey>> = {
   networking: "onboardingLeadNetworking",
   mentor_profile: "onboardingLeadMentor",
   rsvp: "onboardingLeadRsvp",
+  share: "onboardingShareLead",
 };
 
 /** Steps whose answers live in My profile: say where to change them afterwards. */
@@ -378,13 +379,11 @@ export function ShareCard({
   onContinue,
   onSkip,
   hideTitle = false,
-  lead,
   guided = false,
 }: {
   onContinue?: () => void;
   onSkip?: () => void;
   hideTitle?: boolean;
-  lead?: string;
   guided?: boolean;
 }) {
   const { me } = useSessionContext();
@@ -392,9 +391,6 @@ export function ShareCard({
   if (!me || !event) return <Spinner className="size-5" />;
   return (
     <div className="space-y-4">
-      {lead && (
-        <p className={guided ? "text-pretty" : "mx-auto w-full max-w-xl text-pretty"}>{lead}</p>
-      )}
       <SocialSharing
         hideTitle={hideTitle}
         photoAction={<ProfilePhoto />}
@@ -417,12 +413,10 @@ export function ShareCard({
 }
 
 export function ShareStep({ decide }: StepProps) {
-  const { t } = useLocale();
   return (
     <ShareCard
       hideTitle
       guided
-      lead={t("onboardingShareLead")}
       onContinue={() => decide("complete")}
       onSkip={() => decide("skip")}
     />

@@ -341,6 +341,7 @@ export function PublicProfileCard({
       <SectionCard
         footerClassName="justify-start"
         stickyFooter={!onboarding}
+        bodyClassName={onboarding && "pt-0"}
         variant="plain"
         footer={
           onboarding ? undefined : (
