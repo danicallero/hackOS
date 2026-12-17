@@ -281,7 +281,8 @@ The page refetches on the `directory` topic's `domain.changed` and when the
 window regains focus. Without event access it shows access denied.
 
 People are added on mobile, which has the scanner; the web diary shows and
-edits what was saved.
+edits what was saved. Both empty tabs say so: who or what will appear there and
+that it is scanned with the app.
 
 ### Collection
 

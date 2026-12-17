@@ -74,6 +74,7 @@ jest.mock("expo-file-system", () => ({
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+  useIsFocused: () => true,
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
 // The help desk section (H61) has its own requests and tests; here it stays out of the call counts.
@@ -312,13 +313,13 @@ describe("NetworkingProfileScreen", () => {
     });
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("networkingHeadline");
-    const eye = screen.getByRole("switch", { name: "directoryCv" });
+    const eye = screen.getByRole("switch", { name: /^directoryCv, / });
     expect(eye.props.accessibilityState.checked).toBe(true);
     expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(1);
 
     await fireEvent.press(eye);
     expect(
-      screen.getByRole("switch", { name: "directoryCv" }).props.accessibilityState.checked,
+      screen.getByRole("switch", { name: /^directoryCv, / }).props.accessibilityState.checked,
     ).toBe(false);
     expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(0.4);
 
@@ -379,7 +380,7 @@ describe("NetworkingProfileScreen", () => {
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("networkingHeadline");
     expect(await screen.findByText("ada")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("switch", { name: "networkingShowGithub" }));
+    await fireEvent.press(screen.getByRole("switch", { name: /^networkingShowGithub, / }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
     await fireEvent.press(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
@@ -480,11 +481,11 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("networkingHeadline");
-    const photoEye = screen.getByRole("switch", { name: "networkingShowPhoto" });
+    const photoEye = screen.getByRole("switch", { name: /^networkingShowPhoto, / });
     expect(photoEye.props.accessibilityState.checked).toBe(false);
     expect(screen.getByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
     expect(screen.getByText("Ada L.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("switch", { name: "networkingShowSurname" }));
+    await fireEvent.press(screen.getByRole("switch", { name: /^networkingShowSurname, / }));
     expect(screen.getByText("Ada Lovelace")).toBeTruthy();
   });
 
@@ -502,7 +503,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(withApplicationCv);
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("networkingHeadline");
-    expect(screen.getByRole("switch", { name: "directoryCv" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: /^directoryCv, / })).toBeTruthy();
     expect(screen.queryByText("networkingCvUpload")).toBeNull();
     expect(screen.queryByText("networkingCvReplace")).toBeNull();
     expect(screen.queryByText("networkingCvRemove")).toBeNull();
@@ -522,10 +523,10 @@ describe("NetworkingProfileScreen", () => {
     });
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("networkingHeadline");
-    expect(screen.queryByRole("switch", { name: "directoryCv" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: /^directoryCv, / })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvUpload" }));
 
-    const eye = await screen.findByRole("switch", { name: "directoryCv" });
+    const eye = await screen.findByRole("switch", { name: /^directoryCv, / });
     const [path, init] = mockApiFetch.mock.calls[1];
     expect(path).toBe("/api/me/public-profile/cv");
     expect(init.method).toBe("POST");
@@ -575,7 +576,9 @@ describe("NetworkingProfileScreen", () => {
     buttons.find((button) => button.text === "remove")?.onPress?.();
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(3));
     expect(mockApiFetch.mock.calls[2][1].method).toBe("DELETE");
-    await waitFor(() => expect(screen.queryByRole("switch", { name: "directoryCv" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("switch", { name: /^directoryCv, / })).toBeNull(),
+    );
     expect(screen.getByRole("button", { name: "networkingCvUpload" })).toBeTruthy();
     alert.mockRestore();
   });

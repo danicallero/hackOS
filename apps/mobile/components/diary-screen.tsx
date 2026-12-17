@@ -1,11 +1,17 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import {
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { AppRefreshControl } from "@/components/app-refresh-control";
-import { BadgeLinkActions, type ScanActionLabels } from "@/components/badge-link-actions";
+import { BadgeLinkActions, CONTACT_SCAN_LABELS } from "@/components/badge-link-actions";
 import { CompanyAlbum } from "@/components/company-album";
 import {
   CompanyCelebration,
@@ -15,6 +21,7 @@ import {
   ConnectionCelebration,
   type ConnectionCelebrationTarget,
 } from "@/components/connection-celebration";
+import { ContactsTutorial } from "@/components/contacts-tutorial";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { DiaryPersonRow, PERSON_ROW_TEXT_INSET } from "@/components/diary-person-row";
 import { FavouriteStar } from "@/components/favourite-star";
@@ -53,6 +60,7 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { showFailure } from "@/lib/show-failure";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
@@ -60,13 +68,6 @@ import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
-
-const SCAN_LABELS: ScanActionLabels = {
-  nfc: "diaryScanNfc",
-  qr: "personScanBadgeCode",
-  manual: "personEnterBadgeCode",
-  options: "diaryScanOptions",
-};
 
 type ScanInput = "nfc" | "qr" | "manual";
 type DiarySection = "people" | "companies";
@@ -441,6 +442,27 @@ export function DiaryScreen() {
   );
 
   const inputOpen = input !== null;
+  const focused = useIsFocused();
+  const engaged =
+    inputOpen ||
+    scanning ||
+    celebration !== null ||
+    companyCelebration !== null ||
+    noteTarget !== null ||
+    wallet.open;
+  // A visit that began with a scan or a tag link ends in its own result, so the tutorial waits
+  // for the next one.
+  const [engagedThisVisit, setEngagedThisVisit] = useState(false);
+  useEffect(() => {
+    if (!focused) setEngagedThisVisit(false);
+    else if (engaged) setEngagedThisVisit(true);
+  }, [focused, engaged]);
+  const tutorial = useFirstVisitTutorial({
+    name: "contacts",
+    userId,
+    ready: !engagedThisVisit,
+    interrupted: !focused || engaged,
+  });
   // Search and the favorites filter apply to People only, once there is
   // anyone to search; Companies shows the header without them.
   const searchable = section === "people" && (entries?.length ?? 0) > 0;
@@ -589,10 +611,11 @@ export function DiaryScreen() {
       ) : null}
       <BadgeLinkActions
         testID="diary-scan"
-        labels={SCAN_LABELS}
+        labels={CONTACT_SCAN_LABELS}
         disabled={scanning || inputOpen}
         onNfc={() => setInput("nfc")}
         onAlternative={setInput}
+        onHelp={tutorial.show}
       />
       <SegmentedControl
         label={t("diaryViews")}
@@ -621,7 +644,11 @@ export function DiaryScreen() {
               <RequestFeedback loading={loading} error={null} onRetry={() => void load()} />
             )
           ) : entries.length === 0 && !loadError ? (
-            <EmptyState icon="person.2.crop.square.stack" title={t("diaryEmptyTitle")} />
+            <EmptyState
+              icon="person.2.crop.square.stack"
+              title={t("diaryEmptyTitle")}
+              description={t("diaryEmptyDescription")}
+            />
           ) : visible.length === 0 && !loadError ? (
             activeFavourites && !activeQuery.trim() ? (
               <EmptyState icon="star" title={t("diaryNoFavourites")} />
@@ -701,6 +728,7 @@ export function DiaryScreen() {
         />
       </QrCameraModal>
       {noteEditor}
+      <ContactsTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
     </>
   );
 
