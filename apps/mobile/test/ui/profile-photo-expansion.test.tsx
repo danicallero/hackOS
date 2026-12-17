@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
+import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import {
   type ProfileAvatarCollapseController,
@@ -25,9 +26,11 @@ import {
 import { renderMobile } from "./render";
 
 let mockReducedMotion = false;
-// Expose the scroll worklets as plain callbacks so a pull can be replayed.
+// Expose the scroll worklets as plain callbacks so a pull can be replayed, and keep shared values
+// across renders, which the stock mock recreates.
 jest.mock("react-native-reanimated", () => ({
   ...require("react-native-reanimated/mock"),
+  useSharedValue: (initial: unknown) => require("react").useRef({ value: initial }).current,
   useReducedMotion: () => mockReducedMotion,
   useAnimatedScrollHandler: (handlers: unknown) => handlers,
 }));
@@ -181,8 +184,12 @@ describe("pulling a profile photo open (H7, H55)", () => {
   const onRefresh = jest.fn();
   let controller: ProfileAvatarCollapseController;
 
-  function Screen({ image }: { image: string | null }) {
-    controller = useProfileAvatarCollapse(undefined, { onExpand });
+  let setImage: (image: string | null) => void;
+
+  function Screen({ initial }: { initial: string | null }) {
+    const [image, changeImage] = useState(initial);
+    setImage = changeImage;
+    controller = useProfileAvatarCollapse(undefined, { insetAdjusted: false, onExpand });
     return (
       <View testID="host" onLayout={controller.onHostLayout}>
         <View testID="refresh">
@@ -207,7 +214,7 @@ describe("pulling a profile photo open (H7, H55)", () => {
 
   async function open(image: string | null = "https://example.test/photo.jpg") {
     jest.useFakeTimers();
-    const view = await renderMobile(<Screen image={image} />);
+    await renderMobile(<Screen initial={image} />);
     const frame = { x: 145, y: 124, width: 112, height: 112 };
     const at = (x: number, y: number, width: number, height: number) => ({
       current: {
@@ -223,7 +230,6 @@ describe("pulling a profile photo open (H7, H55)", () => {
       controller.onAnchorLayout({ nativeEvent: { layout: frame } } as never);
       jest.advanceTimersByTime(1500);
     });
-    return view;
   }
   async function load(width = 1024, height = 1024) {
     await fireEvent(
@@ -312,11 +318,11 @@ describe("pulling a profile photo open (H7, H55)", () => {
   });
 
   it("closes when the photo is removed", async () => {
-    const view = await open();
+    await open();
     await load();
     await act(async () => controller.setPhotoExpanded(true));
     expect(controller.expanded).toBe(true);
-    await view.rerender(<Screen image={null} />);
+    await act(async () => setImage(null));
     expect(controller.expanded).toBe(false);
   });
 
