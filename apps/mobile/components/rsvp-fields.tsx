@@ -1,10 +1,11 @@
 import { Text, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { SegmentedControl } from "@/components/segmented-control";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
-import { colors, space, type } from "@/theme";
+import { space, type } from "@/theme";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 
@@ -23,6 +24,7 @@ export function RsvpFields({
   showTitle?: boolean;
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   const values = [t("rsvpYes"), t("rsvpNo"), t("rsvpUnsure")];
   if (!items.length) return null;
   return (
@@ -33,12 +35,12 @@ export function RsvpFields({
           <View key={item.activityId}>
             {index > 0 ? <Separator /> : null}
             <View style={{ gap: space.sm, padding: space.lg }}>
-              <Text selectable style={{ color: colors.label, fontSize: type.body.fontSize }}>
+              <Text selectable style={{ color: ink.label, fontSize: type.body.fontSize }}>
                 {item.name}
               </Text>
               <Text
                 selectable
-                style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
               >
                 {formatDeviceClock(item.date, language, {
                   weekday: "short",
@@ -51,7 +53,7 @@ export function RsvpFields({
               {item.description ? (
                 <Text
                   selectable
-                  style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                  style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
                 >
                   {item.description}
                 </Text>
@@ -59,7 +61,7 @@ export function RsvpFields({
               {disabled || item.locked ? (
                 <Text
                   selectable
-                  style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}
+                  style={{ color: ink.secondaryLabel, fontSize: type.body.fontSize }}
                 >
                   {answer ? values[ANSWERS.indexOf(answer)] : t("rsvpUnanswered")}
                   {item.locked ? ` · ${t("rsvpClosed")}` : ""}
@@ -67,6 +69,7 @@ export function RsvpFields({
               ) : (
                 <SegmentedControl
                   label={item.name}
+                  appearance={ink.scheme}
                   values={values}
                   selectedIndex={answer ? ANSWERS.indexOf(answer) : -1}
                   onChange={(selected) => {

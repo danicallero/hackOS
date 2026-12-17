@@ -113,7 +113,8 @@ The facade still requires every open meal in a self submission.
 
 - `CateringRsvpSection` (`{ userId, onDirtyChange?, onSaved?, footer? }`) shows
   an empty state without offered RSVPs. `CateringRsvpForm` is the controlled variant
-  (`items`, `save`, `formId`) for a host such as the onboarding flow.
+  (`items`, `save`, `formId`) for a host such as the onboarding flow, where
+  `submitLabel` makes it require an answer to every open item before moving on.
 - `CateringSettingsPanel` (`{ scheduleId, onController }`) has no Save of its own:
   it hands the host a controller (`dirty`, `invalid`, `save()`), and the schedule
   editor calls it from its single Save after the entry itself saved (the settings
@@ -158,8 +159,8 @@ attendance kind. It filters data and never grants access (H8).
 An activity that asks nobody is marked in Manage Schedule (or while creating it)
 and only then appears here.
 
-- Attendees change their answers in the onboarding RSVP step (listed only
-  while they still have an open item to answer) and in My profile › RSVP
+- Attendees change their answers in the onboarding RSVP step (listed
+  while any of them can still be answered or changed) and in My profile › RSVP
   (always available with event access). Mobile Account uses the same
   yes/no/unsure API and shows open activities and closed answers; next-entry
   profile tasks include pending activity RSVPs for every eligible attendee.

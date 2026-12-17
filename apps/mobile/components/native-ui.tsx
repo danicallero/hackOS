@@ -613,12 +613,23 @@ export function LegacyScreenHeader({
             style={{
               alignItems: "center",
               flexDirection: "row",
+              // Actions that do not fit beside a page title at large text go below it.
+              flexWrap: inlineTitle ? "nowrap" : "wrap",
               justifyContent: "space-between",
               paddingBottom: 4,
               paddingTop: 8,
             }}
           >
-            <View style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 4 }}>
+            <View
+              style={{
+                alignItems: "center",
+                flexBasis: inlineTitle ? 0 : "auto",
+                flexGrow: 1,
+                flexShrink: 1,
+                flexDirection: "row",
+                gap: 4,
+              }}
+            >
               {leading}
               {inlineTitle ? null : (
                 <Text

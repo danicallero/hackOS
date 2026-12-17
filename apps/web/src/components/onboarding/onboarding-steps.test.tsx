@@ -1,0 +1,202 @@
+import { act, useEffect, useRef } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+const mocks = vi.hoisted(() => ({
+  me: {} as Record<string, unknown>,
+  patch: vi.fn(),
+  refresh: vi.fn().mockResolvedValue(undefined),
+  saved: vi.fn(),
+}));
+
+vi.mock("@/lib/session", () => ({
+  useSessionContext: () => ({ me: mocks.me, refresh: mocks.refresh }),
+}));
+vi.mock("@/lib/api", () => ({
+  ApiError: class ApiError extends Error {},
+  api: { get: vi.fn(), patch: mocks.patch },
+}));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/i18n", () => ({
+  languageName: (language: string) => language,
+  pickText: (text: Record<string, string>) => text.en,
+  useLocale: () => ({ language: "en", t: (key: string) => key }),
+}));
+vi.mock("@/hooks/use-unsaved-changes-guard", () => ({ useUnsavedChangesGuard: () => {} }));
+vi.mock("@/hooks/use-shirt-sizes", () => ({ useShirtSizes: () => ({ sizes: [], error: null }) }));
+vi.mock("@/hooks/use-food-intolerances", () => ({
+  useFoodIntolerances: () => ({ intolerances: [{ id: 3, label: { en: "Gluten" } }], error: null }),
+}));
+vi.mock("@/hooks/use-own-helper-profile", () => ({
+  useOwnHelperProfile: () => ({ data: null }),
+}));
+vi.mock("@/app/(app)/help-desk/availability-editor", () => ({ AvailabilityEditor: () => null }));
+vi.mock("@/components/onboarding/social-sharing", () => ({ SocialSharing: () => null }));
+vi.mock("@/components/profile/public-profile-card", () => ({ PublicProfileCard: () => null }));
+vi.mock("@/components/common/multi-select", () => ({ MultiSelect: () => null }));
+vi.mock("@/components/profile/mentor-profile-editor", () => ({
+  MentorProfileEditor: function Editor({
+    onSaved,
+    onDirtyChange,
+    publishOnSave,
+  }: {
+    onSaved: () => void;
+    onDirtyChange: (dirty: boolean) => void;
+    publishOnSave: boolean;
+  }) {
+    useEffect(() => onDirtyChange(true), [onDirtyChange]);
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          mocks.saved(publishOnSave);
+          onSaved();
+        }}
+      />
+    );
+  },
+}));
+
+import { DietaryStep } from "./dietary-step";
+import { LeaveContext, type LeaveHandle, MentorStep, type StepProps } from "./onboarding-steps";
+
+let container: HTMLDivElement;
+let root: Root;
+const decide = vi.fn();
+const props = (overrides: Partial<StepProps> = {}): StepProps => ({
+  allowed: ["complete", "defer", "skip", "decline"],
+  status: "pending",
+  pending: false,
+  decide,
+  ...overrides,
+});
+const titleOf = (button: Element) => {
+  const title = button.getAttribute("aria-labelledby");
+  return (title ? document.getElementById(title) : button)?.textContent;
+};
+const button = (label: string) =>
+  [...container.querySelectorAll("button")].find((item) => titleOf(item) === label);
+const click = (label: string) =>
+  act(async () => {
+    const found = button(label);
+    if (!found) throw new Error(`no button ${label}`);
+    found.click();
+  });
+
+beforeEach(() => {
+  decide.mockReset();
+  mocks.patch.mockReset().mockResolvedValue({});
+  mocks.saved.mockReset();
+  mocks.me = {
+    id: 7,
+    name: "Ana",
+    surname: "Pérez",
+    language: "en",
+    shirtSize: "M",
+    foodIntolerances: [],
+    foodIntoleranceNotes: null,
+    dietaryConfirmedAt: null,
+    profileLocked: false,
+    dietaryLocked: false,
+  };
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("DietaryStep (#933, H7)", () => {
+  it("never takes an untouched question for an answer", async () => {
+    await act(async () => root.render(<DietaryStep {...props()} />));
+    await click("onboardingSaveAndContinue");
+    expect(mocks.patch).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("onboardingDietaryChoose");
+
+    await click("onboardingDietaryNone");
+    await click("onboardingSaveAndContinue");
+    expect(mocks.patch).toHaveBeenCalledWith(
+      "/api/me",
+      expect.objectContaining({ foodIntolerances: [], foodIntoleranceNotes: null }),
+    );
+    expect(decide).toHaveBeenCalledWith("complete");
+  });
+
+  it("reads back what the invite form recorded, to confirm or change", async () => {
+    Object.assign(mocks.me, {
+      foodIntolerances: [3],
+      foodIntoleranceNotes: "No nuts",
+      dietaryConfirmedAt: "2026-10-01T00:00:00.000Z",
+    });
+    await act(async () => root.render(<DietaryStep {...props({ allowed: [] })} />));
+    expect(container.textContent).toContain("Gluten");
+    expect(container.textContent).toContain("No nuts");
+    await click("change");
+    expect(button("onboardingDietarySome")?.getAttribute("aria-checked")).toBe("true");
+    await click("cancel");
+    await click("onboardingDietaryCorrect");
+    expect(mocks.patch).not.toHaveBeenCalled();
+    expect(decide).toHaveBeenCalledWith("complete");
+  });
+
+  it("offers no change once locked, and says who can fix it", async () => {
+    Object.assign(mocks.me, { dietaryLocked: true });
+    await act(async () => root.render(<DietaryStep {...props({ allowed: [] })} />));
+    expect(button("change")).toBeUndefined();
+    expect(container.textContent).toContain("onboardingDietaryLocked");
+    await click("onboardingContinue");
+    expect(decide).toHaveBeenCalledWith("complete");
+  });
+});
+
+describe("MentorStep (H61, H62)", () => {
+  let leave: { current: LeaveHandle | null };
+  function Host(step: StepProps) {
+    const ref = useRef<LeaveHandle | null>(null);
+    leave = ref;
+    return (
+      <LeaveContext.Provider value={ref}>
+        <MentorStep {...step} />
+      </LeaveContext.Provider>
+    );
+  }
+
+  it("shows each option with its consequence, and only the ones the server allows", async () => {
+    await act(async () => root.render(<Host {...props()} />));
+    expect(container.textContent).toContain("onboardingNotTechnicalBody");
+    await click("onboardingNotTechnical");
+    expect(decide).toHaveBeenCalledWith("decline");
+    await act(async () => root.render(<Host {...props({ allowed: ["complete", "defer"] })} />));
+    expect(button("onboardingNotTechnical")).toBeUndefined();
+  });
+
+  it("publishes only from its last button; leaving early keeps the edits unpublished", async () => {
+    await act(async () => root.render(<Host {...props()} />));
+    await click("onboardingMentorYes");
+    let left: boolean | undefined;
+    await act(async () => {
+      left = await leave.current?.draft?.();
+    });
+    expect(left).toBe(true);
+    expect(mocks.saved).toHaveBeenLastCalledWith(false);
+    expect(decide).not.toHaveBeenCalled();
+
+    await click("onboardingNext");
+    await click("onboardingMentorPublish");
+    expect(mocks.saved).toHaveBeenLastCalledWith(true);
+    expect(decide).toHaveBeenCalledWith("complete");
+  });
+
+  it("reopens a finished profile on its fields and keeps it published", async () => {
+    await act(async () => root.render(<Host {...props({ status: "completed", allowed: [] })} />));
+    expect(container.textContent).not.toContain("onboardingMentorQuestion");
+    await click("onboardingNext");
+    await click("onboardingSaveAndContinue");
+    expect(mocks.saved).toHaveBeenLastCalledWith(true);
+  });
+});
