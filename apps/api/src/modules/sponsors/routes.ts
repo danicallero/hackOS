@@ -15,6 +15,7 @@ import { BadRequestError, ForbiddenError, UnauthorizedError } from "../../lib/er
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
+import { readUpload, UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { putObject } from "../../lib/storage.js";
@@ -670,19 +671,17 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         querystring: z.object({ variant: z.enum(["default", "negative"]).default("default") }),
         summary: "Upload enterprise logo",
         description:
-          "Stores a logo for the caller's exact sponsor enterprise or for a global administrator (H44).",
+          "Stores a logo for the caller's exact sponsor enterprise or for a global administrator (H44). Up to 5 MB; a larger file answers 413 `file_too_large` with `details.maxMb`.",
       },
     },
     async (req) => {
-      const file = await req.file();
-      if (!file) throw new BadRequestError("No file uploaded");
+      const { file, bytes } = await readUpload(req, UPLOAD_MAX_BYTES);
       const ext = CONTENT_TYPE_EXT[file.mimetype as keyof typeof CONTENT_TYPE_EXT];
       if (!ext) {
         throw new BadRequestError(
           `Unsupported image type ${file.mimetype}. Allowed: ${Object.keys(CONTENT_TYPE_EXT).join(", ")}`,
         );
       }
-      const bytes = await file.toBuffer();
       const operation = createHash("sha256")
         .update(req.idempotency?.key ?? `${Date.now()}-${Math.random()}`)
         .digest("hex")

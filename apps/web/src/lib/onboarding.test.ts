@@ -2,7 +2,6 @@ import type { ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { describe, expect, it, vi } from "vitest";
 import {
   currentStep,
-  deferUntilTomorrow,
   hasPendingOnboarding,
   type OnboardingState,
   onboardingAfterConfirm,
@@ -60,12 +59,12 @@ describe("onboarding resume helpers", () => {
     expect(hasPendingOnboarding(null)).toBe(false);
   });
 
-  it("defers to tomorrow morning, always in the future", () => {
-    const now = new Date("2026-11-10T23:30:00");
-    const until = new Date(deferUntilTomorrow(now));
-    expect(until.getTime()).toBeGreaterThan(now.getTime());
-    expect(until.getDate()).toBe(11);
-    expect(until.getHours()).toBe(9);
+  it("still owes what was put off with Later, never what was skipped or declined", () => {
+    const only = (status: ResolvedOnboardingStep["status"]) =>
+      hasPendingOnboarding({ ...state, steps: [step("rsvp", status)] });
+    expect(only("deferred")).toBe(true);
+    expect(only("skipped")).toBe(false);
+    expect(only("declined")).toBe(false);
   });
 });
 

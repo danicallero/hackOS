@@ -67,9 +67,8 @@ mode. The countdown remains available as a block of the `live` composition.
 
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
-(#934, #935). Only people who share their networking profile are in the data, so
-every person node carries a name; the view still treats a missing label
-defensively. There is no stats row, legend or caption: the header and the graph
+(#934, #935). Only people who share their networking profile are in the data, and
+only the people the view can name carry one; every other person has a null label. There is no stats row, legend or caption: the header and the graph
 are all there is. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
@@ -86,7 +85,8 @@ are all there is. Display rules:
   frame a logo: a rounded tile in the demo is part of the seeded SVG itself. The logos are the already-public sponsor URLs (`logoUrl`,
   `logoNegativeUrl` on company nodes); the web app sets no CSP and `<image>` needs
   no CORS since nothing reads pixels.
-- Sections: `detectSections` runs a deterministic label propagation over the
+- Sections: `detectSections` (shared with the API, which uses it to decide whose name
+  to publish) runs a deterministic label propagation over the
   people over **person-person links only**: company links are ignored, because at a
   sponsor-scan event every person links to most sponsors and they would merge all groups
   into one (visit order comes from a hash of the id, never `Math.random`). A company's
@@ -142,7 +142,8 @@ are all there is. Display rules:
   is all origin: that made logos appear in the top-left corner on load). An update that
   replaces nearly every id (the hourly id rotation) is a crossfade in place: new nodes
   fade in at their final spot at full size, old ones fade out where they are. Names are placed only once the camera settles, by
-  `selectLabels` (only the section's top 9 people by degree, `TOP_LABELS`; ones that do not fit are dropped, never overlapped, in small plain text with no
+  `selectLabels` (only the section's top 9 people by degree, `namedPeople` in
+  `@hackos/shared/tv-connections`; ones that do not fit are dropped, never overlapped, in small plain text with no
   stroke, halo or box; the overview names nobody; every node is an obstacle;
   collision-free, inside the frame), and fade in. Nothing else is drawn on the canvas: no caption.
 - Motion: the loop pauses while the page is hidden; with
@@ -369,8 +370,11 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   edge). A person–company edge exists only for a visible person. Both person
   endpoints must be visible, so turning sharing off removes every incident edge,
   and `degree` and `totals` count visible people only.
-- **Labels.** A person's `label` is always their display name (surname only if
-  `show_surname`, else initial); it is never null. Company label is its name.
+- **Labels.** The body is public, so it carries only the person names the wall can
+  draw: the API runs the same `detectSections` on the bounded snapshot and keeps the
+  display name (surname only if `show_surname`, else initial) of the nine most connected
+  people of each section (`namedPeople`). Everyone else's `label` is null, and a graph
+  with no sections names nobody. Company label is its name.
   No photos. Company nodes (only) also carry `logoUrl` and `logoNegativeUrl`
   (`string | null`): the already-public sponsor logo fields, in the same form
   as `/api/public/sponsors` and the sponsors TV mode
@@ -388,5 +392,5 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   deterministically (degree, kind, internal id), nodes left without an edge are
   omitted, and `truncated` is `true`. `totals` and each node's `degree` always
   describe the full eligible graph.
-- **Never in the body:** user ids, emails, notes, stars, timestamps.
+- **Never in the body:** names the wall does not draw, user ids, emails, notes, stars, timestamps.
 <!-- END connections-graph-api -->

@@ -1,4 +1,5 @@
 import { EDITION_CLOSED_CODE } from "@hackos/shared/editions";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { MAINTENANCE_CODE, MAINTENANCE_STATUS } from "@hackos/shared/maintenance";
 
 /**
@@ -41,6 +42,17 @@ export class ForbiddenError extends AppError {
 export class NotFoundError extends AppError {
   constructor(message = "Not found", details?: Record<string, unknown>) {
     super(404, "not_found", message, details);
+  }
+}
+
+/** An upload over the limit that applies to it, which clients show from `maxMb` (H12, H16, H28, H44). */
+export class FileTooLargeError extends AppError {
+  constructor(maxBytes: number) {
+    const maxMb = maxBytes / (1024 * 1024);
+    super(413, "payload_too_large", `File exceeds maximum size of ${maxMb} MB`, {
+      code: ERROR_REASONS.FILE_TOO_LARGE,
+      maxMb,
+    });
   }
 }
 

@@ -151,24 +151,30 @@ export function ProfileCard({
       <DetailRow
         key="location"
         icon="mappin"
-        label={t("directoryLocation")}
+        label={t("networkingLocation")}
         value={locationNote ?? ""}
         valueNode={
-          <TextInput
-            accessibilityLabel={t("networkingLocation")}
-            maxLength={edit.locationMax}
-            onChangeText={edit.onLocationNote}
-            placeholder={t("networkingLocationPlaceholder")}
-            keyboardAppearance={ink.scheme}
-            placeholderTextColor={ink.tertiaryLabel}
-            style={{
-              color: ink.label,
-              fontSize: type.callout.fontSize,
-              lineHeight: 22,
-              padding: 0,
-            }}
-            value={edit.locationNote}
-          />
+          <>
+            <TextInput
+              accessibilityLabel={t("networkingLocation")}
+              accessibilityHint={t("networkingLocationHint")}
+              maxLength={edit.locationMax}
+              onChangeText={edit.onLocationNote}
+              placeholder={t("networkingLocationPlaceholder")}
+              keyboardAppearance={ink.scheme}
+              placeholderTextColor={ink.tertiaryLabel}
+              style={{
+                color: ink.label,
+                fontSize: type.callout.fontSize,
+                lineHeight: 22,
+                padding: 0,
+              }}
+              value={edit.locationNote}
+            />
+            <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+              {t("networkingLocationHint")}
+            </Text>
+          </>
         }
       />,
     );
@@ -248,22 +254,27 @@ export function ProfileCard({
           ) : null}
         </Animated.View>
         {edit ? (
-          <TextInput
-            accessibilityLabel={t("networkingHeadline")}
-            maxLength={edit.headlineMax}
-            onChangeText={edit.onHeadline}
-            placeholder={t("networkingHeadline")}
-            keyboardAppearance={ink.scheme}
-            placeholderTextColor={ink.tertiaryLabel}
-            style={{
-              color: ink.secondaryLabel,
-              fontSize: type.callout.fontSize,
-              lineHeight: 21,
-              minWidth: 160,
-              textAlign: "center",
-            }}
-            value={edit.headline}
-          />
+          <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
+            <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
+              {t("networkingHeadline")}
+            </Text>
+            <TextInput
+              accessibilityLabel={t("networkingHeadline")}
+              maxLength={edit.headlineMax}
+              onChangeText={edit.onHeadline}
+              placeholder={t("networkingHeadlinePlaceholder")}
+              keyboardAppearance={ink.scheme}
+              placeholderTextColor={ink.tertiaryLabel}
+              style={{
+                color: ink.label,
+                fontSize: type.callout.fontSize,
+                lineHeight: 21,
+                minWidth: 160,
+                textAlign: "center",
+              }}
+              value={edit.headline}
+            />
+          </View>
         ) : headline ? (
           <Text
             selectable

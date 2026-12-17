@@ -3,6 +3,7 @@
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
+import { useEffect } from "react";
 import { Spinner } from "@/components/common/spinner";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
@@ -29,17 +30,30 @@ const BADGE = cn(
  * authenticated photo route. People who scanned the owner see it only when
  * the public profile's photo switch is on. A camera control on the avatar
  * opens the file picker, or a change/remove menu once a photo exists.
+ * Only the public profile editor passes `publicProfile`: what it uploads is
+ * also shown on that profile, in the same request.
  */
 export function ProfilePhoto({
   size = "md",
   variant = "avatar",
+  publicProfile,
 }: {
   size?: "md" | "lg";
   variant?: "avatar" | "button";
+  publicProfile?: { onShown: () => void; onBusyChange: (busy: boolean) => void };
 } = {}) {
   const { me, refresh } = useSessionContext();
   const { t } = useLocale();
-  const { input, pick, remove, pending, error } = usePhotoUpload("/api/me/photo", refresh);
+  const { input, pick, remove, pending, error } = usePhotoUpload(
+    "/api/me/photo",
+    refresh,
+    publicProfile?.onShown,
+  );
+  const onBusyChange = publicProfile?.onBusyChange;
+  useEffect(() => {
+    onBusyChange?.(pending !== null);
+    return () => onBusyChange?.(false);
+  }, [onBusyChange, pending]);
   if (!me) return null;
 
   const triggerClass = variant === "button" ? buttonVariants({ variant: "outline" }) : BADGE;

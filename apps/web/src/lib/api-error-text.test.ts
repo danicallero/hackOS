@@ -5,7 +5,7 @@ import commonGl from "@hackos/shared/locales/gl/common.json";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { translateMessage } from "@/lib/i18n";
+import { type Translate, translateMessage } from "@/lib/i18n";
 
 const tGl = (key: Parameters<typeof translateMessage>[1]) => translateMessage("gl", key);
 
@@ -17,6 +17,15 @@ describe("apiErrorText", () => {
     const text = apiErrorText(err, tGl, "fallback");
     expect(text).toBe(commonGl.apiError_idempotency_in_flight);
     expect(text).not.toContain("English server text");
+  });
+
+  it("names the limit an oversize upload exceeded", () => {
+    const err = new ApiError(413, "payload_too_large", "English", {
+      code: ERROR_REASONS.FILE_TOO_LARGE,
+      maxMb: 2,
+    });
+    const t: Translate = (key, values) => translateMessage("gl", key, values);
+    expect(apiErrorText(err, t, "fb")).toBe("O ficheiro supera o límite de 2 MB.");
   });
 
   it("uses generic localized copy by status for unknown reasons", () => {
