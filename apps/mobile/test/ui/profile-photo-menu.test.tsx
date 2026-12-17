@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 const mockApiFetch = jest.fn();
@@ -102,6 +102,25 @@ describe("ProfilePhotoMenu (#934)", () => {
     );
     expect(mockMenu?.actions.map((action) => action.id)).toEqual(["camera", "library", "remove"]);
     expect(screen.getByLabelText("profilePhotoChange")).toBeTruthy();
+  });
+
+  it("offers enlarging as an accessibility action only when the photo can open (H7, H55)", async () => {
+    const onEnlarge = jest.fn();
+    const image = "/api/users/1/photo?v=1";
+    await renderMobile(
+      <ProfilePhotoMenu name="Ada Lovelace" image={image} size={96} onEnlarge={onEnlarge} />,
+    );
+    const avatar = screen.getByLabelText("profilePhotoChange");
+    expect(avatar.props.accessibilityActions).toEqual([
+      { name: "enlarge", label: "profilePhotoEnlarge" },
+    ]);
+    await fireEvent(avatar, "accessibilityAction", { nativeEvent: { actionName: "enlarge" } });
+    expect(onEnlarge).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no enlarge action without a photo to open (H7, H55)", async () => {
+    await renderMobile(<ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />);
+    expect(screen.getByLabelText("profilePhotoAdd").props.accessibilityActions).toBeUndefined();
   });
 
   it("crops to a centered square, uploads a JPEG with an idempotency key and refreshes me", async () => {

@@ -27,6 +27,7 @@ jest.mock("react-native-gesture-handler", () => {
     "maxPointers",
     "hitSlop",
     "shouldCancelWhenOutside",
+    "simultaneousWithExternalGesture",
     "onBegin",
     "onStart",
     "onUpdate",

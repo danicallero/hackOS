@@ -33,6 +33,7 @@ import {
   profileGooeyProgress,
   resolveProfileCameraTarget,
 } from "@/lib/profile-avatar-collapse";
+import { PROFILE_PHOTO_REST } from "@/lib/profile-photo-expansion";
 import { renderMobile } from "./render";
 
 jest.mock("@/components/person-avatar", () => ({
@@ -48,7 +49,10 @@ jest.mock("react-native-reanimated", () => ({
 const mockHaptic = jest.fn();
 jest.mock("@/lib/haptics", () => ({ haptic: (intent: string) => mockHaptic(intent) }));
 let mockOcclusionRegion: { x: number; y: number; width: number; height: number } | null = null;
-jest.mock("@/lib/fold-region", () => ({ useOcclusionRegion: () => mockOcclusionRegion }));
+jest.mock("@/lib/fold-region", () => ({
+  useOcclusionRegion: () => mockOcclusionRegion,
+  useVerticalBarEdge: () => null,
+}));
 let mockCutoutRects: { left: number; top: number; width: number; height: number }[] = [];
 jest.mock("@/modules/camera-capabilities", () => ({
   __esModule: true,
@@ -79,6 +83,11 @@ jest.mock("@react-native-masked-view/masked-view", () => {
   };
 });
 
+const closedPhoto = {
+  expansion: { value: PROFILE_PHOTO_REST },
+  open: { value: false },
+  pull: { value: 0 },
+};
 const start = { left: 100, top: 260, width: 112, height: 112 };
 const island = {
   left: 138.335,
@@ -520,15 +529,23 @@ describe("profile camera target", () => {
     [430, 932, 59],
     [440, 956, 62],
   ])("targets a Dynamic Island inside the hardware island on %i pt wide devices", (screenWidth, height, safeAreaTop) => {
-    const target = resolveProfileCameraTarget({ ...base, height, safeAreaTop, screenWidth });
+    const target = resolveProfileCameraTarget({
+      ...base,
+      height,
+      modelId: "iPhone17,1",
+      safeAreaTop,
+      screenWidth,
+    });
     expect(target.hasCutout).toBe(true);
     insideIsland(target, screenWidth, safeAreaTop);
   });
 
-  it("uses the narrower island of the iPhone 18 generation, and the old size for unknown models", () => {
-    const wide = resolveProfileCameraTarget({
+  it("uses the narrower island of the iPhone 18 generation, also for unknown models", () => {
+    const unknown = resolveProfileCameraTarget({
       ...base,
+      deviceName: "my-simulator",
       height: 874,
+      modelId: "arm64",
       safeAreaTop: 62,
       screenWidth: 402,
     });
@@ -540,7 +557,7 @@ describe("profile camera target", () => {
       screenWidth: 402,
     });
     expect(narrow.width).toBeCloseTo(94 - 2);
-    expect(narrow.width).toBeLessThan(wide.width);
+    expect(unknown).toEqual(narrow);
     // Centered, so it still sits inside the hardware island.
     expect(narrow.left + narrow.width / 2).toBeCloseTo(201);
     const old = resolveProfileCameraTarget({
@@ -550,7 +567,7 @@ describe("profile camera target", () => {
       safeAreaTop: 62,
       screenWidth: 402,
     });
-    expect(old.width).toBe(wide.width);
+    expect(old.width).toBeCloseTo(126 - 2);
     // iPhone 17 Pro is "iPhone18,1": still the 126 pt island.
     const iPhone17 = resolveProfileCameraTarget({
       ...base,
@@ -559,7 +576,7 @@ describe("profile camera target", () => {
       safeAreaTop: 62,
       screenWidth: 402,
     });
-    expect(iPhone17.width).toBe(wide.width);
+    expect(iPhone17.width).toBe(old.width);
     // The simulator reports "arm64"; its name is the only hint.
     const sim = (deviceName: string) =>
       resolveProfileCameraTarget({
@@ -571,7 +588,7 @@ describe("profile camera target", () => {
         screenWidth: 402,
       });
     expect(sim("QA iPhone 18 Pro").width).toBe(narrow.width);
-    expect(sim("QA iPhone 17 Pro").width).toBe(wide.width);
+    expect(sim("QA iPhone 17 Pro").width).toBe(old.width);
   });
 
   it.each([
@@ -738,6 +755,7 @@ describe("profile avatar placeholder", () => {
     const controller = {
       anchorFrame: start,
       scrollOffset: { value: 0 },
+      ...closedPhoto,
       anchorRef: { current: null },
       onAnchorLayout: () => {},
     } as unknown as ProfileAvatarCollapseController;
@@ -755,6 +773,7 @@ describe("profile avatar placeholder", () => {
       hostOrigin: { x: 0, y: 0 },
       nameBoundary: { value: 330 },
       scrollOffset: { value: 0 },
+      ...closedPhoto,
       simple: false,
       target: island,
     } as unknown as ProfileAvatarCollapseController;
@@ -781,6 +800,7 @@ describe("profile avatar placeholder", () => {
         nameBoundary: { value: nameBoundary },
         onAnchorLayout: () => {},
         scrollOffset: { value: offset },
+        ...closedPhoto,
         simple: false,
         target: island,
       }) as unknown as ProfileAvatarCollapseController;
