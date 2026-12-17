@@ -19,12 +19,15 @@ export function ProfilePhotoMenu({
   image,
   size,
   testID,
+  onEnlarge,
 }: {
   name: string;
   userId?: number;
   image: string | null | undefined;
   size: number;
   testID?: string;
+  /** Opens the photo whole, for anyone who cannot pull the page down to do it. */
+  onEnlarge?: () => void;
 }) {
   const { t } = useLocale();
   const { pending, run } = useProfilePhoto();
@@ -67,6 +70,12 @@ export function ProfilePhotoMenu({
         accessible
         accessibilityLabel={image ? t("profilePhotoChange") : t("profilePhotoAdd")}
         accessibilityRole="button"
+        accessibilityActions={
+          onEnlarge ? [{ name: "enlarge", label: t("profilePhotoEnlarge") }] : undefined
+        }
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === "enlarge") onEnlarge?.();
+        }}
         accessibilityState={{ busy, disabled: busy }}
         style={{ height: size, width: size }}
       >
