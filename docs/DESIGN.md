@@ -2135,4 +2135,4 @@ and line), following the calendar convention; event categories retain their own
 colors and are never recolored because they overlap the current time.
 
 
-Account beside a navigation rail follows Contacts: leading native title, trailing Wallet action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).

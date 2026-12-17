@@ -170,9 +170,10 @@ function menuItem(name: string) {
 }
 
 describe("EventDiary (#935)", () => {
-  it("shows a single message when nothing is saved", async () => {
+  it("says who will appear when nothing is saved", async () => {
     await render();
     expect(container.textContent).toContain("diaryEmpty");
+    expect(container.textContent).toContain("diaryEmptyDescription");
     expect(get).toHaveBeenCalledWith("/api/me/diary", expect.anything());
     expect(get).not.toHaveBeenCalledWith("/api/directory", expect.anything());
   });
