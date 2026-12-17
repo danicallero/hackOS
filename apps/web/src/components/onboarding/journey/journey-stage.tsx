@@ -1,8 +1,14 @@
 "use client";
 
 import type { Icon } from "@phosphor-icons/react";
-import { createContext, useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PageTitle } from "@/components/common/page-title";
+import { Spinner } from "@/components/common/spinner";
+import {
+  DockRow,
+  JourneyDockContext,
+  type JourneyDockHost,
+} from "@/components/onboarding/journey/journey-dock";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -24,13 +30,12 @@ export interface JourneySegment<Id extends string = string> {
   done: boolean;
 }
 
-/** Where `JourneyDock` renders; null outside a stage or before it mounts. */
-export const JourneyDockSlot = createContext<HTMLElement | null>(null);
-
 /**
  * The full-screen frame every onboarding screen shares: wash, symbol, title,
  * progress, content and the dock. Changing `screen` plays the transition and
- * moves focus to the new title; `order` decides which way it slides.
+ * moves focus to the new title; `order` decides which way it slides. Back and
+ * "Remind me later" belong to the stage, so a step that is still loading or
+ * failed to load can always be left.
  */
 export function JourneyStage<Id extends string>({
   screen,
@@ -42,6 +47,9 @@ export function JourneyStage<Id extends string>({
   segments = [],
   current,
   onOpen,
+  onBack,
+  onLater,
+  pending = false,
   children,
 }: {
   screen: string;
@@ -53,9 +61,20 @@ export function JourneyStage<Id extends string>({
   segments?: readonly JourneySegment<Id>[];
   current?: Id;
   onOpen?: (id: Id) => void;
+  onBack?: () => void;
+  onLater?: () => void;
+  pending?: boolean;
   children: React.ReactNode;
 }) {
-  const [dock, setDock] = useState<HTMLElement | null>(null);
+  const { t } = useLocale();
+  const positionId = useId();
+  const position = segments.findIndex((item) => item.id === current);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [taken, setTaken] = useState(false);
+  const dock = useMemo<JourneyDockHost>(
+    () => ({ slot, setTaken, onBack, onLater, pending }),
+    [slot, onBack, onLater, pending],
+  );
   const [shown, setShown] = useState<{
     screen: string;
     order: number;
@@ -82,9 +101,19 @@ export function JourneyStage<Id extends string>({
       </div>
       <div className="journey-body">
         <header className="journey-header space-y-5">
-          <h1 ref={heading} tabIndex={-1} className="journey-title">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            aria-describedby={position >= 0 ? positionId : undefined}
+            className="journey-title"
+          >
             {title}
           </h1>
+          {position >= 0 && (
+            <p id={positionId} className="sr-only">
+              {t("onboardingStepOf", { n: position + 1, total: segments.length })}
+            </p>
+          )}
           {segments.length > 1 && (
             <JourneyProgress segments={segments} current={current} onOpen={onOpen} />
           )}
@@ -93,7 +122,7 @@ export function JourneyStage<Id extends string>({
           )}
         </header>
         <div className="journey-main">
-          <JourneyDockSlot.Provider value={dock}>
+          <JourneyDockContext.Provider value={dock}>
             <div
               key={screen}
               data-direction={shown.direction}
@@ -101,8 +130,11 @@ export function JourneyStage<Id extends string>({
             >
               {children}
             </div>
-          </JourneyDockSlot.Provider>
-          <div ref={setDock} className="journey-dock" />
+          </JourneyDockContext.Provider>
+          <div className="journey-dock">
+            <div ref={setSlot} />
+            {!taken && <DockRow onBack={onBack} onLater={onLater} pending={pending} />}
+          </div>
         </div>
       </div>
     </div>
@@ -147,6 +179,29 @@ function JourneyProgress<Id extends string>({
       </ol>
     </nav>
   );
+}
+
+/** The stage before the journey is known: its wash alone, so nothing flashes or moves. */
+export function JourneyLoading() {
+  return (
+    <div className="journey" data-wash="talk">
+      <div aria-hidden="true" className="journey-backdrop" />
+      <Spinner className="m-auto size-6" />
+    </div>
+  );
+}
+
+/** Moves focus to a part's heading when a step changes part without changing screen. */
+export function usePartHeading(part: string) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(part);
+  useEffect(() => {
+    if (shown.current === part) return;
+    shown.current = part;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "center" });
+  }, [part]);
+  return heading;
 }
 
 /** One translucent surface on the wash. */

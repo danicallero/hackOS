@@ -330,7 +330,7 @@ describe("OnboardingFlow", () => {
     expect(items).toEqual([
       "title:profiledesc:profile",
       "title:networkingdesc:networking",
-      "title:mentor_profiledesc:mentor_profileonboardingNotTechnical",
+      "title:mentor_profiledesc:mentor_profile",
     ]);
     // Data from the invite is read back first, and confirming it is recorded.
     await click("onboardingStart");
@@ -344,7 +344,9 @@ describe("OnboardingFlow", () => {
     await click("edit");
     expect(container.querySelector("h1")?.textContent).toBe("title:profile");
     expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=profile", { scroll: false });
-    await click("onboardingOverview");
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("[aria-label=onboardingBack]")?.click(),
+    );
     expect(container.querySelector("h1")?.textContent).toBe("onboardingResumeTitle");
     await click("onboardingContinue");
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
@@ -376,6 +378,31 @@ describe("OnboardingFlow", () => {
     expect(mocks.replace).not.toHaveBeenCalledWith("/event");
     await click("onboardingContinue");
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+  });
+
+  it("puts every step off with the same Later, recorded only while the server allows it", async () => {
+    mocks.read.mockResolvedValue(
+      journey({ mentor_profile: step("mentor_profile", "completed", []) }),
+    );
+    await mount();
+    await click("onboardingLater");
+    expect(mocks.decide).toHaveBeenCalledWith("networking", "defer", expect.any(String));
+
+    mocks.decide.mockClear();
+    act(() => root.unmount());
+    root = createRoot(container);
+    window.history.replaceState(null, "", "/onboarding?step=mentor_profile&next=/event/7");
+    await mountIntro();
+    await click("onboardingLater");
+    expect(mocks.decide).not.toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith("/event/7");
+  });
+
+  it("moves focus to the new step's title", async () => {
+    await mountIntro();
+    expect(document.activeElement).toBe(document.body);
+    await click("onboardingContinue");
+    expect(document.activeElement?.textContent).toBe("title:networking");
   });
 
   it("goes straight home when nothing is left to answer", async () => {

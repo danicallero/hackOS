@@ -39,7 +39,7 @@ export function ChoiceCard({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "button-interaction rounded-surface flex w-full items-center gap-4 border p-4 text-left transition-colors disabled:opacity-55",
+        "button-interaction rounded-surface bg-card flex w-full items-center gap-4 border p-4 text-left transition-colors disabled:opacity-55",
         checked
           ? "border-primary bg-primary/10 ring-primary ring-1"
           : "enabled:hover:border-primary/50 enabled:hover:bg-accent",

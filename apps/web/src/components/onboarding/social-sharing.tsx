@@ -7,6 +7,7 @@ import { LinkedinLogoIcon } from "@phosphor-icons/react/dist/csr/LinkedinLogo";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { XLogoIcon } from "@phosphor-icons/react/dist/csr/XLogo";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -1229,6 +1230,12 @@ export function SocialSharing({
       {copy.download}
     </Button>
   );
+  const guidedDock = onContinue && (
+    <JourneyDock
+      alternatives={acted ? [] : [{ label: copy.skip, onClick: onSkip ?? onContinue }]}
+      primary={acted ? { label: copy.continue, onClick: onContinue } : undefined}
+    />
+  );
   const continueRow = onContinue && (
     <div className="flex justify-end border-t pt-4">
       <Button
@@ -1249,7 +1256,7 @@ export function SocialSharing({
     return (
       <section aria-labelledby={`${ids}-title`} className={cn("w-full space-y-6", className)}>
         {heading}
-        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="grid items-start gap-6">
           <div className="space-y-2">
             {figureEl}
             {photoNote}
@@ -1272,7 +1279,7 @@ export function SocialSharing({
             {postNote}
           </div>
         </div>
-        {continueRow}
+        {guidedDock}
       </section>
     );
 

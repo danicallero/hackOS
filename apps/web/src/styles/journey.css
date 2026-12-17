@@ -128,6 +128,11 @@
   overflow-wrap: break-word;
 }
 
+.journey :is(h2, h3)[tabindex="-1"]:focus:not(:focus-visible),
+.journey-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .journey-title:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
@@ -165,10 +170,6 @@
   z-index: 10;
   margin-inline: -1rem;
   padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
-}
-
-.journey-dock:empty {
-  display: none;
 }
 
 /* The dock's own surface, faded at its top edge so content slides under it instead of being cut. */

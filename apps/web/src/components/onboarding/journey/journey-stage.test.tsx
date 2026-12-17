@@ -84,53 +84,61 @@ describe("JourneyStage", () => {
 });
 
 describe("JourneyDock", () => {
+  const dockButtons = () => [
+    ...container.querySelectorAll<HTMLButtonElement>(".journey-dock button"),
+  ];
+  const names = () =>
+    dockButtons().map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
   it("docks after the content, with Later last among the links and the primary at the end", () => {
     const onLater = vi.fn();
     show(
-      food,
+      { ...food, onBack: vi.fn(), onLater },
       <>
         <input />
         <JourneyDock
           primary={{ label: "Continue", onClick: vi.fn() }}
-          onBack={vi.fn()}
-          onLater={onLater}
           alternatives={[{ label: "Skip", onClick: vi.fn() }]}
         />
       </>,
     );
-    const dock = container.querySelector(".journey-dock");
-    const buttons = [...(dock?.querySelectorAll("button") ?? [])];
-    expect(
-      buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent),
-    ).toEqual(["Skip", "onboardingLater", "onboardingBack", "Continue"]);
-    expect(container.querySelector("input")?.compareDocumentPosition(dock as Element)).toBe(
+    expect(names()).toEqual(["Skip", "onboardingLater", "onboardingBack", "Continue"]);
+    const dock = container.querySelector(".journey-dock") as Element;
+    expect(container.querySelector("input")?.compareDocumentPosition(dock)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    act(() => buttons[1].click());
+    act(() => dockButtons()[1].click());
     expect(onLater).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Back and Later when a step has no actions yet, so it can always be left", () => {
+    show({ ...food, onBack: vi.fn(), onLater: vi.fn() }, <p>loading</p>);
+    expect(names()).toEqual(["onboardingLater", "onboardingBack"]);
+  });
+
+  it("goes back inside a step before leaving it", () => {
+    const toPart = vi.fn();
+    const toStep = vi.fn();
+    show({ ...food, onBack: toStep }, <JourneyDock onBack={toPart} />);
+    act(() => dockButtons()[0].click());
+    expect(toPart).toHaveBeenCalledOnce();
+    expect(toStep).not.toHaveBeenCalled();
   });
 
   it("submits the step's form from outside it and locks every action while pending", () => {
     const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
-    const step = (pending: boolean) => (
+    const step = (
       <>
         <form id="food" onSubmit={onSubmit} />
-        <JourneyDock
-          primary={{ label: "Continue", form: "food" }}
-          onLater={vi.fn()}
-          pending={pending}
-        />
+        <JourneyDock primary={{ label: "Continue", form: "food" }} />
       </>
     );
-    show(food, step(false));
+    show({ ...food, onLater: vi.fn() }, step);
     act(() => container.querySelector<HTMLButtonElement>("button[form=food]")?.click());
     expect(onSubmit).toHaveBeenCalledOnce();
 
-    show(food, step(true));
-    expect(
-      [...container.querySelectorAll<HTMLButtonElement>(".journey-dock button")].every(
-        (button) => button.disabled,
-      ),
-    ).toBe(true);
+    show({ ...food, onLater: vi.fn(), pending: true }, step);
+    expect(dockButtons()).toHaveLength(2);
+    expect(dockButtons().every((button) => button.disabled)).toBe(true);
   });
 });

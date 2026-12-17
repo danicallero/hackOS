@@ -6,7 +6,6 @@ import type {
   ResolvedOnboardingStep,
 } from "@hackos/shared/onboarding";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
@@ -28,6 +27,8 @@ import { QrCode } from "@/components/common/qr-code";
 import { Spinner } from "@/components/common/spinner";
 import { WalletButtons } from "@/components/common/wallet-buttons";
 import { Confetti } from "@/components/onboarding/confetti";
+import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
+import { JourneyCard, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import {
   emailChoiceItems,
   initialEmailChoices,
@@ -43,7 +44,7 @@ import { Button } from "@/components/ui/button";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
 import type { OnboardingState } from "@/lib/onboarding";
@@ -86,27 +87,14 @@ export function useLeaveHandle(handle: LeaveHandle) {
   }, [ref, dirty, submit, draft]);
 }
 
-/** "Later" and "Skip" exactly as the server offers them; a required step shows neither Skip. */
-export function StepAlternatives({
-  allowed,
-  pending,
-  decide,
-}: Pick<StepProps, "allowed" | "pending" | "decide">) {
-  const { t } = useLocale();
-  return (
-    <>
-      {allowed.includes("defer") && (
-        <Button type="button" variant="ghost" disabled={pending} onClick={() => decide("defer")}>
-          {t("onboardingLater")}
-        </Button>
-      )}
-      {allowed.includes("skip") && (
-        <Button type="button" variant="ghost" disabled={pending} onClick={() => decide("skip")}>
-          {t("onboardingSkip")}
-        </Button>
-      )}
-    </>
-  );
+/** Skip, when the server offers it. "Remind me later" is the journey's, on every step. */
+export function skipActions(
+  { allowed, decide }: Pick<StepProps, "allowed" | "decide">,
+  t: Translate,
+) {
+  return allowed.includes("skip")
+    ? [{ label: t("onboardingSkip"), onClick: () => decide("skip") }]
+    : [];
 }
 
 export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
@@ -173,22 +161,19 @@ export function ProfileStep(props: StepProps) {
   const [dirty, setDirty] = useState(false);
   const root = useFormSubmit(dirty);
   return (
-    <div ref={root}>
+    <JourneyCard ref={root}>
       <PersonalDetails
         part="identity"
         onDirtyChange={setDirty}
         onSaved={() => props.decide("complete")}
         submitLabel={t(dirty ? "onboardingSaveAndContinue" : "onboardingContinue")}
-        actions={
-          <StepAlternatives {...props} allowed={props.allowed.filter((a) => a === "defer")} />
-        }
       />
-    </div>
+    </JourneyCard>
   );
 }
 
-/** Create, decline and later are three distinct persisted answers; consent is only the explicit create. */
-export function NetworkingStep({ decide, allowed, status }: StepProps) {
+/** Create and decline are distinct persisted answers; consent is only the explicit create. */
+export function NetworkingStep({ decide, status }: StepProps) {
   // Leaving with edits keeps them as a draft; only the explicit Create is consent.
   const [dirty, setDirty] = useState(false);
   const saveDraft = useRef<(() => Promise<boolean>) | null>(null);
@@ -199,7 +184,6 @@ export function NetworkingStep({ decide, allowed, status }: StepProps) {
       onDirtyChange={setDirty}
       onboarding={{
         onFinished: (choice) => decide(choice === "create" ? "complete" : "decline"),
-        onLater: allowed.includes("defer") ? () => decide("defer") : undefined,
         published: status === "completed",
         saveDraft,
       }}
@@ -217,6 +201,7 @@ export function MentorStep(props: StepProps) {
   // Only the last button is the opt-in: leaving through a marker keeps the edits unpublished.
   const [publishing, setPublishing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const heading = usePartHeading(phase);
   const leaving = useRef<((saved: boolean) => void) | null>(null);
   const save = useCallback((publish: boolean) => {
     flushSync(() => setPublishing(publish));
@@ -241,7 +226,12 @@ export function MentorStep(props: StepProps) {
     <div ref={root} className="space-y-6">
       {phase === "ask" && (
         <section aria-labelledby="onboarding-mentor-question" className="space-y-3">
-          <h2 id="onboarding-mentor-question" className="type-section-title">
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            id="onboarding-mentor-question"
+            className="type-section-title"
+          >
             {t("onboardingMentorQuestion")}
           </h2>
           <ChoiceCard
@@ -260,20 +250,11 @@ export function MentorStep(props: StepProps) {
               onSelect={() => props.decide("decline")}
             />
           )}
-          {props.allowed.includes("defer") && (
-            <ChoiceCard
-              icon={ClockIcon}
-              title={t("onboardingLater")}
-              body={t("onboardingLaterBody")}
-              disabled={props.pending}
-              onSelect={() => props.decide("defer")}
-            />
-          )}
         </section>
       )}
       {phase !== "ask" && (
         <div className="space-y-1">
-          <h2 className="type-section-title">
+          <h2 ref={heading} tabIndex={-1} className="type-section-title">
             {t(phase === "what" ? "onboardingMentorWhat" : "onboardingMentorWhen")}
           </h2>
           {phase === "when" && (
@@ -283,7 +264,7 @@ export function MentorStep(props: StepProps) {
           )}
         </div>
       )}
-      <div hidden={phase === "ask"}>
+      <JourneyCard hidden={phase === "ask"}>
         <MentorProfileEditor
           onDirtyChange={setDirty}
           onSaved={finish}
@@ -296,28 +277,21 @@ export function MentorStep(props: StepProps) {
             ) : null
           }
         />
-      </div>
-      {phase !== "ask" && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {(phase === "when" || !published) && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setPhase(phase === "when" ? "what" : "ask")}
-            >
-              {t("onboardingBack")}
-            </Button>
-          )}
-          {phase === "what" ? (
-            <Button key="next" type="button" onClick={() => setPhase("when")}>
-              {t("onboardingNext")}
-            </Button>
-          ) : (
-            <Button key="publish" type="button" onClick={() => save(true)}>
-              {t(published ? "onboardingSaveAndContinue" : "onboardingMentorPublish")}
-            </Button>
-          )}
-        </div>
+      </JourneyCard>
+      {phase === "what" && (
+        <JourneyDock
+          onBack={published ? undefined : () => setPhase("ask")}
+          primary={{ label: t("onboardingNext"), onClick: () => setPhase("when") }}
+        />
+      )}
+      {phase === "when" && (
+        <JourneyDock
+          onBack={() => setPhase("what")}
+          primary={{
+            label: t(published ? "onboardingSaveAndContinue" : "onboardingMentorPublish"),
+            onClick: () => save(true),
+          }}
+        />
       )}
       {phase !== "ask" && <ChangeLaterNote tab="mentoring" />}
     </div>
@@ -376,28 +350,25 @@ export function NotificationsStep(props: StepProps) {
 
   return (
     <div className="space-y-4">
-      <NotificationChoices
-        prefs={prefs}
-        email={email}
-        onChange={setEmail}
-        pending={busy}
-        error={error}
-      />
+      <JourneyCard>
+        <NotificationChoices
+          prefs={prefs}
+          email={email}
+          onChange={setEmail}
+          pending={busy}
+          error={error}
+        />
+      </JourneyCard>
       <div className="text-muted-foreground space-y-2 text-sm text-pretty">
         <p>{t("onboardingNotificationsAppNote")}</p>
         <StoreLinks />
       </div>
       <ChangeLaterNote tab="preferences" />
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <StepAlternatives
-          {...props}
-          allowed={props.allowed.filter((a) => a !== "defer")}
-          pending={props.pending || busy}
-        />
-        <Button type="button" loading={busy} disabled={props.pending} onClick={() => void save()}>
-          {t("onboardingContinue")}
-        </Button>
-      </div>
+      <JourneyDock
+        pending={busy}
+        alternatives={skipActions(props, t)}
+        primary={{ label: t("onboardingContinue"), onClick: () => void save() }}
+      />
     </div>
   );
 }
@@ -544,7 +515,7 @@ export function CompletionStep({
       )}
       <div
         className={cn(
-          "rounded-surface bg-card divide-border/60 grid divide-y border",
+          "journey-card divide-border grid divide-y p-0",
           showPass && "md:grid-cols-2 md:divide-x md:divide-y-0",
         )}
       >
@@ -590,23 +561,16 @@ export function CompletionStep({
           </ul>
         </section>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-muted-foreground text-sm text-pretty">
-          {t("onboardingEditLater")}{" "}
-          <Link className="underline underline-offset-4" href="/settings/profile">
-            {t("myProfile")}
-          </Link>
-        </p>
-        <Button
-          type="button"
-          className="ml-auto"
-          disabled={pending}
-          loading={pending}
-          onClick={() => decide("complete")}
-        >
-          {t("onboardingDone")}
-        </Button>
-      </div>
+      <p className="text-muted-foreground text-sm text-pretty">
+        {t("onboardingEditLater")}{" "}
+        <Link className="underline underline-offset-4" href="/settings/profile">
+          {t("myProfile")}
+        </Link>
+      </p>
+      <JourneyDock
+        pending={pending}
+        primary={{ label: t("onboardingDone"), onClick: () => decide("complete") }}
+      />
     </div>
   );
 }
