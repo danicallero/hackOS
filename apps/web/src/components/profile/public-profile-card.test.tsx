@@ -13,7 +13,15 @@ globalThis.ResizeObserver ??= class {
 
 const me = { id: 7, name: "María José", surname: "Fernández-Villaverde", image: null };
 
-vi.mock("@/components/profile/profile-photo", () => ({ ProfilePhoto: () => null }));
+const photo = vi.hoisted(() => ({
+  editor: null as { onShown: () => void; onBusyChange: (busy: boolean) => void } | null,
+}));
+vi.mock("@/components/profile/profile-photo", () => ({
+  ProfilePhoto: ({ publicProfile }: { publicProfile: typeof photo.editor }) => {
+    photo.editor = publicProfile;
+    return null;
+  },
+}));
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
     constructor(
@@ -250,6 +258,53 @@ describe("PublicProfileCard", () => {
       { headers: { "Idempotency-Key": expect.any(String) } },
     );
     expect(container.textContent).toContain("saved");
+  });
+
+  it("turns the photo switch on after an upload, keeping the draft and the opt-in", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+    await render(<PublicProfileCard />);
+    const checked = (label: string) => byLabel(label)?.getAttribute("aria-checked");
+    const user = userEvent.setup();
+    await act(async () => user.type(byLabel("publicProfileHeadline") as HTMLInputElement, "Go"));
+
+    await act(async () => photo.editor?.onBusyChange(true));
+    expect(submit()?.disabled).toBe(true);
+    await act(async () => {
+      photo.editor?.onShown();
+      photo.editor?.onBusyChange(false);
+    });
+    expect(checked("publicProfileShowPhoto")).toBe("true");
+    expect((byLabel("publicProfileHeadline") as HTMLInputElement).value).toBe("Go");
+    expect(submit()?.disabled).toBe(false);
+
+    vi.mocked(api.put).mockResolvedValue(
+      profile({ directoryVisible: true, showPhoto: true, headline: "Go" }),
+    );
+    await save();
+    expect(api.put).toHaveBeenCalledWith(
+      "/api/me/public-profile",
+      expect.objectContaining({ showPhoto: true, headline: "Go" }),
+      expect.anything(),
+    );
+  });
+
+  it("an upload while the profile is not shared leaves it unshared and nothing to save", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    await render(<PublicProfileCard />);
+    await act(async () => photo.editor?.onShown());
+    expect(byLabel("publicProfileShowPhoto")?.getAttribute("aria-checked")).toBe("true");
+    expect(byLabel("publicProfileVisible")?.getAttribute("aria-checked")).toBe("false");
+    expect(submit()?.disabled).toBe(true);
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it("says what where-to-find-you is for", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+    await render(<PublicProfileCard />);
+    const input = byLabel("publicProfileLocation") as HTMLInputElement;
+    expect(input.placeholder).toBe("publicProfileLocationPlaceholder");
+    const hint = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+    expect(hint?.textContent).toBe("publicProfileLocationHint");
   });
 
   it("stays hidden without event access", async () => {

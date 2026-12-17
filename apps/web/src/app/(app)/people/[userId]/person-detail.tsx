@@ -278,7 +278,7 @@ export function PersonProfile({
             {entry.headline && <p className="text-sm wrap-anywhere">{entry.headline}</p>}
             {entry.locationNote && (
               <p className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
-                <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />
+                <MapPinIcon aria-label={t("colLocation")} className="size-4 shrink-0" />
                 <span className="wrap-anywhere">{entry.locationNote}</span>
               </p>
             )}

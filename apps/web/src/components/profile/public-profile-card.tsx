@@ -146,12 +146,15 @@ export function PublicProfileCard({
   const partHeading = usePartHeading(phase);
   const [savingChoice, setSavingChoice] = useState<"create" | "hidden" | null>(null);
   const pending = savingChoice !== null;
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // One key per pending change set, so a retried save replays instead of re-applying.
   const idempotencyKey = useRef<{ key: string; directoryVisible: boolean } | null>(null);
 
   const latest = data && (!saved || data.generation >= saved.generation) ? data : saved;
   const profile = latest?.profile ?? null;
+  const latestProfile = useRef(profile);
+  latestProfile.current = profile;
   const stored = profile ? settingsFrom(profile) : null;
   const initialSettings =
     onboarding && stored
@@ -227,6 +230,13 @@ export function PublicProfileCard({
   function commit(next: PublicProfile) {
     generation.current += 1;
     setSaved({ generation: generation.current, profile: next });
+  }
+
+  /** The upload already stored the switch; unsaved edits stay (#934). */
+  function photoShown() {
+    idempotencyKey.current = null;
+    if (latestProfile.current) commit({ ...latestProfile.current, showPhoto: true });
+    setEdits((current) => current && { ...current, showPhoto: true });
   }
 
   function onSubmit(event: React.FormEvent) {
@@ -347,7 +357,7 @@ export function PublicProfileCard({
           onboarding ? undefined : (
             <FormActions
               pending={pending}
-              disabled={!dirty}
+              disabled={!dirty || photoBusy}
               state={saveError ? "error" : dirty ? "unsaved" : "saved"}
             />
           )
@@ -358,7 +368,7 @@ export function PublicProfileCard({
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
           {!(onboarding && phase === "why") && (
             <div className="flex min-w-0 items-center gap-4">
-              <ProfilePhoto />
+              <ProfilePhoto publicProfile={{ onShown: photoShown, onBusyChange: setPhotoBusy }} />
               <div className="min-w-0">
                 <p className="truncate font-medium">
                   {[me.name, me.surname].filter(Boolean).join(" ")}
@@ -516,6 +526,7 @@ export function PublicProfileCard({
               onboarding.published ? "onboardingSaveAndContinue" : "networkingOnboardingCreate",
             ),
             form: formId,
+            loading: photoBusy || savingChoice === "create",
           }}
         />
       )}
