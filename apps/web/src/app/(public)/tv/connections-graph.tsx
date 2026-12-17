@@ -1,6 +1,13 @@
 "use client";
 
-import type { TvConnectionEdge, TvConnectionNode } from "@hackos/shared/tv-connections";
+import {
+  detectSections,
+  namedPeople,
+  type Section,
+  TV_NAMED_PER_SECTION,
+  type TvConnectionEdge,
+  type TvConnectionNode,
+} from "@hackos/shared/tv-connections";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useElementSize } from "@/hooks/use-element-size";
 import {
@@ -9,7 +16,6 @@ import {
   type Camera,
   cameraFor,
   createCoalescer,
-  detectSections,
   diffSnapshots,
   edgeKey,
   type LabelCandidate,
@@ -18,7 +24,6 @@ import {
   nodeRadius,
   type Obstacle,
   type Positions,
-  type Section,
   type Snapshot,
   selectLabels,
   snapshotSignature,
@@ -29,8 +34,6 @@ import {
 export const OVERVIEW_DWELL_MS = 6_000;
 export const SECTION_DWELL_MS = 10_000;
 export const MOVE_MS = 1_600;
-/** Only this many of a section's most-connected people are named; the overview names nobody. */
-export const TOP_LABELS = 9;
 /** Labels fade out this long before the camera starts to move. */
 export const LABEL_LEAD_MS = 300;
 /** A data update with the camera at rest: new nodes grow in, removed ones fade, kept ones glide. */
@@ -669,7 +672,7 @@ export function ConnectionsGraph({
                   fontFamily="inherit"
                   fill={palette.neutralText}
                 >
-                  {Array.from(node.label.trim())[0]?.toUpperCase() ?? ""}
+                  {Array.from(node.label?.trim() ?? "")[0]?.toUpperCase() ?? ""}
                 </text>
               </>
             )}
@@ -705,25 +708,20 @@ export function ConnectionsGraph({
         ? { x: (p.x - cam.cx) * cam.zoom + width / 2, y: (p.y - cam.cy) * cam.zoom + height / 2 }
         : null;
     };
-    const byId = new Map(nodes.map((n) => [n.id, n]));
     const candidates: LabelCandidate[] = [];
     const obstacles: Obstacle[] = [];
-    // Every node of the view is an obstacle; only the section's top people by degree
-    // (`people` is sorted most-connected first) are named, so no wall of text.
-    const named = new Set(
-      (shownSection?.people ?? [])
-        .filter((id) => byId.get(id)?.label?.trim())
-        .slice(0, TOP_LABELS * 2),
-    );
+    // Every node of the view is an obstacle, named or not.
+    const named = new Set(shownSection ? namedPeople(shownSection) : []);
     for (const node of nodes) {
       const at = project(node.id);
       if (!at) continue;
       const r = apparentRadius(node.degree, node.kind, unit, cam.zoom);
       obstacles.push({ id: node.id, x: at.x, y: at.y, r });
-      if (!named.has(node.id)) continue;
+      const text = node.label?.trim();
+      if (!text || !named.has(node.id)) continue;
       candidates.push({
         id: node.id,
-        text: node.label.trim(),
+        text,
         x: at.x,
         y: at.y,
         r,
@@ -732,7 +730,7 @@ export function ConnectionsGraph({
     }
     const fontSize = Math.max(14, 17 * unit);
     return {
-      labels: selectLabels(candidates, width, height, fontSize, TOP_LABELS, obstacles),
+      labels: selectLabels(candidates, width, height, fontSize, TV_NAMED_PER_SECTION, obstacles),
       fontSize,
     };
   }, [rest, shownSection, world, width, height, nodes, unit]);

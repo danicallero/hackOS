@@ -73,7 +73,8 @@ async function setup(page: import("@playwright/test").Page, canManage: boolean) 
   });
   await page.goto("/schedule");
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
-  if (await cookies.isVisible()) await cookies.locator("button").first().click();
+  await expect(cookies).toBeVisible();
+  await cookies.locator("button").first().click();
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   return { items, updates };
 }

@@ -178,9 +178,9 @@ receiving the expected `403 meal_plan_not_eligible`.
 On the web, the `(app)` layout shows a dismissable dialog with one step per
 pending task ("Later" hides it for the browser session via `sessionStorage`),
 and My profile shows a sponsor-only Meals section plus an explicit "No
-restrictions" option; the profile form only sends dietary fields when they were
+restrictions" box; the profile form only sends dietary fields when they were
 edited, so saving a name never records an empty dietary answer, and both
-refuse an empty answer unless "No restrictions" is ticked; the invite claim uses the
+refuse a ticked box with nothing chosen (unticked means none); the invite claim uses the
 same `DietaryFields` component, so nobody has to type "nothing" into the notes. Both surfaces share
 one copy of the meal plan; a save refused because the plan changed
 (`meal_plan_incomplete`, `meal_plan_locked`, `meal_not_offered`) reloads it.
@@ -895,6 +895,7 @@ code when there is no reason.
 | `schedule_ends_before_starts` | 400 | Schedule item ends at or before it starts |
 | `schedule_scan_needs_participants` | 400 | A scan-required item must be participant-visible |
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
+| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](./help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")
@@ -1065,7 +1066,7 @@ clients refetch finds the cache already empty and the first refetch repopulates 
 | `gallery` | `GET /api/public/projects` (the viewer's own projects are read live) | `projects`, `directory`, `public-content` | 30 s |
 | `content` | `GET /api/public/activities` (keyed by audience set), `/api/announcements/public`, `/api/public/event` | `content` | 15 s |
 | `public-content` | `GET /api/public/sponsors`, `/api/public/challenges`, `/api/tv/winners` (published winners, after the per-viewer gallery check) | `sponsors`, `public-content`, `public-tv` | 15 s |
-| `tv` | `GET /api/tv/rooms`, `/api/tv/mode` (2 s), `/api/tv/config` (15 s), `/api/tv/connections` (15 s, connections graph, #934/#935; company nodes carry the public sponsor `logoUrl`/`logoNegativeUrl`) | `queue`, `tv`, `public-tv`, `content` | 2–15 s |
+| `tv` | `GET /api/tv/rooms`, `/api/tv/mode` (2 s), `/api/tv/config` (15 s), `/api/tv/connections` (15 s, connections graph, #934/#935; person names only where the wall can draw them; company nodes carry the public sponsor `logoUrl`/`logoNegativeUrl`) | `queue`, `tv`, `public-tv`, `content` | 2–15 s |
 
 The live queue is never delayed by the cache: every queue event invalidates `tv`
 immediately (the TTL is only a backstop), per-user queue reads (`/api/queue/me`)

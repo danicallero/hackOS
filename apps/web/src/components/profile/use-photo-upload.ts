@@ -13,9 +13,10 @@ import { toast } from "@/lib/toast";
  * The hidden file input is driven through `inputRef`; `onChanged` reloads
  * whatever shows the photo once the API has stored or cleared it. The photo
  * is compressed in the browser to the 5 MB cap first; only formats it cannot
- * read as an image are refused.
+ * read as an image are refused. Passing `onShown` makes the upload also turn on
+ * the photo switch of the caller's public profile; it runs once both are stored.
  */
-export function usePhotoUpload(endpoint: string, onChanged: () => unknown) {
+export function usePhotoUpload(endpoint: string, onChanged: () => unknown, onShown?: () => void) {
   const { t } = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<"upload" | "remove" | null>(null);
@@ -32,7 +33,8 @@ export function usePhotoUpload(endpoint: string, onChanged: () => unknown) {
     try {
       const body = new FormData();
       body.append("file", await compressPhoto(file));
-      await apiUpload(endpoint, body);
+      await apiUpload(onShown ? `${endpoint}?showOnProfile=true` : endpoint, body);
+      onShown?.();
       await onChanged();
       toast.success(t("photoUpdated"), { compactTitle: t("toastUploadPhoto") });
     } catch (err) {

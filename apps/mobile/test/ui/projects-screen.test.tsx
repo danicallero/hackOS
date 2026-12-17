@@ -256,20 +256,46 @@ it("invites the user to create a first project and opens the creator (H19)", asy
   });
   await renderMobile(<MyProjectsScreen />);
   expect(await screen.findByText("projectNoProjects")).toBeTruthy();
+  expect(screen.getByText("projectNoProjectsDescription")).toBeTruthy();
   expect(screen.queryByLabelText("projectName")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: "createProject" }));
   expect(screen.getByLabelText("projectName")).toBeTruthy();
 });
 
-it("explains a closed phase on the empty list instead of offering creation (H17)", async () => {
-  mockApi.mockImplementation((path: string) => {
-    if (path === "/api/me/projects") return Promise.resolve({ projects: [], canCreate: false });
-    if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
-    return Promise.resolve([]);
+describe("an empty list when creating is not offered (H19)", () => {
+  const day = 86_400_000;
+  const from = (offset: number) => new Date(Date.now() + offset).toISOString();
+  const renderEmpty = async (event: object | Error) => {
+    mockApi.mockImplementation((path: string) => {
+      if (path === "/api/me/projects") return Promise.resolve({ projects: [], canCreate: false });
+      if (path === "/api/me/projects/invites") return Promise.resolve({ invites: [] });
+      if (path === "/api/public/event")
+        return event instanceof Error ? Promise.reject(event) : Promise.resolve(event);
+      return Promise.resolve([]);
+    });
+    await renderMobile(<MyProjectsScreen />);
+    expect(await screen.findByText(/projectNoProjectsDescription/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "createProject" })).toBeNull();
+  };
+
+  it("says when creation opens", async () => {
+    await renderEmpty({ hackingStartsAt: from(day), hackingEndsAt: from(2 * day) });
+    expect(await screen.findByText(/projectCreationOpensOn/)).toBeTruthy();
   });
-  await renderMobile(<MyProjectsScreen />);
-  expect(await screen.findByText("projectLocked")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "createProject" })).toBeNull();
+
+  it("says the deadline has passed", async () => {
+    await renderEmpty({ hackingStartsAt: from(-2 * day), hackingEndsAt: from(-day) });
+    expect(await screen.findByText(/projectCreationClosed/)).toBeTruthy();
+  });
+
+  it.each([
+    ["inside the window", { hackingStartsAt: from(-day), hackingEndsAt: from(day) }],
+    ["without dates", { hackingStartsAt: null, hackingEndsAt: null }],
+    ["when the dates cannot be read", new Error("offline")],
+  ])("gives no reason %s", async (_case, event) => {
+    await renderEmpty(event);
+    expect(await screen.findByText(/projectCreationUnavailable/)).toBeTruthy();
+  });
 });
 
 it("creates a project from the creator: Create stays disabled until the name is valid (H19)", async () => {
@@ -999,6 +1025,7 @@ it("suggests diary contacts and invites them by account (H19)", async () => {
       .accessibilityState.disabled,
   ).toBe(true);
   await fireEvent.press(screen.getByRole("button", { name: "Leo" }));
+  expect(await screen.findByRole("button", { name: "remove Leo" })).toBeTruthy();
   await act(async () => {
     mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
   });

@@ -39,6 +39,7 @@ export const helperProfileBody = z.strictObject({
   published: z.boolean(),
   topicIds: z.array(id).max(20),
   challengeIds: z.array(id).max(50).optional(),
+  ownChallengesOnly: z.boolean().optional(),
 });
 export type HelperProfileInput = z.infer<typeof helperProfileBody>;
 

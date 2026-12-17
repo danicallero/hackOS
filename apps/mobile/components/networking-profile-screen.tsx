@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -22,6 +22,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
 import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
+import { ProfileVisibilityTutorial } from "@/components/profile-visibility-tutorial";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
@@ -47,10 +48,13 @@ import {
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
+import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const AVATAR_SIZE = 112;
+/** Height the floating share panel takes above the bottom inset. */
+const SHARE_PANEL_ROOM = 116;
 
 /** What sharing publishes: the one-to-one networking it is for, first. */
 const NOTICE = [
@@ -60,6 +64,7 @@ const NOTICE = [
     body: "networkingNoticeScanBody",
   },
   { icon: "tv", title: "networkingNoticeScreensTitle", body: "networkingNoticeScreensBody" },
+  { icon: "eye", title: "networkingTourEyeTitle", body: "networkingTourEyeBody" },
   { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "networkingNoticeOffBody" },
 ] as const;
 
@@ -82,7 +87,7 @@ function asError(cause: unknown): Error {
 export default function NetworkingProfileScreen() {
   // The preview is read in the reader's own appearance.
   const [previewing, setPreviewing] = useState(false);
-  // From onboarding the person came to share: one button instead of a switch and a save.
+  // From onboarding the person came to share, so sharing starts switched on; the save still asks.
   const fromOnboarding = useLocalSearchParams<{ from?: string }>().from === "onboarding";
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -93,19 +98,24 @@ export default function NetworkingProfileScreen() {
   const [profile, setProfile] = useState<NetworkingProfile | null>(null);
   const [stored, setStored] = useState<NetworkingDraft | null>(null);
   const [draft, setDraft] = useState<NetworkingDraft | null>(null);
-  // Decided once, when the profile arrives: after sharing, the switch stays a switch.
-  const [offerShare, setOfferShare] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (offerShare === null && stored) setOfferShare(fromOnboarding && !stored.directoryVisible);
-  }, [offerShare, stored, fromOnboarding]);
+  // Only the first load switches sharing on: a later re-read must not undo the person's choice.
+  const suggestSharing = useRef(fromOnboarding);
   const [explaining, setExplaining] = useState(false);
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [cvBusy, setCvBusy] = useState<"upload" | "remove" | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
   const [failure, setFailure] = useState<Failure | null>(null);
   const [githubAccount, setGithubAccount] = useState<GithubAccount | null>(null);
   const [linkingGithub, setLinkingGithub] = useState(false);
+  const focused = useIsFocused();
+  const tutorial = useFirstVisitTutorial({
+    name: "profile-visibility",
+    userId: me?.id,
+    ready: draft !== null,
+    interrupted: !focused || explaining || previewing || saving || cvBusy !== null || linkingGithub,
+  });
   // One key per pending change set, so a retried save replays instead of re-applying.
   const idempotencyKey = useRef<string | null>(null);
   // The card omits projects while they are hidden; keep the last ones seen so
@@ -127,7 +137,8 @@ export default function NetworkingProfileScreen() {
     const fresh = draftFromProfile(next);
     setProfile(next);
     setStored(fresh);
-    setDraft(fresh);
+    setDraft(suggestSharing.current ? { ...fresh, directoryVisible: true } : fresh);
+    suggestSharing.current = false;
   }, []);
 
   const load = useCallback(async () => {
@@ -213,7 +224,6 @@ export default function NetworkingProfileScreen() {
     }
   }
 
-  /** The preview's switch saves at once; a failure puts it back. */
   /** The CV file saves on its own, like the photo; only its sharing waits for Save. */
   async function changeCv(action: "upload" | "remove") {
     if (cvBusy) return;
@@ -241,6 +251,13 @@ export default function NetworkingProfileScreen() {
     }
   }
 
+  /** The upload already stored the switch; pending text edits stay. */
+  function photoShown() {
+    idempotencyKey.current = null;
+    setStored((current) => current && { ...current, showPhoto: true });
+    setDraft((current) => current && { ...current, showPhoto: true });
+  }
+
   function confirmRemoveCv() {
     alert(t("networkingCvRemove"), undefined, [
       { text: t("cancel"), style: "cancel" },
@@ -249,6 +266,7 @@ export default function NetworkingProfileScreen() {
   }
 
   const dirty = Boolean(draft && stored && !sameDraft(draft, stored));
+  const startsSharing = Boolean(draft?.directoryVisible && stored && !stored.directoryVisible);
   dirtyRef.current = dirty;
   const fullName = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
 
@@ -268,7 +286,7 @@ export default function NetworkingProfileScreen() {
     return {
       ...current.preview,
       displayName: shownName(form),
-      photoUrl: form.showPhoto ? (current.preview.photoUrl ?? me?.image ?? null) : null,
+      photoUrl: form.showPhoto ? (me?.image ?? null) : null,
       headline: form.headline.trim() || null,
       bio: form.bio.trim() || null,
       locationNote: form.locationNote.trim() || null,
@@ -380,6 +398,7 @@ export default function NetworkingProfileScreen() {
                 name={fullName}
                 image={me?.image}
                 size={AVATAR_SIZE}
+                publicProfile={{ onShown: photoShown, onBusyChange: setPhotoBusy }}
               />
             </View>
             <View style={{ position: "absolute", right: -6, top: -6 }}>
@@ -429,21 +448,22 @@ export default function NetworkingProfileScreen() {
     );
   }
 
-  /** Turning sharing on is consent, so what it publishes is read first. */
-  function askShare(directoryVisible: boolean) {
-    // From onboarding, confirming is the whole answer: save and go back.
-    const apply = () =>
-      fromOnboarding && draft && directoryVisible
-        ? void save({ ...draft, directoryVisible })
-        : update({ directoryVisible });
-    if (!directoryVisible) return apply();
+  /** Starting to share is consent, so the save that does it first shows what it publishes. */
+  function confirm() {
+    if (!startsSharing) return void save();
     alert(t("networkingShare"), t("networkingAudience"), [
       { text: t("cancel"), style: "cancel" },
-      { text: t("networkingShareAction"), onPress: apply },
+      { text: t("networkingShareAction"), onPress: () => void save() },
     ]);
   }
 
-  const shareBand = Math.max(space.lg, insets.bottom) + 96;
+  function shareStatus(): MessageKey {
+    if (startsSharing) return "networkingShareOnConfirm";
+    if (draft?.directoryVisible) return "networkingShared";
+    return stored?.directoryVisible ? "networkingStopOnConfirm" : "networkingNotShared";
+  }
+
+  const shareBand = Math.max(space.lg, insets.bottom) + SHARE_PANEL_ROOM;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
@@ -465,7 +485,7 @@ export default function NetworkingProfileScreen() {
             gap: 22,
             paddingVertical: 16,
             // Room to scroll the last field clear of the floating share panel.
-            paddingBottom: Math.max(32, insets.bottom + 16) + 96,
+            paddingBottom: Math.max(32, insets.bottom + 16) + SHARE_PANEL_ROOM,
             paddingTop: insets.top + IMMERSIVE_HEADER_BAND,
           }}
         >
@@ -526,6 +546,12 @@ export default function NetworkingProfileScreen() {
                 <Text style={{ ...type.body, color: colors.onBackdrop }}>
                   {t("networkingShare")}
                 </Text>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                >
+                  {t(shareStatus())}
+                </Text>
                 <PressableFeedback
                   accessibilityRole="button"
                   feedback="opacity"
@@ -533,14 +559,14 @@ export default function NetworkingProfileScreen() {
                   onPress={() => setExplaining(true)}
                   style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
                 >
-                  <Text style={{ ...type.footnote, color: colors.onBackdropSecondary }}>
+                  <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
                     {t("networkingShareMore")}
                   </Text>
                   <SymbolView
                     accessible={false}
                     name="chevron.right"
                     size={11}
-                    tintColor={colors.onBackdropSecondary}
+                    tintColor={colors.onBackdrop}
                   />
                 </PressableFeedback>
               </View>
@@ -556,37 +582,13 @@ export default function NetworkingProfileScreen() {
                   {t("networkingPreview")}
                 </Text>
               </PressableFeedback>
-              {offerShare ? (
-                <PressableFeedback
-                  accessibilityRole="button"
-                  accessibilityState={{ busy: saving }}
-                  disabled={saving || cvBusy !== null}
-                  feedback="scale"
-                  haptic="light"
-                  onPress={() => askShare(true)}
-                  style={{
-                    backgroundColor: colors.onBackdrop,
-                    borderRadius: radius.full,
-                    justifyContent: "center",
-                    minHeight: 40,
-                    paddingHorizontal: space.lg,
-                  }}
-                >
-                  <Text
-                    style={{ ...type.subhead, color: colors.onBackdropInverse, fontWeight: "700" }}
-                  >
-                    {t("networkingShareAction")}
-                  </Text>
-                </PressableFeedback>
-              ) : (
-                <AppSwitch
-                  accessibilityLabel={t("networkingShare")}
-                  value={Boolean(draft.directoryVisible)}
-                  disabled={saving}
-                  onValueChange={askShare}
-                  style={SWITCH_IN_ROW_STYLE}
-                />
-              )}
+              <AppSwitch
+                accessibilityLabel={t("networkingShare")}
+                value={Boolean(draft.directoryVisible)}
+                disabled={saving}
+                onValueChange={(directoryVisible) => update({ directoryVisible })}
+                style={SWITCH_IN_ROW_STYLE}
+              />
             </GlassView>
           </View>
         ) : null}
@@ -667,7 +669,7 @@ export default function NetworkingProfileScreen() {
           {/* The scanner's screen is an ordinary page, not this wash. */}
           <InkContext.Provider value={PAGE_INK}>
             {previewing && profile && draft && stored ? (
-              <View style={{ flex: 1 }}>
+              <View style={{ backgroundColor: colors.background, flex: 1 }}>
                 <PersonProfileScreen
                   preview={{
                     person: scannedEntry(profile, draft),
@@ -713,6 +715,7 @@ export default function NetworkingProfileScreen() {
           </InkContext.Provider>
         </Modal>
         {cv.viewer}
+        <ProfileVisibilityTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
 
         <FloatingGlassButton
           top={insets.top}
@@ -730,10 +733,10 @@ export default function NetworkingProfileScreen() {
           colorScheme="dark"
           icon="checkmark"
           tintColor={colors.onBackdrop}
-          accessibilityLabel={t("save")}
+          accessibilityLabel={t(startsSharing ? "networkingShareAction" : "save")}
           accessibilityState={{ busy: saving }}
-          disabled={saving || !dirty || cvBusy !== null}
-          onPress={() => void save()}
+          disabled={saving || !dirty || cvBusy !== null || photoBusy}
+          onPress={confirm}
         />
       </View>
     </InkContext.Provider>

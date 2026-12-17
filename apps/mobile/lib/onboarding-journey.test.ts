@@ -3,8 +3,12 @@ jest.mock("./api", () => ({ apiFetch: jest.fn() }));
 import type { ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { apiFetch } from "./api";
 import {
+  noteOpenedLink,
+  noteOpenedNotification,
+  resetLaunchDestination,
+} from "./launch-destination";
+import {
   decideStep,
-  deferUntilTomorrow,
   journeySteps,
   markOnboardingHandled,
   type OnboardingJourney,
@@ -23,6 +27,7 @@ const step = (
   status,
   required: false,
   deferredUntil: null,
+  decided: true,
   actions: [],
 });
 const local = { answered: ["notifications" as const], profile: null };
@@ -34,11 +39,12 @@ const journey = (...steps: ResolvedOnboardingStep[]): OnboardingJourney => ({
 
 beforeEach(() => {
   resetOnboardingHandled();
+  resetLaunchDestination();
   jest.mocked(apiFetch).mockReset();
 });
 
 describe("journeySteps", () => {
-  it("lists only steps still awaiting an answer", () => {
+  it("lists what still awaits an answer, put off with Later included", () => {
     expect(
       journeySteps(
         journey(
@@ -51,7 +57,7 @@ describe("journeySteps", () => {
         me,
         { answered: [], profile: null },
       ),
-    ).toEqual(["notifications"]);
+    ).toEqual(["rsvp", "notifications"]);
   });
 
   it("leaves identity, share and completion to the web", () => {
@@ -85,6 +91,7 @@ describe("shouldPresentOnboarding", () => {
     offline: false,
     navigationReady: true,
     sessionPending: false,
+    foreground: true,
     pathname: "/schedule",
     steps: ["dietary" as const],
   };
@@ -94,6 +101,25 @@ describe("shouldPresentOnboarding", () => {
     markOnboardingHandled(1);
     expect(shouldPresentOnboarding(ready)).toBe(false);
     notifySignOut();
+    expect(shouldPresentOnboarding(ready)).toBe(true);
+  });
+
+  it("brings a step put off back in a new process, not on return from the background", () => {
+    const steps = journeySteps(journey(step("rsvp", "deferred")), me, local);
+    markOnboardingHandled(1);
+    expect(shouldPresentOnboarding({ ...ready, steps, foreground: false })).toBe(false);
+    expect(shouldPresentOnboarding({ ...ready, steps })).toBe(false);
+    resetOnboardingHandled();
+    expect(shouldPresentOnboarding({ ...ready, steps })).toBe(true);
+  });
+
+  it.each([
+    ["a notification", () => noteOpenedNotification()],
+    ["a link", () => noteOpenedLink("hackos:///schedule")],
+  ])("never covers what %s opened", (_, open) => {
+    open();
+    expect(shouldPresentOnboarding(ready)).toBe(false);
+    resetLaunchDestination();
     expect(shouldPresentOnboarding(ready)).toBe(true);
   });
 
@@ -116,11 +142,5 @@ describe("decideStep", () => {
       "/api/me/onboarding/networking",
       expect.objectContaining({ method: "PUT", body: JSON.stringify({ action: "decline" }) }),
     );
-  });
-
-  it("defers until tomorrow morning", () => {
-    const at = deferUntilTomorrow(new Date(2026, 9, 28, 17, 30));
-    expect(new Date(at).getDate()).toBe(29);
-    expect(new Date(at).getHours()).toBe(9);
   });
 });

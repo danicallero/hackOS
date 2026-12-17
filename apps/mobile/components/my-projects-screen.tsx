@@ -1,3 +1,4 @@
+import { projectCreationHold } from "@hackos/shared/event-dates";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -26,6 +27,7 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { hasOpenQueueEntry } from "@/lib/coach-mark";
+import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
@@ -51,6 +53,29 @@ import { SCREEN_TITLE } from "@/theme/screen-title";
 /** The queue statuses where the team must act now. */
 function queueGroupNeedsAction(status: string) {
   return status === "called" || status === "in_room" || status === "presenting";
+}
+
+/** H19: why creating is not offered, in the words the event's own dates support. */
+function useCreationHoldText(held: boolean): string | null {
+  const { t, language } = useLocale();
+  const { me } = useMeContext();
+  // The dates describe the current edition only.
+  const enabled = held && me?.edition?.isCurrent !== false;
+  const fetchEvent = useCallback(
+    () => apiFetch<Parameters<typeof projectCreationHold>[0]>("/api/public/event"),
+    [],
+  );
+  const { data, error, load } = useCachedApi("public:event-dates", fetchEvent, { enabled });
+  useEffect(() => {
+    if (enabled) void load();
+  }, [enabled, load]);
+  if (!held || (enabled && !data && !error)) return null;
+  const hold = projectCreationHold(enabled ? data : null);
+  if (hold.reason === "closed") return t("projectCreationClosed");
+  if (hold.reason === "unavailable") return t("projectCreationUnavailable");
+  return t("projectCreationOpensOn", {
+    date: formatEventTime(hold.opensAt, language, { dateStyle: "long", timeStyle: "short" }),
+  });
 }
 
 /** H19-H21: every project the user belongs to, with its live queue brief. */
@@ -100,6 +125,8 @@ export function MyProjectsScreen() {
   }, [load]);
   const projects = mine.data?.projects ?? null;
   const canCreate = mine.data?.canCreate ?? false;
+  const empty = projects?.length === 0 && !mine.error;
+  const creationHold = useCreationHoldText(empty && !canCreate);
   const invites = invitations.data?.invites ?? [];
   const queue = entries.data ?? [];
   // A failed secondary read must not hide the participant's own projects.
@@ -317,7 +344,9 @@ export function MyProjectsScreen() {
             bare
             icon="hammer"
             title={t("projectNoProjects")}
-            description={!canCreate ? t("projectLocked") : undefined}
+            description={[t("projectNoProjectsDescription"), creationHold]
+              .filter(Boolean)
+              .join("\n\n")}
             action={
               canCreate ? (
                 <View style={{ alignSelf: "stretch", marginTop: 12 }}>

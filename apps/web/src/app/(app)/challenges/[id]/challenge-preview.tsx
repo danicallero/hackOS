@@ -40,7 +40,7 @@ export function ChallengePreview({
       {/* The whole window, as a participant would open the page. */}
       <DialogContent
         aria-describedby={undefined}
-        className="top-0 left-0 block h-dvh max-h-none max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-none border-0 bg-background p-0 sm:max-w-none"
+        className="block h-dvh max-h-none max-w-none overflow-y-auto rounded-none border-0 bg-background p-0 sm:max-w-none"
       >
         <DialogTitle className="sr-only">{t("previewAction")}</DialogTitle>
         {/* The app shell's canvas padding, which HeroBleed cancels. */}

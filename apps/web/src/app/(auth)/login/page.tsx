@@ -13,6 +13,7 @@ import { AuthForm } from "@/components/auth/auth-form";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 import { signIn } from "@/lib/auth-client";
 import { API_URL } from "@/lib/env";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/privacy-removal";
 import { safeReturnPath, withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
+import type { InviteLookup } from "@/lib/types";
 
 type Values = { email: string; password: string };
 
@@ -53,6 +55,12 @@ function LoginInner() {
   // An email-bound invitation fixes the account that may sign in.
   const lockedEmail = searchParams.get("email");
   const next = safeReturnPath(rawNext);
+  // Signing in from an invite (H9, H10): creating an account must go back to that claim.
+  const claimPath = next.startsWith("/claim-account?") ? next : null;
+  const inviteToken = claimPath
+    ? new URLSearchParams(claimPath.slice(claimPath.indexOf("?"))).get("token")
+    : null;
+  const [invite, setInvite] = useState<InviteLookup | null>(null);
   const { status, refresh } = useSessionContext();
   const { t } = useLocale();
   const [removalProgress, setRemovalProgress] = useState<AccountRemovalProgress | null>(null);
@@ -82,6 +90,15 @@ function LoginInner() {
   useEffect(() => {
     setRemovalProgress(readAccountRemovalProgress());
   }, []);
+
+  useEffect(() => {
+    if (!inviteToken) return;
+    api
+      .get<InviteLookup>("/api/invites/lookup", { query: { token: inviteToken } })
+      .then((lookup) => setInvite(lookup.expired ? null : lookup))
+      // The claim page reports an unusable invite; signing in works without it.
+      .catch(() => setInvite(null));
+  }, [inviteToken]);
 
   function dismissRemovalProgress() {
     clearAccountRemovalProgress();
@@ -119,8 +136,18 @@ function LoginInner() {
   return (
     <AuthCard
       title={t("signIn")}
+      header={
+        invite?.enterpriseName && (
+          <p className="text-muted-foreground text-pretty text-sm">
+            {t("inviteLinkAddsEnterprise", { enterprise: invite.enterpriseName })}
+          </p>
+        )
+      }
       footer={
-        <AuthCardFooter lead={t("newToHackos")} href={withReturnPath("/signup", rawNext)}>
+        <AuthCardFooter
+          lead={t("newToHackos")}
+          href={claimPath ?? withReturnPath("/signup", rawNext)}
+        >
           {t("createAccount")}
         </AuthCardFooter>
       }

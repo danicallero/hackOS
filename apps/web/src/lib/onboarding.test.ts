@@ -2,12 +2,10 @@ import type { ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { describe, expect, it, vi } from "vitest";
 import {
   currentStep,
-  deferUntilTomorrow,
   hasPendingOnboarding,
   type OnboardingState,
   onboardingAfterConfirm,
   pendingSteps,
-  stepAfter,
 } from "./onboarding";
 
 const apiGet = vi.hoisted(() => vi.fn());
@@ -21,6 +19,7 @@ const step = (
   status,
   required: false,
   deferredUntil: null,
+  decided: status !== "pending",
   actions: status === "pending" ? ["complete", "defer", "skip"] : [],
 });
 
@@ -55,19 +54,17 @@ describe("onboarding resume helpers", () => {
     expect(hasPendingOnboarding(done)).toBe(false);
   });
 
-  it("derives pending steps and the following step from server order only", () => {
+  it("derives pending steps from the server's statuses only", () => {
     expect(pendingSteps(state).map((s) => s.step)).toEqual(["networking", "completion"]);
-    expect(stepAfter(state, "networking")).toBe("share");
-    expect(stepAfter(state, "completion")).toBeNull();
     expect(hasPendingOnboarding(null)).toBe(false);
   });
 
-  it("defers to tomorrow morning, always in the future", () => {
-    const now = new Date("2026-11-10T23:30:00");
-    const until = new Date(deferUntilTomorrow(now));
-    expect(until.getTime()).toBeGreaterThan(now.getTime());
-    expect(until.getDate()).toBe(11);
-    expect(until.getHours()).toBe(9);
+  it("still owes what was put off with Later, never what was skipped or declined", () => {
+    const only = (status: ResolvedOnboardingStep["status"]) =>
+      hasPendingOnboarding({ ...state, steps: [step("rsvp", status)] });
+    expect(only("deferred")).toBe(true);
+    expect(only("skipped")).toBe(false);
+    expect(only("declined")).toBe(false);
   });
 });
 

@@ -4,7 +4,7 @@ import { MenuView } from "@/components/app-menu";
 import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
 import { useLocale } from "@/lib/i18n";
-import { useProfilePhoto } from "@/lib/use-profile-photo";
+import { type PublicProfilePhoto, useProfilePhoto } from "@/lib/use-profile-photo";
 import { colors } from "@/theme/colors";
 
 /**
@@ -19,15 +19,20 @@ export function ProfilePhotoMenu({
   image,
   size,
   testID,
+  publicProfile,
+  onEnlarge,
 }: {
   name: string;
   userId?: number;
   image: string | null | undefined;
   size: number;
   testID?: string;
+  publicProfile?: PublicProfilePhoto;
+  /** Opens the photo whole, for anyone who cannot pull the page down to do it. */
+  onEnlarge?: () => void;
 }) {
   const { t } = useLocale();
-  const { pending, run } = useProfilePhoto();
+  const { pending, run } = useProfilePhoto(publicProfile);
   const busy = pending !== null;
   const badge = Math.max(22, Math.round(size * 0.3));
 
@@ -67,6 +72,12 @@ export function ProfilePhotoMenu({
         accessible
         accessibilityLabel={image ? t("profilePhotoChange") : t("profilePhotoAdd")}
         accessibilityRole="button"
+        accessibilityActions={
+          onEnlarge ? [{ name: "enlarge", label: t("profilePhotoEnlarge") }] : undefined
+        }
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === "enlarge") onEnlarge?.();
+        }}
         accessibilityState={{ busy, disabled: busy }}
         style={{ height: size, width: size }}
       >

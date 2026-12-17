@@ -172,7 +172,8 @@ const NARROW_ISLAND_FIRST_MARKETING_GENERATION = 18;
 /**
  * Island size. A device reports "iPhone19,2" and the like; the simulator
  * reports only "arm64", so there the simulator's name ("iPhone 18 Pro", as
- * created) is the one hint to the model. Unknown models use the 14 Pro-17 size.
+ * created) is the one hint to the model. An unknown model gets the narrow size,
+ * which hides inside either island; the wide one pokes out of a narrow island.
  */
 function dynamicIslandSize(
   modelId: string | null | undefined,
@@ -180,12 +181,12 @@ function dynamicIslandSize(
 ): { width: number; height: number } {
   const hardware = Number(/^iPhone(\d+),/.exec(modelId ?? "")?.[1]);
   const marketing = Number(/\biPhone\s*(\d+)/.exec(deviceName ?? "")?.[1]);
-  const narrow = Number.isFinite(hardware)
-    ? hardware >= NARROW_ISLAND_FIRST_HARDWARE_GENERATION
-    : marketing >= NARROW_ISLAND_FIRST_MARKETING_GENERATION;
-  return narrow
-    ? { width: NARROW_ISLAND_WIDTH, height: NARROW_ISLAND_HEIGHT }
-    : { width: DYNAMIC_ISLAND_WIDTH, height: DYNAMIC_ISLAND_HEIGHT };
+  const wide = Number.isFinite(hardware)
+    ? hardware < NARROW_ISLAND_FIRST_HARDWARE_GENERATION
+    : marketing < NARROW_ISLAND_FIRST_MARKETING_GENERATION;
+  return wide
+    ? { width: DYNAMIC_ISLAND_WIDTH, height: DYNAMIC_ISLAND_HEIGHT }
+    : { width: NARROW_ISLAND_WIDTH, height: NARROW_ISLAND_HEIGHT };
 }
 
 const DYNAMIC_ISLAND_TOP_OFFSET = 48;

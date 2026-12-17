@@ -10,9 +10,10 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
 import { requireCapability } from "../../lib/capabilities.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, FileTooLargeError, NotFoundError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { createWalletOperation, operationSummary } from "./wallet-operations.js";
 import {
@@ -172,16 +173,21 @@ export function registerWalletAdminRoutes(app: FastifyInstance): void {
         params: slotParams,
         summary: "Upload Wallet artwork",
         description:
-          "Upload PNG/JPEG/WebP artwork up to 5 MB per file (H28). Apple accepts file, file2x and file3x in one request; missing scales are derived from the highest supplied image. hackOS stores normalized PNGs in S3, serves immutable public URLs and queues pass updates.",
+          "Upload PNG/JPEG/WebP artwork up to 5 MB per file (H28). Apple accepts file, file2x and file3x in one request; missing scales are derived from the highest supplied image. hackOS stores normalized PNGs in S3, serves immutable public URLs and queues pass updates. A larger file answers 413 `file_too_large` with `details.maxMb`.",
       },
     },
     async (req) => {
       const files: Partial<Record<WalletArtworkScale, Buffer>> = {};
-      for await (const file of req.files({ limits: { files: 3, fileSize: 5 * 1024 * 1024 } })) {
+      for await (const file of req.files({
+        limits: { files: 3, fileSize: UPLOAD_MAX_BYTES },
+        throwFileSizeLimit: false,
+      })) {
         const scale = { file: 1, file2x: 2, file3x: 3 }[file.fieldname];
         if (!scale || files[scale as WalletArtworkScale])
           throw new BadRequestError("Invalid image variant");
-        files[scale as WalletArtworkScale] = await file.toBuffer();
+        const bytes = await file.toBuffer();
+        if (file.file.truncated) throw new FileTooLargeError(UPLOAD_MAX_BYTES);
+        files[scale as WalletArtworkScale] = bytes;
       }
       return uploadWalletArtwork(req.userId!, req.params.slot, files);
     },

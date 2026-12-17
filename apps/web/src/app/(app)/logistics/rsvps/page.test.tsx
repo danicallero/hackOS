@@ -19,9 +19,9 @@ import AttendancePage from "./page";
 
 describe("attendance page (H8, H27, H55)", () => {
   it.each([
-    [["logistics:stats", "meal-plans:export"], "attendanceTab rsvp diets"],
-    [["logistics:stats"], "attendanceTab rsvp"],
-    [["meal-plans:export"], "attendanceTab diets"],
+    [["logistics:stats", "meal-plans:export"], "rsvpAndDiets rsvp diets"],
+    [["logistics:stats"], "rsvpAndDiets rsvp"],
+    [["meal-plans:export"], "rsvpAndDiets diets"],
     [["sponsors:manage"], "denied"],
   ])("opens for %j exactly what it covers", (held, shown) => {
     session.held = held;

@@ -64,7 +64,6 @@ it("rejects malformed, required-skip, unfinished-fact and inapplicable decisions
     });
   const future = new Date(Date.now() + 3600_000).toISOString();
 
-  expect((await decide("welcome", { action: "defer" })).statusCode).toBe(400);
   expect((await decide("welcome", { action: "skip", deferUntil: future })).statusCode).toBe(400);
   const past = new Date(Date.now() - 3600_000).toISOString();
   expect((await decide("welcome", { action: "defer", deferUntil: past })).statusCode).toBe(400);
@@ -90,5 +89,8 @@ it("rejects malformed, required-skip, unfinished-fact and inapplicable decisions
     [user],
   );
   expect(decided[0].status).toBe("declined");
+  expect((await decide("welcome", { action: "skip" })).statusCode).toBe(409);
+  // Changing their mind is not a repeated decision, but only doing the step undoes turning it down.
+  expect((await decide("welcome", { action: "complete" })).statusCode).toBe(200);
   expect((await decide("welcome", { action: "complete" })).statusCode).toBe(409);
 });

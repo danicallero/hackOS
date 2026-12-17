@@ -27,3 +27,14 @@ export const API_URL =
     process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? process.env.API_DOMAIN,
     "http://localhost:3000",
   );
+
+/**
+ * The App Store page of the published iOS app, offered to iPhone visitors who
+ * arrive directly (the app's update screen of older builds opens this site).
+ * `NEXT_PUBLIC_IOS_APP_STORE_ID` overrides the ID; an empty value turns the
+ * offer off. See BRANDING.md.
+ */
+const IOS_APP_STORE_ID = (process.env.NEXT_PUBLIC_IOS_APP_STORE_ID ?? "6790912214").trim();
+export const IOS_APP_STORE_URL = /^\d+$/.test(IOS_APP_STORE_ID)
+  ? `https://apps.apple.com/app/id${IOS_APP_STORE_ID}`
+  : null;

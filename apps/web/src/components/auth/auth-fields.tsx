@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { PasswordInput } from "@/components/common/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -14,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
+
 import type { Language } from "@/lib/types";
 
 interface FieldProps<T extends FieldValues> {
@@ -76,18 +78,21 @@ export function AuthPasswordField<T extends FieldValues>({
   autoComplete = "new-password",
   testId,
   labelAction,
+  hint,
 }: FieldProps<T> & {
   label: string;
   autoComplete?: "new-password" | "current-password";
   testId?: string;
   /** Link beside the label, e.g. "Forgot password?". */
   labelAction?: ReactNode;
+  /** The rule to meet, shown until the field has its own error. */
+  hint?: ReactNode;
 }) {
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
+      render={({ field, fieldState }) => (
         <FormItem>
           {labelAction ? (
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -100,6 +105,9 @@ export function AuthPasswordField<T extends FieldValues>({
           <FormControl>
             <PasswordInput data-testid={testId} autoComplete={autoComplete} {...field} />
           </FormControl>
+          {hint && !fieldState.error ? (
+            <p className="text-muted-foreground text-xs">{hint}</p>
+          ) : null}
           <FormMessage />
         </FormItem>
       )}
@@ -131,40 +139,29 @@ export function AuthNameFields<T extends FieldValues>({
   );
 }
 
-/** The account language, which also switches the interface while the person signs up. */
-export function AuthLanguageField<T extends FieldValues>({ control, name }: FieldProps<T>) {
+/**
+ * The interface language, which account creation saves as the preference
+ * (H7/H10). It is the locale itself, so it is not a form value.
+ */
+export function AuthLanguageSelect() {
   const { t, language, setLanguage } = useLocale();
+  const id = useId();
   return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{t("language")}</FormLabel>
-          <Select
-            value={language}
-            onValueChange={(value) => {
-              field.onChange(value);
-              setLanguage(value as Language);
-            }}
-          >
-            <FormControl>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {LANGS.map((code) => (
-                <SelectItem key={code} value={code}>
-                  {languageName(code)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{t("language")}</Label>
+      <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {LANGS.map((code) => (
+            <SelectItem key={code} value={code}>
+              {languageName(code)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 

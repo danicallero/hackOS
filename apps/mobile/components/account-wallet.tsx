@@ -7,7 +7,6 @@ import {
   RevealOverlay,
   useReveal,
   useToolbarRevealButton,
-  WalletCircle,
 } from "@/components/reveal-overlay";
 import { RolePill } from "@/components/role-pill";
 import WalletScreen from "@/components/wallet-screen";
@@ -15,27 +14,28 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { iconForRole } from "@/lib/role-filters";
 import { isPadIdiom } from "@/lib/tabs";
-import { accountWalletChrome } from "@/lib/wallet-reveal";
+import { ACCOUNT_WALLET_BUTTON_LEFT, accountWalletChrome } from "@/lib/wallet-reveal";
 
 export type AccountWalletController = RevealController;
 
-export function useAccountWallet() {
-  const { t } = useLocale();
-  return useReveal(t("tabWallet"));
+/** `label` is the accessible name of the button that opens it, which finds a native toolbar item. */
+export function useAccountWallet(label: string) {
+  return useReveal(label);
 }
 
-/** The wallet glyph button; render it inside the Account scroll content. */
+/** The ticket button; render it inside the Account scroll content. */
 export function AccountWalletButton({ wallet }: { wallet: AccountWalletController }) {
   const chrome = accountWalletChrome(useSafeAreaInsets().top, Platform.OS);
   const { t } = useLocale();
-  // Beside a side column the in-page circle cannot join the system's vertical bar;
-  // a native toolbar item can (the Diary's wallet button is the same item).
+  // Beside a side column the in-page capsule cannot join the system's vertical bar; a native
+  // toolbar item can. UIKit draws an item's symbol or its title, never both, so it keeps the
+  // symbol and carries the word as its accessible name.
   if (useToolbarRevealButton()) {
     return (
       <Stack.Toolbar placement={isPadIdiom() ? "right" : "left"}>
         <Stack.Toolbar.Button
           icon="wallet.pass"
-          accessibilityLabel={t("tabWallet")}
+          accessibilityLabel={t("ticketLabel")}
           onPress={wallet.show}
         />
       </Stack.Toolbar>
@@ -45,12 +45,17 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
     <View
       ref={wallet.anchor}
       collapsable={false}
-      style={{ left: 16, position: "absolute", top: chrome.scrollButtonTop, zIndex: 31 }}
+      style={{
+        left: ACCOUNT_WALLET_BUTTON_LEFT,
+        position: "absolute",
+        top: chrome.scrollButtonTop,
+        zIndex: 31,
+      }}
     >
-      <WalletCircle
+      <RolePill
         testID="account-wallet-button"
-        symbol="wallet.pass"
-        label={t("tabWallet")}
+        icon="wallet.pass"
+        label={t("ticketLabel")}
         expanded={wallet.open}
         onPress={wallet.show}
       />

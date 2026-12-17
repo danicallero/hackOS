@@ -27,58 +27,69 @@ export const readOnboarding = async (signal?: AbortSignal): Promise<OnboardingSt
   return { ...state, steps: Array.isArray(state?.steps) ? state.steps : [] };
 };
 
-export const decideStep = (step: OnboardingStep, action: OnboardingAction, deferUntil?: string) =>
-  api.put<OnboardingState | undefined>(`/api/me/onboarding/${step}`, {
-    action,
-    ...(deferUntil ? { deferUntil } : {}),
-  });
+export const decideStep = (step: OnboardingStep, action: OnboardingAction) =>
+  api.put<OnboardingState | undefined>(`/api/me/onboarding/${step}`, { action });
 
 /** Steps still waiting for an answer, in server order. */
 export function pendingSteps(state: OnboardingState | null): ResolvedOnboardingStep[] {
   return state?.steps.filter((step) => step.status === "pending") ?? [];
 }
 
+/** Whether to offer the journey; what was put off with Later counts again at the next sign-in. */
 export function hasPendingOnboarding(state: OnboardingState | null): boolean {
-  return pendingSteps(state).length > 0;
+  return pendingSteps(state).length > 0 || openSteps(state).length > 0;
 }
 
 /**
- * The step to show: the requested one when it exists, otherwise the first
- * pending step, otherwise the last step (completion). Resumable after reload
- * because the server owns the statuses.
+ * Details given elsewhere (usually the invite form) that the journey reads back once.
+ * They never open the journey or its banner on their own.
  */
+export function needsReview(step: ResolvedOnboardingStep): boolean {
+  return (
+    (step.step === "profile" || step.step === "dietary") &&
+    step.status === "completed" &&
+    step.decided === false
+  );
+}
+
+/**
+ * Where the journey goes from `from` (from the start without it): the next step to answer
+ * or read back, then an earlier one, then what was put off further on, then the end.
+ */
+export function nextStep(
+  state: OnboardingState,
+  from?: OnboardingStep,
+): ResolvedOnboardingStep | null {
+  const index = state.steps.findIndex((step) => step.step === from);
+  const after = state.steps.slice(index + 1);
+  const waits = (step: ResolvedOnboardingStep) =>
+    step.step !== "completion" && (step.status === "pending" || needsReview(step));
+  return (
+    after.find(waits) ??
+    state.steps.find(waits) ??
+    after.find((step) => step.status === "deferred") ??
+    state.steps.find((step) => step.step === "completion") ??
+    null
+  );
+}
+
+/** The step to show: the requested one when it exists, otherwise the next one to answer. */
 export function currentStep(
   state: OnboardingState,
   requested: string | null,
 ): ResolvedOnboardingStep | null {
-  const found = state.steps.find((step) => step.step === requested);
-  if (found) return found;
-  const open = openSteps(state);
   return (
-    open.find((step) => step.status === "pending") ??
-    open[0] ??
-    pendingSteps(state)[0] ??
+    state.steps.find((step) => step.step === requested) ??
+    nextStep(state) ??
     state.steps[state.steps.length - 1] ??
     null
   );
 }
 
-/** The step after `step` in server order, whatever its status. Null at the end. */
-export function stepAfter(state: OnboardingState, step: OnboardingStep): OnboardingStep | null {
-  const index = state.steps.findIndex((item) => item.step === step);
-  return index >= 0 ? (state.steps[index + 1]?.step ?? null) : null;
+/** The steps that are real questions; the welcome and the completion frame them. */
+export function questionSteps(state: OnboardingState): ResolvedOnboardingStep[] {
+  return state.steps.filter((step) => step.step !== "welcome" && step.step !== "completion");
 }
-
-/** Tomorrow's local morning: a "later" answer returns to the person the next day. */
-export function deferUntilTomorrow(now: Date = new Date()): string {
-  const next = new Date(now);
-  next.setDate(next.getDate() + 1);
-  next.setHours(9, 0, 0, 0);
-  return next.toISOString();
-}
-
-/** The steps that are real questions (progress dots); welcome and completion frame them. */
-export const FRAME_STEPS: readonly OnboardingStep[] = ["welcome", "completion"];
 
 const SESSION_FLAG = "hackos.onboardingOffered.";
 
@@ -120,20 +131,28 @@ export function markOnboardingOffered(userId: number): void {
 }
 
 /**
- * The journey as this person can act on it: steps they cannot change are not
- * shown (identity fields once locked, dietary data once answered), and the
- * welcome step only exists when the organizer wrote a message for it.
+ * The journey as this person can act on it. Data they can no longer change (H7) is never
+ * owed, only read back; the welcome step only exists when the organizer wrote a message.
  */
 export function forPerson(
   state: OnboardingState,
   me: Pick<Me, "profileLocked" | "dietaryLocked">,
 ): OnboardingState {
-  const hidden = new Set<OnboardingStep>();
-  if (me.profileLocked) hidden.add("profile");
-  if (me.dietaryLocked) hidden.add("dietary");
+  const locked = new Set<OnboardingStep>();
+  if (me.profileLocked) locked.add("profile");
+  if (me.dietaryLocked) locked.add("dietary");
   const welcome = state.welcomeMessage;
-  if (!welcome || !Object.values(welcome).some(Boolean)) hidden.add("welcome");
-  return { ...state, steps: state.steps.filter((step) => !hidden.has(step.step)) };
+  const welcomes = Boolean(welcome && Object.values(welcome).some(Boolean));
+  return {
+    ...state,
+    steps: state.steps
+      .filter((step) => step.step !== "welcome" || welcomes)
+      .map((step) =>
+        locked.has(step.step) && (step.status === "pending" || step.status === "deferred")
+          ? { ...step, status: "completed", decided: false, actions: [] }
+          : step,
+      ),
+  };
 }
 
 /**

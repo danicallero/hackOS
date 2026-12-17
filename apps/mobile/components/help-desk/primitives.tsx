@@ -39,7 +39,7 @@ import { HelpBackdrop, HelpHero, HelpInk, HelpScrollContext, type HelpTone } fro
 
 type MenuIcon = ComponentProps<typeof Stack.Toolbar.MenuAction>["icon"] & string;
 
-/** A filter menu's entries: each toggles one value and the menu stays open. */
+/** The bar's destinations. A single one is drawn as its own button instead of a menu. */
 export interface HelpPageMenu {
   label: string;
   items: { id: string; title: string; icon: MenuIcon; selected?: boolean; onPress: () => void }[];
@@ -124,7 +124,6 @@ export function HelpPage({
   onEndReached?: () => void;
   showBack?: boolean;
   action?: HelpPageAction;
-  /** Destinations as a native menu in the bar: for the people who have them. */
   menu?: HelpPageMenu;
   /** Android: the page's prominent labelled action in the bar, which iOS draws as a toolbar button. */
   trailing?: ReactNode;
@@ -188,6 +187,7 @@ export function HelpPage({
     [scrolled, titleShown, progress, nameRef, floatingTitle],
   );
   const endReached = useEndReached(onEndReached);
+  const only = menu && onlyItem(menu);
   return (
     <HelpScrollContext.Provider value={scroll}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -334,7 +334,13 @@ export function HelpPage({
               </Stack.Toolbar.View>
             ) : null}
             {filterMenu ? <Stack.Toolbar.Spacer width={8} /> : null}
-            {menu ? (
+            {menu && only ? (
+              <Stack.Toolbar.Button
+                icon={only.icon}
+                accessibilityLabel={only.title}
+                onPress={only.onPress}
+              />
+            ) : menu ? (
               <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel={menu.label}>
                 {menu.items.map((item) => (
                   <Stack.Toolbar.MenuAction key={item.id} icon={item.icon} onPress={item.onPress}>
@@ -536,10 +542,14 @@ function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
   );
 }
 
-/** Android's trailing destinations menu: the circle itself opens the popover. */
+function onlyItem(menu: HelpPageMenu) {
+  return menu.items.length === 1 ? menu.items[0] : undefined;
+}
+
+/** The destinations where the bar has no Liquid Glass: the circle itself opens the popover. */
 function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
   const { trigger, visible, anchor, open, close } = useMenuPopover();
-  const only = menu.items.length === 1 ? menu.items[0] : undefined;
+  const only = onlyItem(menu);
   if (only) {
     return (
       <CircleButton

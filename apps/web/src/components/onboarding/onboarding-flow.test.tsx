@@ -26,12 +26,18 @@ vi.mock("@/lib/i18n", () => ({
       values ? `${key}:${JSON.stringify(values)}` : key,
     language: "es",
   }),
-  pickText: () => "",
+  pickText: (text: Record<string, string>, language: string) => text[language] ?? "",
 }));
 vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({
-    me: { id: 7, visibleRoleName: mocks.role, hasEventAccess: true, ...mocks.locks },
+    me: {
+      id: 7,
+      edition: { eventKey: "hacktest", name: "HackTest" },
+      visibleRoleName: mocks.role,
+      hasEventAccess: true,
+      ...mocks.locks,
+    },
     refresh: mocks.refresh,
   }),
 }));
@@ -64,12 +70,8 @@ vi.mock("@/components/onboarding/onboarding-steps", async () => {
   return {
     LeaveContext,
     STEP_TITLES: new Proxy({}, { get: (_t, name) => `title:${String(name)}` }),
+    STEP_LEADS: new Proxy({}, { get: (_t, name) => `lead:${String(name)}` }),
     STEP_DESCRIPTIONS: new Proxy({}, { get: (_t, name) => `desc:${String(name)}` }),
-    WelcomeStep: ({ decide }: { decide: (a: OnboardingAction) => void }) => (
-      <button type="button" onClick={() => decide("complete")}>
-        welcome-start
-      </button>
-    ),
     ProfileStep: function ProfileStep({
       allowed,
       decide,
@@ -121,6 +123,14 @@ vi.mock("@/components/onboarding/onboarding-steps", async () => {
 });
 vi.mock("@/components/onboarding/rsvp-step", () => ({ RsvpStep: () => <p>rsvp-body</p> }));
 
+vi.mock("@/components/onboarding/dietary-step", () => ({
+  DietaryStep: ({ decide }: { decide: (a: OnboardingAction) => void }) => (
+    <button type="button" onClick={() => decide("complete")}>
+      dietary-correct
+    </button>
+  ),
+}));
+
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -133,7 +143,14 @@ const step = (
     ? ["complete", "defer", "skip", "decline"]
     : [],
   required = false,
-): ResolvedOnboardingStep => ({ step: name, status, required, deferredUntil: null, actions });
+): ResolvedOnboardingStep => ({
+  step: name,
+  status,
+  required,
+  deferredUntil: null,
+  decided: status !== "pending",
+  actions,
+});
 
 const journey = (
   overrides: Partial<Record<string, ResolvedOnboardingStep>> = {},
@@ -148,7 +165,7 @@ const journey = (
       step("mentor_profile", "pending"),
       step("completion", "pending"),
     ] as ResolvedOnboardingStep[]
-  ).map((s) => overrides[s.step] ?? s),
+  ).flatMap((s) => (s.step in overrides ? (overrides[s.step] ?? []) : s)),
 });
 
 let container: HTMLDivElement;
@@ -159,10 +176,12 @@ async function mountIntro() {
   await act(async () => root.render(<OnboardingFlow />));
   await act(async () => undefined);
 }
-/** Renders and leaves the entry page through its Start button. */
+/** Renders and leaves the overview through its one primary button. */
 async function mount() {
   await mountIntro();
-  if (container.textContent?.includes("onboardingIntroTitle")) await click("onboardingStart");
+  for (const start of ["onboardingStart", "onboardingContinue"])
+    if ([...container.querySelectorAll("button")].some((b) => b.textContent === start))
+      return click(start);
 }
 const click = async (label: string) => {
   const button = [...container.querySelectorAll("button")].find((b) => b.textContent === label);
@@ -194,14 +213,13 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
     const current = container.querySelector('[aria-current="step"]');
     expect(current?.getAttribute("aria-label")).toBe("title:networking");
-    // Only what was still open when the journey started is listed: not the finished
-    // profile step, not the welcome or completion steps.
-    expect(container.querySelectorAll("ol button").length).toBe(2);
+    // Finished steps stay listed, so they can be reopened; welcome and completion only frame them.
+    expect(container.querySelectorAll("nav li").length).toBe(3);
     expect(container.textContent).toContain("create");
   });
 
   it("persists create, decline and later as three distinct answers", async () => {
-    const outcomes: Record<string, [OnboardingAction, string | undefined]> = {};
+    const outcomes: Record<string, OnboardingAction> = {};
     for (const label of ["create", "decline", "later"]) {
       mocks.decide.mockClear();
       mocks.read.mockResolvedValue(journey());
@@ -209,15 +227,11 @@ describe("OnboardingFlow", () => {
       root = createRoot(container);
       await mount();
       await click(label);
-      const [stepName, action, until] = mocks.decide.mock.calls[0];
+      const [stepName, action] = mocks.decide.mock.calls[0];
       expect(stepName).toBe("networking");
-      outcomes[label] = [action, until];
+      outcomes[label] = action;
     }
-    expect(outcomes.create[0]).toBe("complete");
-    expect(outcomes.decline[0]).toBe("decline");
-    expect(outcomes.later[0]).toBe("defer");
-    expect(new Date(outcomes.later[1] as string).getTime()).toBeGreaterThan(Date.now());
-    expect(outcomes.create[1]).toBeUndefined();
+    expect(outcomes).toEqual({ create: "complete", decline: "decline", later: "defer" });
   });
 
   it("moves on to the next pending step after a decision and re-reads the server state", async () => {
@@ -290,24 +304,56 @@ describe("OnboardingFlow", () => {
       .mockResolvedValueOnce(journey({ networking: step("networking", "completed") }));
     await mount();
     await click("create");
-    const labels = [...container.querySelectorAll("ol button")].map((b) =>
+    const labels = [...container.querySelectorAll("nav button")].map((b) =>
       b.getAttribute("aria-label"),
     );
-    expect(labels[0]).toBe("title:networking · onboardingStatusDone");
-    expect(labels[1]).toBe("title:mentor_profile");
+    expect(labels).toEqual([
+      "title:profile, onboardingStatusDone",
+      "title:networking, onboardingStatusDone",
+      "title:mentor_profile",
+    ]);
   });
 
-  it("opens on an intro that lists only the open steps and starts at the first", async () => {
+  it("welcomes a first visit to the event and starts at the first step", async () => {
+    mocks.read.mockResolvedValue(
+      journey({ profile: { ...step("profile", "completed"), decided: false } }),
+    );
     await mountIntro();
-    expect(container.querySelector("h1")?.textContent).toBe("onboardingIntroTitle");
+    expect(container.querySelector("h1")?.textContent).toBe(
+      'onboardingWelcomeTitle:{"event":"HackTest"}',
+    );
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent);
     expect(items).toEqual([
+      "title:profiledesc:profile",
       "title:networkingdesc:networking",
-      "title:mentor_profiledesc:mentor_profileonboardingNotTechnical",
+      "title:mentor_profiledesc:mentor_profile",
     ]);
+    // Data from the invite is read back first, and confirming it is recorded.
     await click("onboardingStart");
-    expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=networking", { scroll: false });
+    expect(container.querySelector("h1")?.textContent).toBe("title:profile");
+  });
+
+  it("resumes with what is done, and opens a finished step to edit it without losing the way", async () => {
+    await mountIntro();
+    expect(container.querySelector("h1")?.textContent).toBe("onboardingResumeTitle");
+    expect(container.textContent).toContain('onboardingResumeSub:{"done":1,"total":3}');
+    await click("edit");
+    expect(container.querySelector("h1")?.textContent).toBe("title:profile");
+    expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=profile", { scroll: false });
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("[aria-label=onboardingBack]")?.click(),
+    );
+    expect(container.querySelector("h1")?.textContent).toBe("onboardingResumeTitle");
+    await click("onboardingContinue");
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+  });
+
+  it("records a change of mind on a step that had been turned down", async () => {
+    window.history.replaceState(null, "", "/onboarding?step=networking");
+    mocks.read.mockResolvedValue(journey({ networking: step("networking", "declined") }));
+    await mountIntro();
+    await click("create");
+    expect(mocks.decide).toHaveBeenCalledWith("networking", "complete");
   });
 
   it("lets the person leave the intro for the app", async () => {
@@ -326,8 +372,33 @@ describe("OnboardingFlow", () => {
     );
     await mountIntro();
     expect(mocks.replace).not.toHaveBeenCalledWith("/event");
-    await click("onboardingStart");
+    await click("onboardingContinue");
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+  });
+
+  it("puts every step off with the same Later, recorded only while the server allows it", async () => {
+    mocks.read.mockResolvedValue(
+      journey({ mentor_profile: step("mentor_profile", "completed", []) }),
+    );
+    await mount();
+    await click("onboardingLater");
+    expect(mocks.decide).toHaveBeenCalledWith("networking", "defer");
+
+    mocks.decide.mockClear();
+    act(() => root.unmount());
+    root = createRoot(container);
+    window.history.replaceState(null, "", "/onboarding?step=mentor_profile&next=/event/7");
+    await mountIntro();
+    await click("onboardingLater");
+    expect(mocks.decide).not.toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith("/event/7");
+  });
+
+  it("moves focus to the new step's title", async () => {
+    await mountIntro();
+    expect(document.activeElement).toBe(document.body);
+    await click("onboardingContinue");
+    expect(document.activeElement?.textContent).toBe("title:networking");
   });
 
   it("goes straight home when nothing is left to answer", async () => {
@@ -342,26 +413,33 @@ describe("OnboardingFlow", () => {
     expect(mocks.replace).toHaveBeenCalledWith("/event");
   });
 
-  it("hides the profile and dietary steps from someone who can no longer change them", async () => {
+  it("reads locked data back once instead of asking for it", async () => {
     mocks.locks = { profileLocked: true, dietaryLocked: true };
     mocks.read.mockResolvedValue(
-      journey({ dietary: step("dietary", "pending"), profile: step("profile", "pending") }),
+      journey({ profile: step("dietary", "pending"), welcome: undefined }),
     );
-    await mount();
-    const labels = [...container.querySelectorAll("ol button")].map((b) =>
-      b.getAttribute("aria-label"),
+    await mountIntro();
+    const row = [...container.querySelectorAll("li")].find((li) =>
+      li.textContent?.includes("title:dietary"),
     );
-    expect(labels.join()).not.toContain("title:profile");
-    expect(labels.join()).not.toContain("title:dietary");
+    expect(row?.querySelector("button")).toBeNull();
+    await click("onboardingStart");
+    expect(container.querySelector("h1")?.textContent).toBe("title:dietary");
+    await click("dietary-correct");
+    expect(mocks.decide).toHaveBeenCalledWith("dietary", "complete");
   });
 
-  it("shows the welcome step only when the organizer wrote a message", async () => {
+  it("shows the organizer's message on the welcome and records it on the way in", async () => {
     mocks.read.mockResolvedValue({
-      ...journey({ welcome: step("welcome", "pending") }),
+      ...journey({ welcome: step("welcome", "pending"), profile: undefined }),
       welcomeMessage: { es: "Hola" },
     });
-    await mount();
-    expect(container.querySelector("h1")?.textContent).toBe("title:welcome");
+    await mountIntro();
+    expect(container.textContent).toContain("Hola");
+    expect(container.querySelector("h1")?.textContent).toContain("onboardingWelcomeTitle");
+    await click("onboardingStart");
+    expect(mocks.decide).toHaveBeenCalledWith("welcome", "complete");
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
   it("renders the completion step when it is requested", async () => {
@@ -378,10 +456,10 @@ describe("OnboardingFlow", () => {
     );
     mocks.dirty = true;
     await mount();
-    const markers = [...container.querySelectorAll("ol button")];
+    const markers = [...container.querySelectorAll("nav button")];
     // Markers: profile, networking, mentor_profile; head for the last one.
     await act(async () => (markers[2] as HTMLButtonElement).click());
-    expect(mocks.decide).toHaveBeenCalledWith("profile", "complete", undefined);
+    expect(mocks.decide).toHaveBeenCalledWith("profile", "complete");
     expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=mentor_profile", {
       scroll: false,
     });
@@ -393,7 +471,7 @@ describe("OnboardingFlow", () => {
       journey({ profile: step("profile", "pending", ["complete", "skip"]) }),
     );
     await mount();
-    const markers = [...container.querySelectorAll("ol button")];
+    const markers = [...container.querySelectorAll("nav button")];
     await act(async () => (markers[2] as HTMLButtonElement).click());
     expect(mocks.decide).not.toHaveBeenCalled();
     expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=mentor_profile", {

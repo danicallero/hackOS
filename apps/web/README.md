@@ -834,10 +834,17 @@ reach gallery content or social metadata.
 ## Invitation onboarding (H7/H9/H10)
 
 The claim-account form follows the active web language, including dietary
-restriction options and selected labels. Changing either the web language
-switcher or the form language selector updates both and saves that language
-as the new account preference. Dietary restrictions are submitted as dictionary
-IDs, so changing language preserves the selection and other entered data.
+restriction options and selected labels. The form's language selector and the
+top-bar switcher are one setting, saved as the new account preference. Dietary
+restrictions are submitted as dictionary IDs, so changing language preserves the
+selection and other entered data.
+
+The account fields (shared with sign-up) ask for the password twice. An
+email-bound invite shows its address read-only. The claim asks one
+subject per step, with a progress bar: name and language, then email and password, then shirt size and dietary
+answers when the invite wants them. The account is created at the end. Dietary details open only after ticking "I have restrictions";
+unticked means none (#933). Signing in from a claim keeps it: the login names the
+company, and "Create an account" returns to that claim instead of the public sign-up.
 
 The next step after an invited account is created (automatic sign-in), or a spot
 is confirmed (H15), is the onboarding journey below.
@@ -850,6 +857,12 @@ steps and allowed decisions; web components receive `StepProps` and persist
 answers through `lib/onboarding.ts`. Reusable pieces that moved out of routes:
 `components/profile/personal-details.tsx` (`part` and `onSaved`),
 `components/profile/wallet-section.tsx`, `components/onboarding/notification-choices.tsx`.
+Every step renders inside `JourneyStage` and puts its actions in `JourneyDock`
+(`components/onboarding/journey/`), which takes the step's own buttons only: Back and
+"Remind me later" belong to the stage. A route that needs the whole window wraps its
+content in an element with `data-immersive-page`.
+Questions whose options need a consequence spelled out use
+`components/common/choice-card.tsx` (`ChoiceCard`).
 
 Acceptance and verification email links keep bearer tokens in URL fragments.
 Their landing pages clear the fragment and require a deliberate action before
@@ -981,9 +994,12 @@ fuzzy ranking and keywords after normalization; explicit custom filters still wi
 Directory and account autocomplete endpoints perform the same comparison server-side.
 Catalog creation suggestions do not offer accent-only variants of current results.
 
-Select menus inside overlays default to trigger-anchored popper positioning.
-Viewport-based item alignment can overflow a transformed dialog and scroll its
-entire form sideways; explicit positioning choices remain supported.
+Select menus in dialogs, confirmations and side panels use item alignment, as on
+pages, so a long list may cover its trigger to fit the window. Those panels are
+centered or docked with insets, never a resting `transform`, because item
+alignment positions in window coordinates. Inside a popover or menu, whose
+content is translated, a Select stays trigger-anchored (popper). Explicit
+positioning choices remain supported.
 
 Directory pickers for degrees and universities keep long selected names within the
 field width; option names wrap inside a scrollable list. Confirmation dialogs,

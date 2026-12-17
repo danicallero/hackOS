@@ -15,6 +15,10 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry, DiaryScanResult } from "@/lib/diary";
 import type { SponsorCollection } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
+import {
+  setNotificationPermissionGate,
+  setNotificationQuestionSettled,
+} from "@/lib/notification-permission-gate";
 import { renderMobile } from "./render";
 
 type MenuProps = {
@@ -57,10 +61,17 @@ const mockSetOptions = jest.fn();
 // Stable, as the real navigation object is: the header effect depends on it.
 const mockNavigation = { setOptions: (options: unknown) => mockSetOptions(options) };
 let mockParams: { view?: string; collect?: string } = {};
+let mockFocused = true;
+const mockSeenFlags = new Map<string, string>();
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: async (key: string) => mockSeenFlags.get(key) ?? null,
+  setItemAsync: async (key: string, value: string) => void mockSeenFlags.set(key, value),
+  deleteItemAsync: async (key: string) => void mockSeenFlags.delete(key),
+}));
 const mockSetParams = jest.fn();
 jest.mock("expo-router", () => ({
   useScrollToTop: () => {},
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useLocalSearchParams: () => mockParams,
   useNavigation: () => mockNavigation,
   useRouter: () => ({ push: mockPush, setParams: mockSetParams }),
@@ -231,6 +242,7 @@ beforeEach(() => {
   mockNfcSupported = true;
   mockGlass = false;
   mockParams = {};
+  mockFocused = true;
   mockReduceMotion = false;
   jest.mocked(haptic).mockClear();
   mockPush.mockReset();
@@ -334,6 +346,22 @@ describe("Wallet", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "diaryCompaniesTab" }));
     expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
     expect(screen.getByLabelText("tabWallet")).toBeTruthy();
+  });
+
+  it.each([
+    ["native bar", true],
+    ["drawn header", false],
+  ])("keeps help right before the wallet on both segments, in the %s", async (_name, glass) => {
+    mockGlass = glass;
+    const order = () =>
+      screen
+        .getAllByLabelText(/^(tabWallet|diaryHowItWorks|diaryShowFavourites)$/)
+        .map((node) => node.props.accessibilityLabel);
+    await renderMobile(<DiaryScreen />);
+    await screen.findByText("Ana S.");
+    expect(order()).toEqual(["diaryHowItWorks", "tabWallet", "diaryShowFavourites"]);
+    await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
+    expect(order()).toEqual(["diaryHowItWorks", "tabWallet"]);
   });
 });
 
@@ -712,3 +740,68 @@ describe("Companies", () => {
 jest.mock("@/components/scanner-action-button", () =>
   jest.requireActual("@/components/scanner-action-button.tsx"),
 );
+
+describe("First-visit tutorial (#935)", () => {
+  const FIRST_STEP = "diaryTourScanTitle";
+  beforeEach(() => {
+    mockSeenFlags.clear();
+    setNotificationPermissionGate("free");
+    setNotificationQuestionSettled(true);
+  });
+  afterEach(() => {
+    setNotificationPermissionGate("unknown");
+    setNotificationQuestionSettled(false);
+  });
+
+  it("opens on the first visit, and the header reopens it after a skip", async () => {
+    await renderMobile(<DiaryScreen />);
+    expect(await screen.findByText(FIRST_STEP)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "queueHowItWorksSkip" }));
+    expect(screen.queryByText(FIRST_STEP)).toBeNull();
+    expect(mockSeenFlags.size).toBe(1);
+
+    await fireEvent.press(screen.getByRole("button", { name: "diaryHowItWorks" }));
+    expect(screen.getByText(FIRST_STEP)).toBeTruthy();
+  });
+
+  it("leaves a visit that began with a tag link alone, and opens on the next one", async () => {
+    mockParams = { view: "companies", collect: "UNKNOWN" };
+    scanResult = new ApiError("unknown", 404, "diary_code_unknown");
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const view = await renderMobile(<DiaryScreen />);
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
+    expect(screen.queryByText(FIRST_STEP)).toBeNull();
+
+    mockParams = {};
+    await view.unmount();
+    await renderMobile(<DiaryScreen />);
+    expect(await screen.findByText(FIRST_STEP)).toBeTruthy();
+  });
+
+  it("does not open over a scan the person has already started", async () => {
+    await renderMobile(<DiaryScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "diaryScanNfc" }));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
+    expect(mockNfc?.visible).toBe(true);
+    expect(screen.queryByText(FIRST_STEP)).toBeNull();
+  });
+
+  it("stays away while another screen covers the tab", async () => {
+    mockFocused = false;
+    await renderMobile(<DiaryScreen />);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 900)));
+    expect(screen.queryByText(FIRST_STEP)).toBeNull();
+  });
+});
+
+describe("Empty contacts (#935)", () => {
+  it("says who and what will appear on each side", async () => {
+    diary = [];
+    collection = { total: 0, collected: 0, items: [] };
+    await renderMobile(<DiaryScreen />);
+    expect(await screen.findByText("diaryEmptyDescription")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
+    expect(await screen.findByText("diaryCompaniesEmptyDescription")).toBeTruthy();
+  });
+});

@@ -38,9 +38,12 @@ const STATUS_BY_ACTION = {
   decline: "declined",
 } as const satisfies Record<Action, string>;
 
+/** The table requires a date on every deferral; this one never comes due. */
+const OPEN_ENDED = "infinity";
+
 function assertDecisionShape(action: Action, deferUntil: Date | undefined) {
-  if ((action === "defer") !== (deferUntil !== undefined))
-    throw new BadRequestError("deferUntil is required only for defer");
+  if (action !== "defer" && deferUntil)
+    throw new BadRequestError("deferUntil only applies to defer");
   if (deferUntil && deferUntil <= new Date())
     throw new BadRequestError("deferUntil must be future");
 }
@@ -58,18 +61,31 @@ interface DecisionContext {
   action: Action;
   resolved: ResolvedOnboardingStep;
   current: Awaited<ReturnType<typeof readOnboarding>>;
-  hadDecision: boolean;
+  recordedComplete: boolean;
 }
 
-/** A step put off with Later is still open: it can be answered, or put off again. */
-function isDecidable({ step, action, resolved, current, hadDecision }: DecisionContext): boolean {
+/**
+ * A step put off with Later is still open: it can be answered, or put off again. Somebody who
+ * turned a step down can change their mind and do it.
+ */
+function isDecidable({
+  step,
+  action,
+  resolved,
+  current,
+  recordedComplete,
+}: DecisionContext): boolean {
   if (resolved.status === "pending" || resolved.status === "deferred") return true;
+  const changedTheirMind =
+    action === "complete" && (resolved.status === "skipped" || resolved.status === "declined");
   const recordingExistingFact =
     action === "complete" &&
     resolved.status === "completed" &&
     current.facts.complete[step as keyof typeof current.facts.complete] === true &&
-    !hadDecision;
-  return recordingExistingFact || (step === "networking" && action === "decline");
+    !recordedComplete;
+  return (
+    changedTheirMind || recordingExistingFact || (step === "networking" && action === "decline")
+  );
 }
 
 function assertStepAnswerable({ step, action, resolved, current }: DecisionContext) {
@@ -112,7 +128,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Read my onboarding",
         description:
-          "Resumable current-edition onboarding steps, re-evaluated against current attendance, capability, RSVP and profile facts on every request. `welcomeMessage` is the organizer's localized welcome text ({es, gl, en}) or null.",
+          "Resumable current-edition onboarding steps, re-evaluated against current attendance, capability, RSVP and profile facts on every request. Every applicable step is listed, finished ones included, so it can be reopened: the RSVP step stays while any answer can still change, and `decided` is false when a step is complete only because of data given elsewhere (the invite form). A step put off or turned down reads `completed` once its task is done. `welcomeMessage` is the organizer's localized welcome text ({es, gl, en}) or null.",
       },
     },
     async (req) => {
@@ -131,7 +147,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Decide an onboarding step",
         description:
-          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent.",
+          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. A skipped or declined step can later be completed; any other repeated decision is a 409. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent. A deferral needs no date: the step stays `deferred` and each client decides when to offer it again. `deferUntil` is optional and kept for released app versions; once it passes the step reads `pending`.",
         params: z.object({ step: z.enum(ONBOARDING_STEPS) }),
         body: actionBody,
       },
@@ -160,7 +176,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
           action,
           resolved,
           current,
-          hadDecision: previous.length > 0,
+          recordedComplete: previous[0]?.status === "completed",
         });
         const before = await decidedSteps(client, userId, current.eventKey);
         await client.query(
@@ -175,7 +191,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
             current.eventKey,
             step,
             STATUS_BY_ACTION[action],
-            deferUntil ?? null,
+            action === "defer" ? (deferUntil ?? OPEN_ENDED) : null,
             current.revision,
           ],
         );

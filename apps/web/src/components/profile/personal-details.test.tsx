@@ -105,13 +105,13 @@ describe("My profile dietary answer (#933)", () => {
     await act(async () => root.render(<PersonalDetails onDirtyChange={() => {}} />));
   }
 
-  const noneBox = () => container.querySelector('button[role="checkbox"]') as HTMLButtonElement;
+  const box = () => container.querySelector('button[role="checkbox"]') as HTMLButtonElement;
   const notes = () => container.querySelector("textarea") as HTMLTextAreaElement;
   const picker = () => container.querySelector('[data-testid="intolerances"]') as HTMLElement;
   const save = () =>
     [...container.querySelectorAll("button")].find((b) => b.textContent === "save") as HTMLElement;
 
-  it("refuses an empty answer that is not No restrictions", async () => {
+  it("refuses a ticked box with nothing chosen, and records none once unticked", async () => {
     const user = userEvent.setup();
     await render();
     await act(async () => user.click(picker()));
@@ -120,7 +120,7 @@ describe("My profile dietary answer (#933)", () => {
     expect(container.textContent).toContain("dietaryAnswerRequired");
     expect(api.patch).not.toHaveBeenCalled();
 
-    await act(async () => user.click(noneBox()));
+    await act(async () => user.click(box()));
     await act(async () => user.click(save()));
     expect(api.patch).toHaveBeenCalledWith(
       "/api/me",
@@ -131,25 +131,25 @@ describe("My profile dietary answer (#933)", () => {
   it("keeps dietary data editable after acceptance until a first answer locks it (H7)", async () => {
     session.me = { ...baseMe, profileLocked: true, dietaryLocked: false };
     await render();
-    expect(noneBox().disabled).toBe(false);
+    expect(box().disabled).toBe(false);
     expect(notes().disabled).toBe(false);
   });
 
   it("locks the recorded dietary data for the participant (H7)", async () => {
     session.me = { ...baseMe, profileLocked: true, dietaryLocked: true };
     await render();
-    expect(noneBox().disabled).toBe(true);
+    expect(box().disabled).toBe(true);
     expect(notes().disabled).toBe(true);
   });
 
-  it("restores the previous answer when No restrictions is unticked", async () => {
+  it("keeps the details while the box is unticked", async () => {
     const user = userEvent.setup();
     await render();
-    await act(async () => user.click(noneBox()));
+    await act(async () => user.click(box()));
     expect(picker()).toBeNull();
     expect(notes()).toBeNull();
 
-    await act(async () => user.click(noneBox()));
+    await act(async () => user.click(box()));
     expect(picker().dataset.value).toBe("3");
     expect(notes().value).toBe("No nuts");
   });

@@ -50,7 +50,13 @@ export function CompanyAlbum({
     );
   }, [collection.items]);
   if (collection.items.length === 0) {
-    return <EmptyState icon="building.2" title={t("diaryCompaniesEmpty")} />;
+    return (
+      <EmptyState
+        icon="building.2"
+        title={t("diaryCompaniesEmpty")}
+        description={t("diaryCompaniesEmptyDescription")}
+      />
+    );
   }
   // At least MIN_CELL per badge inside the column; badges shrink on narrow phones.
   const columns = readable.columns(MIN_CELL, GRID_GAP, MAX_COLUMNS);
@@ -70,7 +76,7 @@ export function CompanyAlbum({
   );
 }
 
-function AlbumProgress({ collected, total }: { collected: number; total: number }) {
+export function AlbumProgress({ collected, total }: { collected: number; total: number }) {
   const { t } = useLocale();
   const size = 76;
   const stroke = 8;
@@ -170,7 +176,7 @@ export function Desaturate() {
  * A round sticker: the logo on white in full color once collected; until then
  * the same disc with the logo desaturated and faded, no lock or extra copy.
  */
-function Medallion({
+export function Medallion({
   item,
   size,
   collected,
@@ -215,9 +221,10 @@ function Medallion({
         ) : (
           <Text
             style={{
-              color: collected ? colors.label : colors.tertiaryLabel,
+              color: colors.onBackdropInverse,
               fontSize: size * 0.3,
               fontWeight: "700",
+              opacity: collected ? 1 : 0.5,
             }}
           >
             {companyMonogram(item.name)}

@@ -118,6 +118,77 @@ describe("CateringRsvpForm", () => {
     expect(submit().disabled).toBe(false);
   });
 
+  describe("in the journey", () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const onSaved = vi.fn();
+    const show = (items: RsvpItem[]) =>
+      act(() =>
+        root.render(
+          <CateringRsvpForm
+            key={JSON.stringify(items)}
+            items={items}
+            save={save}
+            onSaved={onSaved}
+            guided={{ submitLabel: "continue" }}
+          />,
+        ),
+      );
+    const button = (label: string) =>
+      [...container.querySelectorAll("button")].find((item) => item.textContent === label);
+    const press = (label: string) => act(async () => button(label)?.click());
+    const checked = (name: string, answer: string) =>
+      radio(name, answer).getAttribute("aria-checked");
+
+    beforeEach(() => {
+      save.mockClear();
+      onSaved.mockClear();
+    });
+
+    it("points at the first open activity without an answer, then saves and moves on", async () => {
+      show([item({ activityId: 1 }), item({ activityId: 2, name: "Opening", locked: true })]);
+      await press("continue");
+      expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
+      expect(document.activeElement).toBe(radio("Lunch", "rsvpYes"));
+      expect(save).not.toHaveBeenCalled();
+      expect(onSaved).not.toHaveBeenCalled();
+
+      click(radio("Lunch", "rsvpUnsure"));
+      expect(container.querySelector("[role=alert]")).toBeNull();
+      await press("continue");
+      expect(save).toHaveBeenCalledOnce();
+      expect(onSaved).toHaveBeenCalledOnce();
+
+      // Reopened with every answer stored: nothing to write, just move on.
+      show([item({ answer: "yes" })]);
+      expect(button("rsvpMarkRestUnsure")).toBeUndefined();
+      await press("continue");
+      expect(save).toHaveBeenCalledOnce();
+      expect(onSaved).toHaveBeenCalledTimes(2);
+    });
+
+    it("marks only the unanswered open activities as unsure, and takes it back", async () => {
+      show([
+        item({ activityId: 1 }),
+        item({ activityId: 2, name: "Dinner" }),
+        item({ activityId: 3, name: "Opening", locked: true }),
+      ]);
+      click(radio("Dinner", "rsvpNo"));
+      await press("rsvpMarkRestUnsure");
+      expect(checked("Lunch", "rsvpUnsure")).toBe("true");
+      expect(checked("Dinner", "rsvpNo")).toBe("true");
+      expect(checked("Opening", "rsvpUnsure")).toBe("false");
+
+      await press("undo");
+      expect(checked("Lunch", "rsvpUnsure")).toBe("false");
+      expect(checked("Dinner", "rsvpNo")).toBe("true");
+
+      await press("rsvpMarkRestUnsure");
+      await press("continue");
+      const draft = save.mock.calls[0][1];
+      expect([draft[1].answer, draft[2].answer, draft[3].answer]).toEqual(["unsure", "no", null]);
+    });
+  });
+
   it("makes a locked item read-only", () => {
     render([item({ locked: true, answer: "no" })]);
     for (const button of container.querySelectorAll<HTMLButtonElement>("[role=radio]")) {

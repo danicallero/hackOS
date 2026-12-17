@@ -1,10 +1,13 @@
+import { type Dispatch, type SetStateAction, useState } from "react";
 import { Text, View } from "react-native";
+import { AuthLink } from "@/components/auth-ui";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { SegmentedControl } from "@/components/segmented-control";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
-import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
-import { colors, space, type } from "@/theme";
+import { type RsvpAnswer, type RsvpItem, unansweredRsvps } from "@/lib/rsvps";
+import { space, type } from "@/theme";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 
@@ -12,19 +15,36 @@ const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 export function RsvpFields({
   items,
   draft,
-  onChange,
+  setDraft,
   disabled = false,
   showTitle = true,
 }: {
   items: RsvpItem[];
   draft: Record<number, RsvpAnswer>;
-  onChange: (id: number, answer: RsvpAnswer) => void;
+  setDraft: Dispatch<SetStateAction<Record<number, RsvpAnswer>>>;
   disabled?: boolean;
   showTitle?: boolean;
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   const values = [t("rsvpYes"), t("rsvpNo"), t("rsvpUnsure")];
+  const [marked, setMarked] = useState<number[]>([]);
   if (!items.length) return null;
+  const rest = unansweredRsvps(items, draft);
+  const undoable = marked.filter((id) => draft[id] === "unsure");
+  function markRest() {
+    setMarked(rest);
+    setDraft((current) => ({
+      ...current,
+      ...Object.fromEntries(rest.map((id) => [id, "unsure" as const])),
+    }));
+  }
+  function undoMark() {
+    setMarked([]);
+    setDraft((current) =>
+      Object.fromEntries(Object.entries(current).filter(([id]) => !undoable.includes(Number(id)))),
+    );
+  }
   return (
     <Section title={showTitle ? t("profileRsvpTitle") : undefined}>
       {items.map((item, index) => {
@@ -33,12 +53,12 @@ export function RsvpFields({
           <View key={item.activityId}>
             {index > 0 ? <Separator /> : null}
             <View style={{ gap: space.sm, padding: space.lg }}>
-              <Text selectable style={{ color: colors.label, fontSize: type.body.fontSize }}>
+              <Text selectable style={{ color: ink.label, fontSize: type.body.fontSize }}>
                 {item.name}
               </Text>
               <Text
                 selectable
-                style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
               >
                 {formatDeviceClock(item.date, language, {
                   weekday: "short",
@@ -51,7 +71,7 @@ export function RsvpFields({
               {item.description ? (
                 <Text
                   selectable
-                  style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+                  style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
                 >
                   {item.description}
                 </Text>
@@ -59,19 +79,20 @@ export function RsvpFields({
               {disabled || item.locked ? (
                 <Text
                   selectable
-                  style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}
+                  style={{ color: ink.secondaryLabel, fontSize: type.body.fontSize }}
                 >
                   {answer ? values[ANSWERS.indexOf(answer)] : t("rsvpUnanswered")}
-                  {item.locked ? ` · ${t("rsvpClosed")}` : ""}
+                  {item.locked ? ` (${t("rsvpClosed")})` : ""}
                 </Text>
               ) : (
                 <SegmentedControl
                   label={item.name}
+                  appearance={ink.scheme}
                   values={values}
                   selectedIndex={answer ? ANSWERS.indexOf(answer) : -1}
                   onChange={(selected) => {
                     const next = ANSWERS[selected];
-                    if (next) onChange(item.activityId, next);
+                    if (next) setDraft((current) => ({ ...current, [item.activityId]: next }));
                   }}
                 />
               )}
@@ -79,6 +100,16 @@ export function RsvpFields({
           </View>
         );
       })}
+      {!disabled && (rest.length || undoable.length) ? (
+        <>
+          <Separator />
+          <AuthLink
+            role="button"
+            label={t(rest.length ? "rsvpMarkRestUnsure" : "rsvpMarkRestUndo")}
+            onPress={rest.length ? markRest : undoMark}
+          />
+        </>
+      ) : null}
     </Section>
   );
 }

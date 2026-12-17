@@ -13,7 +13,15 @@ globalThis.ResizeObserver ??= class {
 
 const me = { id: 7, name: "María José", surname: "Fernández-Villaverde", image: null };
 
-vi.mock("@/components/profile/profile-photo", () => ({ ProfilePhoto: () => null }));
+const photo = vi.hoisted(() => ({
+  editor: null as { onShown: () => void; onBusyChange: (busy: boolean) => void } | null,
+}));
+vi.mock("@/components/profile/profile-photo", () => ({
+  ProfilePhoto: ({ publicProfile }: { publicProfile: typeof photo.editor }) => {
+    photo.editor = publicProfile;
+    return null;
+  },
+}));
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
     constructor(
@@ -122,8 +130,16 @@ describe("PublicProfileCard", () => {
     vi.mocked(showErrorToast).mockReset();
   });
 
+  /** A choice card is named by its title; its consequence is the description. */
+  const named = (label: string) =>
+    [...container.querySelectorAll("button")].find((b) => {
+      const title = b.getAttribute("aria-labelledby");
+      return (title ? document.getElementById(title)?.textContent : b.textContent) === label;
+    });
+  const backButton = () =>
+    container.querySelector<HTMLButtonElement>("[aria-label=onboardingBack]");
   async function press(label: string) {
-    const button = [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+    const button = named(label);
     await act(async () => button?.click());
   }
   const submit = () => container.querySelector<HTMLButtonElement>("button[type=submit]");
@@ -242,6 +258,53 @@ describe("PublicProfileCard", () => {
       { headers: { "Idempotency-Key": expect.any(String) } },
     );
     expect(container.textContent).toContain("saved");
+  });
+
+  it("turns the photo switch on after an upload, keeping the draft and the opt-in", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+    await render(<PublicProfileCard />);
+    const checked = (label: string) => byLabel(label)?.getAttribute("aria-checked");
+    const user = userEvent.setup();
+    await act(async () => user.type(byLabel("publicProfileHeadline") as HTMLInputElement, "Go"));
+
+    await act(async () => photo.editor?.onBusyChange(true));
+    expect(submit()?.disabled).toBe(true);
+    await act(async () => {
+      photo.editor?.onShown();
+      photo.editor?.onBusyChange(false);
+    });
+    expect(checked("publicProfileShowPhoto")).toBe("true");
+    expect((byLabel("publicProfileHeadline") as HTMLInputElement).value).toBe("Go");
+    expect(submit()?.disabled).toBe(false);
+
+    vi.mocked(api.put).mockResolvedValue(
+      profile({ directoryVisible: true, showPhoto: true, headline: "Go" }),
+    );
+    await save();
+    expect(api.put).toHaveBeenCalledWith(
+      "/api/me/public-profile",
+      expect.objectContaining({ showPhoto: true, headline: "Go" }),
+      expect.anything(),
+    );
+  });
+
+  it("an upload while the profile is not shared leaves it unshared and nothing to save", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    await render(<PublicProfileCard />);
+    await act(async () => photo.editor?.onShown());
+    expect(byLabel("publicProfileShowPhoto")?.getAttribute("aria-checked")).toBe("true");
+    expect(byLabel("publicProfileVisible")?.getAttribute("aria-checked")).toBe("false");
+    expect(submit()?.disabled).toBe(true);
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it("says what where-to-find-you is for", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+    await render(<PublicProfileCard />);
+    const input = byLabel("publicProfileLocation") as HTMLInputElement;
+    expect(input.placeholder).toBe("publicProfileLocationPlaceholder");
+    const hint = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+    expect(hint?.textContent).toBe("publicProfileLocationHint");
   });
 
   it("stays hidden without event access", async () => {
@@ -447,7 +510,7 @@ describe("PublicProfileCard", () => {
   it("offers one empty link in the journey that can be removed and is never saved (H18)", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
-    await render(<PublicProfileCard onboarding={{ onFinished: vi.fn(), onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished: vi.fn() }} />);
     await press("networkingOnboardingSetUp");
     await press("onboardingNext");
     expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
@@ -458,9 +521,9 @@ describe("PublicProfileCard", () => {
   it("explains first, then Set up my profile opens the form and Create saves sharing without an early write", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
-    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished }} />);
     expect(byLabel("publicProfileVisible")).toBeNull();
-    expect(container.textContent).toContain("publicProfileExplainScreensBody");
+    expect(container.textContent).toContain("publicProfileWhy3Body");
     expect(api.put).not.toHaveBeenCalled();
     expect(byLabel("publicProfileHeadline")).toBeNull();
     await press("networkingOnboardingSetUp");
@@ -480,7 +543,7 @@ describe("PublicProfileCard", () => {
   it("walks why, what it shows and about you, and only Create writes", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
-    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished }} />);
     await press("networkingOnboardingSetUp");
     await press("onboardingNext");
     expect(api.put).not.toHaveBeenCalled();
@@ -494,7 +557,7 @@ describe("PublicProfileCard", () => {
   it("lets the onboarding add links and saves them with Create", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
-    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished }} />);
     const user = userEvent.setup();
     await press("networkingOnboardingSetUp");
     await press("onboardingNext");
@@ -524,12 +587,10 @@ describe("PublicProfileCard", () => {
   it("the hidden-profile choice records no sharing without a manual toggle", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
-    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished }} />);
     expect(byLabel("publicProfileVisible")).toBeNull();
     vi.mocked(api.put).mockResolvedValue(profile());
-    const hidden = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "networkingOnboardingHidden",
-    );
+    const hidden = named("networkingOnboardingHidden");
     await act(async () => hidden?.click());
     expect(api.put).toHaveBeenCalledWith(
       "/api/me/public-profile",
@@ -542,7 +603,7 @@ describe("PublicProfileCard", () => {
   it("can opt out after a failed create without publishing edits or reusing its idempotency key", async () => {
     vi.mocked(api.get).mockResolvedValue(profile({ headline: "Stored headline" }));
     const onFinished = vi.fn();
-    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished }} />);
     await press("networkingOnboardingSetUp");
     const user = userEvent.setup();
     await act(async () =>
@@ -555,10 +616,8 @@ describe("PublicProfileCard", () => {
       "Idempotency-Key",
     );
     vi.mocked(api.put).mockResolvedValue(profile());
-    await press("onboardingBack");
-    const hidden = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "networkingOnboardingHidden",
-    );
+    await act(async () => backButton()?.click());
+    const hidden = named("networkingOnboardingHidden");
     await act(async () => hidden?.click());
     expect(api.put).toHaveBeenLastCalledWith(
       "/api/me/public-profile",
@@ -577,10 +636,22 @@ describe("PublicProfileCard", () => {
 
   it("offers no CV upload during onboarding without an application CV", async () => {
     vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
-    await render(<PublicProfileCard onboarding={{ onFinished: vi.fn(), onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished: vi.fn() }} />);
     expect(container.textContent).not.toContain("uploadCv");
     expect(container.textContent).not.toContain("publicProfileCv");
     expect(container.querySelector("input[type=file]")).toBeNull();
+  });
+
+  it("reopens a published profile on its fields and saves it without asking again", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+    const onFinished = vi.fn();
+    await render(<PublicProfileCard onboarding={{ onFinished, published: true }} />);
+    expect(container.textContent).not.toContain("networkingOnboardingQuestion");
+    expect(backButton()).toBeNull();
+    await press("onboardingNext");
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await press("onboardingSaveAndContinue");
+    expect(onFinished).toHaveBeenCalledWith("create");
   });
 
   it("uses the application CV read-only during onboarding, with sharing still optional", async () => {
@@ -595,7 +666,7 @@ describe("PublicProfileCard", () => {
       }),
     );
     const onFinished = vi.fn();
-    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await render(<PublicProfileCard onboarding={{ onFinished }} />);
     await press("networkingOnboardingSetUp");
     expect(container.textContent).toContain("application-cv.pdf");
     expect(container.textContent).toContain("cvFromApplication");

@@ -746,11 +746,9 @@ export function ReviewModal({
         size="xl"
         floatingFocus={desktopFloating && (canScore || files.length > 0)}
         className={cn(
-          "max-h-[calc(100dvh-2rem)] gap-3 overflow-visible sm:max-h-[90dvh] sm:max-w-4xl 2xl:h-[min(90vh,54rem)] 2xl:transition-[left] motion-reduce:transition-none",
+          "max-h-[calc(100dvh-2rem)] gap-3 overflow-visible sm:max-h-[90dvh] sm:max-w-4xl 2xl:h-[min(90vh,54rem)] 2xl:transition-[left,right] motion-reduce:transition-none",
           files.length > 0 &&
-            (effectiveViewerSide === "left"
-              ? "2xl:left-[calc(50%+15.5rem)]"
-              : "2xl:left-[calc(50%-15.5rem)]"),
+            (effectiveViewerSide === "left" ? "2xl:left-[31rem]" : "2xl:right-[31rem]"),
         )}
         icon={FileTextIcon}
         title={response.name ?? response.email}

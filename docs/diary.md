@@ -25,7 +25,7 @@ whom, when, or any note) feeds the public TV connections graph: a person pair
 is an edge while either side keeps the entry, so removing a contact leaves the
 line while the other person keeps theirs. Sponsor/company scans show up as
 company connections. Only people whose networking profile is shared appear, with
-their name, and a line to a person who is not sharing is never drawn
+their name only when among the most connected of their group, and a line to a person who is not sharing is never drawn
 ([`directory.md`](./directory.md)); there is no separate switch. The diary UI says so when removing a contact (web
 `diaryRemoveBody`, mobile remove alert). The public display can be
 photographed or copied. Organizer privacy review is required before launch.
@@ -281,7 +281,11 @@ The page refetches on the `directory` topic's `domain.changed` and when the
 window regains focus. Without event access it shows access denied.
 
 People are added on mobile, which has the scanner; the web diary shows and
-edits what was saved.
+edits what was saved. Both empty tabs say so: who or what will appear there and
+that it is scanned with the app.
+
+Mobile explains the tab with a tutorial on the first visit; the (?) left of the
+wallet button reopens it (`mobile.md`).
 
 ### Collection
 

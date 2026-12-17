@@ -1,4 +1,4 @@
-import type { OnboardingStep } from "@hackos/shared/onboarding";
+import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import * as Notifications from "expo-notifications";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -12,9 +12,11 @@ import {
   useState,
 } from "react";
 import {
+  AppState,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,6 +33,7 @@ import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { SideBleed } from "@/components/side-bleed";
@@ -60,7 +63,6 @@ import {
 import { markDeviceStep } from "@/lib/onboarding-device";
 import {
   decideStep,
-  deferUntilTomorrow,
   type JourneyStep,
   journeySteps,
   markOnboardingHandled,
@@ -74,7 +76,7 @@ import {
   saveDietary,
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
-import { useRsvps } from "@/lib/rsvps";
+import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, radius, space, type } from "@/theme";
@@ -134,7 +136,7 @@ export default function OnboardingJourneyScreen() {
   const [dragging, setDragging] = useState(false);
   const meId = me?.id;
   // Steps already answered in this visit: going back to one must not decide it again.
-  const decided = useRef(new Set<OnboardingStep>()).current;
+  const decided = useRef(new Map<OnboardingStep, OnboardingStatus>()).current;
 
   const load = useCallback(async () => {
     setError(null);
@@ -143,7 +145,8 @@ export default function OnboardingJourneyScreen() {
       const [journey, local] = await Promise.all([readOnboarding(), readLocalOnboarding(me.id)]);
       // The server takes one decision per step: what it already closed is not decided again.
       for (const item of journey.steps) {
-        if (item.status !== "pending" && item.status !== "deferred") decided.add(item.step);
+        if (item.status !== "pending" && item.status !== "deferred")
+          decided.set(item.step, item.status);
       }
       setMentorOptOut(
         journey.steps.some(
@@ -240,11 +243,7 @@ export default function OnboardingJourneyScreen() {
           <PageContext.Provider value={page}>
             <PhaseFractionContext.Provider value={setPhaseFraction}>
               {!queue ? (
-                <StepPage
-                  actions={
-                    <Dock links={[{ label: t("onboardingLater"), onPress: () => router.back() }]} />
-                  }
-                >
+                <StepPage actions={<Dock later={{ onPress: () => router.back() }} />}>
                   <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
                 </StepPage>
               ) : step ? (
@@ -254,11 +253,6 @@ export default function OnboardingJourneyScreen() {
                   steps={queue}
                   onStart={() => (queue.length ? setIndex(0) : router.back())}
                   onLater={() => router.back()}
-                  onNotTechnical={() =>
-                    setQueue(
-                      (current) => current?.filter((item) => item !== "mentor_profile") ?? [],
-                    )
-                  }
                 />
               )}
             </PhaseFractionContext.Provider>
@@ -274,7 +268,7 @@ const PhaseFractionContext = createContext<(fraction: number | null) => void>(()
 const PageContext = createContext<{
   mentorOptOut: boolean;
   dragging: boolean;
-  decided: Set<OnboardingStep>;
+  decided: Map<OnboardingStep, OnboardingStatus>;
   data: StepData;
   forward: boolean;
   back: (() => void) | undefined;
@@ -285,6 +279,8 @@ const PageContext = createContext<{
 
 interface DockAction {
   label: string;
+  /** What choosing it means, when the label alone does not say. */
+  consequence?: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -301,22 +297,38 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   const rsvps = useRsvps(wants("rsvp") ? (meId ?? null) : null);
   const preferences = useNotificationPreferences();
   const [deviceChecked, setDeviceChecked] = useState(false);
+  const [pushAllowed, setPushAllowed] = useState(false);
   const loadPreferences = preferences.load;
   const asksNotifications = wants("notifications");
   const onNotifications = step === "notifications";
   // Email defaults and the queue lock depend on this device being registered, so register first.
   // Registering may prompt for permission, which waits for the step that explains it.
+  const checkDevice = useCallback(async () => {
+    if (meId === undefined) return;
+    if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
+      return;
+    // A read already under way may predate the registration, so let it end and read again.
+    await Promise.all([
+      registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined),
+      loadPreferences(),
+    ]);
+    setPushAllowed((await Notifications.getPermissionsAsync()).status === "granted");
+    await loadPreferences();
+    setDeviceChecked(true);
+  }, [meId, onNotifications, loadPreferences]);
   useEffect(() => {
-    if (meId === undefined || !asksNotifications) return;
-    void (async () => {
-      if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
-        return;
-      await registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined);
-      await loadPreferences();
-      setDeviceChecked(true);
-    })();
-  }, [meId, asksNotifications, onNotifications, loadPreferences]);
-  return { intolerances, rsvps, preferences, deviceChecked };
+    if (asksNotifications) void checkDevice();
+  }, [asksNotifications, checkDevice]);
+  // Back from the system settings, where a refused permission is changed.
+  const refused = onNotifications && deviceChecked && !pushAllowed;
+  useEffect(() => {
+    if (!refused) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void checkDevice();
+    });
+    return () => subscription.remove();
+  }, [refused, checkDevice]);
+  return { intolerances, rsvps, preferences, deviceChecked, pushAllowed, checkDevice };
 }
 
 function useKeyboardOpen() {
@@ -337,17 +349,19 @@ function useKeyboardOpen() {
   return open;
 }
 
-/** The ways out as quiet links, then back and the answer as one liquid row. */
+/** The other answers, then Later, always the same and in the same place, then back and the answer. */
 function Dock({
   primary,
   secondary,
   links = [],
+  later,
   onBack,
   children,
 }: {
   primary?: DockAction;
   secondary?: DockAction;
   links?: DockAction[];
+  later?: Pick<DockAction, "onPress" | "disabled">;
   /** Overrides going to the previous step, for a step with phases of its own. */
   onBack?: () => void;
   children?: ReactNode;
@@ -356,12 +370,25 @@ function Dock({
   const page = useContext(PageContext);
   const back = onBack ?? page?.back;
   const typing = useKeyboardOpen();
+  // Cards need more air between them than quiet links.
+  const gap = later || links.some((link) => link.consequence) ? space.sm : space.xs;
   return (
-    <View style={{ gap: space.xs }}>
+    <View style={{ gap }}>
       {children}
-      {(typing ? [] : links).map((link) => (
-        <AuthLink key={link.label} role="button" {...link} />
-      ))}
+      {(typing ? [] : links).map(({ consequence, ...link }) =>
+        consequence ? (
+          <Alternative key={link.label} {...link} consequence={consequence} />
+        ) : (
+          <AuthLink key={link.label} role="button" {...link} />
+        ),
+      )}
+      {later && !typing ? (
+        <Alternative
+          label={t("onboardingLater")}
+          consequence={t("onboardingLaterEffect")}
+          {...later}
+        />
+      ) : null}
       {primary && page ? (
         <StepNavigationRow
           secondary={secondary}
@@ -370,6 +397,49 @@ function Dock({
         />
       ) : null}
     </View>
+  );
+}
+
+/** A way out that says what happens next, so nobody has to guess between several. */
+function Alternative({
+  label,
+  consequence,
+  disabled,
+  onPress,
+}: DockAction & { consequence: string }) {
+  return (
+    <PressableFeedback
+      accessibilityLabel={label}
+      accessibilityHint={consequence}
+      accessibilityRole="button"
+      disabled={disabled}
+      feedback="scale"
+      haptic="light"
+      onPress={onPress}
+      style={{
+        backgroundColor: colors.onBackdropCard,
+        borderCurve: "continuous",
+        borderRadius: radius.container,
+        gap: 2,
+        justifyContent: "center",
+        minHeight: 54,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
+      }}
+    >
+      <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>{consequence}</Text>
+    </PressableFeedback>
+  );
+}
+
+/** Why the organization asks, before the questions. */
+function Lead({ text }: { text: MessageKey }) {
+  const { t } = useLocale();
+  return (
+    <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
+      {t(text)}
+    </Text>
   );
 }
 
@@ -484,36 +554,19 @@ function Intro({
   steps,
   onStart,
   onLater,
-  onNotTechnical,
 }: {
   steps: JourneyStep[];
   onStart: () => void;
   onLater: () => void;
-  onNotTechnical: () => void;
 }) {
   const { t } = useLocale();
-  const optOut = useContext(PageContext)?.mentorOptOut && steps.includes("mentor_profile");
-  const mentor = useDecide("mentor_profile", onNotTechnical);
   return (
     <StepPage
       actions={
         <Dock
           primary={{ label: t("onboardingStart"), onPress: onStart }}
-          links={[
-            ...(optOut
-              ? [
-                  {
-                    label: t("onboardingNotTechnical"),
-                    disabled: mentor.busy,
-                    onPress: () => void mentor.answer("decline"),
-                  },
-                ]
-              : []),
-            { label: t("onboardingLater"), onPress: onLater },
-          ]}
-        >
-          <Failure error={mentor.error} />
-        </Dock>
+          later={{ onPress: onLater }}
+        />
       }
     >
       <Text style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
@@ -624,8 +677,16 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
     case "notifications":
       return <NotificationsStep onDone={onDone} />;
     default:
-      return <Intro steps={[]} onStart={onLeave} onLater={onLeave} onNotTechnical={onLeave} />;
+      return <Intro steps={[]} onStart={onLeave} onLater={onLeave} />;
   }
+}
+
+const ANSWERED = { complete: "completed", skip: "skipped", decline: "declined" } as const;
+
+/** A closed step takes only a change of mind: finishing what was turned down, or turning it down. */
+function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typeof ANSWERED) {
+  if (!answered) return true;
+  return action !== "skip" && answered !== ANSWERED[action];
 }
 
 /** Persists an answer, then moves on; a failure keeps the person on the step with Retry. */
@@ -644,7 +705,6 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     } catch (cause) {
       // Already decided elsewhere (the web, another phone): the answer stands, move on.
       if (cause instanceof ApiError && cause.status === 409) {
-        decided?.add(step);
         onDone();
       } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
     } finally {
@@ -657,14 +717,14 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     run,
     later: () =>
       run(async () => {
-        if (!decided?.has(step)) await decideStep(step, "defer", deferUntilTomorrow());
+        if (!decided?.has(step)) await decideStep(step, "defer");
       }),
     answer: (action: "complete" | "skip" | "decline", before?: () => Promise<unknown>) =>
       run(async () => {
         await before?.();
-        // The server takes one decision per step; only a networking opt-out can overwrite it.
-        if (!decided?.has(step) || action === "decline") await decideStep(step, action);
-        decided?.add(step);
+        const answered = decided?.get(step);
+        if (changesAnswer(answered, action)) await decideStep(step, action);
+        decided?.set(step, ANSWERED[action]);
         if (!me) return;
         if (step === "notifications") await markDeviceStep(me.id, "notifications");
         // Just entered here: nothing left to read back.
@@ -715,28 +775,25 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
               });
             },
           }}
-          links={[
-            {
-              label: t("onboardingLater"),
-              disabled: decide.busy,
-              onPress: () => void decide.later(),
-            },
-          ]}
+          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
         />
       }
     >
+      <Lead text="onboardingDietaryLead" />
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
     </StepPage>
   );
 }
 
-/** Dietary data entered elsewhere, read back: correcting it is the staff's job by now. */
+/** Dietary data entered elsewhere, read back: changed here while still open, by the staff once locked. */
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const intolerances = useContext(PageContext)?.data.intolerances ?? [];
   const ink = useInk();
+  const [changing, setChanging] = useState(false);
   if (!me) return null;
+  if (changing) return <DietaryStep onDone={onDone} />;
   const draft = dietaryDraftFromMe(me);
   const chosen = intolerances.filter((item) => draft.intolerances.includes(item.id));
   const sections = draft.noRestrictions
@@ -753,9 +810,16 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
             label: t("onboardingOk"),
             onPress: () => void markDeviceStep(me.id, "dietary_review").finally(onDone),
           }}
+          later={{ onPress: onDone }}
+          secondary={
+            me.dietaryLocked
+              ? undefined
+              : { label: t("onboardingDietaryChange"), onPress: () => setChanging(true) }
+          }
         />
       }
     >
+      <Lead text="onboardingDietaryLead" />
       <Points>
         {sections.map((section) => (
           <View key={section.title ?? "none"} style={{ gap: space.xs }}>
@@ -774,17 +838,15 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
           </View>
         ))}
       </Points>
-      <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
-        {t("onboardingDietaryReviewHelp")}
-      </Text>
+      {me.dietaryLocked ? (
+        <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
+          {t("onboardingDietaryReviewHelp")}
+        </Text>
+      ) : null}
     </StepPage>
   );
 }
 
-/**
- * Consent is only ever the explicit opt-in: setting up opens the profile editor
- * and the step completes once the profile is shared; "No thanks" saves it hidden.
- */
 /**
  * Runs once the sheet that was just closed has finished sliding away. Finishing the journey
  * dismisses this screen too, and a second dismissal mid-transition leaves the stack broken.
@@ -794,12 +856,15 @@ function afterReturn(run: () => Promise<unknown>) {
   return () => clearTimeout(timer);
 }
 
+/**
+ * Consent is only ever the explicit opt-in: setting up opens the profile editor
+ * and the step completes once the profile is shared; opting out saves it hidden.
+ */
 function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const router = useRouter();
   const decide = useDecide("networking", onDone);
   const opened = useRef(false);
-  const [returned, setReturned] = useState(false);
   // Back from the editor: a shared profile is the opt-in.
   useFocusEffect(
     useCallback(() => {
@@ -807,7 +872,6 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
       return afterReturn(() =>
         fetchNetworkingProfile().then((profile) => {
           if (profile.directoryVisible) void decide.answer("complete");
-          else setReturned(true);
         }),
       );
     }, [decide.answer]),
@@ -838,38 +902,25 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
               router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
             },
           }}
-          secondary={{
-            label: t("networkingOnboardingOptOut"),
-            disabled: decide.busy,
-            onPress: () =>
-              void decide.answer("decline", async () =>
-                saveNetworkingProfile(
-                  {
-                    ...draftFromProfile(await fetchNetworkingProfile()),
-                    directoryVisible: false,
-                  },
-                  undefined,
-                  true,
-                ),
-              ),
-          }}
           links={[
-            // Back from the editor without sharing: the step must not trap the person.
-            ...(returned
-              ? [
-                  {
-                    label: t("onboardingSkip"),
-                    disabled: decide.busy,
-                    onPress: () => void decide.answer("skip"),
-                  },
-                ]
-              : []),
             {
-              label: t("onboardingLater"),
+              label: t("networkingOnboardingOptOut"),
+              consequence: t("networkingOnboardingOptOutEffect"),
               disabled: decide.busy,
-              onPress: () => void decide.later(),
+              onPress: () =>
+                void decide.answer("decline", async () =>
+                  saveNetworkingProfile(
+                    {
+                      ...draftFromProfile(await fetchNetworkingProfile()),
+                      directoryVisible: false,
+                    },
+                    undefined,
+                    true,
+                  ),
+                ),
             },
           ]}
+          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
         >
           <Failure error={decide.error} />
         </Dock>
@@ -916,23 +967,15 @@ function MentorStep({ onDone }: { onDone: () => void }) {
             ...(optOut
               ? [
                   {
-                    label: t("onboardingNoThanks"),
-                    disabled: decide.busy,
-                    onPress: () => void decide.answer("skip"),
-                  },
-                  {
-                    label: t("onboardingNotTechnical"),
+                    label: t("mentorDecline"),
+                    consequence: t("mentorDeclineEffect"),
                     disabled: decide.busy,
                     onPress: () => void decide.answer("decline"),
                   },
                 ]
               : []),
-            {
-              label: t("onboardingLater"),
-              disabled: decide.busy,
-              onPress: () => void decide.later(),
-            },
           ]}
+          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
         >
           <Failure error={decide.error} />
         </Dock>
@@ -945,30 +988,39 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const rsvps = useContext(PageContext)?.data.rsvps;
   const decide = useDecide("rsvp", onDone);
+  const insets = useSafeAreaInsets();
+  const [rejected, setRejected] = useState<FormError | null>(null);
+  const dismiss = useCallback(() => setRejected(null), []);
   if (!rsvps) return null;
+  const unanswered = unansweredRsvps(rsvps.items, rsvps.draft).length > 0;
   return (
     <StepPage
+      toast={
+        rejected ? (
+          <ErrorToast error={rejected} onDismiss={dismiss} top={insets.top + space.sm} />
+        ) : null
+      }
       actions={
         <Dock
           primary={{
             label: t("onboardingContinue"),
             busy: decide.busy,
             disabled: !rsvps.data,
-            onPress: () =>
+            onPress: () => {
+              if (unanswered) {
+                void haptic("error");
+                return setRejected({ message: t("onboardingRsvpUnanswered") });
+              }
               void decide.answer("complete", () =>
                 rsvps.changed ? rsvps.save() : Promise.resolve(),
-              ),
-          }}
-          links={[
-            {
-              label: t("onboardingLater"),
-              disabled: decide.busy,
-              onPress: () => void decide.later(),
+              );
             },
-          ]}
+          }}
+          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
         />
       }
     >
+      <Lead text="onboardingRsvpLead" />
       {!rsvps.data ? (
         <RequestFeedback
           loading={rsvps.loading}
@@ -981,7 +1033,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         draft={rsvps.draft}
         disabled={decide.busy}
         showTitle={false}
-        onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
+        setDraft={rsvps.setDraft}
       />
       <Failure error={decide.error} />
     </StepPage>
@@ -995,9 +1047,15 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
 
 function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => void }) {
   const { t } = useLocale();
-  const { preferences, deviceChecked } = data;
+  const { preferences, deviceChecked, pushAllowed, checkDevice } = data;
   const prefs = preferences.prefs;
-  const ready = prefs && deviceChecked ? prefs : null;
+  // Another phone, or this one before the permission was refused, may still be registered:
+  // without notifications here, the emails that replace them stay on.
+  const effective = prefs && {
+    ...prefs,
+    hasPushDevice: (prefs.hasPushDevice ?? true) && pushAllowed,
+  };
+  const ready = effective && deviceChecked ? effective : null;
   const [draft, setDraft] = useState<Record<string, boolean> | null>(() =>
     ready ? onboardingEmailDraft(ready) : null,
   );
@@ -1005,10 +1063,20 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
   useEffect(() => {
     if (ready && draft === null) setDraft(onboardingEmailDraft(ready));
   }, [ready, draft]);
-  const phoneAlerts = prefs?.hasPushDevice === true;
+  const phoneAlerts = effective?.hasPushDevice === true;
   const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(() =>
     ready ? (phoneAlerts ? "phone" : "email") : null,
   );
+  // Turned on from the email choices: those were the answers for a phone without notifications.
+  const hadPhoneAlerts = useRef(phoneAlerts);
+  useEffect(() => {
+    if (!ready) return;
+    if (phoneAlerts && !hadPhoneAlerts.current) {
+      setDraft(onboardingEmailDraft(ready));
+      setPhase("phone");
+    }
+    hadPhoneAlerts.current = phoneAlerts;
+  }, [ready, phoneAlerts]);
   const liveActivitiesAvailable = useLiveActivitiesSetting().available;
   useEffect(() => {
     if (ready && phase === null) setPhase(phoneAlerts ? "phone" : "email");
@@ -1028,9 +1096,10 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
     schedule: t("notificationsActivityReminders"),
     challenge: t("notificationsChallenges"),
   };
-  if (!prefs || !draft || !deviceChecked || phase === null)
+  const later = { disabled: decide.busy, onPress: () => void decide.later() };
+  if (!prefs || !effective || !draft || !deviceChecked || phase === null)
     return (
-      <StepPage key="loading" actions={<Dock />}>
+      <StepPage key="loading" actions={<Dock later={later} />}>
         <RequestFeedback
           loading={preferences.loading}
           error={preferences.error}
@@ -1048,7 +1117,10 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
               label: t("onboardingContinue"),
               onPress: () => setPhase(liveActivitiesAvailable ? "live" : "email"),
             }}
-          />
+            later={later}
+          >
+            <Failure error={decide.error} />
+          </Dock>
         }
       >
         <PhoneAlerts preferences={preferences} />
@@ -1061,8 +1133,11 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
         actions={
           <Dock
             primary={{ label: t("onboardingContinue"), onPress: () => setPhase("email") }}
+            later={later}
             onBack={() => setPhase("phone")}
-          />
+          >
+            <Failure error={decide.error} />
+          </Dock>
         }
       >
         <LiveActivitiesPhase />
@@ -1090,12 +1165,22 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
               onPress: () => void decide.answer("skip"),
             },
           ]}
+          later={later}
           onBack={
             phoneAlerts ? () => setPhase(liveActivitiesAvailable ? "live" : "phone") : undefined
           }
         />
       }
     >
+      {phoneAlerts ? null : (
+        <Section title={t("onboardingPhoneAlerts")} footer={t("onboardingEmailWithoutPush")}>
+          <AuthLink
+            role="button"
+            label={t(pushAllowed ? "retry" : "mobileSurfaceOpenSettings")}
+            onPress={() => void (pushAllowed ? checkDevice() : Linking.openSettings())}
+          />
+        </Section>
+      )}
       <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
@@ -1103,7 +1188,7 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
             <ToggleRow
               label={labels[category]}
               value={draft[category] === true}
-              disabled={decide.busy || onboardingEmailLocked(prefs, category)}
+              disabled={decide.busy || onboardingEmailLocked(effective, category)}
               onChange={(on) => setDraft((current) => current && { ...current, [category]: on })}
             />
           </View>
