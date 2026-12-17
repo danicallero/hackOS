@@ -131,6 +131,19 @@ export function HelperProfileSection({
           "PUT",
         ),
     );
+  const saveOwnChallengesOnly = (ownChallengesOnly: boolean) =>
+    save({ ownChallengesOnly }, () => {
+      const current = latest.current.profile;
+      return helpMutation<MyHelperProfile<DirectoryEntry>>(
+        "/api/me/helper-profile",
+        {
+          published: current?.published ?? false,
+          topicIds: (current?.topics ?? []).map((topic) => topic.id),
+          ownChallengesOnly,
+        },
+        "PUT",
+      );
+    });
   const saveAvailability = (intervals: AvailabilityInterval[]) =>
     save({ availability: intervals }, () =>
       helpMutation<MyHelperProfile<DirectoryEntry>>(
@@ -229,7 +242,18 @@ export function HelperProfileSection({
           value={profile.published}
           onChange={(published) => void saveProfile(published, profile.topics)}
         />
-        {profile.challengeOptions.length > 0 ? (
+        {profile.company ? (
+          <>
+            <Separator inset={16} />
+            <ToggleRow
+              label={t("helpDeskOwnChallengesOnly", { company: profile.company })}
+              detail={t("helpDeskOwnChallengesOnlyHint")}
+              value={profile.ownChallengesOnly}
+              onChange={(own) => void saveOwnChallengesOnly(own)}
+            />
+          </>
+        ) : null}
+        {!profile.ownChallengesOnly && profile.challengeOptions.length > 0 ? (
           <>
             <Separator inset={16} />
             <NavRow

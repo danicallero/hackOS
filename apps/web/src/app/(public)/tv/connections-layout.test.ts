@@ -1,4 +1,8 @@
-import type { TvConnectionEdge, TvConnectionNode } from "@hackos/shared/tv-connections";
+import {
+  detectSections,
+  type TvConnectionEdge,
+  type TvConnectionNode,
+} from "@hackos/shared/tv-connections";
 import { describe, expect, it } from "vitest";
 import {
   apparentRadius,
@@ -6,7 +10,6 @@ import {
   cameraFor,
   communityAnchors,
   createCoalescer,
-  detectSections,
   diffSnapshots,
   layoutGraph,
   linkAlpha,
@@ -234,7 +237,7 @@ describe("detectSections", () => {
   it("returns no sections for a tiny graph and copes with null labels", () => {
     expect(detectSections([], [])).toEqual([]);
     const nodes: TvConnectionNode[] = [
-      { id: "a", kind: "person", label: null as unknown as string, degree: 1 },
+      { id: "a", kind: "person", label: null, degree: 1 },
       { id: "b", kind: "person", label: "B", degree: 1 },
     ];
     expect(detectSections(nodes, [{ source: "a", target: "b" }])).toEqual([]);

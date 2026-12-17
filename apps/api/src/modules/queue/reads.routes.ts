@@ -252,7 +252,7 @@ export function registerReadsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Public attendee connections graph (#934, #935)",
         description:
-          "Opt-out networking graph of the active edition: connected people and companies only, keyed-hash node ids that rotate hourly, names only for shared profiles, bounded payload with truncated flag. No notes, favorites, timestamps or user ids. Shared cache, 15 s.",
+          "Opt-out networking graph of the active edition: connected people and companies only, keyed-hash node ids that rotate hourly, person names only for the most connected people of each group (the ones the screen can name, null otherwise), bounded payload with truncated flag. No notes, favorites, timestamps or user ids. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "connections", 15, tvConnections),

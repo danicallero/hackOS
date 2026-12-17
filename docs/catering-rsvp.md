@@ -114,7 +114,8 @@ The facade still requires every open meal in a self submission.
 - `CateringRsvpSection` (`{ userId, onDirtyChange?, onSaved?, footer? }`) shows
   an empty state without offered RSVPs. `CateringRsvpForm` is the controlled variant
   (`items`, `save`, `formId`) for a host such as the onboarding flow, where
-  `submitLabel` makes it require an answer to every open item before moving on.
+  `guided` (`{ submitLabel, alternatives }`) requires an answer to every open item
+  before moving on and offers to mark the empty ones as "Not sure".
 - `CateringSettingsPanel` (`{ scheduleId, onController }`) has no Save of its own:
   it hands the host a controller (`dirty`, `invalid`, `save()`), and the schedule
   editor calls it from its single Save after the entry itself saved (the settings

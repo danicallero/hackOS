@@ -424,6 +424,17 @@ function NotificationListeners() {
   return null;
 }
 
+function useForeground(): boolean {
+  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const update = (state: string) => setForeground(state === "active");
+    update(AppState.currentState);
+    const subscription = AppState.addEventListener("change", update);
+    return () => subscription.remove();
+  }, []);
+  return foreground;
+}
+
 /**
  * One first-entry prompt at a time. The onboarding journey goes first and covers food,
  * attendance and notifications; the older sheets only serve what it does not (a new RSVP
@@ -442,6 +453,7 @@ function OnboardingPrompts({
   const navigationState = useRootNavigationState();
   const [journey, setJourney] = useState<OnboardingJourney | null | "failed">(null);
   const [local, setLocal] = useState<LocalOnboarding | null>(null);
+  const foreground = useForeground();
   const entitled = authenticated && Boolean(me?.hasEventAccess) && !offline;
   const meId = me?.id;
 
@@ -477,6 +489,7 @@ function OnboardingPrompts({
       offline,
       navigationReady: Boolean(navigationState?.key),
       sessionPending,
+      foreground,
       pathname,
       steps,
     });
@@ -490,13 +503,19 @@ function OnboardingPrompts({
     if (requestedFrom.current !== pathname) requestedFrom.current = null;
   }, [pathname]);
 
-  // Until the journey is read (or while it still has steps) the older sheets stay quiet.
+  // Until the journey is read (or while it still has steps) the older sheets stay quiet. The
+  // email sheet only stands in for a journey that cannot be read: its step already asked.
   const olderSheets = journey !== null && steps.length === 0;
   if (!olderSheets) return null;
   return (
     <>
       <ProfileTasksPrompt authenticated={authenticated} sessionPending={sessionPending} />
-      <NotificationOnboardingPrompt authenticated={authenticated} sessionPending={sessionPending} />
+      {journey === "failed" ? (
+        <NotificationOnboardingPrompt
+          authenticated={authenticated}
+          sessionPending={sessionPending}
+        />
+      ) : null}
     </>
   );
 }

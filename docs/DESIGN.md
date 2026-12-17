@@ -1846,12 +1846,22 @@ architecture: [`mobile.md`](./mobile.md).**
   It wears the activity editor's surfaces:
   a vivid category wash in both appearances (changing with the step) with its
   symbol large and faint, translucent cards and white text. Docked at the bottom:
-  the ways out as quiet links, then "Continue", which fills the
-  row. Where there is somewhere to go back to, a round back button pinches off it
-  like a drop of liquid and flows back in otherwise (`liquid-dock-row.tsx`). The
-  symbol drifts like the signed-out mark.
+  the ways out as quiet links, "Remind me later" always the last of them, then a
+  round back button where there is somewhere to go back to and "Continue", which
+  fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
+- **The web onboarding takes that composition and keeps the web's look**
+  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  screen, the large drifting symbol, progress segments and the docked actions come
+  from mobile; canvas, cards, fields and buttons are the web's own in both themes.
+  Each step tints the canvas flat with its `--schedule-*` category, which also
+  colours the symbol, the progress and the icons that explain a step; no gradient,
+  white-on-colour text or control variants. From 64rem the wordmark, title,
+  progress and lead take a left column and the step the right one; below that it is
+  one column. The dock belongs to the stage: a step supplies its own actions, never
+  Back or "Remind me later", so both sit in the same place even while a step loads
+  or fails. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
   a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,

@@ -191,13 +191,22 @@ jest.mock("@/components/app-menu", () => {
       ),
   };
 });
+let mockPhotoEditor: { onShown: () => void; onBusyChange: (busy: boolean) => void } | null = null;
 // The photo control has its own tests (profile-photo-menu.test.tsx).
 jest.mock("@/components/profile-photo-menu", () => {
   const Native = require("react-native");
   const ReactLib = require("react");
   return {
-    ProfilePhotoMenu: ({ name }: { name: string }) =>
-      ReactLib.createElement(Native.View, { accessibilityLabel: `photo-menu:${name}` }),
+    ProfilePhotoMenu: ({
+      name,
+      publicProfile,
+    }: {
+      name: string;
+      publicProfile: { onShown: () => void; onBusyChange: (busy: boolean) => void };
+    }) => {
+      mockPhotoEditor = publicProfile;
+      return ReactLib.createElement(Native.View, { accessibilityLabel: `photo-menu:${name}` });
+    },
   };
 });
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
@@ -487,6 +496,43 @@ describe("NetworkingProfileScreen", () => {
     expect(screen.getByText("Ada L.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("switch", { name: /^networkingShowSurname, / }));
     expect(screen.getByText("Ada Lovelace")).toBeTruthy();
+  });
+
+  it("opens the photo's eye after an upload and keeps the rest as a draft (#934)", async () => {
+    mockApiFetch.mockResolvedValue(profile);
+    await renderMobile(<NetworkingProfileScreen />);
+    await screen.findByLabelText("networkingHeadline");
+    const eye = () => screen.getByRole("switch", { name: /^networkingShowPhoto, / });
+    const save = () => screen.getByRole("button", { name: "save" });
+
+    await act(async () => mockPhotoEditor?.onShown());
+    expect(eye().props.accessibilityState.checked).toBe(true);
+    // Already stored with the upload: nothing is left to save, and nothing else was shared.
+    expect(save().props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByLabelText("networkingShare").props.value).toBe(false);
+    expect(mockApiFetch).toHaveBeenCalledTimes(1);
+
+    await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Rovers");
+    await act(async () => mockPhotoEditor?.onBusyChange(true));
+    expect(save().props.accessibilityState?.disabled).toBe(true);
+    await act(async () => mockPhotoEditor?.onBusyChange(false));
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body)).toMatchObject({
+      directoryVisible: false,
+      headline: "Rovers",
+      showPhoto: true,
+    });
+  });
+
+  it("explains the headline and where to be found with an example each", async () => {
+    mockApiFetch.mockResolvedValueOnce(profile);
+    await renderMobile(<NetworkingProfileScreen />);
+    expect(await screen.findByText("networkingHeadline")).toBeTruthy();
+    expect(screen.getByPlaceholderText("networkingHeadlinePlaceholder")).toBeTruthy();
+    expect(screen.getByText("networkingLocation")).toBeTruthy();
+    expect(screen.getByPlaceholderText("networkingLocationPlaceholder")).toBeTruthy();
+    expect(screen.getByText("networkingLocationHint")).toBeTruthy();
   });
 
   it("discards edits with the close button", async () => {

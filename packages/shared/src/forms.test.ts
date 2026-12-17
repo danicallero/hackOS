@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMAIL_MAX_LENGTH,
+  fieldUploadMaxMb,
   isSimpleEmail,
   isSimpleUrl,
   templateFieldSchema,
@@ -53,5 +54,13 @@ describe("statistics visualization (H27)", () => {
   it("offers the globe only to city questions", () => {
     expect(templateFieldSchema.safeParse(field("city")).success).toBe(true);
     expect(templateFieldSchema.safeParse(field("text")).success).toBe(false);
+  });
+});
+
+describe("fieldUploadMaxMb (H12, H16)", () => {
+  it("uses the field's own limit up to the 5 MB cap", () => {
+    expect(fieldUploadMaxMb({})).toBe(5);
+    expect(fieldUploadMaxMb({ max_file_size_mb: 2 })).toBe(2);
+    expect(fieldUploadMaxMb({ max_file_size_mb: 20 })).toBe(5);
   });
 });

@@ -3,6 +3,7 @@
 @import "../styles/theme.css";
 @import "../styles/buttons.css";
 @import "../styles/surfaces.css";
+@import "../styles/journey.css";
 
 @custom-variant dark (&:is(.dark *));
 

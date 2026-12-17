@@ -10,23 +10,32 @@ import { deletePhoto, preparePhoto, uploadPhoto } from "./profile-photo";
 
 export type ProfilePhotoAction = "camera" | "library" | "remove";
 
+/** The public profile editor: what it uploads is also shown on the profile. */
+export interface PublicProfilePhoto {
+  onShown: () => void;
+  onBusyChange: (busy: boolean) => void;
+}
+
 /**
  * Add, replace or remove the account photo (#934). One hook behind every
  * control that edits it. `pending` drives the avatar's loading state and the
  * result refreshes /api/me, whose photo route carries a new `?v=` so every
  * avatar reloads instead of showing the cached image.
  */
-export function useProfilePhoto() {
+export function useProfilePhoto(publicProfile?: PublicProfilePhoto) {
   const { t } = useLocale();
   const { refetch } = useMeContext();
   const [pending, setPending] = useState<ProfilePhotoAction | null>(null);
   const busy = useRef(false);
+  const profile = useRef(publicProfile);
+  profile.current = publicProfile;
 
   const run = useCallback(
     async (action: ProfilePhotoAction) => {
       if (busy.current) return;
       busy.current = true;
       setPending(action);
+      profile.current?.onBusyChange(true);
       // One key per attempt: a retried request replays instead of re-applying.
       const key = createIdempotencyKey();
       try {
@@ -52,7 +61,8 @@ export function useProfilePhoto() {
               : await ImagePicker.launchImageLibraryAsync(options);
           const asset = result.canceled ? null : result.assets[0];
           if (!asset) return;
-          await uploadPhoto(await preparePhoto(asset), key);
+          await uploadPhoto(await preparePhoto(asset), key, profile.current !== undefined);
+          profile.current?.onShown();
         }
         await refetch();
       } catch (cause) {
@@ -60,6 +70,7 @@ export function useProfilePhoto() {
       } finally {
         busy.current = false;
         setPending(null);
+        profile.current?.onBusyChange(false);
       }
     },
     [refetch, t],
