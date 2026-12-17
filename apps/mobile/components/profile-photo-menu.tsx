@@ -19,17 +19,17 @@ export function ProfilePhotoMenu({
   image,
   size,
   testID,
-  onEnlarge,
   publicProfile,
+  onEnlarge,
 }: {
   name: string;
   userId?: number;
   image: string | null | undefined;
   size: number;
   testID?: string;
+  publicProfile?: PublicProfilePhoto;
   /** Opens the photo whole, for anyone who cannot pull the page down to do it. */
   onEnlarge?: () => void;
-  publicProfile?: PublicProfilePhoto;
 }) {
   const { t } = useLocale();
   const { pending, run } = useProfilePhoto(publicProfile);
