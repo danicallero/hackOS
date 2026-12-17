@@ -83,6 +83,16 @@ const SelectTrigger = React.forwardRef<
   )
 })
 
+const PANEL_LAYER_SLOTS = new Set([
+  "dialog-portal-container",
+  "alert-dialog-portal-container",
+  "sheet-portal-container",
+])
+
+function isPanelLayer(container: HTMLElement) {
+  return PANEL_LAYER_SLOTS.has(container.dataset.slot ?? "")
+}
+
 function SelectContent({
   className,
   children,
@@ -91,9 +101,11 @@ function SelectContent({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   const { container } = useOverlayPortalContext() ?? {}
-  // H8: item-aligned positioning uses viewport coordinates inside transformed
-  // dialogs, overflowing their portal layer and scrolling the whole form sideways.
-  const resolvedPosition = position ?? (container ? "popper" : "item-aligned")
+  // H8, H68: item-aligned lets a long list cover its trigger to fit the window.
+  // It positions in viewport coordinates, so it needs a layer fixed to the
+  // window: a panel's layer is one, a popover's or menu's translated content is not.
+  const resolvedPosition =
+    position ?? (container && !isPanelLayer(container) ? "popper" : "item-aligned")
 
   return (
     <SelectPrimitive.Portal container={container ?? undefined}>
