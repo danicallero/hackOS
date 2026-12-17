@@ -27,19 +27,17 @@ export const readOnboarding = async (signal?: AbortSignal): Promise<OnboardingSt
   return { ...state, steps: Array.isArray(state?.steps) ? state.steps : [] };
 };
 
-export const decideStep = (step: OnboardingStep, action: OnboardingAction, deferUntil?: string) =>
-  api.put<OnboardingState | undefined>(`/api/me/onboarding/${step}`, {
-    action,
-    ...(deferUntil ? { deferUntil } : {}),
-  });
+export const decideStep = (step: OnboardingStep, action: OnboardingAction) =>
+  api.put<OnboardingState | undefined>(`/api/me/onboarding/${step}`, { action });
 
 /** Steps still waiting for an answer, in server order. */
 export function pendingSteps(state: OnboardingState | null): ResolvedOnboardingStep[] {
   return state?.steps.filter((step) => step.status === "pending") ?? [];
 }
 
+/** Whether to offer the journey; what was put off with Later counts again at the next sign-in. */
 export function hasPendingOnboarding(state: OnboardingState | null): boolean {
-  return pendingSteps(state).length > 0;
+  return pendingSteps(state).length > 0 || openSteps(state).length > 0;
 }
 
 /**
@@ -86,14 +84,6 @@ export function currentStep(
     state.steps[state.steps.length - 1] ??
     null
   );
-}
-
-/** Tomorrow's local morning: a "later" answer returns to the person the next day. */
-export function deferUntilTomorrow(now: Date = new Date()): string {
-  const next = new Date(now);
-  next.setDate(next.getDate() + 1);
-  next.setHours(9, 0, 0, 0);
-  return next.toISOString();
 }
 
 /** The steps that are real questions; the welcome and the completion frame them. */
