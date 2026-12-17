@@ -2263,7 +2263,7 @@
   "deleteApplicationWarning": "Esto elimina permanentemente el formulario, todas las solicitudes, evaluaciones y enlaces de confirmación. No se puede deshacer.",
   "couldNotDeleteApplication": "No se pudo eliminar esta inscripción.",
   "batchActionFailed": "La acción en bloque ha fallado.",
-  "blankMax10MbDesc": "Vacío = 10 MB.",
+  "blankMaxUploadDesc": "Vacío o más de {maxMb} MB = {maxMb} MB.",
   "confirmOverride": "Confirmar (anular)",
   "couldNotLoadForm": "No se ha podido cargar este formulario.",
   "couldNotLoadResponses": "No se han podido cargar las respuestas.",

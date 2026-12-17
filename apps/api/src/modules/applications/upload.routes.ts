@@ -19,7 +19,7 @@ import {
 } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { receiveUpload, UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
+import { fieldUploadMaxBytes, receiveUpload, UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { getObjectIfPresent, putObject } from "../../lib/storage.js";
 import { uploadPhaseTimer, withUploadTransaction } from "../../lib/upload-phases.js";
@@ -88,7 +88,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Upload a file for an application field",
         description:
-          "Uploads a file for a template field of kind 'file' on the caller's application form, or on a specified response while staff correct it (H12). Validated against that field's allowed_file_types and max_file_size_mb before being stored privately in MinIO; the response key is not a public URL — reads go through GET /api/files/download. A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
+          "Uploads a file for a template field of kind 'file' on the caller's application form, or on a specified response while staff correct it (H12). Validated against that field's allowed_file_types and max_file_size_mb (5 MB when unset; a stored limit above 5 MB counts as 5) before being stored privately in MinIO; the response key is not a public URL — reads go through GET /api/files/download. A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
         params: uploadParamsSchema,
         querystring: uploadQuerySchema,
       },
@@ -177,8 +177,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
               `File type ${ext} is not allowed. Allowed: ${allowedTypes.join(", ")}`,
             );
           }
-          const fieldLimit = (field.max_file_size_mb ?? 10) * 1024 * 1024;
-          const maxBytes = Math.min(fieldLimit, UPLOAD_MAX_BYTES);
+          const maxBytes = fieldUploadMaxBytes(field);
           if (truncated || bytes.length > maxBytes) throw new FileTooLargeError(maxBytes);
         });
 

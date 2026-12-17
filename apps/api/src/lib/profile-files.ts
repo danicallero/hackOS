@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Readable } from "node:stream";
 import type { MultipartFile } from "@fastify/multipart";
+import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { BadRequestError, FileTooLargeError, NotFoundError } from "./errors.js";
 import { deleteObject, getObjectIfPresent } from "./storage.js";
@@ -17,7 +18,11 @@ export function profilePrefix(userId: number): string {
 }
 
 /** The most any upload route accepts; a route or form field may set less. */
-export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+export const UPLOAD_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024;
+
+export function fieldUploadMaxBytes(field: { max_file_size_mb?: number | null }): number {
+  return fieldUploadMaxMb(field) * 1024 * 1024;
+}
 export const PHOTO_MAX_BYTES = UPLOAD_MAX_BYTES;
 export const CV_MAX_BYTES = UPLOAD_MAX_BYTES;
 

@@ -10,10 +10,10 @@ import { requireAuth } from "../../lib/capabilities.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import {
+  fieldUploadMaxBytes,
   isPdf,
   readUpload,
   sniffPhoto,
-  UPLOAD_MAX_BYTES,
   uploadOperation,
 } from "../../lib/profile-files.js";
 import { getObject, putObject } from "../../lib/storage.js";
@@ -89,13 +89,12 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
         querystring: z.object({ fieldKey: z.string().min(1) }),
         summary: "Upload project file",
         description:
-          "Uploads sniffed, size-limited private project files under an idempotent project key; image thumbnails use the same phase authorization (#1007). A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
+          "Uploads sniffed, size-limited private project files under an idempotent project key; image thumbnails use the same phase authorization (#1007). The field's max_file_size_mb applies, 5 MB when unset and never more than 5 MB. A file over its limit answers 413 `file_too_large` with `details.maxMb`.",
       },
     },
     async (q) => {
       const field = await uploadField(q.query.fieldKey);
-      const fieldLimit = (field.max_file_size_mb ?? 5) * 1024 * 1024;
-      const { file, bytes } = await readUpload(q, Math.min(fieldLimit, UPLOAD_MAX_BYTES));
+      const { file, bytes } = await readUpload(q, fieldUploadMaxBytes(field));
       const { photo, mime, extension } = classifyUpload(bytes, field);
       const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
       const key = `projects/${q.params.id}/${uploadOperation(q)}/${digest}.${extension}`;

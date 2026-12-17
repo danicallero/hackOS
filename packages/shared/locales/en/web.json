@@ -2263,7 +2263,7 @@
   "deleteApplicationWarning": "This permanently deletes the form and every response, review, and confirmation link. It cannot be undone.",
   "couldNotDeleteApplication": "Could not delete this application.",
   "batchActionFailed": "Batch action failed.",
-  "blankMax10MbDesc": "Blank = 10 MB.",
+  "blankMaxUploadDesc": "Blank or over {maxMb} MB = {maxMb} MB.",
   "confirmOverride": "Confirm (override)",
   "couldNotLoadForm": "Could not load this form.",
   "couldNotLoadResponses": "Could not load responses.",

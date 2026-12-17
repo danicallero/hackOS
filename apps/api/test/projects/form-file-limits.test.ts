@@ -109,6 +109,11 @@ describe.each([
     expect(over.json().error.details.maxMb).toBe(5);
   });
 
+  it("accepts exactly 5 MB on a field whose stored limit is above it", async () => {
+    const fits = await uploadPdf(await urlFor(20), 5 * MB);
+    expect(fits.statusCode, fits.body).toBe(200);
+  });
+
   it("answers a request that is not multipart as a client error", async () => {
     const app = await getApp();
     const response = await app.inject({
