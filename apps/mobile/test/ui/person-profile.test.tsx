@@ -457,6 +457,19 @@ it("shows one unavailable state for a hidden or unreadable profile", async () =>
   expect(await screen.findByText("directoryPersonNotFound")).toBeTruthy();
 });
 
+it("gives only a real photo the layer that opens it, never a mascot (H7, H55)", async () => {
+  const view = await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  const hidden = { includeHiddenElements: true };
+  expect(screen.getByTestId("profile-photo-expansion", hidden)).toBeTruthy();
+  await view.unmount();
+  personResult = { ...profile, photoUrl: null };
+  await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  expect(screen.queryByTestId("profile-photo-expansion", hidden)).toBeNull();
+  expect(screen.queryByRole("imagebutton", { name: "profilePhotoEnlarge" })).toBeNull();
+});
+
 it("preserves the rendered profile after refresh fails, then retries without losing it", async () => {
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();

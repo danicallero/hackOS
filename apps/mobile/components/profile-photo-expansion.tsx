@@ -173,7 +173,10 @@ export function ProfilePhotoExpansion({
           onLoad={({ source: { width, height } }) => {
             if (width > 0 && height > 0) setPhotoAspect(width / height);
           }}
-          onError={() => setFailed(image ?? null)}
+          onError={() => {
+            setFailed(image ?? null);
+            setPhotoAspect(null);
+          }}
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>

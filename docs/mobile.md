@@ -325,7 +325,8 @@ distributed to other Expo Router apps without importing hackOS code.
   Tapping the Account avatar (or the one at the top of the networking profile
   editor) opens a native menu (#934): Take photo, Choose from library and, when
   a photo exists, Remove photo (`components/profile-photo-menu.tsx`, one hook
-  `lib/use-profile-photo.ts`). The picker crops square (`allowsEditing`), then
+  `lib/use-profile-photo.ts`). Pulling the page down opens the photo whole (see
+  "Pulling the photo open"). The picker crops square (`allowsEditing`), then
   `lib/profile-photo.ts` re-crops the center square, downsizes to 1024 px and
   re-encodes as JPEG at 0.8, far under the API's 5 MB cap, and posts it as
   multipart `file` to `POST /api/me/photo` (removal is `DELETE`), each attempt
@@ -1651,6 +1652,37 @@ lower-lip track of the path (bezier handles included) is narrowed to the
 straight run of the island's lower edge (`width - height`; a circular hole
 punch gets the chord at the lip's depth), so it never reaches into the
 island's curved corners.
+**Pulling the photo open (H7, H55).** On Account and on every `PersonProfileScreen`
+(diary, networking preview, help desk) a real photo also goes the other way: pulling
+32 pt past the true top with the finger down opens it from the circle to the whole
+picture, with one medium haptic. It stays open when let go; scrolling up closes it to
+the circle and carries on into the drop. `lib/profile-photo-expansion.ts` holds the
+geometry, `components/profile-photo-expansion.tsx` draws it and
+`useProfileAvatarCollapse` owns the gesture.
+
+- One shared value, `expansion`, covers the whole path: 1 is the open photo, 0 the
+  circle and -1/3 rest. Scroll made while the photo is still closing is held at the
+  point where the drop starts (`profilePhotoHeldOffset`) and released between 0 and
+  -1/3, so even a flick goes photo, circle, drop.
+- The open photo spans its pane (not the window) from the very top, in its own
+  proportions, limited to 2:1 either way. Where less than 220 pt of page would remain
+  below (a wide tablet pane, a tall picture) it is contained under the status bar with
+  rounded corners, and where that would not enlarge it (phone landscape) it does not
+  open. The page moves down by transform, so the name sits below the photo in its
+  normal colours. Floating controls stay above the photo.
+- **Refresh.** With a loaded photo the pull no longer drives the refresh control: the
+  same commit that opens the photo refreshes the page (`onExpand`). Without a photo
+  (mascot, still loading, failed) pull-to-refresh is unchanged
+  (`profileRefreshControl`).
+- Without the gesture: tapping another person's photo opens it, Account's avatar keeps
+  its menu and offers an "Enlarge photo" accessibility action, and tapping the open
+  photo, or the VoiceOver escape gesture, closes it.
+- Reduce Motion crossfades the photo in place. Android scroll views do not move past
+  their top, so a pan beside the scroll supplies the elastic pull there
+  (`ProfilePhotoPull`).
+- The API stores a single size of each photo. Photos taken in the app are 1024 px
+  square, slightly under the width of a 3x phone.
+
 The morph only runs where a real camera cutout exists:
 
 - **iPhone with Dynamic Island** (safe-area top >= 55 pt, portrait): the island
