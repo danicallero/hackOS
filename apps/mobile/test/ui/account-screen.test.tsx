@@ -262,7 +262,7 @@ jest.mock("@/lib/i18n", () => {
       backToSignIn: "Back to sign in",
       storageTitle: "Storage",
       storageDataTitle: "App storage",
-      tabWallet: "Wallet",
+      ticketLabel: "Ticket",
       close: "Close",
     })[key] ?? key;
   return { useLocale: () => ({ language: "en", t: translate }) };
@@ -448,7 +448,7 @@ describe("account removal UI flow", () => {
     expect(screen.queryByText("View tickets")).toBeNull();
     expect(screen.queryByTestId("wallet-screen")).toBeNull();
 
-    await user.press(screen.getByRole("button", { name: "Wallet" }));
+    await user.press(screen.getByRole("button", { name: "Ticket" }));
     // Below the safe area, the 8 pt gap and the 44 pt close button.
     expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
@@ -458,7 +458,7 @@ describe("account removal UI flow", () => {
 
     await user.press(close);
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
-    expect(screen.getByRole("button", { name: "Wallet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ticket" })).toBeTruthy();
   });
 
   it("puts the Wallet overlay close control where the open item sits in a left Duo side column", async () => {
@@ -469,7 +469,7 @@ describe("account removal UI flow", () => {
       </SurfaceInsetsContext.Provider>,
     );
 
-    await user.press(screen.getByRole("button", { name: "Wallet" }));
+    await user.press(screen.getByRole("button", { name: "Ticket" }));
 
     expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 14 });
   });
@@ -477,14 +477,15 @@ describe("account removal UI flow", () => {
   it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {
     await renderMobile(<AccountScreen />);
     const scroll = screen.getByTestId("account-scroll");
-    expect(within(scroll).getByTestId("account-wallet-button")).toBeTruthy();
+    const button = within(scroll).getByTestId("account-wallet-button");
+    expect(within(button).getByText("Ticket")).toBeTruthy();
   });
 
   it("closes the wallet on Android system back before leaving Account (H28)", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
 
-    await user.press(screen.getByRole("button", { name: "Wallet" }));
+    await user.press(screen.getByRole("button", { name: "Ticket" }));
     await fireEvent(screen.getByTestId("wallet-reveal"), "requestClose");
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
   });

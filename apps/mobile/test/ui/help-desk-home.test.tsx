@@ -9,6 +9,8 @@ import { resetHelpListPrefs } from "@/lib/help-list-prefs";
 
 let mockCaps: string[] = [];
 let mockEligible = false;
+let mockLoading = false;
+let mockFailed = false;
 let mockClosed = false;
 let mockOwn: { id: number; status: string }[] = [];
 const mockAlert = jest.fn();
@@ -78,7 +80,12 @@ jest.mock("@/components/help-desk/primitives", () => ({
   }) => (
     <MockView>
       {menu?.items.map((item) => (
-        <MockPressable key={item.id} accessibilityRole="menuitem" onPress={item.onPress}>
+        <MockPressable
+          key={item.id}
+          accessibilityLabel={item.title}
+          accessibilityRole="menuitem"
+          onPress={item.onPress}
+        >
           <MockText>{item.title}</MockText>
         </MockPressable>
       ))}
@@ -108,9 +115,10 @@ jest.mock("@/components/help-desk/primitives", () => ({
 }));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: () => ({
-    data: { eligible: mockEligible, requests: mockOwn, items: [] },
-    loading: false,
-    error: null,
+    data:
+      mockLoading || mockFailed ? null : { eligible: mockEligible, requests: mockOwn, items: [] },
+    loading: mockLoading,
+    error: mockFailed ? new Error("offline") : null,
     load: jest.fn(),
   }),
 }));
@@ -118,6 +126,8 @@ jest.mock("@/lib/use-help-resource", () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockEligible = false;
+  mockLoading = false;
+  mockFailed = false;
   mockClosed = false;
   mockOwn = [];
   resetHelpListPrefs();
@@ -134,6 +144,36 @@ describe("Help desk tab root (H64-H67)", () => {
     await fireEvent.press(screen.getByLabelText("helpRequest"));
     expect(mockPush).toHaveBeenCalledWith("/help-desk/new-request");
     expect(screen.queryByText("helpCoverage")).toBeNull();
+  });
+  it("gives the bar its final destinations before the helper profile answers (H63)", async () => {
+    const destinations = () =>
+      screen.queryAllByRole("menuitem").map((item) => item.props.accessibilityLabel);
+    for (const [caps, expected] of [
+      [["helpdesk:request"], ["helpHelpers"]],
+      [
+        ["helpdesk:request", "helpdesk:offer"],
+        ["helpHelpers", "helpMyProfile"],
+      ],
+    ]) {
+      mockCaps = caps;
+      mockEligible = caps.includes("helpdesk:offer");
+      mockLoading = true;
+      const view = await render(<HelpDeskScreen />);
+      expect(destinations()).toEqual(expected);
+      mockLoading = false;
+      await view.rerender(<HelpDeskScreen />);
+      expect(destinations()).toEqual(expected);
+      mockFailed = true;
+      await view.rerender(<HelpDeskScreen />);
+      expect(destinations()).toEqual(expected);
+      mockFailed = false;
+      await view.unmount();
+    }
+  });
+  it("drops the support profile when the server says the person is not a helper (H61)", async () => {
+    mockCaps = ["helpdesk:request", "helpdesk:offer"];
+    await render(<HelpDeskScreen />);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
   });
   it("points at the request in progress instead of opening a second form (H64)", async () => {
     mockCaps = ["helpdesk:request"];
