@@ -57,7 +57,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 100dvh;
+  overflow: clip;
   color: var(--journey-ink);
   background-color: var(--journey-to);
 }
@@ -165,25 +165,69 @@
   z-index: 10;
   margin-inline: -1rem;
   padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
-  background-color: var(--journey-to);
 }
 
 .journey-dock:empty {
   display: none;
 }
 
+/* The dock's own surface, faded at its top edge so content slides under it instead of being cut. */
+.journey-dock::before {
+  content: "";
+  position: absolute;
+  inset: -1.5rem 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--journey-to);
+  mask-image: linear-gradient(to bottom, transparent, black 1.75rem);
+}
+
 @supports (backdrop-filter: blur(1px)) {
-  .journey-dock {
+  .journey-dock::before {
     background-color: color-mix(in srgb, var(--journey-to) 82%, transparent);
     backdrop-filter: blur(16px);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .journey-dock {
+  .journey-dock::before {
     background-color: var(--journey-to);
     backdrop-filter: none;
   }
+}
+
+/* Light red alone reads as ordinary text on a wash, so an error sits in a dark well with a marked edge. */
+.journey :is(p[role="alert"].text-destructive, [data-slot="alert"].text-destructive) {
+  border: 0;
+  border-inline-start: 3px solid var(--journey-error-on-well);
+  border-radius: var(--hackos-radius-control);
+  background-color: var(--background);
+  padding: 0.5rem 0.75rem;
+  color: var(--journey-error-on-well);
+}
+
+/* A route marked `data-immersive-page` owns the window: only the shell's notices stay above it. */
+[data-slot="sidebar-wrapper"]:has([data-immersive-page]) {
+  & [data-slot="sidebar"],
+  & [data-shell-sidebar-trigger] {
+    display: none;
+  }
+  & [data-app-main] {
+    padding: 0;
+  }
+  & [data-app-main] > div {
+    max-width: none;
+  }
+  & [data-shell-notice] {
+    padding-inline: 1rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
+[data-immersive-page] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 /* An open keyboard or a landscape phone leaves no height to spare for a pinned row. */
@@ -192,7 +236,8 @@
     --journey-dock-room: 2rem;
   }
   .journey-dock {
-    position: static;
+    position: relative;
+    bottom: auto;
   }
 }
 

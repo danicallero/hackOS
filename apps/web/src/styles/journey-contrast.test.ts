@@ -65,6 +65,9 @@ describe("onboarding wash contrast", () => {
     const wash = color(`var(${stop})`);
     const symbol = over(ink, wash, alpha("--journey-symbol"));
     const card = over(ink, symbol, alpha("--journey-card"));
+    const well = over(wash, [0, 0, 0], 0.62);
+    expect(contrast(color("var(--journey-error-on-well)"), well)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ink, well)).toBeGreaterThanOrEqual(4.5);
     for (const surface of [wash, symbol, card]) {
       const secondary = over(ink, surface, alpha("--journey-ink-secondary"));
       expect(contrast(secondary, surface)).toBeGreaterThanOrEqual(4.5);
