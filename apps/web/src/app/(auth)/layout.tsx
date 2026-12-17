@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const confirmation = pathname === "/applications/confirm";
-  const claim = pathname === "/claim-account";
   const duplicate = pathname === "/applications/duplicate";
   return (
     <div className="bg-shell relative flex min-h-dvh flex-col overflow-hidden">
@@ -26,7 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div
           className={cn(
             "w-full",
-            confirmation ? "max-w-3xl" : duplicate ? "max-w-2xl" : claim ? "max-w-xl" : "max-w-md",
+            confirmation ? "max-w-3xl" : duplicate ? "max-w-2xl" : "max-w-md",
           )}
         >
           {children}
