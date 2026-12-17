@@ -917,6 +917,8 @@
   "profilePhotoTitle": "Foto",
   "profilePhotoChange": "Cambiar foto",
   "profilePhotoAdd": "Engadir foto",
+  "profilePhotoEnlarge": "Ampliar foto",
+  "profilePhotoShrink": "Reducir foto",
   "profilePhotoTake": "Facer foto",
   "profilePhotoChoose": "Escoller da fototeca",
   "profilePhotoRemove": "Quitar foto",
