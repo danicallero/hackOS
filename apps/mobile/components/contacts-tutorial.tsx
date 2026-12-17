@@ -107,6 +107,7 @@ export function ContactsTutorial({
       symbol: "wave.3.right",
       title: t("diaryTourScanTitle"),
       body: t("diaryTourScanBody"),
+      glass: true,
       example: <ScanExample />,
       after: <Note text="diaryTourScanNote" />,
     },

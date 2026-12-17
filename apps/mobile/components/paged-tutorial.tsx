@@ -5,6 +5,8 @@ import Animated, {
   FadeInLeft,
   FadeInRight,
   FadeOut,
+  SlideInLeft,
+  SlideInRight,
   useReducedMotion,
   useSharedValue,
   withSequence,
@@ -30,6 +32,8 @@ export interface TutorialStep {
   example: ReactNode;
   /** A list row has no surface of its own, so it needs the page ground under it. */
   grounded?: boolean;
+  /** The example has Liquid Glass, which never renders under a parent that fades in. */
+  glass?: boolean;
   /** Extra guidance under the example. */
   after?: ReactNode;
 }
@@ -168,13 +172,17 @@ export function PagedTutorial({
             <Animated.View
               key={step.key}
               entering={
-                reduced
-                  ? FadeIn.duration(motion.duration.fast)
-                  : (forward ? FadeInRight : FadeInLeft)
-                      .duration(motion.duration.base)
-                      .withInitialValues({
-                        transform: [{ translateX: forward ? space.md : -space.md }],
-                      })
+                step.glass
+                  ? reduced
+                    ? undefined
+                    : (forward ? SlideInRight : SlideInLeft).duration(motion.duration.base)
+                  : reduced
+                    ? FadeIn.duration(motion.duration.fast)
+                    : (forward ? FadeInRight : FadeInLeft)
+                        .duration(motion.duration.base)
+                        .withInitialValues({
+                          transform: [{ translateX: forward ? space.md : -space.md }],
+                        })
               }
               style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
             >
