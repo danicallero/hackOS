@@ -40,6 +40,8 @@ const project = (id: number, name: string) => ({
   responses: {},
 });
 let projects: ReturnType<typeof project>[];
+let canCreate: boolean;
+let publicEvent: object;
 let invites: { id: number; projectId: number; name: string; invitedBy: string | null }[];
 let container: HTMLDivElement;
 let root: Root;
@@ -51,10 +53,13 @@ beforeEach(() => {
   env.isPureApplicant = false;
   projects = [project(1, "Rover"), project(2, "Drone")];
   invites = [];
+  canCreate = true;
+  publicEvent = {};
   get.mockReset();
   post.mockReset();
   get.mockImplementation((async (path: string) => {
-    if (path === "/api/me/projects") return { projects, canCreate: true };
+    if (path === "/api/me/projects") return { projects, canCreate };
+    if (path === "/api/public/event") return publicEvent;
     if (path === "/api/me/projects/invites") return { invites };
     return {};
   }) as typeof api.get);
@@ -128,5 +133,29 @@ describe("My projects reads through the shared cache (#1495)", () => {
     await mount();
     expect(nav.replace).toHaveBeenCalledWith("/gallery");
     expect(calls("/api/me/projects")).toBe(0);
+  });
+});
+
+describe("the empty list (H19, H20)", () => {
+  const from = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+  it("explains what the page is for, without asking for dates it does not need", async () => {
+    projects = [];
+    await mount();
+    expect(container.textContent).toContain("myProjectsEmptyDescription");
+    expect(container.textContent).not.toContain("projectCreation");
+    expect(calls("/api/public/event")).toBe(0);
+  });
+
+  it.each([
+    ["projectCreationOpensOn", 1, 2],
+    ["projectCreationClosed", -2, -1],
+    ["projectCreationUnavailable", -1, 1],
+  ])("says %s when creating is not offered", async (message, start, end) => {
+    projects = [];
+    canCreate = false;
+    publicEvent = { hackingStartsAt: from(start), hackingEndsAt: from(end) };
+    await mount();
+    expect(container.textContent).toContain(message);
   });
 });

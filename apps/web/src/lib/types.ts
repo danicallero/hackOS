@@ -364,6 +364,8 @@ export interface PublicEvent {
   showStartCountdown: boolean;
   judgingStartsAt: string | null;
   judgingEndsAt: string | null;
+  /** H19: when set, overrides `hackingStartsAt` as the start of project creation. */
+  projectDraftsOpenAt?: string | null;
   /** H17: when set, overrides `hackingEndsAt` as the end of project submissions. */
   projectSubmissionsCloseAt?: string | null;
   projectGalleryOpensAt?: string | null;

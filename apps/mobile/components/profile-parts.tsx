@@ -4,6 +4,7 @@ import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
@@ -86,9 +87,9 @@ export function QuickAction({
 }
 
 /**
- * The owner's eye (#934): open means scanners see the element, slashed means
- * they do not. Sits on the element it governs; the element itself is grayed
- * by its caller when hidden.
+ * The owner's eye (#934): open on a filled circle means scanners see the
+ * element, slashed on a hollow one means they do not. Sits on the element it
+ * governs; the element itself is grayed by its caller when hidden.
  */
 export function VisibilityToggle({
   visible,
@@ -100,11 +101,13 @@ export function VisibilityToggle({
   label: string;
   onChange: (visible: boolean) => void;
 }) {
+  const { t } = useLocale();
   const ink = useInk();
-  const tint = ink.scheme === "dark" ? ink.label : colors.accent;
+  const onDark = ink.scheme === "dark";
+  const fill = onDark ? colors.onBackdrop : colors.accent;
   return (
     <PressableFeedback
-      accessibilityLabel={label}
+      accessibilityLabel={`${label}, ${t(visible ? "profileFieldVisible" : "profileFieldHidden")}`}
       accessibilityRole="switch"
       accessibilityState={{ checked: visible }}
       feedback="row"
@@ -113,8 +116,8 @@ export function VisibilityToggle({
       onPress={() => onChange(!visible)}
       style={{
         alignItems: "center",
-        backgroundColor: ink.card,
-        borderColor: ink.separator,
+        backgroundColor: visible ? fill : ink.card,
+        borderColor: visible ? fill : ink.separator,
         borderRadius: radius.container,
         borderWidth: 1,
         height: 28,
@@ -126,7 +129,9 @@ export function VisibilityToggle({
         accessible={false}
         name={visible ? "eye" : "eye.slash"}
         size={15}
-        tintColor={visible ? tint : ink.secondaryLabel}
+        tintColor={
+          visible ? (onDark ? colors.onBackdropInverse : colors.accentText) : ink.secondaryLabel
+        }
       />
     </PressableFeedback>
   );

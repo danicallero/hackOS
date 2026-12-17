@@ -54,7 +54,9 @@ the hosting window's safe area; the React Native row owns their spacing.
 
 **Android parity with iOS chrome.** Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
-**Notification permission.** Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined.
+**Notification permission.** Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert.
+
+**First-visit tutorials (H38, #934, #935).** `PagedTutorial` (`components/paged-tutorial.tsx`) is the one shell: paged steps in the onboarding's format, each with the real component as its example, `StepNavigationRow`, Skip until the last step and opacity-only motion with Reduce Motion. A step whose example has Liquid Glass sets `glass`: it slides in without fading (and does not animate with Reduce Motion), because glass never renders under a parent that fades in. My queues (`queue-tutorial.tsx`, from its help circle), the profile's eyes (`profile-visibility-tutorial.tsx`) and Contacts (`contacts-tutorial.tsx`) only supply steps. The last two open by themselves through `useFirstVisitTutorial`: once per install with the coach marks' SecureStore flags (sign-out clears them), only on the focused screen, after the onboarding journey is read and the notification question is settled. Another overlay closes the tutorial without marking it seen, so it returns on a later visit; only Skip or Done counts.
 
 **Sheet grabber.** Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
 
@@ -877,7 +879,10 @@ they are not device screenshots or proof of native toolbar behavior.
   bio and where-to-find-you as inputs, the account photo through
   `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
-  tile; closed (`eye.slash`) means scanners do not get it, and the element stays
+  tile; open is a filled circle, closed (`eye.slash`) a hollow one that means
+  scanners do not get it, and the label reads the field and its state ("Project,
+  Hidden"). A one-step tutorial explains the eye the first time the editor opens,
+  and "More info" keeps the same explanation. A hidden element stays
   on screen grayed instead of disappearing (while projects are hidden the card
   carries none, so the last ones seen, or a placeholder row, are shown grayed).
   Saving is `PUT /api/me/public-profile` under one `Idempotency-Key` per change
@@ -1393,7 +1398,18 @@ they are not device screenshots or proof of native toolbar behavior.
   way back. Android draws the page's own wash instead of a blur; reduced motion
   keeps the fade and drops the rise.
 
+- **Empty list (H19, H20).** It says that projects are created, submitted and viewed here or
+  on the web, and when creating is not
+  offered, why: `projectCreationHold` (`@hackos/shared/event-dates`) reads the public
+  event dates and answers the opening date, the passed deadline or, when the dates do
+  not prove a reason (no event access, dates unset, unreadable, or a past edition),
+  only that projects cannot be created right now. The web page uses the same helper.
+
 ### Event diary (#935)
+
+The first visit opens a three-step tutorial (scan a wristband, see a shared profile,
+collect companies); the (?) in the header, left of the wallet button on both segments, reopens it, like the one in My queue. A visit that
+starts with a scan, a tag link or another overlay postpones it to the next visit.
 
 `components/diary-screen.tsx`, routed as `app/(tabs)/diary/index.tsx` (its own
 `Stack`, like Schedule, so the screen can drive a native header) when the tab
@@ -1428,14 +1444,15 @@ scrolls behind it, which turned a dynamic-color title white for a moment over
 the blue scan pill (Activities has the same fix). The native search
 (`headerSearchBarOptions`, `integratedButton` placement) and the favorites
 star, a native `Stack.Toolbar.Button` (`star` / `star.fill`) drawn as the same
-circle as the search button, sit on the right, with a wallet button after them (`wallet.pass`) that opens the
+circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the
 badge/ticket wallet in a full-screen modal (`WalletModal` in
 `components/account-wallet.tsx`, the same `WalletScreen` and close button as
 Account's overlay, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
-badge, and each card's slide follows from its own index. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-`LegacyScreenHeader`: the title, a glass star toggle, the wallet button and the search button that
+badge, and each card's slide follows from its own index. iOS 26 folds bar items that do not fit into a "…" menu, so the title
+is `title2` below 400pt and follows the text setting only from 440pt. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
+`LegacyScreenHeader`: the title, the (?), the wallet button, and the star and search button that
 expands into the field. Search and the star apply to People only, and only
 once it has someone to search; on Companies the native search and the star are
 removed (`LegacyScreenHeader`'s `searchEnabled` hides its search button) and leaving People clears the query.
