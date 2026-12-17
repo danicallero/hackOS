@@ -109,25 +109,24 @@ export function ProfilePhotoExpansion({
 
   const anchor = anchorFrame ?? { left: 0, top: 0, width: 1, height: 1 };
   const frame = expandedFrame ?? { ...anchor, bleeds: false };
-  const layout = () => {
+  // Takes the live values as arguments: Reanimated only re-runs a style for the shared values its own
+  // worklet mentions, not for those read inside a function it calls.
+  const layoutAt = (offset: number, photo: number, pulled: number, resting: number) => {
     "worklet";
-    const held = reduceMotion
-      ? scrollOffset.value
-      : profilePhotoHeldOffset(scrollOffset.value, carryDistance, expansion.value);
+    const held = reduceMotion ? offset : profilePhotoHeldOffset(offset, carryDistance, photo);
     const circle = {
       centerX: anchor.left + anchor.width / 2,
-      centerY: anchor.top + anchor.height / 2 + pull.value,
-      size: anchor.width * (reduceMotion ? 1 : profilePhotoPullScale(pull.value)),
+      centerY: anchor.top + anchor.height / 2 + pulled,
+      size: anchor.width * (reduceMotion ? 1 : profilePhotoPullScale(pulled)),
     };
-    const shape = reduceMotion ? 1 : profilePhotoShape(expansion.value);
-    const at = profilePhotoFrameAt(circle, frame, shape, pull.value);
+    const shape = reduceMotion ? 1 : profilePhotoShape(photo);
+    const at = profilePhotoFrameAt(circle, frame, shape, pulled);
     // From the pane to the scroll content, which iOS has already moved by the pull.
-    const content =
-      restingOffset.value + scrollOffset.value - held - (CONTENT_BOUNCES ? pull.value : 0);
+    const content = resting + offset - held - (CONTENT_BOUNCES ? pulled : 0);
     return { ...at, left: at.left - left, top: at.top + content };
   };
   const clipStyle = useAnimatedStyle(() => {
-    const at = layout();
+    const at = layoutAt(scrollOffset.value, expansion.value, pull.value, restingOffset.value);
     const shape = profilePhotoShape(expansion.value);
     return {
       borderRadius: at.borderRadius,
@@ -138,7 +137,7 @@ export function ProfilePhotoExpansion({
     };
   }, [anchorFrame, expandedFrame, carryDistance, left, reduceMotion]);
   const imageStyle = useAnimatedStyle(() => {
-    const at = layout();
+    const at = layoutAt(scrollOffset.value, expansion.value, pull.value, restingOffset.value);
     return {
       transform: [
         { translateX: (at.width - frame.width) / 2 },
@@ -256,8 +255,9 @@ export function ProfilePhotoPull({
 
 /**
  * One pull, one meaning (H55): where a photo can open, the pull opens it and `onExpand` refreshes,
- * so the refresh control stands down. Android keeps it mounted but disabled, because adding or
- * removing it there remounts the scroll view.
+ * so the refresh control stands down. It is replaced, never removed: React Native renders a scroll
+ * view with and without one as different trees, and switching remounts the whole page, whose photo
+ * then loads again and switches back.
  */
 export function profileRefreshControl(
   controller: ProfileAvatarCollapseController,
@@ -265,7 +265,11 @@ export function profileRefreshControl(
 ) {
   if (Platform.OS === "android")
     return <AppRefreshControl {...props} enabled={!controller.expandable} />;
-  return controller.expandable ? undefined : <AppRefreshControl {...props} />;
+  return controller.expandable ? <NoRefreshControl /> : <AppRefreshControl {...props} />;
+}
+
+function NoRefreshControl() {
+  return null;
 }
 
 /** The travel the elastic pull approaches, close to a phone's height as in UIKit. */

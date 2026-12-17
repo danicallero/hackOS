@@ -195,7 +195,7 @@ describe("pulling a profile photo open (H7, H55)", () => {
     return (
       <View testID="host" onLayout={controller.onHostLayout}>
         <View testID="refresh">
-          {profileRefreshControl(controller, { refreshing: false, onRefresh }) ?? null}
+          {profileRefreshControl(controller, { refreshing: false, onRefresh })}
         </View>
         <ProfilePhotoPage controller={controller}>
           <Text>Ada Example</Text>
@@ -309,6 +309,8 @@ describe("pulling a profile photo open (H7, H55)", () => {
     expect(screen.getByTestId("refresh").children).toHaveLength(1);
     await load();
     expect(screen.getByTestId("refresh").children).toHaveLength(0);
+    // Without any control React Native renders another tree, which remounts the page.
+    expect(profileRefreshControl(controller, { refreshing: false, onRefresh })).toBeTruthy();
   });
 
   it("keeps Android's refresh control mounted but off, so the list is not remounted", async () => {
