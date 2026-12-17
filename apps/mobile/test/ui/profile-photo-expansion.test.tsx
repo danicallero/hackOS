@@ -239,7 +239,11 @@ describe("pulling a profile photo open (H7, H55)", () => {
     onExpand.mockClear();
     mockReducedMotion = false;
   });
-  afterEach(() => {
+  // The open photo's status bar defers an update when it unmounts: unmount while the fake clock
+  // can still run it, or the suite never finishes on Node 22.
+  afterEach(async () => {
+    await act(async () => screen.unmount());
+    jest.runOnlyPendingTimers();
     jest.useRealTimers();
     Object.defineProperty(Platform, "OS", { configurable: true, value: platform });
   });
@@ -257,6 +261,17 @@ describe("pulling a profile photo open (H7, H55)", () => {
     expect(controller.expansion.value).toBe(1);
     expect(mockHaptic.mock.calls).toEqual([["medium"]]);
     expect(onExpand).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the avatar's measurement for after a bounce instead of polling every frame", async () => {
+    await open();
+    await pull(-20);
+    await act(async () => {
+      controller.onAnchorLayout();
+      jest.advanceTimersByTime(1500);
+    });
+    jest.advanceTimersByTime(1000);
+    expect(jest.getTimerCount()).toBe(0);
   });
 
   it("returns to the circle when let go before the threshold", async () => {

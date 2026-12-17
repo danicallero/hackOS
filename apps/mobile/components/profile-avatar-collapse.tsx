@@ -400,7 +400,9 @@ export function useProfileAvatarCollapse(
   // A pull-down bounce moves the content (and stretches the photo) while the
   // clamped scroll offset stays 0, so a measurement taken then saves the anchor
   // too low and too big: the avatar stayed below its slot and its photo shrank
-  // inside the mask. Wait until the content is back at or above its rest.
+  // inside the mask. Wait until the content is back at or above its rest: the
+  // measurement is left pending and taken once it gets there (`bounceSettled`).
+  const measureAfterBounce = useSharedValue(false);
   const measureAnchor = useCallback(
     function measure() {
       if (measureFrame.current !== null) cancelAnimationFrame(measureFrame.current);
@@ -411,13 +413,15 @@ export function useProfileAvatarCollapse(
         const host = hostRef.current;
         const anchor = anchorRef.current;
         if (!host || !anchor || !host.measureInWindow || !anchor.measureInWindow) return;
-        const moved = () =>
-          contentOffset.value !== raw ||
-          contentOffset.value < restingOffset.value - 0.5 ||
-          pull.value > 0.5;
+        const bounced = () => contentOffset.value < restingOffset.value - 0.5 || pull.value > 0.5;
+        const moved = () => contentOffset.value !== raw || bounced();
         // An open photo has moved the page away from the avatar's resting place.
         const displaced = () => open.value || expansion.value > PROFILE_PHOTO_REST;
         if (displaced()) return;
+        if (bounced()) {
+          measureAfterBounce.value = true;
+          return;
+        }
         if (moved()) {
           measure();
           return;
@@ -447,7 +451,28 @@ export function useProfileAvatarCollapse(
         });
       });
     },
-    [contentOffset, expansion, open, pull, restingOffset, scrollOffset, updateNameBoundary],
+    [
+      contentOffset,
+      expansion,
+      measureAfterBounce,
+      open,
+      pull,
+      restingOffset,
+      scrollOffset,
+      updateNameBoundary,
+    ],
+  );
+  useAnimatedReaction(
+    () =>
+      measureAfterBounce.value &&
+      contentOffset.value >= restingOffset.value - 0.5 &&
+      pull.value <= 0.5,
+    (bounceSettled) => {
+      if (!bounceSettled) return;
+      measureAfterBounce.value = false;
+      runOnJS(measureAnchor)();
+    },
+    [measureAnchor],
   );
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
