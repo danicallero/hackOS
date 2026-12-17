@@ -156,13 +156,20 @@ jest.mock("@/lib/api", () => {
       this.details = details;
     }
   }
-  return { ApiError: MockApiError, apiFetch: (...args: unknown[]) => mockApiFetch(...args) };
+  return {
+    ApiError: MockApiError,
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    getCurrentSessionCookie: () => "",
+  };
 });
 jest.mock("@/lib/auth-client", () => ({
   forceLocalSignOut: jest.fn(),
   signOut: jest.fn().mockResolvedValue({ error: null }),
 }));
-jest.mock("@/lib/env", () => ({ EVENT_WEBSITE_URL: "https://event.example" }));
+jest.mock("@/lib/env", () => ({
+  API_URL: "https://api.example.test",
+  EVENT_WEBSITE_URL: "https://event.example",
+}));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/lib/i18n", () => {
   const translate = (key: string, values?: Record<string, string>) =>
