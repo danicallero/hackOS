@@ -943,7 +943,8 @@ they are not device screenshots or proof of native toolbar behavior.
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
   be turned off. Without a registered phone only the email choices appear
   (queue email stays on), and the same when the permission is refused here even if
-  another phone is registered. The choices are read again after registering, so
+  another phone is registered; the step then says so and offers the system settings (or
+  Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
   email is never judged on an earlier state. Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
   steps are open, only in the foreground, and not when a link, widget, shortcut or
@@ -2091,7 +2092,9 @@ access). The checkmark saves the card; the help desk settings are always live. T
 renders as an accent pill. Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
-switch on, and the screen mirrors it; unpublishing leaves sharing as is); for
+switch on, and the screen mirrors it; unpublishing leaves sharing as is); for a company's
+representative, a switch to take only requests about its challenges
+(`ownChallengesOnly`), which hides the next row while it is on; for
 any eligible helper with challenges in the event, a "Challenge alerts" row
 (All requests, or the chosen challenge names) that opens the same searchable
 multi-select sheet used by the request creator (`challengeIds`; none selected

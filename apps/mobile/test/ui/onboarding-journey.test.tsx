@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState, Linking } from "react-native";
 import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 
 // The native journey: only steps still awaiting an answer, one at a time, each answer persisted.
@@ -285,7 +286,7 @@ describe("OnboardingJourneyScreen", () => {
     onlyNotificationsOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText("Push notifications")).toBeTruthy();
+    expect(await screen.findByLabelText("announcements")).toBeTruthy();
     expect(screen.queryByText("You can change these any time in Account.")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Continue"));
     expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
@@ -297,7 +298,7 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText(/queue calls reach you by email/)).toBeTruthy();
-    expect(screen.queryByText("Push notifications")).toBeNull();
+    expect(screen.queryByLabelText("announcements")).toBeNull();
   });
 
   it("judges the emails on preferences read after this phone was registered", async () => {
@@ -319,7 +320,7 @@ describe("OnboardingJourneyScreen", () => {
     const before = mockLoadPreferences.mock.calls.length;
     mockPermission = "granted";
     registered();
-    expect(await screen.findByText("Push notifications")).toBeTruthy();
+    expect(await screen.findByLabelText("announcements")).toBeTruthy();
     expect(mockLoadPreferences.mock.calls.length).toBeGreaterThan(before);
     mockRegister.mockResolvedValue(undefined);
   });
@@ -333,7 +334,7 @@ describe("OnboardingJourneyScreen", () => {
     const queue = await screen.findByLabelText("Queue calls");
     expect(queue.props.value).toBe(true);
     expect(queue.props.disabled).toBe(true);
-    expect(screen.queryByText("Push notifications")).toBeNull();
+    expect(screen.queryByLabelText("announcements")).toBeNull();
     expect(screen.getByText(/queue calls reach you by email/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
@@ -345,6 +346,28 @@ describe("OnboardingJourneyScreen", () => {
       channel: "email",
       enabled: true,
     });
+  });
+
+  it("goes through the phone's own choices once notifications are allowed in the settings", async () => {
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    const listen = jest.spyOn(AppState, "addEventListener");
+    mockHasPushDevice = true;
+    mockPermission = "denied";
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Open Settings"));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    mockPermission = "granted";
+    await act(async () => {
+      for (const [, changed] of listen.mock.calls) changed("active");
+    });
+    await fireEvent.press(await screen.findByLabelText("Continue"));
+    const queue = await screen.findByLabelText("Queue calls");
+    expect(queue.props.value).toBe(false);
+    expect(queue.props.disabled).toBeFalsy();
+    openSettings.mockRestore();
+    listen.mockRestore();
   });
 
   it("asks this phone about notifications already answered elsewhere without deciding twice", async () => {
@@ -361,7 +384,7 @@ describe("OnboardingJourneyScreen", () => {
     );
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText("Push notifications")).toBeTruthy();
+    expect(await screen.findByLabelText("announcements")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Continue"));
     expect((await screen.findByLabelText("Queue calls")).props.disabled).toBeFalsy();
     await fireEvent.press(screen.getByLabelText("Continue"));

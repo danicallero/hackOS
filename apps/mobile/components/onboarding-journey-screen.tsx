@@ -12,9 +12,11 @@ import {
   useState,
 } from "react";
 import {
+  AppState,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -301,22 +303,32 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   const onNotifications = step === "notifications";
   // Email defaults and the queue lock depend on this device being registered, so register first.
   // Registering may prompt for permission, which waits for the step that explains it.
+  const checkDevice = useCallback(async () => {
+    if (meId === undefined) return;
+    if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
+      return;
+    // A read already under way may predate the registration, so let it end and read again.
+    await Promise.all([
+      registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined),
+      loadPreferences(),
+    ]);
+    setPushAllowed((await Notifications.getPermissionsAsync()).status === "granted");
+    await loadPreferences();
+    setDeviceChecked(true);
+  }, [meId, onNotifications, loadPreferences]);
   useEffect(() => {
-    if (meId === undefined || !asksNotifications) return;
-    void (async () => {
-      if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
-        return;
-      // A read already under way may predate the registration, so let it end and read again.
-      await Promise.all([
-        registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined),
-        loadPreferences(),
-      ]);
-      setPushAllowed((await Notifications.getPermissionsAsync()).status === "granted");
-      await loadPreferences();
-      setDeviceChecked(true);
-    })();
-  }, [meId, asksNotifications, onNotifications, loadPreferences]);
-  return { intolerances, rsvps, preferences, deviceChecked, pushAllowed };
+    if (asksNotifications) void checkDevice();
+  }, [asksNotifications, checkDevice]);
+  // Back from the system settings, where a refused permission is changed.
+  const refused = onNotifications && deviceChecked && !pushAllowed;
+  useEffect(() => {
+    if (!refused) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void checkDevice();
+    });
+    return () => subscription.remove();
+  }, [refused, checkDevice]);
+  return { intolerances, rsvps, preferences, deviceChecked, pushAllowed, checkDevice };
 }
 
 function useKeyboardOpen() {
@@ -1035,7 +1047,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
 
 function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => void }) {
   const { t } = useLocale();
-  const { preferences, deviceChecked, pushAllowed } = data;
+  const { preferences, deviceChecked, pushAllowed, checkDevice } = data;
   const prefs = preferences.prefs;
   // Another phone, or this one before the permission was refused, may still be registered:
   // without notifications here, the emails that replace them stay on.
@@ -1055,6 +1067,16 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
   const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(() =>
     ready ? (phoneAlerts ? "phone" : "email") : null,
   );
+  // Turned on from the email choices: those were the answers for a phone without notifications.
+  const hadPhoneAlerts = useRef(phoneAlerts);
+  useEffect(() => {
+    if (!ready) return;
+    if (phoneAlerts && !hadPhoneAlerts.current) {
+      setDraft(onboardingEmailDraft(ready));
+      setPhase("phone");
+    }
+    hadPhoneAlerts.current = phoneAlerts;
+  }, [ready, phoneAlerts]);
   const liveActivitiesAvailable = useLiveActivitiesSetting().available;
   useEffect(() => {
     if (ready && phase === null) setPhase(phoneAlerts ? "phone" : "email");
@@ -1150,14 +1172,16 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
         />
       }
     >
-      <Section
-        title={t("emailLabel")}
-        footer={t(
-          onboardingEmailLocked(effective, "queue")
-            ? "onboardingEmailWithoutPush"
-            : "onboardingNotificationsEditLater",
-        )}
-      >
+      {phoneAlerts ? null : (
+        <Section title={t("onboardingPhoneAlerts")} footer={t("onboardingEmailWithoutPush")}>
+          <AuthLink
+            role="button"
+            label={t(pushAllowed ? "retry" : "mobileSurfaceOpenSettings")}
+            onPress={() => void (pushAllowed ? checkDevice() : Linking.openSettings())}
+          />
+        </Section>
+      )}
+      <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
             {position > 0 ? <Separator /> : null}
