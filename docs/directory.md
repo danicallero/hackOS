@@ -185,7 +185,7 @@ object. The type is sniffed from the bytes (PNG/JPEG/WebP signatures, `%PDF-`)
 and the declared type is ignored; photos and CVs are capped at 5 MB. Web and
 mobile compress a larger photo on the device to fit the cap instead of
 refusing it; photos stored before the cap was enforced stay as they are.
-Oversize, empty and unsupported files are explicit 400s. The object is written
+Empty and unsupported files are explicit 400s; an oversize file is a 413 `file_too_large`. The object is written
 while the owner's `users` row is locked, the same lock H54 removal takes, and
 a replaced or removed object is deleted after the row commits.
 

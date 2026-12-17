@@ -4,6 +4,7 @@
 
 // Upload restrictions for file questions (H12).
 
+import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -63,13 +64,20 @@ export function FileRestrictionsEditor({
           id="max-file-size-mb"
           type="number"
           min={1}
-          value={field.max_file_size_mb ?? ""}
+          max={UPLOAD_MAX_MB}
+          value={field.max_file_size_mb === undefined ? "" : fieldUploadMaxMb(field)}
           onChange={(e) =>
-            onChange({ max_file_size_mb: e.target.value ? Number(e.target.value) : undefined })
+            onChange({
+              max_file_size_mb: e.target.value
+                ? fieldUploadMaxMb({ max_file_size_mb: Number(e.target.value) })
+                : undefined,
+            })
           }
-          placeholder="10"
+          placeholder={String(UPLOAD_MAX_MB)}
         />
-        <p className="text-muted-foreground text-xs">{t("blankMax10MbDesc")}</p>
+        <p className="text-muted-foreground text-xs">
+          {t("blankMaxUploadDesc", { maxMb: UPLOAD_MAX_MB })}
+        </p>
       </div>
       {!projectMode && (
         <>

@@ -5,6 +5,7 @@
 // (apps/api/src/modules/applications/upload.routes.ts). On success the
 // returned object URL is stored as the field's value in the response object.
 
+import { fieldUploadMaxMb } from "@hackos/shared/forms";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { PaperclipIcon } from "@phosphor-icons/react/dist/csr/Paperclip";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
@@ -56,7 +57,7 @@ export function FileUploadField({
   onBlur?: () => void;
   /** File extensions accepted (e.g. [".pdf", ".png"]); unset allows any type. */
   allowedTypes?: string[];
-  /** Max upload size in MB; defaults to 10. */
+  /** The field's own limit in MB; never above the upload cap. */
   maxSizeMb?: number;
   disabled?: boolean;
   id?: string;
@@ -74,7 +75,7 @@ export function FileUploadField({
   const { t } = useLocale();
 
   const accept = allowedTypes?.length ? allowedTypes.join(",") : undefined;
-  const maxMb = maxSizeMb ?? 10;
+  const maxMb = fieldUploadMaxMb({ max_file_size_mb: maxSizeMb });
 
   async function upload(picked: File) {
     setUploadError(null);

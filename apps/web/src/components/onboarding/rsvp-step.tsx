@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { CateringRsvpSection } from "@/components/onboarding/catering-rsvp";
 import {
-  StepAlternatives,
   type StepProps,
+  skipActions,
   useFormSubmit,
 } from "@/components/onboarding/onboarding-steps";
 import { useLocale } from "@/lib/i18n";
@@ -27,8 +27,10 @@ export function RsvpStep(props: StepProps) {
         userId={me.id}
         onSaved={() => props.decide("complete")}
         onDirtyChange={setDirty}
-        submitLabel={t("onboardingSaveAndContinue")}
-        actions={<StepAlternatives {...props} />}
+        guided={{
+          submitLabel: t("onboardingSaveAndContinue"),
+          alternatives: skipActions(props, t),
+        }}
       />
     </div>
   );

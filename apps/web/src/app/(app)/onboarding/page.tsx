@@ -1,13 +1,13 @@
 import { Suspense } from "react";
-import { PageLayout } from "@/components/common/page-layout";
+import { JourneyLoading } from "@/components/onboarding/journey/journey-stage";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 
 export default function OnboardingPage() {
   return (
-    <PageLayout width="reading">
-      <Suspense fallback={null}>
+    <div data-immersive-page="">
+      <Suspense fallback={<JourneyLoading />}>
         <OnboardingFlow />
       </Suspense>
-    </PageLayout>
+    </div>
   );
 }

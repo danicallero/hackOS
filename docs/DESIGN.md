@@ -920,8 +920,8 @@ Keep actual multi-record objects independently bounded when ownership matters.
   8 px overlay radius. Below `sm`, full viewport width and `100dvh` height,
   no decorative gap or rounded desktop frame. Body has 20 px padding; header
   and actions stay outside its scroll. Footer respects the bottom safe area.
-- Nested selects default to trigger-anchored positioning inside overlays, so
-  viewport-based item alignment cannot scroll a transformed panel sideways.
+- Dialogs and side panels are placed with insets, never a resting `transform`
+  (see Lists that open).
 - Both use the shared overlay/backdrop, close affordance and focus management.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
@@ -1148,10 +1148,14 @@ scroll because the dialog is short.
 - The overlay only provides the focus and scroll-lock scope (the portal
   container). Never pass it as `collisionBoundary`.
 - A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
-  does not. A `transform` on the panel makes it the containing block of the
-  list, so `overflow-hidden` there cuts every list.
-- A list is capped by Radix's `available-height` and `available-width`, and long
-  option names wrap.
+  does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
+  `left`/`right`), never a resting `transform`: a transform makes the panel the
+  containing block of its lists.
+- A `Select` in a dialog, confirmation or side panel uses item alignment, so a
+  list that fits neither above nor below its trigger covers the trigger and
+  still fits the window. In a popover or menu it is trigger-anchored.
+- A list is capped by the window (Radix's `available-height` and
+  `available-width`), and long option names wrap.
 - Verify in a real browser at 390 px and desktop, from the **shortest** dialog
   that uses the control, with a long option name
   (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
@@ -1846,12 +1850,22 @@ architecture: [`mobile.md`](./mobile.md).**
   It wears the activity editor's surfaces:
   a vivid category wash in both appearances (changing with the step) with its
   symbol large and faint, translucent cards and white text. Docked at the bottom:
-  the ways out as quiet links, then "Continue", which fills the
-  row. Where there is somewhere to go back to, a round back button pinches off it
-  like a drop of liquid and flows back in otherwise (`liquid-dock-row.tsx`). The
-  symbol drifts like the signed-out mark.
+  the ways out as quiet links, "Remind me later" always the last of them, then a
+  round back button where there is somewhere to go back to and "Continue", which
+  fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
+- **The web onboarding takes that composition and keeps the web's look**
+  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  screen, the large drifting symbol, progress segments and the docked actions come
+  from mobile; canvas, cards, fields and buttons are the web's own in both themes.
+  Each step tints the canvas flat with its `--schedule-*` category, which also
+  colours the symbol, the progress and the icons that explain a step; no gradient,
+  white-on-colour text or control variants. From 64rem the wordmark, title,
+  progress and lead take a left column and the step the right one; below that it is
+  one column. The dock belongs to the stage: a step supplies its own actions, never
+  Back or "Remind me later", so both sit in the same place even while a step loads
+  or fails. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
   a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,
