@@ -166,5 +166,3 @@ export function BulkSchedulePopover({
     </Popover>
   );
 }
-
-/** Day-section header row — also the drop target a dragged row lands on to move to that day. */

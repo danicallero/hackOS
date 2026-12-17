@@ -40,7 +40,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe("project deadlines view", () => {
+describe("project settings view", () => {
   it.each([
     ["keeps the stored audience selected", "public", ["Team only", "Everyone"]],
     [
@@ -51,11 +51,8 @@ describe("project deadlines view", () => {
   ])("%s instead of a blank, dirty form", async (_name, audience, expected) => {
     apiMock.get.mockResolvedValue({
       timezone: "Europe/Madrid",
-      projectDraftsOpenAt: "2026-09-23T00:00:00.000Z",
-      projectSubmissionsCloseAt: "2026-10-18T00:00:00.000Z",
       projectDraftVisibility: "team_only",
       projectGalleryAudience: audience,
-      projectGalleryOpensAt: null,
       projectMaxTeamSize: null,
       projectGithubRequired: false,
     } as unknown as EventConfig);

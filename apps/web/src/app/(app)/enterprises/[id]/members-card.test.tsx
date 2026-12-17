@@ -45,19 +45,18 @@ const removed = () => vi.mocked(api.delete).mock.calls.map(([path]) => path);
 const click = (button: HTMLButtonElement) => act(async () => userEvent.setup().click(button));
 
 describe("company members (H43, H46)", () => {
-  it("marks outside judges and removes each link where it lives", async () => {
+  it("removes each link where it lives", async () => {
     await render(true);
-    const rows = [...node.querySelectorAll("li")];
-    expect(rows.map((row) => row.textContent?.includes("externalPerson"))).toEqual([false, true]);
     await click(removeButtons()[0]!);
     await click(removeButtons()[1]!);
     expect(removed()).toEqual(["/api/enterprises/7/members/1", "/api/enterprises/7/judges/2"]);
   });
 
-  it("lets a representative remove outside judges only", async () => {
+  it("lets a representative remove outside people only, and add nobody", async () => {
     await render(false);
     expect(node.querySelectorAll("li")).toHaveLength(2);
     expect(removeButtons()).toHaveLength(1);
+    expect(node.textContent).not.toContain("addMemberLabel");
     await click(removeButtons()[0]!);
     expect(removed()).toEqual(["/api/enterprises/7/judges/2"]);
   });

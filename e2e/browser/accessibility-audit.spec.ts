@@ -79,6 +79,7 @@ async function auditFixture(page: Page, authenticated: boolean, theme: string) {
           overrides: [{ category: "schedule:type:meal", channel: "in_app", enabled: true }],
         },
       });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/public/applications")
       return route.fulfill({
         json: {

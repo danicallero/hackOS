@@ -1,21 +1,24 @@
 "use client";
 
-// Everyone tied to a company (H43, H46): its members, who all judge it, and
-// outside judges without portal access.
+// Everyone tied to a company (H43, H46). People linked from outside the company
+// are listed so they can be removed; the UI does not create those links.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { IconButton } from "@/components/common/icon-button";
+import { Modal } from "@/components/common/modal";
+import { PageSection, RowList } from "@/components/common/page-section";
+import { RowActions } from "@/components/common/row-actions";
+import { SectionRecords } from "@/components/common/section-records";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { UserPicker } from "@/components/common/user-picker";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError, api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { UserList } from "@/lib/types";
 import { mutateMembership } from "./membership-mutation";
@@ -25,7 +28,7 @@ interface Person {
   name: string | null;
   surname: string | null;
   email: string;
-  /** Judges the company without belonging to it. */
+  /** Linked to the company without belonging to it. */
   external: boolean;
 }
 
@@ -38,14 +41,15 @@ export function MembersCard({
   canManage,
 }: {
   enterpriseId: number;
-  /** `sponsors:manage`: without it, only outside judges can be removed. */
+  /** `sponsors:manage`: without it, only outside people can be removed. */
   canManage: boolean;
 }) {
   const { t } = useLocale();
   const [selectedUserId, setSelectedUserId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const base = `/api/enterprises/${enterpriseId}`;
-  const addLabel = t(canManage ? "addMemberLabel" : "addExternalLabel");
+  const addLabel = t("addMemberLabel");
 
   const { data, error, refetch } = useLiveQuery(
     async () => (await api.get<{ judges: Person[] }>(`${base}/judges`)).judges,
@@ -67,9 +71,12 @@ export function MembersCard({
 
   function add(userId: number) {
     return mutateMembership({
-      request: () => api.post(`${base}/${canManage ? "members" : "judges"}`, { userId }),
+      request: () => api.post(`${base}/members`, { userId }),
       refresh: refetch,
-      afterRequest: () => setSelectedUserId(""),
+      afterRequest: () => {
+        setSelectedUserId("");
+        setAdding(false);
+      },
       setBusy,
       t,
       success: t("userAffiliated"),
@@ -91,20 +98,77 @@ export function MembersCard({
     });
   }
 
-  const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-
   return (
-    <SectionCard variant="plain" bodyClassName="pt-0">
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor={`enterprise-member-${enterpriseId}`}>{addLabel}</Label>
-          <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <UserPicker
-              id={`enterprise-member-${enterpriseId}`}
-              value={selectedUserId}
-              onChange={setSelectedUserId}
-              search={searchCandidates}
-            />
+    <PageSection
+      prominent
+      title={t("membersTitle")}
+      anchor="enterprise-members"
+      action={
+        canManage && (
+          <>
+            <IconButton variant="ghost" size="icon-sm" label={t("invitationManagement")} asChild>
+              <Link href="/users/invites" aria-label={t("invitationManagement")}>
+                <EnvelopeSimpleIcon aria-hidden="true" />
+              </Link>
+            </IconButton>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="px-0"
+              onClick={() => setAdding(true)}
+            >
+              {addLabel}
+            </Button>
+          </>
+        )
+      }
+    >
+      <SectionRecords
+        query={{ data, error, refetch }}
+        failure={t("couldNotLoadMembers")}
+        empty={<EmptyState inline className="py-3" title={t("noMembersAdded")} />}
+      >
+        {(people) => (
+          <RowList>
+            {people.map((person) => (
+              <div key={person.userId} className="flex min-w-0 items-center gap-3 py-2.5">
+                <UserAvatar
+                  decorative
+                  userId={person.userId}
+                  name={fullName(person) || person.email}
+                  image={null}
+                  className="size-9"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
+                  <p className="text-muted-foreground truncate text-xs">{person.email}</p>
+                </div>
+                {(canManage || person.external) && (
+                  <RowActions
+                    actions={[
+                      {
+                        id: "remove",
+                        label: `${t("remove")} ${fullName(person) || person.email}`,
+                        icon: <XIcon aria-hidden="true" />,
+                        disabled: busy,
+                        onSelect: () => void remove(person),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+            ))}
+          </RowList>
+        )}
+      </SectionRecords>
+      {adding && (
+        <Modal
+          open
+          onOpenChange={(open) => !open && !busy && setAdding(false)}
+          title={addLabel}
+          size="sm"
+          footer={
             <Button
               disabled={busy || !selectedUserId}
               onClick={() => add(Number(selectedUserId))}
@@ -112,47 +176,16 @@ export function MembersCard({
             >
               {t("addAction")}
             </Button>
-          </div>
-        </div>
-
-        {error ? (
-          <ContextualError
-            message={apiErrorText(error, t, t("couldNotLoadMembers"))}
-            onRetry={transient ? () => void refetch() : undefined}
+          }
+        >
+          <UserPicker
+            id={`enterprise-member-${enterpriseId}`}
+            value={selectedUserId}
+            onChange={setSelectedUserId}
+            search={searchCandidates}
           />
-        ) : data === null ? (
-          <div className="flex justify-center py-6">
-            <Spinner className="size-5" />
-          </div>
-        ) : data.length === 0 ? (
-          <EmptyState inline title={t("noMembersAdded")} />
-        ) : (
-          <ul className="divide-border/60 divide-y">
-            {data.map((person) => (
-              <li key={person.userId} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-sm font-medium">
-                    <span className="truncate">{fullName(person) || person.email}</span>
-                    {person.external && <Badge variant="secondary">{t("externalPerson")}</Badge>}
-                  </p>
-                  <p className="text-muted-foreground truncate text-xs">{person.email}</p>
-                </div>
-                {(canManage || person.external) && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => remove(person)}
-                    loading={busy}
-                  >
-                    {t("remove")}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </SectionCard>
+        </Modal>
+      )}
+    </PageSection>
   );
 }

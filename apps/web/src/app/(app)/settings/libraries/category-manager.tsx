@@ -1,14 +1,9 @@
 "use client";
 
-import { BrainIcon } from "@phosphor-icons/react/dist/csr/Brain";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -22,10 +17,10 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
-import { expireServerStatePrefix } from "@/lib/server-state";
+import { expireServerStatePrefix, writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { libraryRowActions } from "./library-row-actions";
-import { LibraryTable } from "./library-table";
+import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Area {
@@ -34,6 +29,9 @@ interface Area {
   helpers: number;
   requests: number;
 }
+
+const RESOURCE_KEY = ["libraries", "categories"];
+const NAME_MAX_LENGTH = 60;
 
 /**
  * Categories (H61): the one catalog behind a mentor's areas and the help
@@ -51,7 +49,7 @@ export function CategoryManager() {
     stale,
     refetch: load,
   } = useLibraryList(
-    ["libraries", "categories"],
+    RESOURCE_KEY,
     async (signal) =>
       (await api.get<{ topics: Area[] }>("/api/helpdesk/topics/manage", { signal })).topics,
     "couldNotLoadCategories",
@@ -61,8 +59,6 @@ export function CategoryManager() {
     const query = normalizeSearchText(search.trim());
     return query ? all.filter((area) => normalizeSearchText(area.name).includes(query)) : all;
   }, [all, search]);
-  const [editing, setEditing] = useState<Area | null | undefined>();
-  const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Area | null>(null);
   const [merging, setMerging] = useState<Area | null>(null);
@@ -84,14 +80,13 @@ export function CategoryManager() {
       setSaving(false);
     }
   }
-  async function save() {
-    if (!editing || !name.trim()) return;
-    const done = await run(
-      () => api.patch(`/api/helpdesk/topics/${editing?.id}`, { name }),
-      t("categorySaved"),
-      t("couldNotSaveCategory"),
+  async function rename(row: Area, name: string) {
+    await api.patch(`/api/helpdesk/topics/${row.id}`, { name });
+    expireServerStatePrefix(["helpdesk", "topics"]);
+    writeServerState(
+      RESOURCE_KEY,
+      all.map((area) => (area.id === row.id ? { ...area, name } : area)),
     );
-    if (done) setEditing(undefined);
   }
   async function remove() {
     if (!deleting) return;
@@ -118,21 +113,19 @@ export function CategoryManager() {
   }
 
   const columns: Column<Area>[] = [
-    {
-      id: "name",
-      header: t("name"),
-      sortValue: (row) => row.name.toLowerCase(),
-      cell: (row) => <span className="font-medium">{row.name}</span>,
-    },
+    libraryNameColumn(t, {
+      maxLength: NAME_MAX_LENGTH,
+      errorMessage: t("couldNotSaveCategory"),
+      errorTitle: toastTitle,
+      onRename: rename,
+    }),
     {
       id: "usage",
       header: t("categoryUsageColumn"),
       sortValue: (row) => row.helpers + row.requests,
-      cell: (row) => (
-        <span className="text-muted-foreground">
-          {t("categoryUsage", { helpers: row.helpers, requests: row.requests })}
-        </span>
-      ),
+      width: "w-[40%]",
+      className: "text-muted-foreground whitespace-normal tabular-nums",
+      cell: (row) => t("categoryUsage", { helpers: row.helpers, requests: row.requests }),
     },
   ];
   return (
@@ -147,6 +140,7 @@ export function CategoryManager() {
       <LibraryTable
         columns={columns}
         entries={entries}
+        getName={(row) => row.name}
         loading={loading}
         search={search}
         onClearSearch={() => setSearch("")}
@@ -155,10 +149,6 @@ export function CategoryManager() {
         emptyTitle={t("noCategoriesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
-            onEdit: () => {
-              setEditing(row);
-              setName(row.name);
-            },
             merge: {
               label: t("mergeCategory"),
               onSelect: () => {
@@ -170,32 +160,6 @@ export function CategoryManager() {
           })
         }
       />
-      <SidePanelEditor
-        open={editing !== undefined}
-        onOpenChange={(open) => !open && setEditing(undefined)}
-        icon={BrainIcon}
-        title={t("renameCategoryTitle")}
-        footer={
-          <>
-            <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton pending={saving} onClick={save}>
-              {t("saveChanges")}
-            </SubmitButton>
-          </>
-        }
-      >
-        <div className="space-y-2">
-          <Label htmlFor="category-name">{t("name")}</Label>
-          <Input
-            id="category-name"
-            maxLength={60}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-      </SidePanelEditor>
       <AlertModal
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}

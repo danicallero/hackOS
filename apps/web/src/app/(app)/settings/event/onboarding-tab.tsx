@@ -8,8 +8,10 @@ import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { Row, RowGroup } from "@/components/common/form-rows";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
+import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -18,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { languageName, type MessageKey, useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import {
   readOnboardingSettings,
   type SettingsForm,
@@ -28,6 +30,7 @@ import {
 } from "@/lib/onboarding-settings";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
+import { SettingsSection } from "./settings-section";
 
 const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   participant: "onboardingKindParticipant",
@@ -35,6 +38,8 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   sponsor: "onboardingKindSponsor",
   staff: "onboardingKindStaff",
 };
+
+const LANGUAGES: Language[] = ["es", "gl", "en"];
 
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
@@ -44,6 +49,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [baseline, setBaseline] = useState<string>("");
   const [pending, setPending] = useState(false);
+  const [writing, setWriting] = useState<Language>("es");
   const stored = settings.data;
 
   useEffect(() => {
@@ -100,95 +106,110 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   }
 
   return (
-    <form onSubmit={save}>
+    <form onSubmit={save} className="max-w-4xl">
       <SectionCard
         variant="plain"
-        footerClassName="justify-start"
         stickyFooter
+        bodyClassName="space-y-6 pt-0"
         footer={<FormActions pending={pending} state={saveState} disabled={!dirty} />}
       >
-        <ol className="divide-y divide-border/60">
-          {ONBOARDING_STEPS.map((step) => {
-            const item = form.steps[step];
-            const id = `onboarding-${step}`;
-            return (
-              <li key={step} className="space-y-3 py-4 first:pt-0">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="type-subheading">{t(STEP_TITLES[step])}</h3>
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <ToggleField
-                      id={`${id}-enabled`}
-                      label={t("onboardingSettingEnabled")}
-                      checked={item.enabled}
-                      onChange={(enabled) => patchStep(step, { enabled })}
-                    />
-                    <ToggleField
-                      id={`${id}-required`}
-                      label={t("onboardingSettingRequired")}
-                      checked={item.required}
-                      disabled={!item.enabled || step === "networking"}
-                      onChange={(required) => patchStep(step, { required })}
-                    />
-                    <ToggleField
-                      id={`${id}-reask`}
-                      label={t("onboardingSettingReask")}
-                      checked={item.reaskOnChange}
-                      disabled={!item.enabled}
-                      onChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
-                    />
-                  </div>
-                </div>
-                <fieldset disabled={!item.enabled} className="flex flex-wrap gap-x-6 gap-y-2">
-                  <legend className="sr-only">{t("onboardingSettingKinds")}</legend>
-                  {ATTENDANCE_KINDS.map((kind) => (
-                    <div key={kind} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`${id}-${kind}`}
-                        checked={item.kinds.includes(kind)}
-                        onCheckedChange={(checked) =>
-                          patchStep(step, {
-                            kinds: checked
-                              ? ATTENDANCE_KINDS.filter((k) => k === kind || item.kinds.includes(k))
-                              : item.kinds.filter((k) => k !== kind),
-                          })
-                        }
-                      />
-                      <Label htmlFor={`${id}-${kind}`} className="font-normal">
-                        {t(KIND_LABELS[kind])}
-                      </Label>
-                    </div>
-                  ))}
-                </fieldset>
-                {step === "welcome" && (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {(["es", "gl", "en"] as Language[]).map((lang) => (
-                      <div key={lang} className="space-y-1">
-                        <Label htmlFor={`${id}-message-${lang}`}>
-                          {t("onboardingWelcomeMessage")} · {languageName(lang)}
+        {ONBOARDING_STEPS.map((step) => {
+          const item = form.steps[step];
+          const id = `onboarding-${step}`;
+          // Mentoring applies by permission, so its kinds say who may turn it down.
+          const optOut = step === "mentor_profile";
+          const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
+          return (
+            <SettingsSection key={step} title={t(STEP_TITLES[step])}>
+              <RowGroup>
+                <Row className="flex-wrap gap-x-6 gap-y-2 py-3">
+                  <ToggleField
+                    id={`${id}-enabled`}
+                    label={t("onboardingSettingEnabled")}
+                    checked={item.enabled}
+                    onChange={(enabled) => patchStep(step, { enabled })}
+                  />
+                  <ToggleField
+                    id={`${id}-required`}
+                    label={t("onboardingSettingRequired")}
+                    checked={item.required}
+                    disabled={!item.enabled || step === "networking" || optOut}
+                    onChange={(required) => patchStep(step, { required })}
+                  />
+                  <ToggleField
+                    id={`${id}-reask`}
+                    label={t("onboardingSettingReask")}
+                    checked={item.reaskOnChange}
+                    disabled={!item.enabled}
+                    onChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
+                  />
+                </Row>
+                <Row>
+                  <fieldset
+                    disabled={!item.enabled}
+                    className="flex flex-wrap gap-x-6 gap-y-2 py-3"
+                  >
+                    <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
+                      {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
+                    </legend>
+                    {ATTENDANCE_KINDS.map((kind) => (
+                      <div key={kind} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`${id}-${kind}`}
+                          checked={kinds.includes(kind)}
+                          onCheckedChange={(checked) => {
+                            const next = ATTENDANCE_KINDS.filter((k) =>
+                              k === kind ? checked === true : kinds.includes(k),
+                            );
+                            if (optOut) setForm({ ...form, mentorOptOutKinds: next });
+                            else patchStep(step, { kinds: next });
+                          }}
+                        />
+                        <Label htmlFor={`${id}-${kind}`} className="font-normal">
+                          {t(KIND_LABELS[kind])}
                         </Label>
-                        <Textarea
-                          id={`${id}-message-${lang}`}
-                          rows={3}
-                          maxLength={1000}
-                          value={form.welcomeMessage[lang]}
-                          onChange={(event) =>
-                            setForm({
-                              ...form,
-                              welcomeMessage: {
-                                ...form.welcomeMessage,
-                                [lang]: event.target.value,
-                              },
-                            })
+                      </div>
+                    ))}
+                  </fieldset>
+                </Row>
+                {step === "welcome" && (
+                  <Row>
+                    <div className="w-full space-y-1 py-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <Label htmlFor={`${id}-message`} className="font-normal">
+                          {t("onboardingWelcomeMessage")}
+                        </Label>
+                        <WritingLanguageMenu
+                          writing={writing}
+                          onWriting={setWriting}
+                          filled={
+                            new Set(LANGUAGES.filter((lang) => form.welcomeMessage[lang].trim()))
                           }
                         />
                       </div>
-                    ))}
-                  </div>
+                      <Textarea
+                        id={`${id}-message`}
+                        lang={writing}
+                        rows={3}
+                        maxLength={1000}
+                        value={form.welcomeMessage[writing]}
+                        onChange={(event) =>
+                          setForm({
+                            ...form,
+                            welcomeMessage: {
+                              ...form.welcomeMessage,
+                              [writing]: event.target.value,
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  </Row>
                 )}
-              </li>
-            );
-          })}
-        </ol>
+              </RowGroup>
+            </SettingsSection>
+          );
+        })}
       </SectionCard>
     </form>
   );

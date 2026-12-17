@@ -29,23 +29,6 @@ export interface AccreditationRoleCount {
   count: number;
 }
 
-/** Fields the person search can return; pass the ones your station needs. */
-type PersonSearchField = "email" | "badgeId" | "dni" | "shirtSize" | "notes" | "confirmed";
-
-export interface PersonSearchResult {
-  userId: number;
-  name: string | null;
-  surname: string | null;
-  matchedBy: "ticket" | "badge" | "badge_history" | "profile";
-  /** Requested fields (defaults: email, badgeId, confirmed). */
-  email?: string | null;
-  badgeId?: string | null;
-  dni?: string | null;
-  shirtSize?: string | null;
-  notes?: string | null;
-  confirmed?: boolean;
-}
-
 /** Full roster row for the logistics people finder — mirrors the mobile scanner directory. */
 export interface PersonDirectoryEntry {
   userId: number;
@@ -58,24 +41,6 @@ export interface PersonDirectoryEntry {
   eventAccess: boolean;
   confirmed: boolean;
   present: boolean;
-}
-
-interface CheckInResult {
-  userId: number;
-  badgeId: string;
-  method: "qr" | "manual" | "nfc";
-  checkInLogId: number;
-  checkedInAt: string;
-  presenceEntryAt: string | null;
-  name: string | null;
-  surname: string | null;
-}
-
-interface RotateBadgeResult {
-  userId: number;
-  oldBadge: string | null;
-  newBadge: string;
-  voidedPasses: number;
 }
 
 export interface PresenceEstimate {
@@ -133,7 +98,7 @@ export interface TimeLogEntry {
 
 export interface PresenceTimelineSignal {
   id: number;
-  source: "door" | "activity";
+  source: "door" | "activity" | "help";
   kind: "in" | "out" | "activity" | "help";
   occurredAt: string;
   activityId: number | null;
@@ -163,7 +128,20 @@ export interface PresenceConflict {
   to: string;
 }
 
+/** A conflict plus the person to open to repair it (H24). */
+export interface PresenceRepair extends PresenceConflict {
+  userId: number;
+  name: string | null;
+  surname: string | null;
+}
+
+/** Logistics record of one person: badge and presence corrections. */
+export function logisticsPersonHref(userId: number): string {
+  return `/logistics/presence/${userId}`;
+}
+
 export interface PresenceTimelineData {
+  person: { name: string | null; surname: string | null };
   certaintyWindowMinutes: number;
   activities: Array<{ id: number; name: string; category: string }>;
   signals: PresenceTimelineSignal[];
@@ -194,15 +172,6 @@ export interface OpenPresenceSession {
    * suspicious-gap window — flagged for staff to double-check, not
    * auto-closed. */
   stale: boolean;
-}
-
-export interface ActivityScanResult {
-  registered: boolean;
-  firstTime: boolean;
-  repeat: boolean;
-  timesEaten: number;
-  card: PersonCard;
-  message?: string;
 }
 
 export interface StaffScanRankingRow {
@@ -241,6 +210,22 @@ export interface LogisticsStats {
     role: string | null;
     count: number;
   }>;
+  /** H27: expected (event access), accredited and estimated inside; a role can appear twice. */
+  attendanceByRole: Array<{
+    role: string;
+    eligible: number;
+    accredited: number;
+    inside: number;
+  }>;
+  projects: {
+    total: number;
+    challenges: Array<{
+      challengeId: number;
+      title: string;
+      titleI18n: Record<string, string> | null;
+      projects: number;
+    }>;
+  };
   hourly: {
     accreditations: HourlyBucket[];
     meals: HourlyBucket[];
@@ -265,7 +250,7 @@ export interface LogisticsStats {
   }>;
 }
 
-interface ScannableActivity {
+export interface ScannableActivity {
   activityId: number;
   name: string;
   category: string;
@@ -340,6 +325,14 @@ export interface PublicScheduleItem {
   owners?: ScheduleOwner[];
   /** Users speaking at the activity, in display order. */
   speakers?: ScheduleSpeaker[];
+  /** Speakers without an account, by name (H69). */
+  guestSpeakers?: string[];
+  /** Staff-only (H68): whether a company can claim the item, and which did. */
+  sponsorSlot?: boolean;
+  sponsorReference?: boolean;
+  claimedBy?: { id: number; name: string } | null;
+  /** H68: the company activity placed here; absent when the feed does not say. */
+  sponsorActivityId?: number | null;
   /** Companies linked to the activity (only visible ones for non-staff). */
   enterprises?: ScheduleEnterprise[];
   /** Language `title`/`description` are authored in — every viewer resolves their own display text: preferred language, else English, else this. */
@@ -348,13 +341,6 @@ export interface PublicScheduleItem {
   descriptionI18n: Partial<Record<Language, string | null>>;
   createdAt?: string;
   updatedAt?: string;
-}
-
-interface MealScanBatchResult {
-  batchId: number;
-  accepted: number;
-  duplicate: number;
-  queued: boolean;
 }
 
 export interface TicketQrPayload {
@@ -385,6 +371,12 @@ export interface ScheduleInput {
   titleLanguage?: Language;
   /** Create the item already asking attendance to these kinds. */
   rsvp?: { enabled: boolean; kinds: RsvpKind[]; roleIds?: number[] };
+  /** Speakers without an account, by name (H69). */
+  guestSpeakers?: string[];
+  /** H68: a company can claim the item. */
+  sponsorSlot?: boolean;
+  /** H68: shown to companies in the slot agenda as context. */
+  sponsorReference?: boolean;
 }
 
 export type { ScheduleTranslations } from "@hackos/shared/schedule-form";
@@ -399,29 +391,38 @@ import type { ScheduleAudience, ScheduleTranslations } from "@hackos/shared/sche
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
 
+interface CheckInResult {
+  userId: number;
+  badgeId: string;
+  method: "qr" | "manual" | "nfc";
+  checkInLogId: number;
+  checkedInAt: string;
+  presenceEntryAt: string | null;
+  name: string | null;
+  surname: string | null;
+}
+
+interface RotateBadgeResult {
+  userId: number;
+  oldBadge: string | null;
+  newBadge: string;
+  voidedPasses: number;
+}
+
 export const logisticsApi = {
-  searchPeople: (q: string, fields?: PersonSearchField[]) =>
-    api.post<{ results: PersonSearchResult[] }>("/api/logistics/people/search", { q, fields }),
   listPeople: (params: { q?: string; limit: number; offset: number }) =>
     api.get<{ items: PersonDirectoryEntry[]; total: number }>("/api/logistics/people", {
       query: params,
     }),
-  lookup: (ticketToken: string) =>
-    api.post<AccreditationLookup>("/api/accreditation/lookup", { ticketToken }),
   lookupUser: (userId: number) =>
     api.post<AccreditationLookup>("/api/accreditation/lookup-user", { userId }),
   accreditationStats: () =>
     api.get<{ byRole: AccreditationRoleCount[] }>("/api/accreditation/stats"),
-  checkIn: (body: { ticketToken: string; badgeId: string; method: "qr" | "manual" | "nfc" }) =>
-    api.post<CheckInResult>("/api/accreditation/check-in", body),
   checkInUser: (body: { userId: number; badgeId: string; method: "qr" | "manual" | "nfc" }) =>
     api.post<CheckInResult>("/api/accreditation/check-in-user", body),
-  rotate: (body: {
-    userId?: number;
-    currentBadgeId?: string;
-    newBadgeId: string;
-    reason: string;
-  }) => api.post<RotateBadgeResult>("/api/accreditation/rotate", body),
+  rotate: (body: { userId: number; currentBadgeId?: string; newBadgeId: string }) =>
+    api.post<RotateBadgeResult>("/api/accreditation/rotate", body),
+  removeBadge: (body: { userId: number }) => api.post("/api/accreditation/remove", body),
   presenceLookup: (badgeId: string) =>
     api.post<PresenceLookup>("/api/presence/lookup", { badgeId }),
   presenceScan: (body: { badgeId: string; kind: "in" | "out"; scannedAt?: string }) =>
@@ -429,8 +430,7 @@ export const logisticsApi = {
   presenceEstimate: () => api.get<PresenceEstimate>("/api/presence/estimate"),
   presenceHours: () => api.get<PresenceHours[]>("/api/presence/hours"),
   presenceOpenSessions: () => api.get<{ items: OpenPresenceSession[] }>("/api/presence/open"),
-  presenceLogs: (userId: number) =>
-    api.get<{ items: TimeLogEntry[] }>(`/api/presence/logs/${userId}`),
+  presenceConflicts: () => api.get<{ items: PresenceRepair[] }>("/api/presence/conflicts"),
   presenceTimeline: (userId: number, signal?: AbortSignal) =>
     api.get<PresenceTimelineData>(`/api/presence/timeline/${userId}`, { signal }),
   createPresenceSignal: (
@@ -499,22 +499,6 @@ export const logisticsApi = {
     api.get<{
       users: { id: number; email: string; name: string | null; surname: string | null }[];
     }>("/api/schedule/owner-candidates", { query: { q, limit } }),
-  activityScan: (
-    activityId: number,
-    body: { badgeId: string; allowRepeat?: boolean; scannedAt?: string },
-  ) => api.post<ActivityScanResult>(`/api/activities/${activityId}/scan`, body),
-  mealBatch: (
-    activityId: number,
-    body: {
-      deviceId: string;
-      scans: Array<{
-        clientScanId: string;
-        badgeId: string;
-        allowRepeat?: boolean;
-        scannedAt?: string;
-      }>;
-    },
-  ) => api.post<MealScanBatchResult>(`/api/activities/${activityId}/meal-scans/batch`, body),
   myTicket: () => api.get<TicketQrPayload>("/api/me/ticket"),
   googleWalletSaveUrl: (purpose: "ticket" | "badge") =>
     api.get<{ saveUrl: string }>(`/api/me/wallet/google/${purpose}`),

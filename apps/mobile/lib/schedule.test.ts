@@ -82,7 +82,7 @@ describe("refreshScheduleCache (H23)", () => {
   it("keeps the stored agenda when the server is unreachable", async () => {
     (writeCachedValue as jest.Mock).mockClear();
     (apiFetch as jest.Mock).mockRejectedValueOnce(new TypeError("Network request failed"));
-    await expect(refreshScheduleCache()).resolves.toBeUndefined();
+    await expect(refreshScheduleCache()).resolves.toBe(false);
     expect(writeCachedValue).not.toHaveBeenCalled();
   });
 });

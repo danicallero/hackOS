@@ -9,6 +9,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { HelpRequest } from "../../model";
 import { requestListSource } from "../../navigation";
+import { PublishProfileNotice } from "../../publish-profile-notice";
 import { RequestDetail } from "../../request-list";
 import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "../../shared";
 
@@ -45,7 +46,10 @@ export default function RequestPage() {
       {resource.loading ? (
         <HelpdeskLoading />
       ) : request ? (
-        <RequestDetail request={request} reload={resource.refetch} source={returnTo} />
+        <>
+          {request.status === "open" && !request.viewer.canCancel ? <PublishProfileNotice /> : null}
+          <RequestDetail request={request} reload={resource.refetch} source={returnTo} />
+        </>
       ) : null}
     </PageLayout>
   );

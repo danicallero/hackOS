@@ -74,20 +74,16 @@ export function PageRow({
   href?: Href;
   onPress?: () => void;
 }) {
-  const row = (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole={role}
-      accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: compact ? space.sm : space.md,
-        minHeight: MIN_TARGET,
-        paddingVertical: compact ? 0 : space.sm,
-      }}
-    >
+  const layout = {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: compact ? space.sm : space.md,
+    minHeight: MIN_TARGET,
+    paddingVertical: compact ? 0 : space.sm,
+  } as const;
+  const label = [title, subtitle].filter(Boolean).join(", ");
+  const content = (
+    <>
       {leading && href ? (
         <Link.AppleZoom>
           <View collapsable={false}>{leading}</View>
@@ -111,6 +107,24 @@ export function PageRow({
           </Text>
         ) : null}
       </View>
+    </>
+  );
+  // Not a disabled button: that would dim the row.
+  if (!href && !onPress)
+    return (
+      <View accessible accessibilityLabel={label} style={layout}>
+        {content}
+      </View>
+    );
+  const row = (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={layout}
+    >
+      {content}
       <SymbolView
         accessible={false}
         name="chevron.right"

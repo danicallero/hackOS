@@ -10,12 +10,22 @@ import { IssueCertificateDialog } from "@/components/certificates/issue-certific
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { RangePager } from "@/components/common/range-pager";
 import { Spinner } from "@/components/common/spinner";
-import { AttendanceEvidenceExports } from "@/components/exports/attendance-evidence-exports";
+import { StatusBadge } from "@/components/common/status-badge";
+import { ActivityExportPanel } from "@/components/exports/activity-export-panel";
+import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -31,6 +41,20 @@ import { useLocale } from "@/lib/i18n";
 import type { PresenceTimelineData } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 
+const personName = (person: CertificateParticipant) =>
+  [person.name, person.surname].filter(Boolean).join(" ") || `#${person.userId}`;
+
+function AwardStatus({ eligibility }: Pick<CertificateParticipant, "eligibility">) {
+  const { t } = useLocale();
+  if (eligibility.approval)
+    return <StatusBadge tone="success">{t("certificateManuallyApproved")}</StatusBadge>;
+  if (eligibility.eligible)
+    return <StatusBadge tone="success">{t("certificateAutomaticApproval")}</StatusBadge>;
+  if (eligibility.reviewRequired)
+    return <StatusBadge tone="warning">{t("certificateAwaitingReview")}</StatusBadge>;
+  return <StatusBadge>{t("certificateUnavailableByPolicy")}</StatusBadge>;
+}
+
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -38,6 +62,9 @@ const SEARCH_DEBOUNCE_MS = 300;
 export function AttendanceCertificatesTab() {
   const { t } = useLocale();
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
+  const canExportActivities = useCan(CAPABILITIES.EXPORTS_RUN);
+  const [activityExportOpen, setActivityExportOpen] = useState(false);
+  const [presenceExportOpen, setPresenceExportOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [university, setUniversity] = useState("");
   const [chosenStatus, setStatus] = useState<ParticipantStatus | null>(null);
@@ -104,11 +131,8 @@ export function AttendanceCertificatesTab() {
     {
       id: "name",
       header: t("columnUser"),
-      cell: (p) => (
-        <Button variant="link" onClick={() => setPerson(p)}>
-          {[p.name, p.surname].filter(Boolean).join(" ")}
-        </Button>
-      ),
+      className: "font-medium",
+      cell: personName,
       sortable: true,
     },
     {
@@ -134,20 +158,11 @@ export function AttendanceCertificatesTab() {
     {
       id: "status",
       header: t("statusColumn"),
-      cell: (p) =>
-        t(
-          p.eligibility.approval
-            ? "certificateManuallyApproved"
-            : p.eligibility.eligible
-              ? "certificateAutomaticApproval"
-              : p.eligibility.reviewRequired
-                ? "certificateAwaitingReview"
-                : "certificateUnavailableByPolicy",
-        ),
+      cell: (p) => <AwardStatus eligibility={p.eligibility} />,
     },
   ];
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <ListToolbar
         search={{
           id: "certificate-search",
@@ -177,35 +192,76 @@ export function AttendanceCertificatesTab() {
             options: universities.map((u) => ({ value: String(u.id), label: u.name })),
           },
         ]}
+        stackActionsWhenNarrow
         actions={
-          canExport && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                disabled={exporting}
-                onClick={() => void download("general")}
-              >
-                <DownloadSimpleIcon />
-                {t("certificateAttendanceCsv")}
-              </Button>
-              <Button variant="outline" disabled={exporting} onClick={() => void download("udc")}>
-                <DownloadSimpleIcon />
-                {t("certificateUdcCsv")}
-              </Button>
-            </div>
-          )
+          <div className="flex flex-wrap gap-2">
+            {(canExport || canExportActivities) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" loading={exporting}>
+                    <DownloadSimpleIcon aria-hidden="true" />
+                    {t("exportCsv")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-w-80">
+                  {canExport && (
+                    <>
+                      <DropdownMenuItem onSelect={() => void download("general")}>
+                        {t("certificateAttendanceCsv")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void download("udc")}>
+                        {t("certificateUdcCsv")}
+                      </DropdownMenuItem>
+                      <p className="text-muted-foreground px-2 py-1.5 text-xs text-pretty">
+                        {t("certificateExportScope")}
+                      </p>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => setPresenceExportOpen(true)}>
+                        {t("presenceExportTitle")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {canExport && canExportActivities && <DropdownMenuSeparator />}
+                  {canExportActivities && (
+                    <DropdownMenuItem onSelect={() => setActivityExportOpen(true)}>
+                      {t("activityAttendanceExport")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <IssueCertificateDialog onIssued={roster.reload} />
+          </div>
         }
       />
-      <div className="flex flex-wrap gap-2">
-        <AttendanceEvidenceExports />
-        <IssueCertificateDialog onIssued={roster.reload} />
-      </div>
+      {canExport && (
+        <PresenceExportPanel open={presenceExportOpen} onOpenChange={setPresenceExportOpen} />
+      )}
+      {canExportActivities && (
+        <ActivityExportPanel open={activityExportOpen} onOpenChange={setActivityExportOpen} />
+      )}
       {error && <ContextualError message={error} />}
-      <p className="text-sm text-muted-foreground">{t("certificateExportScope")}</p>
       <DataTable
+        grid="certificate-participant"
         columns={columns}
         data={people}
         getRowId={(p) => String(p.userId)}
+        getRowLabel={personName}
+        onRowClick={setPerson}
+        renderMobileRow={(p) => (
+          <MobileLinkRow title={personName(p)} onOpen={() => setPerson(p)}>
+            {p.universityName && <span>{p.universityName}</span>}
+            <span className="tabular-nums">
+              {t("certificateMeasuredHours")}: {p.eligibility.hours}
+            </span>
+            {p.eligibility.certifiedHours !== null && (
+              <span className="tabular-nums">
+                {t("certificateCertifiedHours")}: {p.eligibility.certifiedHours}
+              </span>
+            )}
+            <AwardStatus eligibility={p.eligibility} />
+          </MobileLinkRow>
+        )}
         loading={roster.initialLoading}
         sort={sort}
         onSortChange={setSort}
@@ -228,7 +284,7 @@ export function AttendanceCertificatesTab() {
         open={person !== null}
         onOpenChange={(open) => !open && setPerson(null)}
         size="xl"
-        title={person ? [person.name, person.surname].filter(Boolean).join(" ") : t("certificates")}
+        title={person ? personName(person) : t("certificates")}
       >
         {person && (
           // On wide screens each column scrolls on its own, so the documents
@@ -269,5 +325,5 @@ function CertificateEvidence({ userId }: { userId: number }) {
         <Spinner className="size-6" />
       </div>
     );
-  return <PresenceTimeline data={evidence.data} />;
+  return <PresenceTimeline compact data={evidence.data} />;
 }

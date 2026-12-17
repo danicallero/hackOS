@@ -5,7 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, apiDownload } from "@/lib/api";
 import type { StandTag } from "./stand-tags-card";
 
-const env = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
+const env = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+  confirmDiscard: vi.fn(),
+}));
+
+vi.mock("@/hooks/use-unsaved-changes-guard", () => ({
+  confirmDiscardUnsavedChanges: env.confirmDiscard,
+  useUnsavedChangesGuard: () => undefined,
+}));
 
 vi.mock("@/lib/api", () => {
   class ApiError extends Error {
@@ -45,6 +54,7 @@ beforeEach(() => {
   for (const mock of [get, post, del, put, download]) mock.mockReset();
   env.toastError.mockReset();
   env.toastSuccess.mockReset();
+  env.confirmDiscard.mockReset();
   get.mockImplementation((() => Promise.resolve({ tags })) as typeof api.get);
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -66,8 +76,15 @@ async function render(props: { scannable?: boolean } = {}) {
 }
 
 function button(label: string) {
-  return [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(label))!;
+  return [...document.querySelectorAll("button")].find(
+    (b) => b.textContent?.includes(label) || b.getAttribute("aria-label")?.includes(label),
+  )!;
 }
+
+const uidInput = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+const submit = () =>
+  document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!;
+const openLinking = () => act(async () => userEvent.setup().click(button("standTagLinkNfc")));
 
 describe("StandTagsCard (#935)", () => {
   it("shows a single message without tags", async () => {
@@ -84,24 +101,26 @@ describe("StandTagsCard (#935)", () => {
       createdAt: "2026-10-10T10:00:00.000Z",
     });
     await render();
+    await openLinking();
     const user = userEvent.setup();
-    await act(async () => user.type(container.querySelector("input")!, "04:a1:b2:c3:d4:e5:f6"));
-    await act(async () => user.click(button("standTagLinkNfc")));
+    await act(async () => user.type(uidInput(), "04:a1:b2:c3:d4:e5:f6"));
+    await act(async () => user.click(submit()));
     expect(post).toHaveBeenCalledWith("/api/enterprises/5/stand-tags", {
       kind: "nfc",
       uid: "04A1B2C3D4E5F6",
     });
     expect(container.textContent).toContain("04A1B2C3D4E5F6");
-    expect(container.querySelector("input")!.value).toBe("");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("explains an invalid or already used UID inline", async () => {
     await render();
+    await openLinking();
     const user = userEvent.setup();
-    await act(async () => user.type(container.querySelector("input")!, "04A1"));
-    await act(async () => user.click(button("standTagLinkNfc")));
+    await act(async () => user.type(uidInput(), "04A1"));
+    await act(async () => user.click(submit()));
     expect(post).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("standTagInvalidUid");
+    expect(document.body.textContent).toContain("standTagInvalidUid");
 
     const { ApiError } = await import("@/lib/api");
     post.mockRejectedValue(
@@ -111,11 +130,22 @@ describe("StandTagsCard (#935)", () => {
         "This tag is already in use",
       ),
     );
-    await act(async () => user.clear(container.querySelector("input")!));
-    await act(async () => user.type(container.querySelector("input")!, "04A1B2C3D4E5F6"));
-    await act(async () => user.click(button("standTagLinkNfc")));
-    expect(container.textContent).toContain("standTagInUse");
+    await act(async () => user.clear(uidInput()));
+    await act(async () => user.type(uidInput(), "04A1B2C3D4E5F6"));
+    await act(async () => user.click(submit()));
+    expect(document.body.textContent).toContain("standTagInUse");
     expect(env.toastError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a typed UID until its discard is confirmed", async () => {
+    env.confirmDiscard.mockResolvedValue(false);
+    await render();
+    await openLinking();
+    const user = userEvent.setup();
+    await act(async () => user.type(uidInput(), "04A1"));
+    await act(async () => user.keyboard("{Escape}"));
+    expect(env.confirmDiscard).toHaveBeenCalledWith(true);
+    expect(uidInput().value).toBe("04A1");
   });
 
   it("generates a printable QR and removes a tag after confirmation", async () => {
@@ -166,9 +196,10 @@ describe("StandTagsCard (#935)", () => {
     Object.assign(conflict, { details: { code: "stand_tag_in_use", usedBy: "badge" } });
     post.mockRejectedValue(conflict);
     await render();
+    await openLinking();
     const user = userEvent.setup();
-    await act(async () => user.type(container.querySelector("input")!, "04A1B2C3D4E5F6"));
-    await act(async () => user.click(button("standTagLinkNfc")));
-    expect(container.textContent).toContain("standTagInUseBadge");
+    await act(async () => user.type(uidInput(), "04A1B2C3D4E5F6"));
+    await act(async () => user.click(submit()));
+    expect(document.body.textContent).toContain("standTagInUseBadge");
   });
 });

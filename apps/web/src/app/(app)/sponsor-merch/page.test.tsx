@@ -93,9 +93,15 @@ afterEach(() => {
 });
 
 async function renderPage() {
-  const { default: Page } = await import("./page");
+  const { MerchSheet } = await import("./merch-sheet");
+  const { PageHeader } = await import("@/components/common/page-header");
   await act(async () => {
-    root.render(<Page />);
+    root.render(
+      <MerchSheet
+        scope="all"
+        header={(actions) => <PageHeader title="sponsorMerch" secondaryActions={actions} />}
+      />,
+    );
   });
 }
 
@@ -143,11 +149,7 @@ describe("sponsor merchandising page", () => {
   it("adds a row inline for a single-company rep", async () => {
     await renderPage();
     expect(container.textContent).toContain("Example");
-    await click("sponsorPageInstructions");
-    expect(document.body.textContent).toContain("Bring items");
-    await act(async () => {
-      await userEvent.setup().keyboard("{Escape}");
-    });
+    expect(container.textContent).toContain("Bring items");
     await click("merchAdd");
     await type("#merch-draft-item", "Stickers{Enter}");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
@@ -204,6 +206,29 @@ describe("sponsor merchandising page", () => {
     expect(container.textContent).toContain("Mugs");
     expect(container.querySelector('[aria-label="merchDeleteNamed"]')).toBeNull();
     expect(container.querySelector('[data-slot="editable-cell-trigger"]')).toBeNull();
+  });
+  it("filters by another company's rows while the rep has a single company", async () => {
+    window.sessionStorage.setItem("merch-list:company", JSON.stringify(["2"]));
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path === "/api/sponsor-pages/merch"
+        ? { body: { en: "", es: "", gl: "" }, shared: true }
+        : {
+            enterprises: [{ id: 1, name: "Example" }],
+            items: [
+              { id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "" },
+              {
+                id: 9,
+                enterpriseId: 2,
+                enterpriseName: "Rival",
+                item: "Mugs",
+                location: "stand",
+                observations: "",
+              },
+            ],
+          }) as typeof api.get);
+    await renderPage();
+    expect(container.textContent).toContain("Mugs");
+    expect(container.textContent).not.toContain("Pins");
   });
   it("opens a draft under the company it was inserted into", async () => {
     twoCompanies();
@@ -269,10 +294,7 @@ describe("sponsor merchandising page", () => {
     expect(container.textContent).not.toContain("retry");
   });
   it("opens shared version history and restores a deleted merchandising record", async () => {
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
+    await renderPage();
     const user = userEvent.setup();
     await act(async () => {
       await user.click(container.querySelector('button[aria-label="versionHistory"]')!);

@@ -94,7 +94,6 @@ export function TemplateFieldControl({
   uploadPath,
   downloadUrl,
   responseId,
-  inDialog = false,
   sharedWithSponsors,
   onSharedWithSponsorsChange,
   onExternalLinkClick,
@@ -116,7 +115,6 @@ export function TemplateFieldControl({
   downloadUrl?: string;
   /** Existing response being corrected by staff. */
   responseId?: number;
-  inDialog?: boolean;
   /**
    * H56: whether the applicant has consented to share this "file" field's
    * upload with sponsors. Only rendered when field.shareable_with_sponsors —
@@ -175,7 +173,6 @@ export function TemplateFieldControl({
           aria-labelledby={labelId}
           aria-describedby={describedBy}
           aria-invalid={hasError || undefined}
-          inDialog={inDialog}
         />
       );
       break;
@@ -249,7 +246,6 @@ export function TemplateFieldControl({
           onChange={(v) => onChange(v)}
           onBlur={onBlur}
           disabled={disabled}
-          inDialog={inDialog}
           id={id}
           aria-labelledby={labelId}
           aria-describedby={describedBy}
@@ -446,7 +442,6 @@ export function TemplateFieldControl({
           onChange={(v) => onChange(v ? Number(v) : null)}
           onBlur={onBlur}
           disabled={disabled}
-          inDialog={inDialog}
           id={id}
           aria-labelledby={labelId}
           aria-describedby={describedBy}
@@ -487,7 +482,6 @@ export function TemplateFieldControl({
           value={value != null && value !== "" ? String(value) : ""}
           onChange={(v) => onChange(v ? Number(v) : null)}
           disabled={disabled}
-          inDialog={inDialog}
           id={id}
           aria-labelledby={labelId}
           aria-describedby={describedBy}

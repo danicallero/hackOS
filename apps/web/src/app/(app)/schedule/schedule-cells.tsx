@@ -601,7 +601,6 @@ export function EditableOwnersCell({
             onChange={setSelectedUserId}
             search={searchAvailableUsers}
             minQueryLength={2}
-            inDialog
           />
           <Button
             type="button"

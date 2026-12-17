@@ -35,8 +35,9 @@ and confirms.
 reports, open first. With `limit` (1..200) and `offset` it returns one page of
 the whole inbox plus `total`; the web page reads every page. Project reports need `projects:edit` and profile reports
 need `users:write`; a moderator sees only the kinds they hold. The web page
-**Reports** (`/reports`) shows reason, detail, reporter, a link to the reported
-content and two actions.
+**Reports** (`/reports`) shows reason, detail, reporter, status and a link to the
+reported content. It opens on the open reports (status is a filter) and can be
+searched; each open row has **Mark handled** beside it and **Dismiss** in its menu.
 
 `PATCH /api/content-reports/:id` closes an open report as `actioned` (the content
 was edited or hidden with its own tool) or `dismissed`, with an optional note.

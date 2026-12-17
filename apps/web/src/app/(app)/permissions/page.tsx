@@ -467,6 +467,7 @@ function PermissionsPageContent() {
   const roleEditor = selectedRole && (
     <RoleEditor
       role={selectedRole}
+      roles={roles}
       users={users}
       onSaveDetails={(values) => onSaveDetails(selectedRole.id, values)}
       onSaveCapabilities={(caps) => onSaveCapabilities(selectedRole.id, caps)}

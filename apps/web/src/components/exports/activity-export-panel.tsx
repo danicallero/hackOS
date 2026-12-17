@@ -27,7 +27,16 @@ interface ActivityExportOption {
 
 type ExportMode = "people" | "scans";
 
-export function ActivityExportPanel({ trigger }: { trigger?: ReactNode }) {
+export function ActivityExportPanel({
+  trigger,
+  open,
+  onOpenChange,
+}: {
+  trigger?: ReactNode;
+  /** With `onOpenChange`, the panel is opened from elsewhere (a menu) and has no trigger. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { language, t } = useLocale();
   const [activities, setActivities] = useState<ActivityExportOption[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -99,13 +108,17 @@ export function ActivityExportPanel({ trigger }: { trigger?: ReactNode }) {
 
   return (
     <SidePanelEditor
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
-        trigger ?? (
-          <Button variant="outline">
-            <CalendarCheckIcon aria-hidden="true" />
-            {t("export")}
-          </Button>
-        )
+        onOpenChange
+          ? undefined
+          : (trigger ?? (
+              <Button variant="outline">
+                <CalendarCheckIcon aria-hidden="true" />
+                {t("export")}
+              </Button>
+            ))
       }
       title={t("activityAttendanceExport")}
       icon={CalendarCheckIcon}

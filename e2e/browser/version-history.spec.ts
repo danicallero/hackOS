@@ -137,7 +137,7 @@ test("merchandising history side panel shows a deleted record and its changes (H
 }, info) => {
   test.skip(info.project.name !== "chromium", "Screenshot capture uses desktop Chromium");
   await setupApiMocks(page, { ...shellUser, isSponsorRep: true });
-  await page.goto("/sponsor-merch");
+  await page.goto("/sponsor-logistics?tab=merch");
   await page.getByRole("button", { name: "Version history" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByText("Demo Tote", { exact: true })).toBeVisible();

@@ -1,4 +1,8 @@
+"use client";
+
+import { useContext } from "react";
 import { ActionGroup } from "@/components/common/action-group";
+import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { PageTitle } from "@/components/common/page-title";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +64,7 @@ export function PageHeader({
   actions?: React.ReactNode;
   className?: string;
 }) {
+  const hosted = useContext(HeaderHostContext) !== undefined;
   const contextBelowTitle = Boolean(context && reserveNavigation);
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const actionContent =
@@ -72,11 +77,22 @@ export function PageHeader({
       actions
     );
 
+  // Under a shared header this is one of its views: that header already names the page.
+  if (hosted) {
+    return (
+      <>
+        <h2 className="sr-only">{title}</h2>
+        {actionContent && <HeaderActions>{actionContent}</HeaderActions>}
+      </>
+    );
+  }
+
   return (
     <header
       className={cn(
         "flex min-h-(--control-height-default) flex-col gap-(--space-within-section) md:flex-row md:justify-between",
-        nav ? "md:items-center" : "md:items-start",
+        // A narrow content column gives the navigation its own row instead of squeezing the title.
+        nav ? "@container md:flex-wrap md:items-center" : "md:items-start",
         className,
       )}
     >
@@ -85,6 +101,7 @@ export function PageHeader({
         className={cn(
           "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
           aside && "md:flex-1",
+          nav && "md:shrink-0",
           contextBelowTitle &&
             "max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:gap-x-0 max-md:gap-y-2",
           // The sidebar control sits beside a shell notice when one is shown, not over the title.
@@ -181,7 +198,11 @@ export function PageHeader({
           </div>
         )}
       </div>
-      {nav && <div className="min-w-0 md:mr-auto md:ml-4">{nav}</div>}
+      {nav && (
+        <div className="min-w-0 md:mr-auto md:ml-4 md:@max-4xl:order-last md:@max-4xl:ml-0 md:@max-4xl:basis-full">
+          {nav}
+        </div>
+      )}
       {actionContent && (
         <ActionGroup className="md:shrink-0 md:justify-end">{actionContent}</ActionGroup>
       )}

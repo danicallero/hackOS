@@ -1,0 +1,197 @@
+"use client";
+
+// The mobile creator's grouped rows (H48, H59): one bounded card per concern, a
+// leading symbol per row and hairlines that start where the text does.
+
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+
+/** A field written straight on its row. */
+export const BARE_FIELD =
+  "border-0 bg-transparent px-0 shadow-none hover:border-0 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent";
+
+export function RowGroup({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2">
+      {title && <h3 className="px-4 text-sm font-semibold text-muted-foreground">{title}</h3>}
+      <div className="overflow-hidden rounded-surface border bg-card">{children}</div>
+    </section>
+  );
+}
+
+export function Row({
+  icon: Icon,
+  marker,
+  error,
+  errorId,
+  className,
+  children,
+}: {
+  icon?: PhosphorIcon;
+  /** Replaces the symbol in the leading column. */
+  marker?: React.ReactNode;
+  error?: string;
+  errorId?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="group/row flex items-stretch gap-3 pl-4">
+      {marker ??
+        (Icon && (
+          <span className="flex h-13 w-5 shrink-0 items-center justify-center">
+            <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
+          </span>
+        ))}
+      <div className="min-w-0 flex-1 border-b pr-4 group-last/row:border-b-0">
+        <div className={cn("flex min-h-13 items-center gap-3", className)}>{children}</div>
+        {error && <FieldError id={errorId}>{error}</FieldError>}
+      </div>
+    </div>
+  );
+}
+
+/** A labelled control: beside its label, or under it where there is no room. */
+export function FieldRow({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  /** The control's id; hint and error are `${id}-hint` and `${id}-error`. */
+  id: string;
+  label: string;
+  /** Only for a consequence that the label does not make obvious. */
+  hint?: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Row
+      error={error}
+      errorId={`${id}-error`}
+      className="flex-col items-stretch gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+    >
+      <span className="min-w-0">
+        <Label htmlFor={id} className="font-normal">
+          {label}
+        </Label>
+        {hint && (
+          <span id={`${id}-hint`} className="block text-muted-foreground text-xs text-pretty">
+            {hint}
+          </span>
+        )}
+      </span>
+      <div className="flex shrink-0 items-center gap-2 *:min-w-0 sm:w-72 sm:justify-end">
+        {children}
+      </div>
+    </Row>
+  );
+}
+
+/** A row that says what a concern holds and opens its subview. */
+export function SummaryRow({
+  id,
+  icon,
+  label,
+  value,
+  muted = false,
+  error,
+  onOpen,
+}: {
+  id: string;
+  icon: PhosphorIcon;
+  label: string;
+  value?: string;
+  /** The label reads as a placeholder until the row has something to show. */
+  muted?: boolean;
+  error?: string;
+  onOpen: () => void;
+}) {
+  return (
+    <Row icon={icon} error={error} errorId={`${id}-error`}>
+      <button
+        type="button"
+        id={id}
+        onClick={onOpen}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="flex min-h-13 w-full min-w-0 items-center gap-3 rounded-control text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+      >
+        <span className={cn("shrink-0 text-sm", muted && "text-muted-foreground")}>{label}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
+          {value}
+        </span>
+        <CaretRightIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+      </button>
+    </Row>
+  );
+}
+
+export function SwitchRow({
+  id,
+  icon,
+  label,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  id: string;
+  icon?: PhosphorIcon;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <Row icon={icon} className="justify-between">
+      <Label htmlFor={id} className="min-w-0 py-2 font-normal">
+        {label}
+      </Label>
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+    </Row>
+  );
+}
+
+/** A selectable row: a native radio or checkbox drawn as the app's round check. */
+export function ChoiceRow({
+  label,
+  hint,
+  className,
+  ...input
+}: { label: string; hint?: string } & Omit<React.ComponentProps<"input">, "className"> & {
+    className?: string;
+  }) {
+  const Mark = input.checked ? CheckCircleIcon : CircleIcon;
+  return (
+    <div className={cn("group/row relative pl-4", className)}>
+      <label className="flex cursor-pointer items-stretch gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50">
+        <input {...input} className="peer sr-only" />
+        <span className="flex min-h-13 w-6 shrink-0 items-center justify-center rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+          <Mark
+            aria-hidden="true"
+            weight={input.checked ? "fill" : "regular"}
+            className={cn("size-6", input.checked ? "text-primary" : "text-muted-foreground")}
+          />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center border-b py-2 pr-4 text-sm group-last/row:border-b-0">
+          {label}
+          {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+        </span>
+      </label>
+    </div>
+  );
+}
+
+export function FieldError({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <p id={id} role="alert" className="pb-2 text-sm text-destructive">
+      {children}
+    </p>
+  );
+}

@@ -1,18 +1,12 @@
-"use client";
+import { redirect } from "next/navigation";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
-import { useLocale } from "@/lib/i18n";
-import { MerchSheet } from "./merch-sheet";
-
-export default function SponsorMerchPage() {
-  const { t } = useLocale();
-  return (
-    <PageLayout>
-      <MerchSheet
-        scope="all"
-        header={(actions) => <PageHeader title={t("sponsorMerch")} secondaryActions={actions} />}
-      />
-    </PageLayout>
-  );
+/** Kept for shared links: the merchandising sheet is a view of sponsor Logistics (H55). */
+export default async function SponsorMerchPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ company?: string | string[] }>;
+}) {
+  const { company } = await searchParams;
+  redirect(sponsorLogisticsHref("merch", typeof company === "string" ? company : undefined));
 }

@@ -1,13 +1,23 @@
 "use client";
 
+import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
-import { DAY_MINUTES, SNAP_MINUTES } from "@/lib/timeline-geometry";
+import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
+import { timeBlockClass, timeBlockTitleClass } from "@/components/public/day-columns";
+import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import type { PublicScheduleItem } from "@/lib/logistics";
+import { SNAP_MINUTES } from "@/lib/timeline-geometry";
+import { cn } from "@/lib/utils";
 import type { CalendarPiece, EditMode } from "./calendar-model";
+
+/** Pointer distance from a block's top or bottom edge that resizes instead of moving. */
+const EDGE_PX = 8;
 
 export function CalendarItem({
   piece,
   row,
   zone,
+  style,
   canEdit,
   dragging,
   hintId,
@@ -15,9 +25,10 @@ export function CalendarItem({
   onEdit,
   onNudge,
 }: {
-  piece: CalendarPiece;
+  piece: CalendarPiece<PublicScheduleItem>;
   row: number;
   zone: string;
+  style: React.CSSProperties;
   canEdit: boolean;
   dragging: boolean;
   hintId: string;
@@ -25,70 +36,76 @@ export function CalendarItem({
   onEdit: () => void;
   onNudge: (mode: EditMode, minutes: number) => void;
 }) {
-  const style = {
-    left: `${(piece.start / DAY_MINUTES) * 100}%`,
-    width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,
-    top: `${piece.lane * 40 + 4}px`,
-    height: "32px",
-  };
-  const label = `${piece.item.title}, ${instantToWallClock(piece.item.startsAt, zone).replace("T", " ")}–${instantToWallClock(piece.item.endsAt, zone).replace("T", " ")}`;
+  const { item } = piece;
+  const from = instantToWallClock(item.startsAt, zone).replace("T", " ");
+  const to = instantToWallClock(item.endsAt, zone).replace("T", " ");
+  const time = `${from.slice(11, 16)}–${to.slice(11, 16)}`;
+  const label = [item.title, `${from}–${to}`, item.location].filter(Boolean).join(", ");
+  const freeSlot = item.sponsorSlot === true && !item.claimedBy;
+  const height = Number(style.height);
+  const className = cn(
+    timeBlockClass(height),
+    "bg-background",
+    SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? DEFAULT_ACTIVITY_KIND],
+    freeSlot && "border-dashed border-chart-1 bg-background",
+  );
+  const body = (
+    <span aria-hidden="true" className="flex w-full min-w-0 flex-col">
+      <span className={timeBlockTitleClass(height)}>{item.title}</span>
+      {height >= 42 && <span className="truncate text-xs tabular-nums opacity-80">{time}</span>}
+      {height >= 88 && item.location && (
+        <span className="mt-1 flex min-w-0 items-center gap-1 text-xs opacity-80">
+          <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate">{item.location}</span>
+        </span>
+      )}
+    </span>
+  );
+
   if (!canEdit)
     return (
-      <span
-        className="absolute overflow-hidden rounded bg-chart-1 px-2 text-xs leading-8 font-medium text-background text-ellipsis whitespace-nowrap"
-        style={style}
-        title={label}
-      >
-        <span aria-hidden="true">{piece.item.title}</span>
-        <span className="sr-only">{label}</span>
+      <span role="img" aria-label={label} title={label} className={className} style={style}>
+        {body}
       </span>
     );
-  const startsHere = piece.span.start >= row * DAY_MINUTES;
-  const endsHere = piece.span.end <= (row + 1) * DAY_MINUTES;
+
+  const startsHere = piece.span.start >= row * 1440;
+  const endsHere = piece.span.end <= (row + 1) * 1440;
   return (
     <button
       type="button"
-      data-item-id={piece.item.id}
-      className="absolute cursor-grab touch-none overflow-hidden rounded bg-chart-1 px-2 text-left text-xs font-medium text-background text-ellipsis whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ring"
+      data-item-id={item.id}
+      className={cn(
+        className,
+        "cursor-grab touch-none focus-visible:outline-2 focus-visible:outline-ring",
+      )}
       style={{ ...style, opacity: dragging ? 0.3 : 1 }}
       onPointerDown={(event) => {
         event.stopPropagation();
         const box = event.currentTarget.getBoundingClientRect();
-        const x = event.clientX - box.left;
-        const edge = Math.min(8, box.width / 3);
+        const y = event.clientY - box.top;
+        const edge = Math.min(EDGE_PX, box.height / 3);
         onDragStart(
           event,
-          x <= edge && startsHere ? "start" : x >= box.width - edge && endsHere ? "end" : "move",
+          y <= edge && startsHere ? "start" : y >= box.height - edge && endsHere ? "end" : "move",
         );
       }}
       onClick={(event) => {
         if (event.detail === 0) onEdit();
       }}
       onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
         onNudge(
           event.shiftKey ? "end" : event.altKey ? "start" : "move",
-          event.key === "ArrowRight" ? SNAP_MINUTES : -SNAP_MINUTES,
+          event.key === "ArrowDown" ? SNAP_MINUTES : -SNAP_MINUTES,
         );
       }}
       aria-label={label}
       aria-describedby={hintId}
-      title={piece.item.title}
+      title={label}
     >
-      {startsHere && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-2 left-0.5 w-0.5 rounded bg-background/70"
-        />
-      )}
-      {endsHere && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-2 right-0.5 w-0.5 rounded bg-background/70"
-        />
-      )}
-      {piece.item.title}
+      {body}
     </button>
   );
 }

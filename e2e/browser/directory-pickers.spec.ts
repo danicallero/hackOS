@@ -169,7 +169,8 @@ test("degree selection in an application response editor", async ({ page }, info
   await page.goto("/applications/1?tab=review&response=10");
   const dialog = page.getByRole("dialog", { name: "Avery Applicant", exact: true });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Edit answers", exact: true }).click();
+  await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit answers", exact: true }).click();
   const picker = dialog.getByRole("combobox", { name: "Degree", exact: true });
   await picker.click();
   await page.getByRole("option", { name: longName, exact: true }).click({ timeout: 5000 });

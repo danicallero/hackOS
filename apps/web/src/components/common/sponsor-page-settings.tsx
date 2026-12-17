@@ -20,6 +20,7 @@ import { type I18nText, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 export type SponsorPage = { body: I18nText; shared: boolean };
+export type SponsorPageKey = "challenges" | "merch" | "schedule";
 
 /** H71: the header gear holding a planning page's sharing switch and instructions editor. */
 export function SponsorPageSettings({
@@ -28,7 +29,7 @@ export function SponsorPageSettings({
   canManage,
   onChange,
 }: {
-  page: "challenges" | "merch";
+  page: SponsorPageKey;
   settings: SponsorPage;
   canManage: boolean;
   onChange: (settings: SponsorPage) => void;

@@ -115,10 +115,12 @@ export function ResponsesTab({
   shared: SharedResponseFilters;
   /** The workspace tabs; they share the toolbar row with search and filters. */
   scope?: React.ReactNode;
-  /** Outbox: the wave the header's send button would send, null when nothing is pending. */
+  /** Outbox: the wave the header's send button would send, null until its count loads. */
   /** Bumped by the page after sending a wave so the list reloads. */
   reloadToken?: number;
-  onSendTarget?: (target: { wave: number; canSend: boolean; waves: number[] } | null) => void;
+  onSendTarget?: (
+    target: { wave: number; count: number; waves: number[]; numbered: boolean } | null,
+  ) => void;
 }) {
   const { t, language } = useLocale();
   const me = useMe();
@@ -203,6 +205,7 @@ export function ResponsesTab({
     [activeWave, counts],
   );
   const wave = selectedWave !== null && waves.includes(selectedWave) ? selectedWave : activeWave;
+  const numberedWaves = waves.length > 1 || activeWave > 1;
   const waveCount = (number: number) =>
     counts?.waves.find((entry) => entry.wave === number)?.count ?? 0;
   const query = useMemo<ResponseQuery>(
@@ -304,12 +307,12 @@ export function ResponsesTab({
     void refetch();
   }, [reloadToken, refetch]);
   const hasPending = (number: number) => waveCount(number) > 0;
-  const canSendWave = waveCount(wave) > 0;
+  const pendingInWave = waveCount(wave);
   useEffect(() => {
     if (workspace !== "outbox" || !onSendTarget) return;
-    onSendTarget(counts ? { wave, canSend: canSendWave, waves } : null);
+    onSendTarget(counts ? { wave, count: pendingInWave, waves, numbered: numberedWaves } : null);
     return () => onSendTarget(null);
-  }, [workspace, onSendTarget, counts, wave, canSendWave, waves]);
+  }, [workspace, onSendTarget, counts, wave, pendingInWave, waves, numberedWaves]);
   const countFacet = (key: string, value: string) => counts?.facets[key]?.[value] ?? 0;
   const filtersActive = hasActiveResponseFilters(query, statusFilter);
 
@@ -506,7 +509,7 @@ export function ResponsesTab({
       <ListToolbar
         scope={scope}
         scopeSelector={
-          workspace === "outbox" && counts ? (
+          workspace === "outbox" && counts && numberedWaves ? (
             <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <button
@@ -635,7 +638,7 @@ export function ResponsesTab({
             >
               {filtersActive && t("tableResultCount", { count: total })}
             </span>
-            {(workspace === "review" || workspace === "waitlist") && canDecide && counts && (
+            {(workspace === "review" || workspace === "waitlist") && canDecide && numberedWaves && (
               <span className="text-muted-foreground text-xs">
                 {t("reviewActiveDecisionWave", { wave: activeWave })}
               </span>

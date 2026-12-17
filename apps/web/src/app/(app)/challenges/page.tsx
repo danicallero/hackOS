@@ -1,37 +1,12 @@
-"use client";
+import { redirect } from "next/navigation";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
-import { useLocale } from "@/lib/i18n";
-import { ChallengesSheet } from "./challenges-sheet";
-
-/** `?company=<enterpriseId>` opens the page filtered by that company. */
-function FilteredChallenges() {
-  const { t } = useLocale();
-  const router = useRouter();
-  const requested = Number(useSearchParams().get("company")) || undefined;
-  const [companyId] = useState(requested);
-  // The filter outlives the link, so the address must not keep reapplying it.
-  useEffect(() => {
-    if (requested) router.replace("/challenges", { scroll: false });
-  }, [requested, router]);
-  return (
-    <ChallengesSheet
-      scope="all"
-      companyId={companyId}
-      header={(actions) => <PageHeader title={t("challenges")} secondaryActions={actions} />}
-    />
-  );
-}
-
-export default function ChallengesPage() {
-  return (
-    <PageLayout width="workspace">
-      <Suspense>
-        <FilteredChallenges />
-      </Suspense>
-    </PageLayout>
-  );
+/** Kept for shared links: the challenge sheet is a view of sponsor Logistics (H55). */
+export default async function ChallengesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ company?: string | string[] }>;
+}) {
+  const { company } = await searchParams;
+  redirect(sponsorLogisticsHref("challenges", typeof company === "string" ? company : undefined));
 }

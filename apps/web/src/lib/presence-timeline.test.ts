@@ -48,7 +48,10 @@ describe("web presence timeline model", () => {
       signal(2, "activity", "2026-07-15T09:00:00.000Z"),
       signal(3, "out", "2026-07-15T10:00:00.000Z"),
     ];
-    const rows = timelineRows(signals, [window(), window({ openedBy: "activity" })]);
+    const rows = timelineRows(signals, [
+      window(),
+      window({ start: "2026-07-15T09:00:00.000Z", openedBy: "activity" }),
+    ]);
 
     expect(rows.map(({ signal: item }) => item.id)).toEqual([3, 2, 1]);
     expect(rows[0]?.window).toBeNull();
@@ -66,5 +69,16 @@ describe("web presence timeline model", () => {
 
     expect(bounds.min.toISOString()).toBe("2026-07-15T08:00:30.000Z");
     expect(bounds.max.toISOString()).toBe("2026-07-15T09:00:30.000Z");
+  });
+
+  it("gives a help checkpoint no window and does not shift the later ones (H66)", () => {
+    const rows = timelineRows(
+      [signal(9, "help", "2026-07-15T07:00:00.000Z"), signal(1, "in", "2026-07-15T08:00:00.000Z")],
+      [window()],
+    );
+    expect(rows.map((row) => [row.signal.id, row.window?.openedBy ?? null])).toEqual([
+      [1, "in"],
+      [9, null],
+    ]);
   });
 });

@@ -41,7 +41,6 @@ export function UserPicker({
   onBlur,
   search,
   disabled,
-  inDialog = false,
   className,
   placeholder,
   minQueryLength = 0,
@@ -58,7 +57,6 @@ export function UserPicker({
   /** Resolves the dropdown options for a (possibly empty) query. */
   search: (query: string) => Promise<UserOption[]>;
   disabled?: boolean;
-  inDialog?: boolean;
   className?: string;
   placeholder?: string;
   /** Query length below which `search` isn't called at all. */
@@ -71,7 +69,7 @@ export function UserPicker({
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
 }) {
   const { t } = useLocale();
-  const { ref: anchorRef, portalProps, contentProps } = useDialogPortal(inDialog);
+  const { ref: anchorRef, portalProps } = useDialogPortal();
   const listboxId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -117,7 +115,6 @@ export function UserPicker({
       align="start"
       sideOffset={4}
       collisionPadding={8}
-      {...contentProps}
       id={listboxId}
       className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
     >

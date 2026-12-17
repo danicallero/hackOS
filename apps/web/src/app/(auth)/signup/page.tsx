@@ -79,14 +79,8 @@ function SignUpInner() {
       email: "",
       password: "",
       confirmPassword: "",
-      language,
     },
   });
-
-  // The top-bar language switch carries into the field until the visitor sets it here.
-  useEffect(() => {
-    if (!form.getFieldState("language").isDirty) form.setValue("language", language);
-  }, [language, form]);
 
   // Already signed in: no reason to show the sign-up form again.
   useEffect(() => {
@@ -109,7 +103,7 @@ function SignUpInner() {
       password: values.password,
       name: values.name,
       surname: values.surname,
-      language: values.language,
+      language,
       // Carried through to the verification email's redirect (#188): the API
       // decodes this back into `next` on /verify-email.
       ...(verificationCallbackURL ? { callbackURL: verificationCallbackURL } : {}),

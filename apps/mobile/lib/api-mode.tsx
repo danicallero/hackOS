@@ -1,7 +1,13 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { configureAuthClient, signOutForEnvironmentChange } from "./auth-client";
-import { DEVELOPMENT_API_URL, LOCAL_API_URL_OVERRIDE, PRODUCTION_API_URL, setApiUrl } from "./env";
+import {
+  API_URL,
+  DEVELOPMENT_API_URL,
+  LOCAL_API_URL_OVERRIDE,
+  PRODUCTION_API_URL,
+  setApiUrl,
+} from "./env";
 import { clearApiEnvironmentData } from "./storage-usage";
 import { resetUpgradeRequired } from "./upgrade-required";
 
@@ -38,6 +44,12 @@ function applyApiMode(mode: ApiMode): void {
   // Better Auth captures its base URL at creation, so replace the client
   // before any authenticated child is mounted.
   configureAuthClient(mode);
+}
+
+/** For headless launches: applies the persisted endpoint unless it is already active. */
+export async function restoreApiMode(): Promise<void> {
+  const mode = await readApiMode();
+  if (API_URL !== apiUrlFor(mode)) applyApiMode(mode);
 }
 
 interface ApiModeContextValue {

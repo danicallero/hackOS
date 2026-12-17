@@ -217,8 +217,9 @@ export function InviteUserDialog({
         if (!next) reset();
       }}
       trigger={
-        <Button>
-          <UserPlusIcon className="size-4" aria-hidden="true" /> {t("inviteUser")}
+        <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
+          <UserPlusIcon className="size-4" aria-hidden="true" />
+          <span className="max-sm:sr-only">{t("inviteUser")}</span>
         </Button>
       }
       className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
@@ -302,7 +303,6 @@ export function InviteUserDialog({
               <div className={fieldClass}>
                 <Label htmlFor="invite-roles">{t("rolesTitle")}</Label>
                 <MultiSelect
-                  inDialog
                   id="invite-roles"
                   options={roles.map((role) => ({ value: String(role.id), label: role.name }))}
                   value={roleIds}
@@ -326,7 +326,6 @@ export function InviteUserDialog({
               <Label htmlFor="invite-enterprise">{t("enterpriseLabel")}</Label>
               <EntityCombobox
                 id="invite-enterprise"
-                inDialog
                 options={enterprises}
                 value={enterpriseId}
                 onChange={(value) => setEnterpriseId(value)}
@@ -366,7 +365,6 @@ export function InviteUserDialog({
                 <Label htmlFor="invite-form">{t("lateFormLabel")}</Label>
                 <EntityCombobox
                   id="invite-form"
-                  inDialog
                   options={[{ id: "", name: t("lateFormPlaceholder") }, ...forms]}
                   value={enterpriseId ? "" : applicationId}
                   onChange={(value) => setApplicationId(value)}

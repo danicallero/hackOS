@@ -44,8 +44,7 @@ function profileSchema(t: Translate) {
     shirtSize: z.string(),
     foodIntolerances: z.array(z.string()),
     foodIntoleranceNotes: z.string().max(2000),
-    // #933: an explicit empty answer, distinct from never having answered.
-    noRestrictions: z.boolean(),
+    hasRestrictions: z.boolean(),
   });
 }
 
@@ -62,10 +61,8 @@ function valuesFromMe(me: Me): Values {
     shirtSize: me.shirtSize ?? NONE,
     foodIntolerances: (me.foodIntolerances ?? []).map(String),
     foodIntoleranceNotes: me.foodIntoleranceNotes ?? "",
-    noRestrictions:
-      me.dietaryConfirmedAt !== null &&
-      (me.foodIntolerances ?? []).length === 0 &&
-      !me.foodIntoleranceNotes?.trim(),
+    hasRestrictions:
+      (me.foodIntolerances ?? []).length > 0 || Boolean(me.foodIntoleranceNotes?.trim()),
   };
 }
 
@@ -152,6 +149,11 @@ function PersonalDetailsForm({
   // Dietary data takes one late write, then only staff change it.
   const dietaryLocked = me.dietaryLocked;
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The guided step asks outright: an untouched default is not an answer about somebody's food.
+  const asksDietary = Boolean(submitLabel) && part === "dietary" && !dietaryLocked;
+  const [dietaryChosen, setDietaryChosen] = useState(
+    me.dietaryConfirmedAt !== null || valuesFromMe(me).hasRestrictions,
+  );
   const isDirty = form.formState.isDirty;
   useUnsavedChangesGuard(isDirty);
   useEffect(() => onDirtyChange(isDirty), [onDirtyChange, isDirty]);
@@ -159,33 +161,31 @@ function PersonalDetailsForm({
 
   async function onSubmit(values: Values) {
     setSaveError(null);
-    const answeredDietary =
-      values.noRestrictions ||
-      values.foodIntolerances.length > 0 ||
-      values.foodIntoleranceNotes.trim() !== "";
-    if (!form.formState.isDirty) {
-      if (!submitLabel) return;
-      // Continuing without an answer would complete the step with nothing recorded.
-      if (part === "dietary" && !dietaryLocked && !answeredDietary) {
-        form.setError("noRestrictions", { message: t("dietaryAnswerRequired") });
-        return;
-      }
-      onSaved?.();
+    // Continuing past the onboarding step records the answer, also when it is none (#933).
+    const confirming = asksDietary && me.dietaryConfirmedAt === null;
+    if (asksDietary && !dietaryChosen) {
+      form.setError("hasRestrictions", { message: t("onboardingDietaryChoose") });
+      return;
+    }
+    if (!form.formState.isDirty && !confirming) {
+      if (submitLabel) onSaved?.();
       return;
     }
     const dirty = form.formState.dirtyFields;
     // Sending dietary fields records an answer (#933), so only send them when edited.
-    const dietaryEdited = Boolean(
-      dirty.foodIntolerances || dirty.foodIntoleranceNotes || dirty.noRestrictions,
-    );
-    // Same rule as the next-entry prompt: an empty answer must be "No restrictions".
+    const dietaryEdited =
+      confirming ||
+      Boolean(dirty.foodIntolerances || dirty.foodIntoleranceNotes || dirty.hasRestrictions);
+    const answer = values.hasRestrictions
+      ? values
+      : { ...values, foodIntolerances: [], foodIntoleranceNotes: "" };
     if (
       dietaryEdited &&
-      !values.noRestrictions &&
-      values.foodIntolerances.length === 0 &&
-      !values.foodIntoleranceNotes.trim()
+      answer.hasRestrictions &&
+      answer.foodIntolerances.length === 0 &&
+      !answer.foodIntoleranceNotes.trim()
     ) {
-      form.setError("noRestrictions", { message: t("dietaryAnswerRequired") });
+      form.setError("hasRestrictions", { message: t("dietaryAnswerRequired") });
       return;
     }
     try {
@@ -195,11 +195,11 @@ function PersonalDetailsForm({
         language: values.language,
         shirtSize: values.shirtSize === NONE ? null : values.shirtSize,
         ...(dietaryEdited && {
-          foodIntolerances: values.foodIntolerances.map(Number),
-          foodIntoleranceNotes: values.foodIntoleranceNotes || null,
+          foodIntolerances: answer.foodIntolerances.map(Number),
+          foodIntoleranceNotes: answer.foodIntoleranceNotes || null,
         }),
       });
-      form.reset(values);
+      form.reset(answer);
       await refresh();
       toast.success(t("profileUpdated"), { compactTitle: t("toastSaveProfile") });
       onSaved?.();
@@ -325,12 +325,19 @@ function PersonalDetailsForm({
               />
             </div>
           )}
-          {SHOWS[part].dietary && (
-            <section className="space-y-4 pt-2">
-              <h3 className="type-label text-muted-foreground">{t("dietaryRestrictions")}</h3>
-              <DietaryFields locked={dietaryLocked} />
-            </section>
-          )}
+          {SHOWS[part].dietary &&
+            (asksDietary ? (
+              <div className="space-y-4">
+                <DietaryFields
+                  question={{ answered: dietaryChosen, onAnswer: () => setDietaryChosen(true) }}
+                />
+              </div>
+            ) : (
+              <section className="space-y-4 pt-2">
+                <h3 className="type-label text-muted-foreground">{t("dietaryRestrictions")}</h3>
+                <DietaryFields locked={dietaryLocked} />
+              </section>
+            ))}
         </div>
         <div className="mt-6">
           <FormActions

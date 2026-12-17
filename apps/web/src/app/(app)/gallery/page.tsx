@@ -12,6 +12,7 @@ import { INDEXABLE_ROBOTS } from "@/lib/metadata";
 import type { NativeProject } from "@/lib/native-projects";
 import type { Language } from "@/lib/types";
 import { galleryContext } from "./data";
+import { GalleryClosed } from "./gallery-closed";
 import { GalleryProjectCard } from "./gallery-project-card";
 import { GalleryRefresh } from "./gallery-refresh";
 import { GalleryToolbar } from "./gallery-toolbar";
@@ -83,7 +84,7 @@ export default async function GalleryPage({
         <GalleryRefresh />
         <ProjectsSectionHeader />
         {closed ? (
-          <p className="text-muted-foreground">{closed}</p>
+          <GalleryClosed title={closed} />
         ) : (
           <p role="alert">{apiErrorText(error, t, t("apiErrorServer"))}</p>
         )}

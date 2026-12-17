@@ -43,13 +43,10 @@ describe("planning page instructions (H71)", () => {
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens from a toolbar button", async () => {
-    await render(<PageInstructions page="merch" body={body} variant="button" />);
-    expect(node.textContent).toBe("");
-    await act(async () =>
-      userEvent.setup().click(node.querySelector('[aria-label="sponsorPageInstructions"]')!),
-    );
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Bring items");
+  it("renders the text as Markdown", async () => {
+    await render(<PageInstructions page="merch" body={{ ...body, en: "- **Pens**\n- Socks" }} />);
+    expect(node.querySelectorAll("li")).toHaveLength(2);
+    expect(node.querySelector("strong")?.textContent).toBe("Pens");
   });
 
   it("renders nothing when unwritten", async () => {

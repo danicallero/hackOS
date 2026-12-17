@@ -17,8 +17,9 @@ window.matchMedia = vi.fn().mockReturnValue({
   removeEventListener: vi.fn(),
 });
 const session = vi.hoisted(() => ({ rep: true, manager: false }));
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn() }),
   usePathname: () => "/challenges",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -51,9 +52,10 @@ vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() },
 }));
 
+import { PageHeader } from "@/components/common/page-header";
 import { ApiError, api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
-import ChallengesPage from "./page";
+import { ChallengesSheet } from "./challenges-sheet";
 
 const mine = {
   id: 1,
@@ -86,6 +88,12 @@ function respond(shared: boolean) {
     return { challenges: [mine] };
   }) as typeof api.get);
 }
+const sheet = (
+  <ChallengesSheet
+    scope="all"
+    header={(actions) => <PageHeader title="challenges" secondaryActions={actions} />}
+  />
+);
 const requested = () => vi.mocked(api.get).mock.calls.map(([path]) => path);
 
 let root: Root;
@@ -127,7 +135,7 @@ function opener(title: string) {
 describe("cross-company challenges (H71)", () => {
   it("lists prize names and, once shared, other companies' challenges read-only", async () => {
     respond(true);
-    await render(<ChallengesPage />);
+    await render(sheet);
     expect(container.textContent).toContain("LaptopKeyboard");
     expect(container.textContent).toContain("Rival challenge");
     expect(container.textContent).toContain("Drone");
@@ -142,7 +150,7 @@ describe("cross-company challenges (H71)", () => {
 
   it("opens another company's row as a labelled, read-only detail", async () => {
     respond(true);
-    await render(<ChallengesPage />);
+    await render(sheet);
     await act(async () => opener("Rival challenge").click());
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("Build a rival thing");
@@ -151,22 +159,19 @@ describe("cross-company challenges (H71)", () => {
     expect(dialog.textContent).toContain("Bring a charger");
     expect(dialog.querySelector('a[href="https://example.com/drone"]')?.textContent).toBe("Drone");
     expect(dialog.querySelector("input, textarea")).toBeNull();
-    expect(dialog.textContent).not.toContain("editChallenge");
   });
 
-  it("links the representative's own row to the full editor", async () => {
+  it("opens the representative's own row in the full editor", async () => {
     respond(true);
-    await render(<ChallengesPage />);
+    await render(sheet);
     await act(async () => opener("Own challenge").click());
-    const link = [...document.querySelectorAll('[role="dialog"] a')].find(
-      (a) => a.textContent === "editChallenge",
-    );
-    expect(link?.getAttribute("href")).toBe("/challenges/1");
+    expect(push).toHaveBeenCalledWith("/challenges/1");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("does not ask for other companies' challenges while the page is not shared", async () => {
     respond(false);
-    await render(<ChallengesPage />);
+    await render(sheet);
     expect(container.textContent).toContain("Own challenge");
     expect(container.textContent).not.toContain("Rival challenge");
     expect(requested()).not.toContain("/api/sponsor-challenges");
@@ -175,7 +180,7 @@ describe("cross-company challenges (H71)", () => {
   it("keeps a judge who is not a representative away from the sponsor endpoints", async () => {
     session.rep = false;
     respond(true);
-    await render(<ChallengesPage />);
+    await render(sheet);
     expect(requested().filter((path) => path.startsWith("/api/sponsor"))).toEqual([]);
   });
 
@@ -184,7 +189,7 @@ describe("cross-company challenges (H71)", () => {
     session.manager = true;
     respond(false);
     vi.mocked(api.put).mockResolvedValue({ body: { en: "", es: "", gl: "" }, shared: true });
-    await render(<ChallengesPage />);
+    await render(sheet);
     const user = userEvent.setup();
     await act(async () =>
       user.click(container.querySelector('[aria-label="sponsorPageSettings"]')!),
@@ -201,7 +206,7 @@ describe("cross-company challenges (H71)", () => {
     [503, "apiErrorServer", true],
   ])("explains a %i and offers retry only when it can help", async (status, message, retry) => {
     vi.mocked(api.get).mockRejectedValue(new ApiError(status, "error", "Failed"));
-    await render(<ChallengesPage />);
+    await render(sheet);
     expect(container.textContent).toContain(message);
     expect(container.textContent?.includes("retry")).toBe(retry);
   });

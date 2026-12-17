@@ -430,19 +430,12 @@ staff to re-record any scan that existed only in the old queue. If the OS
 refuses deletion, queue initialization fails closed and retries later, so the
 old identity-bearing file is not used while it remains present.
 
-### Web staff scanner
+### Web staff storage
 
-`apps/web/src/lib/offline-queue.ts` stores pending meal
-scans as AES-GCM ciphertext in browser `localStorage`, with a non-extractable
-per-owner key in IndexedDB and the owner ID authenticated as additional data.
-The legacy plaintext key is removed rather than migrated or replayed. Queue
-loads/syncs are owner-scoped, account closure removes the envelope and key,
-and stale participant rejections discard the queued credential. A browser
-that stays offline cannot receive a central tombstone and there is no remote
-wipe for an unreachable browser; device/browser retirement and closure remain
-an operational residual window, not a hidden identity mapping.
-`clearWebAccountData()` also clears the app-owned local/session-storage
-namespace during closure.
+The web has no scanner or offline queue; scanning is done in the mobile app.
+`clearWebAccountData()` clears the app-owned local/session-storage namespace
+during closure, including ciphertext left by the retired web meal queue, and
+deletes that queue's IndexedDB key store.
 
 ### Wallets, logs, backups
 
@@ -499,10 +492,6 @@ The following races are covered:
   is idempotent, and retry jobs are bounded.
 
 Remaining non-transactional limits are offline devices and external providers.
-The web queue has an owner-bound encrypted storage path, but an offline browser
-cannot receive a central tombstone until it reconnects; device/browser
-retirement and closure are covered as an operational control rather than a
-hidden identity mapping.
 
 ## 13. Apple App Store review
 
@@ -629,7 +618,7 @@ synthetic identity-shaped `users` row.
 | `rooms`, `room_*`, `queue_settings`: assignments/actors/config | Shared config | Venue/judging | Null subject assigner; shared config survives | No | No subject audit fields. |
 | `scanner_revoked_badges` / `_tickets`: keyed credential digest | Empty | Offline safety | Survives as an unlinked global keyed-digest security denylist entry | No | This is security metadata, not participant audit data or a mapping. Normal badge rotation may reuse an old physical badge after the assignment boundary; credentials retired with an account remain permanently tombstoned so late offline scans cannot resolve to a replacement participant (F07/A30). |
 | `wallet/provider payloads`, provider logs | External credential | Wallet/notification | Provider-specific revocation/expiry | No | Outside Postgres; operations confirmation required. |
-| Browser/native/offline queues | Empty | Offline logistics | Encrypt and owner-scope web/native queues; wipe on closure; stale items reject/delete; unreachable devices retain until reconnect/device retirement | No | Device copies need an operational control; ciphertext at rest is not a remote wipe. |
+| Browser/native/offline queues | Empty | Offline logistics | Encrypt and owner-scope native queues; wipe on closure; stale items reject/delete; unreachable devices retain until reconnect/device retirement | No | Device copies need an operational control; ciphertext at rest is not a remote wipe. |
 | Reverse-proxy/app logs, analytics, error logs, DB backups/WAL, S3 versions | Infrastructure | All operations | Repository has no purge implementation; apply retention/purge policy | No | Not silently claimed deleted. |
 
 ## 15. Tests and validation matrix
@@ -647,7 +636,7 @@ Implemented or updated in this branch:
 | Repeated anonymization | Self-service idempotency replay test; pending action cannot change. |
 | API/storage failure halfway through | Retry/error handling is covered by the service contract; provider-failure integration fixture remains a release-gate test. |
 | Sessions, refresh credentials and push tokens | Self-service test inserts/deletes `accounts`, `sessions`, `tickets` and `push_tokens`; wallet rows are covered by deletion tests. |
-| Stale offline staff cache / sync after anonymization | Native scanner sync tests and web stale badge rejection path; device-never-reconnects is an operational test. |
+| Stale offline staff cache / sync after anonymization | Native scanner sync tests; device-never-reconnects is an operational test. |
 | Meal and dietary data | Meal inbox minimization tests; dietary fields are excluded from anonymous row. |
 | Judging and team relationships | Project/queue cleanup tests and shared sponsor-anchor regression. |
 | Synthetic fixture read/write isolation | `apps/api/test/identity/review-fixtures.test.ts`, `apps/api/test/applications/files-export.test.ts` and `apps/api/test/exports/bundle-leakage.test.ts` cover ordinary-admin visibility, response/DSR target isolation, synthetic global-export exclusion, and refusal to build a personal export bundle. |

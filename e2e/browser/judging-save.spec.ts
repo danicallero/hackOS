@@ -51,5 +51,10 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await expect.poll(() => judging.review.scores.score).toBe(7);
   await page.screenshot({ path: "artifacts/judging-save-recovered.png", fullPage: true });
   await submit.click();
+  // The team is inside but has not started, so submitting asks first (H36).
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Submit review", exact: true })
+    .click();
   await expect.poll(() => judging.review.status).toBe("submitted");
 });

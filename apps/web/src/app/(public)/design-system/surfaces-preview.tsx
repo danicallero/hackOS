@@ -187,7 +187,7 @@ export function SurfacesPreview() {
       <EditorPreview open={editorOpen} onOpenChange={setEditorOpen} />
       <SectionCard variant="plain" title={t("surfaceFeedback")}>
         <ActionGroup>
-          {(["saved", "unsaved", "saving", "error"] as const).map((state) => (
+          {(["unsaved", "saving", "error"] as const).map((state) => (
             <SaveStatus key={state} state={state} />
           ))}
         </ActionGroup>

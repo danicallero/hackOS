@@ -392,27 +392,26 @@ describe("H63 helper profile detail", () => {
     });
   });
 
-  it("shows no affiliation for a hidden enterprise", async () => {
+  it("lists a company's people only once the company is published", async () => {
     const viewer = await createUserWithCapabilities(participantCaps);
     const h = await helper([], { scheduled: false, present: false });
     const { rows } = await pool.query(
-      `INSERT INTO enterprises (name, visibility, logo_url, logo_negative_url)
-       VALUES ('Hidden Co', 'hidden', 'https://example.com/a.png', 'https://example.com/b.png')
-       RETURNING id`,
+      `INSERT INTO enterprises (name, visibility) VALUES ('Unannounced', 'hidden') RETURNING id`,
     );
     await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
       rows[0].id,
       h,
     ]);
-    const hidden = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
-    expect(hidden.json()).toMatchObject({
-      affiliation: null,
-      affiliationLogoUrl: null,
-      affiliationLogoNegativeUrl: null,
-    });
+    const listed = async () =>
+      (await call("GET", "/api/helpdesk/helpers", viewer))
+        .json()
+        .helpers.map((card: { userId: number }) => card.userId);
+    expect(await listed()).toEqual([]);
+    expect((await call("GET", `/api/helpdesk/helpers/${h}`, viewer)).statusCode).toBe(404);
     await pool.query(`UPDATE enterprises SET visibility = 'visible' WHERE id = $1`, [rows[0].id]);
-    const visible = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
-    expect(visible.json()).toMatchObject({ affiliation: "Hidden Co" });
+    expect(await listed()).toEqual([h]);
+    const shown = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
+    expect(shown.json()).toMatchObject({ affiliation: "Unannounced" });
   });
 
   it("returns the public-profile entry honoring switches, without scan consent or diary rows", async () => {
@@ -1083,6 +1082,46 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(away.json().routing).toBe("matched");
   });
 
+  it("limits a sponsor to their company's challenges, the ones added later included (H65)", async () => {
+    const mine = await enterprise();
+    const theirs = await challenge(await enterprise());
+    const p1 = await createUserWithCapabilities(participantCaps);
+    const p2 = await createUserWithCapabilities(participantCaps);
+    const p3 = await createUserWithCapabilities(participantCaps);
+    const t = await topic("Infra", p1);
+    const rep = await sponsorHelper(mine, [t]);
+    const put = (who: number, body: Record<string, unknown>) =>
+      call("PUT", "/api/me/helper-profile", who, { published: true, topicIds: [t], ...body });
+    const set = await put(rep, { ownChallengesOnly: true });
+    expect(set.statusCode, set.body).toBe(200);
+    expect(set.json()).toMatchObject({ ownChallengesOnly: true, company: expect.any(String) });
+
+    // No challenge of their own yet: they are asked about nothing.
+    const foreign = await ask(p1, { other: false, topicIds: [t], challengeId: theirs });
+    const general = await ask(p2, { other: true });
+    expect(foreign.json().routing).toBe("none");
+    expect(general.json().routing).toBe("none");
+    const open = async () =>
+      (await call("GET", "/api/helpdesk/inbox?scope=open", rep))
+        .json()
+        .requests.map((r: { id: number }) => r.id);
+    expect(await open()).toEqual([]);
+    const claim = await call("POST", `/api/helpdesk/requests/${foreign.json().id}/claim`, rep, {
+      mode: "on_my_way",
+    });
+    expect(claim.statusCode).toBe(404);
+
+    const added = await ask(p3, { other: true, challengeId: await challenge(mine) });
+    expect(added.json().notifiedCount).toBe(1);
+    expect(await open()).toEqual([added.json().id]);
+
+    // Omitting it keeps the choice; leaving the company ends its effect.
+    expect((await put(rep, {})).json().ownChallengesOnly).toBe(true);
+    await pool.query("DELETE FROM sponsors WHERE user_id = $1", [rep]);
+    expect(await open()).toHaveLength(3);
+    expect((await put(await helper([t]), { ownChallengesOnly: true })).statusCode).toBe(400);
+  });
+
   it("offers sponsor representatives the hidden challenges of their own company (H65)", async () => {
     const own = await enterprise();
     const other = await enterprise();
@@ -1123,7 +1162,7 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(profile.challengeOptions.map((o: { id: number }) => o.id).sort()).toEqual(
       [c1, c2].sort(),
     );
-    expect(profile).not.toHaveProperty("ownChallengesOnly");
+    expect(profile).toMatchObject({ company: null, ownChallengesOnly: false });
 
     const foreign = await call("PUT", "/api/me/helper-profile", mentor, {
       published: true,

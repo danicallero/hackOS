@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   save: vi.fn(),
   putHelper: vi.fn(),
+  expire: vi.fn(),
   helper: null as unknown,
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/mentor-profile", async (importOriginal) => ({
   readMentorProfile: mocks.read,
   saveMentorProfile: mocks.save,
 }));
+vi.mock("@/lib/server-state", () => ({ expireServerStatePrefix: mocks.expire }));
 vi.mock("@/lib/api", () => ({ api: { put: mocks.putHelper } }));
 vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ canAny: () => false }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
@@ -67,6 +69,8 @@ const helperProfile = (over: Record<string, unknown> = {}) => ({
   topics: [{ id: 5, name: "Design" }],
   challengeIds: [3],
   challengeOptions: [],
+  company: null,
+  ownChallengesOnly: false,
   preview: { userId: 7 },
   ...over,
 });
@@ -97,7 +101,7 @@ class ResizeObserverStub {
 
 beforeEach(() => {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = ResizeObserverStub;
-  for (const mock of [mocks.read, mocks.save, mocks.putHelper]) mock.mockReset();
+  for (const mock of [mocks.read, mocks.save, mocks.putHelper, mocks.expire]) mock.mockReset();
   mocks.helper = helperProfile();
   mocks.putHelper.mockResolvedValue(helperProfile());
   container = document.createElement("div");
@@ -134,6 +138,9 @@ describe("MentorProfileEditor", () => {
       challengeIds: [3],
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
+    // The request lists behind this page must offer "claim" again (H66).
+    expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "home"]);
+    expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "request"]);
   });
 
   it("offers one always-enabled primary action in a guided flow and hides the save status", async () => {
@@ -168,5 +175,34 @@ describe("MentorProfileEditor", () => {
     await act(async () => undefined);
     expect(container.querySelector<HTMLButtonElement>("button[role=switch]")?.disabled).toBe(true);
     expect(container.textContent).toContain("mentorPublishOwnConsent");
+  });
+
+  it("lets a sponsor take only their company's requests, even before it has challenges (H65)", async () => {
+    mocks.read.mockResolvedValue(profile());
+    mocks.helper = helperProfile({ company: "Acme", challengeIds: [] });
+    mocks.save.mockResolvedValue(profile());
+    mocks.putHelper.mockResolvedValue(helperProfile());
+    await mount();
+    const own = [...container.querySelectorAll("label")].find(
+      (label) => label.textContent === "helpDeskOwnChallengesOnly",
+    );
+    await act(async () => document.getElementById(own?.htmlFor ?? "")?.click());
+    await submit();
+    expect(mocks.putHelper).toHaveBeenCalledWith(
+      "/api/me/helper-profile",
+      expect.objectContaining({ ownChallengesOnly: true }),
+    );
+  });
+
+  it("replaces the challenge picker with the company rule, and offers it to sponsors only", async () => {
+    mocks.read.mockResolvedValue(profile());
+    const options = { challengeOptions: [{ id: 3, name: "Maps" }] };
+    mocks.helper = helperProfile({ ...options, company: "Acme", ownChallengesOnly: true });
+    await mount();
+    expect(container.textContent).not.toContain("helpDeskChallengeAlerts");
+    mocks.helper = helperProfile(options);
+    await mount();
+    expect(container.textContent).toContain("helpDeskChallengeAlerts");
+    expect(container.textContent).not.toContain("helpDeskOwnChallengesOnly");
   });
 });

@@ -1,8 +1,11 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
+import { safeReturnPath } from "@/lib/return-path";
 
 /**
  * Mentoring in My profile (H61, H62): one publication switch for the mentor and
@@ -11,6 +14,15 @@ import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
  */
 export function MentoringSection({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const own = useOwnHelperProfile();
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const published = own.data?.published;
+  const previous = useRef(published);
+  useEffect(() => {
+    const justPublished = previous.current === false && published === true;
+    previous.current = published;
+    if (justPublished && next) router.replace(safeReturnPath(next));
+  }, [published, next, router]);
   return (
     <MentorProfileEditor
       onDirtyChange={onDirtyChange}

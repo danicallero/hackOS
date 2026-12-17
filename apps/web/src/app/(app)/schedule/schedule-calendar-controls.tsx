@@ -12,15 +12,15 @@ import {
   ScheduleFormModal,
 } from "./schedule-form-modal";
 
-type View = "list" | "calendar";
+export type ScheduleView = "list" | "calendar";
 export function useScheduleView() {
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<ScheduleView>("list");
   useEffect(() => {
     try {
       if (localStorage.getItem("schedule-view") === "calendar") setView("calendar");
     } catch {}
   }, []);
-  function chooseView(next: View) {
+  function chooseView(next: ScheduleView) {
     setView(next);
     try {
       localStorage.setItem("schedule-view", next);
@@ -32,17 +32,17 @@ export function ScheduleViewSwitch({
   view,
   onChange,
 }: {
-  view: View;
-  onChange: (view: View) => void;
+  view: ScheduleView;
+  onChange: (view: ScheduleView) => void;
 }) {
   const { t } = useLocale();
   return (
-    <fieldset aria-label={t("scheduleView")} className="flex gap-1">
+    <fieldset aria-label={t("scheduleView")} className="flex rounded-full border p-0.5">
       {(["list", "calendar"] as const).map((value) => (
         <Button
           key={value}
           size="sm"
-          variant={view === value ? "secondary" : "outline"}
+          variant={view === value ? "secondary" : "ghost"}
           aria-pressed={view === value}
           onClick={() => onChange(value)}
         >

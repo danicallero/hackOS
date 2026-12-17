@@ -281,7 +281,11 @@ The page refetches on the `directory` topic's `domain.changed` and when the
 window regains focus. Without event access it shows access denied.
 
 People are added on mobile, which has the scanner; the web diary shows and
-edits what was saved.
+edits what was saved. Both empty tabs say so: who or what will appear there and
+that it is scanned with the app.
+
+Mobile explains the tab with a tutorial on the first visit; the (?) left of the
+wallet button reopens it (`mobile.md`).
 
 ### Collection
 
@@ -298,7 +302,7 @@ last, then name), collected or not, so uncollected companies sit among the
 collected ones as a nudge to scan them; tag codes are never
 included.
 
-The enterprise page has a Tags tab (`stand-tags-card.tsx`, `?tab=stand`) for
+The enterprise page has a Tags section (`stand-tags-card.tsx`, `?tab=stand`) for
 staff with `sponsors:manage`; representatives neither see it nor can read the
 tags through the API. Each tag shows its kind, optional label, full code with a
 copy button, creation date and, for QR codes, a preview of the tag link with a
@@ -306,7 +310,7 @@ download of the API's printable SVG.
 Staff link an NFC tag or wristband by serial number (separators stripped,
 uppercased; a malformed code, a wristband that is a badge or a tag of another
 company shows an inline error), add a QR code, edit a tag's label and remove
-a tag after confirmation. While the company is not scannable the tab says
+a tag after confirmation. While the company is not scannable the section says
 attendees cannot collect it yet and offers "Turn on scanning".
 
 ### Company tags (staff)
@@ -314,7 +318,7 @@ attendees cannot collect it yet and offers "Turn on scanning".
 `/company-tags` (`apps/web/src/app/(app)/company-tags/`, Sponsors workspace,
 `sponsors:manage`) is one dense table of every enterprise, on the Users list
 pattern (`ListToolbar`, `FilterMenu`, `DataTable`): logo and name (linking to
-the enterprise's Tags tab), visibility (visible, scheduled or hidden), a
+the enterprise's Tags section), visibility (visible, scheduled or hidden), a
 Scannable switch (optimistic, rolled back with a toast on failure) and its
 tags, each as a chip with kind, label, the serial number (NFC; QR tokens are
 shortened to `STAND-…XXXX`) and a copy button for the full code. Filters:

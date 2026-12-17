@@ -54,7 +54,9 @@ the hosting window's safe area; the React Native row owns their spacing.
 
 **Android parity with iOS chrome.** Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
 
-**Notification permission.** Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined.
+**Notification permission.** Nothing asks for it at launch. `notification-permission-gate.ts` holds the question until the onboarding journey is read: while its notifications step is open, that step asks (with the phases of its bar filling thirds); otherwise the app asks once, after the opening animation, and only while the permission is still undetermined. The gate also records when that question is settled, so a first-visit tutorial never opens under the system alert.
+
+**First-visit tutorials (H38, #934, #935).** `PagedTutorial` (`components/paged-tutorial.tsx`) is the one shell: paged steps in the onboarding's format, each with the real component as its example, `StepNavigationRow`, Skip until the last step and opacity-only motion with Reduce Motion. A step whose example has Liquid Glass sets `glass`: it slides in without fading (and does not animate with Reduce Motion), because glass never renders under a parent that fades in. My queues (`queue-tutorial.tsx`, from its help circle), the profile's eyes (`profile-visibility-tutorial.tsx`) and Contacts (`contacts-tutorial.tsx`) only supply steps. The last two open by themselves through `useFirstVisitTutorial`: once per install with the coach marks' SecureStore flags (sign-out clears them), only on the focused screen, after the onboarding journey is read and the notification question is settled. Another overlay closes the tutorial without marking it seen, so it returns on a later visit; only Skip or Done counts.
 
 **Sheet grabber.** Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
 
@@ -288,9 +290,13 @@ distributed to other Expo Router apps without importing hackOS code.
   Scanner — and Queue,
   Diary, Account, and any secondary operations join them directly while five
   fit, moving to Others only beyond that. Wallet is not a tab: a
-  back-button-sized glass circle at the top-left of Account's scrolling content
-  (it scrolls away with the content, on both platforms) opens it (H28), as does
-  the wallet button in Contacts. `components/account-wallet.tsx` shows it in a
+  glass capsule at the top-left of Account's scrolling content, with the wallet
+  symbol and the word Ticket (`RolePill`, the shape the holder's role takes on the
+  wallet stage), opens it (H28), as does the wallet button in Contacts. The capsule
+  scrolls away with the content on both platforms, and where it would touch the
+  centered avatar (a narrow phone, large text) the avatar starts below it
+  (`accountAvatarDrop`). Beside a side column or on iPad it is a native toolbar
+  item, which shows only the symbol and carries Ticket as its accessible name. `components/account-wallet.tsx` shows it in a
   transparent modal over the whole display: a card grows out of the button into
   the wallet and folds back into it, and the QR modules spread from the center
   (`components/reveal-qr.tsx`). Reduce Motion fades instead. Pulling the dark
@@ -706,7 +712,7 @@ only for its framework-neutral principles.
   session-bound profile; it never searches or restores another account's
   cache. When the device reports no connectivity at launch, `useMe` enters
   that offline profile on its own, so the app opens straight onto the cached
-  Schedule without waiting for the request to time out. Schedule renders its stored agenda first and revalidates in place; devices with the activity-scan capability also refresh that stored agenda at launch and on every foreground, so the offline scanner stays reachable from the latest schedule. On iOS the silent queue/schedule-reminder wake (`content-available`, no new entitlement or native module) also refreshes it in the background. Without a stored agenda, Schedule shows timeline skeleton rows instead of a spinner. A persistent recovery error still shows retry and one local
+  Schedule without waiting for the request to time out. Schedule renders its stored agenda first and revalidates in place; devices with the activity-scan capability also refresh that stored agenda at launch and on every foreground, so the offline scanner stays reachable from the latest schedule. On iOS the silent queue/schedule-reminder wake (`content-available`, no new entitlement or native module) also refreshes it in the background. Those devices also register a periodic `expo-background-task` (`lib/schedule-background-task.ts`: BGTaskScheduler on iOS, WorkManager on Android, 15 min minimum interval), unregistered on sign-out or loss of the capability. The OS decides when it runs, iOS often much later than asked and never for a force-quit app, so it is a top-up with no freshness guarantee. iOS skips it on simulators. The module is native, so the change ships only with a new build. Without a stored agenda, Schedule shows timeline skeleton rows instead of a spinner. A persistent recovery error still shows retry and one local
   `Back to sign in` action.
 
 Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.
@@ -862,18 +868,23 @@ they are not device screenshots or proof of native toolbar behavior.
   `lib/networking-profile.ts`). It is a full screen on the activity editor's
   surfaces and is always the editor: X leaves without saving, the checkmark saves
   and closes. A glass panel docked at the bottom, as wide as the cards, holds the
-  "Share my profile" switch, "More info" (a glass card: wristband scanning, public
+  "Share my profile" switch with a line saying what the checkmark will do (shared,
+  not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, public
   event screens, which can be photographed or copied, and turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
-  (`PersonProfileScreen` with `preview`; nothing there writes). Turning sharing on
-  asks for confirmation with the full notice (#934, #935). Opened from
-  onboarding while nothing is shared, the panel's switch is a "Share" button that
-  asks for the same confirmation, saves and returns.
+  (`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
+  only control that saves: the switch just changes the draft, and a save that
+  starts sharing first asks for confirmation with the full notice (#934, #935);
+  canceling it keeps the edits. Opened from onboarding while nothing is shared, the
+  switch starts on, so the checkmark shares right away (after that confirmation).
   The card keeps its layout and is edited in place: headline under the name,
   bio and where-to-find-you as inputs, the account photo through
   `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
-  tile; closed (`eye.slash`) means scanners do not get it, and the element stays
+  tile; open is a filled circle, closed (`eye.slash`) a hollow one that means
+  scanners do not get it, and the label reads the field and its state ("Project,
+  Hidden"). A one-step tutorial explains the eye the first time the editor opens,
+  and "More info" keeps the same explanation. A hidden element stays
   on screen grayed instead of disappearing (while projects are hidden the card
   carries none, so the last ones seen, or a placeholder row, are shown grayed).
   Saving is `PUT /api/me/public-profile` under one `Idempotency-Key` per change
@@ -922,14 +933,18 @@ they are not device screenshots or proof of native toolbar behavior.
   disabled, and offline the last cached plan is shown read-only.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
-  one step at a time: food, public profile, mentor profile, attendance and email
+  one step at a time: food, public profile, mentor profile, RSVP and email
   notifications. It and `/notification-onboarding` take the full screen and cannot
   be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
   completed on any device, skipped or declined never returns; "Remind me
-  later" defers to the next morning and the server brings the step back. Public
-  profile and mentor start with why and an opt-out ("No thanks" / hidden
-  profile saved with `completeOnboarding`), and complete only after the profile
-  is actually shared or published. The notifications step first registers this
+  later" defers to the next morning and the server brings the step back. Food and
+  RSVP open with why the organization asks. Public
+  profile and mentor start with why, and each way out (opting out, not
+  being a mentor, later) says what it means under its label; opting out of the
+  public profile saves it hidden with `completeOnboarding`. Both complete only after
+  the profile is actually shared or published. Food answered elsewhere is read back
+  once per phone, with Change while it is still editable and a pointer to the staff
+  once it is locked. The notifications step first registers this
   phone for push; when it is registered it walks three sub-steps with the same
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
@@ -1163,7 +1178,9 @@ they are not device screenshots or proof of native toolbar behavior.
   `AnnouncementFormModal` field-for-field (H50) — same
   audience/specific-recipient targeting exclusivity, per-announcement
   channel candidates, and the notify-only-vs-screen-placed window
-  distinction. The recipient picker hits
+  distinction. It states who will receive the announcement and disables save
+  without a destination; a stored announcement with none reads as having no
+  recipients. The recipient picker hits
   `GET /api/announcements/recipient-candidates`
   (`lib/announcements-admin.ts`'s `fetchAnnouncementRecipientCandidates`),
   scoped to `ANNOUNCEMENTS_MANAGE` rather than the broader `USERS_READ`,
@@ -1304,7 +1321,8 @@ they are not device screenshots or proof of native toolbar behavior.
   admin's `ScheduleFormModal` field-for-field (including the
   responsible-person picker, ordered speakers and linked companies from
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
-  replace-all `speakerUserIds`/`enterpriseIds`). The editor's options are six rows: type,
+  replace-all `speakerUserIds`/`enterpriseIds`; the same picker adds speakers without an
+  account by name, sent as `guestSpeakers`, listed after the accounts, H69). The editor's options are six rows: type,
   audience, publishing (with the Live Activity opt-in), attendance (check-in scan and RSVP),
   speakers and companies, and staff information (coordinators, contact note, notes). Speakers and companies, and
   staff information, open as full screens like the description; audience, publishing and
@@ -1386,7 +1404,18 @@ they are not device screenshots or proof of native toolbar behavior.
   way back. Android draws the page's own wash instead of a blur; reduced motion
   keeps the fade and drops the rise.
 
+- **Empty list (H19, H20).** It says that projects are created, submitted and viewed here or
+  on the web, and when creating is not
+  offered, why: `projectCreationHold` (`@hackos/shared/event-dates`) reads the public
+  event dates and answers the opening date, the passed deadline or, when the dates do
+  not prove a reason (no event access, dates unset, unreadable, or a past edition),
+  only that projects cannot be created right now. The web page uses the same helper.
+
 ### Event diary (#935)
+
+The first visit opens a three-step tutorial (scan a wristband, see a shared profile,
+collect companies); the (?) in the header, left of the wallet button on both segments, reopens it, like the one in My queue. A visit that
+starts with a scan, a tag link or another overlay postpones it to the next visit.
 
 `components/diary-screen.tsx`, routed as `app/(tabs)/diary/index.tsx` (its own
 `Stack`, like Schedule, so the screen can drive a native header) when the tab
@@ -1421,14 +1450,15 @@ scrolls behind it, which turned a dynamic-color title white for a moment over
 the blue scan pill (Activities has the same fix). The native search
 (`headerSearchBarOptions`, `integratedButton` placement) and the favorites
 star, a native `Stack.Toolbar.Button` (`star` / `star.fill`) drawn as the same
-circle as the search button, sit on the right, with a wallet button after them (`wallet.pass`) that opens the
+circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the
 badge/ticket wallet in a full-screen modal (`WalletModal` in
 `components/account-wallet.tsx`, the same `WalletScreen` and close button as
 Account's overlay, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
-badge, and each card's slide follows from its own index. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-`LegacyScreenHeader`: the title, a glass star toggle, the wallet button and the search button that
+badge, and each card's slide follows from its own index. iOS 26 folds bar items that do not fit into a "…" menu, so the title
+is `title2` below 400pt and follows the text setting only from 440pt. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
+`LegacyScreenHeader`: the title, the (?), the wallet button, and the star and search button that
 expands into the field. Search and the star apply to People only, and only
 once it has someone to search; on Companies the native search and the star are
 removed (`LegacyScreenHeader`'s `searchEnabled` hides its search button) and leaving People clears the query.
@@ -1495,7 +1525,7 @@ RSVP (`GET /api/schedule/:id/rsvp`).
 
 **Speakers and companies on activities.** The schedule detail lists Speakers
 (avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
-after the description. One company sits under the title; several get their own
+after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several get their own
 Companies list (logo, name; opens `companies/[id]`), from the item's optional
 `speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile
 shows every company they belong to (`enterprises`, one row each, opening its
@@ -2029,8 +2059,10 @@ list (queue order for the open queue, newest, oldest, by challenge) and filters 
 challenge; the choice is kept for the session per list (`lib/help-list-prefs.ts`). An empty
 list uses the shared empty state.
 Support team, My support profile (opens the help desk settings page) and Support coverage follow as one
-grouped list, each gated by capability; a gear menu (Coverage, My support profile) sits left of the Request help
-button, which is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
+set of bar destinations, each gated by capability, left of the Request help button: a person who only has
+Support team gets that destination as its own button (`person.2`) on every platform, and two or more share the
+"..." menu. Holders of `helpdesk:offer` get the menu from the first frame, before `GET /api/me/helper-profile`
+answers, so the button never changes shape while it loads. Request help is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
 helper actions.
 
 **Opening hours (H64).** `lib/use-help-schedule.ts` reads `GET /api/helpdesk/schedule`
@@ -3336,7 +3368,7 @@ catalog deletion. See [question-owned libraries](./form-libraries.md).
 
 ### Responsive Account and Wallet (H28, H55)
 
-Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Wallet action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
+Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
 
 Android navigation responds to the current window. Compact passport proportions use a rail; tall covers keep the phone bottom bar. Opened windows at least 640 × 600 dp use list/detail panes, including portrait folds; narrower or short landscape windows keep one pane. This is window geometry, not physical hinge occlusion detection. The overflow hub uses the same visible-tab budget as the bar, lists only hidden destinations, and redirects to Account when none remain.
 

@@ -9,6 +9,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
+import {
+  editableTableCellProps,
+  editableTableControlProps,
+} from "@/components/common/editable-table-grid";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageToolbar } from "@/components/common/page-toolbar";
@@ -30,6 +34,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -97,17 +102,27 @@ export interface Column<T> {
   sortValue?: (row: T) => string | number;
   /** Sortable without a `sortValue`: the order comes from the server (see `sort`). */
   sortable?: boolean;
+  /** Cell of the totals row that closes the table, over all of `data`; any column with one adds the row. Not shown by `renderMobileRow`. */
+  footer?: React.ReactNode;
   align?: "left" | "right" | "center";
   className?: string;
   headerClassName?: string;
   /** e.g. "w-40". Any column with a width switches the table to fixed layout so widths stay put across pages and sorts; columns without one share the rest. */
   width?: string;
+  /** The cell is an inline editor (`editable-cells`), which owns its focus and overflow; needs `grid`. */
+  editable?: boolean;
   /** Accessible column name when the visual header is not plain text. */
   sortLabel?: string;
 }
 
 interface DataTableProps<T> {
   columns: Column<T>[];
+  /**
+   * Editable table: open on the page under a tinted header, with spreadsheet
+   * keyboard navigation between cells. The value is the data-attribute prefix
+   * the inline editors of `editable` columns are given as their own `grid`.
+   */
+  grid?: string;
   data: T[];
   getRowId: (row: T) => string;
   /** Context actions per row: icon buttons, overflowing into "⋯". */
@@ -219,7 +234,24 @@ const ACTIONS_WIDTH = [
 /** Fits the longest translated label of a `showLabel` action. */
 const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
+/** The rule that sets a totals row apart from the hairlines between records. */
+export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
+
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
+
+/** A column after a right-aligned one needs room, or its text reads as part of the number. */
+function followsNumbers<T>(columns: Column<T>[], index: number) {
+  return columns[index - 1]?.align === "right" && columns[index]?.align !== "right";
+}
+
+function visibleText(element: Element): string {
+  return Array.from(element.childNodes, (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+    if (!(node instanceof Element) || node.classList.contains("sr-only")) return "";
+    const text = visibleText(node);
+    return window.getComputedStyle(node).display === "inline" ? text : ` ${text} `;
+  }).join("");
+}
 
 function DataTableCell({ children, className }: { children: React.ReactNode; className?: string }) {
   const descriptionId = useId();
@@ -238,11 +270,14 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
       const truncated =
         hasOverflow(cell) ||
         Array.from(cell.querySelectorAll<HTMLElement>("*")).some(
-          (element) => Boolean(element.textContent?.trim()) && hasOverflow(element),
+          (element) =>
+            !element.closest(".sr-only") &&
+            Boolean(visibleText(element).trim()) &&
+            hasOverflow(element),
         );
       setOverflowing(truncated);
       if (truncated) {
-        setFullValue(cell.textContent?.trim() ?? "");
+        setFullValue(visibleText(cell).replace(/\s+/g, " ").trim());
       }
     };
     measure();
@@ -361,6 +396,7 @@ function useTableLayout(enabled: boolean) {
  */
 export function DataTable<T>({
   columns,
+  grid,
   data,
   getRowId,
   rowActions,
@@ -395,7 +431,9 @@ export function DataTable<T>({
   const { t } = useLocale();
   const { ref: cardRef, wide } = useTableLayout(Boolean(renderMobileRow));
   const showTable = !renderMobileRow || wide !== false;
-  const showMobile = Boolean(renderMobileRow) && wide !== true;
+  // A custom row (sortable) registers its id on mount, so the two layouts must
+  // never coexist: until measured, only the table is emitted.
+  const showMobile = Boolean(renderMobileRow) && (renderRow ? wide === false : wide !== true);
   const [query, setQuery] = usePersistedState(stateKey ? `${stateKey}:query` : null, "");
   const [storedSort, setStoredSort] = usePersistedState<SortKey[]>(
     stateKey ? `${stateKey}:sorts` : null,
@@ -477,8 +515,8 @@ export function DataTable<T>({
   const showToolbar = Boolean(searchable || toolbar);
   const checkboxCol = selectable ? 1 : 0;
   const rowInteractionCol = onRowClick || getRowHref ? 1 : 0;
-  const colCount =
-    columns.length + checkboxCol + rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  const trailingCols = rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  const colCount = columns.length + checkboxCol + trailingCols;
   // Every row of the data, not only the page, so paging never moves columns.
   const allRowActions = rowActions ? data.map(rowActions) : [];
   const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
@@ -575,6 +613,7 @@ export function DataTable<T>({
           "@container gap-0 overflow-hidden py-0",
           renderMobileRow &&
             "@max-3xl:rounded-none @max-3xl:border-0 @max-3xl:bg-transparent @max-3xl:shadow-none",
+          grid && "rounded-none border-0 bg-transparent shadow-none",
         )}
       >
         {mutationError && (
@@ -605,7 +644,7 @@ export function DataTable<T>({
                       }
                 }
               >
-                <TableHeader>
+                <TableHeader className={grid && "bg-muted"}>
                   <TooltipProvider>
                     <TableRow className="hover:bg-transparent">
                       {selectable && (
@@ -620,7 +659,7 @@ export function DataTable<T>({
                           </div>
                         </TableHead>
                       )}
-                      {columns.map((col) => {
+                      {columns.map((col, index) => {
                         const level = sort.findIndex((key) => key.id === col.id);
                         const key = level >= 0 ? sort[level] : null;
                         const button = (
@@ -676,6 +715,7 @@ export function DataTable<T>({
                             className={cn(
                               alignClass[col.align ?? "left"],
                               col.width,
+                              grid && followsNumbers(columns, index) && "pl-6",
                               col.headerClassName,
                             )}
                           >
@@ -747,25 +787,44 @@ export function DataTable<T>({
                           ? () => (rowHref ? router.push(rowHref) : onRowClick?.(row))
                           : undefined,
                       };
+                      const gridCell = (column: string) =>
+                        grid ? editableTableCellProps(grid, rowId, column) : undefined;
                       const cells = (
                         <>
                           {selectable && (
-                            <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                            <TableCell
+                              className="w-10"
+                              onClick={(e) => e.stopPropagation()}
+                              {...gridCell("select")}
+                            >
                               <Checkbox
+                                {...(grid ? editableTableControlProps(grid) : undefined)}
                                 checked={checked}
                                 onCheckedChange={() => toggleOne(rowId)}
                                 aria-label={t("selectRow")}
                               />
                             </TableCell>
                           )}
-                          {columns.map((col) => (
-                            <DataTableCell
-                              key={col.id}
-                              className={cn(alignClass[col.align ?? "left"], col.className)}
-                            >
-                              {col.cell(row)}
-                            </DataTableCell>
-                          ))}
+                          {columns.map((col, index) => {
+                            const cellClass = cn(
+                              alignClass[col.align ?? "left"],
+                              grid && followsNumbers(columns, index) && "pl-6",
+                              col.className,
+                            );
+                            return col.editable ? (
+                              <TableCell
+                                key={col.id}
+                                className={cn("relative", cellClass)}
+                                {...gridCell(col.id)}
+                              >
+                                {col.cell(row)}
+                              </TableCell>
+                            ) : (
+                              <DataTableCell key={col.id} className={cellClass}>
+                                {col.cell(row)}
+                              </DataTableCell>
+                            );
+                          })}
                           {rowInteractionCol > 0 && (
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               {!interactive ? null : rowHref ? (
@@ -800,7 +859,11 @@ export function DataTable<T>({
                             </TableCell>
                           )}
                           {rowControl && (
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                            <TableCell
+                              className={cn("text-right", grid && "pr-3")}
+                              onClick={(e) => e.stopPropagation()}
+                              {...gridCell("actions")}
+                            >
                               {rowControl.cell(row)}
                             </TableCell>
                           )}
@@ -816,6 +879,27 @@ export function DataTable<T>({
                     })
                   )}
                 </TableBody>
+                {!error && !loading && columns.some((col) => col.footer !== undefined) && (
+                  <TableFooter className={TOTALS_ROW}>
+                    <TableRow className="hover:bg-transparent">
+                      {selectable && <TableCell />}
+                      {columns.map((col, index) => (
+                        <TableCell
+                          key={col.id}
+                          className={cn(
+                            alignClass[col.align ?? "left"],
+                            grid && followsNumbers(columns, index) && "pl-6",
+                            col.className,
+                            "h-auto bg-muted py-2.5 align-top",
+                          )}
+                        >
+                          {col.footer}
+                        </TableCell>
+                      ))}
+                      {trailingCols > 0 && <TableCell colSpan={trailingCols} />}
+                    </TableRow>
+                  </TableFooter>
+                )}
               </Table>
             )}
           </div>

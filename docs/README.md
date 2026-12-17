@@ -2,7 +2,7 @@
 
 Living documentation for how the current code implements the product. The
 normative functional source of truth remains `plan/historias-hackos.md`
-(stories H1–H67) and `plan/07-datos-relevantes-ers.md` (hard invariants);
+(stories H1–H74) and `plan/07-datos-relevantes-ers.md` (hard invariants);
 this folder explains *how* the code implements the relevant slices. If a doc
 here disagrees with `plan/`, the plan wins and the doc (or the code) is the bug.
 
@@ -61,6 +61,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 
 | Doc | Read it for |
 |---|---|
+| [Sponsor planning](./sponsor-planning.md) | Claimable schedule slots, company activities and how they stay in sync (H68, H69) |
 | [Account deletion](./account-deletion.md) | Data inventory, retention boundary and anonymization flows (H54) |
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
 | [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, options, exclusions and headcounts |
@@ -84,6 +85,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Judging demo](./judging-demo.md) | Practice Judging in the browser: data seam, simulation engine, tutorial (H29-H39) |
 | [Queue operator console](./queue-operator.md) | Arrival board, team search, capability-gated actions |
 | [Schedule calendar](./schedule-calendar.md) | Staff list/calendar views and interactions (H70) |
+| [Schedule rundown research](./schedule-rundown-research.md) | How programme tools show time and overlaps, and what hackOS takes from them (H47, H70) |
 | [Schedule categories](./schedule-categories.md) | The activity-kind registry and how to add or retire a kind |
 | [Sponsor planning, web](./sponsor-planning-web.md) | Company summary links, missing challenge content and merchandising visibility (H73) |
 | [Statistics dashboard](./statistics-dashboard.md) | Scopes, panel catalog, aggregation, statistics ACLs |
@@ -96,6 +98,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 |---|---|
 | [Accessibility audit](./accessibility-audit.md) | The 2026-11-01 audit: fixed defects, per-route coverage, limits |
 | [Usability audit](./usability-audit.md) | The 2026-12-14 walkthrough by actor: prioritized problems, proposals, effort (Spanish) |
+| [Logistics, web](./logistics-web.md) | Overview, person corrections and what is left to the mobile app (H22–H26) |
 | [Help desk, web](./help-desk-web.md) | Web screens for helpers, requests, inbox and coverage |
 | [Onboarding, web](./onboarding-web.md) | The `/onboarding` journey and organizer settings |
 | [Onboarding social sharing](./onboarding-social-sharing.md) | The share step's card component |

@@ -83,6 +83,7 @@
   "apiError_onboarding_step_required": "This onboarding step is required.",
   "apiError_onboarding_fact_incomplete": "Complete this task before marking it done.",
   "apiError_rsvp_locked": "This RSVP is closed.",
+  "apiError_not_enterprise_member": "Only the company's members can see this.",
   "apiError_rsvp_participants_excluded": "Participants do not RSVP to meals.",
   "apiError_meal_plan_not_eligible": "This meal plan is not available for this account.",
   "apiError_project_frozen": "Withdraw the submission to edit the project.",
@@ -142,6 +143,17 @@
   "apiError_duplicate_merge_outdated": "One of the applications changed after the merge was proposed. Write to us so we can review it again.",
   "apiError_duplicate_merge_needs_staff": "The other account already has event activity. Write to us and we'll sort it out.",
   "apiError_duplicate_removal_not_applicable": "Only possible when one application is accepted, or both are and share the same ID number.",
+  "apiError_sponsor_slot_not_found": "This time no longer exists.",
+  "apiError_sponsor_slot_taken": "Another company already booked this time. Pick another.",
+  "apiError_sponsor_slot_limit": "Your company cannot book more times.",
+  "apiError_sponsor_slot_not_yours": "Your company has not booked this time.",
+  "apiError_sponsor_slot_speaker_outside": "Speakers with an account must belong to your company.",
+  "apiError_sponsor_slot_meal": "A meal cannot be a sponsor slot.",
+  "apiError_sponsor_reference_slot": "A sponsor slot cannot also be a reference.",
+  "apiError_sponsor_activity_not_found": "This activity no longer exists.",
+  "apiError_sponsor_activity_placed": "The activity is in a slot.",
   "apiError_version_matches_current": "This version already matches the current content.",
-  "apiError_challenge_visible_locked": "This challenge is already public: only admins can edit the public content now."
+  "apiError_challenge_visible_locked": "This challenge is already public: only admins can edit the public content now.",
+  "helpDeskOwnChallengesOnly": "Only requests about {company}'s challenges",
+  "helpDeskOwnChallengesOnlyHint": "Includes the ones the company adds later. We won't alert you about other questions."
 }

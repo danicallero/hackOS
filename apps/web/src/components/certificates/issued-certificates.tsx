@@ -7,10 +7,14 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useState } from "react";
 import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { RangePager } from "@/components/common/range-pager";
+import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { SectionCard } from "@/components/common/section-card";
+import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,10 +73,44 @@ export function IssuedCertificates() {
       setPending(false);
     }
   }
+  const statusOf = (c: Certificate) => (
+    <StatusBadge tone={c.revokedAt ? "danger" : "success"}>
+      {t(c.revokedAt ? "certificateRevoked" : "certificateValid")}
+    </StatusBadge>
+  );
+  const downloadAction = (c: Certificate): RowAction => ({
+    id: "download",
+    label: t("certificateDownload"),
+    icon: <DownloadSimpleIcon aria-hidden="true" />,
+    onSelect: () => void run(() => certificatesApi.download(c.id)),
+    disabled: pending,
+  });
+  const menuActions = (c: Certificate): RowAction[] => [
+    {
+      id: "verify",
+      label: t("certificateVerifyTitle"),
+      icon: <ArrowSquareOutIcon aria-hidden="true" />,
+      href: `/verify/${encodeURIComponent(c.code)}`,
+    },
+    {
+      id: "revoke",
+      label: t("certificateRevoke"),
+      icon: <ProhibitIcon aria-hidden="true" />,
+      onSelect: () => {
+        setReason("");
+        setRevoking(c);
+      },
+      destructive: true,
+    },
+  ];
+  /** A revoked certificate is only a record: nothing left to download, verify or revoke. */
+  const rowControls = (c: Certificate) =>
+    !c.revokedAt && <RowActions actions={[downloadAction(c), ...menuActions(c)]} />;
   const columns: Column<Certificate>[] = [
     {
       id: "recipient",
       header: t("certificateRecipientName"),
+      className: "font-medium",
       cell: (c) => c.recipientName,
       sortable: true,
     },
@@ -82,7 +120,7 @@ export function IssuedCertificates() {
       cell: (c) => (
         <div>
           <p>{c.typeName}</p>
-          {c.activityName && <p className="text-muted-foreground text-sm">{c.activityName}</p>}
+          {c.activityName && <p className="text-muted-foreground text-xs">{c.activityName}</p>}
         </div>
       ),
     },
@@ -100,7 +138,7 @@ export function IssuedCertificates() {
     {
       id: "status",
       header: t("statusColumn"),
-      cell: (c) => t(c.revokedAt ? "certificateRevoked" : "certificateValid"),
+      cell: statusOf,
     },
   ];
   return (
@@ -147,6 +185,7 @@ export function IssuedCertificates() {
         ]}
       />
       <DataTable
+        grid="issued-certificate"
         columns={columns}
         data={issued.data?.items ?? []}
         getRowId={(c) => String(c.id)}
@@ -161,35 +200,21 @@ export function IssuedCertificates() {
               }
             : undefined
         }
-        rowActions={(c) =>
-          c.revokedAt
-            ? []
-            : [
-                {
-                  id: "download",
-                  label: t("certificateDownload"),
-                  icon: <DownloadSimpleIcon aria-hidden="true" />,
-                  onSelect: () => void run(() => certificatesApi.download(c.id)),
-                  disabled: pending,
-                },
-                {
-                  id: "verify",
-                  label: t("certificateVerifyTitle"),
-                  icon: <ArrowSquareOutIcon aria-hidden="true" />,
-                  href: `/verify/${encodeURIComponent(c.code)}`,
-                },
-                {
-                  id: "revoke",
-                  label: t("certificateRevoke"),
-                  icon: <ProhibitIcon aria-hidden="true" />,
-                  onSelect: () => {
-                    setReason("");
-                    setRevoking(c);
-                  },
-                  destructive: true,
-                },
-              ]
-        }
+        rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell: rowControls }}
+        renderMobileRow={(c) => (
+          <MobileRow
+            title={c.recipientName}
+            name={c.recipientName}
+            control={!c.revokedAt && <RowActions actions={[downloadAction(c)]} />}
+            actions={c.revokedAt ? [] : menuActions(c)}
+          >
+            <span>{c.typeName}</span>
+            {c.activityName && <span>{c.activityName}</span>}
+            <span className="tabular-nums">{formatEventDate(c.issuedAt, language, "date")}</span>
+            {statusOf(c)}
+            <span className="w-full font-mono">{c.code}</span>
+          </MobileRow>
+        )}
       />
       <RangePager
         offset={offset}

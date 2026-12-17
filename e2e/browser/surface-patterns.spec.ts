@@ -31,8 +31,9 @@ test("long editing shows dirty, loading, saved and persistent failed-save feedba
 }) => {
   await page.getByRole("tab", { name: "Settings and editing" }).click();
   const panel = page.getByRole("tabpanel", { name: "Settings and editing" });
-  await panel.getByLabel("Name", { exact: true }).fill("Updated preview");
   const actions = panel.locator(".form-action-footer");
+  await expect(actions.getByRole("status")).toBeEmpty();
+  await panel.getByLabel("Name", { exact: true }).fill("Updated preview");
   await expect(actions.getByRole("status")).toContainText("Unsaved changes");
   const save = actions.getByRole("button", { name: "Save changes", exact: true });
   await save.click();

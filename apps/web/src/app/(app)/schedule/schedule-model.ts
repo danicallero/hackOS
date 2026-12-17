@@ -7,7 +7,7 @@ import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-tim
 import { roleAudienceId, type ScheduleAudience } from "@hackos/shared/schedule-form";
 import { formatEventDate, formatHoursMinutes } from "@/lib/datetime";
 import { getEventTimeZone } from "@/lib/event-time";
-import type { Translate } from "@/lib/i18n";
+import type { MessageKey, Translate } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { normalizeSearchText } from "@/lib/search-text";
 import type { Tone } from "@/lib/tones";
@@ -456,3 +456,29 @@ export function filterScheduleItems(
  * becomes the canonical text and `titleLanguage` tells the API which language
  * that is. Returns null when no language has a title.
  */
+
+export const SPONSORSHIP_STATES = ["free", "held", "noActivity", "reference"] as const;
+export type SponsorshipState = (typeof SPONSORSHIP_STATES)[number];
+
+export const SPONSORSHIP_LABEL_KEYS = {
+  free: "slotUnclaimed",
+  held: "slotTaken",
+  noActivity: "scheduleSlotNoActivity",
+  reference: "scheduleReferenceMark",
+} as const satisfies Record<SponsorshipState, MessageKey>;
+
+export const SPONSORSHIP_TONES: Record<SponsorshipState, Tone> = {
+  free: "warning",
+  held: "success",
+  noActivity: "warning",
+  reference: "info",
+};
+
+/** Which sponsor-planning marks an item carries (H68). */
+export function sponsorshipStates(item: PublicScheduleItem): SponsorshipState[] {
+  const states: SponsorshipState[] = [];
+  if (item.sponsorSlot) states.push(item.claimedBy ? "held" : "free");
+  if (item.claimedBy && item.sponsorActivityId === null) states.push("noActivity");
+  if (item.sponsorReference) states.push("reference");
+  return states;
+}

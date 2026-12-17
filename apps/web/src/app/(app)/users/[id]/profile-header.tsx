@@ -29,6 +29,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { logisticsPersonHref } from "@/lib/logistics";
 import {
   type AccountRemovalEligibility,
   accountRemovalIdempotencyKey,
@@ -54,7 +55,7 @@ export function ProfileHeader({
   // "More actions" menu once account removal joins it.
   const isMobile = useIsMobile();
   const removal = useAccountRemoval(user);
-  const accreditHref = `/logistics/accreditation?userId=${user.id}`;
+  const accreditHref = logisticsPersonHref(user.id);
   const narrowActions = removal.canDelete ? (
     <>
       <DropdownMenu>

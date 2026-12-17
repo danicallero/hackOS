@@ -24,13 +24,14 @@ export function FunnelSummary({
   const waves = [...new Set(f.internalDecisionsByWave.map(({ wave }) => wave))].sort(
     (a, b) => a - b,
   );
+  const byWave = waves.length > 1 ? f.internalDecisionsByWave : [];
   const waveColors = new Map(
     waves.map((wave, index) => {
       const strength = 100 - (30 * index) / Math.max(waves.length - 1, 1);
       return [wave, `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`];
     }),
   );
-  const acceptedWaves = f.internalDecisionsByWave
+  const acceptedWaves = byWave
     .filter(({ status }) => status === "accepted_internal")
     .map(({ wave, count }) => ({
       key: `wave-${wave}`,
@@ -46,7 +47,7 @@ export function FunnelSummary({
       label: t("waitlist"),
       value: f.waitlist,
       unsent: f.waitlistUnsent,
-      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "waitlist_internal"),
+      waves: byWave.filter((entry) => entry.status === "waitlist_internal"),
       lines: lines([
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
       ]),
@@ -56,7 +57,7 @@ export function FunnelSummary({
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
       unsent: f.acceptedUnsent,
-      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "accepted_internal"),
+      waves: byWave.filter((entry) => entry.status === "accepted_internal"),
       awaitingReply: f.acceptedSent,
       lines: [],
     },
@@ -71,7 +72,7 @@ export function FunnelSummary({
       label: t("funnelRejected"),
       value: f.rejectedTotal,
       unsent: f.rejectedUnsent,
-      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "rejected_internal"),
+      waves: byWave.filter((entry) => entry.status === "rejected_internal"),
       lines: [],
     },
     {

@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 const labels = { es: "Dieta vegana", gl: "Dieta vegana (galego)", en: "Vegan diet" };
 
 for (const initial of ["es", "gl", "en"] as const) {
-  test(`invitation language follows both selectors from ${initial} (H7/H10)`, async ({
+  test(`invitation language follows the top-bar selector from ${initial} (H7/H10)`, async ({
     page,
   }, testInfo) => {
     await page.addInitScript((language) => {
@@ -38,33 +38,39 @@ for (const initial of ["es", "gl", "en"] as const) {
     });
     await page.goto("/claim-account?token=language-test");
     const form = page.locator("form");
-    await expect(form.getByRole("combobox").first()).toHaveText(
+    await expect(form.getByRole("combobox")).toHaveText(
       { es: "Castellano", gl: "Galego", en: "English" }[initial],
     );
-    await form.getByRole("combobox").last().click();
-    await page.getByRole("option", { name: labels[initial], exact: true }).click();
-    await page.keyboard.press("Escape");
     await form.locator('input[autocomplete="given-name"]').fill("Test");
     await form.locator('input[autocomplete="family-name"]').fill("Invite");
+    await form.locator('button[type="submit"]').click();
     await form.locator('input[autocomplete="new-password"]').nth(0).fill("Secret123!");
     await form.locator('input[autocomplete="new-password"]').nth(1).fill("Secret123!");
-
+    await form.locator('button[type="submit"]').click();
+    await form
+      .getByText(
+        { es: "Tengo restricciones", gl: "Teño restricións", en: "I have restrictions" }[initial],
+        { exact: true },
+      )
+      .click();
+    await form.getByRole("combobox").click();
+    await page.getByRole("option", { name: labels[initial], exact: true }).click();
+    await page.keyboard.press("Escape");
     await page
       .locator("header")
       .getByRole("button", { name: /language|idioma/i })
       .click();
     await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
-    await expect(form.getByRole("combobox").first()).toHaveText("English");
     await expect(form.getByText(labels.en, { exact: true })).toBeVisible();
     await expect(
       form.getByRole("button", { name: "Create an account", exact: true }),
     ).toBeVisible();
 
-    await form.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: "Galego", exact: true }).click();
-    await expect(
-      page.locator("header").getByRole("button", { name: /language|idioma/i }),
-    ).toHaveText("GL");
+    await page
+      .locator("header")
+      .getByRole("button", { name: /language|idioma/i })
+      .click();
+    await page.getByRole("menuitemradio", { name: "Galego", exact: true }).click();
     await expect(form.getByText(labels.gl, { exact: true })).toBeVisible();
     await expect(form.locator('input[autocomplete="given-name"]')).toHaveValue("Test");
     await page.screenshot({
@@ -78,7 +84,6 @@ for (const initial of ["es", "gl", "en"] as const) {
         .getByRole("button", { name: /language|idioma/i })
         .click();
       await page.getByRole("menuitemradio", { name: "Castellano", exact: true }).click();
-      await expect(form.getByRole("combobox").first()).toHaveText("Castellano");
       await expect(form.getByText(labels.es, { exact: true })).toBeVisible();
     }
     await form.locator('button[type="submit"]').click();

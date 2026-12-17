@@ -25,11 +25,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
+import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { warmRoute } from "@/lib/list-resources";
 import {
   type NavItem,
+  ownCompanyNavItem,
   PERSONAL_NAV,
   readLastWorkspace,
   WORKSPACES,
@@ -187,11 +189,16 @@ function WorkspaceGroup({
   const Icon = workspace.icon;
   const alwaysOpen = isIconRail || isMobile;
   const effectiveOpen = alwaysOpen || open;
+  const matchedLength = (item: NavItem) =>
+    Math.max(
+      0,
+      ...[item.href, ...(item.activePaths ?? [])]
+        .filter((path) => matchesPath(pathname, path))
+        .map((path) => path.length),
+    );
   const activeItem = items.reduce<NavItem | null>(
     (closest, item) =>
-      matchesPath(pathname, item.href) && (!closest || item.href.length > closest.href.length)
-        ? item
-        : closest,
+      matchedLength(item) > (closest ? matchedLength(closest) : 0) ? item : closest,
     null,
   );
 
@@ -273,6 +280,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useLocale();
   const isVisible = useNavVisibility();
+  const ownCompanyId = useOwnCompanyId();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
   const [lastWorkspace, setLastWorkspace] = useState(() => readLastWorkspace());
@@ -293,7 +301,7 @@ export function AppSidebar() {
 
   const personalItems = PERSONAL_NAV.filter(isVisible);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
-    items: workspace.items.filter(isVisible),
+    items: workspace.items.filter(isVisible).map((item) => ownCompanyNavItem(item, ownCompanyId)),
     workspace,
   })).filter(({ items }) => items.length > 0);
 
@@ -358,7 +366,9 @@ export function AppSidebar() {
 
                 {(() => {
                   const isActiveItem = (item: NavItem) =>
-                    pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    [item.href, ...(item.activePaths ?? [])].some((path) =>
+                      matchesPath(pathname, path),
+                    );
                   const anyWorkspaceMatchesRoute = visibleWorkspaces.some(({ items }) =>
                     items.some(isActiveItem),
                   );

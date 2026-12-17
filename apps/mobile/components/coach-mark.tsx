@@ -20,9 +20,10 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, Mask, Path, Rect } from "react-native-svg";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { type CoachMarkName, hasSeenCoachMark, markCoachMarkSeen } from "@/lib/coach-mark";
+import type { CoachMarkName } from "@/lib/coach-mark";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { useCoachMarkSeen } from "@/lib/use-coach-mark-seen";
 import type { WalletRect } from "@/lib/wallet-reveal";
 import FoldRegion from "@/modules/fold-region";
 import { colors, space, type } from "@/theme";
@@ -48,19 +49,8 @@ export function useCoachMark({
   anchor: RefObject<ViewType | null>;
   barItemLabel: string;
 }) {
-  const [seen, setSeen] = useState<boolean | null>(null);
+  const { seen, markSeen: rememberSeen } = useCoachMarkSeen(name, userId);
   const [frame, setFrame] = useState<WalletRect | null>(null);
-
-  useEffect(() => {
-    if (userId == null) return;
-    let cancelled = false;
-    void hasSeenCoachMark(name)
-      .then((value) => !cancelled && setSeen(value))
-      .catch(() => !cancelled && setSeen(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [name, userId]);
 
   const [hidden, setHidden] = useState(false);
   const wanted = enabled && seen === false && !hidden;
@@ -90,10 +80,9 @@ export function useCoachMark({
   const rearm = useCallback(() => setHidden(false), []);
   /** The target was used: the hint has done its job on this device until the next sign-in. */
   const markSeen = useCallback(() => {
-    setSeen(true);
+    rememberSeen();
     setFrame(null);
-    void markCoachMarkSeen(name).catch(() => undefined);
-  }, [name]);
+  }, [rememberSeen]);
 
   return { frame: wanted ? frame : null, hide, rearm, markSeen };
 }

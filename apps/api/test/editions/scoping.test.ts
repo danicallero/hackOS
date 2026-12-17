@@ -276,6 +276,7 @@ describe("enterprise-backed lookups (bugs 5 and 6)", () => {
     expect(await computeMembershipFlags(pool, sponsorUser)).toEqual({
       isEnterpriseJudge: false,
       isSponsorRep: false,
+      soleSponsorEnterpriseId: null,
     });
     expect((await computeMembershipFlags(pool, judgeUser)).isEnterpriseJudge).toBe(false);
 
@@ -291,6 +292,7 @@ describe("enterprise-backed lookups (bugs 5 and 6)", () => {
     expect(await computeMembershipFlags(pool, sponsorUser)).toEqual({
       isEnterpriseJudge: true,
       isSponsorRep: true,
+      soleSponsorEnterpriseId: now,
     });
     expect((await computeMembershipFlags(pool, judgeUser)).isEnterpriseJudge).toBe(true);
 

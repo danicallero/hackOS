@@ -72,12 +72,13 @@ function offsetLabel(zone: string): string {
 }
 
 export function TimezonePicker({
+  id,
   value,
   onChange,
   disabled,
-  inDialog = false,
   className,
 }: {
+  id?: string;
   /** Selected IANA zone name (e.g. "Europe/Madrid"), or "" when unset. */
   value: string;
   onChange: (value: string) => void;
@@ -86,14 +87,13 @@ export function TimezonePicker({
    * Set true when this lives inside a <Modal>/<Dialog>, <SidePanelEditor>, or
    * another overlay so the popover stays in that surface via `useDialogPortal`.
    */
-  inDialog?: boolean;
   className?: string;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const zones = useMemo(() => allTimeZones(), []);
-  const { ref: anchorRef, portalProps, contentProps } = useDialogPortal(inDialog);
+  const { ref: anchorRef, portalProps } = useDialogPortal();
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
@@ -115,7 +115,6 @@ export function TimezonePicker({
       align="start"
       sideOffset={4}
       collisionPadding={8}
-      {...contentProps}
       className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
     >
       <Command shouldFilter={false}>
@@ -149,6 +148,7 @@ export function TimezonePicker({
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger asChild>
         <Button
+          id={id}
           ref={anchorRef}
           type="button"
           variant="outline"

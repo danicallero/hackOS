@@ -6,6 +6,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
+import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -15,6 +16,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError } from "@/lib/api";
@@ -37,6 +39,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 import { queueErrorToastContent } from "./helpers";
+import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 import { JudgingTopBar } from "./judging-top-bar";
 import { PresentationPanel } from "./presentation-panel";
@@ -319,6 +322,19 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   const state = view?.state ?? null;
   const isPaused = state?.is_paused ?? view?.room.status === "paused";
 
+  const progressData = progress.data;
+  const isFinished =
+    view != null &&
+    progressData != null &&
+    progressData.evaluated > 0 &&
+    !active &&
+    view.called.length + view.next.length === 0 &&
+    progressData.waiting + progressData.called + progressData.inProgress === 0;
+  // Beside the queue the project column already says it; stacked, it sits below the fold.
+  const pausedInProject = !active && !isFinished;
+  const resumeRoom = () =>
+    activeRoomId && mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed"));
+
   const reviewEntry = reviewTarget;
   const showForm = reviewEntry != null && !windowOpen;
   const closeReview = async () => {
@@ -330,6 +346,9 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
       challenge={activeChallenge}
       waitingRoomCount={view?.called.length ?? 0}
       firstCalledEntry={view?.called[0] ?? null}
+      isPaused={isPaused}
+      isFinished={isFinished}
+      canViewResults={!demo && (canAdmin || Boolean(me?.isSponsorRep))}
       canJudge={canJudge}
       canOperate={canOperate}
       busy={busy}
@@ -337,6 +356,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
       presentationSeconds={pace.data?.configuredPresentationSeconds ?? null}
       detailsOpen={focusing}
       onExternalOpen={() => void moveReviewToWindow()}
+      onResume={resumeRoom}
       onEntryAction={(entry, action, body, label) =>
         mutate(`${action}-${entry.id}`, () => api.entryAction(entry.id, action, body), label)
       }
@@ -374,9 +394,18 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
       data-wide
       data-judging-page
     >
-      {/* The fixed workspace has no room for a PageHeader; the destination still needs its h1 (#1176). */}
+      {/* The fixed workspace has no room for a PageHeader; the destination still needs its h1
+          (#1176). Below md it shows, beside the sidebar trigger, unless a banner is there. */}
       <PageTitle title={t(demo ? "judgingDemoTitle" : "judging")} />
-      <h1 className="sr-only">{t(demo ? "judgingDemoTitle" : "judging")}</h1>
+      <h1
+        className={cn(
+          "type-page-title sr-only",
+          !banner &&
+            "max-md:not-sr-only max-md:flex max-md:min-h-(--control-height-compact) max-md:items-center max-md:pl-12 max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title) max-md:group-has-[[data-shell-notice]]/shell:pl-0",
+        )}
+      >
+        {t(demo ? "judgingDemoTitle" : "judging")}
+      </h1>
       {banner}
       <JudgingTopBar
         rooms={rooms}
@@ -409,10 +438,29 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
         onPause={() =>
           activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
         }
-        onResume={() =>
-          activeRoomId && mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed"))
-        }
+        onResume={resumeRoom}
       />
+
+      {activeRoomId !== null && view && isPaused && (
+        <Alert variant="warning" role="status" className={cn(pausedInProject && "xl:hidden")}>
+          <AlertDescription className="flex items-center justify-between gap-3">
+            {t("roomIsPaused")}
+            {(canOperate || canJudge) && (
+              <Button
+                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+                size="sm"
+                className="sm:hidden"
+                disabled={busy != null}
+                loading={busy === "pause"}
+                onClick={resumeRoom}
+              >
+                <PlayIcon aria-hidden="true" className="size-4" />
+                {t("resume")}
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {actionError && (
         <Alert variant="destructive">
