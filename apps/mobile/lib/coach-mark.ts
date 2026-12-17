@@ -2,8 +2,8 @@ import * as SecureStore from "expo-secure-store";
 
 const STORAGE_PREFIX = "hackos.coach-mark-seen";
 
-/** Every hint the device can owe, so signing out can reset them all. */
-export const COACH_MARKS = ["projects-queue"] as const;
+/** Every hint or first-visit tutorial the device can owe, so signing out can reset them all. */
+export const COACH_MARKS = ["projects-queue", "profile-visibility", "contacts"] as const;
 export type CoachMarkName = (typeof COACH_MARKS)[number];
 
 // Per install; signing out clears it, so the next sign-in sees the hint once more.

@@ -1,28 +1,11 @@
-import { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeInLeft,
-  FadeInRight,
-  FadeOut,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityBackdrop } from "@/components/activity-hero";
-import { AuthLink } from "@/components/auth-ui";
-import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, InkContext } from "@/components/form-ink";
+import { Text, View } from "react-native";
+import { PagedTutorial, type TutorialStep } from "@/components/paged-tutorial";
 import { ActionTile, ActionTiles } from "@/components/project-ui";
 import { QueueMark, type QueueMarks, QueueRow } from "@/components/queue-row";
-import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
-import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { QueueEntry, QueueRoom, QueueStep } from "@/lib/queue-ladder";
-import { colors, motion, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 const ROOM: QueueRoom = { id: 1, name: "Room 2.4", location: "Floor 2" };
 const OTHER_ROOM: QueueRoom = { id: 2, name: "Room 2.0", location: "Floor 2" };
@@ -136,257 +119,56 @@ function PresentMockup() {
 
 function noop() {}
 
-/**
- * H38: the queue's ladder as paged steps in the onboarding's format, each with a non-interactive
- * mockup of the real row in that state, so the two cannot drift.
- */
+/** The door's waiting advice, or what each number drawn in the waiting row means. */
+function StepGuidance({ step }: { step: TourStep }) {
+  const { t } = useLocale();
+  const { note, marks } = COPY[step];
+  if (note)
+    return <Text style={[type.footnote, { color: colors.onBackdropSecondary }]}>{t(note)}</Text>;
+  if (!marks) return null;
+  return (
+    <View
+      style={{
+        alignSelf: "center",
+        gap: space.sm,
+        maxWidth: 480,
+        paddingHorizontal: space.xs,
+        width: "100%",
+      }}
+    >
+      {marks.map(([key, text], position) => (
+        <View key={key} style={{ alignItems: "flex-start", flexDirection: "row", gap: space.sm }}>
+          <QueueMark n={position + 1} />
+          <Text style={[type.footnote, { color: colors.onBackdrop, flex: 1 }]}>{t(text)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** H38: the queue's ladder, each step with the real row in that state. */
 export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
   const { t } = useLocale();
-  const { bottom: bottomInset, top: topInset } = useSafeAreaInsets();
-  const reduced = useReducedMotion();
-  const { width } = useWindowDimensions();
-  const direction = useSharedValue(1);
-  const [index, setIndex] = useState(0);
-  const [forward, setForward] = useState(true);
-  useEffect(() => {
-    if (visible) setIndex(0);
-  }, [visible]);
-  const step = QUEUE_TUTORIAL_STEPS[index] ?? "present";
-  const copy = COPY[step];
-  const last = index === QUEUE_TUTORIAL_STEPS.length - 1;
-  return (
-    <Modal
-      animationType={reduced ? "fade" : "slide"}
-      accessibilityViewIsModal
-      onRequestClose={onDismiss}
-      visible={visible}
-    >
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <ActivityBackdrop dark type="activity" vivid />
-        <Animated.View
-          key={step}
-          pointerEvents="none"
-          entering={
-            reduced
-              ? FadeIn.duration(motion.duration.fast)
-              : () => {
-                  "worklet";
-                  return {
-                    initialValues: {
-                      transform: [{ translateX: direction.value * width }, { translateY: 0 }],
-                    },
-                    animations: {
-                      transform: [
-                        { translateX: withTiming(0, { duration: 500 }) },
-                        {
-                          translateY:
-                            direction.value < 0
-                              ? withSequence(
-                                  withTiming(36, { duration: 250 }),
-                                  withTiming(0, { duration: 250 }),
-                                )
-                              : withTiming(0, { duration: 500 }),
-                        },
-                      ],
-                    },
-                  };
-                }
-          }
-          exiting={
-            reduced
-              ? FadeOut.duration(motion.duration.fast)
-              : () => {
-                  "worklet";
-                  return {
-                    initialValues: { transform: [{ translateX: 0 }, { translateY: 0 }] },
-                    animations: {
-                      transform: [
-                        { translateX: withTiming(-direction.value * width, { duration: 500 }) },
-                        {
-                          translateY:
-                            direction.value > 0
-                              ? withSequence(
-                                  withTiming(36, { duration: 250 }),
-                                  withTiming(0, { duration: 250 }),
-                                )
-                              : withTiming(0, { duration: 500 }),
-                        },
-                      ],
-                    },
-                  };
-                }
-          }
-          style={StyleSheet.absoluteFill}
-        >
-          <DriftingSymbol name={STEP_SYMBOL[step]} top={topInset + space.md} />
-        </Animated.View>
-        <View
-          style={{
-            flex: 1,
-            paddingHorizontal: space.xl,
-            paddingTop: Math.max(space.xxl, topInset + space.md),
-          }}
-        >
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.xs,
-              justifyContent: "center",
-            }}
-          >
-            {QUEUE_TUTORIAL_STEPS.map((item, position) => (
-              <View
-                key={item}
-                style={{
-                  backgroundColor:
-                    position <= index ? colors.onBackdrop : colors.onBackdropSeparator,
-                  borderRadius: radius.full,
-                  height: 6,
-                  width: position === index ? 24 : 6,
-                }}
-              />
-            ))}
-          </View>
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              flexGrow: 1,
-              justifyContent: "center",
-              paddingVertical: space.xl,
-            }}
-            showsVerticalScrollIndicator={false}
-          >
-            <Animated.View
-              key={step}
-              entering={
-                reduced
-                  ? FadeIn.duration(motion.duration.fast)
-                  : (forward ? FadeInRight : FadeInLeft)
-                      .duration(motion.duration.base)
-                      .withInitialValues({
-                        transform: [{ translateX: forward ? space.md : -space.md }],
-                      })
-              }
-              style={{ alignSelf: "center", gap: space.lg, maxWidth: 480, width: "100%" }}
-            >
-              <View style={{ alignSelf: "center", gap: space.sm, maxWidth: 480, width: "100%" }}>
-                <Text
-                  accessibilityRole="header"
-                  style={[type.title2, { color: colors.onBackdrop }]}
-                >
-                  {t(copy.title)}
-                </Text>
-                <Text style={[type.callout, { color: colors.onBackdropSecondary }]}>
-                  {t(copy.body)}
-                </Text>
-              </View>
-              <View
-                style={{
-                  alignSelf: "center",
-                  maxWidth: 480,
-                  pointerEvents: "none",
-                  width: "100%",
-                  // Cards and tiles are their own surfaces; a list row needs the page ground under it.
-                  ...(step === "waiting" || step === "getReady"
-                    ? {
-                        backgroundColor: colors.background,
-                        borderCurve: "continuous",
-                        borderRadius: radius.container,
-                        overflow: "hidden",
-                        paddingHorizontal: space.lg,
-                      }
-                    : null),
-                }}
-              >
-                {step === "present" ? (
-                  <PresentMockup />
-                ) : (
-                  <QueueRow
-                    item={sampleQueueEntry(step)}
-                    step={step}
-                    hideHint={step === "getReady"}
-                    marks={step === "waiting" ? WAITING_MARKS : undefined}
-                  />
-                )}
-              </View>
-              {copy.note ? (
-                <Text style={[type.footnote, { color: colors.onBackdropSecondary }]}>
-                  {t(copy.note)}
-                </Text>
-              ) : null}
-              {copy.marks ? (
-                <View
-                  style={{
-                    alignSelf: "center",
-                    gap: space.sm,
-                    maxWidth: 480,
-                    paddingHorizontal: space.xs,
-                    width: "100%",
-                  }}
-                >
-                  {copy.marks.map(([key, text], position) => (
-                    <View
-                      key={key}
-                      style={{ alignItems: "flex-start", flexDirection: "row", gap: space.sm }}
-                    >
-                      <QueueMark n={position + 1} />
-                      <Text style={[type.footnote, { color: colors.onBackdrop, flex: 1 }]}>
-                        {t(text)}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </Animated.View>
-          </ScrollView>
-        </View>
-        <View
-          style={{
-            alignSelf: "center",
-            maxWidth: 560,
-            paddingBottom: Math.max(space.xl, bottomInset),
-            gap: space.xs,
-            paddingHorizontal: space.xl,
-            width: "100%",
-          }}
-        >
-          {last ? null : (
-            <InkContext.Provider value={BACKDROP_INK}>
-              <AuthLink role="button" label={t("queueHowItWorksSkip")} onPress={onDismiss} />
-            </InkContext.Provider>
-          )}
-          <StepNavigationRow
-            back={
-              index > 0
-                ? {
-                    label: t("queueHowItWorksBack"),
-                    onPress: () => {
-                      void haptic("selection");
-                      direction.value = -1;
-                      setForward(false);
-                      setIndex(index - 1);
-                    },
-                  }
-                : undefined
-            }
-            primary={{
-              label: last ? t("queueHowItWorksDone") : t("queueHowItWorksNext"),
-              onPress: () => {
-                if (last) {
-                  void haptic("success");
-                  onDismiss();
-                } else {
-                  void haptic("selection");
-                  direction.value = 1;
-                  setForward(true);
-                  setIndex(index + 1);
-                }
-              },
-            }}
+  const steps = QUEUE_TUTORIAL_STEPS.map(
+    (step): TutorialStep => ({
+      key: step,
+      symbol: STEP_SYMBOL[step],
+      title: t(COPY[step].title),
+      body: t(COPY[step].body),
+      grounded: step === "waiting" || step === "getReady",
+      example:
+        step === "present" ? (
+          <PresentMockup />
+        ) : (
+          <QueueRow
+            item={sampleQueueEntry(step)}
+            step={step}
+            hideHint={step === "getReady"}
+            marks={step === "waiting" ? WAITING_MARKS : undefined}
           />
-        </View>
-      </View>
-    </Modal>
+        ),
+      after: <StepGuidance step={step} />,
+    }),
   );
+  return <PagedTutorial steps={steps} visible={visible} onDismiss={onDismiss} />;
 }

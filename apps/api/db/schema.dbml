@@ -941,6 +941,7 @@ Table helper_profile_challenges {
 Table helper_profiles {
   created_at "timestamp with time zone" [not null, default: `now()`]
   event_key text [not null, default: `current_edition()`]
+  own_challenges_only boolean [not null, default: `false`, note: 'DELTA(H65) limits a sponsor representative to requests about their company\'s challenges; takes precedence over helper_profile_challenges and has no effect for anyone else.']
   published boolean [not null, default: `false`]
   published_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]

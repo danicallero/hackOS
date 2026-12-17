@@ -154,5 +154,7 @@
   "apiError_sponsor_activity_placed": "The activity is in a slot.",
   "apiError_version_matches_current": "This version already matches the current content.",
   "apiError_challenge_visible_locked": "This challenge is already public: only admins can edit the public content now.",
-  "apiError_file_too_large": "The file is over the {maxMb} MB limit."
+  "apiError_file_too_large": "The file is over the {maxMb} MB limit.",
+  "helpDeskOwnChallengesOnly": "Only requests about {company}'s challenges",
+  "helpDeskOwnChallengesOnlyHint": "Includes the ones the company adds later. We won't alert you about other questions."
 }

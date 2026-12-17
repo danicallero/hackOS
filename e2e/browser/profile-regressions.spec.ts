@@ -82,7 +82,7 @@ for (const entry of [
     });
     await page.goto(entry);
     if (entry === "/onboarding?step=networking") {
-      await page.getByRole("button", { name: "Set up my profile", exact: true }).click();
+      await page.getByRole("button", { name: "Create my profile", exact: true }).click();
       await page.getByRole("button", { name: "Next", exact: true }).click();
     }
     if (!entry.endsWith("share")) {

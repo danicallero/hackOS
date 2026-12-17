@@ -58,3 +58,31 @@ export function eventDateOrderIssues(dates: EventDates): DateOrderIssue[] {
     return isDateOrderBroken(resolved[earlier], resolved[later]);
   });
 }
+
+type ProjectWindowField =
+  | "hackingStartsAt"
+  | "hackingEndsAt"
+  | "projectDraftsOpenAt"
+  | "projectSubmissionsCloseAt";
+
+/** Why a participant the API will not let create a project has to wait, or can no longer do it. */
+export type ProjectCreationHold =
+  | { reason: "notOpen"; opensAt: string }
+  | { reason: "closed" }
+  | { reason: "unavailable" };
+
+/**
+ * Reads the reason off the public event dates (H19). The API also refuses for reasons no date
+ * explains (no event access, dates not set), so anything the dates do not prove is `unavailable`.
+ */
+export function projectCreationHold(
+  event: { [Field in ProjectWindowField]?: string | null } | null,
+  now: number = Date.now(),
+): ProjectCreationHold {
+  const opensAt = event?.projectDraftsOpenAt ?? event?.hackingStartsAt;
+  const closesAt = event?.projectSubmissionsCloseAt ?? event?.hackingEndsAt;
+  if (!opensAt || !closesAt) return { reason: "unavailable" };
+  if (now > Date.parse(closesAt)) return { reason: "closed" };
+  if (now < Date.parse(opensAt)) return { reason: "notOpen", opensAt };
+  return { reason: "unavailable" };
+}

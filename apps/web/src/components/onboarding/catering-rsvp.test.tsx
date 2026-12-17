@@ -118,6 +118,40 @@ describe("CateringRsvpForm", () => {
     expect(submit().disabled).toBe(false);
   });
 
+  it("in the journey, needs every open activity answered and then saves and moves on", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const onSaved = vi.fn();
+    const items = [item({ activityId: 1 }), item({ activityId: 2, name: "Opening", locked: true })];
+    const show = (shown: RsvpItem[]) =>
+      act(() =>
+        root.render(
+          <CateringRsvpForm
+            key={JSON.stringify(shown)}
+            items={shown}
+            save={save}
+            onSaved={onSaved}
+            submitLabel="continue"
+          />,
+        ),
+      );
+    show(items);
+    await act(async () => submit().click());
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("onboardingRsvpMissing");
+    expect(save).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    click(radio("Lunch", "rsvpUnsure"));
+    await act(async () => submit().click());
+    expect(save).toHaveBeenCalledOnce();
+    expect(onSaved).toHaveBeenCalledOnce();
+
+    // Reopened with every answer stored: nothing to write, just move on.
+    show([item({ answer: "yes" })]);
+    await act(async () => submit().click());
+    expect(save).toHaveBeenCalledOnce();
+    expect(onSaved).toHaveBeenCalledTimes(2);
+  });
+
   it("makes a locked item read-only", () => {
     render([item({ locked: true, answer: "no" })]);
     for (const button of container.querySelectorAll<HTMLButtonElement>("[role=radio]")) {

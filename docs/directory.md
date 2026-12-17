@@ -111,13 +111,13 @@ recovery. The authenticated shell shows the step once event access is granted.
 The signed-in applicant can also open onboarding from the confirmation page
 after confirming via the email link.
 
-The step explains networking during the event and badge-scan visibility, reuses
-the profile editor (photo, sharing choices, bio, links and CV), and offers
-the actual form immediately, without an intermediate chooser. Its footer offers
-Create profile, Do not create a public profile, or Remind me on next login.
-Create profile saves the filled form and sharing consent in one action. Declining
-keeps the profile hidden without saving the unsaved public fields; the reminder
-writes neither choice. There is no manual Share my profile switch in onboarding.
+The step first explains networking during the event and badge-scan visibility and
+asks, with what each answer means: set up the profile, do not create one, or be
+reminded later. Setting it up reuses the profile editor (photo, sharing choices,
+bio, links and CV); its last button saves the fields and the sharing consent in
+one action. Declining keeps the profile hidden without saving the unsaved public
+fields; the reminder writes neither choice. There is no manual Share my profile
+switch in onboarding. Reopening a published profile goes straight to its fields.
 My profile settings retain the sharing switch for later changes.
 Onboarding never offers a CV upload, replacement or removal. If a submitted
 application supplies a CV (for a participant or any other applicant), it appears
