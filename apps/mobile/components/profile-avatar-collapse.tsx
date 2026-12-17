@@ -21,12 +21,16 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  ReduceMotion,
   runOnJS,
   useAnimatedProps,
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -57,12 +61,26 @@ import {
   profileGooeyProgress,
   resolveProfileCameraTarget,
 } from "@/lib/profile-avatar-collapse";
+import {
+  PROFILE_PHOTO_REST,
+  profilePhotoExpandedFrame,
+  profilePhotoHeldOffset,
+  profilePhotoPageShift,
+  profilePhotoPullScale,
+  profilePhotoShape,
+  profilePhotoShouldExpand,
+} from "@/lib/profile-photo-expansion";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { ProfileGooeyView } from "@/modules/profile-gooey";
 import { colors } from "@/theme/colors";
+import { motion } from "@/theme/tokens";
 
 type ProfileAvatarFrame = ProfileCameraCutoutFrame;
+
+/** Opening and closing the photo: critically damped, so it can be reversed at any point. */
+const EXPANSION_SPRING = { duration: 400, dampingRatio: 1 } as const;
 
 export type ProfileAvatarCollapseController = ReturnType<typeof useProfileAvatarCollapse>;
 
@@ -85,6 +103,10 @@ export type ProfileAvatarCollapseController = ReturnType<typeof useProfileAvatar
  * instead stays in the content (`simple`): no overlay, snap or haptics. Pass
  * `onNameLayout` to the view right below the anchor, in the same parent, so
  * the avatar leaves with the content before that view reaches it.
+ *
+ * With a real photo on screen (`ProfilePhotoExpansion`), pulling down past the
+ * top opens it whole and `onExpand` runs: the page's refresh, since that pull is
+ * no longer the refresh control's.
  */
 export function useProfileAvatarCollapse(
   screenScrollRef?: RefObject<ScrollView | null>,
@@ -92,6 +114,7 @@ export function useProfileAvatarCollapse(
     headerHeight = 0,
     cameraCutoutFrame,
     insetAdjusted = true,
+    onExpand,
   }: {
     headerHeight?: number;
     /** Window coordinates of an OEM camera cutout, overriding detection. */
@@ -103,6 +126,8 @@ export function useProfileAvatarCollapse(
      * cannot shift the page and half-collapse the avatar.
      */
     insetAdjusted?: boolean;
+    /** Runs each time the photo opens, however it was opened. */
+    onExpand?: () => void;
   } = {},
 ) {
   const scrollOffset = useSharedValue(0);
@@ -171,6 +196,89 @@ export function useProfileAvatarCollapse(
     carry.value = carryDistance;
   }, [carry, carryDistance]);
 
+  const side = useSideInsets();
+  const [paneWidth, setPaneWidth] = useState(0);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
+  const expandedFrame = useMemo(
+    () =>
+      anchorFrame && photoLoaded
+        ? profilePhotoExpandedFrame({
+            paneWidth,
+            paneHeight: viewport,
+            side: { left: side.left, right: side.right },
+            topInset: Math.max(0, Math.max(safeAreaTop, headerHeight) - hostOrigin.y),
+            avatarSize: anchorFrame.width,
+          })
+        : null,
+    [
+      anchorFrame,
+      headerHeight,
+      hostOrigin.y,
+      paneWidth,
+      photoLoaded,
+      safeAreaTop,
+      side.left,
+      side.right,
+      viewport,
+    ],
+  );
+  const expandable = expandedFrame !== null;
+  const pageShift =
+    anchorFrame && expandedFrame
+      ? profilePhotoPageShift(expandedFrame, anchorFrame.top + anchorFrame.height)
+      : 0;
+  const expansion = useSharedValue(PROFILE_PHOTO_REST);
+  const open = useSharedValue(false);
+  const canExpand = useSharedValue(false);
+  const touching = useSharedValue(false);
+  /** Visible elastic pull past the true top (≥0), on both platforms. */
+  const pull = useSharedValue(0);
+  const [expanded, setExpanded] = useState(false);
+  const onExpandRef = useRef(onExpand);
+  onExpandRef.current = onExpand;
+  // Layout that changed while the photo was open is measured once it has closed.
+  const remeasure = useRef(() => {});
+  const expansionCommitted = useCallback((next: boolean) => {
+    setExpanded(next);
+    if (!next) {
+      remeasure.current();
+      return;
+    }
+    void haptic("medium");
+    onExpandRef.current?.();
+  }, []);
+  const moveExpansion = (next: boolean) => {
+    "worklet";
+    if (open.value === next) return;
+    open.value = next;
+    const target = next ? 1 : PROFILE_PHOTO_REST;
+    if (reduceMotion) {
+      expansion.value = withTiming(target, {
+        duration: motion.duration.base,
+        reduceMotion: ReduceMotion.Never,
+      });
+    } else {
+      // Nothing is held back at the top, so opening starts from the circle without a dead stretch.
+      if (next && expansion.value < 0) expansion.value = 0;
+      expansion.value = withSpring(target, EXPANSION_SPRING);
+    }
+    runOnJS(expansionCommitted)(next);
+  };
+  /** Commit the photo open or closed from the live scroll and pull. */
+  const trackExpansion = (offset: number) => {
+    "worklet";
+    moveExpansion(
+      profilePhotoShouldExpand(open.value, canExpand.value, touching.value, offset, pull.value),
+    );
+  };
+  const collapseExpansion = useRef(() => {});
+  collapseExpansion.current = () => moveExpansion(false);
+  useEffect(() => {
+    canExpand.value = expandable;
+    // The photo was removed, or a rotation left it no room.
+    if (!expandable) collapseExpansion.current();
+  }, [canExpand, expandable]);
+
   const scrollToOffset = useCallback(
     (y: number) => scrollRef.current?.scrollTo({ animated: !reduceMotion, y }),
     [reduceMotion, scrollRef],
@@ -216,6 +324,7 @@ export function useProfileAvatarCollapse(
         hasDragged.value = true;
         snapArmed.value = true;
         lastDelta.value = 0;
+        if (platform === "ios") touching.value = true;
       },
       onScroll: (event) => {
         // Capture automatic inset adjustments before the first gesture.
@@ -230,13 +339,21 @@ export function useProfileAvatarCollapse(
         scrollOffset.value = Math.max(0, relative);
         // The pull-down bounce, for the ambient hero to keep itself pinned.
         overscroll.value = Math.min(0, relative);
+        if (platform === "ios") pull.value = Math.max(0, -relative);
+        trackExpansion(scrollOffset.value);
         // The plain collapse never meets a camera cutout.
         if (simple) return;
         // Tap once each time the photo reaches the island on the way up, and
         // as soon as a collapsed avatar starts stretching out on the way down.
         const current = scrollOffset.value;
         const mergeOffset = carry.value + mergeProgressOffset;
-        if (previous < mergeOffset && current >= mergeOffset) runOnJS(mergeHaptic)();
+        // A photo still closing holds the avatar back: the reaction below taps when it arrives.
+        if (
+          expansion.value <= PROFILE_PHOTO_REST &&
+          previous < mergeOffset &&
+          current >= mergeOffset
+        )
+          runOnJS(mergeHaptic)();
         // A snap can settle a fraction of a point short of the collapsed rest,
         // so arm near it and fire once the pull clearly leaves it.
         const collapsed = carry.value + collapseDistance;
@@ -247,6 +364,7 @@ export function useProfileAvatarCollapse(
         }
       },
       onEndDrag: (event) => {
+        if (platform === "ios") touching.value = false;
         const velocity = event.velocity?.y ?? 0;
         // A moving release decelerates first; its momentum end decides.
         if (Math.abs(velocity) >= restVelocity) return;
@@ -257,7 +375,19 @@ export function useProfileAvatarCollapse(
         if (snapArmed.value) settle(event.contentOffset.y, 0);
       },
     },
-    [scrollToOffset, mergeHaptic, simple],
+    [scrollToOffset, mergeHaptic, simple, reduceMotion, expansionCommitted],
+  );
+  useAnimatedReaction(
+    () =>
+      simple || expansion.value <= PROFILE_PHOTO_REST
+        ? null
+        : profilePhotoHeldOffset(scrollOffset.value, carry.value, expansion.value),
+    (current, previous) => {
+      if (current === null || previous === null) return;
+      const mergeOffset = carry.value + mergeProgressOffset;
+      if (previous < mergeOffset && current >= mergeOffset) runOnJS(mergeHaptic)();
+    },
+    [mergeHaptic, mergeProgressOffset, simple],
   );
 
   const measureFrame = useRef<number | null>(null);
@@ -270,7 +400,9 @@ export function useProfileAvatarCollapse(
   // A pull-down bounce moves the content (and stretches the photo) while the
   // clamped scroll offset stays 0, so a measurement taken then saves the anchor
   // too low and too big: the avatar stayed below its slot and its photo shrank
-  // inside the mask. Wait until the content is back at or above its rest.
+  // inside the mask. Wait until the content is back at or above its rest: the
+  // measurement is left pending and taken once it gets there (`bounceSettled`).
+  const measureAfterBounce = useSharedValue(false);
   const measureAnchor = useCallback(
     function measure() {
       if (measureFrame.current !== null) cancelAnimationFrame(measureFrame.current);
@@ -281,14 +413,22 @@ export function useProfileAvatarCollapse(
         const host = hostRef.current;
         const anchor = anchorRef.current;
         if (!host || !anchor || !host.measureInWindow || !anchor.measureInWindow) return;
-        const moved = () =>
-          contentOffset.value !== raw || contentOffset.value < restingOffset.value - 0.5;
+        const bounced = () => contentOffset.value < restingOffset.value - 0.5 || pull.value > 0.5;
+        const moved = () => contentOffset.value !== raw || bounced();
+        // An open photo has moved the page away from the avatar's resting place.
+        const displaced = () => open.value || expansion.value > PROFILE_PHOTO_REST;
+        if (displaced()) return;
+        if (bounced()) {
+          measureAfterBounce.value = true;
+          return;
+        }
         if (moved()) {
           measure();
           return;
         }
         host.measureInWindow((hostX, hostY) => {
           anchor.measureInWindow((x, y, width, height) => {
+            if (displaced()) return;
             if (moved()) {
               measure();
               return;
@@ -311,7 +451,28 @@ export function useProfileAvatarCollapse(
         });
       });
     },
-    [contentOffset, restingOffset, scrollOffset, updateNameBoundary],
+    [
+      contentOffset,
+      expansion,
+      measureAfterBounce,
+      open,
+      pull,
+      restingOffset,
+      scrollOffset,
+      updateNameBoundary,
+    ],
+  );
+  useAnimatedReaction(
+    () =>
+      measureAfterBounce.value &&
+      contentOffset.value >= restingOffset.value - 0.5 &&
+      pull.value <= 0.5,
+    (bounceSettled) => {
+      if (!bounceSettled) return;
+      measureAfterBounce.value = false;
+      runOnJS(measureAnchor)();
+    },
+    [measureAnchor],
   );
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -330,6 +491,7 @@ export function useProfileAvatarCollapse(
     for (const timer of timers.current) clearTimeout(timer);
     timers.current = [450, 900].map((delay) => setTimeout(measureAnchor, delay));
   }, [measureAnchor]);
+  remeasure.current = measureAfterLayout;
 
   // iOS: seed the true top from the status-bar (or native header) overlap
   // once the host is measured, so it holds even when no scroll event preceded
@@ -394,9 +556,32 @@ export function useProfileAvatarCollapse(
     });
   }, [carry, contentOffset, maxOffset, restingOffset, scrollRef, simple]);
 
+  /** Open or close the photo without the gesture. */
+  const setPhotoExpanded = (next: boolean) => {
+    if (next && !expandable) return;
+    if (next && scrollOffset.value > 0)
+      scrollRef.current?.scrollTo({ animated: false, y: restingOffset.value });
+    moveExpansion(next);
+  };
+
   return {
     anchorFrame,
     anchorRef,
+    /** The photo is open, or opening. */
+    expanded,
+    expandedFrame,
+    /** The photo has loaded and its pane has room for it. */
+    expandable,
+    expansion,
+    open,
+    pageShift,
+    paneWidth,
+    pull,
+    reduceMotion,
+    setPhotoLoaded,
+    setPhotoExpanded,
+    touching,
+    trackExpansion,
     carryDistance,
     hostOrigin,
     contentMinHeight,
@@ -419,6 +604,10 @@ export function useProfileAvatarCollapse(
     onHostLayout: ({ nativeEvent }: LayoutChangeEvent) => {
       viewportHeight.current = nativeEvent.layout.height;
       setViewport(nativeEvent.layout.height);
+      const width = nativeEvent.layout.width ?? 0;
+      // The open frame was made for the old pane, and the avatar has moved under it.
+      if (width !== paneWidth) moveExpansion(false);
+      setPaneWidth(width);
       updateMaxOffset();
       measureAfterLayout();
     },
@@ -524,25 +713,56 @@ export function ProfileAvatarCollapseAnchor({
   children?: ReactNode;
   size: number;
 }) {
-  const { scrollOffset, anchorFrame, carryDistance, simple, simpleGap, staticAvatar } = controller;
+  const {
+    scrollOffset,
+    anchorFrame,
+    carryDistance,
+    expandable,
+    expanded,
+    expansion,
+    open,
+    pull,
+    reduceMotion,
+    simple,
+    simpleGap,
+    staticAvatar,
+  } = controller;
   const minScale = PROFILE_AVATAR_SIMPLE_MIN_SCALE;
   const style = useAnimatedStyle(() => {
+    const offset = profilePhotoHeldOffset(scrollOffset.value, carryDistance, expansion.value);
+    // The photo layer covers the circle from its first frame; the camera badge on it fades out.
+    const visible = reduceMotion
+      ? open.value
+        ? 0
+        : 1
+      : 1 - Math.min(1, profilePhotoShape(expansion.value) / ANCHOR_FADE);
+    const growth = expandable && !reduceMotion ? profilePhotoPullScale(pull.value) : 1;
     // It scrolls with the content through the carry, so it keeps pace with
     // the text exactly, and hands over to the mask as the morph starts.
     if (!simple)
       return {
-        opacity: anchorFrame && scrollOffset.value > carryDistance ? 0 : 1,
-        transform: [{ translateY: 0 }, { scale: 1 }],
+        opacity: anchorFrame && offset > carryDistance ? 0 : visible,
+        transform: [{ translateY: 0 }, { scale: growth }],
       };
     const { translateY, scale } = profileAvatarSimpleTransform(
-      scrollOffset.value,
+      offset,
       size,
       simpleGap,
       minScale,
       staticAvatar,
     );
-    return { opacity: 1, transform: [{ translateY }, { scale }] };
-  }, [anchorFrame, carryDistance, scrollOffset, simple, simpleGap, size, staticAvatar]);
+    return { opacity: visible, transform: [{ translateY }, { scale: scale * growth }] };
+  }, [
+    anchorFrame,
+    carryDistance,
+    expandable,
+    reduceMotion,
+    scrollOffset,
+    simple,
+    simpleGap,
+    size,
+    staticAvatar,
+  ]);
   return (
     <Animated.View
       ref={controller.anchorRef}
@@ -550,7 +770,9 @@ export function ProfileAvatarCollapseAnchor({
       onLayout={controller.onAnchorLayout}
       // #934: the avatar inside is the photo menu, so its touches and its
       // accessibility label must reach it; the anchor itself stays inert.
-      pointerEvents="box-none"
+      pointerEvents={expanded ? "none" : "box-none"}
+      accessibilityElementsHidden={expanded}
+      importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
       style={[{ height: size, width: size }, style]}
     >
       {children}
@@ -569,6 +791,9 @@ const AnimatedProfileGooeyView = ProfileGooeyView
   ? Animated.createAnimatedComponent(ProfileGooeyView)
   : null;
 
+/** Share of the opening over which the circle under the photo fades out. */
+const ANCHOR_FADE = 0.15;
+
 /** Gap kept between the overlay's clip and the name's first line. */
 const NAME_BOUNDARY_GAP = 2;
 
@@ -577,11 +802,13 @@ const NAME_BOUNDARY_GAP = 2;
  * name's top edge: text scrolling up never passes underneath the photo.
  */
 export function ProfileAvatarCollapse(props: ComponentProps<typeof ProfileAvatarMorph>) {
-  const { anchorFrame, nameBoundary, scrollOffset, simple } = props.controller;
+  const { anchorFrame, carryDistance, expansion, nameBoundary, scrollOffset, simple } =
+    props.controller;
   const clipStyle = useAnimatedStyle(() => {
     if (nameBoundary.value < 0) return { height: 0 };
-    return { height: Math.max(0, nameBoundary.value - scrollOffset.value - NAME_BOUNDARY_GAP) };
-  }, [nameBoundary, scrollOffset]);
+    const offset = profilePhotoHeldOffset(scrollOffset.value, carryDistance, expansion.value);
+    return { height: Math.max(0, nameBoundary.value - offset - NAME_BOUNDARY_GAP) };
+  }, [carryDistance, nameBoundary, scrollOffset]);
   if (!anchorFrame || simple) return null;
   return (
     <Animated.View
@@ -635,6 +862,7 @@ function ProfileAvatarMorph({
   const {
     anchorFrame,
     carryDistance: carry,
+    expansion,
     hostOrigin,
     scrollOffset,
     simple,
@@ -671,12 +899,19 @@ function ProfileAvatarMorph({
     left: destination.left - gooeyBox.left,
     top: destination.top - gooeyBox.top,
   };
+  const carryAt = (offset: number, photo: number) => {
+    "worklet";
+    return profileAvatarCarry(profilePhotoHeldOffset(offset, carry, photo), carry, distance);
+  };
   const gooeyProps = useAnimatedProps(
     () =>
       profileGooeyFrame(
         gooeyStart,
         gooeyHole,
-        profileGooeyProgress(scrollOffset.value, distance),
+        profileGooeyProgress(
+          profilePhotoHeldOffset(scrollOffset.value, carry, expansion.value),
+          distance,
+        ),
         distance,
       ),
     [gooeyStart, gooeyHole, distance],
@@ -684,7 +919,7 @@ function ProfileAvatarMorph({
   // Until the carry is done the expanded avatar rides up with the content
   // (`shift`); the morph then starts from there (#935).
   const maskProps = useAnimatedProps(() => {
-    const { shift, progress } = profileAvatarCarry(scrollOffset.value, carry, distance);
+    const { shift, progress } = carryAt(scrollOffset.value, expansion.value);
     const from = { ...localStart, top: localStart.top - shift };
     return {
       d: profileAvatarMorphPath(size, from, localTarget, progress),
@@ -692,40 +927,43 @@ function ProfileAvatarMorph({
   }, [size, localStart, localTarget, carry, distance]);
   const overlayStyle = useAnimatedStyle(
     () => ({
-      opacity: anchorFrame && scrollOffset.value > carry ? 1 : 0,
+      opacity:
+        anchorFrame && profilePhotoHeldOffset(scrollOffset.value, carry, expansion.value) > carry
+          ? 1
+          : 0,
     }),
     [anchorFrame, carry, scrollOffset],
   );
   // The image carries its own clip, matching the mask's circle, so no frame
   // shows it square while the native mask catches up (#935).
   const contentStyle = useAnimatedStyle(() => {
-    const { shift, progress } = profileAvatarCarry(scrollOffset.value, carry, distance);
+    const { shift, progress } = carryAt(scrollOffset.value, expansion.value);
     const from = { ...localStart, top: localStart.top - shift };
     const frame = profileAvatarContentFrame(size, from, localTarget, progress);
     return { ...frame, ...profileAvatarContentRadii(frame, progress) };
   }, [size, localStart, localTarget, carry, distance]);
 
   const coverStyle = useAnimatedStyle(() => {
-    const p = profileAvatarCarry(scrollOffset.value, carry, distance).progress;
+    const p = carryAt(scrollOffset.value, expansion.value).progress;
     return { opacity: profileAvatarCoverOpacity(p) };
   }, [carry, distance]);
   const gradientStyle = useAnimatedStyle(() => {
-    const p = profileAvatarCarry(scrollOffset.value, carry, distance).progress;
+    const p = carryAt(scrollOffset.value, expansion.value).progress;
     return { opacity: p > 0.03 ? 1 : 0 };
   }, [carry, distance]);
   const blackStyle = useAnimatedStyle(() => {
-    const p = profileAvatarCarry(scrollOffset.value, carry, distance).progress;
+    const p = carryAt(scrollOffset.value, expansion.value).progress;
     return { opacity: p };
   }, [carry, distance]);
   // Telegram-style progressive blur: blurred copies of the photo fade in as
   // the avatar heads into the camera cutout (#935). Two radii keep the ramp
   // smooth without animating a native blur on every frame.
   const softBlurStyle = useAnimatedStyle(() => {
-    const p = profileAvatarCarry(scrollOffset.value, carry, distance).progress;
+    const p = carryAt(scrollOffset.value, expansion.value).progress;
     return { opacity: Math.min(1, Math.max(0, (p - 0.05) / 0.4)) };
   }, [carry, distance]);
   const strongBlurStyle = useAnimatedStyle(() => {
-    const p = profileAvatarCarry(scrollOffset.value, carry, distance).progress;
+    const p = carryAt(scrollOffset.value, expansion.value).progress;
     return { opacity: Math.min(1, Math.max(0, (p - 0.35) / 0.45)) };
   }, [carry, distance]);
   if (!anchorFrame || simple) return null;

@@ -920,8 +920,8 @@ Keep actual multi-record objects independently bounded when ownership matters.
   8 px overlay radius. Below `sm`, full viewport width and `100dvh` height,
   no decorative gap or rounded desktop frame. Body has 20 px padding; header
   and actions stay outside its scroll. Footer respects the bottom safe area.
-- Nested selects default to trigger-anchored positioning inside overlays, so
-  viewport-based item alignment cannot scroll a transformed panel sideways.
+- Dialogs and side panels are placed with insets, never a resting `transform`
+  (see Lists that open).
 - Both use the shared overlay/backdrop, close affordance and focus management.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
@@ -1148,10 +1148,14 @@ scroll because the dialog is short.
 - The overlay only provides the focus and scroll-lock scope (the portal
   container). Never pass it as `collisionBoundary`.
 - A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
-  does not. A `transform` on the panel makes it the containing block of the
-  list, so `overflow-hidden` there cuts every list.
-- A list is capped by Radix's `available-height` and `available-width`, and long
-  option names wrap.
+  does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
+  `left`/`right`), never a resting `transform`: a transform makes the panel the
+  containing block of its lists.
+- A `Select` in a dialog, confirmation or side panel uses item alignment, so a
+  list that fits neither above nor below its trigger covers the trigger and
+  still fits the window. In a popover or menu it is trigger-anchored.
+- A list is capped by the window (Radix's `available-height` and
+  `available-width`), and long option names wrap.
 - Verify in a real browser at 390 px and desktop, from the **shortest** dialog
   that uses the control, with a long option name
   (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
