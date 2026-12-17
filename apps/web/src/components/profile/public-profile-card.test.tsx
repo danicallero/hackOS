@@ -122,8 +122,14 @@ describe("PublicProfileCard", () => {
     vi.mocked(showErrorToast).mockReset();
   });
 
+  /** A choice card is named by its title; its consequence is the description. */
+  const named = (label: string) =>
+    [...container.querySelectorAll("button")].find((b) => {
+      const title = b.getAttribute("aria-labelledby");
+      return (title ? document.getElementById(title)?.textContent : b.textContent) === label;
+    });
   async function press(label: string) {
-    const button = [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+    const button = named(label);
     await act(async () => button?.click());
   }
   const submit = () => container.querySelector<HTMLButtonElement>("button[type=submit]");
@@ -460,7 +466,7 @@ describe("PublicProfileCard", () => {
     const onFinished = vi.fn();
     await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
     expect(byLabel("publicProfileVisible")).toBeNull();
-    expect(container.textContent).toContain("publicProfileExplainScreensBody");
+    expect(container.textContent).toContain("publicProfileWhy3Body");
     expect(api.put).not.toHaveBeenCalled();
     expect(byLabel("publicProfileHeadline")).toBeNull();
     await press("networkingOnboardingSetUp");
@@ -527,9 +533,7 @@ describe("PublicProfileCard", () => {
     await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
     expect(byLabel("publicProfileVisible")).toBeNull();
     vi.mocked(api.put).mockResolvedValue(profile());
-    const hidden = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "networkingOnboardingHidden",
-    );
+    const hidden = named("networkingOnboardingHidden");
     await act(async () => hidden?.click());
     expect(api.put).toHaveBeenCalledWith(
       "/api/me/public-profile",
@@ -556,9 +560,7 @@ describe("PublicProfileCard", () => {
     );
     vi.mocked(api.put).mockResolvedValue(profile());
     await press("onboardingBack");
-    const hidden = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "networkingOnboardingHidden",
-    );
+    const hidden = named("networkingOnboardingHidden");
     await act(async () => hidden?.click());
     expect(api.put).toHaveBeenLastCalledWith(
       "/api/me/public-profile",
@@ -581,6 +583,18 @@ describe("PublicProfileCard", () => {
     expect(container.textContent).not.toContain("uploadCv");
     expect(container.textContent).not.toContain("publicProfileCv");
     expect(container.querySelector("input[type=file]")).toBeNull();
+  });
+
+  it("reopens a published profile on its fields and saves it without asking again", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+    const onFinished = vi.fn();
+    await render(<PublicProfileCard onboarding={{ onFinished, published: true }} />);
+    expect(container.textContent).not.toContain("networkingOnboardingQuestion");
+    expect(named("onboardingBack")).toBeUndefined();
+    await press("onboardingNext");
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await press("onboardingSaveAndContinue");
+    expect(onFinished).toHaveBeenCalledWith("create");
   });
 
   it("uses the application CV read-only during onboarding, with sharing still optional", async () => {

@@ -23,6 +23,7 @@ const step = (
   status,
   required: false,
   deferredUntil: null,
+  decided: true,
   actions: [],
 });
 const local = { answered: ["notifications" as const], profile: null };

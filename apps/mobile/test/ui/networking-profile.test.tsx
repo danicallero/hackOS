@@ -612,22 +612,100 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     await waitFor(() => expect(screen.queryByTestId("scanned-profile")).toBeNull());
     expect(screen.getByLabelText("networkingHeadline").props.value).toBe("Rovers");
   });
-  test("from onboarding, a confirmed Share button saves and leaves", async () => {
+  const hidden = { ...shared, directoryVisible: false };
+  const saved = () => mockApiFetch.mock.calls.filter(([, init]) => init?.method === "PUT");
+  const answer = async (ask: jest.SpyInstance, text: string) => {
+    const buttons = ask.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+    await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
+  };
+
+  test("from onboarding, the checkmark alone shares, after its consent", async () => {
     mockParams = { from: "onboarding" };
-    mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
+    mockApiFetch.mockResolvedValue(hidden);
+    const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     try {
       await renderMobile(<NetworkingProfileRoute />);
-      expect(screen.queryByRole("switch", { name: "networkingShare" })).toBeNull();
-      const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-      await fireEvent.press(await screen.findByRole("button", { name: "networkingShareAction" }));
-      const buttons = ask.mock.calls[0][2] as { text: string; onPress?: () => void }[];
-      await act(async () => buttons.find((b) => b.text === "networkingShareAction")?.onPress?.());
-      ask.mockRestore();
-      await waitFor(() => expect(mockBack).toHaveBeenCalled());
-      const put = mockApiFetch.mock.calls.find(([, init]) => init?.method === "PUT");
-      expect(JSON.parse(put?.[1].body).directoryVisible).toBe(true);
+      const toggle = await screen.findByRole("switch", { name: "networkingShare" });
+      expect(toggle.props.value).toBe(true);
+      expect(screen.getByText("networkingShareOnConfirm")).toBeTruthy();
+      expect(screen.getAllByRole("button", { name: "networkingShareAction" })).toHaveLength(1);
+      await fireEvent.press(screen.getByRole("button", { name: "networkingShareAction" }));
+      expect(ask.mock.calls[0][1]).toBe("networkingAudience");
+      expect(saved()).toHaveLength(0);
+      await answer(ask, "networkingShareAction");
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(saved()[0][1].body).directoryVisible).toBe(true);
     } finally {
+      ask.mockRestore();
       mockParams = {};
+    }
+  });
+
+  test("from onboarding, switching sharing off saves hidden without asking", async () => {
+    mockParams = { from: "onboarding" };
+    mockApiFetch.mockResolvedValue(hidden);
+    const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    try {
+      await renderMobile(<NetworkingProfileRoute />);
+      await fireEvent(
+        await screen.findByRole("switch", { name: "networkingShare" }),
+        "valueChange",
+        false,
+      );
+      expect(screen.getByText("networkingNotShared")).toBeTruthy();
+      await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Rovers");
+      await fireEvent.press(screen.getByRole("button", { name: "save" }));
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(ask).not.toHaveBeenCalled();
+      expect(JSON.parse(saved()[0][1].body)).toMatchObject({
+        directoryVisible: false,
+        headline: "Rovers",
+      });
+    } finally {
+      ask.mockRestore();
+      mockParams = {};
+    }
+  });
+
+  test("the switch neither asks nor saves; canceling the consent keeps the edits", async () => {
+    mockApiFetch.mockResolvedValue(hidden);
+    const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    try {
+      await renderMobile(<NetworkingProfileRoute />);
+      const toggle = await screen.findByRole("switch", { name: "networkingShare" });
+      expect(toggle.props.value).toBe(false);
+      await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Rovers");
+      await fireEvent(toggle, "valueChange", true);
+      expect(ask).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole("button", { name: "networkingShareAction" }));
+      await answer(ask, "cancel");
+      expect(saved()).toHaveLength(0);
+      expect(mockBack).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("networkingHeadline").props.value).toBe("Rovers");
+      expect(screen.getByRole("switch", { name: "networkingShare" }).props.value).toBe(true);
+    } finally {
+      ask.mockRestore();
+    }
+  });
+
+  test("stopping sharing is announced and saved straight through", async () => {
+    mockApiFetch.mockResolvedValue(shared);
+    const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    try {
+      await renderMobile(<NetworkingProfileRoute />);
+      expect(await screen.findByText("networkingShared")).toBeTruthy();
+      await fireEvent(
+        screen.getByRole("switch", { name: "networkingShare" }),
+        "valueChange",
+        false,
+      );
+      expect(screen.getByText("networkingStopOnConfirm")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "save" }));
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      expect(ask).not.toHaveBeenCalled();
+      expect(JSON.parse(saved()[0][1].body).directoryVisible).toBe(false);
+    } finally {
+      ask.mockRestore();
     }
   });
   test("wide networking content is a centered readable column, not edge to edge", async () => {

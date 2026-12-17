@@ -862,13 +862,15 @@ they are not device screenshots or proof of native toolbar behavior.
   `lib/networking-profile.ts`). It is a full screen on the activity editor's
   surfaces and is always the editor: X leaves without saving, the checkmark saves
   and closes. A glass panel docked at the bottom, as wide as the cards, holds the
-  "Share my profile" switch, "More info" (a glass card: wristband scanning, public
+  "Share my profile" switch with a line saying what the checkmark will do (shared,
+  not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, public
   event screens, which can be photographed or copied, and turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
-  (`PersonProfileScreen` with `preview`; nothing there writes). Turning sharing on
-  asks for confirmation with the full notice (#934, #935). Opened from
-  onboarding while nothing is shared, the panel's switch is a "Share" button that
-  asks for the same confirmation, saves and returns.
+  (`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
+  only control that saves: the switch just changes the draft, and a save that
+  starts sharing first asks for confirmation with the full notice (#934, #935);
+  canceling it keeps the edits. Opened from onboarding while nothing is shared, the
+  switch starts on, so the checkmark shares right away (after that confirmation).
   The card keeps its layout and is edited in place: headline under the name,
   bio and where-to-find-you as inputs, the account photo through
   `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
@@ -922,14 +924,18 @@ they are not device screenshots or proof of native toolbar behavior.
   disabled, and offline the last cached plan is shown read-only.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
-  one step at a time: food, public profile, mentor profile, attendance and email
+  one step at a time: food, public profile, mentor profile, RSVP and email
   notifications. It and `/notification-onboarding` take the full screen and cannot
   be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
   completed on any device, skipped or declined never returns; "Remind me
-  later" defers to the next morning and the server brings the step back. Public
-  profile and mentor start with why and an opt-out ("No thanks" / hidden
-  profile saved with `completeOnboarding`), and complete only after the profile
-  is actually shared or published. The notifications step first registers this
+  later" defers to the next morning and the server brings the step back. Food and
+  RSVP open with why the organization asks. Public
+  profile and mentor start with why, and each way out (opting out, not
+  being a mentor, later) says what it means under its label; opting out of the
+  public profile saves it hidden with `completeOnboarding`. Both complete only after
+  the profile is actually shared or published. Food answered elsewhere is read back
+  once per phone, with Change while it is still editable and a pointer to the staff
+  once it is locked. The notifications step first registers this
   phone for push; when it is registered it walks three sub-steps with the same
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can

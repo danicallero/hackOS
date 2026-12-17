@@ -1,4 +1,4 @@
-import type { OnboardingStep } from "@hackos/shared/onboarding";
+import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import * as Notifications from "expo-notifications";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -31,6 +31,7 @@ import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { SideBleed } from "@/components/side-bleed";
@@ -134,7 +135,7 @@ export default function OnboardingJourneyScreen() {
   const [dragging, setDragging] = useState(false);
   const meId = me?.id;
   // Steps already answered in this visit: going back to one must not decide it again.
-  const decided = useRef(new Set<OnboardingStep>()).current;
+  const decided = useRef(new Map<OnboardingStep, OnboardingStatus>()).current;
 
   const load = useCallback(async () => {
     setError(null);
@@ -143,7 +144,8 @@ export default function OnboardingJourneyScreen() {
       const [journey, local] = await Promise.all([readOnboarding(), readLocalOnboarding(me.id)]);
       // The server takes one decision per step: what it already closed is not decided again.
       for (const item of journey.steps) {
-        if (item.status !== "pending" && item.status !== "deferred") decided.add(item.step);
+        if (item.status !== "pending" && item.status !== "deferred")
+          decided.set(item.step, item.status);
       }
       setMentorOptOut(
         journey.steps.some(
@@ -254,7 +256,7 @@ export default function OnboardingJourneyScreen() {
                   steps={queue}
                   onStart={() => (queue.length ? setIndex(0) : router.back())}
                   onLater={() => router.back()}
-                  onNotTechnical={() =>
+                  onDeclineMentoring={() =>
                     setQueue(
                       (current) => current?.filter((item) => item !== "mentor_profile") ?? [],
                     )
@@ -274,7 +276,7 @@ const PhaseFractionContext = createContext<(fraction: number | null) => void>(()
 const PageContext = createContext<{
   mentorOptOut: boolean;
   dragging: boolean;
-  decided: Set<OnboardingStep>;
+  decided: Map<OnboardingStep, OnboardingStatus>;
   data: StepData;
   forward: boolean;
   back: (() => void) | undefined;
@@ -285,6 +287,8 @@ const PageContext = createContext<{
 
 interface DockAction {
   label: string;
+  /** What choosing it means, when the label alone does not say. */
+  consequence?: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -356,12 +360,18 @@ function Dock({
   const page = useContext(PageContext);
   const back = onBack ?? page?.back;
   const typing = useKeyboardOpen();
+  // Cards need more air between them than quiet links.
+  const gap = links.some((link) => link.consequence) ? space.sm : space.xs;
   return (
-    <View style={{ gap: space.xs }}>
+    <View style={{ gap }}>
       {children}
-      {(typing ? [] : links).map((link) => (
-        <AuthLink key={link.label} role="button" {...link} />
-      ))}
+      {(typing ? [] : links).map(({ consequence, ...link }) =>
+        consequence ? (
+          <Alternative key={link.label} {...link} consequence={consequence} />
+        ) : (
+          <AuthLink key={link.label} role="button" {...link} />
+        ),
+      )}
       {primary && page ? (
         <StepNavigationRow
           secondary={secondary}
@@ -370,6 +380,49 @@ function Dock({
         />
       ) : null}
     </View>
+  );
+}
+
+/** A way out that says what happens next, so nobody has to guess between several. */
+function Alternative({
+  label,
+  consequence,
+  disabled,
+  onPress,
+}: DockAction & { consequence: string }) {
+  return (
+    <PressableFeedback
+      accessibilityLabel={label}
+      accessibilityHint={consequence}
+      accessibilityRole="button"
+      disabled={disabled}
+      feedback="scale"
+      haptic="light"
+      onPress={onPress}
+      style={{
+        backgroundColor: colors.onBackdropCard,
+        borderCurve: "continuous",
+        borderRadius: radius.container,
+        gap: 2,
+        justifyContent: "center",
+        minHeight: 54,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
+      }}
+    >
+      <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>{consequence}</Text>
+    </PressableFeedback>
+  );
+}
+
+/** Why the organization asks, before the questions. */
+function Lead({ text }: { text: MessageKey }) {
+  const { t } = useLocale();
+  return (
+    <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
+      {t(text)}
+    </Text>
   );
 }
 
@@ -484,16 +537,16 @@ function Intro({
   steps,
   onStart,
   onLater,
-  onNotTechnical,
+  onDeclineMentoring,
 }: {
   steps: JourneyStep[];
   onStart: () => void;
   onLater: () => void;
-  onNotTechnical: () => void;
+  onDeclineMentoring: () => void;
 }) {
   const { t } = useLocale();
   const optOut = useContext(PageContext)?.mentorOptOut && steps.includes("mentor_profile");
-  const mentor = useDecide("mentor_profile", onNotTechnical);
+  const mentor = useDecide("mentor_profile", onDeclineMentoring);
   return (
     <StepPage
       actions={
@@ -503,7 +556,7 @@ function Intro({
             ...(optOut
               ? [
                   {
-                    label: t("onboardingNotTechnical"),
+                    label: t("mentorDecline"),
                     disabled: mentor.busy,
                     onPress: () => void mentor.answer("decline"),
                   },
@@ -624,8 +677,16 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
     case "notifications":
       return <NotificationsStep onDone={onDone} />;
     default:
-      return <Intro steps={[]} onStart={onLeave} onLater={onLeave} onNotTechnical={onLeave} />;
+      return <Intro steps={[]} onStart={onLeave} onLater={onLeave} onDeclineMentoring={onLeave} />;
   }
+}
+
+const ANSWERED = { complete: "completed", skip: "skipped", decline: "declined" } as const;
+
+/** A closed step takes only a change of mind: finishing what was turned down, or turning it down. */
+function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typeof ANSWERED) {
+  if (!answered) return true;
+  return action !== "skip" && answered !== ANSWERED[action];
 }
 
 /** Persists an answer, then moves on; a failure keeps the person on the step with Retry. */
@@ -644,7 +705,6 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     } catch (cause) {
       // Already decided elsewhere (the web, another phone): the answer stands, move on.
       if (cause instanceof ApiError && cause.status === 409) {
-        decided?.add(step);
         onDone();
       } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
     } finally {
@@ -662,9 +722,9 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     answer: (action: "complete" | "skip" | "decline", before?: () => Promise<unknown>) =>
       run(async () => {
         await before?.();
-        // The server takes one decision per step; only a networking opt-out can overwrite it.
-        if (!decided?.has(step) || action === "decline") await decideStep(step, action);
-        decided?.add(step);
+        const answered = decided?.get(step);
+        if (changesAnswer(answered, action)) await decideStep(step, action);
+        decided?.set(step, ANSWERED[action]);
         if (!me) return;
         if (step === "notifications") await markDeviceStep(me.id, "notifications");
         // Just entered here: nothing left to read back.
@@ -725,18 +785,21 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
         />
       }
     >
+      <Lead text="onboardingDietaryLead" />
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
     </StepPage>
   );
 }
 
-/** Dietary data entered elsewhere, read back: correcting it is the staff's job by now. */
+/** Dietary data entered elsewhere, read back: changed here while still open, by the staff once locked. */
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const intolerances = useContext(PageContext)?.data.intolerances ?? [];
   const ink = useInk();
+  const [changing, setChanging] = useState(false);
   if (!me) return null;
+  if (changing) return <DietaryStep onDone={onDone} />;
   const draft = dietaryDraftFromMe(me);
   const chosen = intolerances.filter((item) => draft.intolerances.includes(item.id));
   const sections = draft.noRestrictions
@@ -753,9 +816,15 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
             label: t("onboardingOk"),
             onPress: () => void markDeviceStep(me.id, "dietary_review").finally(onDone),
           }}
+          secondary={
+            me.dietaryLocked
+              ? undefined
+              : { label: t("onboardingDietaryChange"), onPress: () => setChanging(true) }
+          }
         />
       }
     >
+      <Lead text="onboardingDietaryLead" />
       <Points>
         {sections.map((section) => (
           <View key={section.title ?? "none"} style={{ gap: space.xs }}>
@@ -774,17 +843,15 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
           </View>
         ))}
       </Points>
-      <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
-        {t("onboardingDietaryReviewHelp")}
-      </Text>
+      {me.dietaryLocked ? (
+        <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
+          {t("onboardingDietaryReviewHelp")}
+        </Text>
+      ) : null}
     </StepPage>
   );
 }
 
-/**
- * Consent is only ever the explicit opt-in: setting up opens the profile editor
- * and the step completes once the profile is shared; "No thanks" saves it hidden.
- */
 /**
  * Runs once the sheet that was just closed has finished sliding away. Finishing the journey
  * dismisses this screen too, and a second dismissal mid-transition leaves the stack broken.
@@ -794,12 +861,15 @@ function afterReturn(run: () => Promise<unknown>) {
   return () => clearTimeout(timer);
 }
 
+/**
+ * Consent is only ever the explicit opt-in: setting up opens the profile editor
+ * and the step completes once the profile is shared; opting out saves it hidden.
+ */
 function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const router = useRouter();
   const decide = useDecide("networking", onDone);
   const opened = useRef(false);
-  const [returned, setReturned] = useState(false);
   // Back from the editor: a shared profile is the opt-in.
   useFocusEffect(
     useCallback(() => {
@@ -807,7 +877,6 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
       return afterReturn(() =>
         fetchNetworkingProfile().then((profile) => {
           if (profile.directoryVisible) void decide.answer("complete");
-          else setReturned(true);
         }),
       );
     }, [decide.answer]),
@@ -838,34 +907,26 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
               router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
             },
           }}
-          secondary={{
-            label: t("networkingOnboardingOptOut"),
-            disabled: decide.busy,
-            onPress: () =>
-              void decide.answer("decline", async () =>
-                saveNetworkingProfile(
-                  {
-                    ...draftFromProfile(await fetchNetworkingProfile()),
-                    directoryVisible: false,
-                  },
-                  undefined,
-                  true,
-                ),
-              ),
-          }}
           links={[
-            // Back from the editor without sharing: the step must not trap the person.
-            ...(returned
-              ? [
-                  {
-                    label: t("onboardingSkip"),
-                    disabled: decide.busy,
-                    onPress: () => void decide.answer("skip"),
-                  },
-                ]
-              : []),
+            {
+              label: t("networkingOnboardingOptOut"),
+              consequence: t("networkingOnboardingOptOutEffect"),
+              disabled: decide.busy,
+              onPress: () =>
+                void decide.answer("decline", async () =>
+                  saveNetworkingProfile(
+                    {
+                      ...draftFromProfile(await fetchNetworkingProfile()),
+                      directoryVisible: false,
+                    },
+                    undefined,
+                    true,
+                  ),
+                ),
+            },
             {
               label: t("onboardingLater"),
+              consequence: t("onboardingLaterEffect"),
               disabled: decide.busy,
               onPress: () => void decide.later(),
             },
@@ -916,12 +977,8 @@ function MentorStep({ onDone }: { onDone: () => void }) {
             ...(optOut
               ? [
                   {
-                    label: t("onboardingNoThanks"),
-                    disabled: decide.busy,
-                    onPress: () => void decide.answer("skip"),
-                  },
-                  {
-                    label: t("onboardingNotTechnical"),
+                    label: t("mentorDecline"),
+                    consequence: t("mentorDeclineEffect"),
                     disabled: decide.busy,
                     onPress: () => void decide.answer("decline"),
                   },
@@ -929,6 +986,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
               : []),
             {
               label: t("onboardingLater"),
+              consequence: t("onboardingLaterEffect"),
               disabled: decide.busy,
               onPress: () => void decide.later(),
             },
@@ -945,19 +1003,35 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const rsvps = useContext(PageContext)?.data.rsvps;
   const decide = useDecide("rsvp", onDone);
+  const insets = useSafeAreaInsets();
+  const [rejected, setRejected] = useState<FormError | null>(null);
+  const dismiss = useCallback(() => setRejected(null), []);
   if (!rsvps) return null;
+  const unanswered = rsvps.items.some(
+    (item) => !item.locked && !(rsvps.draft[item.activityId] ?? item.answer),
+  );
   return (
     <StepPage
+      toast={
+        rejected ? (
+          <ErrorToast error={rejected} onDismiss={dismiss} top={insets.top + space.sm} />
+        ) : null
+      }
       actions={
         <Dock
           primary={{
             label: t("onboardingContinue"),
             busy: decide.busy,
             disabled: !rsvps.data,
-            onPress: () =>
+            onPress: () => {
+              if (unanswered) {
+                void haptic("error");
+                return setRejected({ message: t("onboardingRsvpAnswerAll") });
+              }
               void decide.answer("complete", () =>
                 rsvps.changed ? rsvps.save() : Promise.resolve(),
-              ),
+              );
+            },
           }}
           links={[
             {
@@ -969,6 +1043,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         />
       }
     >
+      <Lead text="onboardingRsvpLead" />
       {!rsvps.data ? (
         <RequestFeedback
           loading={rsvps.loading}
