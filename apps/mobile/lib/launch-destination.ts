@@ -13,12 +13,11 @@ registerSignOutListener(() => {
 const NOT_A_DESTINATION = /^(?:$|expo-development-client(?:\/|$)|github-callback(?:\/|$))/i;
 
 export function isDestinationLink(link: string): boolean {
-  const route = link
-    .trim()
-    .replace(/^https?:\/\/[^/?#]+/i, "")
+  const [address = ""] = link.trim().split(/[?#]/, 1);
+  const route = address
+    .replace(/^https?:\/\/[^/]+/i, "")
     .replace(/^[a-z][a-z\d+.-]*:/i, "")
-    .replace(/^\/+/, "")
-    .replace(/[?#].*$/, "");
+    .replace(/^\/+/, "");
   return !NOT_A_DESTINATION.test(route);
 }
 
