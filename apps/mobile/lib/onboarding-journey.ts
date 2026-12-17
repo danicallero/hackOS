@@ -4,6 +4,7 @@ import type {
   ResolvedOnboardingStep,
 } from "@hackos/shared/onboarding";
 import { apiFetch } from "./api";
+import { openedAtDestination } from "./launch-destination";
 import { fetchNetworkingProfile, type NetworkingProfile } from "./networking-profile";
 import { type DeviceStep, readDeviceSteps } from "./onboarding-device";
 import { dietaryDraftFromMe, isDietaryAnswered, isScannerPath } from "./profile-tasks";
@@ -68,13 +69,13 @@ type JourneyMe = Pick<
 >;
 
 /**
- * What the person is still owed. Server steps awaiting an answer, except that:
+ * What the person is still owed. Server steps awaiting an answer, those put off with Later
+ * included (they return on the next opening), except that:
  * - the public profile is asked about until they share it or turn it down (here or on the
  *   web: declined, hidden on purpose, or shared once and switched off), whatever else is done;
  * - dietary data answered elsewhere is shown back once on this phone;
  * - notifications are decided once per phone.
- * A step put off with Later returns once its date passes. Dietary data the person can no
- * longer change is not asked for.
+ * Dietary data the person can no longer change is not asked for.
  */
 export function journeySteps(
   journey: OnboardingJourney | null,
@@ -82,24 +83,22 @@ export function journeySteps(
   local: LocalOnboarding | null,
 ): JourneyStep[] {
   if (!journey || !me || !local) return [];
-  const status = (name: OnboardingStep) => journey.steps.find((item) => item.step === name)?.status;
+  const open = (name: OnboardingStep) => {
+    const status = journey.steps.find((item) => item.step === name)?.status;
+    return status === "pending" || status === "deferred";
+  };
   const { profile } = local;
   const owed: Record<JourneyStep, boolean> = {
-    dietary: status("dietary") === "pending" && !me.dietaryLocked,
+    dietary: open("dietary") && !me.dietaryLocked,
     dietary_review:
-      status("dietary") !== "pending" &&
+      !open("dietary") &&
       !local.answered.includes("dietary_review") &&
       isDietaryAnswered(dietaryDraftFromMe(me as Me)),
-    networking: profile
-      ? status("networking") !== undefined &&
-        status("networking") !== "declined" &&
-        status("networking") !== "deferred" &&
-        !profile.directoryVisible &&
-        !profile.consentedAt &&
-        !profile.onboardingCompletedAt
-      : status("networking") === "pending",
-    mentor_profile: status("mentor_profile") === "pending",
-    rsvp: status("rsvp") === "pending",
+    networking:
+      open("networking") &&
+      !(profile?.directoryVisible || profile?.consentedAt || profile?.onboardingCompletedAt),
+    mentor_profile: open("mentor_profile"),
+    rsvp: open("rsvp"),
     notifications: !local.answered.includes("notifications"),
   };
   return JOURNEY_STEPS.filter((step) => owed[step]);
@@ -114,9 +113,8 @@ export function deferUntilTomorrow(now: Date = new Date()): string {
 }
 
 /**
- * Offered at most once per signed-in account while the app process lives;
- * leaving it is an in-memory deferral, so it returns after a restart while steps
- * are still open.
+ * Offered at most once per signed-in account while the app process lives: leaving it, or
+ * putting a step off, lasts until the app is opened from scratch again.
  */
 const handledUserIds = new Set<number>();
 registerSignOutListener(() => handledUserIds.clear());
@@ -135,6 +133,7 @@ export function shouldPresentOnboarding({
   offline,
   navigationReady,
   sessionPending,
+  foreground,
   pathname,
   steps,
 }: {
@@ -142,12 +141,14 @@ export function shouldPresentOnboarding({
   offline: boolean;
   navigationReady: boolean;
   sessionPending: boolean;
+  /** The system may start the app unseen (a push, a background refresh): that is no opening. */
+  foreground: boolean;
   pathname: string;
   steps: readonly JourneyStep[];
 }): boolean {
-  if (!me || offline || !navigationReady || sessionPending) return false;
+  if (!me || offline || !navigationReady || sessionPending || !foreground) return false;
   if (!me.hasEventAccess || me.accountState !== "active" || steps.length === 0) return false;
-  if (handledUserIds.has(me.id)) return false;
+  if (handledUserIds.has(me.id) || openedAtDestination()) return false;
   if (pathname === "/" || pathname === ONBOARDING_PATH) return false;
   return !isScannerPath(pathname);
 }
