@@ -1,3 +1,5 @@
+import { radius } from "@/theme/tokens";
+
 /*
  * The profile photo pulled open (H7, H55): one progress, `expansion`, runs from the whole
  * photo (1) through the circle (0) to `PROFILE_PHOTO_REST`, where the page's own scroll drives the
@@ -16,9 +18,8 @@ export const PROFILE_PHOTO_REST = -1 / 3;
 const PULL_GROWTH = 0.1;
 /** Kept on screen below the photo: the name, its line and the tab bar. */
 const RESERVED_BELOW = 220;
-/** Margin and radius of a photo too tall to span its pane. */
+/** Margin of a photo too tall to span its pane; it also gets a container's corners. */
 const INSET_MARGIN = 16;
-const INSET_RADIUS = 24;
 /** Below this many avatar sizes, opening the photo would not enlarge it. */
 const MIN_ENLARGEMENT = 1.5;
 /** Extreme panoramas are cropped to this proportion, either way. */
@@ -27,7 +28,6 @@ const MAX_ASPECT = 2;
 export type ProfilePhotoFrame = { left: number; top: number; width: number; height: number };
 
 export type ProfilePhotoExpandedFrame = ProfilePhotoFrame & {
-  radius: number;
   /** The photo reaches the pane's top and sides, under the status bar. */
   bleeds: boolean;
 };
@@ -94,7 +94,6 @@ export function profilePhotoExpandedFrame({
       top: 0,
       width: available,
       height: available / ratio,
-      radius: 0,
       bleeds: true,
     };
   }
@@ -106,7 +105,6 @@ export function profilePhotoExpandedFrame({
     top: topInset,
     width,
     height,
-    radius: INSET_RADIUS,
     bleeds: false,
   };
 }
@@ -144,13 +142,15 @@ export function profilePhotoFrameAt(
   const centerX = mix(circle.centerX, expanded.left + expanded.width / 2, t);
   const centerY = mix(circle.centerY, openTop + openHeight / 2, t);
   const shorter = Math.min(width, height);
+  const openCorner = expanded.bleeds
+    ? 0
+    : radius.container / Math.min(expanded.width, expanded.height);
   return {
     left: centerX - width / 2,
     top: centerY - height / 2,
     width,
     height,
-    borderRadius:
-      shorter * mix(0.5, expanded.radius / Math.min(expanded.width, expanded.height), t),
+    borderRadius: shorter * mix(0.5, openCorner, t),
     imageScale: Math.max(width / expanded.width, height / expanded.height),
   };
 }

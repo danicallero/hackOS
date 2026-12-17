@@ -23,6 +23,7 @@ import {
   profilePhotoShape,
   profilePhotoShouldExpand,
 } from "@/lib/profile-photo-expansion";
+import { radius } from "@/theme/tokens";
 import { renderMobile } from "./render";
 
 let mockReducedMotion = false;
@@ -56,7 +57,6 @@ describe("profile photo expansion geometry (H7, H55)", () => {
       top: 0,
       width: 402,
       height: 402,
-      radius: 0,
       bleeds: true,
     });
   });
@@ -79,8 +79,10 @@ describe("profile photo expansion geometry (H7, H55)", () => {
   it("fits a wide pane under the status bar, whole and centred, with page left below", () => {
     const frame = profilePhotoExpandedFrame({ ...phone, paneWidth: 1024, paneHeight: 768 });
     expect(frame).toMatchObject({ top: 62, width: 486, height: 486, bleeds: false });
-    expect((frame?.left ?? 0) + 243).toBe(512);
-    expect((frame?.top ?? 0) + (frame?.height ?? 0)).toBe(768 - 220);
+    if (!frame) throw new Error("expected a frame");
+    expect(profilePhotoFrameAt(circle, frame, 1, 0).borderRadius).toBe(radius.container);
+    expect(frame.left + 243).toBe(512);
+    expect(frame.top + frame.height).toBe(768 - 220);
   });
 
   it("does not open where it would not enlarge the photo", () => {

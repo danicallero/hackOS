@@ -108,7 +108,7 @@ export function ProfilePhotoExpansion({
   }, [image, setPhotoAspect]);
 
   const anchor = anchorFrame ?? { left: 0, top: 0, width: 1, height: 1 };
-  const frame = expandedFrame ?? { ...anchor, bleeds: false, radius: 0 };
+  const frame = expandedFrame ?? { ...anchor, bleeds: false };
   const layout = () => {
     "worklet";
     const held = reduceMotion
