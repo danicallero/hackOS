@@ -592,6 +592,71 @@ describe("account photo (#934)", () => {
     expect((await get(`/api/users/${me}`, staff)).json().image).toBe(image);
   });
 
+  it("turns on the profile's photo switch only when the profile editor asks for it", async () => {
+    const me = await person();
+    const profile = async () => (await get("/api/me/public-profile", me)).json();
+    const shown = "/api/me/photo?showOnProfile=true";
+    const profileAudits = async () =>
+      (
+        await pool.query(
+          `SELECT after FROM audit_log
+            WHERE entity_type = 'user_public_profile' AND entity_id = $1 ORDER BY id`,
+          [String(me)],
+        )
+      ).rows.map((row) => row.after);
+
+    await upload("/api/me/photo", me, PNG, "a.png", "image/png");
+    expect((await profile()).showPhoto).toBe(false);
+
+    expect((await upload(shown, me, PDF, "a.png", "image/png")).statusCode).toBe(400);
+    expect((await profile()).showPhoto).toBe(false);
+    expect(await profileAudits()).toEqual([]);
+
+    expect((await upload(shown, me, WEBP, "b.webp", "image/webp")).statusCode).toBe(200);
+    expect(await profile()).toMatchObject({
+      showPhoto: true,
+      directoryVisible: false,
+      consentedAt: null,
+      showProject: true,
+    });
+    expect(await profileAudits()).toEqual([
+      { directoryVisible: false, changedFields: ["showPhoto"] },
+    ]);
+
+    await upload(shown, me, PNG, "c.png", "image/png");
+    expect(await profileAudits()).toHaveLength(1);
+  });
+
+  it("keeps the rest of the profile, and removing the photo never turns the switch on", async () => {
+    const me = await person();
+    await putProfile(me, { ...VISIBLE, headline: "Robots", showSurname: true });
+    await upload("/api/me/photo", me, PNG, "a.png", "image/png");
+    await remove("/api/me/photo", me);
+    const read = async () => (await get("/api/me/public-profile", me)).json();
+    expect((await read()).showPhoto).toBe(false);
+
+    await upload("/api/me/photo?showOnProfile=true", me, PNG, "a.png", "image/png");
+    expect(await read()).toMatchObject({
+      directoryVisible: true,
+      showSurname: true,
+      showPhoto: true,
+      headline: "Robots",
+    });
+  });
+
+  it("stores nothing when the caller cannot have a public profile", async () => {
+    const outsider = await createUser({ email: "outsider@files.test" });
+    const refused = await upload(
+      "/api/me/photo?showOnProfile=true",
+      outsider,
+      PNG,
+      "a.png",
+      "image/png",
+    );
+    expect(refused.statusCode).toBe(403);
+    expect(await photoKey(outsider)).toBeNull();
+  });
+
   it("shows scanner operators every roster photo, shared publicly or not", async () => {
     const me = await person();
     const image = (await upload("/api/me/photo", me, PNG, "me.png", "image/png")).json().image;

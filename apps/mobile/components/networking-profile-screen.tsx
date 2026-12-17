@@ -102,6 +102,7 @@ export default function NetworkingProfileScreen() {
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [cvBusy, setCvBusy] = useState<"upload" | "remove" | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
   const [failure, setFailure] = useState<Failure | null>(null);
   const [githubAccount, setGithubAccount] = useState<GithubAccount | null>(null);
@@ -241,6 +242,13 @@ export default function NetworkingProfileScreen() {
     }
   }
 
+  /** The upload already stored the switch; pending text edits stay. */
+  function photoShown() {
+    idempotencyKey.current = null;
+    setStored((current) => current && { ...current, showPhoto: true });
+    setDraft((current) => current && { ...current, showPhoto: true });
+  }
+
   function confirmRemoveCv() {
     alert(t("networkingCvRemove"), undefined, [
       { text: t("cancel"), style: "cancel" },
@@ -268,7 +276,7 @@ export default function NetworkingProfileScreen() {
     return {
       ...current.preview,
       displayName: shownName(form),
-      photoUrl: form.showPhoto ? (current.preview.photoUrl ?? me?.image ?? null) : null,
+      photoUrl: form.showPhoto ? (me?.image ?? null) : null,
       headline: form.headline.trim() || null,
       bio: form.bio.trim() || null,
       locationNote: form.locationNote.trim() || null,
@@ -380,6 +388,7 @@ export default function NetworkingProfileScreen() {
                 name={fullName}
                 image={me?.image}
                 size={AVATAR_SIZE}
+                publicProfile={{ onShown: photoShown, onBusyChange: setPhotoBusy }}
               />
             </View>
             <View style={{ position: "absolute", right: -6, top: -6 }}>
@@ -560,7 +569,7 @@ export default function NetworkingProfileScreen() {
                 <PressableFeedback
                   accessibilityRole="button"
                   accessibilityState={{ busy: saving }}
-                  disabled={saving || cvBusy !== null}
+                  disabled={saving || cvBusy !== null || photoBusy}
                   feedback="scale"
                   haptic="light"
                   onPress={() => askShare(true)}
@@ -732,7 +741,7 @@ export default function NetworkingProfileScreen() {
           tintColor={colors.onBackdrop}
           accessibilityLabel={t("save")}
           accessibilityState={{ busy: saving }}
-          disabled={saving || !dirty || cvBusy !== null}
+          disabled={saving || !dirty || cvBusy !== null || photoBusy}
           onPress={() => void save()}
         />
       </View>

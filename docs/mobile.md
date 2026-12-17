@@ -862,16 +862,21 @@ they are not device screenshots or proof of native toolbar behavior.
   `lib/networking-profile.ts`). It is a full screen on the activity editor's
   surfaces and is always the editor: X leaves without saving, the checkmark saves
   and closes. A glass panel docked at the bottom, as wide as the cards, holds the
-  "Share my profile" switch, "More info" (a glass card: wristband scanning, public
-  event screens, which can be photographed or copied, and turning sharing off) and
+  "Share my profile" switch, "More info" (a glass card: wristband scanning, being a
+  dot in the connections graph on public screens, and turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
   (`PersonProfileScreen` with `preview`; nothing there writes). Turning sharing on
   asks for confirmation with the full notice (#934, #935). Opened from
   onboarding while nothing is shared, the panel's switch is a "Share" button that
   asks for the same confirmation, saves and returns.
   The card keeps its layout and is edited in place: headline under the name,
-  bio and where-to-find-you as inputs, the account photo through
-  `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
+  bio and where-to-find-you as inputs (headline and location carry a visible
+  label and an example, the location also a line saying it is optional and what
+  it is for; same wording as web), the account photo through
+  `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
+  stored by the upload itself (`?showOnProfile=true`), while the other edits stay
+  a draft and Save waits for the upload; the Account avatar never changes it
+  ([`directory.md`](./directory.md)). Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
   tile; closed (`eye.slash`) means scanners do not get it, and the element stays
   on screen grayed instead of disappearing (while projects are hidden the card

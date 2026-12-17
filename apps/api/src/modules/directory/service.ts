@@ -885,6 +885,31 @@ export async function setMyCv(
   });
 }
 
+/**
+ * Turns on the photo switch of the owner's profile inside the photo upload's own
+ * transaction (#934), so a failed upload leaves it untouched. It never touches
+ * `directory_visible`: sharing the profile stays a separate consent.
+ */
+export async function showPhotoOnMyProfile(db: Queryable, userId: number): Promise<void> {
+  await lockProfileOwner(db, userId);
+  const before = await readProfile(db, userId);
+  if (before.show_photo) return;
+  await db.query(
+    `INSERT INTO user_public_profiles (user_id, show_photo) VALUES ($1, true)
+     ON CONFLICT (user_id) DO UPDATE SET show_photo = true`,
+    [userId],
+  );
+  await audit(db, {
+    actorId: userId,
+    entityType: "user_public_profile",
+    entityId: userId,
+    action: "public_profile.updated",
+    before: { directoryVisible: before.directory_visible },
+    after: { directoryVisible: before.directory_visible, changedFields: ["showPhoto"] },
+    source: "participant",
+  });
+}
+
 /** While the application provides the CV, the profile cannot replace or remove it (#935). */
 async function assertNoFormCv(db: Queryable, userId: number): Promise<void> {
   if (await readFormCv(db, userId)) {

@@ -194,6 +194,7 @@ export function ProfileTextFields({
           label={t("publicProfileLocation")}
           max={LOCATION_MAX}
           placeholder={t("publicProfileLocationPlaceholder")}
+          hint={t("publicProfileLocationHint")}
           value={settings.locationNote}
           onChange={(locationNote) => onChange({ locationNote })}
         />
@@ -289,12 +290,14 @@ function TextField({
   label,
   max,
   placeholder,
+  hint,
   value,
   onChange,
 }: {
   label: string;
   max: number;
   placeholder?: string;
+  hint?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -306,9 +309,15 @@ function TextField({
         id={id}
         maxLength={max}
         placeholder={placeholder}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -598,7 +607,10 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
           </ul>
         )}
         {entry.locationNote && (
-          <p className="text-muted-foreground text-sm wrap-anywhere">{entry.locationNote}</p>
+          <p className="text-muted-foreground text-sm wrap-anywhere">
+            <span className="sr-only">{t("colLocation")}: </span>
+            {entry.locationNote}
+          </p>
         )}
         {entry.helpTopics?.length ? (
           <p className="pt-1 text-sm">{entry.helpTopics.map((topic) => topic.name).join(", ")}</p>
