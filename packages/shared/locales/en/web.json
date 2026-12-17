@@ -2267,7 +2267,7 @@
   "deleteApplicationWarning": "This permanently deletes the form and every response, review, and confirmation link. It cannot be undone.",
   "couldNotDeleteApplication": "Could not delete this application.",
   "batchActionFailed": "Batch action failed.",
-  "blankMax10MbDesc": "Blank = 10 MB.",
+  "blankMaxUploadDesc": "Blank or over {maxMb} MB = {maxMb} MB.",
   "confirmOverride": "Confirm (override)",
   "couldNotLoadForm": "Could not load this form.",
   "couldNotLoadResponses": "Could not load responses.",
@@ -4843,5 +4843,7 @@
   "shareTerms": "Terms of use",
   "shareForgotPassword": "Recover your password",
   "shareResetPassword": "New password",
-  "shareConfirmPlace": "Confirm your place"
+  "shareConfirmPlace": "Confirm your place",
+  "appStoreNotice": "Get or update the hackOS app.",
+  "openAppStore": "Open App Store"
 }

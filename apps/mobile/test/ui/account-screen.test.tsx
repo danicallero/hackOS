@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, ScrollView } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -156,13 +156,20 @@ jest.mock("@/lib/api", () => {
       this.details = details;
     }
   }
-  return { ApiError: MockApiError, apiFetch: (...args: unknown[]) => mockApiFetch(...args) };
+  return {
+    ApiError: MockApiError,
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    getCurrentSessionCookie: () => "",
+  };
 });
 jest.mock("@/lib/auth-client", () => ({
   forceLocalSignOut: jest.fn(),
   signOut: jest.fn().mockResolvedValue({ error: null }),
 }));
-jest.mock("@/lib/env", () => ({ EVENT_WEBSITE_URL: "https://event.example" }));
+jest.mock("@/lib/env", () => ({
+  API_URL: "https://api.example.test",
+  EVENT_WEBSITE_URL: "https://event.example",
+}));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/lib/i18n", () => {
   const translate = (key: string, values?: Record<string, string>) =>
@@ -414,6 +421,22 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/others/legal");
     await user.press(screen.getByRole("button", { name: "Delete account" }));
     expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
+  });
+
+  it("keeps the wallet button above the enlarged photo (H28, H55)", async () => {
+    const me = mockMeContext.me as { image: string | null };
+    me.image = "/api/users/1/photo?v=1";
+    try {
+      await renderMobile(<AccountScreen />);
+      const layer = (testID: string) =>
+        StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style)
+          .zIndex;
+      expect(layer("profile-photo-pinned")).toBeGreaterThan(layer("profile-photo-expansion"));
+      const pinned = within(screen.getByTestId("profile-photo-pinned"));
+      expect(pinned.getByTestId("account-wallet-button")).toBeTruthy();
+    } finally {
+      me.image = null;
+    }
   });
 
   it("opens the wallet from the header button, over the whole screen (H28)", async () => {

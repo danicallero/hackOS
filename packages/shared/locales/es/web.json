@@ -2267,7 +2267,7 @@
   "deleteApplicationWarning": "Esto elimina permanentemente el formulario, todas las solicitudes, evaluaciones y enlaces de confirmación. No se puede deshacer.",
   "couldNotDeleteApplication": "No se pudo eliminar esta inscripción.",
   "batchActionFailed": "La acción en bloque ha fallado.",
-  "blankMax10MbDesc": "Vacío = 10 MB.",
+  "blankMaxUploadDesc": "Vacío o más de {maxMb} MB = {maxMb} MB.",
   "confirmOverride": "Confirmar (anular)",
   "couldNotLoadForm": "No se ha podido cargar este formulario.",
   "couldNotLoadResponses": "No se han podido cargar las respuestas.",
@@ -4843,5 +4843,7 @@
   "shareTerms": "Términos de uso",
   "shareForgotPassword": "Recupera tu contraseña",
   "shareResetPassword": "Nueva contraseña",
-  "shareConfirmPlace": "Confirma tu plaza"
+  "shareConfirmPlace": "Confirma tu plaza",
+  "appStoreNotice": "Descarga o actualiza la app de hackOS.",
+  "openAppStore": "Abrir App Store"
 }

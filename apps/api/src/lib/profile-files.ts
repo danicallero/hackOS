@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Readable } from "node:stream";
 import type { MultipartFile } from "@fastify/multipart";
+import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { BadRequestError, NotFoundError } from "./errors.js";
+import { BadRequestError, FileTooLargeError, NotFoundError } from "./errors.js";
 import { deleteObject, getObjectIfPresent } from "./storage.js";
 
 /**
@@ -16,8 +17,14 @@ export function profilePrefix(userId: number): string {
   return `profiles/${userId}/`;
 }
 
-export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-export const CV_MAX_BYTES = 5 * 1024 * 1024;
+/** The most any upload route accepts; a route or form field may set less. */
+export const UPLOAD_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024;
+
+export function fieldUploadMaxBytes(field: { max_file_size_mb?: number | null }): number {
+  return fieldUploadMaxMb(field) * 1024 * 1024;
+}
+export const PHOTO_MAX_BYTES = UPLOAD_MAX_BYTES;
+export const CV_MAX_BYTES = UPLOAD_MAX_BYTES;
 
 const PHOTO_TYPES = {
   png: "image/png",
@@ -63,24 +70,29 @@ export function uploadOperation(req: FastifyRequest): string {
 }
 
 /**
- * Read one multipart file up to `maxBytes`. Oversize uploads are refused as
- * an explicit business error rather than the plugin's generic 413.
+ * Read one multipart file up to `maxBytes`, leaving the size verdict to the
+ * caller: a form field's own limit is only known after its response is locked.
  */
-export async function readUpload(
+export async function receiveUpload(
   req: FastifyRequest,
   maxBytes: number,
-): Promise<{ file: MultipartFile; bytes: Buffer }> {
+): Promise<{ file: MultipartFile; bytes: Buffer; truncated: boolean }> {
   const file = await req.file({
     limits: { fileSize: maxBytes, files: 1 },
     throwFileSizeLimit: false,
   });
   if (!file) throw new BadRequestError("No file uploaded");
   const bytes = await file.toBuffer();
-  if (file.file.truncated || bytes.length > maxBytes) {
-    throw new BadRequestError(`File exceeds maximum size of ${maxBytes / (1024 * 1024)} MB`, {
-      maxBytes,
-    });
-  }
+  return { file, bytes, truncated: file.file.truncated };
+}
+
+/** Read one non-empty multipart file, refusing it with its limit when it is over `maxBytes`. */
+export async function readUpload(
+  req: FastifyRequest,
+  maxBytes: number,
+): Promise<{ file: MultipartFile; bytes: Buffer }> {
+  const { file, bytes, truncated } = await receiveUpload(req, maxBytes);
+  if (truncated) throw new FileTooLargeError(maxBytes);
   if (bytes.length === 0) throw new BadRequestError("The file is empty");
   return { file, bytes };
 }
