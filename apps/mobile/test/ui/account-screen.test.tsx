@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, ScrollView } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -414,6 +414,24 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/others/legal");
     await user.press(screen.getByRole("button", { name: "Delete account" }));
     expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
+  });
+
+  it("keeps the wallet button above the enlarged photo (H28, H55)", async () => {
+    const me = mockMeContext.me as { image: string | null };
+    me.image = "/api/users/1/photo?v=1";
+    try {
+      await renderMobile(<AccountScreen />);
+      const layer = (element: ReturnType<typeof screen.getByTestId>) => {
+        let node: typeof element | null = element;
+        while (node && StyleSheet.flatten(node.props.style)?.zIndex === undefined)
+          node = node.parent;
+        return StyleSheet.flatten(node?.props.style).zIndex;
+      };
+      const photo = screen.getByTestId("profile-photo-expansion", { includeHiddenElements: true });
+      expect(layer(screen.getByTestId("account-wallet-button"))).toBeGreaterThan(layer(photo));
+    } finally {
+      me.image = null;
+    }
   });
 
   it("opens the wallet from the header button, over the whole screen (H28)", async () => {
