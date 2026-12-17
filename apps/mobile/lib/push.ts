@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { apiFetch, getCurrentSessionCookie } from "./api";
+import { setNotificationQuestionSettled } from "./notification-permission-gate";
 import { registerSignOutListener } from "./sign-out-events";
 
 let registeredToken: { token: string; userId: number; sessionCookie: string } | null = null;
@@ -32,15 +33,19 @@ export async function registerForPushNotifications(
   return registration;
 }
 
-async function registerToken(userId: number, prompt: boolean): Promise<void> {
-  const existing = await Notifications.getPermissionsAsync();
-  let status = existing.status;
-  // Only the caller that has explained the prompt may raise it, and never again once refused.
-  if (status === "undetermined" && prompt) {
-    const requested = await Notifications.requestPermissionsAsync();
-    status = requested.status;
+async function permissionStatus(prompt: boolean) {
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    // Only the caller that has explained the prompt may raise it, and never again once refused.
+    if (status !== "undetermined" || !prompt) return status;
+    return (await Notifications.requestPermissionsAsync()).status;
+  } finally {
+    if (prompt) setNotificationQuestionSettled(true);
   }
-  if (status !== "granted") return;
+}
+
+async function registerToken(userId: number, prompt: boolean): Promise<void> {
+  if ((await permissionStatus(prompt)) !== "granted") return;
 
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
   const { data: token } = await Notifications.getExpoPushTokenAsync(

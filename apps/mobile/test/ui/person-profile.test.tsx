@@ -12,7 +12,9 @@ import { renderMobile } from "./render";
 let mockId = "101";
 const mockBack = jest.fn();
 const mockRouterPush = jest.fn();
+const mockPreventDismissal: jest.Mock = jest.fn();
 jest.mock("expo-router", () => ({
+  usePreventZoomTransitionDismissal: (options: unknown) => mockPreventDismissal(options),
   useLocalSearchParams: () => ({ id: mockId }),
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),
   useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
@@ -211,6 +213,22 @@ it("draws the photo itself behind the header (H44, H48)", async () => {
   expect(JSON.stringify(screen.getByTestId("person-hero-image").props.source)).toContain(
     String(profile.photoUrl),
   );
+});
+
+it("keeps the downward drag for the photo, bounding the zoom dismissal only after mount (H55)", async () => {
+  mockPreventDismissal.mockClear();
+  const view = await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  expect(mockPreventDismissal.mock.calls[0]).toEqual([undefined]);
+  expect(mockPreventDismissal).toHaveBeenLastCalledWith({
+    unstable_dismissalBoundsRect: { maxX: 32 },
+  });
+  await view.unmount();
+
+  personResult = { ...profile, photoUrl: null };
+  await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  expect(mockPreventDismissal).toHaveBeenLastCalledWith(undefined);
 });
 
 it("uses the assigned mascot background without a photo (H48)", async () => {
@@ -455,6 +473,19 @@ it("shows one unavailable state for a hidden or unreadable profile", async () =>
   personResult = new ApiError("Person not found", 404);
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("directoryPersonNotFound")).toBeTruthy();
+});
+
+it("gives only a real photo the layer that opens it, never a mascot (H7, H55)", async () => {
+  const view = await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  const hidden = { includeHiddenElements: true };
+  expect(screen.getByTestId("profile-photo-expansion", hidden)).toBeTruthy();
+  await view.unmount();
+  personResult = { ...profile, photoUrl: null };
+  await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Ana Souto");
+  expect(screen.queryByTestId("profile-photo-expansion", hidden)).toBeNull();
+  expect(screen.queryByRole("imagebutton", { name: "profilePhotoEnlarge" })).toBeNull();
 });
 
 it("preserves the rendered profile after refresh fails, then retries without losing it", async () => {

@@ -895,6 +895,7 @@ code when there is no reason.
 | `schedule_ends_before_starts` | 400 | Schedule item ends at or before it starts |
 | `schedule_scan_needs_participants` | 400 | A scan-required item must be participant-visible |
 | `schedule_item_not_found` | 404 | Schedule item does not exist |
+| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
 | `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](./help-desk-contract.md) |
 
 Application response validation (`400`, "Response fails template validation")

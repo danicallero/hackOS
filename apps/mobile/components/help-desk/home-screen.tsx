@@ -133,6 +133,10 @@ export function HelpDeskScreen() {
     has(capabilities, CAPABILITIES.HELPDESK_OFFER) &&
     profile.data === null &&
     !profile.error;
+  // Holding the capability is what the server calls eligible, so only its explicit no removes the
+  // entry: the bar button then keeps one shape while the profile loads or fails to.
+  const offersHelp =
+    has(capabilities, CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible !== false;
   const menuItems: HelpPageMenu["items"] = [
     {
       id: "helpers",
@@ -150,7 +154,7 @@ export function HelpDeskScreen() {
           },
         ]
       : []),
-    ...(helper
+    ...(offersHelp
       ? [
           {
             id: "profile",

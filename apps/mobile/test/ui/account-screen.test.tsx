@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, ScrollView } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -156,13 +156,20 @@ jest.mock("@/lib/api", () => {
       this.details = details;
     }
   }
-  return { ApiError: MockApiError, apiFetch: (...args: unknown[]) => mockApiFetch(...args) };
+  return {
+    ApiError: MockApiError,
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    getCurrentSessionCookie: () => "",
+  };
 });
 jest.mock("@/lib/auth-client", () => ({
   forceLocalSignOut: jest.fn(),
   signOut: jest.fn().mockResolvedValue({ error: null }),
 }));
-jest.mock("@/lib/env", () => ({ EVENT_WEBSITE_URL: "https://event.example" }));
+jest.mock("@/lib/env", () => ({
+  API_URL: "https://api.example.test",
+  EVENT_WEBSITE_URL: "https://event.example",
+}));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/lib/i18n", () => {
   const translate = (key: string, values?: Record<string, string>) =>
@@ -255,7 +262,7 @@ jest.mock("@/lib/i18n", () => {
       backToSignIn: "Back to sign in",
       storageTitle: "Storage",
       storageDataTitle: "App storage",
-      tabWallet: "Wallet",
+      ticketLabel: "Ticket",
       close: "Close",
     })[key] ?? key;
   return { useLocale: () => ({ language: "en", t: translate }) };
@@ -416,6 +423,22 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
   });
 
+  it("keeps the wallet button above the enlarged photo (H28, H55)", async () => {
+    const me = mockMeContext.me as { image: string | null };
+    me.image = "/api/users/1/photo?v=1";
+    try {
+      await renderMobile(<AccountScreen />);
+      const layer = (testID: string) =>
+        StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style)
+          .zIndex;
+      expect(layer("profile-photo-pinned")).toBeGreaterThan(layer("profile-photo-expansion"));
+      const pinned = within(screen.getByTestId("profile-photo-pinned"));
+      expect(pinned.getByTestId("account-wallet-button")).toBeTruthy();
+    } finally {
+      me.image = null;
+    }
+  });
+
   it("opens the wallet from the header button, over the whole screen (H28)", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
@@ -423,7 +446,7 @@ describe("account removal UI flow", () => {
     expect(screen.queryByText("View tickets")).toBeNull();
     expect(screen.queryByTestId("wallet-screen")).toBeNull();
 
-    await user.press(screen.getByRole("button", { name: "Wallet" }));
+    await user.press(screen.getByRole("button", { name: "Ticket" }));
     // Below the safe area, the 8 pt gap and the 44 pt close button.
     expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
@@ -433,7 +456,7 @@ describe("account removal UI flow", () => {
 
     await user.press(close);
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
-    expect(screen.getByRole("button", { name: "Wallet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ticket" })).toBeTruthy();
   });
 
   it("puts the Wallet overlay close control where the open item sits in a left Duo side column", async () => {
@@ -444,7 +467,7 @@ describe("account removal UI flow", () => {
       </SurfaceInsetsContext.Provider>,
     );
 
-    await user.press(screen.getByRole("button", { name: "Wallet" }));
+    await user.press(screen.getByRole("button", { name: "Ticket" }));
 
     expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 14 });
   });
@@ -452,14 +475,15 @@ describe("account removal UI flow", () => {
   it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {
     await renderMobile(<AccountScreen />);
     const scroll = screen.getByTestId("account-scroll");
-    expect(within(scroll).getByTestId("account-wallet-button")).toBeTruthy();
+    const button = within(scroll).getByTestId("account-wallet-button");
+    expect(within(button).getByText("Ticket")).toBeTruthy();
   });
 
   it("closes the wallet on Android system back before leaving Account (H28)", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
 
-    await user.press(screen.getByRole("button", { name: "Wallet" }));
+    await user.press(screen.getByRole("button", { name: "Ticket" }));
     await fireEvent(screen.getByTestId("wallet-reveal"), "requestClose");
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
   });

@@ -19,6 +19,7 @@ import {
 import { idempotencyOnSend } from "./lib/idempotency.js";
 import { loggerOptions } from "./lib/logging.js";
 import { registerApiDocs } from "./lib/openapi.js";
+import { UPLOAD_MAX_BYTES } from "./lib/profile-files.js";
 import { pathOf } from "./lib/request-path.js";
 import { registerRoutePolicyInfrastructure } from "./lib/route-policy.js";
 import { registerSessionInvalidations } from "./lib/session-invalidation.js";
@@ -125,8 +126,8 @@ export async function buildApp(): Promise<App> {
     },
   });
   // File uploads (H44 sponsor logos) proxied through the API so the browser
-  // never needs to reach the object store directly. 5 MB cap on a logo.
-  await app.register(multipart, { limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+  // never needs to reach the object store directly.
+  await app.register(multipart, { limits: { fileSize: UPLOAD_MAX_BYTES, files: 1 } });
   await app.register(requestContextPlugin);
   await app.register(clientFloorPlugin);
   await app.register(maintenancePlugin);

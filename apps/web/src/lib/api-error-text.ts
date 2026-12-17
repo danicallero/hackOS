@@ -1,4 +1,4 @@
-import { errorReasonCopyKey } from "@hackos/shared/error-reasons";
+import { errorDetailsValues, errorReasonCopyKey } from "@hackos/shared/error-reasons";
 import commonEn from "@hackos/shared/locales/en/common.json";
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { ApiError } from "@/lib/api";
@@ -15,7 +15,7 @@ export function apiErrorCopy(err: unknown, t: Translate): string | null {
   const reason = apiErrorReason(err);
   if (reason) {
     const key = errorReasonCopyKey(reason);
-    if (key in commonEn) return t(key as MessageKey);
+    if (key in commonEn) return t(key as MessageKey, errorDetailsValues(err.details));
   }
   if (err.status === 401) return t("apiErrorSessionExpired");
   if (err.status === 403) return t("apiErrorForbidden");

@@ -176,7 +176,7 @@ function DiaryPage() {
         renderMobileRow={(row) => <PersonMobileRow row={row} t={t} nameOf={nameOf} />}
         loading={entries === null && !loadError}
         error={loadError ? { message: loadError, onRetry: load } : undefined}
-        empty={{ title: t("diaryEmpty") }}
+        empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription") }}
         filteredEmpty={{
           active: filtering,
           onClear: () => {

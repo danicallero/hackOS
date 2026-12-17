@@ -1,4 +1,4 @@
-import { MAX_IMAGES_PER_FIELD, type TemplateField } from "@hackos/shared/forms";
+import { fieldUploadMaxMb, MAX_IMAGES_PER_FIELD, type TemplateField } from "@hackos/shared/forms";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator } from "expo-image-manipulator";
@@ -53,7 +53,7 @@ import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
-import { compressPhotoFile, PHOTO_MAX_BYTES, savePhotoWithin } from "@/lib/compress-photo";
+import { compressPhotoFile, savePhotoWithin } from "@/lib/compress-photo";
 import type { DiaryEntry } from "@/lib/diary";
 import { formatEventTime } from "@/lib/event-time";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
@@ -766,7 +766,7 @@ export function ProjectEditor({
     setError(null);
     try {
       const current = draft.responses[field.key];
-      const limit = Math.min((field.max_file_size_mb ?? 5) * 1024 * 1024, PHOTO_MAX_BYTES);
+      const limit = fieldUploadMaxMb(field) * 1024 * 1024;
       const parts =
         field.kind === "images"
           ? await pickPhotos(
