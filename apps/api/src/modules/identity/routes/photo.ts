@@ -38,6 +38,7 @@ import {
   photoPublishedInDirectory,
   photoPublishedOnPublicSurface,
   savedByReader,
+  showPhotoOnMyProfile,
 } from "../../directory/service.js";
 import { helperPhotoShown, mayOpenHelper, mayOpenRequester } from "../../helpdesk/helpers.js";
 import { SCANNER_ROSTER_CAPABILITIES } from "../../logistics/scanner-sync.js";
@@ -53,6 +54,7 @@ import { hasEventAccess } from "../role.js";
  */
 
 const photoParams = z.object({ id: z.coerce.number().int().positive() });
+const ownPhotoQuery = z.object({ showOnProfile: z.enum(["true", "false"]).default("false") });
 const photoResponse = z.object({ image: z.string().nullable() });
 
 type PhotoGrant = (req: FastifyRequest, readerId: number, subjectId: number) => Promise<boolean>;
@@ -138,7 +140,7 @@ interface PhotoChange {
 }
 
 /** Store a new photo for the subject and audit it in the same transaction (H53). */
-async function replacePhoto(req: FastifyRequest, change: PhotoChange) {
+async function replacePhoto(req: FastifyRequest, change: PhotoChange, showOnProfile = false) {
   const { actorId, subjectId, source, missing } = change;
   const timed = uploadPhaseTimer("profile_photo");
   const { bytes } = await timed("receive", () => readUpload(req, PHOTO_MAX_BYTES));
@@ -165,6 +167,7 @@ async function replacePhoto(req: FastifyRequest, change: PhotoChange) {
         after: { hasPhoto: true },
         source,
       });
+      if (showOnProfile) await showPhotoOnMyProfile(db, subjectId);
     });
     return before;
   });
@@ -234,13 +237,14 @@ export function registerPhotoRoutes(app: FastifyInstance): void {
       config: routeAccess({ kind: "authenticated", edition: "global" }),
       preHandler: [requireAuth, idempotencyGuard],
       schema: {
+        querystring: ownPhotoQuery,
         summary: "Upload my photo",
         description:
-          "Multipart upload of the caller's account photo: PNG, JPEG or WebP (identified from the bytes, not the declared type), up to 5 MB; clients compress larger photos before uploading. Stored privately under the caller's profile prefix and served only through GET /api/users/:id/photo; the previous photo object is deleted. Returns the new `image` route. Audited without the file. Accounts being removed (H54) are refused (#934).",
+          "Multipart upload of the caller's account photo: PNG, JPEG or WebP (identified from the bytes, not the declared type), up to 5 MB; clients compress larger photos before uploading. Stored privately under the caller's profile prefix and served only through GET /api/users/:id/photo; the previous photo object is deleted. Returns the new `image` route. Audited without the file. `showOnProfile=true`, sent by the public profile editors, also turns on that profile's `showPhoto` in the same transaction (audited as `public_profile.updated`; 403 without event access, storing nothing); it never changes `directoryVisible`. Without it the profile is untouched. Accounts being removed (H54) are refused (#934).",
         response: { 200: photoResponse },
       },
     },
-    async (req) => replacePhoto(req, ownChange(req)),
+    async (req) => replacePhoto(req, ownChange(req), req.query.showOnProfile === "true"),
   );
 
   r.delete(

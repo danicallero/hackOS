@@ -863,8 +863,9 @@ they are not device screenshots or proof of native toolbar behavior.
   surfaces and is always the editor: X leaves without saving, the checkmark saves
   and closes. A glass panel docked at the bottom, as wide as the cards, holds the
   "Share my profile" switch with a line saying what the checkmark will do (shared,
-  not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, public
-  event screens, which can be photographed or copied, and turning sharing off) and
+  not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
+  dot in the connections graph on public screens, which can be photographed, and
+  turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
   (`PersonProfileScreen` with `preview`; nothing there writes). The checkmark is the
   only control that saves: the switch just changes the draft, and a save that
@@ -872,8 +873,13 @@ they are not device screenshots or proof of native toolbar behavior.
   canceling it keeps the edits. Opened from onboarding while nothing is shared, the
   switch starts on, so the checkmark shares right away (after that confirmation).
   The card keeps its layout and is edited in place: headline under the name,
-  bio and where-to-find-you as inputs, the account photo through
-  `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
+  bio and where-to-find-you as inputs (headline and location carry a visible
+  label and an example, the location also a line saying it is optional and what
+  it is for; same wording as web), the account photo through
+  `ProfilePhotoMenu`. A photo added or replaced here opens its eye at once,
+  stored by the upload itself (`?showOnProfile=true`), while the other edits stay
+  a draft and Save waits for the upload; the Account avatar never changes it
+  ([`directory.md`](./directory.md)). Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
   tile; closed (`eye.slash`) means scanners do not get it, and the element stays
   on screen grayed instead of disappearing (while projects are hidden the card
