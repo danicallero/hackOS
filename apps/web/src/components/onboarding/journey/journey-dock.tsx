@@ -95,6 +95,7 @@ export function DockRow({
         {onBack && (
           <Button
             type="button"
+            variant="outline"
             size="icon-lg"
             aria-label={t("onboardingBack")}
             disabled={pending}

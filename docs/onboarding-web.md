@@ -142,12 +142,12 @@ re-opens skipped steps for people who already answered.
 
 ## Look
 
-The journey fills the window: `JourneyStage` paints the step's wash, symbol, title,
+The journey fills the window: `JourneyStage` paints the step's tint, symbol, title,
 progress and dock, and each step renders its content and a `JourneyDock` with its
 own actions (see [`DESIGN.md`](./DESIGN.md), onboarding). The route marks itself
 with `data-immersive-page`, which hides the sidebar and the page padding; the
 verification and other shell notices stay above it. Changing step moves focus to the
-new title, slides the content in the direction of travel and blends the wash, or
+new title, slides the content in the direction of travel and blends the tint, or
 changes at once under reduced motion.
 
 Choices are `ChoiceCard`s (`components/common/choice-card.tsx`): icon, title and

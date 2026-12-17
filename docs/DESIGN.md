@@ -1851,17 +1851,17 @@ architecture: [`mobile.md`](./mobile.md).**
   fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
-- **The web onboarding is the same composition** (`components/onboarding/journey/`,
-  `styles/journey.css`), and the one web surface besides this list's native ones
-  where a gradient and translucent cards are right. Every step wears a
-  `--category-*` hue darkened until white text passes AA, the same in both themes.
-  The stage redefines the semantic tokens inside itself, so shared controls need no
-  variants; popovers open outside it and keep the theme. From 64rem the title,
+- **The web onboarding takes that composition and keeps the web's look**
+  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  screen, the large drifting symbol, progress segments and the docked actions come
+  from mobile; canvas, cards, fields and buttons are the web's own in both themes.
+  Each step tints the canvas flat with its `--schedule-*` category, which also
+  colours the symbol, the progress and the icons that explain a step; no gradient,
+  white-on-colour text or control variants. From 64rem the wordmark, title,
   progress and lead take a left column and the step the right one; below that it is
   one column. The dock belongs to the stage: a step supplies its own actions, never
   Back or "Remind me later", so both sit in the same place even while a step loads
-  or fails. In a window under 30rem high the dock scrolls with the content. Errors
-  sit on a dark well, because red on a wash fails contrast.
+  or fails. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
   a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,

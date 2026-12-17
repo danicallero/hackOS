@@ -1,56 +1,23 @@
 /*
- * The onboarding stage (docs/DESIGN.md, onboarding): a full-screen category wash
- * with its symbol, translucent cards and light text in both themes. Registered
- * custom properties let the gradient itself crossfade between steps.
+ * The onboarding stage (docs/DESIGN.md, onboarding): the web's own canvas and
+ * controls, tinted flat with the step's schedule category and its large symbol.
+ * A registered custom property lets the tint crossfade between steps.
  */
-@property --journey-from {
+@property --journey-hue {
   syntax: "<color>";
   inherits: true;
-  initial-value: black;
-}
-@property --journey-to {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: black;
+  initial-value: gray;
 }
 
 .journey {
-  --journey-from: var(--journey-talk);
-  --journey-to: var(--journey-workshop);
+  --journey-hue: var(--schedule-talk);
+  --journey-tint: 12%;
+  --journey-canvas: color-mix(in srgb, var(--journey-hue) var(--journey-tint), var(--background));
+  --journey-symbol: color-mix(in srgb, var(--journey-hue) 16%, var(--journey-canvas));
+  --journey-track: color-mix(in srgb, var(--journey-hue) 28%, var(--journey-canvas));
+  /* The edition's red alone falls short of AA on a tint. */
+  --journey-error: color-mix(in srgb, var(--destructive) 78%, var(--foreground));
   --journey-dock-room: 9rem;
-
-  /* The shared primitives read these, so forms keep their own components on the wash. */
-  --background: color-mix(in srgb, var(--journey-to) 62%, black);
-  --foreground: var(--journey-ink);
-  --field-foreground: var(--journey-ink);
-  --card: var(--journey-card);
-  --card-foreground: var(--journey-ink);
-  --primary: var(--journey-ink);
-  --primary-foreground: var(--brand-ink);
-  --secondary: color-mix(in srgb, var(--journey-ink) 16%, transparent);
-  --secondary-foreground: var(--journey-ink);
-  --muted: var(--journey-card);
-  --muted-foreground: var(--journey-ink-secondary);
-  --accent: color-mix(in srgb, var(--journey-ink) 14%, transparent);
-  --accent-foreground: var(--journey-ink);
-  --destructive: var(--journey-error);
-  --destructive-foreground: var(--brand-ink);
-  --success: var(--journey-ink);
-  --success-foreground: var(--brand-ink);
-  --info: var(--journey-ink);
-  --warning: var(--journey-ink);
-  --warning-foreground: var(--journey-ink);
-  --border: color-mix(in srgb, var(--journey-ink) 22%, transparent);
-  --input: var(--journey-outline);
-  --ring: var(--journey-ink);
-  --hackos-shell: transparent;
-  --button-primary-hover: color-mix(in srgb, var(--journey-ink) 88%, var(--brand-ink));
-  --button-primary-pressed: color-mix(in srgb, var(--journey-ink) 78%, var(--brand-ink));
-  --button-secondary-hover: color-mix(in srgb, var(--journey-ink) 22%, transparent);
-  --button-secondary-pressed: color-mix(in srgb, var(--journey-ink) 26%, transparent);
-  --button-outline-border: var(--input);
-  --button-quiet-hover: var(--accent);
-  --button-quiet-pressed: color-mix(in srgb, var(--journey-ink) 20%, transparent);
 
   position: relative;
   isolation: isolate;
@@ -58,33 +25,31 @@
   flex: 1;
   flex-direction: column;
   overflow: clip;
-  color: var(--journey-ink);
-  background-color: var(--journey-to);
+  background-color: var(--journey-canvas);
+}
+
+/* Dark cards are only a step above the canvas, so a stronger tint would sink them. */
+.dark .journey {
+  --journey-tint: 5%;
 }
 
 .journey[data-wash="activity"] {
-  --journey-from: var(--journey-activity);
-  --journey-to: var(--journey-talk);
+  --journey-hue: var(--schedule-activity);
 }
 .journey[data-wash="meal"] {
-  --journey-from: var(--journey-meal);
-  --journey-to: var(--journey-talk);
+  --journey-hue: var(--schedule-meal);
 }
 .journey[data-wash="workshop"] {
-  --journey-from: var(--journey-workshop);
-  --journey-to: var(--journey-talk);
+  --journey-hue: var(--schedule-workshop);
 }
 .journey[data-wash="games"] {
-  --journey-from: var(--journey-games);
-  --journey-to: var(--journey-workshop);
+  --journey-hue: var(--schedule-games);
 }
 .journey[data-wash="ceremony"] {
-  --journey-from: var(--journey-ceremony);
-  --journey-to: var(--journey-workshop);
+  --journey-hue: var(--schedule-ceremony);
 }
 .journey[data-wash="deadline"] {
-  --journey-from: var(--journey-deadline);
-  --journey-to: var(--journey-games);
+  --journey-hue: var(--schedule-deadline);
 }
 
 /* Holds still behind the page while a long step scrolls, and takes no room of its own. */
@@ -96,7 +61,6 @@
   margin-bottom: -100dvh;
   overflow: hidden;
   pointer-events: none;
-  background-image: linear-gradient(to bottom, var(--journey-from), var(--journey-to) 60%);
 }
 
 .journey-symbol {
@@ -107,6 +71,19 @@
   height: 13rem;
   color: var(--journey-symbol);
   transform: rotate(-12deg);
+}
+
+.journey-hue {
+  color: var(--journey-hue);
+}
+.journey-hue-fill {
+  background-color: var(--journey-hue);
+}
+.journey-track {
+  background-color: var(--journey-track);
+}
+.journey p[role="alert"].text-destructive {
+  color: var(--journey-error);
 }
 
 .journey-body {
@@ -157,13 +134,14 @@
 }
 
 .journey-card {
-  border-radius: 1.25rem;
-  background-color: var(--journey-card);
+  border: 1px solid var(--border);
+  border-radius: var(--hackos-radius-surface);
+  background-color: var(--card);
   padding: 1.25rem;
 }
 
 .journey-dock {
-  --control-height-prominent: 3.25rem;
+  --control-height-prominent: 3rem;
 
   position: sticky;
   bottom: var(--cookie-notice-inset, 0px);
@@ -179,32 +157,22 @@
   inset: -1.5rem 0 0;
   z-index: -1;
   pointer-events: none;
-  background-color: var(--journey-to);
+  background-color: var(--journey-canvas);
   mask-image: linear-gradient(to bottom, transparent, black 1.75rem);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .journey-dock::before {
-    background-color: color-mix(in srgb, var(--journey-to) 82%, transparent);
+    background-color: color-mix(in srgb, var(--journey-canvas) 82%, transparent);
     backdrop-filter: blur(16px);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .journey-dock::before {
-    background-color: var(--journey-to);
+    background-color: var(--journey-canvas);
     backdrop-filter: none;
   }
-}
-
-/* Light red alone reads as ordinary text on a wash, so an error sits in a dark well with a marked edge. */
-.journey :is(p[role="alert"].text-destructive, [data-slot="alert"].text-destructive) {
-  border: 0;
-  border-inline-start: 3px solid var(--journey-error-on-well);
-  border-radius: var(--hackos-radius-control);
-  background-color: var(--background);
-  padding: 0.5rem 0.75rem;
-  color: var(--journey-error-on-well);
 }
 
 /* A route marked `data-immersive-page` owns the window: only the shell's notices stay above it. */
@@ -243,6 +211,9 @@
 }
 
 @media (min-width: 64rem) {
+  .journey-dock {
+    --control-height-prominent: 2.75rem;
+  }
   .journey-body {
     grid-template-rows: 1fr;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -270,9 +241,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .journey {
-    transition:
-      --journey-from 450ms ease-in-out,
-      --journey-to 450ms ease-in-out;
+    transition: --journey-hue 450ms ease-in-out;
   }
   .journey-symbol {
     animation:

@@ -384,9 +384,13 @@ function Overview({
           return (
             <li key={item.step} className="flex gap-4">
               {item.status === "completed" && status ? (
-                <CheckIcon aria-hidden="true" weight="bold" className="mt-0.5 size-6 shrink-0" />
+                <CheckIcon
+                  aria-hidden="true"
+                  weight="bold"
+                  className="journey-hue mt-0.5 size-6 shrink-0"
+                />
               ) : (
-                <StepIcon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+                <StepIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-base font-semibold">{title}</p>

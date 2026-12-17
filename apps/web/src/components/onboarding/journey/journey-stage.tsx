@@ -2,6 +2,7 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Brand } from "@/components/common/brand";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
 import {
@@ -31,7 +32,7 @@ export interface JourneySegment<Id extends string = string> {
 }
 
 /**
- * The full-screen frame every onboarding screen shares: wash, symbol, title,
+ * The full-screen frame every onboarding screen shares: tint, symbol, title,
  * progress, content and the dock. Changing `screen` plays the transition and
  * moves focus to the new title; `order` decides which way it slides. Back and
  * "Remind me later" belong to the stage, so a step that is still loading or
@@ -101,6 +102,7 @@ export function JourneyStage<Id extends string>({
       </div>
       <div className="journey-body">
         <header className="journey-header space-y-5">
+          <Brand className="mb-8 hidden lg:flex" />
           <h1
             ref={heading}
             tabIndex={-1}
@@ -170,7 +172,7 @@ function JourneyProgress<Id extends string>({
                 className={cn(
                   "block w-full rounded-full",
                   index === position ? "h-2" : "h-1",
-                  item.done || index <= position ? "bg-foreground" : "bg-border",
+                  item.done || index <= position ? "journey-hue-fill" : "journey-track",
                 )}
               />
             </button>
@@ -181,7 +183,7 @@ function JourneyProgress<Id extends string>({
   );
 }
 
-/** The stage before the journey is known: its wash alone, so nothing flashes or moves. */
+/** The stage before the journey is known: its tint alone, so nothing flashes or moves. */
 export function JourneyLoading() {
   return (
     <div className="journey" data-wash="talk">
@@ -204,7 +206,7 @@ export function usePartHeading(part: string) {
   return heading;
 }
 
-/** One translucent surface on the wash. */
+/** One card on the tinted canvas. */
 export function JourneyCard({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("journey-card", className)} {...props} />;
 }
@@ -220,7 +222,7 @@ export function JourneyPoints({
       <ul className="space-y-5">
         {points.map(({ id, icon: PointIcon, title, body }) => (
           <li key={id} className="flex gap-4">
-            <PointIcon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+            <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />
             <div className="min-w-0">
               <p className="text-base font-semibold">{title}</p>
               {body && <p className="text-muted-foreground text-pretty">{body}</p>}

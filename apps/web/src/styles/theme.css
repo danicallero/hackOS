@@ -29,37 +29,14 @@
   --brand-cream: #fafafa;
   --brand-yellow: #f5dc8f;
   /* H47: category identity, independent of operational success/warning/error states. */
-  /* The category hues themselves; .dark swaps --schedule-* for paler inks, the onboarding washes keep these. */
-  --category-activity: #53627c;
-  --category-meal: #28745c;
-  --category-games: #a8416b;
-  --category-workshop: #7753a0;
-  --category-talk: #3568aa;
-  --category-ceremony: #8b6a20;
-  --category-deadline: #a65229;
-  --schedule-activity: var(--category-activity);
-  --schedule-meal: var(--category-meal);
-  --schedule-games: var(--category-games);
-  --schedule-workshop: var(--category-workshop);
-  --schedule-talk: var(--category-talk);
-  --schedule-ceremony: var(--category-ceremony);
-  --schedule-deadline: var(--category-deadline);
+  --schedule-activity: #53627c;
+  --schedule-meal: #28745c;
+  --schedule-games: #a8416b;
+  --schedule-workshop: #7753a0;
+  --schedule-talk: #3568aa;
+  --schedule-ceremony: #8b6a20;
+  --schedule-deadline: #a65229;
   --schedule-other: #687079;
-  /* Onboarding washes (both themes): each hue darkened until secondary text reaches AA on a card over the symbol. */
-  --journey-activity: color-mix(in srgb, var(--category-activity) 78%, black);
-  --journey-meal: color-mix(in srgb, var(--category-meal) 75%, black);
-  --journey-games: color-mix(in srgb, var(--category-games) 78%, black);
-  --journey-workshop: color-mix(in srgb, var(--category-workshop) 76%, black);
-  --journey-talk: color-mix(in srgb, var(--category-talk) 74%, black);
-  --journey-ceremony: color-mix(in srgb, var(--category-ceremony) 68%, black);
-  --journey-deadline: color-mix(in srgb, var(--category-deadline) 73%, black);
-  --journey-ink: var(--brand-cream);
-  --journey-ink-secondary: color-mix(in srgb, var(--journey-ink) 92%, transparent);
-  --journey-card: color-mix(in srgb, var(--journey-ink) 10%, transparent);
-  --journey-symbol: color-mix(in srgb, var(--journey-ink) 8%, transparent);
-  --journey-outline: color-mix(in srgb, var(--journey-ink) 66%, transparent);
-  --journey-error: color-mix(in srgb, var(--brand-red) 8%, var(--brand-cream));
-  --journey-error-on-well: color-mix(in srgb, var(--brand-red) 34%, var(--brand-cream));
   --brand-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
   --brand-display: "Arvo", Georgia, "Times New Roman", serif;
   --brand-mono: var(--font-geist-mono), ui-monospace, monospace;

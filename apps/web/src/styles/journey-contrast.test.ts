@@ -3,36 +3,39 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 type Rgb = readonly number[];
+type Tokens = ReadonlyMap<string, string>;
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), "src/styles", file), "utf8");
 const theme = read("theme.css");
 const journey = read("journey.css");
 
-const root = theme.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-const dark = theme.match(/\.dark\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-const tokens = new Map(
-  [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2]]),
-);
+const declarations = (css: string, block: RegExp): [string, string][] =>
+  [...(css.match(block)?.[1] ?? "").matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]);
 
-const over = (top: Rgb, bottom: Rgb, alpha: number): Rgb =>
-  top.map((channel, index) => channel * alpha + bottom[index] * (1 - alpha));
+const stage = declarations(journey, /\n\.journey \{([\s\S]*?)\n\}/);
+const light = [...declarations(theme, /:root\s*\{([\s\S]*?)\n\}/), ...stage];
+const dark = [
+  ...light,
+  ...declarations(theme, /\.dark\s*\{([\s\S]*?)\n\}/),
+  ...declarations(journey, /\n\.dark \.journey \{([\s\S]*?)\n\}/),
+];
+const hues = [
+  ...new Set([...journey.matchAll(/--journey-hue: var\((--schedule-\w+)\)/g)].map((m) => m[1])),
+];
 
-function color(value: string): Rgb {
-  if (value === "black") return [0, 0, 0];
+function color(value: string, tokens: Tokens): Rgb {
   if (/^#[\da-f]{6}$/i.test(value))
     return [1, 3, 5].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16) / 255);
   const reference = value.match(/^var\((--[\w-]+)\)$/)?.[1];
-  if (reference) return color(tokens.get(reference) ?? `missing ${reference}`);
-  const mix = value.match(/^color-mix\(in srgb, (.+) ([\d.]+)%, (.+)\)$/);
-  if (mix) return over(color(mix[1]), color(mix[3]), Number(mix[2]) / 100);
-  throw new Error(`Unsupported color: ${value}`);
-}
-
-/** The opacity of a `color-mix(… N%, transparent)` token. */
-function alpha(name: string): number {
-  const match = tokens.get(name)?.match(/ ([\d.]+)%, transparent\)$/);
-  if (!match) throw new Error(`${name} is not translucent`);
-  return Number(match[1]) / 100;
+  if (reference) return color(tokens.get(reference) ?? `missing ${reference}`, tokens);
+  const mix = value
+    .replace(/var\((--[\w-]+)\)(?=, )/g, (all, name) =>
+      tokens.get(name)?.endsWith("%") ? (tokens.get(name) ?? all) : all,
+    )
+    .match(/^color-mix\(in srgb, (.+) ([\d.]+)%, (.+)\)$/);
+  if (!mix) throw new Error(`Unsupported color: ${value}`);
+  const [top, bottom, share] = [color(mix[1], tokens), color(mix[3], tokens), Number(mix[2]) / 100];
+  return top.map((channel, index) => channel * share + bottom[index] * (1 - share));
 }
 
 function contrast(one: Rgb, other: Rgb) {
@@ -48,33 +51,25 @@ function contrast(one: Rgb, other: Rgb) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const stops = [
-  ...new Set(
-    [...journey.matchAll(/--journey-(?:from|to): var\((--journey-\w+)\)/g)].map((m) => m[1]),
-  ),
-];
-
-describe("onboarding wash contrast", () => {
-  it("uses every category hue, the same in both themes", () => {
-    expect(stops).toHaveLength(7);
-    expect(dark).not.toMatch(/--(category|journey)-/);
+describe("onboarding tint contrast", () => {
+  it("gives every schedule category a step", () => {
+    expect(hues).toHaveLength(7);
   });
 
-  it.each(stops)("%s carries text, errors and field outlines at WCAG AA", (stop) => {
-    const ink = color("var(--journey-ink)");
-    const wash = color(`var(${stop})`);
-    const symbol = over(ink, wash, alpha("--journey-symbol"));
-    const card = over(ink, symbol, alpha("--journey-card"));
-    const well = over(wash, [0, 0, 0], 0.62);
-    expect(contrast(color("var(--journey-error-on-well)"), well)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(ink, well)).toBeGreaterThanOrEqual(4.5);
-    for (const surface of [wash, symbol, card]) {
-      const secondary = over(ink, surface, alpha("--journey-ink-secondary"));
-      expect(contrast(secondary, surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(color("var(--journey-error)"), surface)).toBeGreaterThanOrEqual(4.5);
-      expect(
-        contrast(over(ink, surface, alpha("--journey-outline")), surface),
-      ).toBeGreaterThanOrEqual(3);
+  it.each(
+    hues.flatMap((hue) => [
+      ["light", hue, light],
+      ["dark", hue, dark],
+    ]) as [string, string, [string, string][]][],
+  )("%s %s carries text, errors, outlines and its own hue at WCAG AA", (_theme, hue, base) => {
+    const tokens = new Map([...base, ["--journey-hue", `var(${hue})`]]);
+    const of = (name: string) => color(`var(${name})`, tokens);
+    for (const surface of [of("--journey-canvas"), of("--journey-symbol")]) {
+      for (const text of ["--foreground", "--muted-foreground", "--journey-error"])
+        expect(contrast(of(text), surface), text).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(of("--input"), surface)).toBeGreaterThanOrEqual(3);
     }
+    for (const surface of [of("--journey-canvas"), of("--card")])
+      expect(contrast(of("--journey-hue"), surface)).toBeGreaterThanOrEqual(3);
   });
 });
