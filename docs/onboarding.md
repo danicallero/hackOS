@@ -15,8 +15,14 @@ revision policy, trilingual welcome text, a logo/accent brand pair and a fixed l
 A change to enablement, requirement or applicable kinds increments the revision.
 The networking step is always optional; configuration cannot require consent.
 `PUT /api/me/onboarding/:step` persists a completed, skipped, deferred or
-declined decision with an idempotency key, row lock and audit entry. Deferred
-decisions become pending at their chosen future time. Existing profile, dietary, notification, directory consent, mentor and RSVP facts
+declined decision with an idempotency key, row lock and audit entry. A deferral
+is only recorded: the step stays `deferred`, still owed, and each client decides
+when to offer it again. Mobile does so once each time the app is opened from
+scratch, not on return from the background, and waits for the next opening when
+a link, widget, shortcut or notification opened the app. The web does so at the
+next sign-in or browser session. Skipped and declined steps never return this
+way. `deferUntil` is optional and kept for released app versions, which send
+the next morning: once it passes the step reads pending. Existing profile, dietary, notification, directory consent, mentor and RSVP facts
 are shown as completed even before a step-state row exists, so migration does not
 re-prompt people who already answered. An explicit Complete action can record
 that fact as a milestone. Completed steps re-open when their underlying fact

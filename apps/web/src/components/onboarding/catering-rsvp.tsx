@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
+import { JourneyDock, type JourneyDockActions } from "@/components/onboarding/journey/journey-dock";
+import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rsvpSaveErrorKey, useRsvps } from "@/hooks/use-rsvps";
@@ -19,6 +21,12 @@ import {
 } from "@/lib/rsvp";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+
+/** The onboarding step: its actions sit in the journey's dock and every open activity needs an answer. */
+interface GuidedRsvp {
+  submitLabel: string;
+  alternatives?: JourneyDockActions["alternatives"];
+}
 
 /**
  * Attendee RSVP editor: one row per open RSVP (yes / no / unsure). Used as an
@@ -39,11 +47,11 @@ export function CateringRsvpSection({
   onSaved,
   footer = true,
   actions,
-  submitLabel,
+  guided,
 }: {
   userId: number;
   actions?: React.ReactNode;
-  submitLabel?: string;
+  guided?: GuidedRsvp;
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: () => void | Promise<void>;
   /** Hosts that supply their own Save/Skip controls pass false and use `formId`. */
@@ -56,7 +64,17 @@ export function CateringRsvpSection({
     return <ContextualError message={t("couldNotLoadRsvps")} onRetry={reload} />;
   }
   if (!items) return <Skeleton className="h-24 w-full" />;
-  if (items.length === 0) return <EmptyState title={t("rsvpNoItems")} />;
+  if (items.length === 0)
+    return (
+      <>
+        <EmptyState title={t("rsvpNoItems")} />
+        {guided && (
+          <JourneyDock
+            primary={{ label: t("onboardingContinue"), onClick: () => void onSaved?.() }}
+          />
+        )}
+      </>
+    );
   // Remount on every stored list so the draft restarts from the stored answers.
   const version = items.map((i) => `${i.activityId}:${i.answer}:${i.locked}`).join(",");
   return (
@@ -68,7 +86,7 @@ export function CateringRsvpSection({
       onSaved={onSaved}
       footer={footer}
       actions={actions}
-      submitLabel={submitLabel}
+      guided={guided}
     />
   );
 }
@@ -109,7 +127,7 @@ export function CateringRsvpForm({
   footer = true,
   formId,
   actions,
-  submitLabel,
+  guided,
 }: {
   items: readonly RsvpItem[];
   save: (items: readonly RsvpItem[], draft: RsvpDraft) => Promise<unknown>;
@@ -119,10 +137,12 @@ export function CateringRsvpForm({
   formId?: string;
   /** Host buttons (Later / Skip / Continue) shown beside Save. */
   actions?: React.ReactNode;
-  /** Guided flow: one always-enabled action that needs every open activity answered to move on. */
-  submitLabel?: string;
+  guided?: GuidedRsvp;
 }) {
   const { t } = useLocale();
+  const ownId = useId();
+  const id = formId ?? ownId;
+  const list = useRef<HTMLUListElement>(null);
   const [draft, setDraft] = useState<RsvpDraft>(() => draftFromItems(items));
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -135,6 +155,28 @@ export function CateringRsvpForm({
     return () => onDirtyChange?.(false);
   }, [changed, onDirtyChange]);
 
+  const [missing, setMissing] = useState(false);
+  // What "mark the rest" filled in, so one tap takes it back.
+  const [marked, setMarked] = useState<readonly number[]>([]);
+  const unanswered = items.filter((item) => !item.locked && draft[item.activityId].answer === null);
+  const undoable = marked.filter((activity) => draft[activity]?.answer === "unsure");
+
+  function answerAll(activities: readonly number[], answer: RsvpAnswer | null) {
+    setDraft((current) => ({
+      ...current,
+      ...Object.fromEntries(activities.map((activity) => [activity, { answer }])),
+    }));
+  }
+  function markRest() {
+    const rest = unanswered.map((item) => item.activityId);
+    answerAll(rest, "unsure");
+    setMarked(rest);
+  }
+  function undoMarked() {
+    answerAll(undoable, null);
+    setMarked([]);
+  }
+
   function setAnswer(item: RsvpItem, answer: RsvpAnswer) {
     setDraft((current) => ({ ...current, [item.activityId]: { answer } }));
   }
@@ -143,9 +185,14 @@ export function CateringRsvpForm({
     event.preventDefault();
     if (pending) return;
     setSaveError(null);
-    if (submitLabel) {
-      if (items.some((item) => !item.locked && draft[item.activityId].answer === null)) {
-        setSaveError(t("onboardingRsvpMissing"));
+    if (guided) {
+      if (unanswered.length > 0) {
+        setMissing(true);
+        list.current
+          ?.querySelector<HTMLElement>(
+            `[data-activity="${unanswered[0].activityId}"] [role="radio"]`,
+          )
+          ?.focus();
         return;
       }
       if (!changed) return void onSaved?.();
@@ -165,8 +212,45 @@ export function CateringRsvpForm({
     }
   }
 
+  const rows = (
+    <ul ref={list} className="divide-y divide-border/60">
+      {items.map((item) => (
+        <RsvpRow
+          key={item.activityId}
+          item={item}
+          draft={draft[item.activityId]}
+          disabled={pending}
+          missing={missing && !item.locked && draft[item.activityId].answer === null}
+          onAnswer={(answer) => setAnswer(item, answer)}
+        />
+      ))}
+    </ul>
+  );
+  if (guided)
+    return (
+      <form id={id} className="min-w-0 space-y-3" onSubmit={onSubmit} noValidate>
+        {saveError && <ContextualError message={saveError} />}
+        <JourneyCard className="py-2">{rows}</JourneyCard>
+        {(unanswered.length > 0 || undoable.length > 0) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={unanswered.length > 0 ? markRest : undoMarked}
+          >
+            {t(unanswered.length > 0 ? "rsvpMarkRestUnsure" : "undo")}
+          </Button>
+        )}
+        <JourneyDock
+          pending={pending}
+          alternatives={guided.alternatives}
+          primary={{ label: guided.submitLabel, form: id }}
+        />
+      </form>
+    );
+
   return (
-    <form id={formId} className="min-w-0" onSubmit={onSubmit} noValidate>
+    <form id={id} className="min-w-0" onSubmit={onSubmit} noValidate>
       <SectionCard
         footerClassName="justify-start"
         variant="plain"
@@ -177,23 +261,12 @@ export function CateringRsvpForm({
               pending={pending}
               state={saveError ? "error" : changed ? "unsaved" : "saved"}
               secondaryActions={actions}
-              submitLabel={submitLabel}
             />
           ) : undefined
         }
       >
         {saveError && <ContextualError message={saveError} />}
-        <ul className="divide-y divide-border/60">
-          {items.map((item) => (
-            <RsvpRow
-              key={item.activityId}
-              item={item}
-              draft={draft[item.activityId]}
-              disabled={pending}
-              onAnswer={(answer) => setAnswer(item, answer)}
-            />
-          ))}
-        </ul>
+        {rows}
       </SectionCard>
     </form>
   );
@@ -203,11 +276,14 @@ function RsvpRow({
   item,
   draft,
   disabled,
+  missing,
   onAnswer,
 }: {
   item: RsvpItem;
   draft: RsvpDraft[number];
   disabled: boolean;
+  /** Continue was pressed while this one had no answer. */
+  missing: boolean;
   onAnswer: (answer: RsvpAnswer) => void;
 }) {
   const { t, language } = useLocale();
@@ -218,7 +294,7 @@ function RsvpRow({
     unsure: t("rsvpUnsure"),
   };
   return (
-    <li className="space-y-2 py-3">
+    <li data-activity={item.activityId} className="space-y-2 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="min-w-0 font-medium text-sm wrap-anywhere">{item.name}</span>
         <span className="text-muted-foreground text-sm tabular-nums">
@@ -228,7 +304,12 @@ function RsvpRow({
       {item.description && (
         <p className="text-muted-foreground text-sm wrap-anywhere">{item.description}</p>
       )}
-      <div role="radiogroup" aria-label={item.name} className="flex flex-wrap gap-2">
+      <div
+        role="radiogroup"
+        aria-label={item.name}
+        aria-invalid={missing || undefined}
+        className="flex flex-wrap gap-2"
+      >
         {answers.map((answer) => (
           <Choice
             key={answer}
@@ -240,6 +321,11 @@ function RsvpRow({
           </Choice>
         ))}
       </div>
+      {missing && (
+        <p role="alert" className="text-destructive text-sm">
+          {t("rsvpUnanswered")}
+        </p>
+      )}
       {item.locked && <p className="text-muted-foreground text-xs">{t("rsvpClosed")}</p>}
     </li>
   );

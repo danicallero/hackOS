@@ -296,6 +296,58 @@ describe("HackUDC 2027 onboarding", () => {
     expect(rows[0].changed_fields).toEqual(["welcome"]);
   });
 
+  it("records a deferral without a date and keeps it put off, replaying a repeated request", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    const later = () =>
+      app.inject({
+        method: "PUT",
+        url: "/api/me/onboarding/dietary",
+        headers: { ...asUser(userId), "idempotency-key": "later" },
+        payload: { action: "defer" },
+      });
+    const first = await later();
+    expect(first.statusCode, first.body).toBe(200);
+    const replay = await later();
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json()).toEqual(first.json());
+    const read = await app.inject({
+      method: "GET",
+      url: "/api/me/onboarding",
+      headers: asUser(userId),
+    });
+    expect(read.json().steps).toContainEqual(
+      expect.objectContaining({ step: "dietary", status: "deferred", deferredUntil: null }),
+    );
+    const { rows } = await pool.query(
+      "SELECT after FROM audit_log WHERE action='onboarding.step_decided'",
+    );
+    expect(rows).toEqual([{ after: { steps: [{ step: "dietary", status: "deferred" }] } }]);
+  });
+
+  it("still honours the date released app versions send", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    const deferUntil = new Date(Date.now() + 3_600_000).toISOString();
+    const dietary = async () =>
+      (await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) }))
+        .json()
+        .steps.find((s: { step: string }) => s.step === "dietary");
+    const response = await app.inject({
+      method: "PUT",
+      url: "/api/me/onboarding/dietary",
+      headers: asUser(userId),
+      payload: { action: "defer", deferUntil },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await dietary()).toMatchObject({ status: "deferred", deferredUntil: deferUntil });
+    await pool.query(
+      "UPDATE onboarding_step_states SET deferred_until=now() - interval '1 minute' WHERE user_id=$1",
+      [userId],
+    );
+    expect(await dietary()).toMatchObject({ status: "pending" });
+  });
+
   it("reads a step put off as done once its task is done elsewhere, and records the answer", async () => {
     const app = await getApp();
     const userId = await attendee();

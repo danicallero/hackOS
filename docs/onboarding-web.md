@@ -21,8 +21,8 @@ persists each answer. Nothing here gates event access.
   (`onboardingAfterConfirm`), otherwise it stays on the application.
 - **Overview.** `/onboarding` without `?step=` opens "Welcome to {event}" (the
   edition's name), the organizer's message when there is one, and every step with
-  its purpose and status. Start opens the first step that needs something; Later
-  goes to the app. Coming back part-way it reads "pick up where you left off"
+  its purpose and status. Start opens the first step that needs something; Remind me
+  later goes to the app. Coming back part-way it reads "pick up where you left off"
   with how many steps are done, and every finished step can be opened to edit it
   (or only viewed, once its data is locked). With nothing open and no `?step=`
   the route redirects to the app home.
@@ -36,21 +36,26 @@ only be read, with who to contact about a mistake. Otherwise food is a choice
 between two cards (no restrictions, or some), and an untouched question is never
 taken for an answer.
 
-RSVP needs every open activity answered to continue ("not sure" is an answer);
-the alternative is **Remind me later**.
+RSVP needs every open activity answered to continue ("not sure" is an answer).
+**Mark the rest as "Not sure"** answers the ones still empty in one tap, leaves
+given answers and closed activities alone, and can be undone before saving.
+Continuing with gaps marks each empty activity and moves focus to the first.
 
 The public-profile and mentor steps ask first, with the reasons, as cards that
-each say what choosing them means: set it up, do not take part, or be reminded
-later. Setting up then goes through public profile: what it shows, about you,
+each say what choosing them means: set it up or do not take part. Setting up then goes through public profile: what it shows, about you,
 Create profile; mentor: what you help with, then when you expect to be at the
 venue (now or any time before the event), Become a mentor. Reaching the end is
 the opt-in, and the earlier parts stay mounted so nothing typed is lost. Reopening
-a finished one starts on its fields. The share step lays the preview beside three
+a finished one starts on its fields. The share step lays the preview above three
 numbered actions (format, photo, post).
 
-Every step shows the numbered steps with their status; each is a button that
-opens that step, finished ones included. Back returns to the previous step, and
-"All steps" to the overview.
+Every step shows one progress segment per step, named with its title and status;
+each is a button that opens that step, finished ones included. Back returns to the
+previous part or step, and from the first step to the overview.
+
+**Remind me later** is on every step and on the overview, with one label in one
+place. It records a deferral while the server allows one and otherwise only leaves.
+The completion step has none: finishing is already the way out.
 
 `/onboarding` (`apps/web/src/app/(app)/onboarding/page.tsx` →
 `components/onboarding/onboarding-flow.tsx`):
@@ -61,7 +66,7 @@ opens that step, finished ones included. Back returns to the previous step, and
 | `profile` | Account photo and identity fields (`PersonalDetails part="identity"`) | complete, defer (skip when optional) |
 | `dietary` | The dietary answer (`PersonalDetails part="dietary"`) | same |
 | `networking` | The public-profile card: **create** (explicit opt-in), **decline**, **later** | complete / decline / defer, three distinct rows |
-| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may skip or decline it, and declining it ("I won't be a mentor", also offered on the overview) drops the step in later editions too | complete, skip, decline, defer |
+| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may skip or decline it, and declining it ("I won't be a mentor", offered only in this step) drops the step in later editions too | complete, skip, decline, defer |
 | `rsvp` | Per-activity attendance (catering RSVP component); listed while any activity offered to their kind can still be answered or changed, done once all are answered | complete, skip, defer |
 | `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, skip, defer |
 | `share` | `SocialSharing` card | complete, skip |
@@ -80,7 +85,8 @@ opens that step, finished ones included. Back returns to the previous step, and
   client, so participants, mentors, sponsors and staff share one code path.
 - **Never blocking.** `OnboardingEntry` (in `AuthGuard`) offers the journey on
   the first page of each sign-in session (the flag is cleared on sign-in and
-  sign-out), wherever the person lands, and only when steps are pending. The
+  sign-out), wherever the person lands, and only when steps are pending or were
+  put off with Later. The
   page they came for travels as `?next=`, so **Later** (and finishing) returns
   there. Every page renders immediately and a failed read is ignored. Required
   steps are completion constraints only.
@@ -136,8 +142,16 @@ re-opens skipped steps for people who already answered.
 
 ## Look
 
+The journey fills the window: `JourneyStage` paints the step's tint, symbol, title,
+progress and dock, and each step renders its content and a `JourneyDock` with its
+own actions (see [`DESIGN.md`](./DESIGN.md), onboarding). The route marks itself
+with `data-immersive-page`, which hides the sidebar and the page padding; the
+verification and other shell notices stay above it. Changing step moves focus to the
+new title, slides the content in the direction of travel and blends the tint, or
+changes at once under reduced motion.
+
 Choices are `ChoiceCard`s (`components/common/choice-card.tsx`): icon, title and
-consequence. The current step is filled, a finished one has a check. `forPerson`
+consequence. `forPerson`
 (`lib/onboarding.ts`) shows the identity and dietary steps as finished and
 read-only once their data is locked, and drops the welcome step without an
 organizer message. The old

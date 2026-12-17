@@ -3,13 +3,10 @@
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import {
-  StepAlternatives,
-  type StepProps,
-  useFormSubmit,
-} from "@/components/onboarding/onboarding-steps";
+import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
+import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
+import { type StepProps, useFormSubmit } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
-import { Button } from "@/components/ui/button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -26,9 +23,6 @@ export function DietaryStep(props: StepProps) {
   const [dirty, setDirty] = useState(false);
   const root = useFormSubmit(dirty);
   if (!me) return null;
-  const later = (
-    <StepAlternatives {...props} allowed={props.allowed.filter((a) => a === "defer")} />
-  );
   return (
     <div ref={root}>
       {editing ? (
@@ -37,15 +31,7 @@ export function DietaryStep(props: StepProps) {
           onDirtyChange={setDirty}
           onSaved={() => props.decide("complete")}
           submitLabel={t("onboardingSaveAndContinue")}
-          actions={
-            answered ? (
-              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-                {t("cancel")}
-              </Button>
-            ) : (
-              later
-            )
-          }
+          onCancel={answered ? () => setEditing(false) : undefined}
         />
       ) : (
         <div className="space-y-6">
@@ -56,22 +42,16 @@ export function DietaryStep(props: StepProps) {
               {t("onboardingDietaryLocked")}
             </p>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {later}
-            {!me.dietaryLocked && (
-              <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-                {t("change")}
-              </Button>
-            )}
-            <Button
-              type="button"
-              loading={props.pending}
-              disabled={props.pending}
-              onClick={() => props.decide("complete")}
-            >
-              {t(me.dietaryLocked ? "onboardingContinue" : "onboardingDietaryCorrect")}
-            </Button>
-          </div>
+          <JourneyDock
+            pending={props.pending}
+            secondary={
+              me.dietaryLocked ? undefined : { label: t("change"), onClick: () => setEditing(true) }
+            }
+            primary={{
+              label: t(me.dietaryLocked ? "onboardingContinue" : "onboardingDietaryCorrect"),
+              onClick: () => props.decide("complete"),
+            }}
+          />
         </div>
       )}
     </div>
@@ -89,10 +69,7 @@ function DietarySummary() {
     return known ? [pickText(known.label, language)] : [];
   });
   return (
-    <section
-      aria-labelledby="onboarding-dietary-summary"
-      className="rounded-surface space-y-3 border p-4"
-    >
+    <JourneyCard role="group" aria-labelledby="onboarding-dietary-summary" className="space-y-3">
       <h2 id="onboarding-dietary-summary" className="type-label text-muted-foreground">
         {t("onboardingDietaryYours")}
       </h2>
@@ -108,6 +85,6 @@ function DietarySummary() {
         </ul>
       )}
       {notes && <p className="text-sm whitespace-pre-line wrap-anywhere">{notes}</p>}
-    </section>
+    </JourneyCard>
   );
 }

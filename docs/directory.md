@@ -16,14 +16,24 @@ People manage their public profile (opt-in, surname/photo/project/GitHub, headli
 location note, bio, links and CV) from My profile
 (`/settings/profile`); there is no separate settings page. The account photo
 is uploaded at the top of the Personal details section of the Account tab, because it
-is the account's photo everywhere, not only on the public profile; the Public profile tab offers the same upload next to the photo switch. The mobile app
+is the account's photo everywhere, not only on the public profile; the Public profile tab offers the same upload at its top. The mobile app
 edits the same photo from the Account avatar and the networking profile editor
 (`docs/mobile.md`).
 
+**A photo added from the public profile is shown on it.** Adding or replacing the
+photo in the public profile editor (web tab, web onboarding step, mobile networking
+profile) sends `POST /api/me/photo?showOnProfile=true`, which turns on `show_photo` in
+the upload's own transaction. The switch is therefore stored with the photo, not left
+in the draft: leaving without saving keeps both, and a cancelled or failed upload
+changes neither. Other unsaved edits stay a draft, and Save waits for the upload.
+Uploads from anywhere else (Account, personal details, the share step, staff) and
+removals leave the switch alone, and nothing here touches `directory_visible`:
+sharing the profile stays its own consent.
+
 The "Public profile" section (`components/profile/public-profile-card.tsx`)
 shows only the opt-in switch ("Share my profile"), with one line saying that
-only people who scan the person's badge will see their profile and that, while the profile is shared, their name and connections also show on public event screens, which can be photographed or copied, until the person opts in; then it reveals the surname, photo and project switches, the
-headline and location note (placeholder "Room 2.1", so people know which classroom to enter), the bio (with a character count), up to six links
+who sees the profile and how the person shows on the public event screens (below), until the person opts in; then it reveals the surname, photo and project switches, the
+headline ("What you study or do") and location note ("Where to find you during the event", with one line saying it is optional and who it is for; readers' label is "Where to find this person"), the bio (with a character count), up to six links
 (type + address rows; adding an empty row keeps it in the editor even before any other edit, but empty rows are not saved), the linked GitHub account as a matching link row with its own profile-visibility switch, and the CV. Hiding that link does not unlink the account.
 There is no preview card. While the opt-in is off the fields stay in view,
 disabled, so people see what sharing would show; they neither
@@ -34,14 +44,22 @@ change set saves with one `Idempotency-Key`.
 **Disclosure and the TV exception.** The profile stays visible only to people
 who scan the badge, but the public TV connections graph is a documented
 exception to "private" (#934, #935): while `directory_visible` is true, the owner
-appears by name (surname per `show_surname`) with their connections (people and
-company, including sponsor scans) on public event screens. People who do not share
+appears as a dot with their connections (people and company, including sponsor
+scans) on public event screens, and by name (surname per `show_surname`) when among
+the nine most connected people of their group. People who do not share
 do not appear at all: no anonymous dot and no line to or from them. There is no
 separate switch; sharing is the only control. That display and its data are public
 and can be photographed or copied; turning sharing off removes the person and all
-their connections on the next refresh, but cannot retract copies. The privacy
-policy section 3.4, the sharing copy on web and mobile and the onboarding step say
-the same. People who already share newly appear publicly, so an announcement to
+their connections on the next refresh, but cannot retract copies. The sharing
+copy on web and mobile and the onboarding step describe what the screen draws: a dot
+in the connections graph that grows with the people and companies met, lines to them,
+and possibly the name, most likely for well-connected people. The public
+`GET /api/tv/connections` payload carries only the names the display can draw
+([`tv-screens.md`](./tv-screens.md)). The copy must keep saying, before the opt-in, that the
+person is on public screens, that the name may show, that the screens can be photographed
+and that turning sharing off removes them; it never promises a name stays hidden, because
+who is named changes with the connections. The privacy policy, section 3.4, says the same
+in full. People who already share newly appear publicly, so an announcement to
 existing users is needed before launch; it is not built here. Organizer privacy
 review is required before launch.
 
@@ -145,7 +163,7 @@ including the account photo, stays in `users` and is projected, never copied.
 | `show_project` | `true` | Expose the project and its challenges. |
 | `show_github` | `true` | Expose the linked GitHub account URL; hiding it does not unlink the account. |
 | `headline` | `NULL` | Free text, ≤80 characters. |
-| `location_note` | `NULL` | Free text written by the person (for example "Floor 1, table 12"), ≤60 characters. There is no staff-assigned seating and presence (`time_logs`) is never exposed. |
+| `location_note` | `NULL` | Free text written by the person so people they met can find them during the event (for example "Table 12, next to the cafeteria"), ≤60 characters. There is no staff-assigned seating and presence (`time_logs`) is never exposed. |
 | `bio` | `NULL` | Free text, ≤500 characters; line breaks kept, other control characters rejected. |
 | `socials` | `[]` | Up to 6 distinct `{kind, url}`; `kind` is `linkedin`, `x`, `instagram`, `website` or `other`; a submitted `github` entry is dropped, because the GitHub link is the member's linked GitHub account (`POST /api/me/github/authorize`). Readers see `https://github.com/<login>` appended to the stored links only while the account is linked and `show_github` is true. `url` must be https (a bare host gets `https://`; credentials and hosts without a dot are rejected) and is stored in the parsed URL's canonical form. |
 | `share_cv` | `false` | Readers may download the CV. Requires an uploaded or application CV (400 otherwise); removing the CV clears it. |
@@ -294,7 +312,7 @@ when its photo is absent or fails to load.
 | `POST /api/me/public-profile/cv` | authenticated + event access, multipart, `Idempotency-Key` |
 | `DELETE /api/me/public-profile/cv` | authenticated + event access, `Idempotency-Key` |
 | `GET /api/me/public-profile/cv` | authenticated (own CV, shared or not) |
-| `POST /api/me/photo` | authenticated, multipart, `Idempotency-Key` |
+| `POST /api/me/photo` | authenticated, multipart, `Idempotency-Key`; `?showOnProfile=true` also needs event access |
 | `DELETE /api/me/photo` | authenticated, `Idempotency-Key` |
 | `POST /api/users/:id/photo` | `users:write`, multipart, `Idempotency-Key` |
 | `DELETE /api/users/:id/photo` | `users:write`, `Idempotency-Key` |

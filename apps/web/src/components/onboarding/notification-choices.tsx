@@ -58,7 +58,7 @@ export function NotificationChoices({
         {NOTIFICATION_CATEGORIES.map((category) => (
           <div key={category} className="flex items-center justify-between gap-3 py-3">
             <Label htmlFor={`onboarding-email-${category}`} className="font-normal">
-              {labels[category]} · {t("email")}
+              {labels[category]}
             </Label>
             <Switch
               id={`onboarding-email-${category}`}

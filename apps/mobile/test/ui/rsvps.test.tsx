@@ -320,6 +320,43 @@ describe("Account RSVP subpage (H59)", () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/meal-plan", expect.anything());
   });
 
+  it("marks only what is unanswered as Not sure in one tap, and takes it back", async () => {
+    const talk = { ...workshop, activityId: 14, name: "Talk" };
+    const party = { ...workshop, activityId: 15, name: "Party", answer: "no" };
+    const closed = { ...workshop, activityId: 16, name: "Closed", locked: true };
+    routeApi({
+      "GET /api/me/rsvps": () => ({ items: [lunch, dinner, workshop, talk, party, closed] }),
+    });
+    await renderMobile(<RsvpsScreen />);
+    await act(async () => fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes")));
+    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUnsure")));
+    expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
+    expect(bodyOf("PUT", "/api/me/rsvps")).toBeUndefined();
+
+    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUndo")));
+    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUnsure")));
+    await act(async () => fireEvent.press(screen.getByLabelText("Talk: rsvpYes")));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
+    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({
+      answers: [
+        { activityId: 11, answer: "yes" },
+        { activityId: 13, answer: "unsure" },
+        { activityId: 14, answer: "yes" },
+      ],
+    });
+  });
+
+  it("leaves the marked activities unanswered after undoing", async () => {
+    await renderMobile(<RsvpsScreen />);
+    await act(async () => fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes")));
+    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUnsure")));
+    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUndo")));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
+    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({
+      answers: [{ activityId: 11, answer: "yes" }],
+    });
+  });
+
   it("shows errors and reloads offers after a rejected save", async () => {
     routeApi({
       "PUT /api/me/rsvps": () => {
