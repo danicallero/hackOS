@@ -68,8 +68,7 @@ mode. The countdown remains available as a block of the `live` composition.
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
 (#934, #935). Only people who share their networking profile are in the data, so
-every person node carries a name; the view still treats a missing label
-defensively. There is no stats row, legend or caption: the header and the graph
+only section label candidates carry names; other person labels are null. There is no stats row, legend or caption: the header and the graph
 are all there is. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
@@ -369,8 +368,12 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   edge). A person–company edge exists only for a visible person. Both person
   endpoints must be visible, so turning sharing off removes every incident edge,
   and `degree` and `totals` count visible people only.
-- **Labels.** A person's `label` is always their display name (surname only if
-  `show_surname`, else initial); it is never null. Company label is its name.
+- **Labels.** A person's `label` is their display name (surname only if
+  `show_surname`, else initial) only when among the first 18 nonblank label candidates
+  of a section; otherwise it is null. The shared section computation matches the
+  wall's candidate selection. On a 500-person, 20,000-edge synthetic ring,
+  the shared section calculation took 14–32 ms per call over ten warm runs on
+  the development Mac; the 15 s shared cache amortizes this cost. Company label is its name.
   No photos. Company nodes (only) also carry `logoUrl` and `logoNegativeUrl`
   (`string | null`): the already-public sponsor logo fields, in the same form
   as `/api/public/sponsors` and the sponsors TV mode

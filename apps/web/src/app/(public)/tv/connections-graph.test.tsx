@@ -38,7 +38,7 @@ describe("ConnectionsGraph", () => {
     const nodes: TvConnectionNode[] = Array.from({ length: 520 }, (_, i) => ({
       id: `n${i}`,
       kind: i % 40 === 0 ? "company" : "person",
-      label: i % 2 ? (null as unknown as string) : `Name ${i}`,
+      label: i % 2 ? null : `Name ${i}`,
       degree: 2,
     }));
     const edges: TvConnectionEdge[] = nodes.slice(1).map((node, i) => ({

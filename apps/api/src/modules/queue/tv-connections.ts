@@ -4,6 +4,7 @@ import type {
   TvConnectionNode,
   TvConnectionsResponse,
 } from "@hackos/shared/tv-connections";
+import { namedPersonIds } from "@hackos/shared/tv-connections";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
@@ -234,6 +235,10 @@ export function buildGraph(
     const b = nodes.get(e.b)!;
     return { source: idOf(a.kind, a.internal), target: idOf(b.kind, b.internal) };
   });
+  const named = namedPersonIds(outNodes, outEdges);
+  for (const node of outNodes) {
+    if (node.kind === "person" && !named.has(node.id)) node.label = null;
+  }
   return { nodes: outNodes, edges: outEdges, truncated, totals };
 }
 

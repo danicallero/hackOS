@@ -34,8 +34,8 @@ change set saves with one `Idempotency-Key`.
 **Disclosure and the TV exception.** The profile stays visible only to people
 who scan the badge, but the public TV connections graph is a documented
 exception to "private" (#934, #935): while `directory_visible` is true, the owner
-appears by name (surname per `show_surname`) with their connections (people and
-company, including sponsor scans) on public event screens. People who do not share
+appears with their connections (people and company, including sponsor scans) on
+public event screens; section label candidates appear by name (surname per `show_surname`). People who do not share
 do not appear at all: no anonymous dot and no line to or from them. There is no
 separate switch; sharing is the only control. That display and its data are public
 and can be photographed or copied; turning sharing off removes the person and all

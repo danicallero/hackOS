@@ -1,7 +1,11 @@
 process.env.VALKEY_URL = process.env.TEST_VALKEY_URL ?? "redis://localhost:6379/2";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { TvConnectionsResponse } from "@hackos/shared/tv-connections";
+import {
+  detectSections,
+  TOP_LABELS,
+  type TvConnectionsResponse,
+} from "@hackos/shared/tv-connections";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
@@ -101,8 +105,8 @@ describe("GET /api/tv/connections eligibility", () => {
     const { body } = await graphRaw();
     expect(body.edges).toHaveLength(2);
     expect(body.totals).toEqual({ people: 3, companies: 0, connections: 2 });
-    expect(labels(body)).toEqual(["Ana L.", "Berta L.", "Carlos L."]);
-    expect(body.nodes.find((n) => n.label === "Ana L.")?.degree).toBe(2);
+    expect(labels(body)).toEqual([null, null, null]);
+    expect(body.nodes.map((n) => n.degree).sort()).toEqual([1, 1, 2]);
   });
 
   it("keeps the edge when one side deleted its entry", async () => {
@@ -114,7 +118,7 @@ describe("GET /api/tv/connections eligibility", () => {
     expect((await graphRaw()).body.edges).toHaveLength(1);
   });
 
-  it("shows every visible person by name, honoring show_surname, and omits people not sharing", async () => {
+  it("omits names when there are no sections and omits people not sharing", async () => {
     const shown = await person({ showSurname: true, name: "Sol", surname: "Pérez" });
     const initial = await person({ name: "Rio", surname: "Vega" });
     const hidden = await person({ visible: false, name: "Hidden" });
@@ -124,8 +128,9 @@ describe("GET /api/tv/connections eligibility", () => {
     await meet(hidden, { user: shown });
     await meet(noProfile, { user: initial });
     const { body, raw } = await graphRaw();
-    expect(labels(body)).toEqual(["Rio V.", "Sol Pérez"]);
-    expect(body.nodes.every((n) => typeof n.label === "string" && n.label !== "")).toBe(true);
+    expect(labels(body)).toEqual([null, null]);
+    expect(raw).not.toContain("Sol Pérez");
+    expect(raw).not.toContain("Rio V.");
     expect(body.edges).toHaveLength(1);
     expect(body.nodes.map((n) => n.degree)).toEqual([1, 1]);
     expect(body.totals).toEqual({ people: 2, companies: 0, connections: 1 });
@@ -326,6 +331,45 @@ describe("node ids", () => {
 });
 
 describe("bound and density", () => {
+  it("discloses only the section candidates and never their other names in the body", () => {
+    const rows: Parameters<typeof buildGraph>[0] = [];
+    for (let i = 1; i <= 30; i++) {
+      rows.push({
+        row_type: "n",
+        a_kind: "p",
+        a_id: i,
+        b_kind: null,
+        b_id: null,
+        label: `UniquePerson${i}End`,
+        degree: 29,
+      });
+      for (let j = i + 1; j <= 30; j++)
+        rows.push({
+          row_type: "e",
+          a_kind: "p",
+          a_id: i,
+          b_kind: "p",
+          b_id: j,
+          label: null,
+          degree: null,
+        });
+    }
+    const graph = buildGraph(rows, 0);
+    const expected = new Set(
+      detectSections(graph.nodes, graph.edges).flatMap((section) =>
+        section.people.slice(0, TOP_LABELS * 2),
+      ),
+    );
+    const body = JSON.stringify(graph);
+    expect(expected.size).toBeGreaterThan(0);
+    expect(expected.size).toBeLessThan(30);
+    graph.nodes.forEach((node, index) => {
+      const name = `UniquePerson${index + 1}End`;
+      expect(node.label).toBe(expected.has(node.id) ? name : null);
+      if (!expected.has(node.id)) expect(body).not.toContain(name);
+    });
+  });
+
   it("truncates deterministically by degree, flags it and keeps totals true", () => {
     // A hub star of 10 nodes plus a chain tail; limit 4 nodes.
     const rows: Parameters<typeof buildGraph>[0] = [];

@@ -1,6 +1,7 @@
 "use client";
 
 import type { TvConnectionEdge, TvConnectionNode } from "@hackos/shared/tv-connections";
+import { TOP_LABELS } from "@hackos/shared/tv-connections";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useElementSize } from "@/hooks/use-element-size";
 import {
@@ -30,7 +31,7 @@ export const OVERVIEW_DWELL_MS = 6_000;
 export const SECTION_DWELL_MS = 10_000;
 export const MOVE_MS = 1_600;
 /** Only this many of a section's most-connected people are named; the overview names nobody. */
-export const TOP_LABELS = 9;
+export { TOP_LABELS } from "@hackos/shared/tv-connections";
 /** Labels fade out this long before the camera starts to move. */
 export const LABEL_LEAD_MS = 300;
 /** A data update with the camera at rest: new nodes grow in, removed ones fade, kept ones glide. */
@@ -180,11 +181,16 @@ export function ConnectionsGraph({
   const { nodes, edges } = committed;
 
   // Settled once per snapshot; the previous snapshot's positions seed the next.
+  const geometrySignature = snapshotSignature(
+    nodes.map((node) => ({ ...node, label: null })),
+    edges,
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: labels do not affect geometry
   const positions = useMemo(() => {
     const next = layoutGraph(nodes, edges, previous.current);
     previous.current = next;
     return next;
-  }, [nodes, edges]);
+  }, [geometrySignature]);
   const sections = useMemo(() => detectSections(nodes, edges), [nodes, edges]);
   const sequence = useMemo(() => buildSequence(sections.length), [sections.length]);
   // The tour is a cursor into the sequence: when a data change removes the section
@@ -669,7 +675,7 @@ export function ConnectionsGraph({
                   fontFamily="inherit"
                   fill={palette.neutralText}
                 >
-                  {Array.from(node.label.trim())[0]?.toUpperCase() ?? ""}
+                  {Array.from((node.label ?? "").trim())[0]?.toUpperCase() ?? ""}
                 </text>
               </>
             )}
@@ -723,7 +729,7 @@ export function ConnectionsGraph({
       if (!named.has(node.id)) continue;
       candidates.push({
         id: node.id,
-        text: node.label.trim(),
+        text: (node.label ?? "").trim(),
         x: at.x,
         y: at.y,
         r,
