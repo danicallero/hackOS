@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -193,14 +194,58 @@ describe("claim-account page with an existing account", () => {
     expect(() => button("createNewAccountInstead")).toThrow();
   });
 
-  it("asks for an explicit no-restrictions answer instead of free text saying nothing", async () => {
+  it("opens the dietary details only for an invitee who has restrictions", async () => {
     state.get.mockResolvedValue({ ...lookup, requireDietary: true });
     await render();
-    expect(container.querySelector("textarea")).not.toBeNull();
-
-    const toggle = container.querySelector<HTMLButtonElement>('button[role="checkbox"]');
-    expect(toggle).not.toBeNull();
-    await act(async () => toggle?.click());
     expect(container.querySelector("textarea")).toBeNull();
+
+    const box = container.querySelector<HTMLButtonElement>('button[role="checkbox"]');
+    expect(box?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => box?.click());
+    expect(container.querySelector("textarea")).not.toBeNull();
+    await act(async () => box?.click());
+    expect(container.querySelector("textarea")).toBeNull();
+  });
+
+  it("shows the invited address of an email-bound invite and keeps it fixed", async () => {
+    state.get.mockResolvedValue({ ...lookup, reusable: false, email: "invited@example.org" });
+    await render();
+    const email = container.querySelector<HTMLInputElement>('input[type="email"]');
+    expect(email?.value).toBe("invited@example.org");
+    expect(email?.readOnly).toBe(true);
+  });
+
+  it("asks for the name, then a matching password, then the event answers", async () => {
+    state.get.mockResolvedValue({
+      ...lookup,
+      reusable: false,
+      email: "invited@example.org",
+      requireShirtSize: true,
+    });
+    await render();
+    const user = userEvent.setup();
+    const step = () => container.querySelector('[role="progressbar"]')?.getAttribute("aria-label");
+    const field = (selector: string, index = 0) =>
+      container.querySelectorAll<HTMLInputElement>(selector)[index] as HTMLInputElement;
+    expect(container.textContent).toContain("enterpriseInviteJoin");
+    await act(async () => user.type(field('input[autocomplete="given-name"]'), "Ada"));
+    await act(async () => user.type(field('input[autocomplete="family-name"]'), "Lovelace"));
+    await act(async () => button("continue").click());
+    expect(step()).toBe("2 / 3");
+    await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
+    await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret124!"));
+    await act(async () => button("continue").click());
+    expect(container.textContent).toContain("passwordsDontMatch");
+    expect(step()).toBe("2 / 3");
+
+    await act(async () => user.clear(field('input[autocomplete="new-password"]', 1)));
+    await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
+    await act(async () => button("continue").click());
+    expect(step()).toBe("3 / 3");
+    expect(state.post).not.toHaveBeenCalled();
+
+    await act(async () => button("createAccount").click());
+    expect(container.textContent).toContain("shirtSizeRequiredDesc");
+    expect(state.post).not.toHaveBeenCalled();
   });
 });

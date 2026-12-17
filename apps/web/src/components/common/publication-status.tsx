@@ -27,31 +27,23 @@ export function VisibilityBadge({
   );
 }
 
-/** "Reveal" table cell: the scheduled date, "immediate" for a visible item, or a dash. */
-export function RevealCell({
+/** Publication table cell: the badge, plus the date while the reveal is still ahead. */
+export function PublicationCell({
   visibility,
   availableFrom,
 }: {
   visibility: Visibility;
   availableFrom: string | null;
 }) {
-  const { t, language } = useLocale();
-  if (visibility === "hidden" && availableFrom && isScheduled(availableFrom)) {
-    return (
-      <div className="flex items-center gap-2">
-        <StatusBadge tone="warning">{t("dataStatusScheduled")}</StatusBadge>
-        <span className="text-muted-foreground text-sm">
-          {formatEventDate(availableFrom, language, "dateTime")}
-        </span>
-      </div>
-    );
-  }
-  if (visibility === "visible") {
-    return (
-      <span className="text-muted-foreground text-sm">
-        {availableFrom ? formatEventDate(availableFrom, language, "dateTime") : t("immediate")}
-      </span>
-    );
-  }
-  return <span className="text-muted-foreground">—</span>;
+  const { language } = useLocale();
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      <VisibilityBadge visibility={visibility} availableFrom={availableFrom} />
+      {visibility === "hidden" && availableFrom && isScheduled(availableFrom) && (
+        <time dateTime={availableFrom} className="text-muted-foreground tabular-nums">
+          {formatEventDate(availableFrom, language, "dayMonthTime")}
+        </time>
+      )}
+    </span>
+  );
 }

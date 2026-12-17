@@ -11,16 +11,53 @@ feature.
 
 Each page has its own organization-managed sharing switch, stored with that
 edition's `sponsor_page_instructions` row. `challenges` and `merch` default to
-private. Their instructions are trilingual and use the shared collapsible page
-instructions component.
+private. `schedule` (the talks page) is private too. Instructions are trilingual and shown by `page-instructions.tsx`:
+one collapsible line, open until the account collapses it, or an icon button
+(`variant="button"`) for toolbars. Sponsor managers change both from the page header's
+settings gear (`sponsor-page-settings.tsx`): the sharing switch is a menu item
+and the instructions are edited in a dialog.
 
 When challenge sharing is on, sponsor representatives can read the title,
-description, criteria and prizes of other companies' challenges. The dedicated
-`/api/sponsor-challenges` routes return an explicit content projection without
-judging panels, evaluations or queue data. They are authenticated portal routes
-and do not add content to public feeds. Turning the switch off makes these
-routes return 403 to representatives; a representative's own records remain in
-the existing company-scoped challenge workspace.
+description, prizes and notes of other companies' challenges before the
+reveal too, so nobody plans the same one, never their criteria. The
+dedicated `GET /api/sponsor-challenges` route returns an explicit content
+projection without judging panels, evaluations or queue data. It is an
+authenticated portal route and does not add content to public feeds. Turning the
+switch off makes it return 403 to representatives; a representative's own
+records stay editable.
+
+When the talks page is shared, `GET /api/sponsor-activities` returns other
+companies' activities, placed or not, with title, description, type and speaker
+names (never their accounts). Representatives read them below the hours and see
+each talk's title on the hour it takes; they cannot edit them.
+
+## Planning sheets (H71, H72)
+
+Challenges and merchandising are two instances of one sheet,
+`apps/web/src/components/common/sponsor-sheet/`: one row per record, grouped by
+company, with inline editors for short values, a labelled detail view per row and
+quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
+hosting page supplies layout and heading; `scope` is `"all"` for the
+organisation or `{ enterpriseId }`, which makes only that company's rows
+editable. A host passes `header` to put the instructions, history, settings gear
+and add button in its heading (without it they sit in the toolbar). Everyone
+uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
+(`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside
+the title. `?company=<id>` opens either sheet filtered by a company, linked from
+the company summary for sponsor managers.
+
+| Spreadsheet column | Field | Edited |
+|---|---|---|
+| Sponsor | owning company | on creation |
+| Challenge | `title_i18n`, `description_i18n` | full editor |
+| Prizes | `prizes` | full editor |
+| Observations | `observations` | inline |
+
+The notes are private to the company and the organisation (and to other
+companies while the page is shared), never public, and stay editable after the
+reveal. Criteria and visibility are not on the sheet; they are edited in the full
+editor. Pressing a challenge the reader can edit opens that editor; another
+company's challenge opens as a read-only detail.
 
 When merch sharing is on, the merchandising list includes other companies'
 rows. Those rows have no edit or delete actions, and the response's

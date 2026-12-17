@@ -1,0 +1,354 @@
+"use client";
+
+// Every event date as one calendar, grouped by day and saved together
+// (H11, H17, H24, H39, H47-H49, H52).
+
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
+import { FormActions } from "@/components/common/form-actions";
+import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { SectionCard } from "@/components/common/section-card";
+import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
+import { api } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
+import { formatEventDate, fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
+import { useLocale } from "@/lib/i18n";
+import { useCan } from "@/lib/session";
+import { toast } from "@/lib/toast";
+import type { EventDatesConfig, Language } from "@/lib/types";
+import { DateRow, dateRowId } from "./date-row";
+import {
+  ACCESS_CAPABILITIES,
+  type Access,
+  changedDates,
+  closesAfterJudgingStarts,
+  type DateIssue,
+  dateIssues,
+  editableMoments,
+  FOLLOW,
+  groupByDay,
+  isFollowing,
+  type Moment,
+  type MomentKey,
+  resolvedValue,
+  savedValues,
+  suggestedDay,
+  type Values,
+  withoutBlanks,
+} from "./dates-model";
+import { useEventConfig } from "./event-config-context";
+import { SettingsSection } from "./settings-section";
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+
+type Edits = Partial<Values>;
+
+const withEdits = (stored: Values, edits: Edits) => ({ ...stored, ...edits }) as Values;
+
+interface Editing {
+  edits: Edits;
+  /** Edits the reader has finished typing: what errors are checked against. */
+  settled: Edits;
+  /** Edits that decide each row's place, so an open row never moves away. */
+  placed: Edits;
+  open: MomentKey | null;
+  custom: boolean;
+  showStartCountdown?: boolean;
+}
+
+const UNEDITED: Editing = { edits: {}, settled: {}, placed: {}, open: null, custom: false };
+
+/** Wall clocks carry no zone: read as UTC so nothing shifts them. */
+const formatWall = (
+  value: string,
+  language: Language,
+  preset: "clock" | "dayMonthTime" | "weekdayLong" | "dateLong",
+) => formatEventDate(`${value.length === 10 ? `${value}T00:00` : value}Z`, language, preset, "UTC");
+
+export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const { t } = useLocale();
+  const access: Access = {
+    event: useCan(ACCESS_CAPABILITIES.event),
+    presence: useCan(ACCESS_CAPABILITIES.presence),
+    judging: useCan(ACCESS_CAPABILITIES.judging),
+    applications: useCan(ACCESS_CAPABILITIES.applications),
+  };
+  const {
+    data: saved,
+    error,
+    reload,
+    mutate,
+  } = useServerResource(["event", "dates"], (signal) =>
+    api.get<EventDatesConfig>("/api/event/dates", { signal }),
+  );
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+
+  if (error) {
+    return (
+      <ContextualError message={apiErrorText(error, t, t("couldNotLoadDates"))} onRetry={reload} />
+    );
+  }
+  if (!saved) {
+    return (
+      <div className="max-w-4xl space-y-6" role="status" aria-busy="true" aria-label={t("loading")}>
+        {[1, 4, 4].map((rows, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder geometry.
+          <SettingsSection key={index} title={<Skeleton className="h-5 w-36" />}>
+            <Skeleton style={{ height: `${rows * 3.25}rem` }} className="w-full" />
+          </SettingsSection>
+        ))}
+      </div>
+    );
+  }
+  return <DatesForm saved={saved} access={access} onSaved={mutate} onDirtyChange={onDirtyChange} />;
+}
+
+function CountdownRow({ values, saved }: { values: Values; saved: EventDatesConfig }) {
+  const instant = (value: string) => fromLocalInputValue(value, saved.timezone);
+  const phase = useEventPhase({
+    name: null,
+    tagline: null,
+    timezone: "",
+    hackingStartsAt: instant(values.hackingStartsAt),
+    hackingEndsAt: instant(values.hackingEndsAt),
+    showStartCountdown: saved.showStartCountdown,
+    judgingStartsAt: instant(values.judgingStartsAt),
+    judgingEndsAt: instant(values.judgingEndsAt),
+  });
+  if (phase.kind === "none") return null;
+  return (
+    <Row className="py-3">
+      <EventPhaseDisplay phase={phase} className="type-page-title tabular-nums" />
+    </Row>
+  );
+}
+
+function DatesForm({
+  saved,
+  access,
+  onSaved,
+  onDirtyChange,
+}: {
+  saved: EventDatesConfig;
+  access: Access;
+  onSaved: (next: EventDatesConfig) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const { t, language } = useLocale();
+  const { retry: reloadEventConfig } = useEventConfig();
+  const [editing, setEditing] = useState<Editing>(UNEDITED);
+  const [pending, setPending] = useState(false);
+  const countdownId = useId();
+  const anchor = useRef<{ key: MomentKey; top: number } | null>(null);
+
+  const moments = editableMoments(saved, access);
+  const stored = savedValues(saved, access);
+  const values = withEdits(stored, editing.edits);
+  const placed = editing.open === null ? values : withEdits(stored, editing.placed);
+  const settled = withEdits(stored, editing.settled);
+  const issues = dateIssues(moments, settled, saved, Date.now());
+  const showStartCountdown = editing.showStartCountdown ?? saved.showStartCountdown;
+  const changes = {
+    ...changedDates(moments, saved, stored, values),
+    ...(showStartCountdown !== saved.showStartCountdown ? { showStartCountdown } : {}),
+  };
+  const dirty = Object.keys(changes).length > 0;
+  const [saveState, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const byKey = new Map(moments.map((moment) => [moment.key, moment]));
+
+  // A closed row may land on another day: keep it under the pointer, with focus (R004).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opening or closing a row is what moves the list.
+  useLayoutEffect(() => {
+    const target = anchor.current;
+    anchor.current = null;
+    const row = target && document.getElementById(dateRowId(target.key));
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    window.scrollBy({ top: row.getBoundingClientRect().top - target.top, behavior: "instant" });
+    row.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [editing.open]);
+
+  function openRow(key: MomentKey | null) {
+    setEditing((current) => {
+      const edits = withoutBlanks(moments, current.edits);
+      const now = withEdits(stored, edits);
+      const moment = key && byKey.get(key);
+      return {
+        ...current,
+        edits,
+        settled: edits,
+        placed: edits,
+        open: key,
+        custom: !!moment && !isFollowing(moment, now) && now[moment.key] !== "",
+      };
+    });
+  }
+
+  function toggle(key: MomentKey) {
+    const row = document.getElementById(dateRowId(key));
+    anchor.current = { key, top: row?.getBoundingClientRect().top ?? 0 };
+    openRow(editing.open === key ? null : key);
+  }
+
+  const change = (key: MomentKey, value: string, custom: boolean) =>
+    setEditing((current) => ({
+      ...current,
+      custom,
+      edits: { ...current.edits, [key]: value },
+    }));
+
+  /** A date to start editing from: the one it had, or a likely one. */
+  function proposedValue(moment: Moment): string {
+    const own = stored[moment.key];
+    if (own && own !== FOLLOW) return own;
+    if (moment.follows) return values[moment.follows.key];
+    if (moment.key === "eventReminderScheduledAt") {
+      const start = fromLocalInputValue(values.eventStartsAt, saved.timezone);
+      const dayBefore = start ? Date.parse(start) - DAY_MS : 0;
+      const sendAt = new Date(Math.max(Date.now() + HOUR_MS, dayBefore));
+      return toLocalInputValue(sendAt.toISOString(), saved.timezone);
+    }
+    const day = suggestedDay(moments, values, moment.key);
+    return day && `${day}T00:00`;
+  }
+
+  function issueText(issue: DateIssue): string {
+    if (issue.kind === "reminderDetails") return t("eventReminderNeedsDetails");
+    if (issue.kind === "reminderDate") return t("eventReminderInvalidDate");
+    const earlier = byKey.get(issue.earlier);
+    if (!earlier) return t("mustBeAfterStartTime");
+    return t("dateMustFollow", {
+      name: t(earlier.label),
+      date: formatWall(resolvedValue(earlier, settled), language, "dayMonthTime"),
+    });
+  }
+
+  function reminderStatus(moment: Moment): string | undefined {
+    if (moment.key !== "eventReminderScheduledAt") return undefined;
+    if (saved.eventReminder?.status === "queued")
+      return t("eventReminderQueued", { count: saved.eventReminder.recipient_count });
+    return saved.eventReminder?.status === "expired" ? t("eventReminderExpired") : undefined;
+  }
+
+  function savedText(moment: Moment): string | undefined {
+    const was = resolvedValue(moment, stored);
+    if (was === resolvedValue(moment, values)) return undefined;
+    return was ? formatWall(was, language, "dayMonthTime") : t("withoutDate");
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending || !dirty) return;
+    const [invalid] = dateIssues(moments, values, saved, Date.now()).keys();
+    if (invalid) {
+      openRow(invalid);
+      const row = document.getElementById(dateRowId(invalid));
+      row?.focus();
+      row?.scrollIntoView({ block: "center" });
+      return;
+    }
+    setPending(true);
+    setSaveState("saving");
+    try {
+      onSaved(await api.patch<EventDatesConfig>("/api/event/dates", changes));
+      setEditing(UNEDITED);
+      reloadEventConfig();
+      setSaveState("saved");
+      toast.success(t("saved"), { compactTitle: t("datesSettingsTitle") });
+    } catch (err) {
+      setSaveState("error");
+      toast.error(apiErrorText(err, t, t("couldNotSaveDates")), t("datesSettingsTitle"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="max-w-4xl">
+      <SectionCard
+        variant="plain"
+        stickyFooter
+        bodyClassName="space-y-6 pt-0"
+        footer={<FormActions pending={pending} state={saveState} />}
+      >
+        {groupByDay(moments, placed).map(({ day, moments: rows }) => (
+          <SettingsSection
+            key={day}
+            title={
+              day ? (
+                <span className="flex flex-wrap gap-x-2">
+                  <span className="inline-block first-letter:uppercase md:w-full">
+                    {formatWall(day, language, "weekdayLong")}
+                  </span>
+                  <span className="font-normal text-muted-foreground">
+                    {formatWall(day, language, "dateLong")}
+                  </span>
+                </span>
+              ) : (
+                t("withoutDate")
+              )
+            }
+          >
+            <RowGroup>
+              {rows.map((moment) => {
+                const at = resolvedValue(moment, values);
+                const issue = issues.get(moment.key);
+                const isOpen = editing.open === moment.key;
+                return (
+                  <DateRow
+                    key={moment.key}
+                    moment={moment}
+                    values={values}
+                    dated={day !== ""}
+                    time={at && formatWall(at, language, "clock")}
+                    before={savedText(moment)}
+                    status={reminderStatus(moment)}
+                    error={issue && issueText(issue)}
+                    warning={
+                      closesAfterJudgingStarts(moment, values)
+                        ? t("submissionsCloseDuringJudging", {
+                            date: formatWall(values.judgingStartsAt, language, "dayMonthTime"),
+                          })
+                        : undefined
+                    }
+                    open={isOpen}
+                    custom={isOpen && editing.custom}
+                    suggestedDay={suggestedDay(moments, values, moment.key)}
+                    onToggle={() => toggle(moment.key)}
+                    onChoose={(value) => change(moment.key, value, false)}
+                    onChange={(value) => change(moment.key, value, true)}
+                    onCustom={() => change(moment.key, proposedValue(moment), true)}
+                    onSettled={() =>
+                      setEditing((current) => ({ ...current, settled: current.edits }))
+                    }
+                  />
+                );
+              })}
+            </RowGroup>
+          </SettingsSection>
+        ))}
+        {access.event && (
+          <SettingsSection title={t("countdownTitle")}>
+            <RowGroup>
+              <SwitchRow
+                id={countdownId}
+                label={t("countdownToStartLabel")}
+                checked={showStartCountdown}
+                onCheckedChange={(checked) =>
+                  setEditing((current) => ({ ...current, showStartCountdown: checked }))
+                }
+              />
+              <CountdownRow values={values} saved={{ ...saved, showStartCountdown }} />
+            </RowGroup>
+          </SettingsSection>
+        )}
+      </SectionCard>
+    </form>
+  );
+}

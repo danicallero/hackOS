@@ -38,6 +38,77 @@ describe("HackUDC 2027 onboarding", () => {
     ]);
   });
 
+  it("never asks again after somebody says they are not a technical profile (H61)", async () => {
+    const app = await getApp();
+    await pool.query("INSERT INTO event_config (id) VALUES (1)");
+    const userId = await createUser();
+    await assignRole(userId, await createRole(["helpdesk:offer"], { eventAccess: false }));
+    const declined = await app.inject({
+      method: "PUT",
+      url: "/api/me/onboarding/mentor_profile",
+      headers: asUser(userId),
+      payload: { action: "decline" },
+    });
+    expect(declined.statusCode, declined.body).toBe(200);
+    // The decision as a previous edition left it.
+    await pool.query(
+      "INSERT INTO editions (event_key, name) VALUES ('earlier', 'Earlier') ON CONFLICT DO NOTHING",
+    );
+    await pool.query("UPDATE onboarding_step_states SET event_key='earlier' WHERE user_id=$1", [
+      userId,
+    ]);
+    const later = await app.inject({
+      method: "GET",
+      url: "/api/me/onboarding",
+      headers: asUser(userId),
+    });
+    expect(later.json().steps).toEqual([]);
+  });
+
+  it("lets only the configured kinds turn mentoring down (H61)", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    await grantAttendeeRole(userId, "mentor");
+    await assignRole(userId, await createRole(["helpdesk:offer"], { eventAccess: false }));
+    const mentorStep = async () =>
+      (await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) }))
+        .json()
+        .steps.find((s: { step: string }) => s.step === "mentor_profile");
+    const decide = (action: string, deferUntil?: string) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/me/onboarding/mentor_profile",
+        headers: asUser(userId),
+        payload: { action, ...(deferUntil ? { deferUntil } : {}) },
+      });
+
+    expect((await mentorStep()).actions).toEqual(["complete", "defer"]);
+    expect((await decide("decline")).statusCode).toBe(400);
+    expect((await decide("skip")).statusCode).toBe(400);
+    expect(
+      (await decide("defer", new Date(Date.now() + 86_400_000).toISOString())).statusCode,
+    ).toBe(200);
+    expect((await mentorStep()).actions).toEqual(["complete", "defer"]);
+
+    const manager = await createUserWithCapabilities(["event:manage"]);
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/event/onboarding",
+      headers: asUser(manager),
+      payload: {
+        mentor_profile: {
+          enabled: true,
+          required: false,
+          kinds: [],
+          reaskOnChange: false,
+          optOutKinds: ["mentor"],
+        },
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await decide("decline")).statusCode).toBe(200);
+  });
+
   it("resolves current-edition steps and reasks after a config revision", async () => {
     const app = await getApp();
     const userId = await attendee();
@@ -110,7 +181,7 @@ describe("HackUDC 2027 onboarding", () => {
     expect(await read()).toEqual({ es: "Hola", gl: "Ola", en: "Hello" });
   });
 
-  it("only lists the RSVP step while the person has something left to answer", async () => {
+  it("lists the RSVP step while any answer can still change, done once all are given", async () => {
     const app = await getApp();
     const userId = await attendee();
     await grantAttendeeRole(userId, "participant");
@@ -149,7 +220,9 @@ describe("HackUDC 2027 onboarding", () => {
       "INSERT INTO activity_rsvps (user_id,activity_id,event_key,attending) VALUES ($1,$2,'default',NULL)",
       [userId, activity[0].id],
     );
-    expect(rsvpStep((await get()).json())).toBeUndefined();
+    expect(rsvpStep((await get()).json())).toMatchObject({ status: "completed", decided: false });
+    const me = await app.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
+    expect(me.json().pendingRsvps).toBe(false);
 
     await pool.query(
       "UPDATE activity_rsvp_settings SET closes_at=now()-interval '1 hour' WHERE activity_id=$1",
@@ -189,7 +262,7 @@ describe("HackUDC 2027 onboarding", () => {
       method: "PUT",
       url: "/api/me/onboarding/welcome",
       headers: { ...asUser(competing), "idempotency-key": "two" },
-      payload: { action: "complete" },
+      payload: { action: "skip" },
     });
     const responses = await Promise.all([one, two]);
     expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 409]);
@@ -221,6 +294,80 @@ describe("HackUDC 2027 onboarding", () => {
     expect(rows[0].before).toEqual({ steps: [] });
     expect(rows[0].after).toEqual({ steps: [{ step: "welcome", status: "skipped" }] });
     expect(rows[0].changed_fields).toEqual(["welcome"]);
+  });
+
+  it("reads a step put off as done once its task is done elsewhere, and records the answer", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    const decide = (payload: Record<string, unknown>) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/me/onboarding/dietary",
+        headers: asUser(userId),
+        payload,
+      });
+    const dietary = async () =>
+      (await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) }))
+        .json()
+        .steps.find((s: { step: string }) => s.step === "dietary");
+    const deferUntil = new Date(Date.now() + 3_600_000).toISOString();
+    expect((await decide({ action: "defer", deferUntil })).statusCode).toBe(200);
+    expect(await dietary()).toMatchObject({ status: "deferred", decided: true });
+    await pool.query("UPDATE users SET dietary_confirmed_at=now() WHERE id=$1", [userId]);
+    expect(await dietary()).toMatchObject({
+      status: "completed",
+      deferredUntil: null,
+      actions: [],
+    });
+    expect((await decide({ action: "complete" })).statusCode).toBe(200);
+    expect((await decide({ action: "complete" })).statusCode).toBe(409);
+  });
+
+  it("does not ask for dietary data that acceptance already locked (H7)", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    const applicationId = await createApplication();
+    await createResponse(userId, applicationId, { status: "confirmed" });
+    await pool.query(
+      "UPDATE users SET dietary_data_state='present', dietary_confirmed_at=NULL WHERE id=$1",
+      [userId],
+    );
+    const read = await app.inject({
+      method: "GET",
+      url: "/api/me/onboarding",
+      headers: asUser(userId),
+    });
+    expect(read.json().steps.find((s: { step: string }) => s.step === "dietary")).toMatchObject({
+      status: "completed",
+      decided: false,
+    });
+    const confirmed = await app.inject({
+      method: "PUT",
+      url: "/api/me/onboarding/dietary",
+      headers: asUser(userId),
+      payload: { action: "complete" },
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+  });
+
+  it("lets somebody who turned a step down do it later, only once its task is done", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    const decide = (action: string) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/me/onboarding/networking",
+        headers: asUser(userId),
+        payload: { action },
+      });
+    expect((await decide("decline")).statusCode).toBe(200);
+    expect((await decide("complete")).statusCode).toBe(400);
+    await pool.query(
+      `INSERT INTO user_public_profiles (user_id,directory_visible,consented_at) VALUES ($1,true,now())
+       ON CONFLICT (user_id) DO UPDATE SET directory_visible=true, consented_at=now()`,
+      [userId],
+    );
+    expect((await decide("complete")).statusCode).toBe(200);
   });
 
   it("keeps one audit entry for a walkthrough resumed days later (H53)", async () => {

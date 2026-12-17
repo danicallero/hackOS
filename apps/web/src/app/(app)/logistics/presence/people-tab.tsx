@@ -1,27 +1,28 @@
 "use client";
 
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { SectionCard } from "@/components/common/section-card";
+import { MobileLinkRow } from "@/components/common/mobile-row";
+import { RangePager } from "@/components/common/range-pager";
 import { StatusBadge } from "@/components/common/status-badge";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { errorMessage } from "@/components/logistics/ui";
-import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi, type PersonDirectoryEntry } from "@/lib/logistics";
+import { logisticsApi, logisticsPersonHref, type PersonDirectoryEntry } from "@/lib/logistics";
 
-// ── People tab: full roster finder, mirrors the mobile scanner directory ──
+// H22/H24: the roster is the way into one person's badge and presence corrections.
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
-export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => void }) {
+export function PeopleTab() {
   const { t } = useLocale();
-  const [search, setSearch] = useState("");
-  const [offset, setOffset] = useState(0);
+  const [search, setSearch] = usePersistedState("logistics-people:q", "");
+  const [offset, setOffset] = usePersistedState("logistics-people:offset", 0);
   const query = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const [trackedQuery, setTrackedQuery] = useState(query);
   if (trackedQuery !== query) {
@@ -39,55 +40,48 @@ export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => 
   );
   const people = page?.items ?? [];
   const total = page?.total ?? people.length;
-  const rangeStart = total === 0 ? 0 : offset + 1;
-  const rangeEnd = Math.min(offset + PAGE_SIZE, total);
 
-  const renderStatuses = (row: PersonDirectoryEntry) => (
+  const fullName = (row: PersonDirectoryEntry) =>
+    [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
+  const href = (row: PersonDirectoryEntry) => logisticsPersonHref(row.userId);
+  const state = (row: PersonDirectoryEntry) => (
     <span className="flex flex-wrap gap-x-4 gap-y-1.5">
-      <StatusBadge tone={row.confirmed ? "success" : "warning"}>
-        {row.confirmed ? t("confirmed") : t("notConfirmed")}
-      </StatusBadge>
-      <StatusBadge tone={row.eventAccess ? "success" : "danger"}>
-        {row.eventAccess ? t("eventAccessStatus") : t("noEventAccessStatus")}
-      </StatusBadge>
       <StatusBadge tone={row.present ? "success" : "neutral"}>
-        {row.present ? t("currentlyInside") : t("currentlyOutside")}
+        {row.present ? t("presenceInside") : t("presenceOutside")}
       </StatusBadge>
+      {!row.eventAccess && <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>}
     </span>
   );
+  const badge = (row: PersonDirectoryEntry) =>
+    row.badgeId ? (
+      <span className="font-mono text-sm">{row.badgeId}</span>
+    ) : (
+      <span className="text-muted-foreground">{t("noBadge")}</span>
+    );
 
   const columns: Column<PersonDirectoryEntry>[] = [
     {
       id: "user",
       header: t("columnUser"),
-      cell: (row) => {
-        const name = [row.name, row.surname].filter(Boolean).join(" ").trim();
-        return name ? (
-          <span>{name}</span>
-        ) : (
-          <span className="text-muted-foreground font-mono text-sm">#{row.userId}</span>
-        );
-      },
+      cell: (row) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <UserAvatar name={fullName(row)} userId={row.userId} image={null} decorative />
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{fullName(row)}</span>
+            {row.email && (
+              <span className="text-muted-foreground block truncate text-xs">{row.email}</span>
+            )}
+          </span>
+        </span>
+      ),
     },
-    {
-      id: "email",
-      header: t("email"),
-      cell: (row) => row.email ?? "—",
-    },
-    {
-      id: "badge",
-      header: t("badge"),
-      cell: (row) => row.badgeId ?? t("noBadge"),
-    },
-    {
-      id: "status",
-      header: t("statusColumn"),
-      cell: renderStatuses,
-    },
+    { id: "role", header: t("columnRole"), cell: (row) => row.role ?? "—" },
+    { id: "badge", header: t("badge"), cell: badge },
+    { id: "status", header: t("statusColumn"), cell: state },
   ];
 
   return (
-    <SectionCard variant="plain">
+    <div className="space-y-4">
       <ListToolbar
         search={{
           id: "people-search",
@@ -98,38 +92,18 @@ export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => 
         }}
       />
       <DataTable
+        grid="people-directory"
         columns={columns}
         data={people}
         getRowId={(row) => String(row.userId)}
-        onRowClick={(row) => onOpenPerson(row.userId)}
-        getRowLabel={(row) =>
-          [row.name, row.surname].filter(Boolean).join(" ") || String(row.userId)
-        }
+        getRowHref={href}
+        getRowLabel={fullName}
         renderMobileRow={(row) => (
-          <button
-            type="button"
-            onClick={() => onOpenPerson(row.userId)}
-            className="button-interaction flex w-full items-start gap-2.5 px-2 py-3 text-left"
-          >
-            <span className="min-w-0 flex-1 space-y-1">
-              <span className="block wrap-anywhere text-sm font-semibold">
-                {[row.name, row.surname].filter(Boolean).join(" ") || `#${row.userId}`}
-              </span>
-              {row.email && (
-                <span className="text-muted-foreground block wrap-anywhere text-xs">
-                  {row.email}
-                </span>
-              )}
-              <span className="text-muted-foreground block wrap-anywhere text-xs">
-                {row.badgeId ?? t("noBadge")}
-              </span>
-              {renderStatuses(row)}
-            </span>
-            <CaretRightIcon
-              aria-hidden="true"
-              className="text-muted-foreground mt-1 size-4 shrink-0"
-            />
-          </button>
+          <MobileLinkRow title={fullName(row)} href={href(row)}>
+            {row.email && <span>{row.email}</span>}
+            {badge(row)}
+            {state(row)}
+          </MobileLinkRow>
         )}
         loading={loading && page === null}
         error={
@@ -139,31 +113,7 @@ export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => 
         }
         empty={{ title: t("noPeopleYet") }}
       />
-      {total > 0 && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={offset === 0}
-              onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((o) => o + PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
-    </SectionCard>
+      <RangePager offset={offset} pageSize={PAGE_SIZE} total={total} onOffsetChange={setOffset} />
+    </div>
   );
 }

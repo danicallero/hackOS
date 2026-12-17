@@ -106,7 +106,7 @@ function defaultQuestion(kind: BuilderKind, index: number, t: Translate): Questi
   const base = {
     key: `${kind}_${index + 1}`,
     label: { ...EMPTY_I18N, en: questionTypeLabel(kind, t) },
-    required: false,
+    required: true,
   };
   if (kind === "scale") return { ...base, kind, min: 0, max: 10 };
   if (kind === "integer") return { ...base, kind };
@@ -404,12 +404,17 @@ export function JudgingPanelBuilder({
 /** Collapsed-row content, also reused as the floating `DragOverlay` clone
  *  while a question is being dragged. */
 function QuestionRowPreview({ question, index }: { question: Question; index: number }) {
+  const { t, language } = useLocale();
   return (
     <div className="flex items-center gap-2">
       <QuestionIcon kind={question.kind} />
       <div>
-        <div className="font-medium">{question.label.en || `Field ${index + 1}`}</div>
-        <div className="text-muted-foreground text-xs">{question.key}</div>
+        <div className="font-medium">
+          {question.label[language]?.trim() || question.label.en || `Field ${index + 1}`}
+        </div>
+        <div className="text-muted-foreground text-xs">
+          {questionTypeLabel(question.kind, t)}, {t(question.required ? "required" : "optional")}
+        </div>
       </div>
     </div>
   );
@@ -832,10 +837,11 @@ export function MultilingualInput({
 }) {
   const { t } = useLocale();
   const [writingLanguage, setWritingLanguage] = useState<Language>("en");
+  const Control = textarea ? Textarea : Input;
   const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
   return (
     <div className="space-y-2">
-      <div className="flex min-h-[var(--control-height-compact)] items-center justify-between gap-2">
+      <div className="flex min-h-[var(--control-height-compact)] items-center gap-2">
         <div className="flex items-center gap-1">
           <p className="text-sm font-medium">
             {label}
@@ -849,13 +855,11 @@ export function MultilingualInput({
           filled={filled}
         />
       </div>
-      <TaggedControl
-        tag={t(languageKey(writingLanguage))}
-        textarea={textarea}
-        placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
+      <Control
         value={value[writingLanguage]}
-        ariaLabel={`${label} — ${t(languageKey(writingLanguage))}`}
-        onChange={(next) => onChange({ ...value, [writingLanguage]: next })}
+        placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
+        aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
+        onChange={(event) => onChange({ ...value, [writingLanguage]: event.target.value })}
       />
     </div>
   );

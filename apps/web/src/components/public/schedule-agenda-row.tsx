@@ -9,6 +9,7 @@ import { GameControllerIcon } from "@phosphor-icons/react/dist/csr/GameControlle
 import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneStage";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { WrenchIcon } from "@phosphor-icons/react/dist/csr/Wrench";
+import Link from "next/link";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -37,6 +38,7 @@ export function ScheduleAgendaRow({
   last,
   badge,
   onOpen,
+  href,
 }: {
   item: PublicScheduleItem;
   kind: ActivityKind;
@@ -47,11 +49,35 @@ export function ScheduleAgendaRow({
   first: boolean;
   last: boolean;
   badge?: React.ReactNode;
-  onOpen: () => void;
-}) {
+} & (
+  | { onOpen: () => void; href?: undefined }
+  /** Outside the program, the row opens the activity there. */
+  | { href: string; onOpen?: undefined }
+)) {
   const { t } = useLocale();
   const Icon = KIND_ICON[kind];
   const color = `var(--schedule-${kind})`;
+  const cardClassName =
+    "button-interaction block w-full min-w-0 rounded-surface bg-muted/60 px-4 py-3 text-left";
+  const card = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span
+          className={cn(
+            "block text-sm font-semibold wrap-anywhere",
+            past && "text-muted-foreground",
+          )}
+        >
+          {item.title}
+        </span>
+        {badge}
+      </span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">
+        {[t(activityKindLabelKey(kind)), item.location].filter(Boolean).join(", ")}
+      </span>
+      <ScheduleLinks item={item} maxSpeakers={5} className="mt-2" />
+    </>
+  );
   return (
     <div className="grid grid-cols-[3rem_1.75rem_minmax(0,1fr)] gap-2 px-3">
       <time dateTime={item.startsAt} className="pt-3 text-right tabular-nums">
@@ -85,27 +111,15 @@ export function ScheduleAgendaRow({
         </span>
       </span>
       <div className="min-w-0 py-1">
-        <button
-          type="button"
-          onClick={onOpen}
-          className="button-interaction w-full min-w-0 rounded-surface bg-muted/60 px-4 py-3 text-left"
-        >
-          <span className="flex items-start justify-between gap-2">
-            <span
-              className={cn(
-                "block text-sm font-semibold wrap-anywhere",
-                past && "text-muted-foreground",
-              )}
-            >
-              {item.title}
-            </span>
-            {badge}
-          </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {[t(activityKindLabelKey(kind)), item.location].filter(Boolean).join(", ")}
-          </span>
-          <ScheduleLinks item={item} maxSpeakers={5} className="mt-2" />
-        </button>
+        {href ? (
+          <Link href={href} className={cardClassName}>
+            {card}
+          </Link>
+        ) : (
+          <button type="button" onClick={onOpen} className={cardClassName}>
+            {card}
+          </button>
+        )}
       </div>
     </div>
   );

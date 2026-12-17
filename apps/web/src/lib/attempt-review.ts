@@ -24,8 +24,12 @@ import type { Language } from "@/lib/types";
  * `answerHasValue`, never by falsiness.
  */
 export function requiredUnanswered(panel: Question[], answers: Answers): number {
-  return panel.filter((question) => question.required && !answerHasValue(answers[question.key]))
-    .length;
+  return unanswered(panel, answers).filter((question) => question.required).length;
+}
+
+/** Every criterion without an answer, optional ones included (H36). */
+export function unanswered(panel: Question[], answers: Answers): Question[] {
+  return panel.filter((question) => !answerHasValue(answers[question.key]));
 }
 
 /**

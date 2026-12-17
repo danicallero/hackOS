@@ -416,6 +416,58 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
   });
 }
 
+/**
+ * Every person whose history holds two entries with nothing in between (H24),
+ * the same pair `presenceTimeline` reports per person, so staff can find the
+ * ones to repair without opening each timeline.
+ */
+export async function presenceConflicts(opts: { actorId: number | null }) {
+  const fixtureFilter = await fixtureReadFilter(pool, opts.actorId ?? undefined, "u");
+  const { rows } = await pool.query(
+    `WITH signals AS (
+       SELECT user_id, id, kind, scanned_at AS occurred_at
+         FROM time_logs
+        WHERE event_key = current_edition()
+       UNION ALL
+       SELECT al.user_id, al.id, 'activity', al.logged_at
+         FROM activity_logs al
+         JOIN activities a ON a.id = al.activity_id AND a.event_key = current_edition()
+     ), ordered AS (
+       SELECT user_id, id, kind, occurred_at,
+              lag(id) OVER w AS previous_id,
+              lag(kind) OVER w AS previous_kind,
+              lag(occurred_at) OVER w AS previous_at
+         FROM signals
+       WINDOW w AS (PARTITION BY user_id ORDER BY occurred_at, id)
+     )
+     SELECT o.user_id, o.previous_id, o.id, o.previous_at, o.occurred_at, u.name, u.surname
+       FROM ordered o
+       JOIN users u ON u.id = o.user_id
+      WHERE o.kind = 'in' AND o.previous_kind = 'in'
+        AND u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}
+      ORDER BY o.occurred_at DESC, o.id DESC`,
+  );
+  return (
+    rows as {
+      user_id: number;
+      previous_id: number;
+      id: number;
+      previous_at: Date;
+      occurred_at: Date;
+      name: string | null;
+      surname: string | null;
+    }[]
+  ).map((r) => ({
+    userId: r.user_id,
+    name: r.name,
+    surname: r.surname,
+    firstLogId: r.previous_id,
+    secondLogId: r.id,
+    from: r.previous_at.toISOString(),
+    to: r.occurred_at.toISOString(),
+  }));
+}
+
 // ── presence estimation reads (H24) ───────────────────────────────────────
 
 /**
@@ -1037,7 +1089,7 @@ export async function presenceTimeline(
   if (opts.actorId != null) await assertFixtureSubjectScope(pool, opts.actorId, userId);
   const now = opts.cutoff ?? (await databaseNow()).getTime();
   const suspiciousGapMs = await certaintyWindowMs();
-  const [{ rows }, { rows: activityRows }] = await Promise.all([
+  const [{ rows }, { rows: activityRows }, { rows: subjectRows }] = await Promise.all([
     pool.query(
       `SELECT tl.id, 'door' AS source, tl.kind, tl.scanned_at AS occurred_at,
             NULL::integer AS activity_id, NULL::text AS activity_name,
@@ -1092,6 +1144,11 @@ export async function presenceTimeline(
         ORDER BY s.starts_at ASC NULLS LAST, a.name ASC, a.id ASC`,
       [userId, scannableCategoriesParam()],
     ),
+    pool.query(
+      `SELECT name, surname FROM users
+        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      [userId],
+    ),
   ]);
   const signals = rows.map((row) => ({
     id: Number(row.id),
@@ -1140,6 +1197,10 @@ export async function presenceTimeline(
     }
   }
   return {
+    person: {
+      name: (subjectRows[0]?.name as string | null) ?? null,
+      surname: (subjectRows[0]?.surname as string | null) ?? null,
+    },
     certaintyWindowMinutes: suspiciousGapMs / 60_000,
     activities: activityRows.map((row) => ({
       id: Number(row.id),

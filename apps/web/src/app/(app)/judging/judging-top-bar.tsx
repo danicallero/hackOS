@@ -85,6 +85,7 @@ export function JudgingTopBar({
   const { t } = useLocale();
   const router = useRouter();
   const { api, demo } = useJudgingSource();
+  const pauseToggleDisabled = !activeRoomId || busy === "pause" || (!canOperate && !canJudge);
   return (
     <Surface padding="none" className="px-5 py-3">
       {/* Fluid header (H29, issue #61): room, live numbers and actions share one row and
@@ -197,16 +198,18 @@ export function JudgingTopBar({
             </>
           )}
           {isPaused ? (
-            <IconButton
+            // Below sm the paused notice carries it, with room for its label.
+            <Button
               {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-              label={t("resume")}
-              title={t("resume")}
-              disabled={!activeRoomId || busy === "pause" || (!canOperate && !canJudge)}
+              className="hidden sm:inline-flex"
+              variant="outline"
+              disabled={pauseToggleDisabled}
               onClick={onResume}
               loading={busy === "pause"}
             >
               <PlayIcon aria-hidden="true" className="size-4" />
-            </IconButton>
+              {t("resume")}
+            </Button>
           ) : (
             <AlertModal
               title={t("pauseRoomTitle")}
@@ -221,7 +224,7 @@ export function JudgingTopBar({
                   label={t("pause")}
                   title={t("pause")}
                   variant="outline"
-                  disabled={!activeRoomId || busy === "pause" || (!canOperate && !canJudge)}
+                  disabled={pauseToggleDisabled}
                 >
                   <PauseIcon aria-hidden="true" className="size-4" />
                 </IconButton>

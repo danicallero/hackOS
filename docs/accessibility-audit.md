@@ -164,7 +164,6 @@ production data.
 | `/audit` | S | — |
 | `/challenge/[id]` | S | — |
 | `/challenges/[id]` | S | — |
-| `/challenges/new` | S | — |
 | `/challenges` | S | — |
 | `/company-tags` | S | — |
 | `/enterprises/[id]` | S | — |

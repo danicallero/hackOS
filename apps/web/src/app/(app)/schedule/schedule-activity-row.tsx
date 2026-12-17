@@ -14,6 +14,7 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { StatusDot } from "@/components/common/status-dot";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -40,9 +41,12 @@ import { handleScheduleGridKeyDown } from "./schedule-grid";
 import {
   MAX_INLINE_ROLLED_HOURS,
   ownerNames,
+  SPONSORSHIP_LABEL_KEYS,
+  SPONSORSHIP_TONES,
   scheduleDuration,
   scheduleStatus,
   scheduleTimeOfDay,
+  sponsorshipStates,
   timeInputValue,
   withTimeOfDayAcrossMidnight,
 } from "./schedule-model";
@@ -215,6 +219,11 @@ export function ActivityRow({
   }
 
   const status = scheduleStatus(item);
+  const sponsorship = sponsorshipStates(item);
+  // The holder is named by its mark, so its company logo would say it twice.
+  const links = item.claimedBy
+    ? { ...item, enterprises: item.enterprises?.filter((e) => e.id !== item.claimedBy?.id) }
+    : item;
   // An item that's already shown has nothing left to schedule, so the cell
   // reads instead of edits (H59).
   const publishAtDisabledHint =
@@ -378,10 +387,18 @@ export function ActivityRow({
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
             <p className="truncate font-medium">{item.title}</p>
-            {item.description && (
-              <p className="text-muted-foreground line-clamp-1 text-sm">{item.description}</p>
+            <ScheduleLinks item={links} className="mt-1" />
+            {sponsorship.length > 0 && (
+              <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                {sponsorship.map((state) => (
+                  <StatusDot key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
+                    <span className="truncate">
+                      {state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state])}
+                    </span>
+                  </StatusDot>
+                ))}
+              </span>
             )}
-            <ScheduleLinks item={item} className="mt-1" />
           </button>
         );
       case "owners":
@@ -415,6 +432,7 @@ export function ActivityRow({
 
   return (
     <TableRow
+      data-item-row=""
       ref={setRowNodeRef}
       data-state={selected ? "selected" : undefined}
       style={

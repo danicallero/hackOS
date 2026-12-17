@@ -3,7 +3,8 @@ import { Geist_Mono, Inter } from "next/font/google";
 import { headers } from "next/headers";
 import Script from "next/script";
 import { Providers } from "@/components/providers";
-import { getSiteUrl, SITE_DESCRIPTION, SITE_TITLE, SOCIAL_IMAGE_PATH } from "@/lib/metadata";
+import { getSiteUrl, SITE_TITLE } from "@/lib/metadata";
+import { shareMetadata } from "@/lib/share-card";
 import "./globals.css";
 
 const inter = Inter({
@@ -26,12 +27,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl(requestOrigin);
 
   return {
+    ...(await shareMetadata()),
     metadataBase: new URL(siteUrl),
     title: {
       default: SITE_TITLE,
       template: "%s | hackOS",
     },
-    description: SITE_DESCRIPTION,
     applicationName: "hackOS",
     // hackOS is an operations app, never a search result: pages, images and files stay out of
     // indexes (the matching X-Robots-Tag and robots.txt are in next.config.ts / robots.ts).
@@ -41,27 +42,6 @@ export async function generateMetadata(): Promise<Metadata> {
       noarchive: true,
       nosnippet: true,
       noimageindex: true,
-    },
-    openGraph: {
-      type: "website",
-      url: "/",
-      siteName: "hackOS",
-      title: SITE_TITLE,
-      description: SITE_DESCRIPTION,
-      images: [
-        {
-          url: SOCIAL_IMAGE_PATH,
-          width: 1200,
-          height: 630,
-          alt: SITE_TITLE,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: SITE_TITLE,
-      description: SITE_DESCRIPTION,
-      images: [SOCIAL_IMAGE_PATH],
     },
   };
 }

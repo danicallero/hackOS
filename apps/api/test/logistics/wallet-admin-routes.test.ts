@@ -68,6 +68,12 @@ describe("Wallet artwork upload route", () => {
     const res = await uploadArtwork(manager, "appleStrip", [{ field: "file", bytes: await png() }]);
     expect(res.statusCode).toBe(200);
     expect(res.json().artwork.appleStrip.variants).toHaveProperty("3");
+    const reset = await app.inject({
+      method: "DELETE",
+      url: "/api/event/wallet/artwork/appleStrip",
+      headers: asUser(manager),
+    });
+    expect(reset.statusCode).toBe(200);
   });
 
   it("rejects an unknown multipart field", async () => {
@@ -126,5 +132,63 @@ describe("Wallet pass option validation", () => {
       appleOptions: { eventTicket: { backFields: [{ key: "extra", value: "ok" }] } },
     });
     expect(res.statusCode).toBe(200);
+  });
+});
+
+describe("Wallet administration access", () => {
+  it("rejects all seven routes without the capability without changing state", async () => {
+    const manager = await createUserWithCapabilities([CAPABILITIES.WALLET_MANAGE]);
+    const other = await createUserWithCapabilities([]);
+    const settings = await app.inject({
+      method: "GET",
+      url: "/api/event/wallet",
+      headers: asUser(manager),
+    });
+    const { artwork: _artwork, artworkDefaults: _defaults, ...body } = settings.json();
+    const image = multipart([{ field: "file", bytes: await png() }]);
+    const operationId = "00000000-0000-4000-8000-000000000001";
+    const requests = [
+      { method: "GET" as const, url: "/api/event/wallet" },
+      {
+        method: "PUT" as const,
+        url: "/api/event/wallet",
+        payload: { ...body, backgroundColor: "#123456" },
+      },
+      { method: "DELETE" as const, url: "/api/event/wallet" },
+      {
+        method: "POST" as const,
+        url: "/api/event/wallet/artwork/appleStrip",
+        payload: image.payload,
+        headers: image.headers,
+      },
+      { method: "DELETE" as const, url: "/api/event/wallet/artwork/appleStrip" },
+      {
+        method: "POST" as const,
+        url: "/api/event/wallet/operations",
+        payload: { kind: "refresh" },
+      },
+      { method: "GET" as const, url: `/api/event/wallet/operations/${operationId}` },
+    ];
+    const { pool } = await import("../../src/db/pool.js");
+    const snapshot = async () =>
+      Promise.all(
+        ["wallet_settings", "wallet_artwork", "wallet_operations", "audit_log"].map(
+          async (table) => (await pool.query(`SELECT * FROM ${table} ORDER BY 1`)).rows,
+        ),
+      );
+    const before = await snapshot();
+    for (const request of requests) {
+      for (const [headers, expected] of [
+        [{}, 401],
+        [asUser(other), 403],
+      ] as const) {
+        const response = await app.inject({
+          ...request,
+          headers: { ...request.headers, ...headers, "idempotency-key": `access-${++keySeq}` },
+        });
+        expect(response.statusCode, `${request.method} ${request.url}`).toBe(expected);
+        expect(await snapshot()).toEqual(before);
+      }
+    }
   });
 });

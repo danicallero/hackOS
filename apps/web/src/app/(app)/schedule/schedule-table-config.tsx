@@ -13,6 +13,7 @@ import { TableHead } from "@/components/ui/table";
 import { useEventZoneHint } from "@/lib/event-time";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
+import { cn } from "@/lib/utils";
 
 // --- Column configuration (H59): which columns show, and in what order,
 // persisted in localStorage for an instant read and synced to the account
@@ -82,18 +83,21 @@ const MAX_COLUMN_WIDTH = 480;
 export const DEFAULT_COLUMN_ORDER: ColumnId[] = [
   "starts",
   "ends",
-  "duration",
+  "item",
+  "location",
   "type",
   "audience",
+  "status",
+  "publishAt",
+  "owners",
+  "duration",
   "scannable",
   "liveActivity",
-  "publishAt",
-  "location",
-  "item",
-  "owners",
   "notes",
-  "status",
 ];
+
+/** Off until asked for, so the sheet opens on what a day is planned with (H59). */
+const DEFAULT_HIDDEN_COLUMNS: ColumnId[] = ["duration", "scannable", "liveActivity", "notes"];
 
 export const REQUIRED_COLUMNS: ColumnId[] = ["item"];
 
@@ -126,7 +130,7 @@ export interface TableConfig {
 
 const DEFAULT_TABLE_CONFIG: TableConfig = {
   order: DEFAULT_COLUMN_ORDER,
-  hidden: [],
+  hidden: DEFAULT_HIDDEN_COLUMNS,
   widths: DEFAULT_COLUMN_WIDTHS,
 };
 const STORAGE_KEY = "hackos:scheduleTable:v4";
@@ -241,9 +245,8 @@ export function ColumnConfigPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
-          <SlidersHorizontalIcon aria-hidden="true" className="size-4" />
-          {t("columnsAction")}
+        <Button variant="outline" size="icon" aria-label={t("columnsAction")}>
+          <SlidersHorizontalIcon aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-1">
@@ -372,4 +375,48 @@ export function ColumnLabel({ id }: { id: ColumnId }) {
       {showHint && <span className="text-muted-foreground ml-1 font-normal">{hint}</span>}
     </>
   );
+}
+
+const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
+
+const FROZEN_CLASSES = cn(
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-10",
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-card",
+  "md:[&_thead_th:nth-child(-n+4)]:z-30",
+  "md:[&_[data-item-row]>td:nth-child(1)]:left-0 md:[&_thead_th:nth-child(1)]:left-0",
+  "md:[&_[data-item-row]>td:nth-child(2)]:left-(--freeze-2) md:[&_thead_th:nth-child(2)]:left-(--freeze-2)",
+  "md:[&_[data-item-row]>td:nth-child(3)]:left-(--freeze-3) md:[&_thead_th:nth-child(3)]:left-(--freeze-3)",
+  "md:[&_[data-item-row]>td:nth-child(4)]:left-(--freeze-4) md:[&_thead_th:nth-child(4)]:left-(--freeze-4)",
+);
+
+/**
+ * The sheet scrolls inside its own frame so the header row stays; time and
+ * title also stay on the left while they are still the first columns (H59).
+ */
+export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>, lead: number) {
+  const frozen = lead > 0 && FROZEN_COLUMNS.every((id, index) => columns[index] === id);
+  return {
+    className: cn(
+      "table-scroll-cue overflow-hidden rounded-lg border",
+      "[&>[data-slot=table-container]]:max-h-[max(20rem,calc(100dvh-var(--sheet-top,14rem)-1.5rem))]",
+      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card",
+      frozen && FROZEN_CLASSES,
+    ),
+    style: {
+      "--freeze-2": `${lead}px`,
+      "--freeze-3": `${lead + widths.starts}px`,
+      "--freeze-4": `${lead + widths.starts + widths.ends}px`,
+    } as React.CSSProperties,
+  };
+}
+
+/** Publishes where the sheet starts, so it can fill the rest of the viewport. */
+export function measureSheetTop(node: HTMLElement | null) {
+  if (!node) return;
+  const measure = () =>
+    node.style.setProperty("--sheet-top", `${node.getBoundingClientRect().top + window.scrollY}px`);
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(document.body);
+  return () => observer.disconnect();
 }

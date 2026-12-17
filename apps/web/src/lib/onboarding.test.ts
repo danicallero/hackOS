@@ -7,7 +7,6 @@ import {
   type OnboardingState,
   onboardingAfterConfirm,
   pendingSteps,
-  stepAfter,
 } from "./onboarding";
 
 const apiGet = vi.hoisted(() => vi.fn());
@@ -21,6 +20,7 @@ const step = (
   status,
   required: false,
   deferredUntil: null,
+  decided: status !== "pending",
   actions: status === "pending" ? ["complete", "defer", "skip"] : [],
 });
 
@@ -55,10 +55,8 @@ describe("onboarding resume helpers", () => {
     expect(hasPendingOnboarding(done)).toBe(false);
   });
 
-  it("derives pending steps and the following step from server order only", () => {
+  it("derives pending steps from the server's statuses only", () => {
     expect(pendingSteps(state).map((s) => s.step)).toEqual(["networking", "completion"]);
-    expect(stepAfter(state, "networking")).toBe("share");
-    expect(stepAfter(state, "completion")).toBeNull();
     expect(hasPendingOnboarding(null)).toBe(false);
   });
 

@@ -141,7 +141,9 @@ No project import capability or compatibility export remains.
 ## Teams, invitations and challenge intent
 
 `POST /api/me/projects` creates a draft (H19; allowed while the draft phase is
-open) and `GET /api/me/projects` returns `{projects,canCreate}`. Members invite
+open) and `GET /api/me/projects` returns `{projects,canCreate}`. `canCreate` is also false
+without event access or with the dates unset, so the clients' empty list names a reason only
+when the public event dates prove it (`projectCreationHold`). Members invite
 by email or an event-diary contact ID with `POST /api/me/projects/:id/invites`;
 each inviter has a limit of 10 attempts per 10 minutes and a one-minute
 cooldown per recipient across projects (429 responses include `Retry-After`).

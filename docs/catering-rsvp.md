@@ -66,6 +66,31 @@ someone who could not have answered.
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
 
+## Company members
+
+Sponsor logistics › RSVP (`/sponsor-logistics?tab=rsvp`, H43, H55).
+`GET /api/enterprises/:id/rsvps` lists the company's active members with the
+RSVPs offered to each.
+
+- **Who sees it:** anyone linked to that company, no capability needed. Never
+  another company's; `sponsors:manage` without the link is refused
+  (`403 not_enterprise_member`).
+- **What it shows:** names and answers, meals or not, including members who are
+  also participants (who are never offered meals). Food intolerances, dietary
+  notes and other health or personal data are not part of the response: each
+  person sees only their own, where they already do.
+- **The organisation** gets the same for every company from
+  `GET /api/logistics/rsvps/enterprises` (`logistics:stats`), grouped by company
+  with a company filter and a search. The fields are the same, so no dietary
+  data here either. Somebody linked to two companies appears under both and
+  counts once in the totals.
+- **Read-only:** nobody answers for a colleague. The viewer's own row links to
+  My profile › RSVP (`/settings/profile?tab=attendance`).
+- **Layout:** one sheet, members by activity in time order closed by a
+  row with each activity's count per answer; each cell names its state with a glyph and words, and a dash means the person
+  is not asked. On narrow screens the name column stays put and the activities
+  scroll sideways, so people remain comparable.
+
 ## Counts
 
 `GET /api/logistics/rsvps` (`logistics:stats`) and `GET /api/schedule/:id/rsvp`
@@ -88,7 +113,8 @@ The facade still requires every open meal in a self submission.
 
 - `CateringRsvpSection` (`{ userId, onDirtyChange?, onSaved?, footer? }`) shows
   an empty state without offered RSVPs. `CateringRsvpForm` is the controlled variant
-  (`items`, `save`, `formId`) for a host such as the onboarding flow.
+  (`items`, `save`, `formId`) for a host such as the onboarding flow, where
+  `submitLabel` makes it require an answer to every open item before moving on.
 - `CateringSettingsPanel` (`{ scheduleId, onController }`) has no Save of its own:
   it hands the host a controller (`dirty`, `invalid`, `save()`), and the schedule
   editor calls it from its single Save after the entry itself saved (the settings
@@ -98,30 +124,43 @@ The facade still requires every open meal in a self submission.
 - Locale strings live in `packages/shared/locales/{es,gl,en}/web.json` and
   `mobile.json`.
 
-## Organizer overview and dietary view
+## RSVP and diets page
 
-- **RSVP** (Logistics › RSVP, `/logistics/rsvps`; `logistics:stats` or
-  `meal-plans:export`): only schedule entries asked to at least one kind, in
-  time order, with the live Sí / No / No lo sé / Sin respuesta counts and,
-  expanded, the intolerance and notes counts among those attending (from the
-  summary's aggregates, so what to order per meal) and who answered what
-  (`GET /api/logistics/rsvps/:activityId/people`: name, kind, enterprise,
-  answer, unanswered included; no dietary data; optional `limit`/`offset` return
-  a page plus `total`, which the web reads whole). The
-  view is read-only: it never asks, edits or requires anything. An activity
-  that is not asking anyone is marked in Manage Schedule (or while creating
-  it) and only then appears here.
-- **Alimentación** tab (`meal-plans:export`): `GET /api/logistics/dietary` lists
-  every current attendee with intolerances or notes, the count for every catalog
-  intolerance (0 included), totals and everyone considered per kind
-  (`peopleByKind`). Optional `limit`/`offset` page only `entries` (plus
-  `total`); the totals always cover everyone. The web scopes everything to one attendee type, shows the
-  catalog as a bar tally with a final "Con notas" row, and each tally row
-  filters the list (notes row: only people who wrote notes); search covers
-  names, companies, intolerances and notes. This read-only view does not create
-  audit entries.
-- Attendees change their answers in the onboarding RSVP step (listed only
-  while they still have an open item to answer) and in My profile › RSVP
+Logistics › RSVP y dietas (`/logistics/rsvps`, H27, H43, H55) is the
+organisation's page, read-only, with two views switched in the toolbar
+(`?tab=rsvp|diets`; the earlier `activities` and `dietary` still open them).
+Each has its own capability, and whoever holds only one sees no switch.
+
+- **RSVP** (`logistics:stats`): a sheet of people by activity in time order,
+  with everyone asked at least one RSVP whatever their role
+  (`GET /api/logistics/rsvps/people`). Both views use the shared management table
+  (`DataTable`).
+  - Filters: role, company, activity, answer and a search. Activity and answer
+    read the same cells, so "Saturday lunch" with "No" lists who said no to it.
+  - The last row totals each activity by answer, over everyone the filters
+    leave rather than the page shown. Without filters it also lists an activity that reaches nobody.
+  - The cutlery button beside an activity counts the diets and notes of everyone
+    attending it, filters aside. These are the aggregates of
+    `GET /api/logistics/rsvps`: they name nobody, so they need no more than the
+    sheet does.
+- **Dietas** (`meal-plans:export`): every current attendee with intolerances or
+  notes, asked an RSVP or not (`GET /api/logistics/dietary`). A tile per diet,
+  plus "Con notas", counts the people who match the other filters and filters
+  the list when pressed; diets nobody has are named in one line. Filters: diet,
+  role, company and a search over names, companies, diets and notes. The
+  endpoint also returns totals and everyone considered per kind
+  (`peopleByKind`); optional `limit`/`offset` page only `entries` (plus
+  `total`). It does not create audit entries.
+
+Search, role and company survive changing view. The role filter offers publicly
+visible roles, the ones an RSVP can be asked to; whoever holds none is listed by
+attendance kind. It filters data and never grants access (H8).
+
+An activity that asks nobody is marked in Manage Schedule (or while creating it)
+and only then appears here.
+
+- Attendees change their answers in the onboarding RSVP step (listed
+  while any of them can still be answered or changed) and in My profile › RSVP
   (always available with event access). Mobile Account uses the same
   yes/no/unsure API and shows open activities and closed answers; next-entry
   profile tasks include pending activity RSVPs for every eligible attendee.

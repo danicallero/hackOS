@@ -38,6 +38,7 @@ export function FormModalShell({
   onSave,
   pending,
   placeholder,
+  saveDisabled = false,
   scrollRef,
   sheetTint,
   title,
@@ -54,6 +55,7 @@ export function FormModalShell({
   onSave: () => void;
   pending: boolean;
   placeholder?: ReactNode;
+  saveDisabled?: boolean;
   scrollRef?: Ref<ScrollView>;
   sheetTint?: string;
   title: string;
@@ -125,7 +127,7 @@ export function FormModalShell({
             <Stack.Toolbar.Button
               icon="checkmark"
               accessibilityLabel={t("save")}
-              disabled={pending || Boolean(placeholder)}
+              disabled={pending || saveDisabled || Boolean(placeholder)}
               onPress={onSave}
             />
           </Stack.Toolbar>
@@ -142,7 +144,7 @@ export function FormModalShell({
             tintColor={immersive ? ink.label : colors.accent}
             accessibilityLabel={t("save")}
             accessibilityState={{ busy: pending }}
-            disabled={pending || Boolean(placeholder)}
+            disabled={pending || saveDisabled || Boolean(placeholder)}
             onPress={onSave}
           />
         </>

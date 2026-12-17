@@ -46,7 +46,9 @@ export function ListToolbar({
             "grid items-center gap-2",
             scopeSelector
               ? "grid-cols-[auto_minmax(0,1fr)_auto] @2xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto]"
-              : "grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
+              : actions
+                ? "grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+                : "grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[auto_minmax(0,1fr)_auto]",
           )}
         >
           <div className="col-span-full row-start-1 flex min-w-0 items-start justify-between gap-2 @2xl:contents">

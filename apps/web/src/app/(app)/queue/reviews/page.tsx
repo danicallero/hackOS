@@ -15,8 +15,10 @@ import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useEffect, useMemo, useState } from "react";
 import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileLinkRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { RangePager } from "@/components/common/range-pager";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -34,6 +36,15 @@ import { toast } from "@/lib/toast";
 const SEARCH_DEBOUNCE_MS = 300;
 
 const ALL = "__all__";
+
+const reviewHref = (row: ReviewRow) => `/queue/reviews/${row.entryId}`;
+
+/** The challenges behind a queue, unless they only repeat its name. */
+const otherChallenges = (row: ReviewRow) =>
+  row.appliedChallenges
+    .map((challenge) => challenge.title)
+    .filter((title) => title !== row.challengeTitle)
+    .join(", ");
 
 export default function ReviewsOverviewPage() {
   const { t } = useLocale();
@@ -93,10 +104,8 @@ export default function ReviewsOverviewPage() {
         cell: (r) => (
           <div className="min-w-0">
             <p className="font-medium">{r.challengeTitle}</p>
-            {r.appliedChallenges.length > 0 && (
-              <p className="text-muted-foreground truncate text-xs">
-                {r.appliedChallenges.map((challenge) => challenge.title).join(" · ")}
-              </p>
+            {otherChallenges(r) && (
+              <p className="text-muted-foreground truncate text-xs">{otherChallenges(r)}</p>
             )}
           </div>
         ),
@@ -105,7 +114,7 @@ export default function ReviewsOverviewPage() {
         id: "room",
         header: t("colRoom"),
         sortable: true,
-        cell: (r) => r.roomName ?? <span className="text-muted-foreground text-sm">—</span>,
+        cell: (r) => r.roomName ?? <span className="text-muted-foreground">—</span>,
       },
       {
         id: "project",
@@ -123,6 +132,7 @@ export default function ReviewsOverviewPage() {
         id: "nota",
         header: t("scoreColumn"),
         align: "right",
+        className: "tabular-nums",
         sortable: true,
         cell: (r) => (r.nota !== null ? r.nota : <span className="text-muted-foreground">—</span>),
       },
@@ -131,9 +141,9 @@ export default function ReviewsOverviewPage() {
         header: t("colJudges"),
         cell: (r) =>
           r.judges.length === 0 ? (
-            <span className="text-muted-foreground text-sm">—</span>
+            <span className="text-muted-foreground">—</span>
           ) : (
-            <span className="text-sm">{r.judges.join(", ")}</span>
+            r.judges.join(", ")
           ),
       },
     ],
@@ -156,8 +166,6 @@ export default function ReviewsOverviewPage() {
     setStatusFilter(ALL);
     setSearch("");
   };
-  const rangeStart = total === 0 ? 0 : offset + 1;
-  const rangeEnd = Math.min(offset + REVIEWS_PAGE_SIZE, total);
 
   return (
     <PageLayout>
@@ -283,10 +291,25 @@ export default function ReviewsOverviewPage() {
       />
 
       <DataTable
+        grid="review"
         columns={columns}
         data={reviews}
         getRowId={(r) => String(r.entryId)}
-        getRowHref={(r) => `/queue/reviews/${r.entryId}`}
+        getRowHref={reviewHref}
+        getRowLabel={(r) => r.repoName}
+        renderMobileRow={(r) => (
+          <MobileLinkRow title={r.repoName} href={reviewHref(r)}>
+            <span>{r.challengeTitle}</span>
+            {r.roomName && <span>{r.roomName}</span>}
+            <ReviewStatusBadge status={r.status} />
+            {r.nota !== null && (
+              <span className="tabular-nums">
+                {t("scoreColumn")}: {r.nota}
+              </span>
+            )}
+            {r.judges.length > 0 && <span>{r.judges.join(", ")}</span>}
+          </MobileLinkRow>
+        )}
         sort={sort}
         onSortChange={setSort}
         loading={list.loading && list.data === null}
@@ -294,31 +317,12 @@ export default function ReviewsOverviewPage() {
         filteredEmpty={{ active: filtersActive, onClear: clearFilters }}
         empty={{ title: t("noReviewsYet") }}
       />
-      {total > 0 && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={offset === 0}
-              onClick={() => setOffset((o) => Math.max(0, o - REVIEWS_PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((o) => o + REVIEWS_PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager
+        offset={offset}
+        pageSize={REVIEWS_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
+      />
     </PageLayout>
   );
 }

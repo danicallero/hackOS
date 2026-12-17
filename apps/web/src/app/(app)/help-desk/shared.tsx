@@ -94,14 +94,12 @@ export function TopicsPicker({
   onChange,
   disabled,
   id,
-  inDialog = false,
   allowAdd = false,
 }: {
   value: HelpTopic[];
   onChange: (topics: HelpTopic[]) => void;
   disabled?: boolean;
   id?: string;
-  inDialog?: boolean;
   /** Support profile only: eligible people may add topics to the catalog (the API refuses others). */
   allowAdd?: boolean;
 }) {
@@ -139,7 +137,6 @@ export function TopicsPicker({
         id={id}
         aria-label={id ? undefined : t("helpDeskCategory")}
         disabled={disabled}
-        inDialog={inDialog}
         options={options.map((topic) => ({ value: String(topic.id), label: topic.name }))}
         value={value.map((topic) => String(topic.id))}
         onChange={(ids) =>

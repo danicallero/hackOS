@@ -12,13 +12,51 @@ import { cn } from "@/lib/utils";
  * The building blocks of person, company and activity pages (`docs/DESIGN.md`
  * §12): one grey heading, one hairline list and one row, never a card.
  */
-export function PageSection({ title, children }: { title: string; children: ReactNode }) {
+export function PageSection({
+  title,
+  action,
+  anchor,
+  prominent = false,
+  children,
+}: {
+  title: string;
+  /** Held at the heading's end. */
+  action?: ReactNode;
+  /** Lets a link into the page land on this section. */
+  anchor?: string;
+  /** A full-size ruled heading, for a page made of several unlike sections. */
+  prominent?: boolean;
+  children: ReactNode;
+}) {
   const id = useId();
+  const heading = (
+    <h2
+      id={id}
+      className={prominent ? "type-section-title" : "type-meta font-medium text-muted-foreground"}
+    >
+      {title}
+    </h2>
+  );
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-1">
-      <h2 id={id} className="type-meta font-medium text-muted-foreground">
-        {title}
-      </h2>
+    <section
+      id={anchor}
+      tabIndex={anchor ? -1 : undefined}
+      aria-labelledby={id}
+      className="min-w-0 scroll-mt-6 space-y-1 outline-none"
+    >
+      {action || prominent ? (
+        <div
+          className={cn(
+            "flex min-h-8 items-center justify-between gap-3",
+            prominent && "mb-2 border-b pb-2",
+          )}
+        >
+          {heading}
+          {action && <div className="flex items-center gap-1">{action}</div>}
+        </div>
+      ) : (
+        heading
+      )}
       {children}
     </section>
   );

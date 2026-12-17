@@ -1,6 +1,7 @@
 import {
   ATTENDANCE_KINDS,
   type AttendanceKind,
+  DEFAULT_MENTOR_OPT_OUT_KINDS,
   ONBOARDING_STEPS,
   type OnboardingConfig,
   type OnboardingStep,
@@ -25,6 +26,7 @@ export interface StepForm {
 export interface SettingsForm {
   steps: Record<OnboardingStep, StepForm>;
   welcomeMessage: Record<Language, string>;
+  mentorOptOutKinds: AttendanceKind[];
 }
 
 /** Mirrors the shared resolver's defaults: every step on for every kind; only the profile is required. */
@@ -44,6 +46,7 @@ export function toForm(config: OnboardingConfig): SettingsForm {
   const message = config.welcome?.message ?? {};
   return {
     steps,
+    mentorOptOutKinds: [...(config.mentor_profile?.optOutKinds ?? DEFAULT_MENTOR_OPT_OUT_KINDS)],
     welcomeMessage: { es: message.es ?? "", gl: message.gl ?? "", en: message.en ?? "" },
   };
 }
@@ -56,7 +59,7 @@ export function toConfig(form: SettingsForm, previous: OnboardingConfig = {}): O
     const enabled = item.enabled;
     const entry: Record<string, unknown> = {
       enabled,
-      required: enabled && step !== "networking" && item.required,
+      required: enabled && step !== "networking" && step !== "mentor_profile" && item.required,
       kinds: [...item.kinds],
       reaskOnChange: item.reaskOnChange,
     };
@@ -69,6 +72,7 @@ export function toConfig(form: SettingsForm, previous: OnboardingConfig = {}): O
       if (Object.keys(message).length) entry.message = message;
     }
     if (step === "profile" && previous.profile?.fields) entry.fields = previous.profile.fields;
+    if (step === "mentor_profile") entry.optOutKinds = [...form.mentorOptOutKinds];
     config[step] = entry;
   }
   return config as OnboardingConfig;

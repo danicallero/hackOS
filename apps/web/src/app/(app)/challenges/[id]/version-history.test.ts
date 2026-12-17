@@ -21,13 +21,22 @@ describe("changedFields", () => {
   it("names the fields that changed since the previous version", () => {
     const previous = snapshot();
     const current = snapshot({ title: "New title", prizes: [] });
-    expect(changedFields(current, previous)).toEqual(["versionFieldTitle", "versionFieldPrizes"]);
+    expect(changedFields(current, previous)).toEqual(["title", "prizes"]);
   });
 
   it("names a scheduled-reveal change (H45 scheduled reveal shows in the history)", () => {
     const previous = snapshot({ available_from: null });
     const current = snapshot({ available_from: "2026-08-01T10:00:00.000Z" });
-    expect(changedFields(current, previous)).toEqual(["versionFieldReveal"]);
+    expect(changedFields(current, previous)).toEqual(["available_from"]);
+  });
+
+  it("highlights translations even when their English fallback is unchanged", () => {
+    const previous = snapshot({ title: "Challenge", title_i18n: { en: "Challenge", es: "Reto" } });
+    const current = snapshot({
+      title: "Challenge",
+      title_i18n: { en: "Challenge", es: "Desafío" },
+    });
+    expect(changedFields(current, previous)).toEqual(["title"]);
   });
 
   it("is empty when nothing changed between two saves", () => {

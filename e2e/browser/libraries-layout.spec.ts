@@ -37,7 +37,7 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
     const panel = page.getByRole("tabpanel");
     const search = panel.getByRole("searchbox");
     const add = panel.getByRole("button", { name: /^Add (university|degree|intolerance)$/ });
-    await expect(panel.getByRole("cell", { name: /Alpha/ }).first()).toBeVisible();
+    await expect(panel.getByText("Alpha", { exact: true }).first()).toBeVisible();
     const inputBounds = await search.boundingBox();
     const addBounds = await add.boundingBox();
     expect(inputBounds).not.toBeNull();
@@ -53,10 +53,10 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
       fullPage: true,
     });
     await search.fill("alpha");
-    await expect(panel.getByRole("cell", { name: /Beta/ })).toHaveCount(0);
+    await expect(panel.getByText("Beta", { exact: true })).toHaveCount(0);
     await panel.getByRole("button", { name: "Clear search", exact: true }).click();
     await expect(search).toBeFocused();
-    await expect(panel.getByRole("cell", { name: /Beta/ }).first()).toBeVisible();
+    await expect(panel.getByText("Beta", { exact: true }).first()).toBeVisible();
     await add.click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");

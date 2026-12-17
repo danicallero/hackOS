@@ -6,8 +6,9 @@ import { ProjectOverview } from "@/components/projects/project-overview";
 import { ProjectRecordActions } from "@/components/projects/project-record-actions";
 import { ProjectRecordHero } from "@/components/projects/project-record-hero";
 import { ApiError } from "@/lib/api";
-import { INDEXABLE_ROBOTS, SITE_URL, SOCIAL_IMAGE_PATH } from "@/lib/metadata";
+import { INDEXABLE_ROBOTS, SITE_URL } from "@/lib/metadata";
 import { projectAssetUrl } from "@/lib/project-assets";
+import { shareMetadata } from "@/lib/share-card";
 import { galleryProject } from "../data";
 import { GalleryRefresh } from "../gallery-refresh";
 
@@ -20,20 +21,19 @@ export async function generateMetadata({
   try {
     const { project } = await galleryProject((await params).id);
     const image = project.files?.find((file) => file.mimeType.startsWith("image/"));
+    const url = new URL(`/gallery/${project.id}`, SITE_URL).toString();
+    const description = project.description ?? undefined;
+    const card = await shareMetadata({ kind: "project", id: Number(project.id) });
+    // A project screenshot says more than the card; without one the card names the project.
+    const images = image
+      ? [projectAssetUrl(image.thumbnailUrl ?? image.url)]
+      : card.openGraph?.images;
     return {
       title: project.name,
-      alternates: { canonical: new URL(`/gallery/${project.id}`, SITE_URL).toString() },
-      description: project.description ?? undefined,
-      openGraph: {
-        title: project.name,
-        url: new URL(`/gallery/${project.id}`, SITE_URL).toString(),
-        description: project.description ?? undefined,
-        images: [
-          image
-            ? projectAssetUrl(image.thumbnailUrl ?? image.url)
-            : new URL(SOCIAL_IMAGE_PATH, SITE_URL).toString(),
-        ],
-      },
+      alternates: { canonical: url },
+      description,
+      openGraph: { title: project.name, url, description, images },
+      twitter: { card: "summary_large_image", title: project.name, description, images },
       robots: INDEXABLE_ROBOTS,
     };
   } catch (error) {

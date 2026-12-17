@@ -42,6 +42,10 @@ export interface MyHelperProfile<P = unknown> {
   challenges: { id: number; name: string }[];
   /** Every challenge of the event the helper may choose from. */
   challengeOptions: { id: number; name: string }[];
+  /** The company whose challenges `ownChallengesOnly` covers; null unless they represent one. */
+  company: string | null;
+  /** Only requests about the company's challenges, present and future; overrides `challengeIds`. */
+  ownChallengesOnly: boolean;
   preview: HelperDetail<P>;
 }
 export interface HelpChallengeOption {

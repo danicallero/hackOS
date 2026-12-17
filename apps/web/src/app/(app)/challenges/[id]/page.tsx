@@ -18,13 +18,14 @@ import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { companyAmbient } from "@/lib/company";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { ChallengeAlertDialog } from "./challenge-alert-dialog";
 import { EditCard } from "./challenge-cards";
 
 export default function ChallengeDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
     CAPABILITIES.SPONSORS_MANAGE,
@@ -69,7 +70,7 @@ export default function ChallengeDetailPage() {
     }
     return (
       <div className="space-y-6">
-        <BackLink href="/challenges" label={t("challenges")} />
+        <BackLink href={sponsorLogisticsHref("challenges")} label={t("challenges")} />
         <EmptyState
           title={t("challengeNotFoundTitle")}
           description={errorMsg || t("challengeNotLoadedDesc")}
@@ -78,7 +79,7 @@ export default function ChallengeDetailPage() {
     );
   }
 
-  const title = textForDisplay(challenge.title);
+  const title = textForDisplay(challenge.title_i18n ?? challenge.title, language);
 
   return (
     <EditCard
@@ -91,7 +92,7 @@ export default function ChallengeDetailPage() {
           color={null}
           ambient={challenge.enterprise && companyAmbient(challenge.enterprise)}
         >
-          <BackLink href="/challenges" label={t("challenges")} />
+          <BackLink href={sponsorLogisticsHref("challenges")} label={t("challenges")} />
           {stale && <StaleDataNotice onRetry={() => refetch()} />}
           <header className="space-y-4 pt-2">
             <PageTitle title={title} />

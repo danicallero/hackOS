@@ -17,17 +17,43 @@ export function setNotificationPermissionGate(next: NotificationPermissionGate):
   for (const listener of listeners) listener();
 }
 
-registerSignOutListener(() => setNotificationPermissionGate("unknown"));
+/** The system's question has been answered, or this launch has nothing to ask. */
+let questionSettled = false;
+
+export function setNotificationQuestionSettled(next: boolean): void {
+  if (questionSettled === next) return;
+  questionSettled = next;
+  for (const listener of listeners) listener();
+}
+
+registerSignOutListener(() => {
+  setNotificationPermissionGate("unknown");
+  setNotificationQuestionSettled(false);
+});
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function useNotificationPermissionGate(): NotificationPermissionGate {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     () => gate,
     () => gate,
   );
+}
+
+/**
+ * Whether a first-visit tutorial may open without meeting the system's permission alert: the
+ * journey has been read, and the question is either its own step's or already settled (H51).
+ */
+function launchPromptsSettled(): boolean {
+  return gate === "onboarding" || (gate === "free" && questionSettled);
+}
+
+export function useLaunchPromptsSettled(): boolean {
+  return useSyncExternalStore(subscribe, launchPromptsSettled, launchPromptsSettled);
 }

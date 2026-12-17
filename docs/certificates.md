@@ -13,7 +13,8 @@ Code: `apps/api/src/modules/certificates/` (`service.ts` policy and issue,
 
 ## Policy
 
-Configure **Event settings → Certificates** (`/settings/event?tab=certificates`):
+Configure **Event settings → Presence and certificates**
+(`/settings/event?tab=certificates`):
 set the automatic minimum and a lower review minimum and set the issuer. One Save applies the whole policy. No minimum or awarded-hour value is prefilled
 unless it has been saved in settings. Changing `awardHours` revokes automatic
 documents issued under the previous policy; individual reviewed awards remain
@@ -80,9 +81,11 @@ automatic documents); the person obtains a new code on their next request.
 Reapproving unchanged hours preserves documents already carrying that manual
 award. Each approval and resulting revocation is audited.
 
-Presence settings (`/settings/event?tab=presence`) and the review roster both
-expose the existing **Presence and attendance register** (`logistics:stats`)
-and **Activity attendance** (`exports:run`) panels. The individual review also
+The presence view (`/settings/event?tab=certificates&view=presence`) and Badges both expose the
+**Presence and attendance register** (`logistics:stats`) and **Activity
+attendance** (`exports:run`) panels. In Badges both open from the review
+roster's **Export CSV** menu; on the other tabs the register is the page's
+**Export** action, so each tab has one export button. The individual review also
 provides a detailed attendance-evidence CSV for that person (`logistics:stats`).
 These raw exports keep their original semantics; they do not substitute the
 manual award for measured or provisional presence. Presence settings links
@@ -90,7 +93,7 @@ directly to the review queue.
 
 ## University exports
 
-The review roster offers **Attendance CSV** and **UDC CSV**; exports require
+The review roster's **Export CSV** menu offers **Attendance CSV** and **UDC CSV**; exports require
 `logistics:stats`, are audited and never cached. Both apply the selected
 university server side (`universityId`) across all review states, independently
 of the roster's status filter. They include people with secured attendance or

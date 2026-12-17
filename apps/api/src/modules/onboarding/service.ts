@@ -1,6 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
   type AttendanceKind,
+  canOptOutOfMentoring,
   type OnboardingConfig,
   type OnboardingFacts,
   type OnboardingState,
@@ -9,38 +10,41 @@ import {
 import { pool, type Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { currentEventKey } from "../event/context.js";
-import { attendanceKind } from "../identity/attendance.js";
+import { attendanceKind, hasAcceptedApplication } from "../identity/attendance.js";
 import { offeredRsvps } from "../rsvps/service.js";
 
 function onboardingFacts({
   kind,
   eligible,
   pending,
+  offeredRsvps,
   user,
+  dietaryAnswered,
   directoryVisible,
   mentorPublished,
 }: {
   kind: string | null;
   eligible: boolean;
   pending: unknown[];
+  offeredRsvps: boolean;
   user:
     | {
         name: string | null;
         surname: string | null;
-        dietary_confirmed_at: Date | null;
         notification_onboarded_at: Date | null;
       }
     | undefined;
+  dietaryAnswered: boolean;
   directoryVisible: boolean | undefined;
   mentorPublished: boolean | undefined;
 }): OnboardingFacts {
   return {
     attendanceKind: kind as AttendanceKind | null,
     mentorEligible: eligible,
-    openRsvps: pending.length > 0,
+    offeredRsvps,
     complete: {
       profile: Boolean(user?.name && user?.surname),
-      dietary: Boolean(user?.dietary_confirmed_at),
+      dietary: dietaryAnswered,
       networking: Boolean(directoryVisible),
       mentor_profile: Boolean(mentorPublished),
       rsvp: pending.length === 0,
@@ -92,10 +96,17 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
     name: string | null;
     surname: string | null;
     dietary_confirmed_at: Date | null;
+    dietary_data_state: string;
     notification_onboarded_at: Date | null;
-  }>("SELECT name,surname,dietary_confirmed_at,notification_onboarded_at FROM users WHERE id=$1", [
-    userId,
-  ]);
+  }>(
+    "SELECT name,surname,dietary_confirmed_at,dietary_data_state,notification_onboarded_at FROM users WHERE id=$1",
+    [userId],
+  );
+  const user = userRows[0];
+  // H7: after acceptance, recorded dietary data is final even without an explicit confirmation.
+  const dietaryAnswered =
+    Boolean(user?.dietary_confirmed_at) ||
+    (user?.dietary_data_state === "present" && (await hasAcceptedApplication(db, userId)));
   const { rows: profileRows } = await db.query<{ directory_visible: boolean }>(
     "SELECT directory_visible FROM user_public_profiles WHERE user_id=$1",
     [userId],
@@ -106,13 +117,23 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   );
   // H59: onboarding uses exactly the same offers as the profile RSVP editor.
   const offered = await offeredRsvps(db, userId, kind, event.event_key, "en");
-  const pending = offered.filter((item) => !item.locked && !item.answered);
+  const open = offered.filter((item) => !item.locked);
+  const pending = open.filter((item) => !item.answered);
   const config: OnboardingConfig = event.onboarding_config;
+  // H61: "not a technical profile" holds for later editions too.
+  const { rowCount: optedOutBefore } = await db.query(
+    `SELECT 1 FROM onboarding_step_states
+      WHERE user_id=$1 AND step='mentor_profile' AND status='declined' AND event_key<>$2`,
+    [userId, event.event_key],
+  );
   const facts = onboardingFacts({
     kind,
-    eligible,
+    eligible:
+      eligible && !(optedOutBefore && canOptOutOfMentoring(config, kind as AttendanceKind | null)),
     pending,
-    user: userRows[0],
+    offeredRsvps: open.length > 0,
+    user,
+    dietaryAnswered,
     directoryVisible: profileRows[0]?.directory_visible,
     mentorPublished: mentorRows[0]?.published,
   });
@@ -124,6 +145,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
     // The organizer's localized welcome text, for the welcome step only.
     welcomeMessage: event.onboarding_config.welcome?.message ?? null,
     facts,
+    pendingRsvps: pending.length > 0,
     pendingMealRsvps: pending.some((item) => item.isMeal),
   };
 }

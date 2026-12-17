@@ -1,0 +1,91 @@
+"use client";
+
+import { scheduleItemToTranslations } from "@hackos/shared/schedule-form";
+import { useLocale } from "@/lib/i18n";
+import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
+import { toast } from "@/lib/toast";
+import {
+  cleanScheduleForm,
+  pendingOwnerToInput,
+  ScheduleFormModal,
+  scheduleDuplicateForm,
+  scheduleItemToForm,
+} from "./schedule-form-modal";
+
+/** H48/H59: the edit and duplicate editors of the run-of-show. */
+export function ScheduleItemEditors({
+  editingItem,
+  setEditingItem,
+  duplicatingItem,
+  setDuplicatingItem,
+  onSaved,
+}: {
+  editingItem: PublicScheduleItem | null;
+  setEditingItem: (item: PublicScheduleItem | null) => void;
+  duplicatingItem: PublicScheduleItem | null;
+  setDuplicatingItem: (item: PublicScheduleItem | null) => void;
+  onSaved: () => void;
+}) {
+  const { t, language } = useLocale();
+  return (
+    <>
+      {editingItem && (
+        <ScheduleFormModal
+          open={Boolean(editingItem)}
+          onOpenChange={(open) => {
+            if (!open) setEditingItem(null);
+          }}
+          title={t("editScheduleItem")}
+          initial={scheduleItemToForm(editingItem, language)}
+          initialTranslations={scheduleItemToTranslations(editingItem, language)}
+          initialSpeakers={editingItem.speakers}
+          scheduleId={editingItem.id}
+          confirmTimeChange={editingItem.visibility === "shown"}
+          claim={editingItem.claimedBy}
+          onAssigned={onSaved}
+          onSubmit={async (values) => {
+            const updated = await logisticsApi.updateSchedule(
+              editingItem.id,
+              cleanScheduleForm(values),
+            );
+            toast.success(t("scheduleItemUpdated"), { compactTitle: t("toastSaveActivity") });
+            setEditingItem(null);
+            // A full edit can move the item to a different day/audience, so
+            // a full reload (not a local patch) keeps grouping/filtering correct.
+            onSaved();
+            return updated;
+          }}
+        />
+      )}
+
+      {duplicatingItem && (
+        <ScheduleFormModal
+          open={Boolean(duplicatingItem)}
+          onOpenChange={(open) => {
+            if (!open) setDuplicatingItem(null);
+          }}
+          title={t("duplicateScheduleItem")}
+          initial={scheduleDuplicateForm(duplicatingItem, language, t)}
+          initialSpeakers={duplicatingItem.speakers}
+          onSubmit={async (values, pendingOwners, rsvp) => {
+            const created = await logisticsApi.createSchedule({
+              ...cleanScheduleForm(values),
+              ...(rsvp ? { rsvp } : {}),
+            });
+            await Promise.all(
+              pendingOwners.map((owner) =>
+                logisticsApi.addScheduleOwner(created.id, pendingOwnerToInput(owner)),
+              ),
+            );
+            toast.success(t("scheduleItemDuplicated"), {
+              compactTitle: t("toastDuplicateActivity"),
+            });
+            setDuplicatingItem(null);
+            onSaved();
+            return created;
+          }}
+        />
+      )}
+    </>
+  );
+}

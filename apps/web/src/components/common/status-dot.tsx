@@ -30,7 +30,7 @@ export function StatusDot({
       ) : (
         <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[tone])} />
       )}
-      {children}
+      <span className="self-baseline">{children}</span>
     </span>
   );
 }

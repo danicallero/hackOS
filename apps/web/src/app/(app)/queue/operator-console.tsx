@@ -5,6 +5,7 @@ import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { SectionCard } from "@/components/common/section-card";
@@ -20,7 +21,7 @@ import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
 import { showErrorToast, toast } from "@/lib/toast";
-import { operatorRowsForRooms, sortOperatorRows } from "./operator-console-model";
+import { operatorRowsForRooms, queuedTeams, sortOperatorRows } from "./operator-console-model";
 
 type OperatorAction =
   | "notify-enter"
@@ -111,18 +112,21 @@ export function QueueOperatorConsole({
     }
   };
 
-  const visibleRooms = activeRooms;
-
   return (
     <div className="space-y-5">
-      {visibleRooms.length === 0 ? (
+      {activeRooms.length === 0 ? (
         <EmptyState
-          title={t("queueNoMatchingTeams")}
-          description={t("queueNoMatchingTeamsDescription")}
+          title={t("queueAllRoomsPaused")}
+          description={t("queueTeamsInQueue", { count: queuedTeams(rooms) })}
+          action={
+            <Button asChild>
+              <Link href="/judging">{t("queueGoToRooms")}</Link>
+            </Button>
+          }
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-3">
-          {visibleRooms.map((room) => (
+          {activeRooms.map((room) => (
             <RoomOperatorCard
               key={room.room.id}
               room={room}

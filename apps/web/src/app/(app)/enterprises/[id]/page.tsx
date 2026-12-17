@@ -1,53 +1,66 @@
 "use client";
 
-// Enterprise detail (H43/H44): admins with sponsors:manage edit a sponsor's
-// full profile — name, links, priority, reveal window/visibility — and manage its
-// logo. The logo is uploaded via a presigned PUT (H44 object storage); the API
-// sets logo_url to the resulting public URL server-side, so we just reload.
+// A company on one page (H43, H44, H73): everything is read here, short edits
+// open in dialogs.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
 import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TabBar } from "@/components/common/tab-bar";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { api, isNotFoundError } from "@/lib/api";
+import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { useCan, useSessionContext } from "@/lib/session";
-import { useUrlTab } from "@/lib/url-tab";
-import { ENTERPRISE_TAB_ALIASES, type Enterprise, enterpriseTabs } from "../shared";
-import { EditCard, LogoCard, MembersCard } from "./enterprise-cards";
+import { useCan } from "@/lib/session";
+import type { Enterprise } from "../shared";
+import { EnterpriseDialog, type EnterpriseDialogKind } from "./enterprise-dialogs";
 import { EnterpriseHero } from "./enterprise-hero";
-import { EnterpriseSummaryTab } from "./enterprise-summary";
-import { JudgesCard } from "./judges-card";
+import { EnterpriseOverview } from "./enterprise-overview";
+import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
+
+/** Old `?tab=` links land on the section, or the dialog, that replaced the tab. */
+const TAB_ANCHORS: Record<string, string> = {
+  members: "enterprise-members",
+  judges: "enterprise-members",
+  stand: "enterprise-tags",
+};
+
+function useOldTabLinks(loaded: boolean, canManage: boolean, openDetails: () => void) {
+  const router = useRouter();
+  const tab = useSearchParams().get("tab");
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!loaded || !tab || handled.current) return;
+    handled.current = true;
+    if (tab === "invitations" && canManage) {
+      router.replace("/users/invites");
+      return;
+    }
+    if (tab === "profile" || tab === "overview") openDetails();
+    const anchor = TAB_ANCHORS[tab] && document.getElementById(TAB_ANCHORS[tab]);
+    if (anchor) {
+      anchor.scrollIntoView({ block: "start" });
+      anchor.focus({ preventScroll: true });
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("tab");
+    window.history.replaceState(window.history.state, "", url);
+  }, [loaded, tab, canManage, openDetails, router]);
+}
 
 export default function EnterpriseDetailPage() {
   const { t } = useLocale();
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const router = useRouter();
-  const { me } = useSessionContext();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
-  const tabs = enterpriseTabs({ canManage, isSponsorRep: Boolean(me?.isSponsorRep) });
-  const { tab, setTab, requested } = useUrlTab({
-    values: tabs,
-    defaultValue: canManage || !me?.isSponsorRep ? "profile" : "summary",
-    aliases: ENTERPRISE_TAB_ALIASES,
-  });
-
-  // Sponsor invite links moved to the shared invitations screen (#929).
-  useEffect(() => {
-    if (canManage && requested === "invitations") router.replace("/users/invites");
-  }, [canManage, requested, router]);
+  const [dialog, setDialog] = useState<EnterpriseDialogKind | null>(null);
 
   const validId = Number.isFinite(id);
   // Soft, in-place refresh when another admin edits this enterprise elsewhere.
@@ -66,6 +79,8 @@ export default function EnterpriseDetailPage() {
   const shownError = error && (enterprise === null || isNotFoundError(error)) ? error : null;
   const notFound = !validId || isNotFoundError(shownError);
   const errorMsg = shownError ? apiErrorText(shownError, t, t("couldNotLoadEnterprise")) : "";
+  const [openDetails] = useState(() => () => setDialog("details"));
+  useOldTabLinks(Boolean(enterprise), canManage, openDetails);
 
   if (validId && !shownError && !enterprise) {
     return (
@@ -77,10 +92,12 @@ export default function EnterpriseDetailPage() {
 
   if (!validId || shownError || !enterprise) {
     if (!notFound) {
+      const transient =
+        !(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500;
       return (
         <ContextualError
           message={errorMsg || t("couldNotLoadEnterprise")}
-          onRetry={() => refetch()}
+          onRetry={transient ? () => refetch() : undefined}
         />
       );
     }
@@ -97,51 +114,34 @@ export default function EnterpriseDetailPage() {
 
   return (
     <>
-      <EnterpriseHero enterprise={enterprise} canManage={canManage} />
+      <EnterpriseHero enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
       <PageLayout>
         {stale && <StaleDataNotice onRetry={() => refetch()} />}
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabBar aria-label={t("enterpriseSections")}>
-            {tabs.includes("summary") && (
-              <TabsTrigger value="summary">{t("summaryTab")}</TabsTrigger>
-            )}
-            <TabsTrigger value="profile">{t("profileTitle")}</TabsTrigger>
-            <TabsTrigger value="judges">{t("judges")}</TabsTrigger>
-            {canManage && <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>}
-            {tabs.includes("stand") && <TabsTrigger value="stand">{t("standTags")}</TabsTrigger>}
-          </TabBar>
-          <TabsContent value="summary" className="pt-2">
-            <EnterpriseSummaryTab enterprise={enterprise} canManage={canManage} />
-          </TabsContent>
-          <TabsContent value="profile" className="space-y-6 pt-2">
-            <EditCard
-              enterprise={enterprise}
-              canManage={canManage}
-              onSaved={() => refetch()}
-              logoUploader={<LogoCard enterprise={enterprise} onChanged={() => refetch()} />}
-            />
-          </TabsContent>
-          <TabsContent value="judges" className="pt-2">
-            <JudgesCard enterpriseId={enterprise.id} />
-          </TabsContent>
-          {canManage && (
-            <TabsContent value="members" className="pt-2">
-              <MembersCard enterpriseId={enterprise.id} />
-            </TabsContent>
-          )}
-          {tabs.includes("stand") && (
-            <TabsContent value="stand" className="pt-2">
+        <EnterpriseOverview
+          enterprise={enterprise}
+          canManage={canManage}
+          members={<MembersCard enterpriseId={enterprise.id} canManage={canManage} />}
+          tags={
+            canManage ? (
               <StandTagsCard
                 enterpriseId={enterprise.id}
                 enterpriseName={enterprise.name}
                 scannable={enterprise.stand_scannable}
-                canManage={canManage}
                 onScannableChange={() => refetch()}
               />
-            </TabsContent>
-          )}
-        </Tabs>
+            ) : undefined
+          }
+        />
       </PageLayout>
+      {dialog && (
+        <EnterpriseDialog
+          kind={dialog}
+          enterprise={enterprise}
+          canManage={canManage}
+          onClose={() => setDialog(null)}
+          onSaved={() => refetch()}
+        />
+      )}
     </>
   );
 }

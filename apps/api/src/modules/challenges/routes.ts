@@ -22,6 +22,7 @@ import {
   bulkVisibilityBody,
   challengeAlertBody,
   challengeIdParam,
+  challengeVersionParam,
   createChallengeBody,
   publishChallengeBody,
   setWinnerBody,
@@ -38,6 +39,7 @@ import {
   listVersions,
   previewPanel,
   publishChallenge,
+  restoreChallengeVersion,
   sendChallengeAlert,
   setChallengesVisibility,
   unpublishChallenge,
@@ -338,6 +340,27 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     async (req) => {
       return { versions: await listVersions(req.params.id) };
     },
+  );
+
+  r.post(
+    "/api/challenges/:id/versions/:versionId/restore",
+    {
+      ...access({ kind: "contextual", policy: "challenge-edit", resource: challengeParam }),
+      preHandler: [requireChallengeEdit(challengeParam), idempotencyGuard],
+      schema: {
+        params: challengeVersionParam,
+        summary: "Restore a challenge version",
+        description:
+          "Restores one version's title, description, criteria, prizes, judging panel, presentation time and waiting-area cap, never visibility, reveal date or mandatory. Same access and rules as editing: owners cannot change a visible challenge's public content and the judging panel stays locked after the first evaluation. Fails when nothing differs. Creates a new version and audits it as restored (H74).",
+      },
+    },
+    async (req) =>
+      restoreChallengeVersion(
+        req.params.id,
+        req.params.versionId,
+        req.userId as number,
+        challengeEditAccessFor(req),
+      ),
   );
 
   r.get(

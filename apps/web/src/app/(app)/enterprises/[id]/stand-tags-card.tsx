@@ -2,41 +2,42 @@
 
 // Company tags (#935): NFC tags or wristbands (by serial number) and printable
 // QR codes that attendees scan to collect this company in their event diary.
-// Staff with sponsors:manage define them; the company's own reps only see
-// them. Tags belong to the company, never to a rep's profile.
+// Staff only (sponsors:manage). Tags belong to the company, never to a rep's
+// profile.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { PageSection, RowList } from "@/components/common/page-section";
+import { RowActions } from "@/components/common/row-actions";
+import { SectionRecords } from "@/components/common/section-records";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import {
+  confirmDiscardUnsavedChanges,
+  useUnsavedChangesGuard,
+} from "@/hooks/use-unsaved-changes-guard";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import {
-  LABEL_MAX,
-  normalizeUid,
-  type StandTag,
-  standQrSvgPath,
-  standTagInUseKey,
-  UID_PATTERN,
-} from "@/lib/stands";
+import { LABEL_MAX, type StandTag, standQrSvgPath } from "@/lib/stands";
 import { toast } from "@/lib/toast";
+import { LinkNfcDialog } from "../../company-tags/link-nfc-dialog";
 
 export type { StandTag };
 
@@ -64,6 +65,8 @@ function TagLabelDialog({
   useEffect(() => {
     if (tag) setValue(tag.label ?? "");
   }, [tag]);
+  const dirty = tag !== null && value !== (tag.label ?? "");
+  useUnsavedChangesGuard(dirty);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -86,8 +89,9 @@ function TagLabelDialog({
   return (
     <Modal
       open={tag !== null}
-      onOpenChange={(open) => {
-        if (!pending) onOpenChange(open);
+      onOpenChange={async (open) => {
+        if (pending || (!open && !(await confirmDiscardUnsavedChanges(dirty)))) return;
+        onOpenChange(open);
       }}
       title={t("standTagEditLabel")}
       size="sm"
@@ -115,79 +119,22 @@ function TagLabelDialog({
   );
 }
 
-function QrTag({
-  tag,
-  label,
-  enterpriseId,
-}: {
-  tag: StandTag;
-  label: string;
-  enterpriseId: number;
-}) {
-  const { t } = useLocale();
-  const [downloading, setDownloading] = useState(false);
-
-  // The API renders the printable SVG (company name and token underneath),
-  // the same file the staff Stands page and its zip export produce.
-  async function download() {
-    setDownloading(true);
-    try {
-      await apiDownload(standQrSvgPath(enterpriseId, tag.id), `${tag.code}.svg`);
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("standQrCouldNotDownload")), t("standTagDownloadQr"));
-    } finally {
-      setDownloading(false);
-    }
-  }
-
-  return (
-    <div className="flex items-center gap-3">
-      <div className="shrink-0 rounded-md border bg-white p-1">
-        <QRCodeSVG
-          value={companyTagLink(tag.code)}
-          title={`${label} QR`}
-          level="Q"
-          marginSize={2}
-          bgColor="#ffffff"
-          fgColor="#000000"
-          size={88}
-        />
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        loading={downloading}
-        disabled={downloading}
-        onClick={() => void download()}
-      >
-        <DownloadSimpleIcon aria-hidden="true" className="size-4" />
-        {t("standTagDownloadQr")}
-      </Button>
-    </div>
-  );
-}
-
 export function StandTagsCard({
   enterpriseId,
   enterpriseName,
   scannable,
-  canManage = false,
   onScannableChange,
 }: {
   enterpriseId: number;
   enterpriseName: string;
   /** Staff decide which stands attendees can collect (`stand_scannable`). */
   scannable: boolean;
-  /** `sponsors:manage`: defines the tags and may turn scanning on from here. */
-  canManage?: boolean;
   onScannableChange?: (scannable: boolean) => void;
 }) {
   const { t, language } = useLocale();
-  const uidId = useId();
   const [tags, setTags] = useState<StandTag[] | null>(null);
-  const [uid, setUid] = useState("");
-  const [uidError, setUidError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [linking, setLinking] = useState<{ enterpriseId: number; name: string } | null>(null);
   const [busy, setBusy] = useState<"nfc" | "qr" | "scannable" | number | null>(null);
   const [removing, setRemoving] = useState<StandTag | null>(null);
   const [labelling, setLabelling] = useState<StandTag | null>(null);
@@ -212,11 +159,11 @@ export function StandTagsCard({
         `/api/enterprises/${enterpriseId}/stand-tags`,
       );
       setTags(data.tags);
+      setLoadError(null);
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("standTagsCouldNotLoad")), t("standTags"));
-      setTags((current) => current ?? []);
+      setLoadError(err);
     }
-  }, [enterpriseId, t]);
+  }, [enterpriseId]);
 
   useEffect(() => {
     void load();
@@ -224,36 +171,28 @@ export function StandTagsCard({
 
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => void load());
 
-  async function add(body: { kind: "nfc"; uid: string } | { kind: "qr" }) {
-    setBusy(body.kind);
+  async function addQr() {
+    setBusy("qr");
     try {
-      const tag = await api.post<StandTag>(`/api/enterprises/${enterpriseId}/stand-tags`, body);
-      setTags((current) => [...(current ?? []), tag]);
-      if (body.kind === "nfc") setUid("");
-      toast.success(t("standTagAdded"), {
-        compactTitle: body.kind === "nfc" ? t("standTagLinkNfc") : t("standTagGenerateQr"),
+      const tag = await api.post<StandTag>(`/api/enterprises/${enterpriseId}/stand-tags`, {
+        kind: "qr",
       });
+      setTags((current) => [...(current ?? []), tag]);
+      toast.success(t("standTagAdded"), { compactTitle: t("standTagGenerateQr") });
     } catch (err) {
-      const message = apiErrorText(err, t, t("standTagCouldNotAdd"));
-      const inUse = body.kind === "nfc" ? standTagInUseKey(err) : null;
-      if (inUse) {
-        setUidError(t(inUse));
-      } else {
-        toast.error(message, body.kind === "nfc" ? t("standTagLinkNfc") : t("standTagGenerateQr"));
-      }
+      toast.error(apiErrorText(err, t, t("standTagCouldNotAdd")), t("standTagGenerateQr"));
     } finally {
       setBusy(null);
     }
   }
 
-  function linkNfc(event: React.FormEvent) {
-    event.preventDefault();
-    const normalized = normalizeUid(uid);
-    if (!UID_PATTERN.test(normalized)) {
-      setUidError(t("standTagInvalidUid"));
-      return;
+  async function download(tag: StandTag) {
+    try {
+      // The API renders the printable SVG, the same file the staff zip export produces.
+      await apiDownload(standQrSvgPath(enterpriseId, tag.id), `${tag.code}.svg`);
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("standQrCouldNotDownload")), t("standTagDownloadQr"));
     }
-    void add({ kind: "nfc", uid: normalized });
   }
 
   async function confirmRemove() {
@@ -273,149 +212,139 @@ export function StandTagsCard({
   }
 
   return (
-    <SectionCard variant="plain" bodyClassName="pt-0">
-      <div className="space-y-6">
-        {!scannable && (
-          <div
-            role="status"
-            className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3"
+    <PageSection
+      prominent
+      title={t("standTags")}
+      anchor="enterprise-tags"
+      action={
+        <>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="px-0"
+            disabled={busy !== null}
+            onClick={() => setLinking({ enterpriseId, name: enterpriseName })}
           >
-            <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
-            {canManage && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy !== null}
-                loading={busy === "scannable"}
-                onClick={() => void enableScanning()}
-              >
-                {t("standTurnOnScanning")}
-              </Button>
-            )}
-          </div>
-        )}
-        {canManage && (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <form onSubmit={linkNfc} className="w-full max-w-md space-y-2" noValidate>
-              <Label htmlFor={uidId}>{t("standTagUid")}</Label>
-              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-                <Input
-                  id={uidId}
-                  value={uid}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="font-mono"
-                  aria-invalid={uidError ? true : undefined}
-                  aria-describedby={uidError ? `${uidId}-error` : undefined}
-                  disabled={busy !== null}
-                  onChange={(event) => {
-                    setUid(event.target.value);
-                    setUidError(null);
-                  }}
-                />
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={busy !== null || uid.trim() === ""}
-                  loading={busy === "nfc"}
-                >
-                  {t("standTagLinkNfc")}
-                </Button>
-              </div>
-              {uidError && (
-                <p id={`${uidId}-error`} className="text-destructive text-sm">
-                  {uidError}
-                </p>
-              )}
-            </form>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              disabled={busy !== null}
-              loading={busy === "qr"}
-              onClick={() => void add({ kind: "qr" })}
-            >
-              <QrCodeIcon aria-hidden="true" className="size-4" />
-              {t("standTagGenerateQr")}
-            </Button>
-          </div>
-        )}
-
-        {tags === null ? (
-          <div className="flex justify-center py-6">
-            <Spinner className="size-5" />
-          </div>
-        ) : tags.length === 0 ? (
-          <EmptyState title={t("standTagsEmpty")} />
-        ) : (
-          <ul className="divide-border divide-y border-t">
-            {tags.map((tag) => (
-              <li key={tag.id} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-                  {tag.kind === "nfc" ? (
-                    <ContactlessPaymentIcon
-                      className="text-muted-foreground size-5 shrink-0"
-                      aria-label={t("standTagNfc")}
+            {t("standTagLinkNfc")}
+          </Button>
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            label={t("standTagGenerateQr")}
+            disabled={busy !== null}
+            loading={busy === "qr"}
+            onClick={() => void addQr()}
+          >
+            <QrCodeIcon aria-hidden="true" />
+          </IconButton>
+        </>
+      }
+    >
+      {!scannable && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy !== null}
+            loading={busy === "scannable"}
+            onClick={() => void enableScanning()}
+          >
+            {t("standTurnOnScanning")}
+          </Button>
+        </div>
+      )}
+      <SectionRecords
+        query={{ data: tags, error: loadError, refetch: load }}
+        failure={t("standTagsCouldNotLoad")}
+        empty={<EmptyState inline className="py-3" title={t("standTagsEmpty")} />}
+      >
+        {(rows) => (
+          <RowList>
+            {rows.map((tag) => (
+              <div key={tag.id} className="flex min-w-0 items-center gap-3 py-3">
+                {tag.kind === "qr" ? (
+                  <div className="shrink-0 rounded-md border bg-white p-1">
+                    <QRCodeSVG
+                      value={companyTagLink(tag.code)}
+                      title={`${enterpriseName} QR`}
+                      level="Q"
+                      marginSize={1}
+                      bgColor="#ffffff"
+                      fgColor="#000000"
+                      size={56}
                     />
-                  ) : (
-                    <QrCodeIcon
-                      className="text-muted-foreground size-5 shrink-0"
-                      aria-label={t("standTagQr")}
-                    />
-                  )}
-                  <div className="min-w-0">
-                    {tag.label && <p className="truncate text-sm font-medium">{tag.label}</p>}
-                    <div className="flex min-w-0 items-center gap-1">
-                      <p className="truncate font-mono text-sm">{tag.code}</p>
-                      <IconButton
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-7"
-                        label={t("standTagCopyCodeOf", { code: tag.label ?? tag.code })}
-                        onClick={() => void copy(tag.code)}
-                      >
-                        <CopyIcon aria-hidden="true" className="size-4" />
-                      </IconButton>
-                    </div>
-                    <p className="text-muted-foreground text-xs">
-                      {formatEventDate(tag.createdAt, language, "date")}
-                    </p>
                   </div>
+                ) : (
+                  <ContactlessPaymentIcon
+                    className="text-muted-foreground mx-5 size-6 shrink-0"
+                    aria-label={t("standTagNfc")}
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  {tag.label && <p className="truncate text-sm font-medium">{tag.label}</p>}
+                  <div className="flex min-w-0 items-center gap-1">
+                    <p className="truncate font-mono text-sm">{tag.code}</p>
+                    <IconButton
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-7"
+                      label={t("standTagCopyCodeOf", { code: tag.label ?? tag.code })}
+                      onClick={() => void copy(tag.code)}
+                    >
+                      <CopyIcon aria-hidden="true" className="size-4" />
+                    </IconButton>
+                  </div>
+                  <p className="text-muted-foreground text-xs">
+                    {formatEventDate(tag.createdAt, language, "date")}
+                  </p>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
-                  {tag.kind === "qr" && (
-                    <QrTag tag={tag} label={enterpriseName} enterpriseId={enterpriseId} />
-                  )}
-                  {canManage && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={() => setLabelling(tag)}
-                      >
-                        {t("standTagEditLabel")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={() => setRemoving(tag)}
-                      >
-                        {t("remove")}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </li>
+                <RowActions
+                  actions={[
+                    ...(tag.kind === "qr"
+                      ? [
+                          {
+                            id: "download",
+                            label: t("standTagDownloadQr"),
+                            icon: <DownloadSimpleIcon aria-hidden="true" />,
+                            onSelect: () => void download(tag),
+                          },
+                        ]
+                      : []),
+                    {
+                      id: "label",
+                      label: t("standTagEditLabel"),
+                      icon: <PencilSimpleIcon aria-hidden="true" />,
+                      disabled: busy !== null,
+                      onSelect: () => setLabelling(tag),
+                    },
+                    {
+                      id: "remove",
+                      label: t("remove"),
+                      icon: <TrashIcon aria-hidden="true" />,
+                      destructive: true,
+                      disabled: busy !== null,
+                      onSelect: () => setRemoving(tag),
+                    },
+                  ]}
+                />
+              </div>
             ))}
-          </ul>
+          </RowList>
         )}
-      </div>
+      </SectionRecords>
+      <LinkNfcDialog
+        stand={linking}
+        onOpenChange={(open) => {
+          if (!open) setLinking(null);
+        }}
+        onLinked={(_, tag) => {
+          setTags((current) => [...(current ?? []), tag]);
+          setLinking(null);
+        }}
+      />
       <TagLabelDialog
         enterpriseId={enterpriseId}
         tag={labelling}
@@ -442,6 +371,6 @@ export function StandTagsCard({
         pending={removing !== null && busy === removing.id}
         onConfirm={confirmRemove}
       />
-    </SectionCard>
+    </PageSection>
   );
 }

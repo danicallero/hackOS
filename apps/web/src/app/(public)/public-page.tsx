@@ -1,5 +1,6 @@
 "use client";
 
+import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,6 +18,7 @@ import type {
   PublicEvent,
   PublicSponsor,
 } from "@/components/public/public-types";
+import { ScheduleLinks } from "@/components/public/schedule-links";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
 import { Button } from "@/components/ui/button";
@@ -324,10 +326,13 @@ function PublicPageContent({
                   <time className="text-muted-foreground text-sm tabular-nums">
                     {dateTime(item.startsAt, event.timezone, language)}
                   </time>
-                  <h3 className="type-subheading min-w-0 wrap-anywhere">{item.title}</h3>
-                  {item.location && (
-                    <p className="text-muted-foreground text-sm">{item.location}</p>
-                  )}
+                  <div className="min-w-0">
+                    <h3 className="type-subheading wrap-anywhere">{item.title}</h3>
+                    <ScheduleLinks item={item} className="mt-2" />
+                  </div>
+                  <p className="text-muted-foreground text-sm">
+                    {[activityTypeLabel(item.type, t), item.location].filter(Boolean).join(", ")}
+                  </p>
                 </Link>
               </li>
             ))}
@@ -439,4 +444,9 @@ function SectionHeading({ id, children }: { id: string; children: React.ReactNod
       {children}
     </h2>
   );
+}
+
+function activityTypeLabel(type: string | null, t: Translate) {
+  const kind = toActivityKind(type);
+  return kind ? t(activityKindLabelKey(kind)) : type;
 }

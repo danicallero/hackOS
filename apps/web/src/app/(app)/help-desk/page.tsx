@@ -13,6 +13,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import type { HelpRequest } from "./model";
+import { PublishProfileNotice } from "./publish-profile-notice";
 import { RequestTable } from "./request-list";
 import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "./shared";
 
@@ -88,7 +89,7 @@ export default function HelpdeskPage() {
           },
         }
       : mine;
-  if (!allowed) return <AccessDenied ask={t("noAccessTitle")} />;
+  if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const scopeTabs =
     views.length > 1 ? (
       <TabBar width="content" aria-label={t("helpDeskAllRequests")}>
@@ -103,6 +104,7 @@ export default function HelpdeskPage() {
     <div className="space-y-4">
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
+      {view === "help" ? <PublishProfileNotice /> : null}
       {resource.loading ? (
         <HelpdeskLoading />
       ) : resource.data && view ? (

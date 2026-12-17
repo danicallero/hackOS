@@ -42,6 +42,7 @@ export interface ReviewComposerProps {
 }
 
 function ReviewComposerFields({
+  responseId,
   myScore,
   onScoreChange,
   myNotes,
@@ -75,7 +76,7 @@ function ReviewComposerFields({
           <Label htmlFor={notesId} className="text-muted-foreground text-xs">
             {t("notesLabel")}
           </Label>
-          <SaveStatus state={reviewSaveState} />
+          <SaveStatus key={responseId} state={reviewSaveState} />
         </div>
         <Textarea
           id={notesId}

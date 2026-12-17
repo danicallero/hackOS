@@ -14,6 +14,7 @@ import {
   scheduleDuration,
   scheduleNavigationDirection,
   scheduleStatus,
+  sponsorshipStates,
   timeInputValue,
   withDate,
   withTimeOfDay,
@@ -481,5 +482,19 @@ describe("filterScheduleItems", () => {
         kindFilter: new Set(["talk"]),
       }).map((i) => i.id),
     ).toEqual([2]);
+  });
+});
+
+describe("sponsorshipStates", () => {
+  it("marks free, held, held without activity and reference items", () => {
+    const claimedBy = { id: 1, name: "Acme" };
+    expect(sponsorshipStates(item({ sponsorSlot: true }))).toEqual(["free"]);
+    expect(
+      sponsorshipStates(item({ sponsorSlot: true, claimedBy, sponsorActivityId: null })),
+    ).toEqual(["held", "noActivity"]);
+    expect(sponsorshipStates(item({ sponsorSlot: true, claimedBy, sponsorActivityId: 4 }))).toEqual(
+      ["held"],
+    );
+    expect(sponsorshipStates(item({ sponsorReference: true }))).toEqual(["reference"]);
   });
 });

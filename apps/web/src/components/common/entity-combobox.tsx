@@ -30,7 +30,6 @@ export function EntityCombobox<T>({
   getId,
   getLabel,
   disabled,
-  inDialog = false,
   className,
   placeholder,
   searchPlaceholder,
@@ -48,7 +47,6 @@ export function EntityCombobox<T>({
   /** Extracts the display/searchable text for an option. */
   getLabel: (option: T) => string;
   disabled?: boolean;
-  inDialog?: boolean;
   className?: string;
   placeholder?: string;
   searchPlaceholder?: string;
@@ -58,7 +56,7 @@ export function EntityCombobox<T>({
   "aria-describedby"?: string;
 }) {
   const { t } = useLocale();
-  const { ref: anchorRef, portalProps, contentProps } = useDialogPortal(inDialog);
+  const { ref: anchorRef, portalProps } = useDialogPortal();
   const [open, setOpen] = useState(false);
   const listboxId = useId();
 
@@ -70,7 +68,6 @@ export function EntityCombobox<T>({
       align="start"
       sideOffset={4}
       collisionPadding={8}
-      {...contentProps}
       id={listboxId}
       className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
     >

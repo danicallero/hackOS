@@ -100,6 +100,88 @@ describe("DataTable accessibility and interactions", () => {
     act(() => root.render(table));
   }
 
+  it("closes every page with the totals of its columns, aligned with them (H43)", () => {
+    render(
+      <DataTable
+        columns={[
+          { id: "name", header: "Name", cell: (row: Row) => row.name, footer: "Total" },
+          { id: "id", header: "Id", cell: (row: Row) => row.id, footer: rows.length },
+        ]}
+        data={rows}
+        getRowId={(row) => row.id}
+        pageSize={1}
+        selectable
+        selectedIds={new Set()}
+        onSelectionChange={vi.fn()}
+        onRowClick={vi.fn()}
+      />,
+    );
+    const totals = () =>
+      [...container.querySelectorAll("tfoot td")].map((cell) => cell.textContent);
+    expect(totals()).toEqual(["", "Total", String(rows.length), ""]);
+    act(() =>
+      [...container.querySelectorAll("button")].find((b) => b.textContent === "Next")?.click(),
+    );
+    expect(totals()).toEqual(["", "Total", String(rows.length), ""]);
+  });
+
+  it("marks the cells of an editable table and leaves Tab to a cell's own controls (H46)", async () => {
+    const user = userEvent.setup();
+    render(
+      <DataTable
+        grid="demo"
+        columns={[
+          {
+            id: "name",
+            header: "Name",
+            editable: true,
+            cell: (row: Row) => (
+              <button type="button" data-demo-focusable="true">
+                {row.name}
+              </button>
+            ),
+          },
+        ]}
+        data={rows}
+        getRowId={(row) => row.id}
+        selectable
+        selectedIds={new Set()}
+        onSelectionChange={vi.fn()}
+      />,
+    );
+    const [, first, second] = [...container.querySelectorAll<HTMLElement>('[role="checkbox"]')];
+    act(() => first!.focus());
+    await user.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(second));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Grace"));
+    act(() => first!.focus());
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Ada");
+    expect(
+      container.querySelector('[data-demo-column="name"]')?.getAttribute("data-demo-row"),
+    ).toBe("1");
+  });
+
+  it("spaces the column after a right-aligned one in editable tables (H46)", () => {
+    const table = (grid?: string) => (
+      <DataTable
+        grid={grid}
+        columns={[{ id: "score", header: "Score", align: "right", cell: () => 7 }, ...columns]}
+        data={rows}
+        getRowId={(row) => row.id}
+      />
+    );
+    const spaced = () =>
+      [...document.querySelectorAll("th.pl-6, td.pl-6")].map((cell) => cell.textContent);
+
+    render(table("demo"));
+    expect(spaced()).toEqual(["Name", "Ada", "Grace"]);
+
+    render(table());
+    expect(spaced()).toEqual([]);
+  });
+
   it("settles sorted row notifications when a parent recreates columns (H13)", async () => {
     const report = vi.fn();
     function ReviewTable({ data = rows }: { data?: Row[] }) {
@@ -164,6 +246,50 @@ describe("DataTable accessibility and interactions", () => {
       await userEvent.keyboard("{Enter}");
     });
     expect(activated).toHaveBeenCalledOnce();
+  });
+
+  const presenceColumns: Column<Row>[] = [
+    {
+      id: "name",
+      header: "Name",
+      cell: (row) => (
+        <div>
+          <span className="presence">
+            <span className="sr-only">On site</span>
+          </span>
+          <p>{row.name}</p>
+          <p>mentor</p>
+        </div>
+      ),
+    },
+  ];
+
+  it("does not treat screen-reader-only text as truncated (H63)", () => {
+    const widths = (wide: number) => ({
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches(".sr-only, .presence") ? wide : 0;
+      },
+    });
+    Object.defineProperties(HTMLElement.prototype, {
+      clientWidth: widths(1),
+      scrollWidth: widths(60),
+    });
+    render(<DataTable columns={presenceColumns} data={rows} getRowId={(row) => row.id} />);
+    delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+
+    expect(container.querySelector("tbody td")?.getAttribute("title")).toBeNull();
+  });
+
+  it("separates the visible lines of a truncated cell (H63)", () => {
+    Object.defineProperties(HTMLTableCellElement.prototype, {
+      clientWidth: { configurable: true, get: () => 20 },
+      scrollWidth: { configurable: true, get: () => 120 },
+    });
+    render(<DataTable columns={presenceColumns} data={rows} getRowId={(row) => row.id} />);
+
+    expect(container.querySelector("tbody td")?.getAttribute("title")).toBe("Ada mentor");
   });
 
   it("reveals overflowing cell text on keyboard focus and touch", async () => {

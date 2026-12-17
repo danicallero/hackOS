@@ -537,6 +537,7 @@ Table challenges {
   judging_panel_criteria jsonb
   mandatory boolean [not null, default: `false`, note: 'When true, every project is enrolled regardless of manual challenge selection (issue #851).']
   max_in_waiting_area integer [not null, default: `2`]
+  observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
   target_seconds_per_team integer
@@ -669,6 +670,16 @@ Table enterprise_invite_links {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
+Table enterprise_judge_links {
+  added_at "timestamp with time zone"
+  added_by integer
+  enterprise_id integer
+  member boolean
+  user_id integer
+
+  Note: 'Read-only database view.'
+}
+
 Table enterprise_judges {
   added_at "timestamp with time zone" [not null, default: `now()`]
   added_by integer
@@ -694,6 +705,7 @@ Table enterprises {
   name text [not null]
   position integer [note: 'H45: manual order within one priority; NULL sorts by creation order after positioned rows.']
   priority integer
+  slot_claim_limit integer
   stand_scannable boolean [not null, default: `false`, note: '#935: attendees can collect this sponsor by scanning its stand tags. Staff-controlled.']
   visibility text [not null, default: `'hidden'::text`]
   website text
@@ -929,6 +941,7 @@ Table helper_profile_challenges {
 Table helper_profiles {
   created_at "timestamp with time zone" [not null, default: `now()`]
   event_key text [not null, default: `current_edition()`]
+  own_challenges_only boolean [not null, default: `false`, note: 'DELTA(H65) limits a sponsor representative to requests about their company\'s challenges; takes precedence over helper_profile_challenges and has no effect for anyone else.']
   published boolean [not null, default: `false`]
   published_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1457,12 +1470,14 @@ Table scanner_revoked_tickets {
 
 Table schedule {
   audiences "text[]" [not null, default: `'{}'::text[]`]
+  claimed_enterprise_id integer
   contact_note text
   created_at "timestamp with time zone" [not null, default: `now()`]
   description text
   description_i18n jsonb
   ends_at "timestamp with time zone" [not null]
   event_key text [not null, default: `current_edition()`]
+  guest_speakers "text[]" [not null, default: `'{}'::text[]`]
   id integer [pk, increment, not null]
   live_activity_audience boolean [not null, default: `false`]
   location text
@@ -1471,6 +1486,9 @@ Table schedule {
   publish_at "timestamp with time zone"
   reminded_at "timestamp with time zone"
   requires_scan boolean [not null, default: `false`]
+  slot_template jsonb
+  sponsor_reference boolean [not null, default: `false`]
+  sponsor_slot boolean [not null, default: `false`]
   starts_at "timestamp with time zone" [not null]
   title text [not null]
   title_i18n jsonb
@@ -1523,6 +1541,32 @@ Table sessions {
   user_id integer [not null]
 }
 
+Table sponsor_activities {
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  description text
+  description_i18n jsonb [not null, default: `'{}'::jsonb`]
+  enterprise_id integer [not null]
+  event_key text [not null, default: `current_edition()`]
+  guest_speakers "text[]" [not null, default: `'{}'::text[]`]
+  id integer [pk, increment, not null]
+  primary_language text [not null, default: `'es'::text`]
+  schedule_id integer [unique]
+  speaker_user_ids "integer[]" [not null, default: `'{}'::integer[]`]
+  title text [not null]
+  title_i18n jsonb [not null, default: `'{}'::jsonb`]
+  type text
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+}
+
+Table sponsor_activity_versions {
+  action text [not null]
+  activity_id integer [not null]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+  editor_id integer
+  id integer [pk, increment, not null]
+  snapshot jsonb [not null]
+}
+
 Table sponsor_faq {
   id integer [pk, not null]
   items jsonb [not null, default: `'[]'::jsonb`]
@@ -1560,6 +1604,12 @@ Table sponsor_page_instructions {
   indexes {
   (event_key, page_key) [pk]
   }
+}
+
+Table sponsor_slot_settings {
+  claim_limit integer [not null, default: `1`]
+  event_key text [pk, not null, default: `current_edition()`]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
 Table sponsor_stand_tags {
@@ -2090,6 +2140,7 @@ Ref: room_queue_state.room_id > rooms.id
 Ref: rooms.event_key > editions.event_key
 Ref: scanner_revoked_badges.event_key > editions.event_key
 Ref: scanner_revoked_tickets.event_key > editions.event_key
+Ref: schedule.claimed_enterprise_id > enterprises.id
 Ref: schedule.event_key > editions.event_key
 Ref: schedule_enterprises.enterprise_id > enterprises.id
 Ref: schedule_enterprises.schedule_id > schedule.id
@@ -2099,12 +2150,18 @@ Ref: schedule_owners.user_id > users.id
 Ref: schedule_speakers.schedule_id > schedule.id
 Ref: schedule_speakers.user_id > users.id
 Ref: sessions.user_id > users.id
+Ref: sponsor_activities.enterprise_id > enterprises.id
+Ref: sponsor_activities.event_key > editions.event_key
+Ref: sponsor_activities.schedule_id > schedule.id
+Ref: sponsor_activity_versions.activity_id > sponsor_activities.id
+Ref: sponsor_activity_versions.editor_id > users.id
 Ref: sponsor_merch.enterprise_id > enterprises.id
 Ref: sponsor_merch.event_key > editions.event_key
 Ref: sponsor_merch_versions.editor_id > users.id
 Ref: sponsor_merch_versions.enterprise_id > enterprises.id
 Ref: sponsor_merch_versions.event_key > editions.event_key
 Ref: sponsor_page_instructions.event_key > editions.event_key
+Ref: sponsor_slot_settings.event_key > editions.event_key
 Ref: sponsor_stand_tags.enterprise_id > enterprises.id
 Ref: sponsors.enterprise_id > enterprises.id
 Ref: sponsors.user_id > users.id

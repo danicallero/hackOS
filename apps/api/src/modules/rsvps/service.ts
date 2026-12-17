@@ -90,6 +90,7 @@ function resolveName(
 }
 
 interface OfferedRow {
+  user_id: number;
   activity_id: number;
   name: string;
   name_i18n: Record<string, string> | null;
@@ -121,37 +122,69 @@ export async function offeredRsvps(
   language: Language,
   options: { mealsOnly?: boolean } = {},
 ): Promise<OfferedRsvp[]> {
-  if (!kind) return [];
+  const offered = await offeredRsvpsByUser(db, [{ userId, kind }], eventKey, language, options);
+  return offered.get(userId) ?? [];
+}
+
+/** `offeredRsvps` for many people in one read; people offered nothing have no entry. */
+export async function offeredRsvpsByUser(
+  db: Queryable,
+  people: { userId: number; kind: string | null }[],
+  eventKey: string,
+  language: Language,
+  options: { mealsOnly?: boolean } = {},
+): Promise<Map<number, OfferedRsvp[]>> {
+  const classified = people.filter((person) => person.kind);
+  const offered = new Map<number, OfferedRsvp[]>();
+  if (classified.length === 0) return offered;
+  const audiences = await roleAudienceTagsForUsers(
+    classified.map((person) => person.userId),
+    db,
+  );
   const { rows } = await db.query<OfferedRow>(
-    `SELECT a.id AS activity_id, a.name, a.name_i18n, a.description, a.description_i18n,
+    `SELECT p.user_id, a.id AS activity_id, a.name, a.name_i18n, a.description, a.description_i18n,
             a.primary_language, s.starts_at, s.ends_at, s.location,
             st.name_i18n AS st_name, st.description_i18n AS st_description,
             st.rsvp_date,
             COALESCE(st.closes_at, s.starts_at - make_interval(hours => ${CUTOFF_HOURS_SQL})) AS closes_at,
             r.attending, (r.user_id IS NOT NULL) AS answered,
-            (a.category = ANY($4::text[])) AS is_meal,
+            (a.category = ANY($3::text[])) AS is_meal,
             now() >= COALESCE(st.closes_at, s.starts_at - make_interval(hours => ${CUTOFF_HOURS_SQL})) AS locked
        FROM activity_rsvp_settings st
        JOIN activities a ON a.id = st.activity_id
        JOIN schedule s ON s.id = a.schedule_id
+      CROSS JOIN jsonb_to_recordset($1::jsonb) AS p(user_id int, kind text, audiences text[])
        LEFT JOIN activity_rsvps r
-              ON r.activity_id = a.id AND r.user_id = $1 AND r.event_key = st.event_key
+              ON r.activity_id = a.id AND r.user_id = p.user_id AND r.event_key = st.event_key
       WHERE st.event_key = $2 AND st.enabled
         AND s.visibility = 'shown'
-        AND ($3::text = ANY(st.kinds) OR st.role_ids && ARRAY(SELECT ur.role_id FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id AND ro.deleted_at IS NULL AND (ur.event_key IS NULL OR ur.event_key = current_edition()) WHERE ur.user_id = $1) OR s.audiences && $6::text[])
-        AND NOT (a.category = ANY($4::text[]) AND $3::text = 'participant')
-        AND (NOT $5::boolean OR a.category = ANY($4::text[]))
+        AND (p.kind = ANY(st.kinds) OR st.role_ids && ARRAY(SELECT ur.role_id FROM user_roles ur JOIN roles ro ON ro.id = ur.role_id AND ro.deleted_at IS NULL AND (ur.event_key IS NULL OR ur.event_key = current_edition()) WHERE ur.user_id = p.user_id) OR s.audiences && p.audiences)
+        AND NOT (a.category = ANY($3::text[]) AND p.kind = 'participant')
+        AND (NOT $4::boolean OR a.category = ANY($3::text[]))
       ORDER BY s.starts_at, a.id`,
     [
-      userId,
+      JSON.stringify(
+        classified.map(({ userId, kind }) => ({
+          user_id: userId,
+          kind,
+          audiences: audiences.get(userId) ?? [],
+        })),
+      ),
       eventKey,
-      kind,
       mealKinds(),
       options.mealsOnly ?? false,
-      (await roleAudienceTagsForUsers([userId], db)).get(userId) ?? [],
     ],
   );
-  return rows.map((row) => ({
+  for (const row of rows) {
+    const items = offered.get(row.user_id) ?? [];
+    items.push(toOfferedRsvp(row, language));
+    offered.set(row.user_id, items);
+  }
+  return offered;
+}
+
+function toOfferedRsvp(row: OfferedRow, language: Language): OfferedRsvp {
+  return {
     activityId: row.activity_id,
     name: resolveName(
       row.st_name,
@@ -172,7 +205,7 @@ export async function offeredRsvps(
     startsAt: row.starts_at.toISOString(),
     endsAt: row.ends_at.toISOString(),
     answered: row.answered,
-  }));
+  };
 }
 
 export function toRsvpItem(entry: OfferedRsvp): RsvpItem {

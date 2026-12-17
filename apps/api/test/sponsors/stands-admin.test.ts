@@ -174,13 +174,11 @@ describe("the scannable flag", () => {
       headers: { ...asUser(representative), "idempotency-key": `t-${++keySeq}` },
       payload: { kind: "qr" },
     });
-    // Tags belong to the company and are defined by staff; reps only see them.
+    // Tags belong to the company and are staff-only.
     expect(added.statusCode).toBe(403);
     await tag(acme, "04ACAC00000001");
     const listed = await get(`/api/enterprises/${acme}/stand-tags`, representative);
-    expect(listed.json().tags).toEqual([
-      expect.objectContaining({ kind: "nfc", code: "04ACAC00000001", label: null }),
-    ]);
+    expect(listed.statusCode).toBe(403);
     const own = await get(`/api/enterprises/${acme}`, representative);
     expect(own.json().stand_scannable).toBe(false);
   });
@@ -364,20 +362,18 @@ describe("one stand QR as SVG", () => {
     const foreign = await tag(other, "STAND-BBBBBBBBBBBBBBBB", "qr");
     const representative = await rep(acme);
 
-    const res = await get(`/api/enterprises/${acme}/stand-tags/${qr}/qr.svg`, representative);
+    expect(
+      (await get(`/api/enterprises/${acme}/stand-tags/${qr}/qr.svg`, representative)).statusCode,
+    ).toBe(403);
+    const res = await get(`/api/enterprises/${acme}/stand-tags/${qr}/qr.svg`);
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("image/svg+xml");
     expect(res.headers["content-disposition"]).toContain("acme-STAND-AAAAAAAAAAAAAAAA.svg");
     expect(res.body).toContain(">Acme</tspan>");
-    expect((await get(`/api/enterprises/${acme}/stand-tags/${qr}/qr.svg`)).statusCode).toBe(200);
     expect((await get(`/api/enterprises/${acme}/stand-tags/${nfc}/qr.svg`)).statusCode).toBe(404);
     expect((await get(`/api/enterprises/${acme}/stand-tags/${foreign}/qr.svg`)).statusCode).toBe(
       404,
     );
-    expect(
-      (await get(`/api/enterprises/${other}/stand-tags/${foreign}/qr.svg`, representative))
-        .statusCode,
-    ).toBe(403);
   });
 });
 

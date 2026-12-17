@@ -66,8 +66,10 @@ states. Record titles and route-specific controls sit below those tracks.
 A **pure applicant** has no role-derived event access, operational capability,
 or room-judge/sponsor-rep association (`isPureApplicant` in `session.tsx`).
 Contacts and the profile's Wallet section hide; Home omits Inbox and Projects opens the gallery instead of
-requesting a private team list. API audience and capability checks still govern
-every destination.
+requesting a private team list. Projects itself hides while the gallery has no
+public opening (`hideWithoutGallery`), since it would lead nowhere; `/gallery`
+then says that a project needs a confirmed place and links to My applications.
+API audience and capability checks still govern every destination.
 
 **Agenda** (es "Agenda", gl "Axenda", en "Contacts"; `/people`, #935,
 address-book icon) is the attendee's event diary:
@@ -89,9 +91,22 @@ is dropped. Tabs stay mounted while hidden, so drafts survive switching.
 `/wallet` redirects to `?tab=wallet`, keeping the email's `add=apple|google`.
 
 `/event` is the default landing destination after sign-in and verification.
-It leads with the current event-phase countdown, then public announcements,
-challenges and sponsors. Schedule remains in `/timetable` without repeating
-its contents in the overview. Explicit return paths still win.
+It answers "what now?" in this order, and each part disappears when it has
+nothing to say:
+
+1. **For you**: what this person has pending, most urgent first. The team was
+   called and which room to go to (live, over the personal stream), a place to
+   confirm, an application unsent, in review or on the waitlist (or an open
+   form, for an account that has none), and a project not submitted with its
+   deadline. Application items show only without event access, and the
+   invitation to apply never reaches judges, sponsor representatives or staff.
+2. **Now** and **Later**: the program's current activities and the ones sharing
+   the next start, with the program's own rows, linked to `/timetable`.
+3. The event-phase countdown, which names what ends, then public announcements,
+   challenges and sponsors.
+
+Home only points: the full program stays in `/timetable`, and applications and
+projects are handled in their own pages. Explicit return paths still win.
 
 My projects stays visible to every admitted participant. Projects have one
 draft-to-submitted lifecycle and one team roster (H19/H20). Live queue status appears
@@ -102,8 +117,8 @@ The server-rendered `/gallery` and `/gallery/:id` use the API’s event phase an
 audience policy; navigation does not grant gallery access. Both gallery routes
 retain the application shell when signed in and public navigation otherwise.
 The public landing also exposes a gallery section. The Home `/event` view
-shows event information, public announcements, challenges and sponsors without
-repeating Schedule, Applications or Gallery. Challenge records retain the same
+links to the pending item or current activity in Applications, Projects and
+Schedule, and never lists their full contents. Challenge records retain the same
 Home navigation for signed-in viewers and return to `/event`; anonymous visitors
 return to the public landing.
 
@@ -118,14 +133,42 @@ workspace never over-grants access.
 | Applications | Applications | `applications:review`, `applications:decide`, or `applications:manage` |
 | Projects | Projects, Project form | Projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association; Project form: `projects:edit` |
 | Live judging | Queue operations (tabs: All rooms overview · Judging queues · Room configuration), Judging, Reviews | `queue:operate`, `queue:admin`, `judge:panel`, an assigned-judge association (Judging); The Room configuration tab is `queue:admin` only — a sponsor rep routes their queues to their pooled rooms from Queue operations' Queues tab, not from room administration |
-| Logistics | Accreditation and presence, Meals and activities (tabs: Activities · Meals), Logistics stats | `accredit:scan` or `presence:scan` (Accreditation and presence — a single unified scan/people-finder/hours station), `activity:scan` (Meals and activities — one unified scan station), `logistics:stats` (each item its own capability — H22-H27 per-station gating) |
-| Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage` |
-| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Merchandising: `sponsors:manage` or sponsor-rep association, company access enforced server-side; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
+| Logistics | Accreditations (tabs: Overview · People · Attendance hours · Certificates), Activities, RSVP and diets, Logistics stats | Accreditations: `accredit:scan`, `presence:scan`, `presence:manage` or `logistics:stats`; Activities: `activity:scan` or `logistics:stats`; RSVP and diets: `logistics:stats` or `meal-plans:export`; Logistics stats: `logistics:stats`. Scanning lives in the mobile app ([logistics-web.md](./logistics-web.md)) |
+| Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage`. Representatives without the staff view book their hours from Logistics; `/schedule` takes them there (H68) |
+| Sponsors | Enterprises, Logistics (`/sponsor-logistics`), Company tags (`/company-tags`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Logistics: any of the three; see [Sponsor logistics](#sponsor-logistics); Company tags: `sponsors:manage` only — reps see their company's tags in its Tags section, #935; Sponsor FAQ: the `sponsors:manage` editor; reps read it on their company's page, H58, and `/sponsor-faq` sends them there) |
 | Event setup (`Configuración` in es/gl) | Event settings, Libraries | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab |
 | Access and audit | Users, Permissions, Reports, Audit log | `users:read`, `permissions:manage`, `users:write` or `projects:edit` (Reports), `audit:read` |
 
+#### Sponsor logistics
+
+`/sponsor-logistics` is one page for company members and for the organisation
+(H55, H71, H72). Its views sit beside the title, as on Home, with the open
+view's actions on the same row. Each view decides whose data it shows: every
+company's with one of its capabilities, otherwise the viewer's own company's
+for a member, otherwise the view is hidden. Staff who also belong to a company
+therefore see every company wherever they hold the capability, and keep their
+company's side of the rest.
+
+| View (`?tab=`) | Every company with |
+| --- | --- |
+| Merchandising (`merch`) | `sponsors:manage` |
+| Challenges (`challenges`) | `sponsors:manage`, `queue:admin` or `challenges:manage` |
+| RSVP (`rsvp`) | `logistics:stats` |
+| Talks (`schedule`) | `schedule:manage` or `sponsors:manage` |
+
+The views and their capabilities are declared once, in
+`apps/web/src/lib/sponsor-logistics.ts`. The sidebar entry needs
+`sponsors:manage`, `queue:admin` or the company association; holders of only
+another view's capability can still open the page by link. `?company=<id>` opens
+Merchandising, Challenges or RSVP filtered by that company. `/challenges` and
+`/sponsor-merch` redirect to their view, keeping `company`; `/challenges/:id`
+is still the challenge editor.
+
 The web navigation uses Phosphor concept icons: `Package` for the Logistics
 workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the Audit log.
+
+Users shows **Invite user** as its header action to holders of `invites:manage`
+(H10).
 
 `/users/invites` is a focused child workspace reached from Users for holders of
 `invites:manage`, and from an enterprise's header for holders of
@@ -133,11 +176,19 @@ workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the 
 deliberately does not add a second sidebar destination.
 The invitation list and its record inspector stay together on that route (#777).
 
-The enterprise detail page (`/enterprises/[id]`) has Profile (default), Challenges
-(for `sponsors:manage` and the enterprise's own reps), Judges, and Members for
-`sponsors:manage`. Overview and Invitations were removed (#928, #929): an old
-`?tab=overview` link renders Profile, and `?tab=invitations` sends sponsor
-managers to `/users/invites` (others see Profile).
+A representative of exactly one company, without `sponsors:manage`, sees the
+Enterprises destination as **My company**, linking straight to
+`/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
+`ownCompanyNavItem`); that page has no back link (H73).
+
+The enterprise detail page (`/enterprises/[id]`) has Summary (default for
+representatives), Profile (default for sponsor managers) and Members for
+`sponsors:manage` and the enterprise's own representatives, plus Tags for
+`sponsors:manage` only (#935). Overview, Invitations, Challenges and Judges are
+not tabs: `?tab=overview` renders Profile, `?tab=challenges` Summary,
+`?tab=judges` Members, and `?tab=invitations` sends sponsor managers to
+`/users/invites` (others see Profile). A link to a tab the caller may not see
+renders their default tab.
 
 The admin wildcard (`*`) passes every capability check and therefore sees
 every workspace and every item (`apps/web/src/lib/session.tsx`).
@@ -399,7 +450,7 @@ Several domain pages gate access on association facts (`isEnterpriseJudge`,
 `isSponsorRep`) in addition to capabilities, because a judge or sponsor
 rep can be granted access to a domain without holding the matching
 capability directly — the backend already authorizes them through the
-association (`enterprise_judges`, sponsor-rep links), so the frontend gate must
+association (`enterprise_judge_links`, sponsor-rep links), so the frontend gate must
 check the same fact or it strands them on a client-side "no access" screen
 despite a working API.
 
@@ -413,7 +464,7 @@ despite a working API.
   [Principle](#principle)). `GET /api/repos`
   (`resolveRepoScope` in `apps/api/src/modules/projects/routes.ts`) scopes
   correctly for both already; only the frontend gate needs to match.
-- `apps/web/src/app/(app)/challenges/page.tsx` and
+- `apps/web/src/app/(app)/sponsor-logistics/layout.tsx` and
   `apps/web/src/app/(app)/enterprises/page.tsx` gate on `isSponsorRep`.
   `apps/web/src/app/(app)/queue/rooms/page.tsx` does not: pooling a
   room into an enterprise is `queue:admin` only.
@@ -426,9 +477,23 @@ despite a working API.
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 
 Event settings (`/settings/event`) is a list of the sections the caller's
-capabilities allow, grouped as General (event, editions, venue), Dates and deadlines
-(event and hacking dates, project deadlines and visibility, judging window,
-presence), Forms (project form), Access (invites, wallet) and Notifications, never a second sidebar (#932): `?tab=event|editions|venue|schedule|projects|judging|presence|projectForm|invites|wallet|notifications|liveActivities|danger`
+capabilities allow, grouped as General (event, dates and times, venue,
+notifications, editions), Participation (onboarding, projects, presence and
+certificates), Access (invites, wallet) and the danger zone, never a second
+sidebar (#932):
+`?tab=event|dates|venue|notifications|editions|onboarding|projects|certificates|invites|wallet|danger`.
+Three sections merge related settings, each part behind its own capability
+(H8):
+
+| Section | Parts |
+| --- | --- |
+| `notifications` | activity reminders and Live Activities (`event:manage`), judging alerts (`queue:admin`), one Save |
+| `projects` | `&view=participation` (`event:manage`), `&view=form` (`projects:edit`) |
+| `certificates` | `&view=issued\|types\|policy\|presence` (`presence:manage`) |
+
+Saved links keep working: `?tab=schedule` opens `dates`, `judging` and
+`liveActivities` open `notifications`, `projectForm` opens the form view and
+`presence` the presence view. Each
 opens one section with a back link (page header context slot) to the list. A
 lone visible section opens directly only when no `?tab=` is requested; a
 `?tab=` the caller cannot manage shows the list. The URL is the only state, so
@@ -441,9 +506,9 @@ the hook, e.g. the profile and application builder, guard links and unload only)
 
 Editions (`/settings/event?tab=editions`, `event:manage`) lists the installation's editions with Make current, Close (confirmed, with its consequences) and Reopen, and creates draft editions. The edition selector lives in the account menu and shows only when more than one edition exists; a closed edition shows a non-dismissable read-only notice in the shell.
 
-Judging hours are in Event settings (`/settings/event?tab=judging`) and retain
-the `queue:admin` gate. `/queue/settings` preserves saved links by directing
-them there. `/queue/rooms` remains available as the room configuration page;
+Judging hours are in Event settings (`/settings/event?tab=dates`) and retain
+the `queue:admin` gate. `/queue/settings` redirects to the judging alerts
+(`/settings/event?tab=notifications`). `/queue/rooms` remains available as the room configuration page;
 it is embedded in Queue operations' Room configuration tab and has no sidebar entry of its own.
 
 The Home overview keeps the active countdown without a separate milestones list.
@@ -484,7 +549,7 @@ one labeled sibling link with the live count of available people. Opening hours
 (`/help-desk/hours`, `HELPDESK_MANAGE`), Coverage
 (`HELPDESK_COVERAGE`) and My support profile (server eligibility, including
 accepted mentors before confirmation) stay in the header menu. The latter
-opens `/settings/profile?tab=public` (the help desk settings sit under the public profile editor; `?tab=help-desk` still resolves there); `/help-desk/profile` still redirects.
+opens `/settings/profile?tab=mentoring` (`?tab=help-desk` resolves there too); `/help-desk/profile` redirects there.
 
 Published `/help-desk/requests` and `/help-desk/inbox` entries render the same
 selector. `?tab=mine|open|claims` restores selection; request-row links preserve
@@ -523,7 +588,7 @@ separate saves. Explicit help desk publication makes the helper and stated
 schedule browsable without creating a diary contact or changing networking
 sharing consent (H61–H63).
 
-The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59).
+The Logistics `/logistics/rsvps` destination is labeled **RSVP y dietas** in both the sidebar and page header, and holds the RSVP and Dietas views ([`catering-rsvp.md`](./catering-rsvp.md#rsvp-and-diets-page)).
 
 At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/others/rsvps`, using the same root-stack push and native back navigation as notification preferences (H59, H55).
 
@@ -557,8 +622,8 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/challenge/:id` | `/event` (public: `/`) |
 | `/applications/:id` | `/applications` |
 | `/audit/:id` | `/audit` |
-| `/challenges/:id` | `/challenges` |
-| `/enterprises/:id` | `/enterprises` |
+| `/challenges/:id` | `/sponsor-logistics?tab=challenges` |
+| `/enterprises/:id` | `/enterprises` (none on a representative's only company) |
 | `/gallery/:id` | `/gallery` |
 | `/my-applications/:id` | `/my-applications` |
 | `/my-project/:id` | `/my-project?view=all` |
@@ -573,3 +638,21 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 no header. `DrilldownBackButton` stays for in-page state (permissions role,
 live-activities settings): it is a state change, not a route, and is styled like
 `BackLink`.
+
+### Dates and times
+
+`?tab=dates` is the event's calendar: one row per date, grouped by the day it
+falls on and ordered by time, with undated rows last. A row opens in place to
+change its date, one at a time, and moves to its new day when it closes; until
+the save it shows the previous date. `event:manage`, `presence:manage`,
+`queue:admin` and `applications:manage` each show their own rows;
+`applications:manage` alone does not open the section. Quick search finds each
+date by name, opening on its row.
+
+The common entry time, project creation and project submissions follow the event
+start, hacking start and hacking end. Their row says so, and opening it offers
+that or a date of its own. An undated row proposes the day of the closest date
+before it; that day is saved only once a time or day is picked.
+
+All rows save together through `PATCH /api/event/dates`
+([event configuration](./event-config-wallet.md)).

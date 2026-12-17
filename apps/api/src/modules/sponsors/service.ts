@@ -477,6 +477,7 @@ export interface EnterpriseMember {
   sponsorId: number;
   userId: number;
   name: string | null;
+  surname: string | null;
   email: string;
   joinedAt: Date;
 }
@@ -489,7 +490,7 @@ export async function listEnterpriseMembers(
   await assertEnterpriseScope(pool, actorId, enterpriseId);
   await getEnterprise(enterpriseId); // 404 if it doesn't exist
   const { rows } = await pool.query(
-    `SELECT s.id AS sponsor_id, s.user_id, u.name, u.email, s.joined_at
+    `SELECT s.id AS sponsor_id, s.user_id, u.name, u.surname, u.email, s.joined_at
        FROM sponsors s
        JOIN users u ON u.id = s.user_id
       WHERE s.enterprise_id = $1
@@ -501,6 +502,7 @@ export async function listEnterpriseMembers(
     sponsorId: Number(r.sponsor_id),
     userId: Number(r.user_id),
     name: (r.name as string | null) ?? null,
+    surname: (r.surname as string | null) ?? null,
     email: String(r.email),
     joinedAt: r.joined_at as Date,
   }));
@@ -543,7 +545,7 @@ export async function addEnterpriseMember(
     // receive a new sponsor relation, ticket, or audit row while its
     // identity-bearing graph is being scrubbed.
     const { rows: userRows } = await client.query(
-      `SELECT id, name, email FROM users
+      `SELECT id, name, surname, email FROM users
         WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
         FOR UPDATE`,
       [userId],
@@ -572,6 +574,9 @@ export async function addEnterpriseMember(
     await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, actorId, {
       enterpriseId,
     });
+    await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED, actorId, {
+      enterpriseId,
+    });
     const ticketAccess = await reconcileTicketAccess(client, userId);
     await audit(client, {
       actorId,
@@ -591,6 +596,7 @@ export async function addEnterpriseMember(
     sponsorId: Number(member.id),
     userId,
     name: (user.name as string | null) ?? null,
+    surname: (user.surname as string | null) ?? null,
     email: String(user.email),
     joinedAt: member.joined_at as Date,
   };
@@ -631,6 +637,12 @@ export async function removeEnterpriseMember(
         userId,
       });
     }
+    // H46: leaving the company ends judging it, including a former outside entry.
+    await client.query(`DELETE FROM enterprise_judges WHERE enterprise_id = $1 AND user_id = $2`, [
+      enterpriseId,
+      userId,
+    ]);
+    await revokeJudgeRuleIfUnlinked(client, userId, enterpriseId, actorId);
     // H8: only revoke the Sponsor role once no enterprise affiliation remains
     // — a rep linked to several enterprises keeps sponsor access via any one.
     const { rows: remaining } = await client.query(
@@ -675,6 +687,8 @@ export interface EnterpriseJudge {
   email: string;
   addedAt: Date;
   addedBy: number | null;
+  /** Judges without belonging to the company, so without portal access. */
+  external: boolean;
 }
 
 function judgeRow(r: Record<string, unknown>): EnterpriseJudge {
@@ -685,10 +699,11 @@ function judgeRow(r: Record<string, unknown>): EnterpriseJudge {
     email: String(r.email),
     addedAt: r.added_at as Date,
     addedBy: r.added_by == null ? null : Number(r.added_by),
+    external: r.external === true,
   };
 }
 
-/** The enterprise's judge roster: any user, not only its sponsor reps. */
+/** Everyone who judges the company: its members and its outside judges (H46). */
 export async function listEnterpriseJudges(
   enterpriseId: number,
   actorId: number | null,
@@ -696,10 +711,11 @@ export async function listEnterpriseJudges(
   await assertEnterpriseScope(pool, actorId, enterpriseId);
   await getEnterprise(enterpriseId); // 404 if it doesn't exist
   const { rows } = await pool.query(
-    `SELECT ej.user_id, u.name, u.surname, u.email, ej.added_at, ej.added_by
-       FROM enterprise_judges ej
-       JOIN users u ON u.id = ej.user_id
-      WHERE ej.enterprise_id = $1
+    `SELECT j.user_id, u.name, u.surname, u.email, j.added_at, j.added_by,
+            NOT j.member AS external
+       FROM enterprise_judge_links j
+       JOIN users u ON u.id = j.user_id
+      WHERE j.enterprise_id = $1
         AND u.account_state = 'active' AND u.anonymized_at IS NULL
       ORDER BY u.name NULLS LAST, u.surname NULLS LAST, u.email`,
     [enterpriseId],
@@ -760,10 +776,11 @@ export async function addEnterpriseJudge(
       after: { userId },
     });
     const { rows: judges } = await client.query(
-      `SELECT ej.user_id, u.name, u.surname, u.email, ej.added_at, ej.added_by
-         FROM enterprise_judges ej
-         JOIN users u ON u.id = ej.user_id
-        WHERE ej.enterprise_id = $1 AND ej.user_id = $2
+      `SELECT j.user_id, u.name, u.surname, u.email, j.added_at, j.added_by,
+              NOT j.member AS external
+         FROM enterprise_judge_links j
+         JOIN users u ON u.id = j.user_id
+        WHERE j.enterprise_id = $1 AND j.user_id = $2
           AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
       [enterpriseId, userId],
     );
@@ -775,6 +792,24 @@ export async function addEnterpriseJudge(
     broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {}),
   ]);
   return judge;
+}
+
+/** H8: revoke only once the user judges no company of this edition. */
+async function revokeJudgeRuleIfUnlinked(
+  client: Parameters<typeof lockRoleGraph>[0],
+  userId: number,
+  enterpriseId: number,
+  actorId: number | null,
+): Promise<void> {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
+      WHERE j.user_id = $1 AND e.event_key = current_edition() LIMIT 1`,
+    [userId],
+  );
+  if (rowCount) return;
+  await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_REMOVED, actorId, {
+    enterpriseId,
+  });
 }
 
 /** Remove a judge; their contextual access to the enterprise's rooms goes with it. */
@@ -802,17 +837,7 @@ export async function removeEnterpriseJudge(
     if (!rowCount) {
       throw new NotFoundError("User is not a judge for this enterprise", { enterpriseId, userId });
     }
-    // H8: revoke only once no judge assignment of this edition remains.
-    const { rows: remaining } = await client.query(
-      `SELECT 1 FROM enterprise_judges ej JOIN enterprises e ON e.id = ej.enterprise_id
-        WHERE ej.user_id = $1 AND e.event_key = current_edition() LIMIT 1`,
-      [userId],
-    );
-    if (remaining.length === 0) {
-      await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_REMOVED, actorId, {
-        enterpriseId,
-      });
-    }
+    await revokeJudgeRuleIfUnlinked(client, userId, enterpriseId, actorId);
     const ticketAccess = await reconcileTicketAccess(client, userId);
     await audit(client, {
       actorId,

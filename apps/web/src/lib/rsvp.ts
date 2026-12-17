@@ -45,7 +45,7 @@ export function rsvpBody(items: readonly RsvpItem[], draft: RsvpDraft) {
   };
 }
 
-export function rsvpWhen(item: RsvpItem, lang: Language): string {
+export function rsvpWhen(item: Pick<RsvpItem, "date">, lang: Language): string {
   return `${formatEventDate(item.date, lang, "weekdayDayMonthText")}, ${formatEventDate(item.date, lang, "clock")}`;
 }
 
@@ -151,14 +151,4 @@ export function settingsDraftError(draft: RsvpSettingsDraft): "rsvpKindsRequired
   if (draft.enabled && draft.kinds.length === 0 && draft.roleIds.length === 0)
     return "rsvpKindsRequired";
   return null;
-}
-
-/** GET /api/logistics/rsvps/:activityId/people: everyone asked, with their answer. */
-export interface RsvpPerson {
-  userId: number;
-  name: string | null;
-  surname: string | null;
-  kind: RsvpKind;
-  enterprise: string | null;
-  state: RsvpAnswer | "unanswered";
 }

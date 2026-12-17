@@ -8,7 +8,7 @@ export default function QueueRoomsPage() {
   const router = useRouter();
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "window") {
-      router.replace("/settings/event?tab=judging");
+      router.replace("/settings/event?tab=dates");
     }
   }, [router]);
   return <RoomManagement />;

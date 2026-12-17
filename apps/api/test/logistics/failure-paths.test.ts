@@ -244,7 +244,7 @@ describe("H27 accreditations per hour", () => {
       newBadgeId: "HOUR-2",
       reason: "lost",
     });
-    await post("/api/accreditation/remove", staff, { userId: uid, reason: "returned" });
+    await post("/api/accreditation/remove", staff, { userId: uid });
     const { hourlyFlow } = await import("../../src/modules/logistics/stats.js");
     expect((await hourlyFlow()).accreditations).toEqual([
       { bucket: "2026-01-01T09:00:00.000Z", n: 1 },

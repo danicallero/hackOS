@@ -720,21 +720,29 @@ export function ScheduleDetailScreen({
                   </View>
                 ) : null}
 
-                {(detailItem?.speakers ?? []).length > 0 ? (
+                {(detailItem?.speakers ?? []).length + (detailItem?.guestSpeakers ?? []).length >
+                0 ? (
                   <View style={{ gap: space.xs }}>
                     <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
                     <ProfileRows
-                      items={(detailItem?.speakers ?? []).map((speaker) => ({
-                        key: String(speaker.userId),
-                        userId: speaker.userId,
-                        name: speaker.name,
-                        firstName: speaker.firstName,
-                        surname: speaker.surname,
-                        uri: speaker.avatarUrl,
-                        subtitle:
-                          speaker.enterprises.map((company) => company.name).join(" · ") || null,
-                        href: `/people/${speaker.userId}`,
-                      }))}
+                      items={[
+                        ...(detailItem?.speakers ?? []).map((speaker) => ({
+                          key: String(speaker.userId),
+                          userId: speaker.userId,
+                          name: speaker.name,
+                          firstName: speaker.firstName,
+                          surname: speaker.surname,
+                          uri: speaker.avatarUrl,
+                          subtitle:
+                            speaker.enterprises.map((company) => company.name).join(" · ") || null,
+                          href: `/people/${speaker.userId}` as const,
+                        })),
+                        ...(detailItem?.guestSpeakers ?? []).map((name) => ({
+                          key: `guest:${name}`,
+                          name,
+                          uri: null,
+                        })),
+                      ]}
                     />
                   </View>
                 ) : null}

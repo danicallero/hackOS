@@ -792,58 +792,6 @@ describe("GET /api/logistics/dietary", () => {
   });
 });
 
-describe("GET /api/logistics/rsvps/:activityId/people", () => {
-  it("lists every eligible person asked with their answer, and nobody else", async () => {
-    const stats = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
-    const meal = await activity({ kinds: ["sponsor", "mentor"] });
-    await activity({ kinds: [] });
-    const yes = await person("sponsor");
-    const silent = await person("mentor");
-    await person("staff"); // not asked
-    await person("participant"); // never asked about a meal
-    await putAnswers(yes, [{ activityId: meal, answer: "yes" }]);
-
-    const res = await app.inject({
-      method: "GET",
-      url: `/api/logistics/rsvps/${meal}/people`,
-      headers: asUser(stats),
-    });
-    expect(res.statusCode).toBe(200);
-    const people = res.json().people as { userId: number; state: string; kind: string }[];
-    expect(people.map((p) => [p.userId, p.state, p.kind]).sort()).toEqual(
-      [
-        [yes, "yes", "sponsor"],
-        [silent, "unanswered", "mentor"],
-      ].sort(),
-    );
-    expect(JSON.stringify(res.json())).not.toMatch(/intolerance|notes/i);
-
-    const summary = await app.inject({
-      method: "GET",
-      url: "/api/logistics/rsvps",
-      headers: asUser(stats),
-    });
-    expect(summary.json().activities[0].scheduleId).toEqual(expect.any(Number));
-  });
-
-  it("needs logistics statistics access and an asked activity", async () => {
-    const meal = await activity({ kinds: ["sponsor"] });
-    const denied = await app.inject({
-      method: "GET",
-      url: `/api/logistics/rsvps/${meal}/people`,
-      headers: asUser(await createUser()),
-    });
-    expect(denied.statusCode).toBe(403);
-    const stats = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
-    const missing = await app.inject({
-      method: "GET",
-      url: "/api/logistics/rsvps/999999/people",
-      headers: asUser(stats),
-    });
-    expect(missing.statusCode).toBe(404);
-  });
-});
-
 describe("GET /api/logistics/rsvps", () => {
   it("counts only eligible, real people by kind and answer", async () => {
     const stats = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);

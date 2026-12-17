@@ -93,6 +93,8 @@ beforeEach(async () => {
       disconnect() {}
     },
   );
+  // Wide enough for the table, so the phone list does not repeat every row.
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   get.mockImplementation(async (path, options) => {
     if (path !== "/api/invites/directory") return [];
     const query = (options as { query: { offset: number; limit: number } }).query;
@@ -114,6 +116,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   get.mockReset();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });

@@ -18,7 +18,6 @@ import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { clearOfflineQueue } from "@/lib/offline-queue";
 import {
   type AccountRemovalEligibility,
   type AccountRemovalProgress,
@@ -26,13 +25,11 @@ import {
   clearWebAccountData,
   saveAccountRemovalProgress,
 } from "@/lib/privacy-removal";
-import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
 /** The profile's Danger zone section owns the heading; this is its body. */
 export function DangerZone() {
   const { t } = useLocale();
-  const me = useMe();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [pinSent, setPinSent] = useState(false);
@@ -53,34 +50,14 @@ export function DangerZone() {
   useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
 
   async function finishLocalAccountClosure(
-    action: AccountRemovalProgress["action"],
     pendingCleanup: boolean,
     message?: string,
     progress?: AccountRemovalProgress,
   ) {
-    let localCleanupFailed = false;
-    if (me?.id === undefined) {
-      // Without a verified owner there is no safe queue namespace to clear.
-      // Never broaden this into deleting another account's queue.
-      localCleanupFailed = true;
-    } else {
-      try {
-        await clearOfflineQueue(me.id);
-      } catch {
-        localCleanupFailed = true;
-      }
-    }
     clearWebAccountData();
-    const savedProgress =
-      progress ??
-      (localCleanupFailed ? { action, status: "device_cleanup_pending" as const } : null);
-    if (savedProgress) saveAccountRemovalProgress(savedProgress);
-    if (pendingCleanup || message || localCleanupFailed) {
-      toast.info(
-        message ??
-          t(localCleanupFailed ? "accountRemovalDeviceCleanupPending" : "accountRemovalPending"),
-        { compactTitle: t("toastCloseAccount") },
-      );
+    if (progress) saveAccountRemovalProgress(progress);
+    if (pendingCleanup || message) {
+      toast.info(message ?? t("accountRemovalPending"), { compactTitle: t("toastCloseAccount") });
     }
     try {
       // The API already revoked the session before external cleanup. This is
@@ -173,7 +150,6 @@ export function DangerZone() {
         });
       }
       await finishLocalAccountClosure(
-        action,
         progress !== undefined,
         progress?.status === "pending_exit"
           ? action === "anonymize"
@@ -196,7 +172,7 @@ export function DangerZone() {
         apiErrorReason(error) === "removal_storage_pending" ||
         error.status >= 500;
       if (ambiguousOutcome) {
-        await finishLocalAccountClosure(action, true, undefined, { action, status: "processing" });
+        await finishLocalAccountClosure(true, undefined, { action, status: "processing" });
         return;
       }
       if (apiErrorReason(error) === "removal_pin_expired") {

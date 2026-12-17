@@ -22,7 +22,7 @@ import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { capabilityDescription, prettifyCapability } from "@/lib/capability-presentation";
+import { capabilityTitle } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { rolesApi } from "@/lib/roles-api";
@@ -153,7 +153,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         ) : (
           <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
-              <li key={c}>{capabilityDescription(c, t) || prettifyCapability(c, t)}</li>
+              <li key={c}>{capabilityTitle(c, t)}</li>
             ))}
           </ul>
         )}

@@ -477,8 +477,8 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   canvas, regardless of how narrow the page body is.
 - **Language and theme are ghost controls.** Language is a globe + code menu
   (radio list of names), theme an icon menu; both sit after the session button
-  with 8/12 px gaps. A language field inside a form (signup) drives the page
-  language too. The first Tab stop is a "Skip to content" link targeting the
+  with 8/12 px gaps. A language field inside a form (signup, invite claim) drives
+  the page language too. The first Tab stop is a "Skip to content" link targeting the
   page's `main#main-content`.
 - **One footer.** `PublicFooter` (legal links, same container as the bar) closes
   landing, legal and auth pages; do not inline another.
@@ -493,7 +493,7 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
 
 ### Branding a deployment
 
-A deployment's look comes from four places; change nothing else:
+A deployment's look comes from these places; change nothing else:
 
 | What | Where |
 |---|---|
@@ -501,6 +501,7 @@ A deployment's look comes from four places; change nothing else:
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
+| Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |
 
 The mobile app's mark, in its icon and in the middle of the wallet code, is
 `apps/mobile/assets/images/iso.svg` (the icon bundles carry their own copy).
@@ -509,6 +510,25 @@ Auth screens sit on `--hackos-auth-canvas` (the edition's sky, the page
 background in dark mode) with the card on the theme surface, so a new palette
 restyles them with no component change. The HackUDC brand and artwork are not
 open-licensed: see `BRANDING.md` for what a fork must replace.
+
+### Link previews
+
+A shared link previews where it goes (`/og`, 1200×630): the event lockup at the
+top left, the destination as one large headline, and at most one fact (a form's
+deadline, a challenge's sponsor, otherwise the event dates; the event's own card
+leads with the dates and adds the venue). A light oversized mark enters from the
+right at the card's full height, so its top and bottom strokes run along the
+edges and are never cut, until half of its lighthouse shows. The card stays
+readable at 500 px wide, with no description paragraph, feature list or domain.
+
+- `lib/share-destination.ts` maps every route to a destination; a new route
+  needs an entry there (its test fails otherwise).
+- Only anonymous public reads feed it. Private records preview as their section:
+  no person, id, token or code reaches the text or the image URL.
+- `src/proxy.ts` gives the root layout the requested path; a page that names its
+  own record calls `shareMetadata(destination)`.
+- Language: the visitor's preference, then `Accept-Language`, then Spanish
+  (crawlers send neither).
 
 ## 3. Containers
 
@@ -544,6 +564,15 @@ Choose layout and spacing first; a card needs a
 bounded unit to justify it. Never put a bordered card around every member or
 challenge inside another section. Names, preferences and mandatory flags are
 ordinary text, not status pills; reserve badges for meaningful changing state.
+
+**Counts beside titles.** A number earns its place only when it changes what
+the reader does: progress against a quota ("1 of 3"), pending items that need
+action (including tab and filter badges), or the size of a result while a
+search or filter is active. Never total the rows of a short list that is
+already on screen; the size of a paginated population that organizers track
+(registered people) stays under the page title. A count or state beside a section title goes in `SectionCard`'s
+`state`, which shares the title's baseline (`.heading-pair` in `globals.css`);
+do not build a second title-plus-count row.
 
 ### Authenticated navigation
 
@@ -586,8 +615,8 @@ ordinary text, not status pills; reserve badges for meaningful changing state.
 
 ```tsx
 <SectionCard
-  title={t("roomQueues")}
-  state={<span className="type-meta tabular-nums">{rooms.length}</span>}
+  title={t("yourSlots")}
+  state={<span className="type-meta tabular-nums">{t("slotsClaimedCount", { held, limit })}</span>}
   action={<Button variant="outline">{t("viewAll")}</Button>}
 >
   {children}
@@ -638,6 +667,15 @@ may instead use `aside`, anchored to the trailing edge level with the title
 - **Descriptions are exceptional.** Add one only for a policy, risk,
   consequence, or unfamiliar state — never to restate the title or enumerate
   the content visible below.
+- **Page-wide settings sit behind a header gear.** A sharing switch,
+  instructions editor or similar setting that applies to the whole page is an
+  item of one gear menu before the primary action, never a row above the
+  content. Show the gear only to people who can change something in it.
+  The instructions themselves are reading content: Markdown, above the sheet,
+  in a section each account can collapse.
+- **Header navigation gives way before the title.** Where the content column is
+  too narrow for title, sibling navigation and actions, `PageHeader` moves the
+  navigation to its own row.
 - **One primary action per scope.** Supporting work uses outline/ghost
   buttons; rare or exceptional actions live in a dropdown/overflow menu.
 - Destructive styling appears only on the destructive action and its
@@ -726,7 +764,7 @@ build a universal page component with domain flags.
 | `PageToolbar` | Lower-level labeled control region for specialized operational controls that do not fit the list composition. |
 | `TabBar` | One segmented selector using Radix Tabs. `full` distributes width; `content` hugs labels. Same selection/focus behavior. |
 | `SectionCard` | Common heading/state/actions/body; `plain` for related open sections, bounded default for independent objects. |
-| `FormActions` | Actual save status first, secondary actions then Save last; one pending spinner, owned by the submit button. Save is the scope's ⌘S target (§9). |
+| `FormActions` | Actual save status first (empty until the first change), secondary actions then Save last; one pending spinner, owned by the submit button. Save is the scope's ⌘S target (§9). |
 | `Modal` / `AlertModal` / `SidePanelEditor` | Shared geometry and focus/close behavior; content-driven size. Domain dirty/pending guards remain with the editor. |
 
 Users and application responses consume `ListToolbar`; the generic `DataTable`
@@ -837,7 +875,9 @@ repeats the active state (Today appears only when it moves you somewhere).
   settings does not add a second vertical rail beside the app sidebar:
   `/settings/event` is a plain list of the sections the caller may manage, and
   `?tab=<section>` opens one section with a back link in the header context slot; a section's own views
-  stay horizontal tabs. The same layout serves desktop and mobile. Use
+  stay horizontal tabs. Settings forms are titled blocks of rows
+  (`SettingsSection` with `RowGroup`), title beside the rows from `md`, on the
+  open page without an outer card, with one Save per section. The same layout serves desktop and mobile. Use
   meaningful labels and keyboard arrow navigation. Deep links, per-category save
   scope and the dirty-section guard (links, browser Back and unload) are
   retained (#932).
@@ -928,8 +968,11 @@ edge, with Save last. At narrow widths the groups wrap without changing this
 reading order. The button owns the pending spinner; the adjacent state text
 does not duplicate it. Autosave without a button keeps its own indicator.
 This is the shared action-bar anatomy, not a per-page choice.
-The initial loaded data is saved; a real edit becomes unsaved; request start
-becomes saving; only a successful response becomes saved. Failure retains the
+Nothing is shown until the first change, also when a saved draft is reopened: a
+"Saved" nobody caused reads as a claim about work not yet done. A real edit becomes
+unsaved; request start becomes saving; only a successful response becomes saved.
+`useSaveMade` owns this rule for `SaveStatus` and the judging form, and the
+live region stays mounted while empty so later states are announced. Failure retains the
 input and shows an inline error, plus optional toast. Never show saved merely
 because the button was clicked. A category's sections share one form,
 transaction and dirty guard; independently saved resources retain their own
@@ -1077,8 +1120,8 @@ anything else.
 | A horizontal tab bar | `TabBar` (scrolls itself when the triggers outgrow the container) | Bare `TabsList` with a per-page `overflow-x-auto` wrapper or `flex-wrap`, which the fixed pill height clips |
 | A group of adjacent actions | `ActionGroup` (wraps with the shared 8 px gap) | Repeated per-page flex/gap wrappers with divergent wrapping |
 | An icon-only action | `IconButton` (localized `label`, token-backed hit area) | A bare `<button>` or `Button` with a hand-written `size-*` override |
-| A combobox/multi-select inside a `Modal` or `SidePanelEditor` | `MultiSelect`/`UniversityPicker`/`UserPicker`/`EntityCombobox` with `inDialog` | The same control without it — its list then either can't scroll or spills outside the overlay |
-| An interactive overlay inside another overlay | Use the shared `DropdownMenu`, `Select`, or `Popover`; their content stays in the nearest overlay scope. Give a common combobox `inDialog` so its list uses the same scope | A body-ported child that steals focus, clips, or makes the parent dismiss when its trigger is clicked again |
+| A combobox/multi-select inside a `Modal` or `SidePanelEditor` | `MultiSelect`/`UniversityPicker`/`UserPicker`/`EntityCombobox`, with no extra props | A hand-rolled `absolute` list, which the dialog's scroller cuts |
+| An interactive overlay inside another overlay | Use the shared `DropdownMenu`, `Select`, or `Popover`; their content stays in the nearest overlay scope (see Lists that open) | A body-ported child that steals focus, clips, or makes the parent dismiss when its trigger is clicked again |
 | Pick one row from a table-backed list (users, enterprises, activities, …) | `UserPicker` (server-searched) or `EntityCombobox` (client-filtered, already-fetched list) | A `Select` dumping every row flat — unusable once the table grows past a handful of rows |
 | A set of same-shaped objects users drill into (esp. mobile) | Cards / drill-down list rows | A horizontally scrolling table |
 | Zero-state | `EmptyState` (title, optional line, one direct CTA) | Prose explaining where to navigate, or an icon in a tinted circle |
@@ -1093,6 +1136,25 @@ there; domain behavior never belongs in the primitives. Project-specific
 compositions wrap them in `components/common/`. If a widget is needed twice,
 it moves to `components/common/` — one canonical component configured by props,
 never a forked second version.
+
+### Lists that open (select, menu, combobox)
+
+A list belongs to the window, not to the panel that holds its trigger. It may
+extend past a dialog's edges; it is never squeezed, cut or given its own tiny
+scroll because the dialog is short.
+
+- Use `Select`, `DropdownMenu`, `Popover` or the shared pickers. Never position a
+  list by hand (`absolute` + `z-50`).
+- The overlay only provides the focus and scroll-lock scope (the portal
+  container). Never pass it as `collisionBoundary`.
+- A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
+  does not. A `transform` on the panel makes it the containing block of the
+  list, so `overflow-hidden` there cuts every list.
+- A list is capped by Radix's `available-height` and `available-width`, and long
+  option names wrap.
+- Verify in a real browser at 390 px and desktop, from the **shortest** dialog
+  that uses the control, with a long option name
+  (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
 
 ## 6. Tables, forms, and states
 
@@ -1169,6 +1231,23 @@ Tables and lists:
   text and drops out of the navigation order instead of offering a dead editor.
 - Batch operations that can partially fail report a durable result panel
   (skipped rows + reasons), not only a toast.
+- **Management tables follow Rooms** (`DataTable` with `grid`: Rooms,
+  Enterprises, Badges, Announcements, Reports, Reviews, Invitations, Libraries,
+  certificates and Company tags). The table sits open on the page under a tinted header, with
+  hairlines and no frame or boxed controls in cells. Short fields are edited in
+  place (`InlineTextCell`, `InlineSelectCell` on `editable` columns); state is a
+  dot and label, with its date beside it rather than in a second column. Each row
+  ends in a labelled Edit and a "⋯" menu (`EditableRowActions`), or in icons
+  (`icons`) when the row has at most three actions. A view has one export button. Search, filters
+  and the create action share one toolbar row; narrow screens show the name, one
+  line of metadata and the menu, with create in the page header. When the
+  container gets tight, hide the least useful column instead of scrolling.
+  Drop what a row cannot use: no Edit when nothing but the name is editable (the
+  name is edited in place) or when the record is closed, and the one action the
+  table exists for stays visible in its place (Review session, Mark handled).
+  The programme sheet keeps its own frame, sticky header and frozen columns.
+  Totals close the table in one row under a heavier rule (`TOTALS_ROW`), never in
+  the header.
 - In a table whose order carries meaning (a run-of-show ordered by time), a row
   is added *where it belongs*: a hairline between two rows reveals a "+" that
   inserts a draft row in that slot, and the slot supplies what the position
@@ -1847,10 +1926,20 @@ In the mobile editor, top to bottom:
 Every option row shows its current value, with "and N more" for lists, so the
 form can be reviewed without opening anything.
 
-The web editor keeps the same fields and rules in a side panel: title, times,
-type, location and description first; then audience, publication, scanning and
-Live Activity; speakers, companies, RSVP, notes and coordinators under "More
-options".
+The web editor is the same creator in a side panel, with its grouped cards, row
+symbols, round check rows and full-width Confirm in subviews, the header symbol in a
+circle with no rule under it
+(`components/common/form-rows.tsx`): title and language menu;
+starts and ends; location and description; then Options with type, audience,
+publishing, attendance, speakers and companies, sponsorship and staff
+information. Every row shows its current value. A row opens its subview in the
+same panel, with a back control, Done and Escape returning to that row; one Save
+on the main view persists everything. Sponsorship (normal item, slot, reference
+and the company that holds the slot) exists only on web. An invalid save shows
+the reason at its field or row, opens the group that holds it and focuses it,
+and closing with edits asks before discarding them. Publishing is Draft, Scheduled
+or Published in one click, with the date under Scheduled; the title and the
+description are written without a box.
 
 ### Wallet pass (H28)
 
@@ -2036,4 +2125,4 @@ and line), following the calendar convention; event categories retain their own
 colors and are never recolored because they overlap the current time.
 
 
-Account beside a navigation rail follows Contacts: leading native title, trailing Wallet action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+Account beside a navigation rail follows Contacts: leading native title, trailing Ticket action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).

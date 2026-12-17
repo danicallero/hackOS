@@ -252,15 +252,14 @@ header. A shared save footer pairs the submit button with the persistent save
 state; successful saves also use the app's Sileo toast. Forms retain native Enter
 submission from inputs. Multi-column fields align at the start so helpers do not
 move neighboring labels or controls. The danger zone keeps the three-stage event-wide reset
-confirmation (H16–H40/H53). Judging timing lives in Event settings → Judging window, on the separate
-`/api/queue/settings` resource (`QUEUE_ADMIN`, audited as `queue_settings`): the judging hours, the pre-call
+confirmation (H16–H40/H53). Judging hours live in Event settings → Dates and times, and share the
+`/api/queue/settings` resource (`QUEUE_ADMIN`, audited as `queue_settings`) with the pre-call
 notice (notify a team when its estimated wait is under N minutes, 0–240) and the called-too-long staff warning
 (1–240). The automatic reminder and Live Activity timings are in Event settings → Notifications and → Live Activities.
 
-Event is split into General (identity), Schedule (paired event/hacking dates,
-countdown preview, email reminder) and Participants (project creation and
-editing dates) views that share one save; a validation error on a hidden view
-reveals it. A form inside a settings card sets `--form-footer-bg` so its sticky
+Every date is in Dates and times
+([navigation](./navigation.md#dates-and-times)) and saves through one resource,
+described [below](#event-dates-h11-h17-h24-h39-h47-h52). A form inside a settings card sets `--form-footer-bg` so its sticky
 footer matches the card instead of the shell. Every populated date shows the event
 timezone; previews follow the draft timezone before saving. Venue and Wi-Fi
 share one save action at the end. Presence-policy consequences stay beside the
@@ -316,11 +315,33 @@ no cookie at all. The Apple Wallet badge is a same-tab link: the browser must
 hand the `.pkpass` response to Wallet without creating a blank tab that the
 holder has to close manually.
 
+## Event dates (H11, H17, H24, H39, H47, H52)
+
+`GET /api/event/dates` reads the event's dates, the judging window and, with
+`applications:manage`, each application form's window. `PATCH /api/event/dates`
+takes any subset of them and commits everything in one transaction, with one
+audit row per owner (`event_config`, `queue_settings`, `application`), or stores
+nothing. It accepts `Idempotency-Key`. A 403 names every field whose capability
+is missing.
+
+The order rules live in `packages/shared/src/event-dates.ts`, used by both the
+API and the form: the event, hacking and judging end after they start, project
+submissions close after creation opens, and the email goes out before the event
+starts. An application window closes after it opens. A 400 names the pair
+(`later`, `earlier`). Only a pair the request changes is checked, so an older
+conflict does not block someone who cannot edit it. Nothing else
+relates one phase to another. Submissions may close after judging starts: the form
+warns on that row, without blocking the save, because queues are generated from
+the projects already submitted and later ones do not join them on their own.
+
+`projectDraftsOpenAt` and `projectSubmissionsCloseAt` are null while they follow
+hacking. The common entry time is always its own instant; the form ties it to
+the event start while both are equal.
+
 ## Pre-event email reminder (H45, H52)
 
-The Event tab includes an email-reminder section in its existing form. Its
-switch and send date share the category's Save changes action and unsaved-change
-guard. `PUT /api/event` accepts optional `eventReminderScheduledAt` (ISO instant;
+The reminder is one more row of Dates and times: it is not sent, or it has a
+send date. `PATCH /api/event/dates` and `PUT /api/event` accept optional `eventReminderScheduledAt` (ISO instant;
 null cancels). Event identity, dates, reminder and audit commit together. The
 field requires `EVENT_MANAGE`; scheduling needs a non-empty name and a future
 send time before `event_starts_at`. Scheduling and the due worker use the
@@ -484,8 +505,7 @@ Primary provider references:
 ## Web category ownership
 
 Event settings is a list of capability-gated categories (`/settings/event`) and
-opens one bounded category at a time (`?tab=`) with a back link; leaving a category with unsaved edits (back link, browser Back, sidebar) asks for confirmation. Judging hours live at `?tab=judging`, require `queue:admin`,
-and save the separate queue settings resource. Wallet has one Save changes
+opens one bounded category at a time (`?tab=`) with a back link; leaving a category with unsaved edits (back link, browser Back, sidebar) asks for confirmation. Every event date lives at `?tab=dates`; judging hours there require `queue:admin`. Wallet has one Save changes
 action shared by its Fields and Appearance views. Images and delivery are
 separate views; `?tab=wallet&wallet=appearance|artwork|delivery` preserves
 shareable subview links and browser history. It saves the two

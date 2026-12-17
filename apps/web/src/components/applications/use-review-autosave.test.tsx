@@ -132,6 +132,13 @@ describe("useReviewAutosave", () => {
     expect(current.notes).toBe("next applicant");
   });
 
+  it("never reports the previous applicant's pending save for the next one (H13)", () => {
+    act(() => root.render(<Harness responseId={7} />));
+    act(() => current.setScore(2));
+    act(() => root.render(<Harness responseId={8} />));
+    expect(current.saveState).toBe("saved");
+  });
+
   it("does not report an identical remote snapshot as a change (H13)", () => {
     act(() => root.render(<Harness responseId={7} />));
     let applied = true;

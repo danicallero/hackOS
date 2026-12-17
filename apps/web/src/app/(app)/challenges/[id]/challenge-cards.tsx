@@ -2,6 +2,7 @@
 
 import type { I18nText, Question } from "@hackos/shared/questions";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,11 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
+import {
+  asPrizes as asChallengePrizes,
+  ChallengeContent,
+} from "@/components/public/challenge-view";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -38,6 +44,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
@@ -50,6 +57,7 @@ import {
 } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
@@ -108,7 +116,7 @@ export function EditCard({
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const { tab, setTab } = useUrlTab({
@@ -132,6 +140,7 @@ export function EditCard({
   const [criteriaI18n, setCriteriaI18n] = useState<I18nText>(
     asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
   );
+  const [observations, setObservations] = useState(challenge.observations ?? "");
   const form = useForm<EditValues>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -151,6 +160,7 @@ export function EditCard({
     setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
     setSaveError(false);
     setPrizes(asPrizes(challenge.prizes));
+    setObservations(challenge.observations ?? "");
     setQuestions(asQuestions(challenge.judging_panel_criteria));
     setTitleI18n(asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title)));
     setDescriptionI18n(
@@ -189,6 +199,7 @@ export function EditCard({
               prizes: normalizePrizes(prizes),
             }
           : {}),
+        observations,
         // Only send judgingPanelCriteria when it actually changed — the API
         // rejects any patch that touches it once judging has started (H44),
         // and this field is otherwise always present since Content/Judging
@@ -221,7 +232,8 @@ export function EditCard({
       JSON.stringify(descriptionI18n) !==
         initial(challenge.description_i18n, challenge.description) ||
       JSON.stringify(criteriaI18n) !== initial(challenge.criteria_i18n, challenge.criteria) ||
-      JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)),
+      JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)) ||
+      observations !== (challenge.observations ?? ""),
     judging:
       Boolean(dirtyFields.maxInWaitingArea) ||
       JSON.stringify(questions) !== JSON.stringify(asQuestions(challenge.judging_panel_criteria)),
@@ -229,6 +241,15 @@ export function EditCard({
   };
   const hasUnsavedChanges =
     form.formState.isDirty || dirtyTabs.content || dirtyTabs.judging || dirtyTabs.publish;
+
+  const notes = (
+    <NotesField
+      id="challenge-observations"
+      label={t("challengeObservations")}
+      value={observations}
+      onChange={setObservations}
+    />
+  );
 
   const preview = challenge.enterprise && (
     <ChallengePreview
@@ -274,39 +295,54 @@ export function EditCard({
           </TabBar>
 
           <TabsContent value="content" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("challengeTextsTitle")}>
-              <fieldset disabled={generalDisabled} className="space-y-5 disabled:opacity-60">
-                {generalDisabled && (
-                  <p className="text-muted-foreground text-sm">{t("publicContentFrozenDesc")}</p>
-                )}
-                <MultilingualInput
-                  label={t("titleLabel")}
-                  value={titleI18n}
-                  onChange={setTitleI18n}
+            {generalDisabled ? (
+              <div className="space-y-8 py-6">
+                <Alert>
+                  <InfoIcon aria-hidden="true" />
+                  <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
+                </Alert>
+                <ChallengeContent
+                  description={textForDisplay(descriptionI18n, language)}
+                  criteria={textForDisplay(criteriaI18n, language)}
+                  prizes={asChallengePrizes(prizes)}
                 />
-                <MultilingualInput
-                  label={t("descriptionLabel")}
-                  optional
-                  textarea
-                  value={descriptionI18n}
-                  onChange={setDescriptionI18n}
-                />
-                <MultilingualInput
-                  label={t("publicCriteria")}
-                  hint={<InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>}
-                  optional
-                  textarea
-                  value={criteriaI18n}
-                  onChange={setCriteriaI18n}
-                />
-              </fieldset>
-            </EditorSection>
+                {notes}
+              </div>
+            ) : (
+              <>
+                <EditorSection title={t("challengeTextsTitle")}>
+                  <div className="space-y-5">
+                    <MultilingualInput
+                      label={t("titleLabel")}
+                      value={titleI18n}
+                      onChange={setTitleI18n}
+                    />
+                    <MultilingualInput
+                      label={t("descriptionLabel")}
+                      optional
+                      textarea
+                      value={descriptionI18n}
+                      onChange={setDescriptionI18n}
+                    />
+                    <MultilingualInput
+                      label={t("publicCriteria")}
+                      hint={
+                        <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
+                      }
+                      optional
+                      textarea
+                      value={criteriaI18n}
+                      onChange={setCriteriaI18n}
+                    />
+                  </div>
+                  {notes}
+                </EditorSection>
 
-            <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
-              <fieldset disabled={generalDisabled} className="disabled:opacity-60">
-                <PrizeBuilder value={prizes} onChange={setPrizes} />
-              </fieldset>
-            </EditorSection>
+                <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
+                  <PrizeBuilder value={prizes} onChange={setPrizes} />
+                </EditorSection>
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
@@ -382,8 +418,17 @@ export function EditCard({
                 <BulkEnrollment challengeId={challenge.id} />
               </EditorSection>
             )}
-            <EditorSection title={t("historyTabLabel")}>
-              <VersionHistory challengeId={challenge.id} />
+            <EditorSection
+              title={t("historyTabLabel")}
+              action={
+                <VersionHistory
+                  challengeId={challenge.id}
+                  challengeName={textForDisplay(challenge.title)}
+                  onRestored={onSaved}
+                />
+              }
+            >
+              {null}
             </EditorSection>
             {canAdmin && (
               <EditorSection title={t("dangerZoneTitle")}>
@@ -408,7 +453,7 @@ export function EditCard({
                         toast.success(t("challengeDeleted"), {
                           compactTitle: t("deleteChallenge"),
                         });
-                        router.push("/challenges");
+                        router.push(sponsorLogisticsHref("challenges"));
                       } catch (err) {
                         toast.error(
                           apiErrorText(err, t, t("couldNotDeleteChallenge")),
@@ -445,10 +490,38 @@ export function EditCard({
             }
             className="mr-auto"
           />
-          <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
+          <SubmitButton pending={form.formState.isSubmitting} disabled={!hasUnsavedChanges}>
+            {t("saveChanges")}
+          </SubmitButton>
         </div>
       </form>
     </Form>
+  );
+}
+
+/** Notes to the organisation stay editable after the reveal: they are never public (H71). */
+function NotesField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-2 pt-5">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
+        id={id}
+        rows={3}
+        maxLength={5000}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
   );
 }
 

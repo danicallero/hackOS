@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   // Route changes are React transitions; <ViewTransition> in (app)/template.tsx
   // crossfades the content region (docs/DESIGN.md §2 "Route transitions").
   experimental: { viewTransition: true },
+  // Link previewers read only <head>; streamed metadata would arrive after it.
+  htmlLimitedBots: /.*/,
+  // The share card (app/og) reads the edition palette at runtime.
+  outputFileTracingIncludes: { "/og": ["./src/styles/theme.css"] },
   async rewrites() {
     // #935 Android App Links: generated from deployment env, see the route.
     return [{ source: "/.well-known/assetlinks.json", destination: "/android-assetlinks.json" }];
