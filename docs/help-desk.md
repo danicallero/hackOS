@@ -39,7 +39,7 @@ granting, the seeded Mentor role, else `staff`.
 `published_at`). Name, photo, headline and bio are projected from `users` and
 `user_public_profiles`, never copied. The helper profile is the public profile:
 the bio and every other field are edited only in the public profile editor, and
-`PUT /api/me/helper-profile` takes `published`, `topicIds` and, optionally, `challengeIds` (any eligible helper: the visible challenges, plus the hidden ones of their own company for sponsor representatives, they want alerts and inbox limited to, stored in `helper_profile_challenges`; omitted keeps the set, `[]` clears it, unknown ids, and hidden ones outside the caller's own company, are 400). Turning publication on also sets the public profile's `directory_visible` in the same transaction (audited as `directoryVisible`); unpublishing never unshares. `GET` adds `suggestedInterval` (hacking window, else event window) for prefilling availability, plus `challengeIds`, `challenges` and `challengeOptions`. `PUT /api/me/helper-profile/availability` rejects (400 `availability_before_window`) an interval starting before `suggestedInterval.startsAt`; with no window there is no limit. The helper
+`PUT /api/me/helper-profile` takes `published`, `topicIds` and, optionally, `challengeIds` (any eligible helper: the visible challenges, plus the hidden ones of their own company for sponsor representatives, they want alerts and inbox limited to, stored in `helper_profile_challenges`; omitted keeps the set, `[]` clears it, unknown ids, and hidden ones outside the caller's own company, are 400). Optional `ownChallengesOnly` (sponsor representatives only, else 400; omitted keeps it, stored in `helper_profiles.own_challenges_only`) limits them to every challenge of their company, including ones added later, and overrides `challengeIds`; with no challenges yet they get no requests, and it stops applying when they no longer represent a company. Turning publication on also sets the public profile's `directory_visible` in the same transaction (audited as `directoryVisible`); unpublishing never unshares. `GET` adds `suggestedInterval` (hacking window, else event window) for prefilling availability, plus `challengeIds`, `challenges`, `challengeOptions`, `company` (null unless they represent one) and `ownChallengesOnly`. `PUT /api/me/helper-profile/availability` rejects (400 `availability_before_window`) an interval starting before `suggestedInterval.startsAt`; with no window there is no limit. The helper
 detail (`GET /api/helpdesk/helpers/:userId`) returns the directory's own entry
 as `profile`, honoring the person's per-field switches; publication is the
 consent for help desk readers, who also get the CV (while `share_cv` is on)
@@ -134,7 +134,9 @@ audited history; it does not physically delete the record.
    notified (`fallback`).
    A helper who chose challenges (`helper_profile_challenges`, any eligible
    helper; none means every request) is a candidate only for requests about one
-   of those challenges, and their inbox and claims follow the same set.
+   of those challenges, and their inbox and claims follow the same set. A
+   representative with `own_challenges_only` is a candidate only for requests
+   about any of their company's challenges, with the same effect.
    Sponsors of the request's `challenge` match regardless of category, in
    addition to category matches.
 3b. `preferSponsor` requires a selected challenge. With at least one available

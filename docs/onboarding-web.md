@@ -117,7 +117,7 @@ One switch, **Appear as a mentor**, publishes both the mentor profile and, for
 someone who is also a helper, the help desk profile (H61): saving writes
 `/api/me/mentor-profile` and `/api/me/helper-profile` together. The journey step and My profile ›
 Mentoring are the same form: the areas, the help desk's challenge alerts (only
-hear about some challenges) and the venue plan below it.
+hear about some challenges, or, for a sponsor, only their company's) and the venue plan below it.
 
 `GET/PUT /api/me/mentor-profile` (see [`directory.md`](./directory.md)). The
 editor is the same component in onboarding and in My profile › Public profile

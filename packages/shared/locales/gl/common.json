@@ -153,5 +153,7 @@
   "apiError_sponsor_activity_not_found": "Esta actividade xa non existe.",
   "apiError_sponsor_activity_placed": "A actividade está nun oco.",
   "apiError_version_matches_current": "Esta versión xa coincide co contido actual.",
-  "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público."
+  "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público.",
+  "helpDeskOwnChallengesOnly": "Só peticións dos retos de {company}",
+  "helpDeskOwnChallengesOnlyHint": "Inclúe os que a empresa engada máis adiante. Non te avisaremos doutras dúbidas."
 }
