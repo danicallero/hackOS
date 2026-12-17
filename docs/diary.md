@@ -284,6 +284,9 @@ People are added on mobile, which has the scanner; the web diary shows and
 edits what was saved. Both empty tabs say so: who or what will appear there and
 that it is scanned with the app.
 
+Mobile explains the tab with a tutorial on the first visit; the (?) left of the
+wallet button reopens it (`mobile.md`).
+
 ### Collection
 
 `GET /api/me/diary/sponsors` counts the companies an attendee can collect:

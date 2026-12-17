@@ -38,15 +38,12 @@ export const CONTACT_SCAN_LABELS: ScanActionLabels = {
 export function BadgeLinkActions({
   onNfc,
   onAlternative,
-  onHelp,
   disabled,
   labels = BADGE_LABELS,
   testID = UI_TEST_IDS.scanner.linkBadge,
 }: {
   onNfc: () => void;
   onAlternative: (method: "manual" | "qr") => void;
-  /** Reopens the screen's tutorial from the menu. */
-  onHelp?: () => void;
   disabled: boolean;
   labels?: ScanActionLabels;
   testID?: string;
@@ -86,19 +83,8 @@ export function BadgeLinkActions({
             image: "keyboard",
             attributes: { disabled },
           },
-          ...(onHelp
-            ? [
-                {
-                  id: "help",
-                  title: t("diaryHowItWorks"),
-                  image: "questionmark.circle" as const,
-                  attributes: { disabled },
-                },
-              ]
-            : []),
         ]}
         onPressAction={({ nativeEvent }) => {
-          if (!disabled && nativeEvent.event === "help") onHelp?.();
           if (!disabled && (nativeEvent.event === "manual" || nativeEvent.event === "qr"))
             onAlternative(nativeEvent.event);
         }}

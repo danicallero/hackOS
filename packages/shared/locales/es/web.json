@@ -1371,7 +1371,7 @@
   "myProject": "Mis proyectos",
   "myProjects": "Mis proyectos",
   "myProjectsEmptyTitle": "Aún no tienes proyectos",
-  "myProjectsEmptyDescription": "Aquí tu equipo crea su proyecto, elige los retos y lo envía. Después podrás seguir tus colas para presentarlo al jurado.",
+  "myProjectsEmptyDescription": "Tus proyectos se crean, se envían y se consultan aquí o en la app de hackOS. También verás sus colas para presentarlos al jurado.",
   "projectCreationOpensOn": "Podrás crear proyectos a partir del {date}.",
   "projectCreationClosed": "El plazo para crear proyectos ha terminado.",
   "projectCreationUnavailable": "Ahora mismo no puedes crear proyectos.",

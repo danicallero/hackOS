@@ -1398,7 +1398,8 @@ they are not device screenshots or proof of native toolbar behavior.
   way back. Android draws the page's own wash instead of a blur; reduced motion
   keeps the fade and drops the rise.
 
-- **Empty list (H19, H20).** It says what the page is for, and when creating is not
+- **Empty list (H19, H20).** It says that projects are created, submitted and viewed here or
+  on the web, and when creating is not
   offered, why: `projectCreationHold` (`@hackos/shared/event-dates`) reads the public
   event dates and answers the opening date, the passed deadline or, when the dates do
   not prove a reason (no event access, dates unset, unreadable, or a past edition),
@@ -1407,7 +1408,7 @@ they are not device screenshots or proof of native toolbar behavior.
 ### Event diary (#935)
 
 The first visit opens a three-step tutorial (scan a wristband, see a shared profile,
-collect companies); "How it works" in the scan options menu reopens it. A visit that
+collect companies); the (?) in the header, left of the wallet button on both segments, reopens it, like the one in My queue. A visit that
 starts with a scan, a tag link or another overlay postpones it to the next visit.
 
 `components/diary-screen.tsx`, routed as `app/(tabs)/diary/index.tsx` (its own
@@ -1443,14 +1444,15 @@ scrolls behind it, which turned a dynamic-color title white for a moment over
 the blue scan pill (Activities has the same fix). The native search
 (`headerSearchBarOptions`, `integratedButton` placement) and the favorites
 star, a native `Stack.Toolbar.Button` (`star` / `star.fill`) drawn as the same
-circle as the search button, sit on the right, with a wallet button after them (`wallet.pass`) that opens the
+circle as the search button, sit on the right, after a wallet button (`wallet.pass`, with the tutorial's (?) on its left) that opens the
 badge/ticket wallet in a full-screen modal (`WalletModal` in
 `components/account-wallet.tsx`, the same `WalletScreen` and close button as
 Account's overlay, H28), opened on the badge (`initialPurpose="badge"`), the
 card someone you meet scans; Account opens on the ticket. The ticket and badge
 cards keep fixed sides (ticket left, badge right): a swipe left goes to the
-badge, and each card's slide follows from its own index. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
-`LegacyScreenHeader`: the title, a glass star toggle, the wallet button and the search button that
+badge, and each card's slide follows from its own index. iOS 26 folds bar items that do not fit into a "…" menu, so the title
+is `title2` below 400pt and follows the text setting only from 440pt. The wallet button stays on Companies. On iOS 26, search uses the same native `integratedButton` as Schedule: expanding it replaces the toolbar actions, and canceling restores them. Android and earlier iOS use
+`LegacyScreenHeader`: the title, the (?), the wallet button, and the star and search button that
 expands into the field. Search and the star apply to People only, and only
 once it has someone to search; on Companies the native search and the star are
 removed (`LegacyScreenHeader`'s `searchEnabled` hides its search button) and leaving People clears the query.

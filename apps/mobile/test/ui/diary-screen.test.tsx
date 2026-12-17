@@ -347,6 +347,22 @@ describe("Wallet", () => {
     expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
     expect(screen.getByLabelText("tabWallet")).toBeTruthy();
   });
+
+  it.each([
+    ["native bar", true],
+    ["drawn header", false],
+  ])("keeps help right before the wallet on both segments, in the %s", async (_name, glass) => {
+    mockGlass = glass;
+    const order = () =>
+      screen
+        .getAllByLabelText(/^(tabWallet|diaryHowItWorks|diaryShowFavourites)$/)
+        .map((node) => node.props.accessibilityLabel);
+    await renderMobile(<DiaryScreen />);
+    await screen.findByText("Ana S.");
+    expect(order()).toEqual(["diaryHowItWorks", "tabWallet", "diaryShowFavourites"]);
+    await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
+    expect(order()).toEqual(["diaryHowItWorks", "tabWallet"]);
+  });
 });
 
 describe("People", () => {
@@ -737,15 +753,14 @@ describe("First-visit tutorial (#935)", () => {
     setNotificationQuestionSettled(false);
   });
 
-  it("opens on the first visit, and the scan menu reopens it after a skip", async () => {
+  it("opens on the first visit, and the header reopens it after a skip", async () => {
     await renderMobile(<DiaryScreen />);
     expect(await screen.findByText(FIRST_STEP)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "queueHowItWorksSkip" }));
     expect(screen.queryByText(FIRST_STEP)).toBeNull();
     expect(mockSeenFlags.size).toBe(1);
 
-    const menu = mockMenus.filter((m) => m.actions.some((a) => a.id === "help")).at(-1);
-    await act(async () => menu?.onPressAction({ nativeEvent: { event: "help" } }));
+    await fireEvent.press(screen.getByRole("button", { name: "diaryHowItWorks" }));
     expect(screen.getByText(FIRST_STEP)).toBeTruthy();
   });
 

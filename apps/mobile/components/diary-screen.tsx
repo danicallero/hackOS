@@ -7,7 +7,15 @@ import {
 } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import {
+  AppState,
+  Pressable,
+  ScrollView,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { AppRefreshControl } from "@/components/app-refresh-control";
@@ -32,6 +40,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { WalletCircle } from "@/components/reveal-overlay";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView } from "@/components/symbol";
@@ -68,6 +77,14 @@ import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
+
+/**
+ * iOS folds bar items it has no room for into a "…" menu, the wallet included. The four actions
+ * take about 270pt, so the longest title ("Contacts") only fits at title size from a 402pt phone
+ * up, and only grows with the text setting from a 440pt one.
+ */
+const FULL_TITLE_MIN_WIDTH = 400;
+const GROWING_TITLE_MIN_WIDTH = 440;
 
 type ScanInput = "nfc" | "qr" | "manual";
 type DiarySection = "people" | "companies";
@@ -443,6 +460,7 @@ export function DiaryScreen() {
 
   const inputOpen = input !== null;
   const focused = useIsFocused();
+  const { width: windowWidth } = useWindowDimensions();
   const engaged =
     inputOpen ||
     scanning ||
@@ -615,7 +633,6 @@ export function DiaryScreen() {
         disabled={scanning || inputOpen}
         onNfc={() => setInput("nfc")}
         onAlternative={setInput}
-        onHelp={tutorial.show}
       />
       <SegmentedControl
         label={t("diaryViews")}
@@ -741,13 +758,15 @@ export function DiaryScreen() {
           <Stack.Toolbar.View hidesSharedBackground>
             <Text
               accessibilityRole="header"
-              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              maxFontSizeMultiplier={
+                windowWidth < GROWING_TITLE_MIN_WIDTH ? 1 : CHROME_MAX_FONT_SIZE_MULTIPLIER
+              }
               style={{
                 // A fixed color, not the dynamic label: iOS 26 flips a bar
                 // item's light/dark appearance with what scrolls behind it,
                 // which turned the title white over the blue scan pill.
                 color: colorScheme === "dark" ? "#ffffff" : "#000000",
-                fontSize: type.title.fontSize,
+                fontSize: (windowWidth < FULL_TITLE_MIN_WIDTH ? type.title2 : type.title).fontSize,
                 fontWeight: "700",
               }}
             >
@@ -757,6 +776,12 @@ export function DiaryScreen() {
         </Stack.Toolbar>
         {/* Native SF Symbol bar items, so the system draws the same circles as its search button. */}
         <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon="questionmark.circle"
+            separateBackground
+            accessibilityLabel={t("diaryHowItWorks")}
+            onPress={tutorial.show}
+          />
           <Stack.Toolbar.Button
             icon="wallet.pass"
             separateBackground
@@ -782,6 +807,12 @@ export function DiaryScreen() {
       <LegacyScreenHeader
         actions={
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <WalletCircle
+              testID="diary-help"
+              symbol="questionmark.circle"
+              label={t("diaryHowItWorks")}
+              onPress={tutorial.show}
+            />
             <GlassView
               colorScheme="auto"
               glassEffectStyle="regular"

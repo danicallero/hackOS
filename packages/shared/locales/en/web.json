@@ -1371,7 +1371,7 @@
   "myProject": "My projects",
   "myProjects": "My projects",
   "myProjectsEmptyTitle": "No projects yet",
-  "myProjectsEmptyDescription": "Your team creates its project here, chooses challenges and submits it. Then you can follow your queues to present it to the judges.",
+  "myProjectsEmptyDescription": "Your projects are created, submitted and viewed here or in the hackOS app. You'll also see their queues for presenting to the judges.",
   "projectCreationOpensOn": "You can create projects from {date}.",
   "projectCreationClosed": "The deadline to create projects has passed.",
   "projectCreationUnavailable": "You can't create projects right now.",
