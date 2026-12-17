@@ -502,7 +502,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValue(profile);
     await renderMobile(<NetworkingProfileScreen />);
     await screen.findByLabelText("networkingHeadline");
-    const eye = () => screen.getByRole("switch", { name: "networkingShowPhoto" });
+    const eye = () => screen.getByRole("switch", { name: /^networkingShowPhoto, / });
     const save = () => screen.getByRole("button", { name: "save" });
 
     await act(async () => mockPhotoEditor?.onShown());
