@@ -382,7 +382,7 @@ describe("OnboardingFlow", () => {
     );
     await mount();
     await click("onboardingLater");
-    expect(mocks.decide).toHaveBeenCalledWith("networking", "defer", expect.any(String));
+    expect(mocks.decide).toHaveBeenCalledWith("networking", "defer");
 
     mocks.decide.mockClear();
     act(() => root.unmount());
