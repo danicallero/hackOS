@@ -11,7 +11,7 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
-import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
+import { EmptyState } from "@/components/native-ui";
 import {
   PageRow,
   PageSection,
@@ -20,8 +20,8 @@ import {
 } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileCard } from "@/components/profile-card";
-import { QuietAction } from "@/components/profile-facts";
-import { NoteSection, ProfileActionBar } from "@/components/profile-info";
+import { BareAction, QuietAction } from "@/components/profile-facts";
+import { NoteSection } from "@/components/profile-info";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
@@ -58,7 +58,7 @@ import { showFailure } from "@/lib/show-failure";
 import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** The back circle and its gap: the docked title starts clear of it. */
@@ -402,36 +402,29 @@ export function PersonProfileScreen({
                   }
                 : undefined
             }
-            actions={
+            identityLeading={
               entry ? (
-                <ProfileActionBar
-                  actions={[
-                    {
-                      key: "star",
-                      label: t("diaryFavourite"),
-                      accessibilityLabel: t(entry.starred ? "diaryUnfavourite" : "diaryFavourite"),
-                      selected: entry.starred,
-                      busy: busy === "star",
-                      icon: <FavouriteStar on={entry.starred} size={20} />,
-                      onPress: () => preview || patch({ starred: !entry.starred }, "star"),
-                    },
-                    {
-                      key: "note",
-                      label: t("diaryNote"),
-                      accessibilityLabel: t(entry.note ? "diaryEditNote" : "diaryNote"),
-                      busy: busy === "note",
-                      icon: (
-                        <SymbolView
-                          accessible={false}
-                          name={entry.note ? "note.text" : "square.and.pencil"}
-                          size={20}
-                          tintColor={colors.label}
-                        />
-                      ),
-                      onPress: () => preview || setEditingNote(true),
-                    },
-                  ]}
-                />
+                <>
+                  <BareAction
+                    label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                    busy={busy === "star"}
+                    onPress={() => preview || patch({ starred: !entry.starred }, "star")}
+                  >
+                    <FavouriteStar on={entry.starred} size={22} />
+                  </BareAction>
+                  <BareAction
+                    label={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                    busy={busy === "note"}
+                    onPress={() => preview || setEditingNote(true)}
+                  >
+                    <SymbolView
+                      accessible={false}
+                      name={entry.note ? "note.text" : "square.and.pencil"}
+                      size={22}
+                      tintColor={colors.secondaryLabel}
+                    />
+                  </BareAction>
+                </>
               ) : undefined
             }
             afterBio={

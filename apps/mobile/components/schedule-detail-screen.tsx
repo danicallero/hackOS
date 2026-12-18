@@ -24,12 +24,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, {
-  FadeInDown,
-  FadeOut,
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
@@ -93,7 +88,7 @@ import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { listDetailLayout } from "@/lib/window-size";
-import { colors, motion, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { PANE_BAR_INSET } from "@/theme/screen-title";
@@ -358,7 +353,7 @@ export function ScheduleDetailScreen({
     (barReminder ? (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 44) : 0) +
     (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 0);
   // The native bar holds the back button and the actions: the title sits between them, inside the side column.
-  const titleStart = 16 + 44 + 12 + (embedded ? 0 : side.left);
+  const _titleStart = 16 + 44 + 12 + (embedded ? 0 : side.left);
   const titleEnd = 16 + actionsWidth + 12 + (embedded ? 0 : side.right);
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
   const companyItems = (detailItem?.enterprises ?? []).map((company) => ({

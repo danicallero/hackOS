@@ -18,7 +18,7 @@ import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts"
 import { DetailRow, VisibilityToggle } from "@/components/profile-parts";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RevealView } from "@/components/skeleton";
-import { SymbolView } from "@/components/symbol";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { DirectoryEntry } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
@@ -92,6 +92,7 @@ export function ProfileCard({
   placeholder,
   revealBody = false,
   cv,
+  identityLeading,
   pageHeader = false,
 }: {
   data: ProfileCardData;
@@ -118,6 +119,8 @@ export function ProfileCard({
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
+  /** The reader's own actions, first in the row of networks (#935). */
+  identityLeading?: ReactNode;
   /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
   pageHeader?: boolean;
 }) {
@@ -237,7 +240,7 @@ export function ProfileCard({
         onLayout={onNameLayout}
         style={[
           { alignItems: "center", gap: 4, paddingHorizontal: 8 },
-          pageHeader && !afterName ? { display: "none" } : null,
+          pageHeader ? { display: "none" } : null,
         ]}
       >
         {pageHeader ? null : (
@@ -315,13 +318,33 @@ export function ProfileCard({
         ) : null}
         {afterName}
       </View>
-      {edit ? null : <IdentityButtons links={data.socials} cv={cv} bare={pageHeader} />}
-      {pageHeader ? actions : null}
+      {/* #935: a person's page reads as one block under the name, as event apps' profiles do:
+          bio, then quiet facts with their icons, then the networks. */}
+      {pageHeader && !edit && bio ? <ExpandableText text={bio} centred /> : null}
+      {pageHeader && !edit && (afterName || locationNote) ? (
+        <View
+          style={{
+            columnGap: space.lg,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            rowGap: space.xs,
+          }}
+        >
+          {afterName}
+          {locationNote ? (
+            <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
+          ) : null}
+        </View>
+      ) : null}
+      {edit ? null : (
+        <IdentityButtons links={data.socials} cv={cv} bare={pageHeader} leading={identityLeading} />
+      )}
     </View>
   );
   const body = (
     <>
-      {pageHeader ? null : actions}
+      {actions}
 
       {edit ? (
         <Section>
@@ -345,22 +368,8 @@ export function ProfileCard({
             value={edit.bio}
           />
         </Section>
-      ) : bio ? (
-        <ExpandableText text={bio} centred={!pageHeader} />
-      ) : null}
-      {/* #935: on a person's page, where to find them is a fact under who they are, not a
-          line squeezed between the header's controls. */}
-      {pageHeader && !edit && locationNote ? (
-        <View
-          accessible
-          accessibilityLabel={`${t("directoryLocation")}, ${locationNote}`}
-          style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
-        >
-          <SymbolView accessible={false} name="mappin" size={15} tintColor={ink.secondaryLabel} />
-          <Text selectable style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}>
-            {locationNote}
-          </Text>
-        </View>
+      ) : bio && !pageHeader ? (
+        <ExpandableText text={bio} centred />
       ) : null}
 
       {beforeCategories}
@@ -430,5 +439,30 @@ export function ProfileCard({
       {header}
       {placeholder ?? (revealBody ? <RevealView>{body}</RevealView> : body)}
     </>
+  );
+}
+
+/** A quiet fact under a person's name: its symbol and its words, in the secondary colour. */
+export function MetaFact({
+  icon,
+  label,
+  caption,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  caption?: string;
+}) {
+  const ink = useInk();
+  return (
+    <View
+      accessible
+      accessibilityLabel={caption ? `${caption}, ${label}` : label}
+      style={{ alignItems: "center", flexDirection: "row", gap: 6, maxWidth: "100%" }}
+    >
+      <SymbolView accessible={false} name={icon} size={15} tintColor={ink.secondaryLabel} />
+      <Text selectable style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}>
+        {label}
+      </Text>
+    </View>
   );
 }

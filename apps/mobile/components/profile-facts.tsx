@@ -49,14 +49,17 @@ export function IdentityButtons({
   links,
   cv,
   bare = false,
+  leading,
 }: {
   links: DirectoryEntry["socials"];
   cv?: { busy: boolean; onPress: () => void };
   /** Bare glyphs, without the round fills: a person's page, over its wash (#935). */
   bare?: boolean;
+  /** The reader's own actions on this person (favourite, note), first, apart from the networks. */
+  leading?: ReactNode;
 }) {
   const { t } = useLocale();
-  if (links.length === 0 && !cv) return null;
+  if (links.length === 0 && !cv && !leading) return null;
   const tint = bare ? colors.secondaryLabel : colors.label;
   const Item = bare ? BareAction : RoundAction;
   return (
@@ -68,6 +71,18 @@ export function IdentityButtons({
         justifyContent: "center",
       }}
     >
+      {leading}
+      {leading && (cv || links.length > 0) ? (
+        <View
+          style={{
+            alignSelf: "center",
+            backgroundColor: colors.separator,
+            height: 20,
+            marginHorizontal: space.xs,
+            width: 1,
+          }}
+        />
+      ) : null}
       {cv ? (
         <Item label={t("directoryCv")} busy={cv.busy} onPress={cv.onPress}>
           <CvGlyph color={tint} />
@@ -94,14 +109,14 @@ function CvGlyph({ color }: { color: ColorValue }) {
     <Text
       accessible={false}
       allowFontScaling={false}
-      style={{ color, fontSize: 17, fontWeight: "600", letterSpacing: 0.5, lineHeight: 22 }}
+      style={{ ...type.headline, color, letterSpacing: 0.5 }}
     >
       CV
     </Text>
   );
 }
 
-function BareAction({
+export function BareAction({
   role = "button",
   label,
   busy,
