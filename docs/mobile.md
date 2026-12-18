@@ -1167,7 +1167,8 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/wash-page.tsx`, shared with the RSVP page): the deadline wash, the drifting
   bell, its large title on the page and only Back in a transparent bar (its subpages too:
   activity reminders, one kind's reminders on that kind's own wash, and Live Activities).
-  It lists each notification type in one card, without icons: its name, a one-line note of
+  It lists each notification type, without icons, in two groups (The event: announcements,
+  activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
   what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
   rooms), and at the row's end its channels (`components/channel-menu`) labelled with those on
   ("Inbox, Email, Push", or Off). On iOS that menu is SwiftUI and stays open while channels are

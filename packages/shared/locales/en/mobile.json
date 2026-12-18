@@ -33,7 +33,7 @@
   "alertsKindCount": "{count} of {total} on",
   "alertsOpenUnread": "Notifications, {count} unread",
   "alertsNotifications": "Notifications",
-  "alertsTypes": "Notification types",
+  "alertsSectionEvent": "The event",
   "alertsSend": "Send",
   "alertsOn": "On",
   "alertsOff": "Off",

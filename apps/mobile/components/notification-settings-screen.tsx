@@ -275,12 +275,19 @@ export function NotificationSettingsScreen() {
   const kindsOn = liveActivityKinds.kinds.filter((item) => item.enabled).length;
   const [refreshing, setRefreshing] = useState(false);
   const capabilities = me?.capabilities ?? [];
-  const categories: NotificationCategory[] = [
-    "announcements",
-    "schedule",
-    "queue",
-    "challenge",
-    ...(canReceiveQueueStaffAlerts(capabilities) ? (["queue.staff"] as const) : []),
+  // Grouped by what they are about, so a long list reads in two short ones (H51).
+  const groups: Array<{ title: string; categories: NotificationCategory[] }> = [
+    {
+      title: t("alertsSectionEvent"),
+      categories: ["announcements", "schedule", "challenge"],
+    },
+    {
+      title: t("projectJudging"),
+      categories: [
+        "queue",
+        ...(canReceiveQueueStaffAlerts(capabilities) ? (["queue.staff"] as const) : []),
+      ],
+    },
   ];
   const canManageAnnouncements = has(capabilities, CAPABILITIES.ANNOUNCEMENTS_MANAGE);
 
@@ -334,27 +341,31 @@ export function NotificationSettingsScreen() {
         />
       ) : (
         <>
-          <Section title={t("alertsTypes")}>
-            {categories.map((category, index) => (
-              <View key={category}>
-                {index > 0 ? <Separator inset={space.lg} /> : null}
-                <CategoryRow
-                  category={category}
-                  channels={categoryChannels(category, preferences.channels)}
-                  detail={category === "schedule" ? reminderSummary() : undefined}
-                  onOpen={
-                    category === "schedule"
-                      ? () =>
-                          router.push({
-                            pathname: "/others/notification-settings/[category]",
-                            params: { category },
-                          })
-                      : undefined
-                  }
-                />
-              </View>
-            ))}
-          </Section>
+          {groups.map((group) =>
+            group.categories.length ? (
+              <Section key={group.title} title={group.title}>
+                {group.categories.map((category, index) => (
+                  <View key={category}>
+                    {index > 0 ? <Separator inset={space.lg} /> : null}
+                    <CategoryRow
+                      category={category}
+                      channels={categoryChannels(category, preferences.channels)}
+                      detail={category === "schedule" ? reminderSummary() : undefined}
+                      onOpen={
+                        category === "schedule"
+                          ? () =>
+                              router.push({
+                                pathname: "/others/notification-settings/[category]",
+                                params: { category },
+                              })
+                          : undefined
+                      }
+                    />
+                  </View>
+                ))}
+              </Section>
+            ) : null,
+          )}
 
           {liveActivityKinds.error ? (
             <RequestFeedback

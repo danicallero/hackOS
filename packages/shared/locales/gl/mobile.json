@@ -33,7 +33,7 @@
   "alertsKindCount": "{count} de {total} activados",
   "alertsOpenUnread": "Notificacións, {count} sen ler",
   "alertsNotifications": "Notificacións",
-  "alertsTypes": "Tipos de aviso",
+  "alertsSectionEvent": "O evento",
   "alertsSend": "Enviar",
   "alertsOn": "Activado",
   "alertsOff": "Desactivado",
