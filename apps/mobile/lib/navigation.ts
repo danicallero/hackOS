@@ -147,9 +147,10 @@ export const transparentDetailHeaderOptions = {
   headerShadowVisible: false,
   headerShown: true,
   headerStyle: { backgroundColor: "transparent" },
-  // The bar shows no title, but the screen keeps one (`useBackMenuTitle`): the back button's
-  // long-press menu lists earlier screens by it, and an empty one left those rows blank.
-  headerTitle: () => null,
+  // The bar draws no title, but the screen keeps one (`useBackMenuTitle`, or the route's own):
+  // the back button's long-press menu lists earlier screens by it, and an empty one left those
+  // rows blank. A custom title view would not hide it: iOS falls back to the title text.
+  headerTitleStyle: { color: "transparent" },
   headerTransparent: true,
 } as const;
 

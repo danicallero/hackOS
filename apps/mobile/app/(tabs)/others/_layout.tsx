@@ -52,7 +52,7 @@ export default function OthersLayout() {
           headerLargeTitle: false,
           headerShadowVisible: false,
           headerShown: true,
-          headerTitle: () => null,
+          headerTitleStyle: { color: "transparent" },
           title: t("tabWallet"),
         }}
       />
