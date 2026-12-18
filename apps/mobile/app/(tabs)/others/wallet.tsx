@@ -13,7 +13,7 @@ import { ACCOUNT_WALLET_BUTTON_GAP, accountWalletChrome } from "@/lib/wallet-rev
 export default function WalletRoute() {
   const router = useRouter();
   const { t } = useLocale();
-  const chrome = accountWalletChrome(useSafeAreaInsets().top, Platform.OS);
+  const chrome = accountWalletChrome(useSafeAreaInsets().top);
   const nativeToolbar = Platform.OS === "ios" && isRealLiquidGlassAvailable();
 
   return (
@@ -32,6 +32,7 @@ export default function WalletRoute() {
       <AndroidStatusBarScrim />
       <AdaptiveToolbarButton
         top={chrome.buttonTop}
+        side="right"
         icon="xmark"
         accessibilityLabel={t("close")}
         onPress={() => safeBack(router, "/others/account")}

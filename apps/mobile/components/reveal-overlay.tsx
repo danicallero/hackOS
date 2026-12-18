@@ -154,9 +154,7 @@ export function RevealOverlay({
     }
   }, [open, present, shown, reduceMotion, progress, dragX, dragY]);
 
-  const place =
-    toolbar ??
-    (accountToolbar ? { edge: isPadIdiom() ? ("right" as const) : ("left" as const) } : null);
+  const place = toolbar ?? (accountToolbar ? { edge: "right" as const } : null);
   const side = useSideInsets();
   const origin =
     wallet.origin ??
@@ -164,7 +162,7 @@ export function RevealOverlay({
       screenWidth: screen.width,
       safeAreaTop: insets.top,
       side,
-      edge: place?.edge ?? "left",
+      edge: place?.edge ?? "right",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
   const closeLeft = trailingClose
@@ -230,7 +228,7 @@ export function RevealOverlay({
   }));
 
   if (!present) return null;
-  const chrome = accountWalletChrome(insets.top, Platform.OS);
+  const chrome = accountWalletChrome(insets.top);
   return (
     <Modal
       transparent

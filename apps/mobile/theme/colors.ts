@@ -294,6 +294,8 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   onStage: string;
   passInk: string;
   passMutedInk: string;
+  /** The camera cutout's black that a profile photo is drawn into, and the photo viewer's ground (H55). */
+  cutout: string;
   glassLightSurface: string;
   glassDarkSurface: string;
 };
@@ -329,6 +331,7 @@ function buildPalette(): Palette {
     onStage: "#ffffff",
     passInk: "#000000",
     passMutedInk: "#6c6c70",
+    cutout: "#000000",
     glassLightSurface,
     glassDarkSurface,
   } as Palette;

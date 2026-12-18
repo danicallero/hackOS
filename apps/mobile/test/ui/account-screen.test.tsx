@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, ScrollView, StyleSheet } from "react-native";
+import { Alert, Dimensions, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -230,7 +230,7 @@ jest.mock("@/lib/i18n", () => {
       accountLanguage: "Language",
       accountName: "Name",
       accountNoneDeclared: "None declared",
-      accountNotAccredited: "Accreditation pending",
+      accountNotAccredited: "Not accredited",
       accountNotSet: "Not set",
       accountPrivacyPolicy: "Privacy policy",
       accountRemovalLoadError: "Couldn't load the account-deletion options.",
@@ -319,6 +319,29 @@ import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
+/** Lays the page out: a 600 pt viewport, long content, and the Notifications row at y 900. */
+async function layOutAccount(rowY = 900) {
+  await act(async () => {
+    fireEvent(screen.getByTestId("account-scroll"), "layout", {
+      nativeEvent: { layout: { width: 390, height: 600 } },
+    });
+    fireEvent(screen.getByTestId("account-scroll-content"), "layout", {
+      nativeEvent: { layout: { width: 390, height: 3000 } },
+    });
+    fireEvent(screen.getByTestId("account-notifications"), "layout", {
+      nativeEvent: { layout: { y: rowY } },
+    });
+  });
+}
+
+/** Where the highlight leaves the row: a third of the way down the viewport. */
+function highlightTarget(rowY = 900) {
+  const { paddingTop } = StyleSheet.flatten(
+    screen.getByTestId("account-scroll-content").props.style,
+  );
+  return paddingTop + rowY - 200;
+}
+
 describe("account removal UI flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -392,7 +415,7 @@ describe("account removal UI flow", () => {
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(2));
   });
 
-  it("keeps secondary actions compact and refreshes from pull-to-refresh", async () => {
+  it("keeps secondary actions compact and refreshes when the photo opens", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
 
@@ -405,9 +428,11 @@ describe("account removal UI flow", () => {
     expect(screen.getByRole("button", { name: "Delete account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
 
-    const scroll = screen.getByTestId("account-scroll");
+    await layOutAccount();
     await act(async () => {
-      scroll.props.refreshControl.props.onRefresh();
+      fireEvent(screen.getByTestId("account-avatar"), "accessibilityAction", {
+        nativeEvent: { actionName: "enlarge" },
+      });
     });
     await waitFor(() => expect(mockMeContext.refetch).toHaveBeenCalledTimes(1));
 
@@ -423,20 +448,13 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
   });
 
-  it("keeps the wallet button above the enlarged photo (H28, H55)", async () => {
-    const me = mockMeContext.me as { image: string | null };
-    me.image = "/api/users/1/photo?v=1";
-    try {
-      await renderMobile(<AccountScreen />);
-      const layer = (testID: string) =>
-        StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style)
-          .zIndex;
-      expect(layer("profile-photo-pinned")).toBeGreaterThan(layer("profile-photo-expansion"));
-      const pinned = within(screen.getByTestId("profile-photo-pinned"));
-      expect(pinned.getByTestId("account-wallet-button")).toBeTruthy();
-    } finally {
-      me.image = null;
-    }
+  it("draws the Ticket button over the page, outside its scrolling content (H28, H55)", async () => {
+    await renderMobile(<AccountScreen />);
+    const button = screen.getByTestId("account-wallet-button");
+    expect(within(button).getByText("Ticket")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("account-scroll")).queryByTestId("account-wallet-button"),
+    ).toBeNull();
   });
 
   it("opens the wallet from the header button, over the whole screen (H28)", async () => {
@@ -451,7 +469,10 @@ describe("account removal UI flow", () => {
     expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toBe(screen.getByTestId("wallet-close"));
-    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 16 });
+    // Where the trailing ticket button stood: 16 pt in from the right edge.
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({
+      left: Dimensions.get("window").width - 16 - 44,
+    });
     expect(mockPush).not.toHaveBeenCalled();
 
     await user.press(close);
@@ -472,13 +493,6 @@ describe("account removal UI flow", () => {
     expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 14 });
   });
 
-  it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {
-    await renderMobile(<AccountScreen />);
-    const scroll = screen.getByTestId("account-scroll");
-    const button = within(scroll).getByTestId("account-wallet-button");
-    expect(within(button).getByText("Ticket")).toBeTruthy();
-  });
-
   it("closes the wallet on Android system back before leaving Account (H28)", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
@@ -494,14 +508,7 @@ describe("account removal UI flow", () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
     mockSearchParams = { highlight: "notifications", highlightAt: "1" };
     await renderMobile(<AccountScreen />);
-    const scroll = screen.getByTestId("account-scroll");
-
-    await act(async () => {
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { height: 600 } } });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 900 } },
-      });
-    });
+    await layOutAccount();
 
     expect(mockSetParams).toHaveBeenCalledTimes(1);
     expect(mockSetParams).toHaveBeenCalledWith({
@@ -519,16 +526,11 @@ describe("account removal UI flow", () => {
       jest.advanceTimersByTime(200);
     });
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: 700 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: highlightTarget() });
     expect(screen.getByTestId("account-notifications-highlight")).toBeTruthy();
 
     // Later layout passes before the router drops the param must not replay it.
-    await act(async () => {
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { height: 640 } } });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 920 } },
-      });
-    });
+    await layOutAccount(920);
     expect(mockSetParams).toHaveBeenCalledTimes(1);
     await act(async () => {
       jest.advanceTimersByTime(2000);
@@ -538,42 +540,15 @@ describe("account removal UI flow", () => {
     jest.useRealTimers();
   });
 
-  it("starts the highlight scroll and tab re-press from the true top under an automatic inset", async () => {
-    jest.useFakeTimers();
+  it("returns to the top on a tab re-press", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
-    // iOS reports the large-title inset as a negative resting offset; the
-    // jest ScrollView emits no UI-thread scroll events to capture it from.
-    const collapse = require("@/components/profile-avatar-collapse");
-    const realHook = collapse.useProfileAvatarCollapse;
-    const hook = jest
-      .spyOn(collapse, "useProfileAvatarCollapse")
-      .mockImplementation((...args: unknown[]) => {
-        const controller = realHook(...args);
-        controller.restingOffset.value = -150;
-        return controller;
-      });
-    mockSearchParams = { highlight: "notifications", highlightAt: "1" };
     await renderMobile(<AccountScreen />);
-    const scroll = screen.getByTestId("account-scroll");
-
-    await act(async () => {
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { height: 600 } } });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 900 } },
-      });
-    });
-
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: false, y: -150 });
-    // Without it iOS clamps a negative target to the raw inset, i.e. y 0.
-    expect(scroll.props.scrollToOverflowEnabled).toBe(true);
-    // Tab re-press scrolls to the same true top, not y 0.
+    await layOutAccount();
     const { useScrollToTop } = require("expo-router");
     const topRef = (useScrollToTop as jest.Mock).mock.calls.at(-1)[0];
     topRef.current.scrollToTop();
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: -150 });
-    hook.mockRestore();
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: 0 });
     scrollTo.mockRestore();
-    jest.useRealTimers();
   });
 
   it("replays the scroll from the top on every gear tap (new nonce)", async () => {
@@ -581,14 +556,7 @@ describe("account removal UI flow", () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
     mockSearchParams = { highlight: "notifications", highlightAt: "1" };
     const view = await renderMobile(<AccountScreen />);
-    await act(async () => {
-      fireEvent(screen.getByTestId("account-scroll"), "layout", {
-        nativeEvent: { layout: { height: 600 } },
-      });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 900 } },
-      });
-    });
+    await layOutAccount();
     await act(async () => {
       jest.advanceTimersByTime(500);
     });
@@ -614,7 +582,7 @@ describe("account removal UI flow", () => {
       jest.advanceTimersByTime(500);
     });
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: 700 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: highlightTarget() });
     expect(mockSetParams).toHaveBeenCalledTimes(2);
     scrollTo.mockRestore();
     jest.useRealTimers();

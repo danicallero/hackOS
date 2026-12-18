@@ -1,6 +1,6 @@
 import Stack from "expo-router/stack";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   type RevealController,
@@ -13,8 +13,8 @@ import WalletScreen from "@/components/wallet-screen";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { iconForRole } from "@/lib/role-filters";
-import { isPadIdiom } from "@/lib/tabs";
-import { ACCOUNT_WALLET_BUTTON_LEFT, accountWalletChrome } from "@/lib/wallet-reveal";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { ACCOUNT_WALLET_BUTTON_INSET, accountWalletChrome } from "@/lib/wallet-reveal";
 
 export type AccountWalletController = RevealController;
 
@@ -25,14 +25,14 @@ export function useAccountWallet(label: string) {
 
 /** The ticket button; render it inside the Account scroll content. */
 export function AccountWalletButton({ wallet }: { wallet: AccountWalletController }) {
-  const chrome = accountWalletChrome(useSafeAreaInsets().top, Platform.OS);
+  const chrome = accountWalletChrome(useSafeAreaInsets().top);
   const { t } = useLocale();
   // Beside a side column the in-page capsule cannot join the system's vertical bar; a native
   // toolbar item can. UIKit draws an item's symbol or its title, never both, so it keeps the
   // symbol and carries the word as its accessible name.
   if (useToolbarRevealButton()) {
     return (
-      <Stack.Toolbar placement={isPadIdiom() ? "right" : "left"}>
+      <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon="wallet.pass"
           accessibilityLabel={t("ticketLabel")}
@@ -46,9 +46,9 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
       ref={wallet.anchor}
       collapsable={false}
       style={{
-        left: ACCOUNT_WALLET_BUTTON_LEFT,
+        right: ACCOUNT_WALLET_BUTTON_INSET,
         position: "absolute",
-        top: chrome.scrollButtonTop,
+        top: chrome.buttonTop,
         zIndex: 31,
       }}
     >
@@ -77,6 +77,7 @@ export function WalletReveal({
   const { t } = useLocale();
   const { me } = useMeContext();
   const [dark, setDark] = useState(false);
+  const side = useSideInsets();
   return (
     <RevealOverlay
       reveal={wallet}
@@ -85,6 +86,8 @@ export function WalletReveal({
       dark={dark}
       // Only on the stage: the ordinary wallet page scrolls and pulls to refresh.
       pullToClose={dark}
+      // H28: the close circle stands where the button opened it: trailing, or in a left side column.
+      trailingClose={side.left === 0}
       toolbar={toolbar}
       accessory={
         dark && me ? (
