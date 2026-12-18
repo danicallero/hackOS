@@ -1,6 +1,6 @@
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Alert, Linking, Platform } from "react-native";
+import { Alert, Linking, Platform, StyleSheet } from "react-native";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
