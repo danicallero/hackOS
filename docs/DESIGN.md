@@ -1681,6 +1681,15 @@ architecture: [`mobile.md`](./mobile.md).**
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
+- **Settings rows are three primitives (Apple HIG lists).** `ToggleRow` (a switch),
+  `InfoRow` (a value or a disclosure) and `MenuRow` (a value picked from a menu, shown as a
+  pull-down: the value in body-size `secondaryLabel` and `chevron.up.chevron.down`) in
+  `components/native-ui.tsx`. They share one shape: `space.lg` leading and trailing insets,
+  `ROW_MIN_HEIGHT` (52), the label in `type.body`, an optional one-line subtitle in
+  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. A row
+  whose label also opens a page shows a chevron after the label and a hairline divider before
+  its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
+  group whose other rows have none.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
   list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
   cards, `none` when the control draws its own) replaces ad-hoc

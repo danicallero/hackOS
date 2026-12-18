@@ -1171,7 +1171,10 @@ they are not device screenshots or proof of native toolbar behavior.
   activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
   what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
   rooms), and at the row's end its channels (`components/channel-menu`) labelled with those on
-  ("Inbox, Email, Push", or Off). On iOS that menu is SwiftUI and stays open while channels are
+  ("Inbox, Email, Push", or Off). Each type is a `MenuRow` (`components/native-ui.tsx`): the
+  same leading inset, row height and label/subtitle styles as `ToggleRow` and `InfoRow`, and the
+  channels drawn as an iOS pull-down value (body-size secondary text and an up-down chevron at the
+  trailing inset, never more than half the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
   switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
   clears them all in one save and closes it. Android's menu closes after each choice. Changes
   apply at once and save one after another (`setChannels`), so quick switches never undo each

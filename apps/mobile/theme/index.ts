@@ -21,6 +21,7 @@ export {
   motion,
   pointer,
   pressed,
+  ROW_MIN_HEIGHT,
   radius,
   space,
   type TypeVariant,

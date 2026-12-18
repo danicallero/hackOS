@@ -2,15 +2,15 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useLayoutEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ChannelMenu } from "@/components/channel-menu";
-import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   InfoRow,
   LegacyGlassIconButton,
+  MenuRow,
   Section,
   Separator,
   ToggleRow,
@@ -19,7 +19,6 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { WashPage } from "@/components/wash-page";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
@@ -29,8 +28,7 @@ import type { NotificationChannel } from "@/lib/notification-preferences";
 import { has } from "@/lib/tabs";
 import { useHeaderSearch } from "@/lib/use-header-search";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
-import { colors, space, type } from "@/theme";
-import { MIN_TARGET } from "@/theme/tokens";
+import { colors } from "@/theme";
 
 type Translate = ReturnType<typeof useLocale>["t"];
 
@@ -85,26 +83,15 @@ function categoryChannels(category: NotificationCategory, channels: Notification
   return channels;
 }
 
-function NavigationRow({
-  label,
-  value,
-  icon,
-  onPress,
-}: {
-  label: string;
-  value: string;
-  icon: SymbolViewProps["name"];
-  onPress?: () => void;
-}) {
-  if (!onPress) return <InfoRow icon={icon} label={label} value={value} />;
+function NavigationRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableFeedback
       feedback="opacity"
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
     >
-      <InfoRow accessoryIcon="chevron.right" icon={icon} label={label} value={value} />
+      <InfoRow accessoryIcon="chevron.right" label={label} value="" />
     </PressableFeedback>
   );
 }
@@ -139,7 +126,6 @@ function CategoryRow({
   onOpen?: () => void;
 }) {
   const { t } = useLocale();
-  const ink = useInk();
   const preferences = useNotificationPreferences();
   const title = categoryTitle(category, t);
   const hintKey = CATEGORY_HINT[category];
@@ -147,103 +133,41 @@ function CategoryRow({
   const summary = on.length
     ? on.map((channel) => channelShort(channel, t)).join(", ")
     : t("alertsOff");
-  const name = (
-    <View style={{ flex: 1, gap: space.xxs, minWidth: 0 }}>
-      <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-        <Text style={{ ...type.body, color: ink.label, flexShrink: 1 }}>{title}</Text>
-        {onOpen ? (
-          <SymbolView
-            accessible={false}
-            name="chevron.right"
-            size={12}
-            weight="semibold"
-            tintColor={ink.tertiaryLabel}
-          />
-        ) : null}
-      </View>
-      {hintKey || detail ? (
-        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
-          {[detail, hintKey ? t(hintKey) : null].filter(Boolean).join(". ")}
-        </Text>
-      ) : null}
-    </View>
-  );
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 56,
-        paddingLeft: space.lg,
-        paddingVertical: space.row,
-      }}
-    >
-      {onOpen ? (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={detail ? `${title}, ${detail}` : title}
-          onPress={onOpen}
-          style={{ flex: 1, minWidth: 0 }}
-        >
-          {name}
-        </PressableFeedback>
-      ) : (
-        name
-      )}
-      <ChannelMenu
-        items={channels.map((channel) => ({
-          id: channel,
-          label: channelLabel(channel, t),
-          selected: preferences.enabledFor(category, channel),
-          disabled: channel === "email" && preferences.emailLockedFor(category),
-        }))}
-        offLabel={t("alertsOff")}
-        header={category === "queue" ? t("notificationsMandatoryHint") : undefined}
-        onToggle={(id) => {
-          const channel = channels.find((item) => item === id);
-          if (!channel) return;
-          void preferences.toggle(category, channel, !preferences.enabledFor(category, channel));
-        }}
-        onOff={() =>
-          void preferences.setChannels(
-            category,
-            on
-              .filter((channel) => !(channel === "email" && preferences.emailLockedFor(category)))
-              .map((channel) => ({ channel, enabled: false })),
-          )
-        }
-      >
-        <View
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={`${title}, ${summary}`}
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.xxs,
-            maxWidth: 160,
-            minHeight: MIN_TARGET,
-            paddingHorizontal: space.lg,
+    <MenuRow
+      label={title}
+      detail={detail ?? (hintKey ? t(hintKey) : undefined)}
+      value={summary}
+      accessibilityLabel={`${title}, ${summary}`}
+      onPress={onOpen}
+      menu={(trigger) => (
+        <ChannelMenu
+          items={channels.map((channel) => ({
+            id: channel,
+            label: channelLabel(channel, t),
+            selected: preferences.enabledFor(category, channel),
+            disabled: channel === "email" && preferences.emailLockedFor(category),
+          }))}
+          offLabel={t("alertsOff")}
+          header={category === "queue" ? t("notificationsMandatoryHint") : undefined}
+          onToggle={(id) => {
+            const channel = channels.find((item) => item === id);
+            if (!channel) return;
+            void preferences.toggle(category, channel, !preferences.enabledFor(category, channel));
           }}
+          onOff={() =>
+            void preferences.setChannels(
+              category,
+              on
+                .filter((channel) => !(channel === "email" && preferences.emailLockedFor(category)))
+                .map((channel) => ({ channel, enabled: false })),
+            )
+          }
         >
-          <Text
-            numberOfLines={1}
-            style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}
-          >
-            {summary}
-          </Text>
-          <SymbolView
-            accessible={false}
-            name="chevron.up.chevron.down"
-            size={12}
-            weight="semibold"
-            tintColor={ink.secondaryLabel}
-          />
-        </View>
-      </ChannelMenu>
-    </View>
+          {trigger}
+        </ChannelMenu>
+      )}
+    />
   );
 }
 
@@ -346,7 +270,7 @@ export function NotificationSettingsScreen() {
               <Section key={group.title} title={group.title}>
                 {group.categories.map((category, index) => (
                   <View key={category}>
-                    {index > 0 ? <Separator inset={space.lg} /> : null}
+                    {index > 0 ? <Separator /> : null}
                     <CategoryRow
                       category={category}
                       channels={categoryChannels(category, preferences.channels)}
@@ -401,8 +325,6 @@ export function NotificationSettingsScreen() {
             <Section title={t("alertsSend")}>
               <NavigationRow
                 label={t("notificationsAnnouncements")}
-                value=""
-                icon="megaphone.fill"
                 onPress={() => router.push("/others/announcements")}
               />
             </Section>
