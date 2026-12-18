@@ -72,10 +72,19 @@ export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: 
 }
 
 /** A titled stretch of the page, without a card. */
-export function PageSection({ title, children }: { title: string; children: ReactNode }) {
+export function PageSection({
+  title,
+  trailing,
+  children,
+}: {
+  title: string;
+  /** Beside the title, at its end (the reader's actions on a person's About). */
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <View style={{ gap: space.xs }}>
-      <SectionTitle>{title}</SectionTitle>
+      <SectionTitle trailing={trailing}>{title}</SectionTitle>
       <RowList>{children}</RowList>
     </View>
   );
