@@ -851,9 +851,11 @@ they are not device screenshots or proof of native toolbar behavior.
   food-intolerance labels; the label dictionary is also cached on device
   (`lib/offline-cache.ts`) so a device that goes offline before its first
   successful fetch still shows dietary labels instead of bare numeric ids.
-  The account photo uses the shared scroll-driven `ProfileAvatarCollapse`
-  overlay described below, so it remains clipped while it moves into the
-  device's top camera cutout.
+  The header is the shared profile page described under the person profile
+  (`components/profile-page.tsx`). The status line is the role and the
+  accreditation, joined with a comma ("Organizer, Accredited"); the Ticket
+  button sits in the bar's trailing corner and the wallet's close circle opens
+  where it stood (H28).
   Food intolerances opens `app/profile-tasks.tsx` to edit the dietary answer,
   including an explicit "No restrictions" option (#933) that `PATCH /api/me`
   records as a confirmed empty answer; the row is read-only offline or once
@@ -1611,236 +1613,50 @@ then), bio, links, location (a `mappin`), project, challenges and
 "Remove from diary", which then returns to the diary. iOS uses the transparent native detail
 header (`transparentDetailHeaderOptions`, as the scanner's person detail), so
 no bar covers the centered avatar; Android floats its own glass back button.
-That public photo uses the same `ProfileAvatarCollapse` overlay as the signed-in
-account: Reanimated maps 120 pt of upward scroll to the shared mask and dark
-cover progress. An avatar that starts farther from the camera than the pose
-where Telegram's mask begins (its center 234/300 of its size below the cutout's
-lower edge) first rides up with the content, unchanged and at the text's own
-speed, for that extra distance (`profileAvatarCarryDistance`); the in-content
-avatar stays visible through that carry and the mask takes over only as the
-morph starts, so a lower avatar (Account below the Wallet button, the person
-profile under its header) never shoots up ahead of the text. The 120 pt range
-then begins after the carry. The floating overlay clips at the measured top of
-the name block, with its height driven by the same Reanimated scroll value, so
-the photo cannot paint over the name and the clip stays on the UI thread while
-scrolling. The Android gooey view below already rises with
-the content, so it has no carry. A released drag never rests half-morphed: inside
-that range direction decides, from the last non-zero scroll delta (the release velocity only
-without one). Moving up, with the merge started, auto-collapses; moving down,
-with the droplet coming out, auto-expands; only a release with no movement
-takes the nearer rest. The expanded rest is where the morph starts, and a
-release during the carry is plain scrolling and stays put. A moving release decides when its momentum ends, by the
-momentum's own direction (instant under Reduce Motion); programmatic scrolls
-are never snapped. One medium haptic marks the photo touching the camera
-cutout on the way up (morph progress 0.2 after the carry, where the mask's
-lip joins the island) and the first pull out of the collapsed rest on the way down; a
-release never taps. Both rests are measured from the true
-top, which on iOS sits at a negative content offset under the automatic inset
-(at least the status-bar overlap, or the full native header height on a
-screen that shows one, such as the person profile's transparent header,
-seeded once the host is measured, then lowered by scroll events before the
-first drag), never from y 0, which is inside the morph. Both scroll views set `scrollToOverflowEnabled`: iOS otherwise clamps every
-programmatic scroll to the raw `contentInset` (0), so a snap or jump to the
-true top landed at y 0, mid-morph. A page too short to reach the collapsed
-rest snaps expanded instead, so the person profile floors its content at the
-viewport plus the carry and collapse distance past the true top (`contentMinHeight`):
-otherwise a short profile could only ever expand. Account's tab re-press and gear scroll go to that true top,
-and on focus it moves a scroll left inside the morph (such as a remount
-restoring y 0) to the nearer rest. A native `MaskedView` clips the original cubic keyframes from
-Telegram's `UserAvatarMask` (`lib/telegram-avatar-mask.json`), evaluated on the
-UI thread rather than approximating the connection with a circle/capsule union.
-The source asset is TelegramMessenger/Telegram-iOS's UserAvatarMask animation;
-its two path tracks retain their original 512-point coordinates, timing and
-layer lifetime. The canvas converges to the cutout's lower edge as in Swift's
-`PeerInfoHeaderNode`; it does not paint a replacement system island. A black
-backing follows mask progress, with the separate `-0.25 + progress * 1.55`
-fade curve and the radial gradient stops from `DynamicIslandBlurNode`.
-The React Native cover currently uses dark paint rather than UIKit's animated
-native blur. Static photos and deterministic mascots share the mask; optional live avatar
-children remain inside it.
-On iOS, the target uses window-space safe-area geometry because UIKit does not
-expose the Dynamic Island frame to apps. The hardware island is 126 x 37.33 pt
-with its top at `safeAreaTop - 48` (11 pt on a 59 pt inset, 14 pt on a 62 pt
-inset; screens 393/402/430/440 wide). The target is that rectangle inset 1 pt on
-every side (124 x 35.33 pt, horizontally centered on the window) so the shrinking
-avatar and black backing hide inside the island instead of poking out. The
-avatar and target are both measured in the same `measureInWindow` coordinate
-space, and the host is re-measured about 450 and 900 ms after layout so a screen
-that is still sliding in (stack push, modal) does not leave a stale origin. A
-measurement waits until the scroll offset has held still for a frame and is
-retried if it moved meanwhile, because Fabric measures the committed shadow tree
-(whose scroll state trails the live offset); otherwise a programmatic scroll,
-such as the alerts gear's jump to notification preferences, would leave the
-mask drawn away from the avatar. The
-mask frame center travels linearly from the avatar center to the target center,
-matching the Telegram path canvas, so the image, mask and backing stay on one
-center line and end on the island center. The Telegram blob rises and narrows
-faster than that linear frame, so while it exists the image is a square
-centered on the blob's real bounds (`profileAvatarContentFrame`), plus the neck
-above it, never exposing the backing at its top. The image also carries its
-own clip (`profileAvatarContentRadii`): until the neck forms (morph progress
-0.15) the mask is exactly the circle inscribed in that square, so the image is
-cut to the same circle (radius half its side, starting at the expanded size)
-and no frame shows it square while the native mask catches up; the top corners
-then straighten as the neck fills the top of the frame. The image never follows the
-linear frame: the mask reaches the island at a fixed progress whatever the
-start's distance, so on a lower avatar (the person profile under its header)
-the linear frame trails below the clip and would pull the photo off center.
-Once the blob ends its last square eases into the island. The
-lower-lip track of the path (bezier handles included) is narrowed to the
-straight run of the island's lower edge (`width - height`; a circular hole
-punch gets the chord at the lip's depth), so it never reaches into the
-island's curved corners.
-**Pulling the photo open (H7, H55).** On Account and on every `PersonProfileScreen`
-(diary, networking preview, help desk) a real photo also goes the other way: pulling
-32 pt past the true top with the finger down opens it from the circle to a full-width
-square, with one medium haptic. It stays open when let go; scrolling up closes it to
-the circle and carries on into the drop. `lib/profile-photo-expansion.ts` holds the
-geometry, `components/profile-photo-expansion.tsx` draws it and
-`useProfileAvatarCollapse` owns the gesture.
+**The profile page (H7, H55, #935).** Account and every `PersonProfileScreen` (diary,
+networking preview, help desk) are one component: `useProfilePage` + `ProfilePage`
+(`components/profile-page.tsx`), with the geometry and motion as pure worklets in
+`lib/profile-page.ts`. The page is a native `Animated.ScrollView`, so the glide, the
+bounce at both ends and the snap to the header's two stops (rest and collapsed,
+`snapToOffsets`) are the platform's own; the header (avatar or photo, name, status)
+lives inside the scroll view, held in place by the offset, and is drawn from the
+scroll offset alone, so a drag on the photo scrolls the page too.
 
-- One shared value, `expansion`, covers the whole path: 1 is the open photo, 0 the
-  circle and -1/3 rest. Scroll made while the photo is still closing is held at the
-  point where the drop starts (`profilePhotoHeldOffset`) and released between 0 and
-  -1/3, so even a flick goes photo, circle, drop.
-- The open photo is always a square that spans its pane (not the window) from the very
-  top; a picture that is not square is cropped to its center. Where less than 220 pt of
-  page would remain below (a wide tablet pane) it is contained under the status bar with
-  rounded corners, and where that would not enlarge it (phone landscape) it does not
-  open. The page moves down by transform, so the name sits below the photo in its
-  normal colours. Floating controls stay above the photo;
-  Account's ticket button also stays put while the photo stretches (`ProfilePhotoPinned`).
-- **Refresh.** With a loaded photo the pull no longer drives the refresh control: the
-  same commit that opens the photo refreshes the page (`onExpand`). Without a photo
-  (mascot, still loading, failed) pull-to-refresh is unchanged
-  (`profileRefreshControl`).
-- Without the gesture: tapping another person's photo opens it, Account's avatar keeps
-  its menu and offers an "Enlarge photo" accessibility action, and tapping the open
-  photo, or the VoiceOver escape gesture, closes it.
+- **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
+  avatar 40 pt below it, the 28 pt name 116 pt below and the status 143 pt below; the
+  content starts 56 pt under the status. An avatar that would touch the bar's keys
+  (Account's Ticket, a person's role pill) moves down below them (`accountAvatarDrop`).
+- **Collapse.** Scrolling up draws the avatar into the camera cutout: its centre travels
+  1:1 to the island, it shrinks as `(1 − s)^0.85`, a soft blurred copy and a darkening
+  take over, and a black neck (`profileSuctionBlackPath`) joins it to the island. There is
+  no resistance and no haptic on the way. The name stops on the button row and shrinks to
+  a two-line bar title (name, status under it at 13 pt) docked at the bar's leading edge,
+  clear of the keys on both sides (`titleRoom`); a name too wide crossfades to one
+  truncated line. Once the content passes under the bar, a soft blur band fades in under
+  the title. The system's own scroll-edge blur is off: the header is in the scroll view
+  and would blur its own titles.
+- **Opening the photo.** Pulling past the top resists (`0.55·d / (1 + d/600)`) and, 120 pt
+  of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of
+  width + 60 pt from the screen's top, aspect-filled, with the name and status white at
+  its leading foot over an 88 pt blurred, darkened band; the content starts 15 pt below
+  it. The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
+  soft haptic, and the name rides up with it. Opening is also the page's refresh
+  (`onExpand`). Pulling on further from the open photo opens the viewer.
+- **Viewer** (`components/profile-photo-viewer.tsx`). The photo on black, a square
+  centred vertically, flown out of the header's live frame from the same cached image, so
+  it takes over only once drawn. Dragging up or down carries it with the finger while the
+  black fades over the page; past the threshold it lands back on the header's open photo.
+  It pinches, double-taps to zoom, and carries a glass close button and, on Account, a
+  glass edit-photo menu (`ProfilePhotoMenu` with its own `trigger`).
+- **Camera target.** `resolveProfileCameraTarget` (`lib/profile-avatar-collapse.ts`)
+  places the island (Dynamic Island, notch, Android hole punch, top-connected occlusion
+  regions); a lateral Duo island, Reduce Motion or no cutout keep the avatar riding the
+  page with no suction.
 - The zoom transition a profile opens with also closes it on a downward drag, the same
-  drag that opens the photo. With a photo only the swipe from the left edge closes it
-  (`usePreventZoomTransitionDismissal`); without one, pulling down still does.
-- Reduce Motion crossfades the photo in place. Android scroll views do not move past
-  their top, so a pan beside the scroll supplies the elastic pull there
-  (`ProfilePhotoPull`).
-- The API stores a single size of each photo. Photos taken in the app are 1024 px
-  square, slightly under the width of a 3x phone.
-
-The morph only runs where a real camera cutout exists:
-
-- **iPhone with Dynamic Island** (safe-area top >= 55 pt, portrait): the island
-  geometry above, unchanged.
-- **iPhone with a notch** (44/47 pt top safe area, portrait; H7): the same
-  scroll-driven mask merges into a centered 150 × 30 pt target attached to the
-  screen's top edge. It fits inside the hardware notch, rather than ending at
-  the safe-area bottom below it, so the neck meets the notch without a visible
-  gap. Top-connected system occlusion regions use this target too; only floating
-  islands retain the existing 4 pt inset around the reported region. Carry,
-  snapping, haptics and Reduce Motion follow the shared morph contract.
-- **Android with a hole punch**: the target is the actual cutout, read at
-  runtime from `WindowInsets.getDisplayCutout().boundingRects` (API 28+) through
-  `CameraCapabilities.getDisplayCutoutRects()` in `modules/camera-capabilities`
-  (rects in dp, window coordinates, re-read on rotation/resize). On Android 12+
-  (API 31) each rect is tightened to the cutout's own shape
-  (`DisplayCutout.getCutoutPath()` clipped to that rect), because OEMs often pad
-  the reported rects. The target is a circle (a hole punch is round): the largest
-  circle centered in the measured rect, so its diameter sets the morph width. A rect is a hole
-  punch when both sides are <= 72 dp and it sits in the top 96 dp, so centered
-  and off-center punches (and small waterdrops) work; the topmost one wins. Wide
-  notches and side cutouts are ignored. **This needs a new native Android build**
-  (development client and store build); on an older build the module lacks the
-  function and Android uses the plain collapse. With a hole punch, Android does
-  not use the island mask above (its keyframes squeeze a small round target
-  into a thin vertical needle); it uses the native gooey view described below.
-- **Duo lateral island, no cutout, unknown, API < 28, iPhone without a camera cutout, landscape**
-  (`hasCutout: false`): no morph and no overlay (`simple`). The avatar stays in
-  the scroll content: it holds still and shrinks to 0.75 until the view right
-  below it (the name block, wired with `onNameLayout`) reaches its shrunken
-  bottom, then scrolls up and off screen with the page, so it never parks at
-  the top or covers the name. The release offset is the measured layout gap
-  plus half the shrink (`profileAvatarSimpleReleaseOffset`); the transform is
-  `profileAvatarSimpleTransform`. No snap, no haptics and no
-  `contentMinHeight` floor apply, since nothing is ever half-morphed.
-
-`cameraCutoutFrame` (a `useProfileAvatarCollapse` option) still overrides the
-target for OEM placements in the top camera band. A lateral Duo island uses the in-content collapse so the avatar never crosses the page diagonally into the system rail. Reduced Motion uses the same in-content path without
-the hold or shrink: the avatar simply scrolls with the page.
-
-#### Android hole-punch gooey morph
-
-`modules/profile-gooey` is a local Android-only Expo module exporting
-`ProfileGooeyView` (Kotlin `ExpoView`; `null` on iOS, web and on a binary
-built before the module existed). `ProfileAvatarCollapse` renders it only when
-`Platform.OS === "android"`, the target has a hole punch, Reduce Motion is off
-and the native view exists; every other case keeps the paths above unchanged
-(iOS never reaches it).
-
-- **Children**: one React child, the avatar circle (photo, initials or live
-  content), laid out once by Yoga at the expanded frame. The native view draws
-  its recorded display list scaled uniformly onto the animated circle and
-  clipped to that circle, so photo and initials alike behave as one raster and
-  are never re-laid out. `ExpoView` is a `LinearLayout`, so the view overrides
-  `onMeasure`/`onLayout`: otherwise an Android layout pass re-measures the child
-  at wrap-content (the whole canvas) and the avatar is drawn as a tall rounded
-  rectangle.
-- **Static props** (dp, view-local): `holeX`, `holeY`, `holeDiameter`.
-- **Animated props** from `useAnimatedProps` on the UI thread, no per-frame JS:
-  `avatarX`, `avatarY`, `avatarDiameter`, `darkness`, `blurRadius`,
-  `bridgeReach`, `pill`, `drip`, all computed by `profileGooeyFrame` in
-  `lib/profile-avatar-collapse.ts` from `profileGooeyProgress(scrollOffset, 120)`.
-- **Timeline** (`profileGooeyFrame`, a pure function of progress and the
-  scroll distance, so scrolling back retraces it exactly). The avatar never
-  stops rising: its bottom edge moves up with the content, keeping its gap to
-  the text below, or along an ease-in path to the lens center when that is
-  higher, so it is in the lens by progress 1. It stays a circle and shrinks
-  uniformly towards its top to 1 dp inside the lens by 0.55
-  (`PROFILE_GOOEY_SHRINK_END`), gliding to the lens column; until then it also
-  keeps at least the staging gap (0.9 lens diameters) below the lens, so a
-  photo never touches it. It blurs (up to 6 dp) and darkens (`darkness`) from
-  55% of the shrink (`PROFILE_GOOEY_FADE_START`), is 85% black once fully
-  shrunk, and turns fully black exactly at the staging gap, where the black
-  metaball neck starts (two-circle tangent construction, emerging from a
-  point), fattens into a straight-sided pill (`pill`) that shortens into the
-  lens, and a short drip bulges from the lens and retracts.
-- **Rendering**: while `darkness < 1` the avatar is drawn clipped to its
-  circle (which also trims the blur, so nothing bleeds outside it) over a black
-  underlay that fills the rim the blur leaves translucent, with a black wash of
-  `darkness` on top; above it the ink draws only the lens. Once fully black,
-  the ink's own avatar disc, neck, pill and drip replace it at the same size
-  and position, so there is never a second blob or a colored halo.
-  Android 12+ (API 31) records the ink into a reused `RenderNode`, blurs it with
-  `RenderEffect` and composites it through an alpha-threshold color matrix
-  (liquid edges); the avatar goes through a second reused node with the
-  progressive blur. Android 9–11 draws the same
-  shapes directly, anti-aliased, without blur. No bitmaps are allocated; both
-  nodes drop their display lists and effects on detach. The canvas is the
-  avatar/lens bounds plus a 24 dp margin (`PROFILE_GOOEY_MARGIN`).
-
-Differences from Telegram Android's profile header: Telegram reads the cutout
-from the private `config_mainBuiltInDisplayCutout` resource and drops
-non-centered cutouts, we use the public `DisplayCutout` API (off-center punches
-work); Telegram ends the avatar at half the lens width and moves it in one
-straight line, we end at the lens size and stage it under the lens first so a
-large photo never stretches toward the camera; Telegram's goo is a
-blur-threshold of the whole avatar on every API level (a CPU stack blur below
-Android 12), ours is a geometric neck, only softened by a GPU blur on 12+;
-devices without a hole punch keep our plain collapse instead of Telegram's
-black status-bar target.
-
-**Testing on a Pixel (9a or any hole-punch device)**: build a development
-client (`pnpm --filter @hackos/mobile android`, or an EAS development build;
-a JS-only reload is not enough the first time), sign in, open Others ›
-Account and scroll up slowly: the photo (or initials) should stay a perfect
-circle, shrink as one picture while darkening and blurring into a black disc
-the size of the lens just below it, then rise with a liquid neck and disappear
-into the lens, with no second blob or colored halo at any point. Scroll back down slowly to watch the droplet come out and
-regrow; release mid-way to check it snaps to a rest; repeat quickly with a
-fling. Repeat on a person profile (Diary › a person). Check dark mode, with
-a centered punch hole on an emulator (the system image's Pixel overlays carry
-the real cutout: `adb shell cmd overlay enable
-com.android.internal.emulation.pixel_9` plus `adb shell wm size 1080x2424`;
-the emulator reports the hole to apps but does not paint it black), and with Remove animations on (plain circle collapse, no
-neck). On a device without a cutout the plain collapse must be unchanged.
+  drag that opens the photo; with a photo only the swipe from the left edge closes it
+  (`usePreventZoomTransitionDismissal`).
+- The person page's identity comes from the page header: `ProfileCard` takes
+  `pageHeader` and starts below it (location, links, actions, bio and the rest).
 The CV route needs the session, so `useCvViewer` (`components/cv-viewer.tsx`,
 the CV wording over `usePrivateFile` in `components/file-viewer.tsx`) downloads
 it with the session cookie (`expo-file-system`) into its own cache directory,

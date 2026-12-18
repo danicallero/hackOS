@@ -157,7 +157,8 @@ export function ScrollBarTitle({
   progress,
   nativeEdge = hasNativeScrollEdge(),
 }: {
-  title: string;
+  /** Absent where the page's own name docks in the bar (the profile's). */
+  title?: string;
   subtitle?: string;
   end: number;
   backdrop: ReactNode;
@@ -190,39 +191,41 @@ export function ScrollBarTitle({
       ) : nativeEdge ? null : (
         <TopEdgeBlur strong height={height} progress={blurProgress} />
       )}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            height: 44,
-            justifyContent: "center",
-            left: 84,
-            position: "absolute",
-            right: end,
-            top: insets.top,
-            zIndex: 6,
-          },
-          name,
-        ]}
-      >
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            ...(subtitle ? type.subhead : type.body),
-            color: colors.label,
-            fontWeight: "600",
-          }}
+      {title ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              height: 44,
+              justifyContent: "center",
+              left: 84,
+              position: "absolute",
+              right: end,
+              top: insets.top,
+              zIndex: 6,
+            },
+            name,
+          ]}
         >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text numberOfLines={1} style={{ ...type.caption, color: colors.label }}>
-            {subtitle}
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{
+              ...(subtitle ? type.subhead : type.body),
+              color: colors.label,
+              fontWeight: "600",
+            }}
+          >
+            {title}
           </Text>
-        ) : null}
-      </Animated.View>
-      {android || reduceMotion ? null : (
+          {subtitle ? (
+            <Text numberOfLines={1} style={{ ...type.caption, color: colors.label }}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </Animated.View>
+      ) : null}
+      {!title || android || reduceMotion ? null : (
         <Animated.View
           pointerEvents="none"
           style={[

@@ -91,6 +91,7 @@ export function ProfileCard({
   placeholder,
   revealBody = false,
   cv,
+  pageHeader = false,
 }: {
   data: ProfileCardData;
   avatar: ReactNode;
@@ -116,6 +117,8 @@ export function ProfileCard({
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
+  /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
+  pageHeader?: boolean;
 }) {
   const ink = useInk();
   const { t } = useLocale();
@@ -227,32 +230,34 @@ export function ProfileCard({
       {identityAccessory ? (
         <View style={{ position: "absolute", right: 0, top: 0 }}>{identityAccessory}</View>
       ) : null}
-      {avatar}
+      {pageHeader ? null : avatar}
       <View onLayout={onNameLayout} style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-        <Animated.View
-          ref={nameRowRef}
-          style={[{ alignItems: "center", flexDirection: "row", gap: 10 }, nameRowStyle]}
-        >
-          <Text
-            selectable
-            accessibilityRole="header"
-            style={{
-              color: nameColor ?? ink.label,
-              fontSize: type.title.fontSize,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
+        {pageHeader ? null : (
+          <Animated.View
+            ref={nameRowRef}
+            style={[{ alignItems: "center", flexDirection: "row", gap: 10 }, nameRowStyle]}
           >
-            {data.displayName}
-          </Text>
-          {edit ? (
-            <VisibilityToggle
-              visible={edit.surnameShared}
-              label={t("networkingShowSurname")}
-              onChange={edit.onSurnameShared}
-            />
-          ) : null}
-        </Animated.View>
+            <Text
+              selectable
+              accessibilityRole="header"
+              style={{
+                color: nameColor ?? ink.label,
+                fontSize: type.title.fontSize,
+                fontWeight: "700",
+                textAlign: "center",
+              }}
+            >
+              {data.displayName}
+            </Text>
+            {edit ? (
+              <VisibilityToggle
+                visible={edit.surnameShared}
+                label={t("networkingShowSurname")}
+                onChange={edit.onSurnameShared}
+              />
+            ) : null}
+          </Animated.View>
+        )}
         {edit ? (
           <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
             <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
@@ -275,7 +280,7 @@ export function ProfileCard({
               value={edit.headline}
             />
           </View>
-        ) : headline ? (
+        ) : headline && !pageHeader ? (
           <Text
             selectable
             style={{

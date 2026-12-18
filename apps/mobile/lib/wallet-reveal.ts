@@ -2,8 +2,8 @@ import { ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE } from "@/lib/router-tabs-inset";
 
 /** Gap between the safe-area top and the floating wallet button (H28). */
 export const ACCOUNT_WALLET_BUTTON_GAP = 8;
-/** Leading margin of the floating wallet button. */
-export const ACCOUNT_WALLET_BUTTON_LEFT = 16;
+/** Trailing margin of the floating wallet button. */
+export const ACCOUNT_WALLET_BUTTON_INSET = 16;
 /** Height of the floating wallet button, the same as a native back button. */
 export const ACCOUNT_WALLET_BUTTON_SIZE = 44;
 
@@ -23,25 +23,17 @@ export type WalletRect = { x: number; y: number; width: number; height: number }
 const SIDE_COLUMN_AXIS_SHIFT = 6;
 
 /**
- * Where the wallet buttons sit. `scrollButtonTop` is inside the Account scroll
- * content (its origin is already below the status bar on iOS through the
- * automatic inset; on Android the content's top padding holds the inset
- * instead, so the button adds it), `buttonTop` is the same spot in screen
- * coordinates for the close button. `walletContentTop` is the inset that keeps
- * wallet content below it.
+ * Where the wallet buttons sit, in screen coordinates: the ticket button over Account's header
+ * and the close button in the same spot. `walletContentTop` keeps wallet content below it.
  */
-export function accountWalletChrome(safeAreaTop: number, platform: string) {
+export function accountWalletChrome(safeAreaTop: number) {
   const buttonTop = safeAreaTop + ACCOUNT_WALLET_BUTTON_GAP;
-  return {
-    buttonTop,
-    scrollButtonTop: platform === "ios" ? ACCOUNT_WALLET_BUTTON_GAP : buttonTop,
-    walletContentTop: buttonTop + ACCOUNT_WALLET_BUTTON_SIZE,
-  };
+  return { buttonTop, walletContentTop: buttonTop + ACCOUNT_WALLET_BUTTON_SIZE };
 }
 
 /**
- * How far Account's centered avatar moves down so the ticket button never touches it: nothing
- * while both fit side by side, below the button on a narrow phone or with large text (H28).
+ * How far Account's centered avatar moves down so the trailing ticket button never touches it:
+ * nothing while both fit side by side, below the button on a narrow phone or with large text (H28).
  */
 export function accountAvatarDrop({
   contentWidth,
@@ -53,7 +45,7 @@ export function accountAvatarDrop({
   buttonWidth: number;
 }) {
   const avatarLeft = (contentWidth - avatarSize) / 2;
-  return ACCOUNT_WALLET_BUTTON_LEFT + buttonWidth + ACCOUNT_WALLET_BUTTON_GAP <= avatarLeft
+  return ACCOUNT_WALLET_BUTTON_INSET + buttonWidth + ACCOUNT_WALLET_BUTTON_GAP <= avatarLeft
     ? 0
     : ACCOUNT_WALLET_BUTTON_SIZE - ACCOUNT_WALLET_BUTTON_GAP;
 }

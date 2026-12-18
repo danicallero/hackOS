@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, ScrollView, StyleSheet } from "react-native";
+import { Alert, Dimensions, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -230,7 +230,7 @@ jest.mock("@/lib/i18n", () => {
       accountLanguage: "Language",
       accountName: "Name",
       accountNoneDeclared: "None declared",
-      accountNotAccredited: "Accreditation pending",
+      accountNotAccredited: "Not accredited",
       accountNotSet: "Not set",
       accountPrivacyPolicy: "Privacy policy",
       accountRemovalLoadError: "Couldn't load the account-deletion options.",
@@ -451,7 +451,10 @@ describe("account removal UI flow", () => {
     expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toBe(screen.getByTestId("wallet-close"));
-    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 16 });
+    // Where the trailing ticket button stood: 16 pt in from the right edge.
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({
+      left: Dimensions.get("window").width - 16 - 44,
+    });
     expect(mockPush).not.toHaveBeenCalled();
 
     await user.press(close);
