@@ -20,7 +20,7 @@ import {
 } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileCard } from "@/components/profile-card";
-import { BoxedAction, QuietAction } from "@/components/profile-facts";
+import { ActionCapsule, QuietAction } from "@/components/profile-facts";
 import { NoteSection } from "@/components/profile-info";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -404,28 +404,32 @@ export function PersonProfileScreen({
             }
             identityTrailing={
               entry ? (
-                <>
-                  <BoxedAction
-                    label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                    selected={entry.starred}
-                    busy={busy === "star"}
-                    onPress={() => preview || patch({ starred: !entry.starred }, "star")}
-                  >
-                    <FavouriteStar on={entry.starred} size={20} />
-                  </BoxedAction>
-                  <BoxedAction
-                    label={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    busy={busy === "note"}
-                    onPress={() => preview || setEditingNote(true)}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={20}
-                      tintColor={colors.label}
-                    />
-                  </BoxedAction>
-                </>
+                <ActionCapsule
+                  actions={[
+                    {
+                      key: "star",
+                      label: t(entry.starred ? "diaryUnfavourite" : "diaryFavourite"),
+                      selected: entry.starred,
+                      busy: busy === "star",
+                      onPress: () => preview || patch({ starred: !entry.starred }, "star"),
+                      icon: <FavouriteStar on={entry.starred} size={19} />,
+                    },
+                    {
+                      key: "note",
+                      label: t(entry.note ? "diaryEditNote" : "diaryNote"),
+                      busy: busy === "note",
+                      onPress: () => preview || setEditingNote(true),
+                      icon: (
+                        <SymbolView
+                          accessible={false}
+                          name={entry.note ? "note.text" : "square.and.pencil"}
+                          size={19}
+                          tintColor={colors.label}
+                        />
+                      ),
+                    },
+                  ]}
+                />
               ) : undefined
             }
             afterBio={

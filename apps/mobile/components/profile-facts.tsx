@@ -103,41 +103,58 @@ export function IdentityButtons({
   );
 }
 
-/** A boxed icon button of the reader's own (favourite, note), at the end of a person's glyph row. */
-export function BoxedAction({
-  label,
-  selected,
-  busy,
-  onPress,
-  children,
+/**
+ * The reader's own actions on a person (favourite, note) as one capsule of icon segments, parted
+ * by a hairline, so they read as a single control at the end of the glyph row (#935).
+ */
+export function ActionCapsule({
+  actions,
 }: {
-  label: string;
-  selected?: boolean;
-  busy: boolean;
-  onPress: () => void;
-  children: ReactNode;
+  actions: {
+    key: string;
+    label: string;
+    selected?: boolean;
+    busy: boolean;
+    onPress: () => void;
+    icon: ReactNode;
+  }[];
 }) {
   return (
-    <PressableFeedback
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="scale"
-      focusRadius={radius.control}
-      onPress={onPress}
+    <View
       style={{
         alignItems: "center",
         backgroundColor: colors.glassCard,
         borderCurve: "continuous",
-        borderRadius: radius.control,
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
+        borderRadius: radius.full,
+        flexDirection: "row",
+        height: 38,
+        overflow: "hidden",
       }}
     >
-      {busy ? <AppActivityIndicator color={colors.label} /> : children}
-    </PressableFeedback>
+      {actions.map((action, index) => (
+        <View key={action.key} style={{ alignItems: "center", flexDirection: "row" }}>
+          {index > 0 ? (
+            <View style={{ backgroundColor: colors.separator, height: 18, width: 1 }} />
+          ) : null}
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            accessibilityState={{
+              busy: action.busy,
+              disabled: action.busy,
+              selected: action.selected,
+            }}
+            disabled={action.busy}
+            feedback="opacity"
+            hitSlop={{ bottom: 3, top: 3 }}
+            onPress={action.onPress}
+            style={{ alignItems: "center", height: 38, justifyContent: "center", width: 46 }}
+          >
+            {action.busy ? <AppActivityIndicator color={colors.label} /> : action.icon}
+          </PressableFeedback>
+        </View>
+      ))}
+    </View>
   );
 }
 
