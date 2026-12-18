@@ -79,6 +79,12 @@ import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { motion } from "@/theme/tokens";
 
+/** A second drawing of a text already read once (on the photo, docked in the bar): screen readers skip it. */
+const DRAWN_COPY = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** Dark behind the status bar's light text over the open photo. */
@@ -482,6 +488,7 @@ export function ProfilePage({
           contentContainerStyle={{ minHeight: viewportHeight + layout.collapsedScroll }}
         >
           <Animated.View
+            testID={testID ? `${testID}-content` : undefined}
             onLayout={onContentLayout}
             style={[{ paddingTop: layout.contentTop }, content]}
           >
@@ -1030,7 +1037,7 @@ function ProfileTitles({
             {name}
           </Animated.Text>
           <Animated.Text
-            accessible={false}
+            {...DRAWN_COPY}
             numberOfLines={2}
             style={[
               {
@@ -1061,7 +1068,7 @@ function ProfileTitles({
               {status}
             </Animated.Text>
             <Animated.Text
-              accessible={false}
+              {...DRAWN_COPY}
               numberOfLines={1}
               style={[
                 {
@@ -1091,7 +1098,7 @@ function ProfileTitles({
         ]}
       >
         <Text
-          accessible={false}
+          {...DRAWN_COPY}
           numberOfLines={1}
           style={{
             color: ink,
