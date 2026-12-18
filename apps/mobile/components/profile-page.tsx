@@ -348,10 +348,11 @@ function avatarCircle(
   island: ProfileRect,
   suction: boolean,
   distance: number,
+  carry: number,
 ): ProfileRect {
   "worklet";
   if (offset <= 0 || !suction) return { ...rest, top: rest.top - offset };
-  const pose = profileSuctionPose(offset, rest, island, distance);
+  const pose = profileSuctionPose(offset, rest, island, distance, carry);
   return {
     left: pose.centreX - pose.radius,
     top: pose.centreY - pose.radius,
@@ -418,7 +419,14 @@ export function ProfilePage({
       expand.value,
       offset.value,
       layout,
-      avatarCircle(offset.value, layout.avatar, island, suction, suctionDistance),
+      avatarCircle(
+        offset.value,
+        layout.avatar,
+        island,
+        suction,
+        suctionDistance,
+        layout.suctionCarry,
+      ),
       screenCornerRadius,
     ),
   );
@@ -548,7 +556,13 @@ function ProfileHeader({
 
   const suctionPose = useDerivedValue(() =>
     suction
-      ? profileSuctionPose(Math.max(0, offset.value), layout.avatar, island, suctionDistance)
+      ? profileSuctionPose(
+          Math.max(0, offset.value),
+          layout.avatar,
+          island,
+          suctionDistance,
+          layout.suctionCarry,
+        )
       : null,
   );
   const blackProps = useAnimatedProps(() => {

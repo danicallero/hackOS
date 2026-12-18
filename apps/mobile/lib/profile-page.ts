@@ -61,6 +61,8 @@ export type ProfilePageLayout = {
   contentTop: number;
   /** Where the content reaches the collapsed header's foot: the release's collapsed stop. */
   collapsedScroll: number;
+  /** How far a dropped avatar rides the page before the suck-in starts: the drop below the keys. */
+  suctionCarry: number;
 };
 
 /**
@@ -95,6 +97,7 @@ export function profilePageLayout({
     rowCentreY,
     bandLeft,
     bandWidth,
+    suctionCarry: drop,
     avatar: {
       left: centreX - avatarSize / 2,
       top: avatarCentreY - avatarSize / 2,
@@ -149,15 +152,18 @@ export function profileSuctionPose(
   rest: ProfileRect,
   island: ProfileRect,
   distance: number,
+  carry = 0,
 ): ProfileSuctionPose {
   "worklet";
-  const s = Math.max(0, scroll);
-  const suction = ramp(s, 0, distance);
+  // A dropped avatar first rides the page unchanged, so the join starts where an undropped one's does.
+  const ride = Math.min(Math.max(0, scroll), carry);
+  const s = Math.max(0, scroll - carry);
+  const suction = ramp(s, 0, Math.max(1, distance - carry));
   const restRadius = rest.width / 2;
   return {
     suction,
     centreX: mix(rest.left + restRadius, island.left + island.width / 2, suction),
-    centreY: mix(rest.top + rest.height / 2, island.top + island.height / 2, suction),
+    centreY: mix(rest.top + rest.height / 2 - ride, island.top + island.height / 2, suction),
     radius: restRadius * (1 - suction) ** SUCTION_RADIUS_EXPONENT,
     alpha: smooth(ramp(s, 0.5, 8)) * (1 - smooth(ramp(suction, 0.96, 1))),
     darkening: smooth(ramp(suction, 0.25, 0.8)),
