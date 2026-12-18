@@ -158,7 +158,7 @@ const ANDROID_SYMBOL_NAMES = {
   "plus.circle": "add_circle_outline",
   "plus.circle.fill": "add_circle",
   qrcode: "qr_code",
-  "questionmark.circle": "help_outline",
+  questionmark: "question_mark",
   "qrcode.viewfinder": "qr_code_scanner",
   "rectangle.3.group": "dashboard",
   "rectangle.3.group.fill": "dashboard",

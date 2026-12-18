@@ -476,7 +476,7 @@ export function PersonProfileScreen({
                   // the timeline drawn straight on the page.
                   <View style={{ gap: space.sm }}>
                     {/* Where they are now sits with when they plan to be there (#935). */}
-                    <SectionTitle trailing={<HelperPresence helper={helper} quiet />}>
+                    <SectionTitle trailing={<HelperPresence helper={helper} />}>
                       {t("helpSchedule")}
                     </SectionTitle>
                     {helper.scheduledNow ? (

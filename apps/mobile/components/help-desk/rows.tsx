@@ -197,62 +197,25 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
   );
 }
 
-/** Presence is an actual state, never a plan: an explicit label and symbol. */
-export function HelperPresence({
-  helper,
-  compact = false,
-  quiet = false,
-}: {
-  helper: HelperCard;
-  compact?: boolean;
-  /**
-   * On a person's page: a quiet line whose words carry the meaning in the label colour, which
-   * keeps its contrast on any wash; the green is only a small dot (#935).
-   */
-  quiet?: boolean;
-}) {
+/**
+ * Presence is an actual state, never a plan: one look wherever it shows, a small dot and the word.
+ * The words carry the meaning in a text colour, which keeps its contrast on any wash; the green is
+ * only the dot (#935).
+ */
+export function HelperPresence({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
-  if (quiet)
-    return (
-      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-        <View
-          style={{
-            backgroundColor: helper.present ? colors.success : colors.tertiaryLabel,
-            borderRadius: radius.full,
-            height: 7,
-            width: 7,
-          }}
-        />
-        <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-          {t(helper.present ? "helpInsideShort" : "helpOutsideShort")}
-        </Text>
-      </View>
-    );
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-      <SymbolView
-        name={helper.present ? "checkmark.circle.fill" : "circle"}
-        tintColor={helper.present ? colors.success : colors.secondaryLabel}
-        size={compact ? 13 : 15}
-        accessible={false}
-      />
-      <Text
+    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+      <View
         style={{
-          ...(compact ? type.footnote : type.subhead),
-          color: helper.present ? colors.label : colors.secondaryLabel,
-          fontWeight: "600",
-          flexShrink: 1,
+          backgroundColor: helper.present ? colors.success : colors.tertiaryLabel,
+          borderRadius: radius.full,
+          height: 7,
+          width: 7,
         }}
-      >
-        {t(
-          compact
-            ? helper.present
-              ? "helpInsideShort"
-              : "helpOutsideShort"
-            : helper.present
-              ? "helpInside"
-              : "helpOutside",
-        )}
+      />
+      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+        {t(helper.present ? "helpInsideShort" : "helpOutsideShort")}
       </Text>
     </View>
   );
@@ -528,7 +491,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
               flexWrap: "wrap",
             }}
           >
-            <HelperPresence helper={helper} compact />
+            <HelperPresence helper={helper} />
             {identity ? <Meta icon="briefcase" text={identity} /> : null}
           </View>
         </View>

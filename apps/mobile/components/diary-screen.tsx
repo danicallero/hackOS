@@ -774,7 +774,7 @@ export function DiaryScreen() {
         {/* Native SF Symbol bar items, so the system draws the same circles as its search button. */}
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Button
-            icon="questionmark.circle"
+            icon="questionmark"
             separateBackground
             accessibilityLabel={t("diaryHowItWorks")}
             onPress={tutorial.show}
@@ -806,7 +806,7 @@ export function DiaryScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <WalletCircle
               testID="diary-help"
-              symbol="questionmark.circle"
+              symbol="questionmark"
               label={t("diaryHowItWorks")}
               onPress={tutorial.show}
             />
