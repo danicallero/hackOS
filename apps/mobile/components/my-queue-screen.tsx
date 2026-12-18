@@ -233,7 +233,8 @@ export function QueueReveal({
       accessory={
         <WalletCircle
           testID="queue-help"
-          symbol="questionmark"
+          symbol="questionmark.circle"
+          symbolSize={28}
           label={t("queueHowItWorksTitle")}
           onPress={() => setHelpRequest((count) => count + 1)}
         />
