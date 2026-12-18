@@ -203,9 +203,7 @@ export function useProfilePage({
     () => profilePageLayout({ bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop }),
     [bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop],
   );
-  // Android cannot draw the neck to the punch-hole (its mask does not follow the scroll), so
-  // there the avatar rides the page up under the bar instead.
-  const suction = Platform.OS === "ios" && target.hasCutout && !reduceMotion && !lateral;
+  const suction = target.hasCutout && !reduceMotion && !lateral;
   const island: ProfileRect = useMemo(
     () => ({
       left: target.left - origin.x,
@@ -822,45 +820,60 @@ function ProfileHeader({
             blackStyle,
           ]}
         >
-          <MaskedView
-            style={StyleSheet.absoluteFill}
-            maskElement={
-              <Svg
-                testID="profile-avatar-suction"
-                width={window.width}
-                height={window.height}
-                viewBox={`0 0 ${window.width} ${window.height}`}
-              >
-                <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
-              </Svg>
-            }
-          >
-            <Animated.View
-              style={[{ left: 0, overflow: "hidden", position: "absolute", top: 0 }, neckPhoto]}
+          {Platform.OS === "android" ? (
+            // Android's mask view does not redraw an animated mask: the neck is the shape itself.
+            <Svg
+              width={window.width}
+              height={window.height}
+              viewBox={`0 0 ${window.width} ${window.height}`}
             >
-              <Image
-                accessible={false}
-                source={source ?? mascot}
-                cachePolicy={persist ? "disk" : "memory"}
-                blurRadius={softBlur}
-                contentFit="cover"
-                style={StyleSheet.absoluteFill}
-              />
+              <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
+            </Svg>
+          ) : (
+            <MaskedView
+              style={StyleSheet.absoluteFill}
+              maskElement={
+                <Svg
+                  testID="profile-avatar-suction"
+                  width={window.width}
+                  height={window.height}
+                  viewBox={`0 0 ${window.width} ${window.height}`}
+                >
+                  <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
+                </Svg>
+              }
+            >
               <Animated.View
-                style={[StyleSheet.absoluteFill, { backgroundColor: colors.cutout }, neckDarkening]}
+                style={[{ left: 0, overflow: "hidden", position: "absolute", top: 0 }, neckPhoto]}
+              >
+                <Image
+                  accessible={false}
+                  source={source ?? mascot}
+                  cachePolicy={persist ? "disk" : "memory"}
+                  blurRadius={softBlur}
+                  contentFit="cover"
+                  style={StyleSheet.absoluteFill}
+                />
+                <Animated.View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: colors.cutout },
+                    neckDarkening,
+                  ]}
+                />
+              </Animated.View>
+              <View
+                style={{
+                  experimental_backgroundImage: SHADE,
+                  height: SHADE_REACH + SHADE_FALLOFF,
+                  left: 0,
+                  position: "absolute",
+                  right: 0,
+                  top: island.top + island.height - SHADE_REACH,
+                }}
               />
-            </Animated.View>
-            <View
-              style={{
-                experimental_backgroundImage: SHADE,
-                height: SHADE_REACH + SHADE_FALLOFF,
-                left: 0,
-                position: "absolute",
-                right: 0,
-                top: island.top + island.height - SHADE_REACH,
-              }}
-            />
-          </MaskedView>
+            </MaskedView>
+          )}
         </Animated.View>
       ) : null}
       <GestureDetector gesture={pinch}>
@@ -904,21 +917,24 @@ function ProfileHeader({
           </Animated.View>
           {suction ? (
             <>
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, softCopy]}>
-                <Image
-                  accessible={false}
-                  source={source ?? mascot}
-                  blurRadius={softBlur}
-                  contentFit="cover"
-                  style={StyleSheet.absoluteFill}
-                />
-                <View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    { backgroundColor: `rgba(0,0,0,${PROFILE_SUCTION_SOFT_DIM})` },
-                  ]}
-                />
-              </Animated.View>
+              {/* Android leaves a blurred image drawn once its parent fades out: there the darkening alone carries the suck-in. */}
+              {Platform.OS === "android" ? null : (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, softCopy]}>
+                  <Image
+                    accessible={false}
+                    source={source ?? mascot}
+                    blurRadius={softBlur}
+                    contentFit="cover"
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: `rgba(0,0,0,${PROFILE_SUCTION_SOFT_DIM})` },
+                    ]}
+                  />
+                </Animated.View>
+              )}
               <Animated.View
                 pointerEvents="none"
                 style={[StyleSheet.absoluteFill, { backgroundColor: colors.cutout }, darkening]}

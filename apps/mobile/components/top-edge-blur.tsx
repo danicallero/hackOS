@@ -19,8 +19,8 @@ const firmMask = (height: number) =>
 const OPAQUE_BAR_MASK = "linear-gradient(to bottom, rgba(0,0,0,1) 80%, rgba(0,0,0,0) 100%)";
 
 const ANDROID_FADE = {
-  light: "linear-gradient(to bottom, rgba(242,242,247,0.97) 65%, rgba(242,242,247,0) 100%)",
-  dark: "linear-gradient(to bottom, rgba(0,0,0,0.97) 65%, rgba(0,0,0,0) 100%)",
+  light: "linear-gradient(to bottom, rgba(242,242,247,1) 65%, rgba(242,242,247,0) 100%)",
+  dark: "linear-gradient(to bottom, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%)",
 };
 
 /**

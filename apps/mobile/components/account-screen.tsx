@@ -33,7 +33,6 @@ import { EditionClosedNotice } from "@/components/edition-closed-notice";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   ActionButton,
-  AndroidStatusBarScrim,
   InfoRow,
   ROW_ICON_INSET,
   RowIcon,
@@ -573,7 +572,6 @@ export default function AccountScreen() {
         </View>
       </ProfilePage>
       <AccountWalletButton wallet={wallet} />
-      {page.open ? null : <AndroidStatusBarScrim />}
       <WalletReveal wallet={wallet} />
     </View>
   );
