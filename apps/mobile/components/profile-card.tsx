@@ -230,7 +230,13 @@ export function ProfileCard({
   }
 
   const identityRow = (
-    <IdentityButtons links={data.socials} cv={cv} bare={pageHeader} trailing={identityTrailing} />
+    // With a bio, the reader's actions sit on the About title's line instead (#935).
+    <IdentityButtons
+      links={data.socials}
+      cv={cv}
+      bare={pageHeader}
+      trailing={pageHeader && bio ? undefined : identityTrailing}
+    />
   );
   const header = (
     <View style={{ alignItems: "center", gap: pageHeader ? space.sm : 14 }}>
@@ -369,7 +375,16 @@ export function ProfileCard({
           />
         </Section>
       ) : bio && pageHeader ? (
-        <PageSection title={t("profileAbout")}>
+        <PageSection
+          title={t("profileAbout")}
+          trailing={
+            identityTrailing ? (
+              <View style={{ flexDirection: "row", marginRight: -11, marginVertical: -11 }}>
+                {identityTrailing}
+              </View>
+            ) : undefined
+          }
+        >
           {/* One block: the networks sit under the bio, without a hairline between them. */}
           <View style={{ gap: space.md }}>
             <ExpandableText text={bio} />
