@@ -58,7 +58,7 @@ export function ProfilePhotoViewer({
   covering: SharedValue<boolean>;
   source: ImageSource | number;
   /** The header's cache, so the picture is the one already decoded there. */
-  cachePolicy: "disk" | "memory";
+  cachePolicy: "memory-disk" | "memory";
   name: string;
   /** A control in the bar's trailing corner (the photo's edit menu). */
   editControl?: ReactNode;
@@ -211,6 +211,7 @@ export function ProfilePhotoViewer({
               <Image
                 source={source}
                 cachePolicy={cachePolicy}
+                allowDownscaling={false}
                 accessibilityLabel={name}
                 contentFit="cover"
                 transition={0}

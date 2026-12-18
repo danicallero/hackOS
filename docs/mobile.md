@@ -1619,9 +1619,13 @@ networking preview, help desk) are one component: `useProfilePage` + `ProfilePag
 bounce at both ends are the platform's own. Its only stops are taken at a release: a glide
 that would come to rest inside the header goes on to rest or collapsed, whichever is
 nearer that rest; any longer glide, and any glide a touch interrupts, stays where it is.
+A glide past the closing point shuts the open photo as a push would.
 The header (avatar or photo, name, status)
 lives inside the scroll view, held in place by the offset, and is drawn from the
-scroll offset alone, so a drag on the photo scrolls the page too.
+scroll offset alone, so a drag on the photo scrolls the page too. The photo is decoded once at full
+size (`allowDownscaling={false}`) and the signed-in person's is kept in memory and on disk
+(`memory-disk`), so shrinking into the island or opening never reloads it at another size;
+the mascot is drawn only when there is no photo.
 
 - **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
   avatar 40 pt below it, the 28 pt name 116 pt below and the status 143 pt below; the

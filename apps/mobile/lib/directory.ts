@@ -64,9 +64,10 @@ function sessionTag(cookie: string): string {
  * cleared with `clearPersistedPhotos`; the `?v=` in the route changes with every upload. Sponsor logos
  * are absolute public URLs and load directly.
  */
-/** Forget the signed-in person's disk-cached photo (sign-out, session loss). */
+/** Forget the signed-in person's cached photo (sign-out, session loss). */
 export function clearPersistedPhotos(): void {
   void Image.clearDiskCache().catch(() => undefined);
+  void Image.clearMemoryCache().catch(() => undefined);
 }
 
 export function apiImageSource(path: string): {

@@ -307,7 +307,7 @@ describe("OpaqueRouterTabs — account photo (#934)", () => {
       uri: "https://api.test/api/users/7/photo?v=abc",
       headers: { Cookie: "session=abc" },
     });
-    expect(photo.props.cachePolicy).toBe("disk");
+    expect(photo.props.cachePolicy).toBe("memory-disk");
   });
 
   it("shows the assigned account mascot without a photo", async () => {

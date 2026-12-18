@@ -296,6 +296,8 @@ export function useProfilePage({
       scrollY.value = y;
       offset.value = y - pull.value;
       if (dragging.value) followDrag(y);
+      // A glide carries the open photo shut as a push would: it never scrolls away still open.
+      else if (expanded.value && y > -PROFILE_PULL_COLLAPSE) moveExpansion(false);
     },
     // The page's only stops, and only at a release: a glide that would come to rest inside the
     // header goes on to whichever end of it is nearer that rest; any other glide, and any glide
@@ -765,13 +767,19 @@ function ProfileHeader({
   }));
 
   // The avatar's control (the photo menu) only where the avatar rests.
-  const control = useAnimatedStyle(() => {
-    const atRest = !pose.value.shown && Math.abs(offset.value) < 2;
-    return {
-      opacity: withTiming(atRest ? 1 : 0, { duration: motion.duration.fast }),
-      transform: [{ translateX: pose.value.rect.left }, { translateY: pose.value.rect.top }],
-    };
-  });
+  const controlShown = useSharedValue(1);
+  useAnimatedReaction(
+    () => !pose.value.shown && Math.abs(offset.value) < 2,
+    (atRest, previous) => {
+      if (atRest !== previous) {
+        controlShown.value = withTiming(atRest ? 1 : 0, { duration: motion.duration.fast });
+      }
+    },
+  );
+  const control = useAnimatedStyle(() => ({
+    opacity: controlShown.value,
+    transform: [{ translateX: pose.value.rect.left }, { translateY: pose.value.rect.top }],
+  }));
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 20 }]}>
@@ -833,7 +841,8 @@ function ProfileHeader({
                 <Image
                   accessible={false}
                   source={source ?? mascot}
-                  cachePolicy={persist ? "disk" : "memory"}
+                  cachePolicy={persist ? "memory-disk" : "memory"}
+                  allowDownscaling={false}
                   blurRadius={softBlur}
                   contentFit="cover"
                   style={StyleSheet.absoluteFill}
@@ -879,25 +888,29 @@ function ProfileHeader({
           ]}
         >
           <Animated.View style={[StyleSheet.absoluteFill, pinched]}>
-            <Image
-              accessible={false}
-              source={mascot}
-              contentFit="cover"
-              style={StyleSheet.absoluteFill}
-            />
             {source ? (
+              // Decoded once at full size: the circle shrinking into the island or growing into
+              // the open photo never sends it back to be redrawn at another size.
               <Image
                 testID="profile-photo-image"
                 accessible={false}
                 source={source}
-                cachePolicy={persist ? "disk" : "memory"}
+                cachePolicy={persist ? "memory-disk" : "memory"}
+                allowDownscaling={false}
                 contentFit="cover"
                 transition={0}
                 onError={() => setFailed(image ?? null)}
                 onLoad={({ source: loaded }) => setSourceWidth(loaded.width)}
                 style={StyleSheet.absoluteFill}
               />
-            ) : null}
+            ) : (
+              <Image
+                accessible={false}
+                source={mascot}
+                contentFit="cover"
+                style={StyleSheet.absoluteFill}
+              />
+            )}
           </Animated.View>
           {suction ? (
             <>
@@ -907,6 +920,8 @@ function ProfileHeader({
                   <Image
                     accessible={false}
                     source={source ?? mascot}
+                    cachePolicy={persist ? "memory-disk" : "memory"}
+                    allowDownscaling={false}
                     blurRadius={softBlur}
                     contentFit="cover"
                     style={StyleSheet.absoluteFill}
@@ -1017,7 +1032,7 @@ function ProfileHeader({
           to={profileOpenPhotoRect(layout, 0)}
           covering={galleryShown}
           source={source ?? mascot}
-          cachePolicy={persist ? "disk" : "memory"}
+          cachePolicy={persist ? "memory-disk" : "memory"}
           name={name}
           editControl={photoEditControl}
           onClose={closeGallery}
