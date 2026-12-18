@@ -1228,7 +1228,7 @@
   "rsvpMarkRestUnsure": "Marcar el resto como «No lo sé»",
   "rsvpMarkRestUndo": "Deshacer «No lo sé»",
   "couldNotSaveRsvps": "No se pudieron guardar tus respuestas",
-  "rsvpClosed": "Cerrado",
+  "rsvpAnswersClosed": "Las respuestas están cerradas",
   "rsvpNoItems": "No hay actividades que te pidan RSVP.",
   "companyRepresentatives": "Representantes",
   "companyChallenges": "Retos",

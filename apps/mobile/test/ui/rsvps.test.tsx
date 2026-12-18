@@ -52,10 +52,12 @@ jest.mock("@/components/segmented-control", () => {
       label,
       values,
       onChange,
+      disabled,
     }: {
       label: string;
       values: string[];
       onChange: (index: number) => void;
+      disabled?: boolean;
     }) =>
       ReactLib.createElement(
         Native.View,
@@ -66,6 +68,8 @@ jest.mock("@/components/segmented-control", () => {
             {
               key: value,
               accessibilityLabel: `${label}: ${value}`,
+              accessibilityState: { disabled: Boolean(disabled) },
+              disabled,
               onPress: () => onChange(index),
             },
             ReactLib.createElement(Native.Text, null, value),
@@ -310,7 +314,7 @@ describe("Account RSVP subpage (H59)", () => {
     mockMeContext.me = { ...baseMe, isSponsorRep: false };
     await renderMobile(<RsvpsScreen />);
     await screen.findByText("Workshop");
-    expect(screen.queryByLabelText("Dinner: rsvpNo")).toBeNull();
+    expect(screen.getByLabelText("Dinner: rsvpNo")).toBeDisabled();
     expect(bodyOf("PUT", "/api/me/rsvps")).toBeUndefined();
     await act(async () => fireEvent.press(screen.getByLabelText("Workshop: rsvpUnsure")));
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
@@ -379,7 +383,7 @@ describe("Account RSVP subpage (H59)", () => {
     });
     await renderMobile(<RsvpsScreen />);
     await screen.findByText("Workshop");
-    expect(screen.queryByLabelText("Workshop: rsvpYes")).toBeNull();
+    expect(screen.getByLabelText("Workshop: rsvpYes")).toBeDisabled();
   });
 
   it("shows an empty RSVP section instead of making the destination disappear", async () => {

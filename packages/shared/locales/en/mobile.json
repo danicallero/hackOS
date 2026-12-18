@@ -1228,7 +1228,7 @@
   "rsvpMarkRestUnsure": "Mark the rest as “Not sure”",
   "rsvpMarkRestUndo": "Undo “Not sure”",
   "couldNotSaveRsvps": "Could not save your answers",
-  "rsvpClosed": "Closed",
+  "rsvpAnswersClosed": "Answers are closed",
   "rsvpNoItems": "No activities are asking for your RSVP.",
   "companyRepresentatives": "Representatives",
   "companyChallenges": "Challenges",

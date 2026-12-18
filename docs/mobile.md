@@ -3298,8 +3298,11 @@ and only the native Back item in a transparent bar. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
 with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
 whatever is still open and unanswered in one tap, and can be undone before saving;
-the onboarding step and the next-entry sheet have it too. Closed or cached offline answers
-are read-only. An empty offer list has an explicit empty state; read errors
+the onboarding step and the next-entry sheet have it too. Each activity is its own card: a
+round glyph (a meal's fork and knife, otherwise a calendar), the name, its date and place on one
+line, the description, then the choices. Closed or cached offline answers are read-only: the
+choices stay visible, greyed out with the answer still selected, and a closed one says so under
+them with a lock. An empty offer list has an explicit empty state; read errors
 have Retry. Save sends only changed, unlocked answers, leaving unanswered
 items untouched.
 

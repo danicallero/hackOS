@@ -1228,7 +1228,7 @@
   "rsvpMarkRestUnsure": "Marcar o resto como «Non o sei»",
   "rsvpMarkRestUndo": "Desfacer «Non o sei»",
   "couldNotSaveRsvps": "Non se puideron gardar as túas respostas",
-  "rsvpClosed": "Pechado",
+  "rsvpAnswersClosed": "As respostas están pechadas",
   "rsvpNoItems": "Non hai actividades que che pidan RSVP.",
   "companyRepresentatives": "Representantes",
   "companyChallenges": "Retos",

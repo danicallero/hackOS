@@ -1,5 +1,5 @@
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
-import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { disabled as disabledModifier, frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import type { SegmentedControlProps } from "./segmented-control";
 
@@ -12,12 +12,17 @@ export function SegmentedControl({
   onChange,
   label,
   appearance,
+  disabled = false,
 }: SegmentedControlProps) {
   return (
     <Host colorScheme={appearance} ignoreSafeArea="all" style={{ height: HEIGHT, width: "100%" }}>
       <Picker
         label={label}
-        modifiers={[pickerStyle("segmented"), frame({ height: HEIGHT, maxWidth: Infinity })]}
+        modifiers={[
+          pickerStyle("segmented"),
+          frame({ height: HEIGHT, maxWidth: Infinity }),
+          disabledModifier(disabled),
+        ]}
         selection={selectedIndex}
         onSelectionChange={onChange}
       >
