@@ -92,7 +92,7 @@ export function ProfileCard({
   placeholder,
   revealBody = false,
   cv,
-  identityLeading,
+  identityTrailing,
   pageHeader = false,
 }: {
   data: ProfileCardData;
@@ -119,8 +119,8 @@ export function ProfileCard({
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
-  /** The reader's own actions, first in the row of networks (#935). */
-  identityLeading?: ReactNode;
+  /** The reader's own actions, at the end of the row of networks (#935). */
+  identityTrailing?: ReactNode;
   /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
   pageHeader?: boolean;
 }) {
@@ -229,6 +229,9 @@ export function ProfileCard({
     );
   }
 
+  const identityRow = (
+    <IdentityButtons links={data.socials} cv={cv} bare={pageHeader} trailing={identityTrailing} />
+  );
   const header = (
     <View style={{ alignItems: "center", gap: pageHeader ? space.sm : 14 }}>
       {identityAccessory ? (
@@ -320,14 +323,13 @@ export function ProfileCard({
       </View>
       {/* #935: a person's page reads as one block under the name, as event apps' profiles do:
           bio, then quiet facts with their icons, then the networks. */}
-      {pageHeader && !edit && bio ? <ExpandableText text={bio} centred /> : null}
       {pageHeader && !edit && (afterName || locationNote) ? (
         <View
           style={{
+            alignSelf: "stretch",
             columnGap: space.lg,
             flexDirection: "row",
             flexWrap: "wrap",
-            justifyContent: "center",
             rowGap: space.xs,
           }}
         >
@@ -337,9 +339,7 @@ export function ProfileCard({
           ) : null}
         </View>
       ) : null}
-      {edit ? null : (
-        <IdentityButtons links={data.socials} cv={cv} bare={pageHeader} leading={identityLeading} />
-      )}
+      {edit || (pageHeader && bio) ? null : identityRow}
     </View>
   );
   const body = (
@@ -368,7 +368,15 @@ export function ProfileCard({
             value={edit.bio}
           />
         </Section>
-      ) : bio && !pageHeader ? (
+      ) : bio && pageHeader ? (
+        <PageSection title={t("profileAbout")}>
+          {/* One block: the networks sit under the bio, without a hairline between them. */}
+          <View style={{ gap: space.md }}>
+            <ExpandableText text={bio} />
+            {identityRow}
+          </View>
+        </PageSection>
+      ) : bio ? (
         <ExpandableText text={bio} centred />
       ) : null}
 

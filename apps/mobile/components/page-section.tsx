@@ -32,7 +32,7 @@ export function SectionTitle({
   const prominent = useContext(ProminentSections);
   if (prominent)
     return (
-      <View style={{ gap: space.lg, paddingBottom: space.xs }}>
+      <View style={{ gap: space.md }}>
         <View style={{ backgroundColor: colors.separator, height: 0.5 }} />
         <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
           <Text

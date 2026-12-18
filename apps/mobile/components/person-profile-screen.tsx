@@ -20,7 +20,7 @@ import {
 } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileCard } from "@/components/profile-card";
-import { BareAction, QuietAction } from "@/components/profile-facts";
+import { BoxedAction, QuietAction } from "@/components/profile-facts";
 import { NoteSection } from "@/components/profile-info";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -338,7 +338,7 @@ export function PersonProfileScreen({
   }, [person]);
 
   const content = (
-    <View style={{ gap: 24, ...readable.content }}>
+    <View style={{ gap: space.lg, ...readable.content }}>
       {loadError && state.status === "ready" ? (
         <RequestFeedback
           error={loadError}
@@ -402,17 +402,18 @@ export function PersonProfileScreen({
                   }
                 : undefined
             }
-            identityLeading={
+            identityTrailing={
               entry ? (
                 <>
-                  <BareAction
+                  <BoxedAction
                     label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                    selected={entry.starred}
                     busy={busy === "star"}
                     onPress={() => preview || patch({ starred: !entry.starred }, "star")}
                   >
-                    <FavouriteStar on={entry.starred} size={22} />
-                  </BareAction>
-                  <BareAction
+                    <FavouriteStar on={entry.starred} size={20} />
+                  </BoxedAction>
+                  <BoxedAction
                     label={t(entry.note ? "diaryEditNote" : "diaryNote")}
                     busy={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
@@ -420,10 +421,10 @@ export function PersonProfileScreen({
                     <SymbolView
                       accessible={false}
                       name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={22}
-                      tintColor={colors.secondaryLabel}
+                      size={20}
+                      tintColor={colors.label}
                     />
-                  </BareAction>
+                  </BoxedAction>
                 </>
               ) : undefined
             }

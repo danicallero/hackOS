@@ -976,6 +976,7 @@
   "networkingLocation": "Onde atoparte durante o evento",
   "networkingLocationHint": "Opcional. Para que quen xa te coñece poida volver atoparte.",
   "networkingLocationPlaceholder": "Mesa 12, a carón da cafetería",
+  "profileAbout": "Acerca de",
   "networkingBio": "Bio",
   "networkingLoadError": "Non se puido cargar o perfil.",
   "networkingSaveError": "Non se puido gardar o perfil.",

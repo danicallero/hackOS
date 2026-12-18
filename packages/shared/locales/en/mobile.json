@@ -976,6 +976,7 @@
   "networkingLocation": "Where to find you during the event",
   "networkingLocationHint": "Optional. So people you've met can find you again.",
   "networkingLocationPlaceholder": "Table 12, next to the cafeteria",
+  "profileAbout": "About",
   "networkingBio": "Bio",
   "networkingLoadError": "Couldn't load the profile.",
   "networkingSaveError": "Couldn't save the profile.",

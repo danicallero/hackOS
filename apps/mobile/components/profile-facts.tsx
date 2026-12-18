@@ -49,40 +49,21 @@ export function IdentityButtons({
   links,
   cv,
   bare = false,
-  leading,
+  trailing,
 }: {
   links: DirectoryEntry["socials"];
   cv?: { busy: boolean; onPress: () => void };
-  /** Bare glyphs, without the round fills: a person's page, over its wash (#935). */
+  /** Bare glyphs from the leading edge, without round fills: a person's page (#935). */
   bare?: boolean;
-  /** The reader's own actions on this person (favourite, note), first, apart from the networks. */
-  leading?: ReactNode;
+  /** The reader's own actions on this person, anchored at the row's end (#935). */
+  trailing?: ReactNode;
 }) {
   const { t } = useLocale();
-  if (links.length === 0 && !cv && !leading) return null;
+  if (links.length === 0 && !cv && !trailing) return null;
   const tint = bare ? colors.secondaryLabel : colors.label;
   const Item = bare ? BareAction : RoundAction;
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: bare ? space.xs : space.md,
-        justifyContent: "center",
-      }}
-    >
-      {leading}
-      {leading && (cv || links.length > 0) ? (
-        <View
-          style={{
-            alignSelf: "center",
-            backgroundColor: colors.separator,
-            height: 20,
-            marginHorizontal: space.xs,
-            width: 1,
-          }}
-        />
-      ) : null}
+  const items = (
+    <>
       {cv ? (
         <Item label={t("directoryCv")} busy={cv.busy} onPress={cv.onPress}>
           <CvGlyph color={tint} />
@@ -99,7 +80,64 @@ export function IdentityButtons({
           <SocialGlyph kind={link.kind} size={22} color={tint as string} />
         </Item>
       ))}
+    </>
+  );
+  if (bare)
+    return (
+      <View
+        style={{ alignItems: "center", alignSelf: "stretch", flexDirection: "row", gap: space.sm }}
+      >
+        {/* The glyphs' own 44pt targets pad them: the first one starts at the text's edge. */}
+        <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", marginLeft: -11 }}>
+          {items}
+        </View>
+        {trailing ? <View style={{ flexDirection: "row", gap: space.sm }}>{trailing}</View> : null}
+      </View>
+    );
+  return (
+    <View
+      style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md, justifyContent: "center" }}
+    >
+      {items}
     </View>
+  );
+}
+
+/** A boxed icon button of the reader's own (favourite, note), at the end of a person's glyph row. */
+export function BoxedAction({
+  label,
+  selected,
+  busy,
+  onPress,
+  children,
+}: {
+  label: string;
+  selected?: boolean;
+  busy: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <PressableFeedback
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy, selected }}
+      disabled={busy}
+      feedback="scale"
+      focusRadius={radius.control}
+      onPress={onPress}
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.glassCard,
+        borderCurve: "continuous",
+        borderRadius: radius.control,
+        height: MIN_TARGET,
+        justifyContent: "center",
+        width: MIN_TARGET,
+      }}
+    >
+      {busy ? <AppActivityIndicator color={colors.label} /> : children}
+    </PressableFeedback>
   );
 }
 
@@ -116,7 +154,7 @@ function CvGlyph({ color }: { color: ColorValue }) {
   );
 }
 
-export function BareAction({
+function BareAction({
   role = "button",
   label,
   busy,
