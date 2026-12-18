@@ -1,4 +1,5 @@
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
+import MaskedView from "@react-native-masked-view/masked-view";
 import * as Device from "expo-device";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
@@ -584,6 +585,23 @@ function ProfileHeader({
   const blackStyle = useAnimatedStyle(() => ({
     opacity: (suctionPose.value?.alpha ?? 0) * pose.value.suctionVisibility,
   }));
+  // The neck is the blurred photo drawn on up to the island, black only where it meets it (H55).
+  const neckPhoto = useAnimatedStyle(() => {
+    const p = suctionPose.value;
+    if (!p) return { height: 0, width: 0 };
+    const width = Math.max(p.radius * 2, island.width);
+    return {
+      height: Math.max(0, p.centreY + p.radius - island.top),
+      transform: [{ translateX: p.centreX - width / 2 }, { translateY: island.top }],
+      width,
+    };
+  });
+  const neckDarkening = useAnimatedStyle(() => ({
+    opacity: Math.max(
+      PROFILE_SUCTION_SOFT_DIM,
+      (suctionPose.value?.darkening ?? 0) * pose.value.suctionVisibility,
+    ),
+  }));
 
   // The avatar and the photo are one view: the circle grows into the open photo.
   const frame = useAnimatedStyle(() => {
@@ -700,14 +718,45 @@ function ProfileHeader({
             blackStyle,
           ]}
         >
-          <Svg
-            testID="profile-avatar-suction"
-            width={window.width}
-            height={window.height}
-            viewBox={`0 0 ${window.width} ${window.height}`}
+          <MaskedView
+            style={StyleSheet.absoluteFill}
+            maskElement={
+              <Svg
+                testID="profile-avatar-suction"
+                width={window.width}
+                height={window.height}
+                viewBox={`0 0 ${window.width} ${window.height}`}
+              >
+                <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
+              </Svg>
+            }
           >
-            <AnimatedPath animatedProps={blackProps} fill={colors.cutout} />
-          </Svg>
+            <Animated.View
+              style={[{ left: 0, overflow: "hidden", position: "absolute", top: 0 }, neckPhoto]}
+            >
+              <Image
+                accessible={false}
+                source={source ?? mascot}
+                cachePolicy={persist ? "disk" : "memory"}
+                blurRadius={softBlur}
+                contentFit="cover"
+                style={StyleSheet.absoluteFill}
+              />
+              <Animated.View
+                style={[StyleSheet.absoluteFill, { backgroundColor: colors.cutout }, neckDarkening]}
+              />
+            </Animated.View>
+            <View
+              style={{
+                experimental_backgroundImage: SHADE,
+                height: SHADE_REACH + SHADE_FALLOFF,
+                left: 0,
+                position: "absolute",
+                right: 0,
+                top: island.top + island.height - SHADE_REACH,
+              }}
+            />
+          </MaskedView>
         </Animated.View>
       ) : null}
       <GestureDetector gesture={pinch}>
