@@ -798,7 +798,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request): under the name, one row of round buttons (favorite and note for a contact, then CV and networks, as the company's) and the bio as plain text clamped with More, with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -1619,6 +1619,8 @@ networking preview, help desk) are one component: `useProfilePage` + `ProfilePag
 bounce at both ends are the platform's own. Its only stops are taken at a release: a glide
 that would come to rest inside the header goes on to rest or collapsed, whichever is
 nearer that rest; any longer glide, and any glide a touch interrupts, stays where it is.
+From the content, a short glide back stops on the collapsed header; only a release on the
+header, or a fling across all of it, opens it again.
 A glide past the closing point shuts the open photo as a push would.
 The header (avatar or photo, name, status)
 lives inside the scroll view, held in place by the offset, and is drawn from the
@@ -1629,7 +1631,7 @@ the mascot is drawn only when there is no photo.
 
 - **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
   avatar 40 pt below it, the 28 pt name 116 pt below and the status 143 pt below; the
-  content starts 56 pt under the status. An avatar that would touch the bar's keys
+  content starts 20 pt under the status's foot, or under the name's when there is no status. An avatar that would touch the bar's keys
   (Account's Ticket, a person's role pill) moves down below them (`accountAvatarDrop`).
 - **Collapse.** Scrolling up draws the avatar into the camera cutout: its centre travels
   1:1 to the island, it shrinks as `(1 − s)^0.85`, a soft blurred copy and a darkening
@@ -1637,8 +1639,12 @@ the mascot is drawn only when there is no photo.
   no resistance and no haptic on the way. The name stops on the button row and shrinks to
   a two-line bar title (name, status under it at 13 pt) docked at the bar's leading edge,
   clear of the keys on both sides (`titleRoom`); a name too wide crossfades to one
-  truncated line. Once the content passes under the bar, a soft blur band fades in under
-  the title. The system's own scroll-edge blur is off: the header is in the scroll view
+  truncated line; a status too wide for the bar's room does the same, so neither runs under
+  the keys. Once the content passes under the bar, a band in the page's own tint (its wash, or
+  the page colour on Account) fades in under the title: opaque through the bar, then soft,
+  never the pale chrome material. Where the screen has a native bar on iOS 26 (a person's
+  page), the system's soft scroll edge takes its place, as on company and activity pages: the
+  titles are drawn over the scroll view, so the edge never blurs them. The system's own scroll-edge blur is off: the header is in the scroll view
   and would blur its own titles.
 - **Opening the photo.** Pulling past the top resists (`0.55·d / (1 + d/600)`) and, 120 pt
   of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of

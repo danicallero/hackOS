@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ChallengeRow } from "@/components/challenge-rows";
@@ -10,7 +10,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
 const TARGET = 44;
 const CHIP_LIMIT = 4;
@@ -25,62 +25,81 @@ const chip = {
 } as const;
 
 /**
- * Everything that opens from a profile's identity (CV, networks) as one row of equal round
- * buttons under the name.
+ * Everything that opens from a profile's identity (the reader's own actions, CV, networks) as one
+ * row of equal round buttons under the name.
  */
 export function IdentityButtons({
   links,
   cv,
+  leading,
 }: {
   links: DirectoryEntry["socials"];
   cv?: { busy: boolean; onPress: () => void };
+  /** The reader's own round actions on this person (favourite, note), first in the row. */
+  leading?: ReactNode;
 }) {
   const { t } = useLocale();
-  if (links.length === 0 && !cv) return null;
-  const circle = {
-    alignItems: "center" as const,
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
-    height: TARGET,
-    justifyContent: "center" as const,
-    width: TARGET,
-  };
+  if (links.length === 0 && !cv && !leading) return null;
   return (
     <View
       style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md, justifyContent: "center" }}
     >
+      {leading}
       {cv ? (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={t("directoryCv")}
-          accessibilityState={{ busy: cv.busy, disabled: cv.busy }}
-          disabled={cv.busy}
-          focusRadius={radius.full}
-          onPress={cv.onPress}
-          style={circle}
-        >
-          {cv.busy ? (
-            <AppActivityIndicator color={colors.accent} />
-          ) : (
-            <SymbolView accessible={false} name="doc.text" size={20} tintColor={colors.label} />
-          )}
-        </PressableFeedback>
+        <RoundAction label={t("directoryCv")} busy={cv.busy} onPress={cv.onPress}>
+          <SymbolView accessible={false} name="doc.text" size={20} tintColor={colors.label} />
+        </RoundAction>
       ) : null}
       {links.map((link) => (
-        <PressableFeedback
+        <RoundAction
           key={`${link.kind}-${link.url}`}
-          feedback="opacity"
-          accessibilityRole="link"
-          accessibilityLabel={`${socialLabel(link, t)}, ${displayUrl(link.url)}`}
-          focusRadius={radius.full}
+          role="link"
+          label={`${socialLabel(link, t)}, ${displayUrl(link.url)}`}
+          busy={false}
           onPress={() => void Linking.openURL(link.url)}
-          style={circle}
         >
           <SocialGlyph kind={link.kind} size={20} color={colors.label as string} />
-        </PressableFeedback>
+        </RoundAction>
       ))}
     </View>
+  );
+}
+
+/** A round control of a content page's header: networks, CV, favourite, note. */
+export function RoundAction({
+  role = "button",
+  label,
+  selected,
+  busy,
+  onPress,
+  children,
+}: {
+  role?: "button" | "link";
+  label: string;
+  selected?: boolean;
+  busy: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <PressableFeedback
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy, selected }}
+      disabled={busy}
+      feedback="opacity"
+      onPress={onPress}
+      style={{
+        alignItems: "center",
+        backgroundColor: colors.surface,
+        borderRadius: radius.full,
+        height: MIN_TARGET,
+        justifyContent: "center",
+        width: MIN_TARGET,
+      }}
+    >
+      {busy ? <AppActivityIndicator color={colors.accent} /> : children}
+    </PressableFeedback>
   );
 }
 

@@ -34,7 +34,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
-import { ScrollEdge } from "@/components/scroll-edge";
+import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { apiImageSource } from "@/lib/directory";
 import { useOcclusionRegion } from "@/lib/fold-region";
@@ -49,6 +49,7 @@ import {
   resolveProfileCameraTarget,
 } from "@/lib/profile-avatar-collapse";
 import {
+  PROFILE_DOCKED_STATUS_SIZE,
   PROFILE_NAME_LINE,
   PROFILE_NAME_SIZE,
   PROFILE_PHOTO_FOOT_BLUR,
@@ -79,7 +80,7 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
-import { motion } from "@/theme/tokens";
+import { motion, space } from "@/theme/tokens";
 
 /** A second drawing of a text already read once (on the photo, docked in the bar): screen readers skip it. */
 const DRAWN_COPY = {
@@ -100,9 +101,13 @@ const GLIDE_PROJECTION = 500;
  * the finger's in px/ms, the other way round.
  */
 const RELEASE_VELOCITY_SCALE = Platform.OS === "android" ? -1 / PixelRatio.get() : 1;
-/** The bar's soft edge reaches this far below its row's centre and fades in over 20 pt of scroll. */
-const BAR_BLUR_BELOW_ROW = 40;
-const BAR_BLUR_FADE = 20;
+/**
+ * The bar's band is opaque down to the collapsed header's foot (26 pt below its row's centre, where
+ * the content docks), then soft over 24 pt; it fades in over the first 8 pt the content passes
+ * under the title.
+ */
+const BAR_BLUR_BELOW_ROW = 26 + space.xxl;
+const BAR_BLUR_FADE = 8;
 /** Black reaching down to the island's foot, then falling off over 36 pt. */
 const SHADE_REACH = 1000;
 const SHADE_FALLOFF = 36;
@@ -178,6 +183,7 @@ export function useProfilePage({
   nameLines,
   drop = 0,
   barCentreY,
+  hasStatus = true,
   expandable: allowExpand = true,
   onExpand,
 }: {
@@ -187,6 +193,8 @@ export function useProfilePage({
   drop?: number;
   /** The bar's button row centre (window coordinates), where the docked title lines up. */
   barCentreY?: number;
+  /** Whether the header has a status line under the name. */
+  hasStatus?: boolean;
   expandable?: boolean;
   /** Runs each time the photo opens: the pull that opens it is the page's refresh too. */
   onExpand?: () => void;
@@ -205,8 +213,17 @@ export function useProfilePage({
   const bandWidth = Math.max(0, viewport.width - side.left - side.right);
   const rowCentreY = (barCentreY ?? insets.top + 22) - origin.y;
   const layout = useMemo(
-    () => profilePageLayout({ bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop }),
-    [bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop],
+    () =>
+      profilePageLayout({
+        bandLeft,
+        bandWidth,
+        avatarSize,
+        rowCentreY,
+        nameLines,
+        drop,
+        hasStatus,
+      }),
+    [bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop, hasStatus],
   );
   const suction = target.hasCutout && !reduceMotion && !lateral;
   const island: ProfileRect = useMemo(
@@ -301,13 +318,16 @@ export function useProfilePage({
     },
     // The page's only stops, and only at a release: a glide that would come to rest inside the
     // header goes on to whichever end of it is nearer that rest; any other glide, and any glide
-    // a touch interrupts, stays where it is.
+    // a touch interrupts, stays where it is. From the content, a short glide back stops on the
+    // collapsed header: only a release on the header, or a fling across all of it, opens it.
     onEndDrag: (event) => {
       dragging.value = false;
       const y = event.contentOffset.y;
       const rest = y + (event.velocity?.y ?? 0) * RELEASE_VELOCITY_SCALE * GLIDE_PROJECTION;
       if (rest >= collapsedScroll) return;
-      const stop = rest < collapsedScroll / 2 ? 0 : collapsedScroll;
+      const fromContent = y >= collapsedScroll - 0.5;
+      if (fromContent && rest < -collapsedScroll) return;
+      const stop = fromContent || rest >= collapsedScroll / 2 ? collapsedScroll : 0;
       // At or above the top the platform's bounce already lands on the rest.
       if (stop === 0 && y <= 0.5) return;
       if (Math.abs(y - stop) > 0.5) scrollTo(scrollRef, 0, stop, true);
@@ -445,6 +465,8 @@ export function ProfilePage({
   persist = false,
   nameColor,
   titleRoom = NO_ROOM,
+  barBackdrop,
+  nativeBar = false,
   avatarControl,
   photoEditControl,
   children,
@@ -460,6 +482,13 @@ export function ProfilePage({
   nameColor?: string;
   /** How far the bar's keys reach in from the band's edges (pt): the docked title keeps clear. */
   titleRoom?: ProfileTitleRoom;
+  /** The page's wash: the bar's band is drawn from it where the system draws no edge. */
+  barBackdrop?: ReactNode;
+  /**
+   * The screen has a native (transparent) bar: on iOS 26 the system's soft scroll edge sits
+   * under the title, as on the company and activity pages, instead of a band of our own.
+   */
+  nativeBar?: boolean;
   /** Drawn over the avatar at rest (a change-photo menu); it leaves as the avatar moves. */
   avatarControl?: ReactNode;
   /** In the photo viewer's trailing corner: the photo's edit menu. */
@@ -476,6 +505,7 @@ export function ProfilePage({
     offset,
     expand,
     gallery,
+    galleryShown,
     pinching,
     scrollRef,
     onScroll,
@@ -510,6 +540,24 @@ export function ProfilePage({
     transform: [{ translateY: offset.value + pull.value }],
   }));
   const scrollGesture = Gesture.Simultaneous(pullGesture, Gesture.Native());
+  // The bar's edge, once the content passes under the docked title.
+  const barBlur = useDerivedValue(() => {
+    const scroll = Math.max(0, offset.value) - pose.value.contentShift;
+    return Math.min(1, Math.max(0, (scroll - layout.collapsedScroll) / BAR_BLUR_FADE));
+  });
+  const systemEdge = nativeBar && hasNativeScrollEdge();
+  const [underBar, setUnderBar] = useState(false);
+  useAnimatedReaction(
+    () => barBlur.value > 0,
+    (next, previous) => {
+      if (systemEdge && next !== previous) runOnJS(setUnderBar)(next);
+    },
+  );
+  // The titles ride Android's pull with the header and leave with it under the viewer.
+  const overScroll = useAnimatedStyle(() => ({
+    opacity: galleryShown.value ? 0 : 1,
+    transform: [{ translateY: pull.value }],
+  }));
   // Android's status bar would sit over the header's photo and title: the page goes without it.
   // Rendered, not set once: any other status bar style on the screen would otherwise bring it back.
   const [focused, setFocused] = useState(false);
@@ -528,8 +576,8 @@ export function ProfilePage({
       testID={testID}
     >
       {Platform.OS === "android" && focused ? <StatusBar hidden animated /> : null}
-      {/* The header lives in the scroll view: the system's soft edge would blur its own titles. */}
-      <ScrollEdge active={false}>
+      {/* The titles are drawn over the scroll view, so the system's edge never blurs them. */}
+      <ScrollEdge enabled={systemEdge} active={underBar}>
         <GestureDetector gesture={scrollGesture}>
           <Animated.ScrollView
             ref={scrollRef}
@@ -564,11 +612,8 @@ export function ProfilePage({
                 pose={pose}
                 image={image}
                 name={name}
-                status={status}
                 userId={userId}
                 persist={persist}
-                nameColor={nameColor}
-                titleRoom={titleRoom}
                 avatarControl={avatarControl}
                 photoEditControl={photoEditControl}
               />
@@ -576,6 +621,25 @@ export function ProfilePage({
           </Animated.ScrollView>
         </GestureDetector>
       </ScrollEdge>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, overScroll]}>
+        {systemEdge ? null : (
+          <TopEdgeBlur
+            height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
+            strong
+            painted
+            backdrop={barBackdrop}
+            progress={barBlur}
+          />
+        )}
+        <ProfileTitles
+          controller={controller}
+          pose={pose}
+          name={name}
+          status={status}
+          nameColor={nameColor}
+          room={titleRoom}
+        />
+      </Animated.View>
     </View>
   );
 }
@@ -587,11 +651,8 @@ function ProfileHeader({
   pose,
   image,
   name,
-  status,
   userId,
   persist,
-  nameColor,
-  titleRoom,
   avatarControl,
   photoEditControl,
 }: {
@@ -599,11 +660,8 @@ function ProfileHeader({
   pose: SharedValue<PhotoPose>;
   image: string | null | undefined;
   name: string;
-  status?: string | null;
   userId?: string | number;
   persist: boolean;
-  nameColor?: string;
-  titleRoom: ProfileTitleRoom;
   avatarControl?: ReactNode;
   photoEditControl?: ReactNode;
 }) {
@@ -631,6 +689,11 @@ function ProfileHeader({
     PROFILE_SUCTION_SOFT_BLUR * Math.max(1, sourceWidth / Math.max(1, layout.avatar.width));
   const photo = image && failed !== image ? image : null;
   const source = useMemo(() => (photo ? apiImageSource(photo) : null), [photo]);
+  // The blurred copies cache apart from the photo: under one key the photo would be served blurred.
+  const softSource = useMemo(
+    () => (source ? { ...source, cacheKey: `${source.cacheKey ?? source.uri}:soft` } : null),
+    [source],
+  );
   const mascot = mascotAvatar(userId, name);
   const ground = mascotAvatarChoice(userId, name).background;
   const [overPhoto, setOverPhoto] = useState(false);
@@ -724,11 +787,6 @@ function ProfileHeader({
   const foot = useAnimatedStyle(() => ({ opacity: pose.value.foot }));
   // Blurs take their strength as a value: a blur under a fading parent stops drawing on iOS.
   const footBlur = useDerivedValue(() => pose.value.foot);
-  // The collapsed bar's soft edge, under the docked title once the content passes beneath it.
-  const barBlur = useDerivedValue(() => {
-    const scroll = Math.max(0, offset.value) - pose.value.contentShift;
-    return Math.min(1, Math.max(0, (scroll - layout.collapsedScroll) / BAR_BLUR_FADE));
-  });
 
   // The pinch zooms the open photo about the fingers; let go, it springs back.
   const pinchScale = useSharedValue(1);
@@ -800,10 +858,6 @@ function ProfileHeader({
           dim,
         ]}
       />
-      {/* Wrapped: the blur's own stacking order stays among the header's layers, under the titles. */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <TopEdgeBlur height={layout.rowCentreY + BAR_BLUR_BELOW_ROW} progress={barBlur} />
-      </View>
       {suction ? (
         <Animated.View
           pointerEvents="none"
@@ -840,9 +894,8 @@ function ProfileHeader({
               >
                 <Image
                   accessible={false}
-                  source={source ?? mascot}
-                  cachePolicy={persist ? "memory-disk" : "memory"}
-                  allowDownscaling={false}
+                  source={softSource ?? mascot}
+                  cachePolicy="memory"
                   blurRadius={softBlur}
                   contentFit="cover"
                   style={StyleSheet.absoluteFill}
@@ -919,9 +972,8 @@ function ProfileHeader({
                 <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, softCopy]}>
                   <Image
                     accessible={false}
-                    source={source ?? mascot}
-                    cachePolicy={persist ? "memory-disk" : "memory"}
-                    allowDownscaling={false}
+                    source={softSource ?? mascot}
+                    cachePolicy="memory"
                     blurRadius={softBlur}
                     contentFit="cover"
                     style={StyleSheet.absoluteFill}
@@ -1018,14 +1070,6 @@ function ProfileHeader({
           {avatarControl}
         </Animated.View>
       ) : null}
-      <ProfileTitles
-        controller={controller}
-        pose={pose}
-        name={name}
-        status={status}
-        nameColor={nameColor}
-        room={titleRoom}
-      />
       {gallery ? (
         <ProfilePhotoViewer
           from={gallery}
@@ -1083,6 +1127,7 @@ function ProfileTitles({
     ],
   }));
   const statusStyle = useAnimatedStyle(() => ({
+    opacity: titles.value.statusAlpha,
     transform: [
       { translateX: titles.value.statusX },
       { translateY: titles.value.statusY - PROFILE_STATUS_SIZE * 0.65 },
@@ -1092,6 +1137,10 @@ function ProfileTitles({
   const lineStyle = useAnimatedStyle(() => ({
     opacity: titles.value.lineAlpha,
     transform: [{ translateY: titles.value.nameY - 11 }],
+  }));
+  const statusLineStyle = useAnimatedStyle(() => ({
+    opacity: titles.value.statusLineAlpha,
+    transform: [{ translateY: titles.value.statusY - 8 }],
   }));
   const rest = useAnimatedStyle(() => ({ opacity: 1 - titles.value.onPhoto }));
   const white = useAnimatedStyle(() => ({ opacity: titles.value.onPhoto }));
@@ -1151,7 +1200,7 @@ function ProfileTitles({
       </Animated.View>
       {status ? (
         <Animated.View pointerEvents="none" style={[band, { alignItems: "center" }, statusStyle]}>
-          <View>
+          <View style={{ maxWidth: layout.bandWidth - 48 }}>
             <Animated.Text
               numberOfLines={1}
               onLayout={({ nativeEvent }) => setStatusWidth(nativeEvent.layout.width)}
@@ -1175,6 +1224,28 @@ function ProfileTitles({
               {status}
             </Animated.Text>
           </View>
+        </Animated.View>
+      ) : null}
+      {status ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            { left: layout.bandLeft + line.left, position: "absolute", top: 0, width: line.width },
+            statusLineStyle,
+          ]}
+        >
+          <Text
+            {...DRAWN_COPY}
+            numberOfLines={1}
+            style={{
+              color: colors.secondaryLabel,
+              fontSize: PROFILE_DOCKED_STATUS_SIZE,
+              lineHeight: 16,
+              textAlign: "left",
+            }}
+          >
+            {status}
+          </Text>
         </Animated.View>
       ) : null}
       <Animated.View

@@ -14,9 +14,9 @@ import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { ProfileCard } from "@/components/profile-card";
-import { QuietAction } from "@/components/profile-facts";
+import { QuietAction, RoundAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
-import { NoteRow, QuickAction } from "@/components/profile-parts";
+import { NoteRow } from "@/components/profile-parts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
@@ -27,6 +27,7 @@ import {
   SkeletonProfileHeader,
   SkeletonSection,
 } from "@/components/skeleton";
+import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -309,6 +310,7 @@ export function PersonProfileScreen({
       buttonWidth: Math.max(44, roleName ? rolePillWidth(roleName, fontScale) : 0),
     }),
     barCentreY: insets.top + 22,
+    hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
   // H44/H48: the photo's colors, or the same color as the assigned mascot.
@@ -395,28 +397,31 @@ export function PersonProfileScreen({
                   }
                 : undefined
             }
-            actions={
+            roundActions={
               entry ? (
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <QuickAction
-                    icon={entry.starred ? "star.fill" : "star"}
-                    iconTint={entry.starred ? colors.warning : colors.accent}
+                <>
+                  <RoundAction
                     label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                    title={t("diaryFavourite")}
                     selected={entry.starred}
-                    iconNode={<FavouriteStar on={entry.starred} size={22} />}
                     busy={busy === "star"}
                     onPress={() => preview || patch({ starred: !entry.starred }, "star")}
-                  />
-                  {/* With a note, its section below shows it; the tile edits it. */}
-                  <QuickAction
-                    icon="note.text"
+                  >
+                    <FavouriteStar on={entry.starred} size={20} />
+                  </RoundAction>
+                  {/* With a note, its section below shows it; this edits it. */}
+                  <RoundAction
                     label={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    title={t(entry.note ? "diaryEditNote" : "diaryNote")}
                     busy={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
-                  />
-                </View>
+                  >
+                    <SymbolView
+                      accessible={false}
+                      name={entry.note ? "note.text" : "square.and.pencil"}
+                      size={20}
+                      tintColor={colors.label}
+                    />
+                  </RoundAction>
+                </>
               ) : undefined
             }
             afterBio={
@@ -549,6 +554,8 @@ export function PersonProfileScreen({
           userId={shown.userId}
           nameColor={nameColor}
           titleRoom={{ left: BACK_ROOM + side.left, right: roleRoom }}
+          barBackdrop={<ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />}
+          nativeBar={!floatingBack && !preview}
         >
           <View
             style={{

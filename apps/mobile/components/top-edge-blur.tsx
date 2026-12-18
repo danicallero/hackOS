@@ -22,6 +22,9 @@ const ANDROID_FADE = {
   light: "linear-gradient(to bottom, rgba(242,242,247,1) 65%, rgba(242,242,247,0) 100%)",
   dark: "linear-gradient(to bottom, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%)",
 };
+/** `strong` on Android: solid through the whole bar zone, as `firmMask`. */
+const androidFirmFade = (rgb: string, height: number) =>
+  `linear-gradient(to bottom, rgba(${rgb},1) 0px, rgba(${rgb},1) ${Math.max(0, height - FIRM_FADE)}px, rgba(${rgb},0) ${height}px)`;
 
 /**
  * H55: a soft scroll edge under a screen's floating top controls, like UIKit's: a light blur that
@@ -35,8 +38,14 @@ export function TopEdgeBlur({
   edge = "top",
   firm = false,
   strong = false,
+  painted = false,
   progress,
 }: {
+  /**
+   * Paint `backdrop` (or the page colour) instead of blurring, on iOS too: the band takes the
+   * page's own tint, where the chrome material would lay a pale veil over it.
+   */
+  painted?: boolean;
   /** For a band a title is drawn on: a stronger blur that stays at full strength under the title. */
   firm?: boolean;
   /** For the scroll-revealed bar title of a detail: opaque through the bar, double layer. Other bands keep `firm`. */
@@ -55,8 +64,9 @@ export function TopEdgeBlur({
   const dark = forceDark || systemDark;
   const window = useWindowDimensions();
   const android = process.env.EXPO_OS === "android";
-  // Android's band is a plain fade with no blur strength to scale, so it fades in instead.
-  const fade = useAnimatedStyle(() => (android && progress ? { opacity: progress.value } : {}));
+  const paint = android || painted;
+  // A painted band has no blur strength to scale, so it fades in instead.
+  const fade = useAnimatedStyle(() => (paint && progress ? { opacity: progress.value } : {}));
   return (
     <Animated.View
       pointerEvents="none"
@@ -72,10 +82,10 @@ export function TopEdgeBlur({
           // reading through the band without drawing a hard edge.
           experimental_backgroundImage:
             android && !backdrop
-              ? ANDROID_FADE[dark ? "dark" : "light"].replace(
-                  "to bottom",
-                  edge === "top" ? "to bottom" : "to top",
-                )
+              ? (strong
+                  ? androidFirmFade(dark ? "0,0,0" : "242,242,247", height)
+                  : ANDROID_FADE[dark ? "dark" : "light"]
+                ).replace("to bottom", edge === "top" ? "to bottom" : "to top")
               : undefined,
         },
         fade,
@@ -100,7 +110,7 @@ export function TopEdgeBlur({
             />
           }
         >
-          {android ? (
+          {paint ? (
             <View style={{ backgroundColor: colors.background, height: window.height }}>
               {backdrop}
             </View>

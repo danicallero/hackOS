@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
   type NativeScrollEvent,
@@ -12,7 +12,6 @@ import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { Logo } from "@/components/company-logo";
@@ -29,7 +28,7 @@ import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { QuietAction } from "@/components/profile-facts";
+import { QuietAction, RoundAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
@@ -128,44 +127,6 @@ function BarStar({
         </Animated.View>
       </GlassView>
     </Animated.View>
-  );
-}
-
-/** A round control beside the logo. */
-function RoundAction({
-  role = "button",
-  label,
-  selected,
-  busy,
-  onPress,
-  children,
-}: {
-  role?: "button" | "link";
-  label: string;
-  selected?: boolean;
-  busy: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <PressableFeedback
-      accessibilityRole={role}
-      accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="opacity"
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderRadius: radius.full,
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
-      }}
-    >
-      {busy ? <AppActivityIndicator color={colors.accent} /> : children}
-    </PressableFeedback>
   );
 }
 

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
+import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
@@ -91,6 +92,7 @@ export function ProfileCard({
   placeholder,
   revealBody = false,
   cv,
+  roundActions,
   pageHeader = false,
 }: {
   data: ProfileCardData;
@@ -117,6 +119,8 @@ export function ProfileCard({
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
+  /** The reader's own round actions (favourite, note), first in the row of networks. */
+  roundActions?: ReactNode;
   /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
   pageHeader?: boolean;
 }) {
@@ -307,7 +311,7 @@ export function ProfileCard({
         ) : null}
         {afterName}
       </View>
-      {edit ? null : <IdentityButtons links={data.socials} cv={cv} />}
+      {edit ? null : <IdentityButtons links={data.socials} cv={cv} leading={roundActions} />}
     </View>
   );
   const body = (
@@ -337,18 +341,7 @@ export function ProfileCard({
           />
         </Section>
       ) : bio ? (
-        <Text
-          selectable
-          style={{
-            color: ink.label,
-            fontSize: type.callout.fontSize,
-            lineHeight: 23,
-            paddingHorizontal: space.xs,
-            textAlign: "center",
-          }}
-        >
-          {bio}
-        </Text>
+        <ExpandableText text={bio} centred />
       ) : null}
 
       {beforeCategories}

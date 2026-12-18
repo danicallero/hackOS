@@ -27,7 +27,9 @@ export function SystemBlur({
     <AnimatedBlurView
       pointerEvents="none"
       animatedProps={progress ? animated : undefined}
-      intensity={progress ? 0 : intensity}
+      // A re-render re-applies this prop over the animated one: it carries the current strength,
+      // or every re-render of the page would flash the blur off for a frame.
+      intensity={progress ? intensity * progress.value : intensity}
       tint={dark || scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterialLight"}
       style={[{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }, style]}
     />

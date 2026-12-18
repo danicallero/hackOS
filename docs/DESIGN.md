@@ -1673,6 +1673,8 @@ architecture: [`mobile.md`](./mobile.md).**
   own scroll edge effect.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
   matches the page, and never give a content page an opaque header bar.
+  The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
+  `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
