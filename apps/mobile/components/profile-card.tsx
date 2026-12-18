@@ -237,7 +237,7 @@ export function ProfileCard({
         onLayout={onNameLayout}
         style={[
           { alignItems: "center", gap: 4, paddingHorizontal: 8 },
-          pageHeader && !afterName && !(locationNote && !edit) ? { display: "none" } : null,
+          pageHeader && !afterName ? { display: "none" } : null,
         ]}
       >
         {pageHeader ? null : (
@@ -301,7 +301,7 @@ export function ProfileCard({
             {headline}
           </Text>
         ) : null}
-        {!edit && locationNote ? (
+        {!edit && !pageHeader && locationNote ? (
           <View
             accessible
             accessibilityLabel={`${t("directoryLocation")}, ${locationNote}`}
@@ -347,6 +347,20 @@ export function ProfileCard({
         </Section>
       ) : bio ? (
         <ExpandableText text={bio} centred={!pageHeader} />
+      ) : null}
+      {/* #935: on a person's page, where to find them is a fact under who they are, not a
+          line squeezed between the header's controls. */}
+      {pageHeader && !edit && locationNote ? (
+        <View
+          accessible
+          accessibilityLabel={`${t("directoryLocation")}, ${locationNote}`}
+          style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
+        >
+          <SymbolView accessible={false} name="mappin" size={15} tintColor={ink.secondaryLabel} />
+          <Text selectable style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}>
+            {locationNote}
+          </Text>
+        </View>
       ) : null}
 
       {beforeCategories}
