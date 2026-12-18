@@ -1499,8 +1499,7 @@ not searchable. Rows (`components/diary-person-row.tsx`) are one full-width
 pressable that opens the profile, with the avatar zooming into it on iOS; the trailing star and menu are separate
 siblings so they never also open it. A profile hidden after it was saved keeps
 only the menu (no star). The diary's header owns the status-bar area on both
-platforms; the profile keeps an Android status-bar scrim, so scrolled content
-never slides behind the clock.
+platforms; on Android the profile hides the status bar while it is in front.
 
 **Company screen (H44, H45, H59).** `app/companies/[id].tsx`
 (`components/company-profile-screen.tsx`) reads `GET /api/enterprises/:id/profile`
@@ -1652,6 +1651,12 @@ scroll offset alone, so a drag on the photo scrolls the page too.
   places the island (Dynamic Island, notch, Android hole punch, top-connected occlusion
   regions); a lateral Duo island, Reduce Motion or no cutout keep the avatar riding the
   page with no suction.
+- **Android.** Its scroll view never goes above the top, so a drag down there is the
+  page's own pull (`pullGesture`, simultaneous with the native scroll), with the same
+  resistance, thresholds and haptics. The status bar is hidden while the page is focused.
+  The neck is the drawn black shape itself (Android's mask view does not redraw an animated
+  mask) and the blurred copy is left out. The soft bands are plain fades there, so they fade
+  in with the scroll (`TopEdgeBlur`'s `progress`) instead of scaling a blur.
 - The zoom transition a profile opens with also closes it on a downward drag, the same
   drag that opens the photo; with a photo only the swipe from the left edge closes it
   (`usePreventZoomTransitionDismissal`).
