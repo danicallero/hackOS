@@ -182,27 +182,21 @@ it("shows the profile while the diary request is still pending", async () => {
 
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Robotics engineer")).toBeTruthy();
-  expect(screen.queryByText("Ask about the arm")).toBeNull();
+  expect(screen.queryByRole("button", { name: "diaryEditNote" })).toBeNull();
 
   await act(async () => resolveDiary({ items: [entry] }));
-  expect(screen.getByText("Ask about the arm")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "diaryEditNote" })).toBeTruthy();
 });
 
 it("shows the whole profile with the saved note", async () => {
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();
-  for (const text of [
-    "Robotics engineer",
-    "I build rovers.",
-    "Table 12",
-    "Rover",
-    "Robotics",
-    "Ask about the arm",
-  ]) {
+  for (const text of ["Robotics engineer", "I build rovers.", "Table 12", "Rover", "Robotics"]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
   const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
-  // A note exists, so its section shows it and the tile edits it.
+  // #935: the note stays private behind its button, which edits it when there is one.
+  expect(screen.queryByText("Ask about the arm")).toBeNull();
   expect(screen.getByRole("button", { name: "diaryEditNote" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "diaryNote" })).toBeNull();
   expect(screen.getByRole("link", { name: "directoryWebsite, ana.dev" })).toBeTruthy();

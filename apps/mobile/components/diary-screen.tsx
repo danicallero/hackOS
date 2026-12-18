@@ -591,11 +591,10 @@ export function DiaryScreen() {
     <DiaryNoteEditor
       visible={noteTarget !== null}
       initialNote={noteInitial}
+      photoUrl={noteTarget?.entry.person?.photoUrl}
       onClose={() => setNoteTarget(null)}
       onSave={(note) => {
-        const target = noteTarget;
-        setNoteTarget(null);
-        if (target) void updatePerson(target.entry, { note });
+        if (noteTarget) void updatePerson(noteTarget.entry, { note });
       }}
     />
   );
