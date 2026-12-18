@@ -85,6 +85,8 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 100%)";
 /** The open photo's foot under the name: blurred and slightly darkened. */
 const FOOT_SHADE = "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 100%)";
+/** UIScrollView's normal deceleration: a release at v pt/ms comes to rest about 500·v further. */
+const GLIDE_PROJECTION = 500;
 /** The bar's soft edge reaches this far below its row's centre and fades in over 20 pt of scroll. */
 const BAR_BLUR_BELOW_ROW = 40;
 const BAR_BLUR_FADE = 20;
@@ -244,6 +246,17 @@ export function useProfilePage({
     runOnJS(committed)(next);
   };
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const collapsedScroll = layout.collapsedScroll;
+  const carry = layout.suctionCarry;
+  /** Never left half-collapsed: half the avatar in the island or more hides it, less shows it. */
+  const settleHeader = (y: number) => {
+    "worklet";
+    if (y <= 0.5 || y >= collapsedScroll - 0.5) return;
+    const half = suction
+      ? (y - carry) / Math.max(1, suctionDistance - carry) >= 0.5
+      : y >= collapsedScroll / 2;
+    scrollTo(scrollRef, 0, half ? collapsedScroll : 0, true);
+  };
   /** The drag began on the open photo: only that drag may carry on into the viewer. */
   const dragOnPhoto = useSharedValue(false);
   const dragging = useSharedValue(false);
@@ -272,8 +285,18 @@ export function useProfilePage({
     },
     onEndDrag: (event) => {
       dragging.value = false;
+      const y = event.contentOffset.y;
       // The open photo is a stop of its own: a push up short of closing it returns there.
-      if (expanded.value && event.contentOffset.y > 0) scrollTo(scrollRef, 0, 0, true);
+      if (expanded.value) {
+        if (y > 0) scrollTo(scrollRef, 0, 0, true);
+        return;
+      }
+      // A fling that glides past the collapsed stop is left to the platform's glide.
+      const glide = y + (event.velocity?.y ?? 0) * GLIDE_PROJECTION;
+      if (glide < collapsedScroll) settleHeader(y);
+    },
+    onMomentumEnd: (event) => {
+      if (!expanded.value) settleHeader(event.contentOffset.y);
     },
   });
 
@@ -405,7 +428,6 @@ export function ProfilePage({
     screenCornerRadius,
     offset,
     expand,
-    open,
     gallery,
     pinching,
     scrollRef,
@@ -456,8 +478,6 @@ export function ProfilePage({
           automaticallyAdjustContentInsets={false}
           showsVerticalScrollIndicator={false}
           // The header's two stops, rest and collapsed; past them the glide is free.
-          snapToOffsets={open ? undefined : [0, layout.collapsedScroll]}
-          snapToEnd={false}
           decelerationRate="normal"
           contentContainerStyle={{ minHeight: viewportHeight + layout.collapsedScroll }}
         >
