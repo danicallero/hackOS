@@ -8,6 +8,7 @@ import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { SideBleed } from "@/components/side-bleed";
 import type { SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { useBackMenuTitle } from "@/lib/navigation";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -38,6 +39,7 @@ export function WashPage({
   scrollEnabled?: boolean;
   children: ReactNode;
 }) {
+  useBackMenuTitle(title);
   const readable = useParticipantLayout("form", true);
   const bottomInset = useRouterTabBarScrollBottomInset();
   const insets = useSafeAreaInsets();
