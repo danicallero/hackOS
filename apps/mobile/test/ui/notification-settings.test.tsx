@@ -10,6 +10,7 @@ const mockToggleEntry = jest.fn((item: ScheduleItem) => {
 
 const mockSetOptions = jest.fn();
 const mockTogglePreference = jest.fn();
+const mockSetChannels = jest.fn();
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ push: jest.fn() }),
@@ -49,6 +50,7 @@ jest.mock("@/lib/use-notification-preferences", () => ({
     enabledFor: () => true,
     emailLockedFor: (category: string) => category === "queue",
     toggle: mockTogglePreference,
+    setChannels: mockSetChannels,
     load: jest.fn().mockResolvedValue(undefined),
     retry: jest.fn(),
     loading: false,
@@ -123,6 +125,46 @@ jest.mock("@/components/app-menu", () => {
   };
 });
 
+// The channel menu is SwiftUI on iOS: its choices render as plain buttons here.
+jest.mock("@/components/channel-menu", () => {
+  const ReactLib = require("react");
+  const Native = require("react-native");
+  type MockItem = { id: string; label: string; selected: boolean; disabled?: boolean };
+  return {
+    ChannelMenu: ({
+      items,
+      offLabel,
+      onToggle,
+      onOff,
+      children,
+    }: {
+      items: MockItem[];
+      offLabel: string;
+      onToggle: (id: string) => void;
+      onOff: () => void;
+      children: unknown;
+    }) =>
+      ReactLib.createElement(
+        Native.View,
+        null,
+        children,
+        ReactLib.createElement(Native.Pressable, {
+          accessibilityLabel: `menu: ${offLabel}`,
+          onPress: onOff,
+        }),
+        items.map((item) =>
+          ReactLib.createElement(Native.Pressable, {
+            key: item.id,
+            accessibilityLabel: `menu: ${item.label}`,
+            accessibilityState: { checked: item.selected, disabled: Boolean(item.disabled) },
+            disabled: item.disabled,
+            onPress: () => onToggle(item.id),
+          }),
+        ),
+      ),
+  };
+});
+
 import {
   NotificationCategoryScreen,
   NotificationSettingsScreen,
@@ -146,6 +188,7 @@ function activity(id: number, hour: number, type = "talk"): ScheduleItem {
 beforeEach(() => {
   mockToggleEntry.mockClear();
   mockTogglePreference.mockClear();
+  mockSetChannels.mockClear();
   mockSubscribed.clear();
   mockSetOptions.mockClear();
   mockSchedule.data = [1, 2, 3, 4, 5].map((id) => activity(id, 8 + id, id % 2 ? "talk" : "meal"));
@@ -194,6 +237,19 @@ describe("Activity reminders settings (H59)", () => {
     if (!push) throw new Error("no push choice");
     await act(async () => fireEvent.press(push));
     expect(mockTogglePreference).toHaveBeenCalledWith("announcements", "push", false);
+  });
+
+  it("turns a type off in one save from its menu's Off (H51)", async () => {
+    await renderMobile(<NotificationSettingsScreen />);
+    await screen.findByLabelText("Announcements, Inbox, Email, Push");
+    const off = screen.getAllByLabelText("menu: Off")[0];
+    if (!off) throw new Error("no Off choice");
+    await act(async () => fireEvent.press(off));
+    expect(mockSetChannels).toHaveBeenCalledWith("announcements", [
+      { channel: "in_app", enabled: false },
+      { channel: "email", enabled: false },
+      { channel: "push", enabled: false },
+    ]);
   });
 
   it("filters one kind's activities by search", async () => {

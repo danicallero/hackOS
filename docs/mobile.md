@@ -1167,10 +1167,14 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/wash-page.tsx`, shared with the RSVP page): the deadline wash, the drifting
   bell, its large title on the page and only Back in a transparent bar (its subpages too:
   activity reminders, one kind's reminders on that kind's own wash, and Live Activities).
-  It lists each notification type in one card: its name, a one-line note of what it sends
-  only where the name leaves it unclear (queue calls, challenges, teams entering rooms), and
-  at the row's end its channels as a native multi-select menu labelled with those on
-  ("Inbox, Email, Push", or Off); a channel a type cannot change (queue calls' email while no
+  It lists each notification type in one card, without icons: its name, a one-line note of
+  what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
+  rooms), and at the row's end its channels (`components/channel-menu`) labelled with those on
+  ("Inbox, Email, Push", or Off). On iOS that menu is SwiftUI and stays open while channels are
+  switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
+  clears them all in one save and closes it. Android's menu closes after each choice. Changes
+  apply at once and save one after another (`setChannels`), so quick switches never undo each
+  other. A channel a type cannot change (queue calls' email while no
   phone is registered) is a disabled choice, and the queue's menu states that rule. Activity
   reminders also opens its own page from the name side (marked by a chevron, with how many
   are active): a bulk switch per activity type (the label side, marked by a chevron, opens

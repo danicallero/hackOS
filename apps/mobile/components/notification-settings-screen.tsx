@@ -2,17 +2,15 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
-import { MenuView } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { ChannelMenu } from "@/components/channel-menu";
 import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   InfoRow,
   LegacyGlassIconButton,
-  ROW_ICON_INSET,
-  RowIcon,
   Section,
   Separator,
   ToggleRow,
@@ -43,14 +41,6 @@ export type NotificationCategory =
   | "queue"
   | "challenge"
   | "queue.staff";
-
-const CATEGORY_ICON: Record<NotificationCategory, SymbolViewProps["name"]> = {
-  announcements: "megaphone.fill",
-  schedule: "calendar.badge.clock",
-  queue: "bell",
-  challenge: "flag",
-  "queue.staff": "door.left.hand.open",
-};
 
 export function isNotificationCategory(value: string): value is NotificationCategory {
   return (
@@ -157,15 +147,6 @@ function CategoryRow({
   const summary = on.length
     ? on.map((channel) => channelShort(channel, t)).join(", ")
     : t("alertsOff");
-  const saving = channels.some((channel) => preferences.savingKey === `${category}:${channel}`);
-  const items = channels.map((channel) => ({
-    id: channel,
-    title: channelLabel(channel, t),
-    state: (preferences.enabledFor(category, channel) ? "on" : "off") as "on" | "off",
-    attributes: {
-      disabled: channel === "email" && preferences.emailLockedFor(category),
-    },
-  }));
   const name = (
     <View style={{ flex: 1, gap: space.xxs, minWidth: 0 }}>
       <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
@@ -198,7 +179,6 @@ function CategoryRow({
         paddingVertical: space.row,
       }}
     >
-      <RowIcon name={CATEGORY_ICON[category]} />
       {onOpen ? (
         <PressableFeedback
           feedback="opacity"
@@ -212,24 +192,28 @@ function CategoryRow({
       ) : (
         name
       )}
-      <MenuView
-        actions={
-          category === "queue"
-            ? [
-                {
-                  id: "rule",
-                  title: t("notificationsMandatoryHint"),
-                  displayInline: true,
-                  subactions: items,
-                },
-              ]
-            : items
-        }
-        onPressAction={({ nativeEvent }) => {
-          const channel = channels.find((item) => item === nativeEvent.event);
-          if (!channel || saving) return;
+      <ChannelMenu
+        items={channels.map((channel) => ({
+          id: channel,
+          label: channelLabel(channel, t),
+          selected: preferences.enabledFor(category, channel),
+          disabled: channel === "email" && preferences.emailLockedFor(category),
+        }))}
+        offLabel={t("alertsOff")}
+        header={category === "queue" ? t("notificationsMandatoryHint") : undefined}
+        onToggle={(id) => {
+          const channel = channels.find((item) => item === id);
+          if (!channel) return;
           void preferences.toggle(category, channel, !preferences.enabledFor(category, channel));
         }}
+        onOff={() =>
+          void preferences.setChannels(
+            category,
+            on
+              .filter((channel) => !(channel === "email" && preferences.emailLockedFor(category)))
+              .map((channel) => ({ channel, enabled: false })),
+          )
+        }
       >
         <View
           accessible
@@ -244,27 +228,21 @@ function CategoryRow({
             paddingHorizontal: space.lg,
           }}
         >
-          {saving ? (
-            <ActivityIndicator size="small" />
-          ) : (
-            <>
-              <Text
-                numberOfLines={1}
-                style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}
-              >
-                {summary}
-              </Text>
-              <SymbolView
-                accessible={false}
-                name="chevron.up.chevron.down"
-                size={12}
-                weight="semibold"
-                tintColor={ink.secondaryLabel}
-              />
-            </>
-          )}
+          <Text
+            numberOfLines={1}
+            style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}
+          >
+            {summary}
+          </Text>
+          <SymbolView
+            accessible={false}
+            name="chevron.up.chevron.down"
+            size={12}
+            weight="semibold"
+            tintColor={ink.secondaryLabel}
+          />
         </View>
-      </MenuView>
+      </ChannelMenu>
     </View>
   );
 }
@@ -359,7 +337,7 @@ export function NotificationSettingsScreen() {
           <Section title={t("alertsTypes")}>
             {categories.map((category, index) => (
               <View key={category}>
-                {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
+                {index > 0 ? <Separator inset={space.lg} /> : null}
                 <CategoryRow
                   category={category}
                   channels={categoryChannels(category, preferences.channels)}
