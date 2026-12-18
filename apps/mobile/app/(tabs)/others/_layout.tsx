@@ -52,7 +52,8 @@ export default function OthersLayout() {
           headerLargeTitle: false,
           headerShadowVisible: false,
           headerShown: true,
-          title: "",
+          headerTitle: () => null,
+          title: t("tabWallet"),
         }}
       />
       <Stack.Screen

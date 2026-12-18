@@ -31,7 +31,8 @@ export default function ScannerLayout() {
           headerShown: glassAvailable,
           headerTransparent: true,
           headerShadowVisible: false,
-          headerTitle: "",
+          // The bar draws no title; the back menu still names the scanner.
+          headerTitle: () => null,
         }}
       />
       <Stack.Screen name="scan-log" />

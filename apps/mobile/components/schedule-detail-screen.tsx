@@ -60,7 +60,7 @@ import { eventZoneHint, formatEventTime, useEventTimeZone } from "@/lib/event-ti
 import { useBookCrease } from "@/lib/fold-region";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
+import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import type { PaneBarItem } from "@/lib/pane-header-items";
 import { seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
@@ -356,6 +356,7 @@ export function ScheduleDetailScreen({
   const _titleStart = 16 + 44 + 12 + (embedded ? 0 : side.left);
   const titleEnd = 16 + actionsWidth + 12 + (embedded ? 0 : side.right);
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
+  useBackMenuTitle(embedded ? null : shownTitle);
   const companyItems = (detailItem?.enterprises ?? []).map((company) => ({
     key: String(company.id),
     name: company.name,

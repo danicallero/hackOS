@@ -47,7 +47,7 @@ import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { safeBack } from "@/lib/navigation";
+import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
@@ -261,6 +261,7 @@ export function CompanyProfileScreen() {
   const header: CompanySeed | null =
     profile ?? (seed && (state.status === "loading" || state.status === "error") ? seed : null);
   const name = header?.name ?? "";
+  useBackMenuTitle(name);
   // Reopening this company, or a representative, starts from what is known now.
   useEffect(() => {
     if (!profile) return;

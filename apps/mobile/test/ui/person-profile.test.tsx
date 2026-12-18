@@ -14,6 +14,7 @@ const mockBack = jest.fn();
 const mockRouterPush = jest.fn();
 const mockPreventDismissal: jest.Mock = jest.fn();
 jest.mock("expo-router", () => ({
+  useNavigation: () => ({ setOptions: () => undefined }),
   usePreventZoomTransitionDismissal: (options: unknown) => mockPreventDismissal(options),
   useLocalSearchParams: () => ({ id: mockId }),
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),

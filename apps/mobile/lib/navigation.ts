@@ -1,5 +1,6 @@
 import type { Href, ImperativeRouter } from "expo-router";
-import { createElement, useMemo } from "react";
+import { useNavigation } from "expo-router";
+import { createElement, useLayoutEffect, useMemo } from "react";
 import { Platform } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -146,10 +147,19 @@ export const transparentDetailHeaderOptions = {
   headerShadowVisible: false,
   headerShown: true,
   headerStyle: { backgroundColor: "transparent" },
-  headerTitle: "",
+  // The bar shows no title, but the screen keeps one (`useBackMenuTitle`): the back button's
+  // long-press menu lists earlier screens by it, and an empty one left those rows blank.
+  headerTitle: () => null,
   headerTransparent: true,
-  title: "",
 } as const;
+
+/** Names the screen in the back button's long-press menu without drawing a title in its bar. */
+export function useBackMenuTitle(title: string | null | undefined) {
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    if (title) navigation.setOptions({ title });
+  }, [navigation, title]);
+}
 
 /**
  * Back buttons are also rendered on routes that can be opened directly from a

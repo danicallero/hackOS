@@ -42,7 +42,7 @@ import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
-import { safeBack } from "@/lib/navigation";
+import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import {
   type PersonSeed,
@@ -300,6 +300,7 @@ export function PersonProfileScreen({
   const shown =
     person ??
     (seed && (state.status === "loading" || state.status === "error") ? seedEntry(seed) : null);
+  useBackMenuTitle(shown?.displayName);
   // The loaded profile carries the role; the seed stands in for it until the helper loads (H61).
   const roleName =
     helper?.visibleRoleName ??
