@@ -19,7 +19,6 @@ import {
   SectionTitle,
 } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard } from "@/components/profile-card";
 import { BareAction, QuietAction } from "@/components/profile-facts";
 import { NoteSection } from "@/components/profile-info";
@@ -414,33 +413,15 @@ export function PersonProfileScreen({
                   >
                     <FavouriteStar on={entry.starred} size={22} />
                   </BareAction>
-                  <PressableFeedback
-                    feedback="opacity"
-                    accessibilityRole="button"
-                    accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    accessibilityState={{ busy: busy === "note", disabled: busy === "note" }}
-                    disabled={busy === "note"}
-                    onPress={() => preview || setEditingNote(true)}
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: space.xs,
-                      height: MIN_TARGET,
-                      paddingHorizontal: 11,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={20}
-                      tintColor={colors.secondaryLabel}
+                  {/* The same liquid-glass capsule as the role, pressable (#935). */}
+                  <View style={{ marginLeft: space.xs, marginRight: 11 }}>
+                    <RolePill
+                      icon={entry.note ? "note.text" : "square.and.pencil"}
+                      label={t("diaryNote")}
+                      accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                      onPress={() => preview || setEditingNote(true)}
                     />
-                    <Text
-                      style={{ ...type.subhead, color: colors.secondaryLabel, fontWeight: "600" }}
-                    >
-                      {t("diaryNote")}
-                    </Text>
-                  </PressableFeedback>
+                  </View>
                 </>
               ) : undefined
             }
