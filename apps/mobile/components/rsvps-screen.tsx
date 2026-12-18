@@ -1,25 +1,15 @@
 import { useFocusEffect } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityBackdrop } from "@/components/activity-hero";
-import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { Text } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { ActionButton, Section } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
-import { SideBleed } from "@/components/side-bleed";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { WashPage } from "@/components/wash-page";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
-import { colors, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
-
-/** The native bar's own height: the back button sits in it, over the wash. */
-const BAR_HEIGHT = 44;
+import { space, type } from "@/theme";
 
 /**
  * H59: Account pushes this page. It reads as the onboarding's RSVP step, on the same ceremony
@@ -28,51 +18,19 @@ const BAR_HEIGHT = 44;
 export default function RsvpsScreen() {
   const { t } = useLocale();
   const { me, offline, refetch, loading, error } = useMeContext();
-  const readable = useParticipantLayout("form", true);
-  const bottomInset = useRouterTabBarScrollBottomInset();
-  const insets = useSafeAreaInsets();
-  const band = insets.top + BAR_HEIGHT;
   return (
-    <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar style="light" />
-      <SideBleed>
-        <ActivityBackdrop dark type="ceremony" vivid />
-      </SideBleed>
-      <InkContext.Provider value={BACKDROP_INK}>
-        <ScrollView
-          contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={{
-            ...readable.content,
-            gap: space.xxl,
-            paddingTop: band + space.sm,
-            paddingBottom: Math.max(space.xl, bottomInset + space.lg),
-          }}
-        >
-          <DriftingSymbol name="calendar.badge.checkmark" top={insets.top + space.sm} />
-          <Text
-            accessibilityRole="header"
-            selectable
-            style={{ ...type.largeTitle, color: colors.onBackdrop, fontWeight: "700" }}
-          >
-            {t("profileRsvpTitle")}
-          </Text>
-          <Text selectable style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
-            {t("onboardingRsvpLead")}
-          </Text>
-          {me?.hasEventAccess ? (
-            <RsvpEditor userId={me.id} offline={Boolean(offline)} onSaved={refetch} />
-          ) : (
-            <RequestFeedback loading={loading} error={error} onRetry={() => void refetch()} />
-          )}
-        </ScrollView>
-      </InkContext.Provider>
-      <TopEdgeBlur
-        dark
-        firm
-        height={band}
-        backdrop={<ActivityBackdrop dark type="ceremony" vivid />}
-      />
-    </View>
+    <WashPage
+      wash="ceremony"
+      symbol="calendar.badge.checkmark"
+      title={t("profileRsvpTitle")}
+      lead={t("onboardingRsvpLead")}
+    >
+      {me?.hasEventAccess ? (
+        <RsvpEditor userId={me.id} offline={Boolean(offline)} onSaved={refetch} />
+      ) : (
+        <RequestFeedback loading={loading} error={error} onRetry={() => void refetch()} />
+      )}
+    </WashPage>
   );
 }
 

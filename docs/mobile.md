@@ -1163,10 +1163,18 @@ they are not device screenshots or proof of native toolbar behavior.
   for about a second — no animation under Reduce Motion — then clears the
   param). Account →
   Notifications (`components/notification-settings-screen.tsx`,
-  `others/notification-settings/`) lists each notification type with its state;
-  a type opens its channel switches. Activity reminders
-  (`components/reminders-view.tsx`) continues with a bulk switch per activity
-  type (the label side, marked by a chevron, opens that type's activities).
+  `others/notification-settings/`) is drawn as the onboarding's notifications step
+  (`components/wash-page.tsx`, shared with the RSVP page): the deadline wash, the drifting
+  bell, its large title on the page and only Back in a transparent bar (its subpages too:
+  activity reminders, one kind's reminders on that kind's own wash, and Live Activities).
+  It lists each notification type in one card: its name, a one-line note of what it sends
+  only where the name leaves it unclear (queue calls, challenges, teams entering rooms), and
+  at the row's end its channels as a native multi-select menu labelled with those on
+  ("Inbox, Email, Push", or Off); a channel a type cannot change (queue calls' email while no
+  phone is registered) is a disabled choice, and the queue's menu states that rule. Activity
+  reminders also opens its own page from the name side (marked by a chevron, with how many
+  are active): a bulk switch per activity type (the label side, marked by a chevron, opens
+  that type's activities). An older link to another type's page lands on Notifications.
   The header search (`lib/use-header-search.ts`, same native configuration as
   Schedule) replaces the type list with the matching activities, each with its
   own reminder switch; the per-type screen has the same search. Switch rows use `ToggleRow` from

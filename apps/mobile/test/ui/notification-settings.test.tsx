@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockSchedule: { data: ScheduleItem[] } = { data: [] };
@@ -9,9 +9,11 @@ const mockToggleEntry = jest.fn((item: ScheduleItem) => {
 });
 
 const mockSetOptions = jest.fn();
+const mockTogglePreference = jest.fn();
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ setOptions: mockSetOptions }),
   useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: () => {},
 }));
 jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Screen: () => null } }));
 jest.mock("@/theme/colors", () => ({
@@ -46,7 +48,7 @@ jest.mock("@/lib/use-notification-preferences", () => ({
     channels: ["in_app", "email", "push"],
     enabledFor: () => true,
     emailLockedFor: (category: string) => category === "queue",
-    toggle: jest.fn(),
+    toggle: mockTogglePreference,
     load: jest.fn().mockResolvedValue(undefined),
     retry: jest.fn(),
     loading: false,
@@ -72,8 +74,59 @@ jest.mock("@/lib/use-schedule-notifications", () => ({
   }),
 }));
 const mockLoadNotifications = jest.fn().mockResolvedValue(undefined);
+jest.mock("@/lib/live-activities/use-live-activities-setting", () => ({
+  useLiveActivitiesSetting: () => ({ available: false, enabled: false, error: null }),
+}));
+jest.mock("@/lib/live-activities/use-live-activity-kinds", () => ({
+  useLiveActivityKinds: () => ({ kinds: [], error: null, load: jest.fn() }),
+}));
+// The native menu: each choice as a button carrying the menu's own label.
+jest.mock("@/components/app-menu", () => {
+  const ReactLib = require("react");
+  const Native = require("react-native");
+  type MockAction = {
+    id?: string;
+    title: string;
+    state?: string;
+    attributes?: { disabled?: boolean };
+    subactions?: MockAction[];
+  };
+  const flat = (actions: MockAction[]): MockAction[] =>
+    actions.flatMap((action) => (action.subactions ? flat(action.subactions) : [action]));
+  return {
+    MenuView: ({
+      actions,
+      onPressAction,
+      children,
+    }: {
+      actions: MockAction[];
+      onPressAction: (event: { nativeEvent: { event: string } }) => void;
+      children: unknown;
+    }) =>
+      ReactLib.createElement(
+        Native.View,
+        null,
+        children,
+        flat(actions).map((action) =>
+          ReactLib.createElement(Native.Pressable, {
+            key: action.id ?? action.title,
+            accessibilityLabel: `menu: ${action.title}`,
+            accessibilityState: {
+              checked: action.state === "on",
+              disabled: Boolean(action.attributes?.disabled),
+            },
+            disabled: action.attributes?.disabled,
+            onPress: () => onPressAction({ nativeEvent: { event: action.id ?? action.title } }),
+          }),
+        ),
+      ),
+  };
+});
 
-import { NotificationCategoryScreen } from "@/components/notification-settings-screen";
+import {
+  NotificationCategoryScreen,
+  NotificationSettingsScreen,
+} from "@/components/notification-settings-screen";
 import { ReminderPickerScreen } from "@/components/reminders-view";
 import { renderMobile } from "./render";
 
@@ -92,6 +145,7 @@ function activity(id: number, hour: number, type = "talk"): ScheduleItem {
 
 beforeEach(() => {
   mockToggleEntry.mockClear();
+  mockTogglePreference.mockClear();
   mockSubscribed.clear();
   mockSetOptions.mockClear();
   mockSchedule.data = [1, 2, 3, 4, 5].map((id) => activity(id, 8 + id, id % 2 ? "talk" : "meal"));
@@ -103,15 +157,15 @@ async function typeSearch(text: string) {
 }
 
 describe("Activity reminders settings (H59)", () => {
-  it("orders channels, then bulk switches by type", async () => {
-    await renderMobile(<NotificationCategoryScreen category="schedule" />);
+  it("titles the page, then bulk switches by type", async () => {
+    await renderMobile(<NotificationCategoryScreen />);
 
     const headers = (await screen.findAllByRole("header")).map((node) => node.props.children);
-    expect(headers).toEqual(["Show notifications", "By activity type"]);
+    expect(headers).toEqual(["Activity reminders", "By activity type"]);
   });
 
   it("searches activities from the header and toggles one", async () => {
-    await renderMobile(<NotificationCategoryScreen category="schedule" />);
+    await renderMobile(<NotificationCategoryScreen />);
     await screen.findByText("By activity type");
 
     await typeSearch("activity 4");
@@ -125,17 +179,21 @@ describe("Activity reminders settings (H59)", () => {
   });
 
   it("offers only email for queue calls, locked while no device is registered (H51)", async () => {
-    await renderMobile(<NotificationCategoryScreen category="queue" />);
-    const email = await screen.findByLabelText("Queue calls, Email");
-    expect(email.props.accessibilityState?.disabled ?? email.props.disabled).toBeTruthy();
-    expect(screen.queryByLabelText("Queue calls, Push")).toBeNull();
-    expect(screen.queryByLabelText("Queue calls, In-app")).toBeNull();
+    await renderMobile(<NotificationSettingsScreen />);
+    expect(await screen.findByLabelText("Queue calls, Email")).toBeTruthy();
+    const email = screen.getAllByLabelText("menu: Email");
+    // Queue calls is the only type whose email choice is locked here.
+    expect(email.filter((node) => node.props.accessibilityState?.disabled)).toHaveLength(1);
   });
 
-  it("does not add search to other notification types", async () => {
-    mockSetOptions.mockClear();
-    await renderMobile(<NotificationCategoryScreen category="announcements" />);
-    expect(mockSetOptions).not.toHaveBeenCalled();
+  it("lists every type with its channels and changes one from its menu (H51)", async () => {
+    await renderMobile(<NotificationSettingsScreen />);
+    expect(await screen.findByLabelText("Announcements, Inbox, Email, Push")).toBeTruthy();
+    expect(screen.getByText("When your team is called to present to the judges.")).toBeTruthy();
+    const push = screen.getAllByLabelText("menu: Push notifications")[0];
+    if (!push) throw new Error("no push choice");
+    await act(async () => fireEvent.press(push));
+    expect(mockTogglePreference).toHaveBeenCalledWith("announcements", "push", false);
   });
 
   it("filters one kind's activities by search", async () => {
@@ -150,12 +208,12 @@ describe("Activity reminders settings (H59)", () => {
 
   it("centers every switch in its row and keeps times on one line", async () => {
     mockSubscribed.add(5);
-    await renderMobile(<NotificationCategoryScreen category="schedule" />);
+    await renderMobile(<NotificationCategoryScreen />);
 
     await screen.findByText("By activity type");
     const switches = screen.getAllByRole("switch");
-    // Channels (3) and activity types (2).
-    expect(switches).toHaveLength(5);
+    // One per activity type: the channels are in the type's menu on Notifications.
+    expect(switches).toHaveLength(2);
     for (const toggle of switches) {
       expect(toggle).toHaveStyle({ alignSelf: "center" });
     }

@@ -1860,6 +1860,10 @@ architecture: [`mobile.md`](./mobile.md).**
   fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
+- **An Account page that edits an onboarding answer wears its step** (`WashPage`): the same
+  category wash, faint drifting symbol and white large title on the page, with Back alone in a
+  clear bar. RSVPs and Notifications (with its subpages) do; a choice among a type's channels is
+  a native multi-select menu at the row's end, labelled with what is on.
 - **The web onboarding takes that composition and keeps the web's look**
   (`components/onboarding/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come

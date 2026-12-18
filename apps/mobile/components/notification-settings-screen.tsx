@@ -2,14 +2,17 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useLayoutEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { ManageAnnouncementsView } from "@/components/announcement-manage-view";
+import { MenuView } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   InfoRow,
   LegacyGlassIconButton,
   ROW_ICON_INSET,
+  RowIcon,
   Section,
   Separator,
   ToggleRow,
@@ -18,17 +21,18 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleReminderSections, useScheduleReminders } from "@/components/reminders-view";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import type { SymbolViewProps } from "@/components/symbol";
-import { useLocale } from "@/lib/i18n";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { WashPage } from "@/components/wash-page";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useMeContext } from "@/lib/me-context";
 import type { NotificationChannel } from "@/lib/notification-preferences";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { has } from "@/lib/tabs";
 import { useHeaderSearch } from "@/lib/use-header-search";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { colors, space, type } from "@/theme";
+import { MIN_TARGET } from "@/theme/tokens";
 
 type Translate = ReturnType<typeof useLocale>["t"];
 
@@ -91,17 +95,6 @@ function categoryChannels(category: NotificationCategory, channels: Notification
   return channels;
 }
 
-function useScrollContentStyle() {
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const readable = useParticipantLayout("form");
-  return {
-    gap: 20,
-    ...readable.content,
-    paddingVertical: 16,
-    paddingBottom: Math.max(32, tabBarBottomInset + 16),
-  };
-}
-
 function NavigationRow({
   label,
   value,
@@ -123,6 +116,156 @@ function NavigationRow({
     >
       <InfoRow accessoryIcon="chevron.right" icon={icon} label={label} value={value} />
     </PressableFeedback>
+  );
+}
+
+/** What a type sends, said only where its name leaves it unclear (H51). */
+const CATEGORY_HINT: Partial<Record<NotificationCategory, MessageKey>> = {
+  queue: "notificationsQueueCallsHint",
+  challenge: "notificationsChallengesHint",
+  "queue.staff": "notificationsQueueStaffHint",
+};
+
+function channelShort(channel: NotificationChannel, t: Translate) {
+  if (channel === "in_app") return t("notificationsInAppShort");
+  if (channel === "email") return t("emailLabel");
+  return t("notificationsPushShort");
+}
+
+/**
+ * One notification type: its name (and what it sends, where unclear) and, at the end, its
+ * channels as a native multi-select menu whose label lists those on (H51). Activity reminders
+ * also open their own page from the name side, as the reminder rows do.
+ */
+function CategoryRow({
+  category,
+  channels,
+  detail,
+  onOpen,
+}: {
+  category: NotificationCategory;
+  channels: NotificationChannel[];
+  detail?: string;
+  onOpen?: () => void;
+}) {
+  const { t } = useLocale();
+  const ink = useInk();
+  const preferences = useNotificationPreferences();
+  const title = categoryTitle(category, t);
+  const hintKey = CATEGORY_HINT[category];
+  const on = channels.filter((channel) => preferences.enabledFor(category, channel));
+  const summary = on.length
+    ? on.map((channel) => channelShort(channel, t)).join(", ")
+    : t("alertsOff");
+  const saving = channels.some((channel) => preferences.savingKey === `${category}:${channel}`);
+  const items = channels.map((channel) => ({
+    id: channel,
+    title: channelLabel(channel, t),
+    state: (preferences.enabledFor(category, channel) ? "on" : "off") as "on" | "off",
+    attributes: {
+      disabled: channel === "email" && preferences.emailLockedFor(category),
+    },
+  }));
+  const name = (
+    <View style={{ flex: 1, gap: space.xxs, minWidth: 0 }}>
+      <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+        <Text style={{ ...type.body, color: ink.label, flexShrink: 1 }}>{title}</Text>
+        {onOpen ? (
+          <SymbolView
+            accessible={false}
+            name="chevron.right"
+            size={12}
+            weight="semibold"
+            tintColor={ink.tertiaryLabel}
+          />
+        ) : null}
+      </View>
+      {hintKey || detail ? (
+        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+          {[detail, hintKey ? t(hintKey) : null].filter(Boolean).join(". ")}
+        </Text>
+      ) : null}
+    </View>
+  );
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        minHeight: 56,
+        paddingLeft: space.lg,
+        paddingVertical: space.row,
+      }}
+    >
+      <RowIcon name={CATEGORY_ICON[category]} />
+      {onOpen ? (
+        <PressableFeedback
+          feedback="opacity"
+          accessibilityRole="button"
+          accessibilityLabel={detail ? `${title}, ${detail}` : title}
+          onPress={onOpen}
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          {name}
+        </PressableFeedback>
+      ) : (
+        name
+      )}
+      <MenuView
+        actions={
+          category === "queue"
+            ? [
+                {
+                  id: "rule",
+                  title: t("notificationsMandatoryHint"),
+                  displayInline: true,
+                  subactions: items,
+                },
+              ]
+            : items
+        }
+        onPressAction={({ nativeEvent }) => {
+          const channel = channels.find((item) => item === nativeEvent.event);
+          if (!channel || saving) return;
+          void preferences.toggle(category, channel, !preferences.enabledFor(category, channel));
+        }}
+      >
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={`${title}, ${summary}`}
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: space.xxs,
+            maxWidth: 160,
+            minHeight: MIN_TARGET,
+            paddingHorizontal: space.lg,
+          }}
+        >
+          {saving ? (
+            <ActivityIndicator size="small" />
+          ) : (
+            <>
+              <Text
+                numberOfLines={1}
+                style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}
+              >
+                {summary}
+              </Text>
+              <SymbolView
+                accessible={false}
+                name="chevron.up.chevron.down"
+                size={12}
+                weight="semibold"
+                tintColor={ink.secondaryLabel}
+              />
+            </>
+          )}
+        </View>
+      </MenuView>
+    </View>
   );
 }
 
@@ -153,7 +296,6 @@ export function NotificationSettingsScreen() {
   );
   const kindsOn = liveActivityKinds.kinds.filter((item) => item.enabled).length;
   const [refreshing, setRefreshing] = useState(false);
-  const contentContainerStyle = useScrollContentStyle();
   const capabilities = me?.capabilities ?? [];
   const categories: NotificationCategory[] = [
     "announcements",
@@ -164,17 +306,13 @@ export function NotificationSettingsScreen() {
   ];
   const canManageAnnouncements = has(capabilities, CAPABILITIES.ANNOUNCEMENTS_MANAGE);
 
-  function summary(category: NotificationCategory) {
-    const on = categoryChannels(category, preferences.channels).some((channel) =>
-      preferences.enabledFor(category, channel),
-    );
-    if (!on) return t("alertsOff");
-    if (category !== "schedule" || !reminders.notifications.ready) return t("alertsOn");
+  function reminderSummary() {
+    if (!reminders.notifications.ready) return undefined;
     const now = Date.now();
     const active = reminders.items.filter(
       (item) => Date.parse(item.endsAt) > now && reminders.notifications.isEntrySubscribed(item),
     ).length;
-    return active > 0 ? t("alertsActiveCount", { count: String(active) }) : t("alertsOn");
+    return active > 0 ? t("alertsActiveCount", { count: String(active) }) : undefined;
   }
 
   async function onRefresh() {
@@ -186,12 +324,18 @@ export function NotificationSettingsScreen() {
     }
   }
 
+  // H51: drawn as the onboarding's notifications step, on its deadline wash.
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={contentContainerStyle}
+    <WashPage
+      wash="deadline"
+      symbol="bell"
+      title={t("alertsNotifications")}
       refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+        <AppRefreshControl
+          refreshing={refreshing}
+          tintColor={String(colors.onBackdropSecondary)}
+          onRefresh={() => void onRefresh()}
+        />
       }
     >
       {liveActivities.error ? (
@@ -200,6 +344,9 @@ export function NotificationSettingsScreen() {
       <StaleDataBanner updatedAt={preferences.staleSince} />
       {preferences.prefs && preferences.error ? (
         <RequestFeedback error={preferences.error} onRetry={() => void preferences.load()} />
+      ) : null}
+      {preferences.actionError ? (
+        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
       ) : null}
       {!preferences.prefs ? (
         <RequestFeedback
@@ -213,15 +360,18 @@ export function NotificationSettingsScreen() {
             {categories.map((category, index) => (
               <View key={category}>
                 {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
-                <NavigationRow
-                  label={categoryTitle(category, t)}
-                  value={summary(category)}
-                  icon={CATEGORY_ICON[category]}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/others/notification-settings/[category]",
-                      params: { category },
-                    })
+                <CategoryRow
+                  category={category}
+                  channels={categoryChannels(category, preferences.channels)}
+                  detail={category === "schedule" ? reminderSummary() : undefined}
+                  onOpen={
+                    category === "schedule"
+                      ? () =>
+                          router.push({
+                            pathname: "/others/notification-settings/[category]",
+                            params: { category },
+                          })
+                      : undefined
                   }
                 />
               </View>
@@ -270,88 +420,44 @@ export function NotificationSettingsScreen() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </WashPage>
   );
 }
 
 /**
- * H51/H59: one notification type. Channel switches for the whole type; for
- * activity reminders also a bulk switch per activity type and a header search
- * to find one activity.
+ * H51/H59: activity reminders, opened from their row on Notifications (whose menu holds their
+ * channels): a bulk switch per activity type, and a header search to find one activity.
  */
-export function NotificationCategoryScreen({ category }: { category: NotificationCategory }) {
+export function NotificationCategoryScreen() {
   const { t } = useLocale();
-  const preferences = useNotificationPreferences();
   const reminders = useScheduleReminders();
-  const query = useHeaderSearch(category === "schedule" ? t("scheduleSearchPlaceholder") : null);
+  const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
   const [refreshing, setRefreshing] = useState(false);
-  const contentContainerStyle = useScrollContentStyle();
-  const channels = categoryChannels(category, preferences.channels);
-  const title = categoryTitle(category, t);
 
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([
-        preferences.load(),
-        category === "schedule" ? reminders.reload() : Promise.resolve(),
-      ]);
+      await reminders.reload();
     } finally {
       setRefreshing(false);
     }
   }
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={contentContainerStyle}
+    <WashPage
+      wash="deadline"
+      symbol="calendar.badge.clock"
+      title={t("notificationsActivityReminders")}
       refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+        <AppRefreshControl
+          refreshing={refreshing}
+          tintColor={String(colors.onBackdropSecondary)}
+          onRefresh={() => void onRefresh()}
+        />
       }
     >
-      <StaleDataBanner updatedAt={preferences.staleSince} />
-      {preferences.prefs && preferences.error ? (
-        <RequestFeedback error={preferences.error} onRetry={() => void preferences.load()} />
-      ) : null}
-      {preferences.actionError ? (
-        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
-      ) : null}
-      {!preferences.prefs ? (
-        <RequestFeedback
-          loading={preferences.loading}
-          error={preferences.error}
-          onRetry={() => void preferences.load()}
-        />
-      ) : (
-        <Section
-          title={t("alertsChannels")}
-          footer={
-            category === "queue.staff"
-              ? t("notificationsQueueStaffHint")
-              : category === "queue"
-                ? t("notificationsMandatoryHint")
-                : undefined
-          }
-        >
-          {channels.map((channel, index) => (
-            <View key={channel}>
-              {index > 0 ? <Separator /> : null}
-              <ToggleRow
-                label={channelLabel(channel, t)}
-                accessibilityLabel={`${title}, ${channelLabel(channel, t)}`}
-                busy={preferences.savingKey === `${category}:${channel}`}
-                value={preferences.enabledFor(category, channel)}
-                disabled={channel === "email" && preferences.emailLockedFor(category)}
-                onChange={(enabled) => void preferences.toggle(category, channel, enabled)}
-              />
-            </View>
-          ))}
-        </Section>
-      )}
-      {category === "schedule" ? (
-        <ScheduleReminderSections reminders={reminders} query={query} />
-      ) : null}
-    </ScrollView>
+      <ScheduleReminderSections reminders={reminders} query={query} />
+    </WashPage>
   );
 }
 
