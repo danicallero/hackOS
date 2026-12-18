@@ -797,6 +797,15 @@ function ProfileHeader({
   const foot = useAnimatedStyle(() => ({ opacity: pose.value.foot }));
   // Blurs take their strength as a value: a blur under a fading parent stops drawing on iOS.
   const footBlur = useDerivedValue(() => pose.value.foot);
+  // iOS keeps a blur drawn once its strength is animated back to 0, a dark band over the circle
+  // after the photo closes: it exists only while the photo shows.
+  const [footShown, setFootShown] = useState(false);
+  useAnimatedReaction(
+    () => pose.value.foot > 0,
+    (next, previous) => {
+      if (next !== previous) runOnJS(setFootShown)(next);
+    },
+  );
 
   // The pinch zooms the open photo about the fingers; let go, it springs back.
   const pinchScale = useSharedValue(1);
@@ -1031,13 +1040,15 @@ function ProfileHeader({
           >
             <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: FOOT_SHADE }]} />
           </Animated.View>
-          <TopEdgeBlur
-            edge="bottom"
-            dark
-            firm
-            height={PROFILE_PHOTO_FOOT_BLUR}
-            progress={footBlur}
-          />
+          {footShown ? (
+            <TopEdgeBlur
+              edge="bottom"
+              dark
+              firm
+              height={PROFILE_PHOTO_FOOT_BLUR}
+              progress={footBlur}
+            />
+          ) : null}
           <Animated.View
             pointerEvents="none"
             style={[
