@@ -92,7 +92,6 @@ export function ProfileCard({
   placeholder,
   revealBody = false,
   cv,
-  roundActions,
   pageHeader = false,
 }: {
   data: ProfileCardData;
@@ -119,8 +118,6 @@ export function ProfileCard({
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
-  /** The reader's own round actions (favourite, note), first in the row of networks. */
-  roundActions?: ReactNode;
   /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
   pageHeader?: boolean;
 }) {
@@ -230,12 +227,19 @@ export function ProfileCard({
   }
 
   const header = (
-    <View style={{ alignItems: "center", gap: 14 }}>
+    <View style={{ alignItems: "center", gap: pageHeader ? space.sm : 14 }}>
       {identityAccessory ? (
         <View style={{ position: "absolute", right: 0, top: 0 }}>{identityAccessory}</View>
       ) : null}
       {pageHeader ? null : avatar}
-      <View onLayout={onNameLayout} style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
+      {/* Under a page header the name is drawn above: an empty block would only add a gap. */}
+      <View
+        onLayout={onNameLayout}
+        style={[
+          { alignItems: "center", gap: 4, paddingHorizontal: 8 },
+          pageHeader && !afterName && !(locationNote && !edit) ? { display: "none" } : null,
+        ]}
+      >
         {pageHeader ? null : (
           <Animated.View
             ref={nameRowRef}
@@ -311,12 +315,13 @@ export function ProfileCard({
         ) : null}
         {afterName}
       </View>
-      {edit ? null : <IdentityButtons links={data.socials} cv={cv} leading={roundActions} />}
+      {edit ? null : <IdentityButtons links={data.socials} cv={cv} bare={pageHeader} />}
+      {pageHeader ? actions : null}
     </View>
   );
   const body = (
     <>
-      {actions}
+      {pageHeader ? null : actions}
 
       {edit ? (
         <Section>
@@ -341,7 +346,7 @@ export function ProfileCard({
           />
         </Section>
       ) : bio ? (
-        <ExpandableText text={bio} centred />
+        <ExpandableText text={bio} centred={!pageHeader} />
       ) : null}
 
       {beforeCategories}

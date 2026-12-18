@@ -418,14 +418,16 @@ export function CompanyProfileScreen() {
                     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
                       <SymbolView
                         accessible={false}
-                        name={entry ? "checkmark.circle.fill" : "qrcode.viewfinder"}
-                        size={16}
-                        tintColor={entry ? colors.success : (nameColor ?? colors.secondaryLabel)}
+                        name={entry ? "checkmark" : "qrcode.viewfinder"}
+                        size={14}
+                        tintColor={nameColor ?? colors.label}
                       />
+                      {/* In the name's own colour: secondary grey and the green check sank on
+                          light washes (#935). */}
                       <Text
                         style={{
                           ...type.subhead,
-                          color: nameColor ?? colors.secondaryLabel,
+                          color: nameColor ?? colors.label,
                           flexShrink: 1,
                         }}
                       >

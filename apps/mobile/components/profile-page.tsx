@@ -623,22 +623,27 @@ export function ProfilePage({
       </ScrollEdge>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, overScroll]}>
         {systemEdge ? null : (
-          <TopEdgeBlur
-            height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
-            strong
-            painted
-            backdrop={barBackdrop}
-            progress={barBlur}
-          />
+          <View style={StyleSheet.absoluteFill}>
+            <TopEdgeBlur
+              height={layout.rowCentreY + BAR_BLUR_BELOW_ROW}
+              strong
+              painted
+              backdrop={barBackdrop}
+              progress={barBlur}
+            />
+          </View>
         )}
-        <ProfileTitles
-          controller={controller}
-          pose={pose}
-          name={name}
-          status={status}
-          nameColor={nameColor}
-          room={titleRoom}
-        />
+        {/* Above the band, whose own zIndex reaches past its wrapper on Android. */}
+        <View style={[StyleSheet.absoluteFill, { zIndex: 6 }]}>
+          <ProfileTitles
+            controller={controller}
+            pose={pose}
+            name={name}
+            status={status}
+            nameColor={nameColor}
+            room={titleRoom}
+          />
+        </View>
       </Animated.View>
     </View>
   );
@@ -688,10 +693,15 @@ function ProfileHeader({
   const softBlur =
     PROFILE_SUCTION_SOFT_BLUR * Math.max(1, sourceWidth / Math.max(1, layout.avatar.width));
   const photo = image && failed !== image ? image : null;
-  const source = useMemo(() => (photo ? apiImageSource(photo) : null), [photo]);
-  // The blurred copies cache apart from the photo: under one key the photo would be served blurred.
+  // The sharp photo keeps a key of its own and the blurred copies stay out of the cache: a blurred
+  // copy stored under the photo's key was served as the photo, on disk across launches.
+  const source = useMemo(() => {
+    if (!photo) return null;
+    const base = apiImageSource(photo);
+    return { ...base, cacheKey: `${base.cacheKey ?? base.uri}:sharp` };
+  }, [photo]);
   const softSource = useMemo(
-    () => (source ? { ...source, cacheKey: `${source.cacheKey ?? source.uri}:soft` } : null),
+    () => (source ? { ...source, cacheKey: `${source.cacheKey}:soft` } : null),
     [source],
   );
   const mascot = mascotAvatar(userId, name);
@@ -895,7 +905,7 @@ function ProfileHeader({
                 <Image
                   accessible={false}
                   source={softSource ?? mascot}
-                  cachePolicy="memory"
+                  cachePolicy="none"
                   blurRadius={softBlur}
                   contentFit="cover"
                   style={StyleSheet.absoluteFill}
@@ -973,7 +983,7 @@ function ProfileHeader({
                   <Image
                     accessible={false}
                     source={softSource ?? mascot}
-                    cachePolicy="memory"
+                    cachePolicy="none"
                     blurRadius={softBlur}
                     contentFit="cover"
                     style={StyleSheet.absoluteFill}

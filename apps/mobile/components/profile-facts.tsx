@@ -1,9 +1,14 @@
 import { type ReactNode, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { type ColorValue, Linking, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { Section, Separator } from "@/components/native-ui";
-import { PageRow, PageSection, SectionTitle } from "@/components/page-section";
+import {
+  PageRow,
+  PageSection,
+  SectionTitle,
+  useProminentSections,
+} from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SocialGlyph } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
@@ -24,6 +29,18 @@ const chip = {
   paddingVertical: space.xs,
 } as const;
 
+/** Over a person's wash: translucent, so the tint shows through the tags. */
+const prominentChip = {
+  alignItems: "center",
+  backgroundColor: colors.glassCard,
+  borderCurve: "continuous",
+  borderRadius: radius.full,
+  flexDirection: "row",
+  minHeight: 34,
+  paddingHorizontal: 14,
+  paddingVertical: 6,
+} as const;
+
 /**
  * Everything that opens from a profile's identity (the reader's own actions, CV, networks) as one
  * row of equal round buttons under the name.
@@ -31,37 +48,89 @@ const chip = {
 export function IdentityButtons({
   links,
   cv,
-  leading,
+  bare = false,
 }: {
   links: DirectoryEntry["socials"];
   cv?: { busy: boolean; onPress: () => void };
-  /** The reader's own round actions on this person (favourite, note), first in the row. */
-  leading?: ReactNode;
+  /** Bare glyphs, without the round fills: a person's page, over its wash (#935). */
+  bare?: boolean;
 }) {
   const { t } = useLocale();
-  if (links.length === 0 && !cv && !leading) return null;
+  if (links.length === 0 && !cv) return null;
+  const tint = bare ? colors.secondaryLabel : colors.label;
+  const Item = bare ? BareAction : RoundAction;
   return (
     <View
-      style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md, justifyContent: "center" }}
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: bare ? space.xs : space.md,
+        justifyContent: "center",
+      }}
     >
-      {leading}
       {cv ? (
-        <RoundAction label={t("directoryCv")} busy={cv.busy} onPress={cv.onPress}>
-          <SymbolView accessible={false} name="doc.text" size={20} tintColor={colors.label} />
-        </RoundAction>
+        <Item label={t("directoryCv")} busy={cv.busy} onPress={cv.onPress}>
+          <CvGlyph color={tint} />
+        </Item>
       ) : null}
       {links.map((link) => (
-        <RoundAction
+        <Item
           key={`${link.kind}-${link.url}`}
           role="link"
           label={`${socialLabel(link, t)}, ${displayUrl(link.url)}`}
           busy={false}
           onPress={() => void Linking.openURL(link.url)}
         >
-          <SocialGlyph kind={link.kind} size={20} color={colors.label as string} />
-        </RoundAction>
+          <SocialGlyph kind={link.kind} size={22} color={tint as string} />
+        </Item>
       ))}
     </View>
+  );
+}
+
+/** The letters themselves, drawn at the networks' glyph size and stroke, not a page icon. */
+function CvGlyph({ color }: { color: ColorValue }) {
+  return (
+    <Text
+      accessible={false}
+      allowFontScaling={false}
+      style={{ color, fontSize: 17, fontWeight: "600", letterSpacing: 0.5, lineHeight: 22 }}
+    >
+      CV
+    </Text>
+  );
+}
+
+function BareAction({
+  role = "button",
+  label,
+  busy,
+  onPress,
+  children,
+}: {
+  role?: "button" | "link";
+  label: string;
+  busy: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <PressableFeedback
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      feedback="opacity"
+      onPress={onPress}
+      style={{
+        alignItems: "center",
+        height: MIN_TARGET,
+        justifyContent: "center",
+        width: MIN_TARGET,
+      }}
+    >
+      {busy ? <AppActivityIndicator color={colors.secondaryLabel} /> : children}
+    </PressableFeedback>
   );
 }
 
@@ -112,13 +181,20 @@ export function Chips({
   items: { key: string; label: string; onPress?: () => void }[];
 }) {
   const { t } = useLocale();
+  const prominent = useProminentSections();
   const [all, setAll] = useState(false);
-  // One tag over the limit shows itself: "+1" would take the same room.
-  const shown = items.length > CHIP_LIMIT + 1 ? items.slice(0, CHIP_LIMIT) : items;
+  // One tag over the limit shows itself: "+1" would take the same room. A person's page shows
+  // every tag: they are its point, and a sheet of plain rows lost their shape (#935).
+  const shown = prominent || items.length <= CHIP_LIMIT + 1 ? items : items.slice(0, CHIP_LIMIT);
+  const tagStyle = prominent ? prominentChip : chip;
   const hidden = items.length - shown.length;
   const tag = (item: (typeof items)[number]) => {
     const { onPress } = item;
-    const label = <Text style={{ ...type.subhead, color: colors.label }}>{item.label}</Text>;
+    const label = (
+      <Text style={{ ...type.subhead, color: colors.label, fontWeight: prominent ? "500" : "400" }}>
+        {item.label}
+      </Text>
+    );
     return onPress ? (
       <PressableFeedback
         key={item.key}
@@ -128,12 +204,12 @@ export function Chips({
         focusRadius={radius.full}
         hitSlop={space.sm}
         onPress={onPress}
-        style={chip}
+        style={tagStyle}
       >
         {label}
       </PressableFeedback>
     ) : (
-      <View key={item.key} style={chip}>
+      <View key={item.key} style={tagStyle}>
         {label}
       </View>
     );

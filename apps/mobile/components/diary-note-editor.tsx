@@ -4,7 +4,7 @@ import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, type } from "@/theme";
+import { colors, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 
 const NOTE_MAX_LENGTH = 500;
@@ -60,7 +60,7 @@ export function DiaryNoteEditor({
         <KeyboardAvoidingView
           behavior="padding"
           keyboardVerticalOffset={process.env.EXPO_OS === "ios" ? HEADER_HEIGHT : 0}
-          style={{ flex: 1, paddingBottom: 16, paddingHorizontal: 16 }}
+          style={{ flex: 1, paddingBottom: 16, paddingHorizontal: 20 }}
         >
           <TextInput
             accessibilityLabel={t("diaryNote")}
@@ -69,18 +69,16 @@ export function DiaryNoteEditor({
             maxLength={NOTE_MAX_LENGTH}
             value={note}
             onChangeText={setNote}
+            placeholder={t("diaryTourProfileNote")}
+            placeholderTextColor={colors.tertiaryLabel}
+            // #935: written straight on the sheet, as a notes app, not in a box floating on it.
             style={{
-              backgroundColor: colors.surface,
-              borderCurve: "continuous",
-              borderRadius: radius.control,
               color: colors.label,
               flex: 1,
-              fontSize: type.body.fontSize,
-              lineHeight: 23,
-              maxHeight: 320,
-              paddingHorizontal: 16,
-              paddingBottom: 14,
-              paddingTop: 14,
+              fontSize: type.title3.fontSize,
+              lineHeight: 28,
+              paddingHorizontal: 4,
+              paddingTop: 4,
               textAlignVertical: "top",
             }}
           />

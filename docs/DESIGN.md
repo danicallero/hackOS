@@ -1663,6 +1663,9 @@ architecture: [`mobile.md`](./mobile.md).**
     `ActivitySection`; round controls use `ROUND_ACTION`. Below `sm` the
     timetable is the same clock, category timeline and card
     (`schedule-agenda-row.tsx`); wider screens keep the hour grid.
+  A person's page (`ProminentSectionsProvider`) titles its sections in `title2` over a
+  hairline instead of the secondary headline, and takes `ImageBackdrop strong`: a long, varied
+  profile reads as chapters on a wash that is clearly theirs (#935).
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out

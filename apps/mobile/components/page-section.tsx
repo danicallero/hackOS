@@ -1,19 +1,50 @@
 import { type Href, Link } from "expo-router";
-import { Children, type ReactNode } from "react";
+import { Children, createContext, type ReactNode, useContext } from "react";
 import { type ColorValue, Text, View } from "react-native";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
+/**
+ * A person's page leads each section with a larger title over a hairline, so a long, varied
+ * profile reads as clear chapters on its wash (#935).
+ */
+const ProminentSections = createContext(false);
+
+export const useProminentSections = () => useContext(ProminentSections);
+
+export function ProminentSectionsProvider({ children }: { children: ReactNode }) {
+  return <ProminentSections.Provider value>{children}</ProminentSections.Provider>;
+}
+
 /** The section heading of activity, person and company pages (`docs/DESIGN.md` §12). */
 export function SectionTitle({
   children,
   color = colors.secondaryLabel,
+  trailing,
 }: {
   children: string;
   color?: ColorValue;
+  /** A quiet fact of the whole section, at the title's end (a helper's presence). */
+  trailing?: ReactNode;
 }) {
+  const prominent = useContext(ProminentSections);
+  if (prominent)
+    return (
+      <View style={{ gap: space.lg, paddingBottom: space.xs }}>
+        <View style={{ backgroundColor: colors.separator, height: 0.5 }} />
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+          <Text
+            accessibilityRole="header"
+            style={[noTextShadow, type.title2, { color: colors.label, flexShrink: 1 }]}
+          >
+            {children}
+          </Text>
+          {trailing ? <View style={{ marginLeft: "auto" }}>{trailing}</View> : null}
+        </View>
+      </View>
+    );
   return (
     <Text accessibilityRole="header" style={[noTextShadow, type.headline, { color }]}>
       {children}

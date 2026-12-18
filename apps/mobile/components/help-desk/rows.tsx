@@ -201,11 +201,33 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
 export function HelperPresence({
   helper,
   compact = false,
+  quiet = false,
 }: {
   helper: HelperCard;
   compact?: boolean;
+  /**
+   * On a person's page: a quiet line whose words carry the meaning in the label colour, which
+   * keeps its contrast on any wash; the green is only a small dot (#935).
+   */
+  quiet?: boolean;
 }) {
   const { t } = useLocale();
+  if (quiet)
+    return (
+      <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+        <View
+          style={{
+            backgroundColor: helper.present ? colors.success : colors.tertiaryLabel,
+            borderRadius: radius.full,
+            height: 7,
+            width: 7,
+          }}
+        />
+        <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+          {t(helper.present ? "helpInsideShort" : "helpOutsideShort")}
+        </Text>
+      </View>
+    );
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
       <SymbolView
