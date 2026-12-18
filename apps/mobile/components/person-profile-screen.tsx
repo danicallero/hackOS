@@ -19,6 +19,7 @@ import {
   SectionTitle,
 } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard } from "@/components/profile-card";
 import { BareAction, QuietAction } from "@/components/profile-facts";
 import { NoteSection } from "@/components/profile-info";
@@ -413,18 +414,33 @@ export function PersonProfileScreen({
                   >
                     <FavouriteStar on={entry.starred} size={22} />
                   </BareAction>
-                  <BareAction
-                    label={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    busy={busy === "note"}
+                  <PressableFeedback
+                    feedback="opacity"
+                    accessibilityRole="button"
+                    accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                    accessibilityState={{ busy: busy === "note", disabled: busy === "note" }}
+                    disabled={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: space.xs,
+                      height: MIN_TARGET,
+                      paddingHorizontal: 11,
+                    }}
                   >
                     <SymbolView
                       accessible={false}
                       name={entry.note ? "note.text" : "square.and.pencil"}
-                      size={22}
+                      size={20}
                       tintColor={colors.secondaryLabel}
                     />
-                  </BareAction>
+                    <Text
+                      style={{ ...type.subhead, color: colors.secondaryLabel, fontWeight: "600" }}
+                    >
+                      {t("diaryNote")}
+                    </Text>
+                  </PressableFeedback>
                 </>
               ) : undefined
             }

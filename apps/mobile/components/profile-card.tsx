@@ -229,13 +229,21 @@ export function ProfileCard({
     );
   }
 
+  // Pulled to the trailing edge by their own targets' padding, as the glyphs at the leading one.
+  const actionsAtEnd = identityTrailing ? (
+    <View
+      style={{ alignItems: "center", flexDirection: "row", marginRight: -11, marginVertical: -11 }}
+    >
+      {identityTrailing}
+    </View>
+  ) : undefined;
   const identityRow = (
     // With a bio, the reader's actions sit on the About title's line instead (#935).
     <IdentityButtons
       links={data.socials}
       cv={cv}
       bare={pageHeader}
-      trailing={pageHeader && bio ? undefined : identityTrailing}
+      trailing={pageHeader && (bio || locationNote) ? undefined : identityTrailing}
     />
   );
   const header = (
@@ -332,17 +340,28 @@ export function ProfileCard({
       {pageHeader && !edit && (afterName || locationNote) ? (
         <View
           style={{
+            alignItems: "center",
             alignSelf: "stretch",
-            columnGap: space.lg,
             flexDirection: "row",
-            flexWrap: "wrap",
-            rowGap: space.xs,
+            gap: space.sm,
           }}
         >
-          {afterName}
-          {locationNote ? (
-            <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
-          ) : null}
+          <View
+            style={{
+              columnGap: space.lg,
+              flex: 1,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              rowGap: space.xs,
+            }}
+          >
+            {afterName}
+            {locationNote ? (
+              <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
+            ) : null}
+          </View>
+          {/* #935: the reader's actions share the location's line when there is one. */}
+          {locationNote ? actionsAtEnd : null}
         </View>
       ) : null}
       {edit || (pageHeader && bio) ? null : identityRow}
@@ -375,16 +394,7 @@ export function ProfileCard({
           />
         </Section>
       ) : bio && pageHeader ? (
-        <PageSection
-          title={t("profileAbout")}
-          trailing={
-            identityTrailing ? (
-              <View style={{ flexDirection: "row", marginRight: -11, marginVertical: -11 }}>
-                {identityTrailing}
-              </View>
-            ) : undefined
-          }
-        >
+        <PageSection title={t("profileAbout")} trailing={locationNote ? undefined : actionsAtEnd}>
           {/* One block: the networks sit under the bio, without a hairline between them. */}
           <View style={{ gap: space.md }}>
             <ExpandableText text={bio} />
