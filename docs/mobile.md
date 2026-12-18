@@ -1166,7 +1166,7 @@ they are not device screenshots or proof of native toolbar behavior.
   `others/notification-settings/`) is drawn as the onboarding's notifications step
   (`components/wash-page.tsx`, shared with the RSVP page): the deadline wash, the drifting
   bell, its large title on the page and only Back in a transparent bar (its subpages too:
-  activity reminders, one kind's reminders on that kind's own wash, and Live Activities).
+  activity reminders, one kind's reminders on that kind's own wash and symbol, and Live Activities).
   It lists each notification type, without icons, in two groups (The event: announcements,
   activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
   what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
