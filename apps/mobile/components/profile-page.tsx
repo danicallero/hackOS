@@ -2,6 +2,7 @@ import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import MaskedView from "@react-native-masked-view/masked-view";
 import * as Device from "expo-device";
 import { Image } from "expo-image";
+import { useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -16,6 +17,7 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
+  runOnUI,
   type SharedValue,
   scrollTo,
   useAnimatedProps,
@@ -201,7 +203,9 @@ export function useProfilePage({
     () => profilePageLayout({ bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop }),
     [bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop],
   );
-  const suction = target.hasCutout && !reduceMotion && !lateral;
+  // Android cannot draw the neck to the punch-hole (its mask does not follow the scroll), so
+  // there the avatar rides the page up under the bar instead.
+  const suction = Platform.OS === "ios" && target.hasCutout && !reduceMotion && !lateral;
   const island: ProfileRect = useMemo(
     () => ({
       left: target.left - origin.x,
@@ -270,6 +274,25 @@ export function useProfilePage({
   const galleryAt = -profilePullResistance(PROFILE_PULL_GALLERY);
   // The page is a native scroll view, so its glide, edges and bounce are the platform's own; the
   // header reads its offset, and a drag's stretch at the top opens and closes the photo (H55).
+  /** The page's own offset; below zero only where the platform scroll stretches past the top. */
+  const scrollY = useSharedValue(0);
+  /**
+   * Android's scroll view never goes above its top, so a drag down there is drawn as a pull of
+   * our own (H55): the page reads it as the stretch iOS gives natively.
+   */
+  const pull = useSharedValue(0);
+  const followDrag = (y: number) => {
+    "worklet";
+    if (!expanded.value && expandable && y < expandAt) moveExpansion(true);
+    else if (expanded.value && y > -PROFILE_PULL_COLLAPSE) {
+      dragOnPhoto.value = false;
+      moveExpansion(false);
+    } else if (expanded.value && dragOnPhoto.value && y < galleryAt) {
+      dragOnPhoto.value = false;
+      const pose = profilePhotoPose(expand.value, y, layout, layout.avatar, screenCornerRadius);
+      runOnJS(openGallery)(pose.rect);
+    }
+  };
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       dragging.value = true;
@@ -277,17 +300,9 @@ export function useProfilePage({
     },
     onScroll: (event) => {
       const y = event.contentOffset.y;
-      offset.value = y;
-      if (!dragging.value) return;
-      if (!expanded.value && expandable && y < expandAt) moveExpansion(true);
-      else if (expanded.value && y > -PROFILE_PULL_COLLAPSE) {
-        dragOnPhoto.value = false;
-        moveExpansion(false);
-      } else if (expanded.value && dragOnPhoto.value && y < galleryAt) {
-        dragOnPhoto.value = false;
-        const pose = profilePhotoPose(expand.value, y, layout, layout.avatar, screenCornerRadius);
-        runOnJS(openGallery)(pose.rect);
-      }
+      scrollY.value = y;
+      offset.value = y - pull.value;
+      if (dragging.value) followDrag(y);
     },
     onEndDrag: (event) => {
       dragging.value = false;
@@ -306,6 +321,37 @@ export function useProfilePage({
     },
   });
 
+  useAnimatedReaction(
+    () => pull.value,
+    (stretch) => {
+      offset.value = scrollY.value - stretch;
+    },
+  );
+  /** Where the finger was when the page reached its top: the pull is measured from there. */
+  const pullFrom = useSharedValue<number | null>(null);
+  const pullGesture = Gesture.Pan()
+    .enabled(Platform.OS === "android")
+    .activeOffsetY([-8, 8])
+    .onStart(() => {
+      pullFrom.value = null;
+      dragOnPhoto.value = expanded.value && !galleryShown.value;
+    })
+    .onUpdate((event) => {
+      if (scrollY.value > 0.5) {
+        pullFrom.value = null;
+        if (pull.value !== 0) pull.value = 0;
+        followDrag(scrollY.value);
+        return;
+      }
+      if (pullFrom.value === null) pullFrom.value = event.translationY;
+      const stretch = profilePullResistance(Math.max(0, event.translationY - pullFrom.value));
+      pull.value = stretch;
+      if (stretch > 0) followDrag(-stretch);
+    })
+    .onFinalize(() => {
+      pullFrom.value = null;
+      if (pull.value > 0) pull.value = reduceMotion ? 0 : withSpring(0, PROFILE_PHOTO_CLOSE_SPRING);
+    });
   const scrollPageTo = useCallback(
     (y: number, animated = true) => {
       scrollRef.current?.scrollTo({
@@ -329,6 +375,14 @@ export function useProfilePage({
     },
     [expandable, scrollPageTo],
   );
+  // A new layout (the status bar hiding, a rotation, the viewer closing) never leaves the
+  // header part-way: it settles as a release would.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: settleHeader only touches shared values.
+  useEffect(() => {
+    if (gallery !== null) return;
+    const y = scrollY.value;
+    if (y > 0.5 && y < collapsedScroll - 0.5) runOnUI(settleHeader)(y);
+  }, [collapsedScroll, gallery, viewport.height]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a rotation that leaves no room closes it.
   useEffect(() => {
     if (!expandable && expanded.value) moveExpansion(false);
@@ -352,6 +406,8 @@ export function useProfilePage({
     setPinching,
     scrollRef,
     onScroll,
+    pull,
+    pullGesture,
     scrollTo: scrollPageTo,
     scrollToTopRef,
     rootRef,
@@ -438,6 +494,8 @@ export function ProfilePage({
     pinching,
     scrollRef,
     onScroll,
+    pull,
+    pullGesture,
     rootRef,
     onViewport,
     onContentLayout,
@@ -460,10 +518,22 @@ export function ProfilePage({
     ),
   );
   const content = useAnimatedStyle(() => ({
-    transform: [{ translateY: pose.value.contentShift }],
+    transform: [{ translateY: pose.value.contentShift + pull.value }],
   }));
   // The header holds still over the scrolling content: it moves from the offset alone.
-  const fixed = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
+  const fixed = useAnimatedStyle(() => ({
+    transform: [{ translateY: offset.value + pull.value }],
+  }));
+  const scrollGesture = Gesture.Simultaneous(pullGesture, Gesture.Native());
+  // Android's status bar would sit over the header's photo and title: the page goes without it.
+  // Rendered, not set once: any other status bar style on the screen would otherwise bring it back.
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
   return (
     <View
       ref={rootRef}
@@ -472,50 +542,55 @@ export function ProfilePage({
       onLayout={onViewport}
       testID={testID}
     >
+      {Platform.OS === "android" && focused ? <StatusBar hidden animated /> : null}
       {/* The header lives in the scroll view: the system's soft edge would blur its own titles. */}
       <ScrollEdge active={false}>
-        <Animated.ScrollView
-          ref={scrollRef}
-          testID={testID ? `${testID}-scroll` : undefined}
-          onScroll={onScroll}
-          scrollEventThrottle={1}
-          scrollEnabled={gallery === null && !pinching}
-          contentInsetAdjustmentBehavior="never"
-          automaticallyAdjustContentInsets={false}
-          showsVerticalScrollIndicator={false}
-          // The header's two stops, rest and collapsed; past them the glide is free.
-          decelerationRate="normal"
-          contentContainerStyle={{ minHeight: viewportHeight + layout.collapsedScroll }}
-        >
-          <Animated.View
-            testID={testID ? `${testID}-content` : undefined}
-            onLayout={onContentLayout}
-            style={[{ paddingTop: layout.contentTop }, content]}
+        <GestureDetector gesture={scrollGesture}>
+          <Animated.ScrollView
+            ref={scrollRef}
+            testID={testID ? `${testID}-scroll` : undefined}
+            onScroll={onScroll}
+            scrollEventThrottle={1}
+            scrollEnabled={gallery === null && !pinching}
+            contentInsetAdjustmentBehavior="never"
+            // Android's edge stretch would fight the page's own pull at the top.
+            overScrollMode="never"
+            automaticallyAdjustContentInsets={false}
+            showsVerticalScrollIndicator={false}
+            // The header's two stops, rest and collapsed; past them the glide is free.
+            decelerationRate="normal"
+            contentContainerStyle={{ minHeight: viewportHeight + layout.collapsedScroll }}
           >
-            {children}
-          </Animated.View>
-          <Animated.View
-            pointerEvents="box-none"
-            style={[
-              { height: viewportHeight, left: 0, position: "absolute", right: 0, top: 0 },
-              fixed,
-            ]}
-          >
-            <ProfileHeader
-              controller={controller}
-              pose={pose}
-              image={image}
-              name={name}
-              status={status}
-              userId={userId}
-              persist={persist}
-              nameColor={nameColor}
-              titleRoom={titleRoom}
-              avatarControl={avatarControl}
-              photoEditControl={photoEditControl}
-            />
-          </Animated.View>
-        </Animated.ScrollView>
+            <Animated.View
+              testID={testID ? `${testID}-content` : undefined}
+              onLayout={onContentLayout}
+              style={[{ paddingTop: layout.contentTop }, content]}
+            >
+              {children}
+            </Animated.View>
+            <Animated.View
+              pointerEvents="box-none"
+              style={[
+                { height: viewportHeight, left: 0, position: "absolute", right: 0, top: 0 },
+                fixed,
+              ]}
+            >
+              <ProfileHeader
+                controller={controller}
+                pose={pose}
+                image={image}
+                name={name}
+                status={status}
+                userId={userId}
+                persist={persist}
+                nameColor={nameColor}
+                titleRoom={titleRoom}
+                avatarControl={avatarControl}
+                photoEditControl={photoEditControl}
+              />
+            </Animated.View>
+          </Animated.ScrollView>
+        </GestureDetector>
       </ScrollEdge>
     </View>
   );
@@ -718,7 +793,9 @@ function ProfileHeader({
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 20 }]}>
-      {open && overPhoto ? <StatusBar style="light" animated /> : null}
+      {open && overPhoto ? (
+        <StatusBar style="light" hidden={Platform.OS === "android"} animated />
+      ) : null}
       <Animated.View
         pointerEvents="none"
         style={[

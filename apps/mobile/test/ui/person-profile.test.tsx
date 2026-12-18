@@ -18,6 +18,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ id: mockId }),
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),
   useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Screen: () => null } }));
 const mockDownload: jest.Mock = jest.fn();

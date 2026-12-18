@@ -1,7 +1,7 @@
 import { Image, type ImageSource } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
-import { Modal, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -189,7 +189,7 @@ export function ProfilePhotoViewer({
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" animated />
+        <StatusBar style="light" hidden={Platform.OS === "android"} animated />
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.cutout }, backdrop]}

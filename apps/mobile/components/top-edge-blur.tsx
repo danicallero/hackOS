@@ -1,7 +1,7 @@
 import MaskedView from "@react-native-masked-view/masked-view";
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { SystemBlur } from "@/components/system-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme/colors";
@@ -55,26 +55,31 @@ export function TopEdgeBlur({
   const dark = forceDark || systemDark;
   const window = useWindowDimensions();
   const android = process.env.EXPO_OS === "android";
+  // Android's band is a plain fade with no blur strength to scale, so it fades in instead.
+  const fade = useAnimatedStyle(() => (android && progress ? { opacity: progress.value } : {}));
   return (
-    <View
+    <Animated.View
       pointerEvents="none"
-      style={{
-        height,
-        left: 0,
-        position: "absolute",
-        right: 0,
-        ...(edge === "top" ? { top: 0 } : { bottom: 0 }),
-        zIndex: 5,
-        // H55: expo-blur only tints on Android, so a near-solid fade keeps scrolled text from
-        // reading through the band without drawing a hard edge.
-        experimental_backgroundImage:
-          android && !backdrop
-            ? ANDROID_FADE[dark ? "dark" : "light"].replace(
-                "to bottom",
-                edge === "top" ? "to bottom" : "to top",
-              )
-            : undefined,
-      }}
+      style={[
+        {
+          height,
+          left: 0,
+          position: "absolute",
+          right: 0,
+          ...(edge === "top" ? { top: 0 } : { bottom: 0 }),
+          zIndex: 5,
+          // H55: expo-blur only tints on Android, so a near-solid fade keeps scrolled text from
+          // reading through the band without drawing a hard edge.
+          experimental_backgroundImage:
+            android && !backdrop
+              ? ANDROID_FADE[dark ? "dark" : "light"].replace(
+                  "to bottom",
+                  edge === "top" ? "to bottom" : "to top",
+                )
+              : undefined,
+        },
+        fade,
+      ]}
     >
       {android && !backdrop ? null : (
         <MaskedView
@@ -111,6 +116,6 @@ export function TopEdgeBlur({
           )}
         </MaskedView>
       )}
-    </View>
+    </Animated.View>
   );
 }
