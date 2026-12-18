@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
+  PixelRatio,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,7 +18,6 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
-  runOnUI,
   type SharedValue,
   scrollTo,
   useAnimatedProps,
@@ -95,6 +95,11 @@ const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0)
 const FOOT_SHADE = "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 100%)";
 /** UIScrollView's normal deceleration: a release at v pt/ms comes to rest about 500·v further. */
 const GLIDE_PROJECTION = 500;
+/**
+ * A release's velocity as the page's offset moves, in pt/ms: iOS reports it so, Android reports
+ * the finger's in px/ms, the other way round.
+ */
+const RELEASE_VELOCITY_SCALE = Platform.OS === "android" ? -1 / PixelRatio.get() : 1;
 /** The bar's soft edge reaches this far below its row's centre and fades in over 20 pt of scroll. */
 const BAR_BLUR_BELOW_ROW = 40;
 const BAR_BLUR_FADE = 20;
@@ -164,8 +169,8 @@ function useCameraTarget(safeTop: number) {
 export type ProfilePageController = ReturnType<typeof useProfilePage>;
 
 /**
- * A profile page as one surface (H7, H55, #935): a native scroll view, so the glide, the edges'
- * bounce and the snap to the header's stops are the platform's; the header (avatar or photo,
+ * A profile page as one surface (H7, H55, #935): a native scroll view, so the glide and the
+ * edges' bounce are the platform's; the header (avatar or photo,
  * name, status) is drawn over it from the scroll offset alone (`lib/profile-page.ts`).
  */
 export function useProfilePage({
@@ -255,16 +260,6 @@ export function useProfilePage({
   };
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const collapsedScroll = layout.collapsedScroll;
-  const carry = layout.suctionCarry;
-  /** Never left half-collapsed: half the avatar in the island or more hides it, less shows it. */
-  const settleHeader = (y: number) => {
-    "worklet";
-    if (y <= 0.5 || y >= collapsedScroll - 0.5) return;
-    const half = suction
-      ? (y - carry) / Math.max(1, suctionDistance - carry) >= 0.5
-      : y >= collapsedScroll / 2;
-    scrollTo(scrollRef, 0, half ? collapsedScroll : 0, true);
-  };
   /** The drag began on the open photo: only that drag may carry on into the viewer. */
   const dragOnPhoto = useSharedValue(false);
   const dragging = useSharedValue(false);
@@ -302,20 +297,18 @@ export function useProfilePage({
       offset.value = y - pull.value;
       if (dragging.value) followDrag(y);
     },
+    // The page's only stops, and only at a release: a glide that would come to rest inside the
+    // header goes on to whichever end of it is nearer that rest; any other glide, and any glide
+    // a touch interrupts, stays where it is.
     onEndDrag: (event) => {
       dragging.value = false;
       const y = event.contentOffset.y;
-      // The open photo is a stop of its own: a push up short of closing it returns there.
-      if (expanded.value) {
-        if (y > 0) scrollTo(scrollRef, 0, 0, true);
-        return;
-      }
-      // A fling that glides past the collapsed stop is left to the platform's glide.
-      const glide = y + (event.velocity?.y ?? 0) * GLIDE_PROJECTION;
-      if (glide < collapsedScroll) settleHeader(y);
-    },
-    onMomentumEnd: (event) => {
-      if (!expanded.value) settleHeader(event.contentOffset.y);
+      const rest = y + (event.velocity?.y ?? 0) * RELEASE_VELOCITY_SCALE * GLIDE_PROJECTION;
+      if (rest >= collapsedScroll) return;
+      const stop = rest < collapsedScroll / 2 ? 0 : collapsedScroll;
+      // At or above the top the platform's bounce already lands on the rest.
+      if (stop === 0 && y <= 0.5) return;
+      if (Math.abs(y - stop) > 0.5) scrollTo(scrollRef, 0, stop, true);
     },
   });
 
@@ -373,14 +366,6 @@ export function useProfilePage({
     },
     [expandable, scrollPageTo],
   );
-  // A new layout (the status bar hiding, a rotation, the viewer closing) never leaves the
-  // header part-way: it settles as a release would.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: settleHeader only touches shared values.
-  useEffect(() => {
-    if (gallery !== null) return;
-    const y = scrollY.value;
-    if (y > 0.5 && y < collapsedScroll - 0.5) runOnUI(settleHeader)(y);
-  }, [collapsedScroll, gallery, viewport.height]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a rotation that leaves no room closes it.
   useEffect(() => {
     if (!expandable && expanded.value) moveExpansion(false);
@@ -555,7 +540,6 @@ export function ProfilePage({
             overScrollMode="never"
             automaticallyAdjustContentInsets={false}
             showsVerticalScrollIndicator={false}
-            // The header's two stops, rest and collapsed; past them the glide is free.
             decelerationRate="normal"
             contentContainerStyle={{ minHeight: viewportHeight + layout.collapsedScroll }}
           >

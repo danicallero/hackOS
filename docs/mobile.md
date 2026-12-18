@@ -1615,9 +1615,11 @@ no bar covers the centered avatar; Android floats its own glass back button.
 **The profile page (H7, H55, #935).** Account and every `PersonProfileScreen` (diary,
 networking preview, help desk) are one component: `useProfilePage` + `ProfilePage`
 (`components/profile-page.tsx`), with the geometry and motion as pure worklets in
-`lib/profile-page.ts`. The page is a native `Animated.ScrollView`, so the glide, the
-bounce at both ends and the snap to the header's two stops (rest and collapsed,
-`snapToOffsets`) are the platform's own; the header (avatar or photo, name, status)
+`lib/profile-page.ts`. The page is a native `Animated.ScrollView`, so the glide and the
+bounce at both ends are the platform's own. Its only stops are taken at a release: a glide
+that would come to rest inside the header goes on to rest or collapsed, whichever is
+nearer that rest; any longer glide, and any glide a touch interrupts, stays where it is.
+The header (avatar or photo, name, status)
 lives inside the scroll view, held in place by the offset, and is drawn from the
 scroll offset alone, so a drag on the photo scrolls the page too.
 
