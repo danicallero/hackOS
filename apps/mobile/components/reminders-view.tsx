@@ -14,6 +14,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { WashPage } from "@/components/wash-page";
+import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -225,7 +226,7 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
   }, [visible, language, eventZone]);
 
   return (
-    <WashPage wash={kind} symbol="bell" title={scheduleTypeLabel(kind, t)}>
+    <WashPage wash={kind} symbol={activityKindSymbol(kind)} title={scheduleTypeLabel(kind, t)}>
       <StaleDataBanner updatedAt={staleSince} />
       {error && items.length > 0 ? (
         <RequestFeedback error={error} onRetry={() => void reload()} />
