@@ -91,7 +91,9 @@ export function IdentityButtons({
         <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", marginLeft: -11 }}>
           {items}
         </View>
-        {trailing ? <View style={{ flexDirection: "row", gap: space.sm }}>{trailing}</View> : null}
+        {trailing ? (
+          <View style={{ flexDirection: "row", marginRight: -11 }}>{trailing}</View>
+        ) : null}
       </View>
     );
   return (
@@ -99,61 +101,6 @@ export function IdentityButtons({
       style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md, justifyContent: "center" }}
     >
       {items}
-    </View>
-  );
-}
-
-/**
- * The reader's own actions on a person (favourite, note) as one capsule of icon segments, parted
- * by a hairline, so they read as a single control at the end of the glyph row (#935).
- */
-export function ActionCapsule({
-  actions,
-}: {
-  actions: {
-    key: string;
-    label: string;
-    selected?: boolean;
-    busy: boolean;
-    onPress: () => void;
-    icon: ReactNode;
-  }[];
-}) {
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.glassCard,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
-        flexDirection: "row",
-        height: 38,
-        overflow: "hidden",
-      }}
-    >
-      {actions.map((action, index) => (
-        <View key={action.key} style={{ alignItems: "center", flexDirection: "row" }}>
-          {index > 0 ? (
-            <View style={{ backgroundColor: colors.separator, height: 18, width: 1 }} />
-          ) : null}
-          <PressableFeedback
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            accessibilityState={{
-              busy: action.busy,
-              disabled: action.busy,
-              selected: action.selected,
-            }}
-            disabled={action.busy}
-            feedback="opacity"
-            hitSlop={{ bottom: 3, top: 3 }}
-            onPress={action.onPress}
-            style={{ alignItems: "center", height: 38, justifyContent: "center", width: 46 }}
-          >
-            {action.busy ? <AppActivityIndicator color={colors.label} /> : action.icon}
-          </PressableFeedback>
-        </View>
-      ))}
     </View>
   );
 }
@@ -171,15 +118,18 @@ function CvGlyph({ color }: { color: ColorValue }) {
   );
 }
 
-function BareAction({
+/** A bare glyph button of a person's row: a network, the CV, or the reader's favourite or note. */
+export function BareAction({
   role = "button",
   label,
+  selected,
   busy,
   onPress,
   children,
 }: {
   role?: "button" | "link";
   label: string;
+  selected?: boolean;
   busy: boolean;
   onPress: () => void;
   children: ReactNode;
