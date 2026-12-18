@@ -3,6 +3,7 @@ import { Children, createContext, type ReactNode, useContext } from "react";
 import { type ColorValue, Text, View } from "react-native";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { usePressOnce } from "@/lib/use-press-once";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
@@ -114,6 +115,7 @@ export function PageRow({
   href?: Href;
   onPress?: () => void;
 }) {
+  const beginNavigation = usePressOnce();
   const layout = {
     alignItems: "center",
     flexDirection: "row",
@@ -161,7 +163,14 @@ export function PageRow({
       feedback="opacity"
       accessibilityRole={role}
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={
+        // Link passes its own press in through asChild: the lock wraps whichever it is.
+        href
+          ? undefined
+          : () => {
+              if (beginNavigation()) onPress?.();
+            }
+      }
       style={layout}
     >
       {content}
@@ -174,7 +183,13 @@ export function PageRow({
     </PressableFeedback>
   );
   return href ? (
-    <Link href={href} asChild>
+    <Link
+      href={href}
+      asChild
+      onPress={(event) => {
+        if (!beginNavigation()) event.preventDefault();
+      }}
+    >
       {row}
     </Link>
   ) : (

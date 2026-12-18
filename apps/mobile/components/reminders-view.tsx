@@ -24,6 +24,7 @@ import {
 } from "@/lib/schedule";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { matchesQuery, useHeaderSearch } from "@/lib/use-header-search";
+import { usePressOnce } from "@/lib/use-press-once";
 import {
   itemCategory,
   kindCategory,
@@ -292,6 +293,7 @@ function ReminderRow({
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
+  const beginNavigation = usePressOnce();
   const startsAt = new Date(item.startsAt);
   useEventTimeZone();
   const time = formatEventTime(startsAt, language, { hour: "2-digit", minute: "2-digit" });
@@ -315,12 +317,13 @@ function ReminderRow({
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={[item.title, showDay ? day : null, time].filter(Boolean).join(", ")}
-        onPress={() =>
+        onPress={() => {
+          if (!beginNavigation()) return;
           router.push({
             pathname: "/schedule/[id]",
             params: { id: String(item.id), title: item.title },
-          })
-        }
+          });
+        }}
         style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 12 }}
       >
         <View style={{ width: timeColumnWidth }}>
