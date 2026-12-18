@@ -221,18 +221,18 @@ describe("Activity reminders settings (H59)", () => {
     expect(screen.getByText("No results")).toBeTruthy();
   });
 
-  it("offers only email for queue calls, locked while no device is registered (H51)", async () => {
+  it("offers only email for queue calls, as a switch locked while no device is registered (H51)", async () => {
     await renderMobile(<NotificationSettingsScreen />);
-    expect(await screen.findByLabelText("Queue calls, Email")).toBeTruthy();
-    const email = screen.getAllByLabelText("menu: Email");
-    // Queue calls is the only type whose email choice is locked here.
-    expect(email.filter((node) => node.props.accessibilityState?.disabled)).toHaveLength(1);
+    expect(await screen.findByText("Queue calls by email")).toBeTruthy();
+    expect(screen.getByText(/Queue calls always arrive in the app/)).toBeTruthy();
+    // A single channel is a switch, never a menu with Off and one choice.
+    expect(screen.queryByLabelText(/^Queue calls, /)).toBeNull();
   });
 
   it("lists every type with its channels and changes one from its menu (H51)", async () => {
     await renderMobile(<NotificationSettingsScreen />);
     expect(await screen.findByLabelText("Announcements, Inbox, Email, Push")).toBeTruthy();
-    expect(screen.getByText("When your team is called to present to the judges.")).toBeTruthy();
+    expect(screen.getByText("From a challenge's company to its teams.")).toBeTruthy();
     const push = screen.getAllByLabelText("menu: Push notifications")[0];
     if (!push) throw new Error("no push choice");
     await act(async () => fireEvent.press(push));

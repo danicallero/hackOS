@@ -6,8 +6,6 @@ export interface ChannelMenuProps {
   items: Array<{ id: string; label: string; selected: boolean; disabled?: boolean }>;
   /** Clears every channel at once; checked when none is on. */
   offLabel: string;
-  /** A rule shown over the channels, where one holds for the type. */
-  header?: string;
   onToggle: (id: string) => void;
   onOff: () => void;
   /** The row's trailing summary, which opens the menu. */
@@ -15,14 +13,7 @@ export interface ChannelMenuProps {
 }
 
 /** H51: a type's channels. Android's menu closes after each choice; iOS keeps it open. */
-export function ChannelMenu({
-  items,
-  offLabel,
-  header,
-  onToggle,
-  onOff,
-  children,
-}: ChannelMenuProps) {
+export function ChannelMenu({ items, offLabel, onToggle, onOff, children }: ChannelMenuProps) {
   const anyOn = items.some((item) => item.selected && !item.disabled);
   const channels = items.map((item) => ({
     id: item.id,
@@ -34,7 +25,7 @@ export function ChannelMenu({
     <MenuView
       actions={[
         { id: "off", title: offLabel, state: anyOn ? "off" : "on" },
-        { id: "channels", title: header ?? "", displayInline: true, subactions: channels },
+        { id: "channels", title: "", displayInline: true, subactions: channels },
       ]}
       onPressAction={({ nativeEvent }) => {
         if (nativeEvent.event === "off") onOff();

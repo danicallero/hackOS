@@ -1165,7 +1165,8 @@ they are not device screenshots or proof of native toolbar behavior.
   Notifications (`components/notification-settings-screen.tsx`,
   `others/notification-settings/`) is drawn as the onboarding's notifications step
   (`components/wash-page.tsx`, shared with the RSVP page): the deadline wash, the drifting
-  bell, its large title on the page and only Back in a transparent bar (its subpages too:
+  bell, its large title on the page and only Back in a transparent bar, with no band under
+  it at rest (iOS 26's own scroll edge, hidden until the page scrolls under Back, then soft) (its subpages too:
   activity reminders, one kind's reminders on that kind's own wash and symbol, and Live Activities).
   It lists each notification type, without icons, in two groups (The event: announcements,
   activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
@@ -1178,10 +1179,11 @@ they are not device screenshots or proof of native toolbar behavior.
   switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
   clears them all in one save and closes it. Android's menu closes after each choice. Changes
   apply at once and save one after another (`setChannels`), so quick switches never undo each
-  other. A channel a type cannot change (queue calls' email while no
-  phone is registered) is a disabled choice, and the queue's menu states that rule. Activity
-  reminders also opens its own page from the name side (marked by a chevron, with how many
-  are active): a bulk switch per activity type (the label side, marked by a chevron, opens
+  other. A type with a single channel to choose is a switch instead (queue calls by email,
+  since they always arrive in the app; teams entering rooms by push); queue calls' email is a
+  locked switch, with the rule under it, while no phone is registered. Activity
+  reminders is a plain row to its own page (with how many are active), whose first row
+  holds its channels: a bulk switch per activity type (the label side, marked by a chevron, opens
   that type's activities). An older link to another type's page lands on Notifications.
   The header search (`lib/use-header-search.ts`, same native configuration as
   Schedule) replaces the type list with the matching activities, each with its
@@ -3316,7 +3318,8 @@ with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
 whatever is still open and unanswered in one tap, and can be undone before saving;
 the onboarding step and the next-entry sheet have it too. Each activity is its own card: a
 round glyph (a meal's fork and knife, otherwise a calendar), the name, its date and place on one
-line, the description, then the choices. Closed or cached offline answers are read-only: the
+line, the description, then the choices as three pills (the chosen one solid light with dark
+text: on a tinted card a segmented control's track and thumb barely show). Closed or cached offline answers are read-only: the
 choices stay visible, greyed out with the answer still selected, and a closed one says so under
 them with a lock. An empty offer list has an explicit empty state; read errors
 have Retry. Save sends only changed, unlocked answers, leaving unanswered

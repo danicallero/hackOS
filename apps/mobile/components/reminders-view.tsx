@@ -33,7 +33,7 @@ import {
   useScheduleNotifications,
 } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, type } from "@/theme";
+import { type } from "@/theme";
 
 /**
  * Reminder rows reserve a leading column for the start time, wide enough for
@@ -326,7 +326,7 @@ function ReminderRow({
             minimumFontScale={0.8}
             numberOfLines={1}
             style={{
-              color: subscribed ? colors.accent : ink.label,
+              color: subscribed ? ink.label : ink.secondaryLabel,
               fontSize: type.subhead.fontSize,
               fontVariant: ["tabular-nums"],
               fontWeight: "600",

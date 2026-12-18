@@ -2,15 +2,16 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import { Text, View } from "react-native";
 import { AuthLink } from "@/components/auth-ui";
 import { useInk } from "@/components/form-ink";
-import { SegmentedControl } from "@/components/segmented-control";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { type RsvpAnswer, type RsvpItem, unansweredRsvps } from "@/lib/rsvps";
-import { radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 const GLYPH = 40;
+const CONTROL_HEIGHT = 36;
 
 /** H59: the same optional yes/no/unsure editor in Account and next-entry onboarding. */
 export function RsvpFields({
@@ -116,11 +117,10 @@ export function RsvpFields({
               </View>
             </View>
             <View style={{ gap: space.sm }}>
-              <SegmentedControl
+              <AnswerPills
                 label={item.name}
-                appearance={ink.scheme}
                 values={values}
-                selectedIndex={answer ? ANSWERS.indexOf(answer) : -1}
+                selected={answer ? ANSWERS.indexOf(answer) : -1}
                 disabled={disabled || item.locked}
                 onChange={(selected) => {
                   const next = ANSWERS[selected];
@@ -151,6 +151,79 @@ export function RsvpFields({
           onPress={rest.length ? markRest : undoMark}
         />
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * The answers as three pills rather than a segmented control: on a tinted card the system
+ * control's track and thumb are both pale veils and the choice barely shows. Here the chosen
+ * answer is solid light with dark text.
+ */
+function AnswerPills({
+  label,
+  values,
+  selected,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  values: string[];
+  selected: number;
+  disabled: boolean;
+  onChange: (index: number) => void;
+}) {
+  const ink = useInk();
+  const onWash = ink.scheme === "dark";
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
+      {values.map((value, index) => {
+        const chosen = index === selected;
+        return (
+          <PressableFeedback
+            key={value}
+            feedback="opacity"
+            accessibilityRole="radio"
+            accessibilityLabel={`${label}: ${value}`}
+            accessibilityState={{ checked: chosen, disabled }}
+            disabled={disabled}
+            onPress={() => onChange(index)}
+            style={{
+              alignItems: "center",
+              backgroundColor: chosen
+                ? onWash
+                  ? colors.onBackdrop
+                  : colors.accentSurface
+                : onWash
+                  ? colors.onBackdropTrack
+                  : ink.separator,
+              borderRadius: radius.full,
+              flex: 1,
+              justifyContent: "center",
+              minHeight: CONTROL_HEIGHT,
+              opacity: disabled && !chosen ? 0.5 : 1,
+              paddingHorizontal: space.sm,
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={{
+                ...type.subhead,
+                color: chosen
+                  ? onWash
+                    ? colors.onBackdropInverse
+                    : colors.onAccentSurface
+                  : ink.label,
+                fontWeight: chosen ? "600" : "400",
+              }}
+            >
+              {value}
+            </Text>
+          </PressableFeedback>
+        );
+      })}
     </View>
   );
 }

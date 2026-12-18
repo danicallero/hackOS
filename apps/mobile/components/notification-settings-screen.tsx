@@ -83,7 +83,15 @@ function categoryChannels(category: NotificationCategory, channels: Notification
   return channels;
 }
 
-function NavigationRow({ label, onPress }: { label: string; onPress: () => void }) {
+function NavigationRow({
+  label,
+  value = "",
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  onPress: () => void;
+}) {
   return (
     <PressableFeedback
       feedback="opacity"
@@ -91,7 +99,7 @@ function NavigationRow({ label, onPress }: { label: string; onPress: () => void 
       accessibilityRole="button"
       onPress={onPress}
     >
-      <InfoRow accessoryIcon="chevron.right" label={label} value="" />
+      <InfoRow accessoryIcon="chevron.right" label={label} value={value} />
     </PressableFeedback>
   );
 }
@@ -117,29 +125,41 @@ function channelShort(channel: NotificationChannel, t: Translate) {
 function CategoryRow({
   category,
   channels,
-  detail,
-  onOpen,
+  label,
 }: {
   category: NotificationCategory;
   channels: NotificationChannel[];
-  detail?: string;
-  onOpen?: () => void;
+  /** In place of the type's name, on the type's own page. */
+  label?: string;
 }) {
   const { t } = useLocale();
   const preferences = useNotificationPreferences();
-  const title = categoryTitle(category, t);
+  const title = label ?? categoryTitle(category, t);
   const hintKey = CATEGORY_HINT[category];
   const on = channels.filter((channel) => preferences.enabledFor(category, channel));
   const summary = on.length
     ? on.map((channel) => channelShort(channel, t)).join(", ")
     : t("alertsOff");
+  const [only] = channels;
+  // One channel to choose is a switch: a menu with Off and a single choice reads as a puzzle.
+  if (only && channels.length === 1) {
+    const locked = only === "email" && preferences.emailLockedFor(category);
+    return (
+      <ToggleRow
+        label={category === "queue" && !label ? t("notificationsQueueByEmail") : title}
+        detail={locked ? t("notificationsMandatoryHint") : hintKey ? t(hintKey) : undefined}
+        value={preferences.enabledFor(category, only)}
+        disabled={locked}
+        onChange={(value) => void preferences.toggle(category, only, value)}
+      />
+    );
+  }
   return (
     <MenuRow
       label={title}
-      detail={detail ?? (hintKey ? t(hintKey) : undefined)}
+      detail={hintKey ? t(hintKey) : undefined}
       value={summary}
       accessibilityLabel={`${title}, ${summary}`}
-      onPress={onOpen}
       menu={(trigger) => (
         <ChannelMenu
           items={channels.map((channel) => ({
@@ -149,7 +169,6 @@ function CategoryRow({
             disabled: channel === "email" && preferences.emailLockedFor(category),
           }))}
           offLabel={t("alertsOff")}
-          header={category === "queue" ? t("notificationsMandatoryHint") : undefined}
           onToggle={(id) => {
             const channel = channels.find((item) => item === id);
             if (!channel) return;
@@ -271,20 +290,24 @@ export function NotificationSettingsScreen() {
                 {group.categories.map((category, index) => (
                   <View key={category}>
                     {index > 0 ? <Separator /> : null}
-                    <CategoryRow
-                      category={category}
-                      channels={categoryChannels(category, preferences.channels)}
-                      detail={category === "schedule" ? reminderSummary() : undefined}
-                      onOpen={
-                        category === "schedule"
-                          ? () =>
-                              router.push({
-                                pathname: "/others/notification-settings/[category]",
-                                params: { category },
-                              })
-                          : undefined
-                      }
-                    />
+                    {category === "schedule" ? (
+                      // Its channels and its activities are on its own page (H59).
+                      <NavigationRow
+                        label={categoryTitle(category, t)}
+                        value={reminderSummary()}
+                        onPress={() =>
+                          router.push({
+                            pathname: "/others/notification-settings/[category]",
+                            params: { category },
+                          })
+                        }
+                      />
+                    ) : (
+                      <CategoryRow
+                        category={category}
+                        channels={categoryChannels(category, preferences.channels)}
+                      />
+                    )}
                   </View>
                 ))}
               </Section>
@@ -341,6 +364,7 @@ export function NotificationSettingsScreen() {
  */
 export function NotificationCategoryScreen() {
   const { t } = useLocale();
+  const preferences = useNotificationPreferences();
   const reminders = useScheduleReminders();
   const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
   const [refreshing, setRefreshing] = useState(false);
@@ -348,7 +372,7 @@ export function NotificationCategoryScreen() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await reminders.reload();
+      await Promise.all([reminders.reload(), preferences.load()]);
     } finally {
       setRefreshing(false);
     }
@@ -367,6 +391,15 @@ export function NotificationCategoryScreen() {
         />
       }
     >
+      {preferences.prefs && !query ? (
+        <Section>
+          <CategoryRow
+            category="schedule"
+            channels={preferences.channels}
+            label={t("alertsSendTo")}
+          />
+        </Section>
+      ) : null}
       <ScheduleReminderSections reminders={reminders} query={query} />
     </WashPage>
   );

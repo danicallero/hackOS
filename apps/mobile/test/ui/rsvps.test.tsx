@@ -44,40 +44,6 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
-jest.mock("@/components/segmented-control", () => {
-  const ReactLib = require("react");
-  const Native = require("react-native");
-  return {
-    SegmentedControl: ({
-      label,
-      values,
-      onChange,
-      disabled,
-    }: {
-      label: string;
-      values: string[];
-      onChange: (index: number) => void;
-      disabled?: boolean;
-    }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        values.map((value, index) =>
-          ReactLib.createElement(
-            Native.Pressable,
-            {
-              key: value,
-              accessibilityLabel: `${label}: ${value}`,
-              accessibilityState: { disabled: Boolean(disabled) },
-              disabled,
-              onPress: () => onChange(index),
-            },
-            ReactLib.createElement(Native.Text, null, value),
-          ),
-        ),
-      ),
-  };
-});
 jest.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children: unknown }) => children,
 }));

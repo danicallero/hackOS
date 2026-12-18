@@ -12,8 +12,6 @@ export interface SegmentedControlProps {
   label: string;
   /** Fixed appearance, for a control over a surface that is dark in both. */
   appearance?: "dark";
-  /** Shown greyed out, its choice still visible, and not answerable. */
-  disabled?: boolean;
 }
 
 /** Cross-platform fallback; iOS resolves segmented-control.ios.tsx instead. */
@@ -23,7 +21,6 @@ export function SegmentedControl({
   onChange,
   label,
   appearance,
-  disabled = false,
 }: SegmentedControlProps) {
   const dark = appearance === "dark";
   // The thumb must stand out from the track in both appearances.
@@ -50,8 +47,7 @@ export function SegmentedControl({
             key={value}
             accessibilityLabel={value}
             accessibilityRole="tab"
-            accessibilityState={{ disabled, selected }}
-            disabled={disabled}
+            accessibilityState={{ selected }}
             accessibilityValue={{
               max: values.length,
               min: 1,
@@ -70,7 +66,7 @@ export function SegmentedControl({
               flex: 1,
               justifyContent: "center",
               minHeight: 44,
-              opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
+              opacity: pressed ? 0.65 : 1,
               paddingHorizontal: 8,
             })}
           >
