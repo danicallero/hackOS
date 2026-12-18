@@ -804,7 +804,12 @@ function RootLayoutNav({
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen
             name="others/rsvps"
-            options={{ ...largeTitle, title: t("profileRsvpTitle") }}
+            // The page draws its own title on the onboarding's wash; the bar keeps only Back.
+            options={{
+              ...transparentDetailHeaderOptions,
+              contentStyle: noSidePadding,
+              headerTintColor: colors.onBackdrop,
+            }}
           />
           <Stack.Screen
             name="others/notification-settings/index"

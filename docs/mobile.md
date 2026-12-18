@@ -3292,7 +3292,9 @@ Account shows an RSVP navigation row at the end of Event data only when
 `GET /api/me/rsvps` offers the person at least one activity. Role targeting is
 resolved by the API; event access alone does not show the row.
 It pushes `/(tabs)/others/rsvps`, a subpage in the same native stack as
-notification preferences, with its own large title and native Back item. It reads
+notification preferences, drawn as the onboarding's RSVP step: the same
+ceremony wash, drifting symbol, lead and glass cards, its large title on the page
+and only the native Back item in a transparent bar. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
 with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
 whatever is still open and unanswered in one tap, and can be undone before saving;
