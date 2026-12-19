@@ -116,6 +116,17 @@ Table activity_logs {
   user_id integer [not null]
 }
 
+Table activity_rsvp_reminders {
+  activity_id integer [not null]
+  event_key text [not null]
+  reminded_at "timestamp with time zone" [not null, default: `now()`]
+  user_id integer [not null]
+
+  indexes {
+  (user_id, activity_id, event_key) [pk]
+  }
+}
+
 Table activity_rsvp_settings {
   activity_id integer [not null]
   closes_at "timestamp with time zone"
@@ -1950,6 +1961,9 @@ Ref: activities.schedule_id > schedule.id
 Ref: activity_logs.activity_id > activities.id
 Ref: activity_logs.logged_by > users.id
 Ref: activity_logs.user_id > users.id
+Ref: activity_rsvp_reminders.activity_id > activities.id
+Ref: activity_rsvp_reminders.event_key > editions.event_key
+Ref: activity_rsvp_reminders.user_id > users.id
 Ref: activity_rsvp_settings.activity_id > activities.id
 Ref: activity_rsvp_settings.event_key > editions.event_key
 Ref: activity_rsvps.activity_id > activities.id

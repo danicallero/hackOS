@@ -666,3 +666,7 @@ reminders, draft-application reminders and the pre-event email reminder do
 nothing while the current edition is closed. An announcement created while
 viewing another open edition is stored there but not fanned out: only the active
 edition's announcements notify (`fanOutIfVisibleNow` and the publisher).
+
+## RSVP self-reminders (H7, H52)
+
+Every ten minutes `rsvp-reminders` collects each eligible non-participant’s own unanswered, offered RSVPs closing within 24 hours into one digest. It skips closed editions, test accounts, closed items, and any item with an answer (including unsure). A per-person, per-activity, per-edition record prevents repeat reminders; the user row is claimed with `FOR UPDATE SKIP LOCKED` and the record and outbox writes share a transaction. The digest uses the `schedule` channel preferences, gives each activity date and deadline in the event timezone, and links to My profile › RSVP. The worker has its own cadence because these reminders are independent of activity reminder opt-ins and the schedule reminder switch.
