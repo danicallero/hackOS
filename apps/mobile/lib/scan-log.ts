@@ -35,6 +35,20 @@ export interface MyScanStats {
   totalCount: number;
   uniquePeopleCount: number;
   lastScanAt: string | null;
+  firstScanAt: string | null;
+  /** UTC hour instants, ascending, only hours with scans. */
+  hourly: ScanHourBucket[];
+  busiestHour: ScanHourBucket | null;
+  /** Scans between 00:00 and 05:59 in the event's time zone. */
+  nightScans: number;
+  /** Null when the caller has no counted scans. */
+  rank: number | null;
+  staffCount: number;
+}
+
+export interface ScanHourBucket {
+  hour: string;
+  count: number;
 }
 
 /** The caller's own scan counts, shown on the staff Statistics page (Part 3). */

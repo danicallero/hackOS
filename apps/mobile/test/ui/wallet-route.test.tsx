@@ -72,10 +72,10 @@ it("closes a directly opened Wallet to Account without an empty top bar (H28)", 
     headerShown: true,
     headerTransparent: true,
     headerBackVisible: false,
-    title: "",
-    headerTitle: "",
     headerShadowVisible: false,
   });
+  // No title drawn in the bar (#935).
+  expect(mockHeaderOptions).toMatchObject({ headerTitleStyle: { color: "transparent" } });
   expect(mockWalletContentTop).toBe(8);
   await fireEvent.press(screen.getByRole("button", { name: "close" }));
   expect(mockReplace).toHaveBeenCalledWith("/others/account");

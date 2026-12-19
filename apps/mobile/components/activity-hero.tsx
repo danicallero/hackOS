@@ -24,6 +24,20 @@ const MESH: Record<ActivityKind, Mesh> = {
   other: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
 };
 
+/**
+ * Washes that are not a category: an Account page whose action cannot be undone reads as such
+ * (deleting the account) without borrowing a category's meaning.
+ */
+const PAGE_MESH: Record<string, Mesh> = {
+  destructive: ["236, 64, 60", "220, 48, 84", "176, 32, 52"],
+};
+
+function meshFor(type: string | null): Mesh {
+  return (
+    (type ? PAGE_MESH[type] : undefined) ?? MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND]
+  );
+}
+
 /** Cards on the tinted page let its colour through. */
 export const washSurface: ColorValue | undefined =
   Platform.OS === "ios"
@@ -39,7 +53,7 @@ function mix(rgb: string, base: number, amount: number) {
 
 /** The wash's colours at the top, at 55 % and at the bottom edge. */
 export function backdropStops(type: string | null, dark: boolean, rich = false, vivid = false) {
-  const [a, , c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const [a, , c] = meshFor(type);
   const base = dark ? 0 : 255;
   const strengths = vivid
     ? [0.78, 0.68, 0.58]
@@ -81,13 +95,13 @@ export function ActivityBackdrop({
 
 /** The category's hue as a darkening wash, thin enough for a sheet's glass to show through. */
 export function activityTint(type: string | null, opacity: number) {
-  const [a] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const [a] = meshFor(type);
   return mix(a, 0, 0.3).replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
 }
 
 /** The category's two leading hues, for marks drawn on the page. */
 export function activityColors(type: string | null): [string, string] {
-  const [a, b] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const [a, b] = meshFor(type);
   return [`rgb(${a})`, `rgb(${b})`];
 }
 

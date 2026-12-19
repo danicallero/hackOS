@@ -32,15 +32,17 @@ const AVATAR_BELOW_ROW = 40;
 const REFERENCE_AVATAR = 100;
 const NAME_BELOW_ROW = 116;
 const STATUS_BELOW_ROW = 143;
-/** The page's own content begins this far under the status line's centre. */
-const CONTENT_BELOW_STATUS = 56;
+/** The page's own content begins this far under the header's last line (status, else name). */
+const CONTENT_BELOW_HEADER = 20;
+/** Half the status line's height at rest. */
+const STATUS_HALF_LINE = 11;
 /** The name shrinks into the bar's title over the last 36 pt before it docks. */
 const TITLE_MORPH = 36;
 /** The status fades out while the name nears the bar, gone 10 pt before it docks. */
 /** Docked as a two-line bar title: the name above the row's centre, the role under it. */
 const DOCKED_NAME_ABOVE_ROW = 9;
 const DOCKED_STATUS_GAP = 19;
-const DOCKED_STATUS_SIZE = 13;
+export const PROFILE_DOCKED_STATUS_SIZE = 13;
 /** The collapsed header's foot, from the row's centre: the page's content docks under it. */
 const HEADER_BOTTOM = 26;
 export const PROFILE_NAME_SIZE = 28;
@@ -76,6 +78,7 @@ export function profilePageLayout({
   rowCentreY,
   nameLines = 1,
   drop = 0,
+  hasStatus = true,
 }: {
   bandLeft: number;
   bandWidth: number;
@@ -84,6 +87,8 @@ export function profilePageLayout({
   rowCentreY: number;
   nameLines?: number;
   drop?: number;
+  /** Without a status line the content moves up under the name. */
+  hasStatus?: boolean;
 }): ProfilePageLayout {
   const row = rowCentreY + drop;
   const below = (Math.min(2, Math.max(1, nameLines)) - 1) * PROFILE_NAME_LINE;
@@ -92,7 +97,10 @@ export function profilePageLayout({
   const avatarCentreY = row + AVATAR_BELOW_ROW + grow / 2;
   const nameCentreY = row + NAME_BELOW_ROW + grow + below / 2;
   const statusCentreY = row + STATUS_BELOW_ROW + grow + below;
-  const contentTop = statusCentreY + CONTENT_BELOW_STATUS;
+  const headerFoot = hasStatus
+    ? statusCentreY + STATUS_HALF_LINE
+    : nameCentreY + PROFILE_NAME_LINE / 2;
+  const contentTop = headerFoot + CONTENT_BELOW_HEADER;
   return {
     rowCentreY,
     bandLeft,
@@ -288,6 +296,9 @@ export type ProfileTitlePose = {
   /** The one-line title that replaces a name too wide to only shrink, and the name's own alpha. */
   nameAlpha: number;
   lineAlpha: number;
+  /** The same for the status: a truncated subtitle line in the bar's room. */
+  statusAlpha: number;
+  statusLineAlpha: number;
   /** 0…1: the titles sit on the open photo, in white. */
   onPhoto: number;
 };
@@ -335,8 +346,10 @@ export function profileTitlePose(
   const shift = (dockedX - bandMid) * docked;
   const nameScale = mix(1, ratio, docked);
   const nameY = Math.max(layout.nameCentreY - scroll, lockY) + stretch;
-  const statusRatio = DOCKED_STATUS_SIZE / PROFILE_STATUS_SIZE;
+  const statusRatio = PROFILE_DOCKED_STATUS_SIZE / PROFILE_STATUS_SIZE;
   const statusScale = mix(1, statusRatio, docked);
+  // A status wider than the bar's room would spill under its keys: it crossfades to a cut line.
+  const statusUsesLine = statusWidth * statusRatio > room;
   const statusDockedX = layout.bandLeft + roomLeft + Math.min(statusWidth * statusRatio, room) / 2;
   const statusShift = (statusDockedX - bandMid) * docked;
   const statusGap = mix(layout.statusCentreY - layout.nameCentreY, DOCKED_STATUS_GAP, docked);
@@ -357,6 +370,8 @@ export function profileTitlePose(
     statusScale: mix(statusScale, ON_PHOTO_STATUS_SCALE, onPhoto),
     nameAlpha: usesLine ? mix(smooth(ramp(1 - docked, 0.3, 0.5)), 1, onPhoto) : 1,
     lineAlpha: usesLine ? (1 - smooth(ramp(1 - docked, 0.5, 0.7))) * (1 - onPhoto) : 0,
+    statusAlpha: statusUsesLine ? mix(smooth(ramp(1 - docked, 0.3, 0.5)), 1, onPhoto) : 1,
+    statusLineAlpha: statusUsesLine ? (1 - smooth(ramp(1 - docked, 0.5, 0.7))) * (1 - onPhoto) : 0,
     onPhoto,
   };
 }

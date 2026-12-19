@@ -2,14 +2,16 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import { Text, View } from "react-native";
 import { AuthLink } from "@/components/auth-ui";
 import { useInk } from "@/components/form-ink";
-import { Section, Separator } from "@/components/native-ui";
-import { SegmentedControl } from "@/components/segmented-control";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { SymbolView } from "@/components/symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { type RsvpAnswer, type RsvpItem, unansweredRsvps } from "@/lib/rsvps";
-import { space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
+const GLYPH = 40;
+const CONTROL_HEIGHT = 36;
 
 /** H59: the same optional yes/no/unsure editor in Account and next-entry onboarding. */
 export function RsvpFields({
@@ -46,70 +48,180 @@ export function RsvpFields({
     );
   }
   return (
-    <Section title={showTitle ? t("profileRsvpTitle") : undefined}>
-      {items.map((item, index) => {
+    <View style={{ gap: space.md }}>
+      {showTitle ? (
+        <Text
+          accessibilityRole="header"
+          style={{ ...type.headline, color: ink.secondaryLabel, paddingHorizontal: space.lg }}
+        >
+          {t("profileRsvpTitle")}
+        </Text>
+      ) : null}
+      {items.map((item) => {
         const answer = item.locked ? item.answer : (draft[item.activityId] ?? item.answer);
         return (
-          <View key={item.activityId}>
-            {index > 0 ? <Separator /> : null}
-            <View style={{ gap: space.sm, padding: space.lg }}>
-              <Text selectable style={{ color: ink.label, fontSize: type.body.fontSize }}>
-                {item.name}
-              </Text>
-              <Text
-                selectable
-                style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
+          <View
+            key={item.activityId}
+            style={{
+              backgroundColor: ink.card,
+              borderCurve: "continuous",
+              borderRadius: radius.container,
+              gap: space.lg,
+              padding: space.lg,
+            }}
+          >
+            <View style={{ flexDirection: "row", gap: space.md }}>
+              <View
+                style={{
+                  alignItems: "center",
+                  backgroundColor: ink.glass,
+                  borderRadius: radius.full,
+                  height: GLYPH,
+                  justifyContent: "center",
+                  width: GLYPH,
+                }}
               >
-                {formatDeviceClock(item.date, language, {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </Text>
-              {item.description ? (
-                <Text
-                  selectable
-                  style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
-                >
-                  {item.description}
-                </Text>
-              ) : null}
-              {disabled || item.locked ? (
-                <Text
-                  selectable
-                  style={{ color: ink.secondaryLabel, fontSize: type.body.fontSize }}
-                >
-                  {answer ? values[ANSWERS.indexOf(answer)] : t("rsvpUnanswered")}
-                  {item.locked ? ` (${t("rsvpClosed")})` : ""}
-                </Text>
-              ) : (
-                <SegmentedControl
-                  label={item.name}
-                  appearance={ink.scheme}
-                  values={values}
-                  selectedIndex={answer ? ANSWERS.indexOf(answer) : -1}
-                  onChange={(selected) => {
-                    const next = ANSWERS[selected];
-                    if (next) setDraft((current) => ({ ...current, [item.activityId]: next }));
-                  }}
+                <SymbolView
+                  accessible={false}
+                  name={item.isMeal ? "fork.knife" : "calendar"}
+                  size={18}
+                  tintColor={ink.label}
                 />
-              )}
+              </View>
+              <View style={{ flex: 1, gap: space.xxs, minWidth: 0 }}>
+                <Text selectable style={{ ...type.headline, color: ink.label }}>
+                  {item.name}
+                </Text>
+                <Text selectable style={{ ...type.subhead, color: ink.secondaryLabel }}>
+                  {[
+                    formatDeviceClock(item.date, language, {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }),
+                    item.location,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </Text>
+                {item.description ? (
+                  <Text
+                    selectable
+                    style={{ ...type.footnote, color: ink.secondaryLabel, marginTop: space.xxs }}
+                  >
+                    {item.description}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <View style={{ gap: space.sm }}>
+              <AnswerPills
+                label={item.name}
+                values={values}
+                selected={answer ? ANSWERS.indexOf(answer) : -1}
+                disabled={disabled || item.locked}
+                onChange={(selected) => {
+                  const next = ANSWERS[selected];
+                  if (next) setDraft((current) => ({ ...current, [item.activityId]: next }));
+                }}
+              />
+              {item.locked ? (
+                <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+                  <SymbolView
+                    accessible={false}
+                    name="lock.fill"
+                    size={12}
+                    tintColor={ink.secondaryLabel}
+                  />
+                  <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>
+                    {t("rsvpAnswersClosed")}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </View>
         );
       })}
       {!disabled && (rest.length || undoable.length) ? (
-        <>
-          <Separator />
-          <AuthLink
-            role="button"
-            label={t(rest.length ? "rsvpMarkRestUnsure" : "rsvpMarkRestUndo")}
-            onPress={rest.length ? markRest : undoMark}
-          />
-        </>
+        <AuthLink
+          role="button"
+          label={t(rest.length ? "rsvpMarkRestUnsure" : "rsvpMarkRestUndo")}
+          onPress={rest.length ? markRest : undoMark}
+        />
       ) : null}
-    </Section>
+    </View>
+  );
+}
+
+/**
+ * The answers as three pills rather than a segmented control: on a tinted card the system
+ * control's track and thumb are both pale veils and the choice barely shows. Here the chosen
+ * answer is solid light with dark text.
+ */
+function AnswerPills({
+  label,
+  values,
+  selected,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  values: string[];
+  selected: number;
+  disabled: boolean;
+  onChange: (index: number) => void;
+}) {
+  const ink = useInk();
+  const onWash = ink.scheme === "dark";
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
+      {values.map((value, index) => {
+        const chosen = index === selected;
+        return (
+          <PressableFeedback
+            key={value}
+            feedback="opacity"
+            accessibilityRole="radio"
+            accessibilityLabel={`${label}: ${value}`}
+            accessibilityState={{ checked: chosen, disabled }}
+            disabled={disabled}
+            onPress={() => onChange(index)}
+            style={{
+              alignItems: "center",
+              backgroundColor: chosen
+                ? onWash
+                  ? colors.onBackdrop
+                  : colors.accentSurface
+                : onWash
+                  ? colors.onBackdropTrack
+                  : ink.separator,
+              borderRadius: radius.full,
+              flex: 1,
+              justifyContent: "center",
+              minHeight: CONTROL_HEIGHT,
+              opacity: disabled && !chosen ? 0.5 : 1,
+              paddingHorizontal: space.sm,
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                ...type.subhead,
+                color: chosen
+                  ? onWash
+                    ? colors.onBackdropInverse
+                    : colors.onAccentSurface
+                  : ink.label,
+                fontWeight: chosen ? "600" : "400",
+              }}
+            >
+              {value}
+            </Text>
+          </PressableFeedback>
+        );
+      })}
+    </View>
   );
 }

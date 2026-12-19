@@ -1,19 +1,51 @@
 import { type Href, Link } from "expo-router";
-import { Children, type ReactNode } from "react";
+import { Children, createContext, type ReactNode, useContext } from "react";
 import { type ColorValue, Text, View } from "react-native";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
+import { usePressOnce } from "@/lib/use-press-once";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
+
+/**
+ * A person's page leads each section with a larger title over a hairline, so a long, varied
+ * profile reads as clear chapters on its wash (#935).
+ */
+const ProminentSections = createContext(false);
+
+export const useProminentSections = () => useContext(ProminentSections);
+
+export function ProminentSectionsProvider({ children }: { children: ReactNode }) {
+  return <ProminentSections.Provider value>{children}</ProminentSections.Provider>;
+}
 
 /** The section heading of activity, person and company pages (`docs/DESIGN.md` §12). */
 export function SectionTitle({
   children,
   color = colors.secondaryLabel,
+  trailing,
 }: {
   children: string;
   color?: ColorValue;
+  /** A quiet fact of the whole section, at the title's end (a helper's presence). */
+  trailing?: ReactNode;
 }) {
+  const prominent = useContext(ProminentSections);
+  if (prominent)
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={{ backgroundColor: colors.separator, height: 0.5 }} />
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+          <Text
+            accessibilityRole="header"
+            style={[noTextShadow, type.title2, { color: colors.label, flexShrink: 1 }]}
+          >
+            {children}
+          </Text>
+          {trailing ? <View style={{ marginLeft: "auto" }}>{trailing}</View> : null}
+        </View>
+      </View>
+    );
   return (
     <Text accessibilityRole="header" style={[noTextShadow, type.headline, { color }]}>
       {children}
@@ -41,10 +73,19 @@ export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: 
 }
 
 /** A titled stretch of the page, without a card. */
-export function PageSection({ title, children }: { title: string; children: ReactNode }) {
+export function PageSection({
+  title,
+  trailing,
+  children,
+}: {
+  title: string;
+  /** Beside the title, at its end (the reader's actions on a person's About). */
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <View style={{ gap: space.xs }}>
-      <SectionTitle>{title}</SectionTitle>
+      <SectionTitle trailing={trailing}>{title}</SectionTitle>
       <RowList>{children}</RowList>
     </View>
   );
@@ -74,6 +115,7 @@ export function PageRow({
   href?: Href;
   onPress?: () => void;
 }) {
+  const beginNavigation = usePressOnce();
   const layout = {
     alignItems: "center",
     flexDirection: "row",
@@ -121,7 +163,14 @@ export function PageRow({
       feedback="opacity"
       accessibilityRole={role}
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={
+        // Link passes its own press in through asChild: the lock wraps whichever it is.
+        href
+          ? undefined
+          : () => {
+              if (beginNavigation()) onPress?.();
+            }
+      }
       style={layout}
     >
       {content}
@@ -134,7 +183,13 @@ export function PageRow({
     </PressableFeedback>
   );
   return href ? (
-    <Link href={href} asChild>
+    <Link
+      href={href}
+      asChild
+      onPress={(event) => {
+        if (!beginNavigation()) event.preventDefault();
+      }}
+    >
       {row}
     </Link>
   ) : (

@@ -82,6 +82,105 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
     expect(resB.json().accreditationCount).toBe(1);
   });
 
+  it("GET /api/me/logistics/stats reports hourly buckets, busiest hour, first scan and night scans", async () => {
+    await pool.query(
+      `INSERT INTO event_config (id, event_key, timezone) VALUES (1, 'default', 'Europe/Madrid')`,
+    );
+    const subjects = [await checkIn(operatorA, "S-H1"), await checkIn(operatorA, "S-H2")];
+    subjects.push(await checkIn(operatorA, "S-H3"), await checkIn(operatorA, "S-H4"));
+    // Madrid is UTC+1 in winter: 23:10Z and 23:50Z are night there (00:10, 00:50), 05:15Z is
+    // not (06:15) although it would be in UTC.
+    const times = [
+      "2026-02-26T23:10:00Z",
+      "2026-02-26T23:50:00Z",
+      "2026-02-27T05:15:00Z",
+      "2026-02-27T09:05:00Z",
+    ];
+    for (const [i, subject] of subjects.entries()) {
+      await pool.query(`UPDATE check_in_logs SET checked_in_at = $1 WHERE user_id = $2`, [
+        times[i],
+        subject,
+      ]);
+    }
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/logistics/stats",
+      headers: asUser(operatorA),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      totalCount: 4,
+      firstScanAt: "2026-02-26T23:10:00.000Z",
+      lastScanAt: "2026-02-27T09:05:00.000Z",
+      hourly: [
+        { hour: "2026-02-26T23:00:00.000Z", count: 2 },
+        { hour: "2026-02-27T05:00:00.000Z", count: 1 },
+        { hour: "2026-02-27T09:00:00.000Z", count: 1 },
+      ],
+      busiestHour: { hour: "2026-02-26T23:00:00.000Z", count: 2 },
+      nightScans: 2,
+      rank: 1,
+      staffCount: 1,
+    });
+  });
+
+  it("GET /api/me/logistics/stats keeps the earliest hour on a busiest-hour tie", async () => {
+    const early = await checkIn(operatorA, "S-T1");
+    const late = await checkIn(operatorA, "S-T2");
+    await pool.query(`UPDATE check_in_logs SET checked_in_at = $1 WHERE user_id = $2`, [
+      "2026-02-27T15:30:00Z",
+      late,
+    ]);
+    await pool.query(`UPDATE check_in_logs SET checked_in_at = $1 WHERE user_id = $2`, [
+      "2026-02-27T11:30:00Z",
+      early,
+    ]);
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/logistics/stats",
+      headers: asUser(operatorA),
+    });
+    expect(res.json().busiestHour).toEqual({ hour: "2026-02-27T11:00:00.000Z", count: 1 });
+  });
+
+  it("GET /api/me/logistics/stats returns empty facts for an operator with no scans", async () => {
+    await checkIn(operatorB, "S-B1");
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/logistics/stats",
+      headers: asUser(operatorA),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      totalCount: 0,
+      firstScanAt: null,
+      lastScanAt: null,
+      hourly: [],
+      busiestHour: null,
+      nightScans: 0,
+      rank: null,
+      staffCount: 1,
+    });
+  });
+
+  it("GET /api/me/logistics/stats ranks the caller among scanning staff by total", async () => {
+    await checkIn(operatorA, "S-A1");
+    await checkIn(operatorB, "S-B1");
+    await checkIn(operatorB, "S-B2");
+
+    const [resA, resB] = await Promise.all(
+      [operatorA, operatorB].map((id) =>
+        app.inject({ method: "GET", url: "/api/me/logistics/stats", headers: asUser(id) }),
+      ),
+    );
+    expect(resA?.json()).toMatchObject({ rank: 2, staffCount: 2 });
+    expect(resB?.json()).toMatchObject({ rank: 1, staffCount: 2 });
+    expect(Object.keys(resA?.json() ?? {})).not.toContain("items");
+  });
+
   it("GET /api/logistics/stats/by-staff ranks every staff member with at least one scan", async () => {
     await checkIn(operatorA, "S-A1");
     await checkIn(operatorA, "S-A2");

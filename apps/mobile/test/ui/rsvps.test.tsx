@@ -44,36 +44,6 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
-jest.mock("@/components/segmented-control", () => {
-  const ReactLib = require("react");
-  const Native = require("react-native");
-  return {
-    SegmentedControl: ({
-      label,
-      values,
-      onChange,
-    }: {
-      label: string;
-      values: string[];
-      onChange: (index: number) => void;
-    }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        values.map((value, index) =>
-          ReactLib.createElement(
-            Native.Pressable,
-            {
-              key: value,
-              accessibilityLabel: `${label}: ${value}`,
-              onPress: () => onChange(index),
-            },
-            ReactLib.createElement(Native.Text, null, value),
-          ),
-        ),
-      ),
-  };
-});
 jest.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children: unknown }) => children,
 }));
@@ -310,7 +280,7 @@ describe("Account RSVP subpage (H59)", () => {
     mockMeContext.me = { ...baseMe, isSponsorRep: false };
     await renderMobile(<RsvpsScreen />);
     await screen.findByText("Workshop");
-    expect(screen.queryByLabelText("Dinner: rsvpNo")).toBeNull();
+    expect(screen.getByLabelText("Dinner: rsvpNo")).toBeDisabled();
     expect(bodyOf("PUT", "/api/me/rsvps")).toBeUndefined();
     await act(async () => fireEvent.press(screen.getByLabelText("Workshop: rsvpUnsure")));
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
@@ -379,7 +349,7 @@ describe("Account RSVP subpage (H59)", () => {
     });
     await renderMobile(<RsvpsScreen />);
     await screen.findByText("Workshop");
-    expect(screen.queryByLabelText("Workshop: rsvpYes")).toBeNull();
+    expect(screen.getByLabelText("Workshop: rsvpYes")).toBeDisabled();
   });
 
   it("shows an empty RSVP section instead of making the destination disappear", async () => {

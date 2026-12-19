@@ -349,6 +349,7 @@ export function WalletCircle({
   label,
   onPress,
   symbol,
+  symbolSize = 19,
   testID,
 }: {
   dark?: boolean;
@@ -356,6 +357,8 @@ export function WalletCircle({
   label: string;
   onPress: () => void;
   symbol: SymbolViewProps["name"];
+  /** A circled glyph draws well inside its point size: this lets it match the system bar's items. */
+  symbolSize?: number;
   testID: string;
 }) {
   const round = { borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2 };
@@ -384,7 +387,7 @@ export function WalletCircle({
         <SymbolView
           accessible={false}
           name={symbol}
-          size={19}
+          size={symbolSize}
           tintColor={dark ? colors.onStage : colors.label}
           weight="semibold"
         />

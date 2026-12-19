@@ -53,7 +53,7 @@ export function useApiImage(uri: string | null | undefined, persist = false): Ap
     loaded: current?.loaded ?? false,
     props: {
       source,
-      cachePolicy: persist ? "disk" : "memory",
+      cachePolicy: persist ? "memory-disk" : "memory",
       transition: reduceMotion ? 0 : IMAGE_FADE_MS,
       onLoad: () => setStatus({ uri, loaded: true }),
       onError: () => setStatus({ uri, loaded: false }),

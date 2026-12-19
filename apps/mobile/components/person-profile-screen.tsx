@@ -11,13 +11,18 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
-import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
-import { SectionTitle } from "@/components/page-section";
+import { EmptyState } from "@/components/native-ui";
+import {
+  PageRow,
+  PageSection,
+  ProminentSectionsProvider,
+  SectionTitle,
+} from "@/components/page-section";
+import { PersonAvatar } from "@/components/person-avatar";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard } from "@/components/profile-card";
-import { QuietAction } from "@/components/profile-facts";
+import { BareAction, QuietAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
-import { NoteRow, QuickAction } from "@/components/profile-parts";
-import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
 import { SideBleed } from "@/components/side-bleed";
@@ -27,6 +32,7 @@ import {
   SkeletonProfileHeader,
   SkeletonSection,
 } from "@/components/skeleton";
+import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -36,7 +42,7 @@ import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
-import { safeBack } from "@/lib/navigation";
+import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import {
   type PersonSeed,
@@ -52,7 +58,7 @@ import { showFailure } from "@/lib/show-failure";
 import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
-import { colors, space, type } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** The back circle and its gap: the docked title starts clear of it. */
@@ -104,6 +110,7 @@ type State =
  * so both show the same unavailable state. The diary entry carries the
  * reader's favorite and note.
  */
+
 export function PersonProfileScreen({
   source = "diary",
   preview,
@@ -293,6 +300,7 @@ export function PersonProfileScreen({
   const shown =
     person ??
     (seed && (state.status === "loading" || state.status === "error") ? seedEntry(seed) : null);
+  useBackMenuTitle(shown?.displayName);
   // The loaded profile carries the role; the seed stands in for it until the helper loads (H61).
   const roleName =
     helper?.visibleRoleName ??
@@ -309,6 +317,7 @@ export function PersonProfileScreen({
       buttonWidth: Math.max(44, roleName ? rolePillWidth(roleName, fontScale) : 0),
     }),
     barCentreY: insets.top + 22,
+    hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
   // H44/H48: the photo's colors, or the same color as the assigned mascot.
@@ -330,7 +339,7 @@ export function PersonProfileScreen({
   }, [person]);
 
   const content = (
-    <View style={{ gap: 24, ...readable.content }}>
+    <View style={{ gap: space.lg, ...readable.content }}>
       {loadError && state.status === "ready" ? (
         <RequestFeedback
           error={loadError}
@@ -379,7 +388,6 @@ export function PersonProfileScreen({
                 <HelperCompany helper={helper} />
               ) : undefined
             }
-            afterName={helper ? <HelperPresence helper={helper} /> : undefined}
             data={shown}
             nameColor={nameColor}
             onImageHero={Boolean(shown?.photoUrl)}
@@ -395,51 +403,67 @@ export function PersonProfileScreen({
                   }
                 : undefined
             }
-            actions={
+            identityTrailing={
               entry ? (
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <QuickAction
-                    icon={entry.starred ? "star.fill" : "star"}
-                    iconTint={entry.starred ? colors.warning : colors.accent}
+                <>
+                  <BareAction
                     label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                    title={t("diaryFavourite")}
                     selected={entry.starred}
-                    iconNode={<FavouriteStar on={entry.starred} size={22} />}
                     busy={busy === "star"}
                     onPress={() => preview || patch({ starred: !entry.starred }, "star")}
-                  />
-                  {/* With a note, its section below shows it; the tile edits it. */}
-                  <QuickAction
-                    icon="note.text"
-                    label={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    title={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                    busy={busy === "note"}
+                  >
+                    <FavouriteStar on={entry.starred} size={22} />
+                  </BareAction>
+                  <PressableFeedback
+                    feedback="opacity"
+                    accessibilityRole="button"
+                    accessibilityLabel={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                    accessibilityState={{ busy: busy === "note", disabled: busy === "note" }}
+                    disabled={busy === "note"}
                     onPress={() => preview || setEditingNote(true)}
-                  />
-                </View>
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: space.xs,
+                      height: MIN_TARGET,
+                      paddingHorizontal: 11,
+                    }}
+                  >
+                    <SymbolView
+                      accessible={false}
+                      name={entry.note ? "note.text" : "square.and.pencil"}
+                      size={20}
+                      tintColor={colors.secondaryLabel}
+                    />
+                    <Text
+                      style={{ ...type.subhead, color: colors.secondaryLabel, fontWeight: "600" }}
+                    >
+                      {t("diaryNote")}
+                    </Text>
+                  </PressableFeedback>
+                </>
               ) : undefined
             }
             afterBio={
               <>
-                {entry?.note ? (
-                  <Section title={t("diaryNote")}>
-                    <NoteRow
-                      note={entry.note}
-                      hint={t("diaryEditNote")}
-                      onPress={() => setEditingNote(true)}
-                    />
-                  </Section>
-                ) : null}
                 {(person?.enterprises ?? []).length > 0 ? (
-                  <ProfileRows
-                    kind="sponsor"
-                    items={(person?.enterprises ?? []).map((company) => ({
-                      key: String(company.id),
-                      name: company.name,
-                      uri: company.logoUrl,
-                      href: `/companies/${company.id}`,
-                    }))}
-                  />
+                  <PageSection title={t("scheduleCompanies")}>
+                    {(person?.enterprises ?? []).map((company) => (
+                      <PageRow
+                        key={company.id}
+                        title={company.name}
+                        href={`/companies/${company.id}`}
+                        leading={
+                          <PersonAvatar
+                            size={MIN_TARGET}
+                            name={company.name}
+                            uri={company.logoUrl}
+                            kind="sponsor"
+                          />
+                        }
+                      />
+                    ))}
+                  </PageSection>
                 ) : null}
 
                 <ActivityLinkSection
@@ -449,46 +473,55 @@ export function PersonProfileScreen({
 
                 {/* A helper's hours are why you opened them: above projects and talks. */}
                 {helper ? (
-                  <View style={{ gap: space.xs }}>
-                    <SectionTitle>{t("helpSchedule")}</SectionTitle>
-                    <Section
-                      footer={helper.availability.length > 0 ? t("helpScheduleNote") : undefined}
-                    >
-                      {helper.challenges.length > 0 ? (
-                        <InfoRow
-                          label={t("helpChallengeAlerts")}
-                          value={helper.challenges.map((challenge) => challenge.name).join(", ")}
+                  // #935: on the wash, without a card: the alerts and the live state as lines,
+                  // the timeline drawn straight on the page.
+                  <View style={{ gap: space.sm }}>
+                    {/* Where they are now sits with when they plan to be there (#935). */}
+                    <SectionTitle trailing={<HelperPresence helper={helper} />}>
+                      {t("helpSchedule")}
+                    </SectionTitle>
+                    {helper.scheduledNow ? (
+                      <Text style={{ ...type.subhead, color: colors.label }}>
+                        {t("helpScheduledNow")}
+                      </Text>
+                    ) : null}
+                    {helper.challenges.length > 0 ? (
+                      <View
+                        accessible
+                        accessibilityLabel={`${t("helpChallengeAlerts")}, ${helper.challenges
+                          .map((challenge) => challenge.name)
+                          .join(", ")}`}
+                        style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
+                      >
+                        <SymbolView
+                          accessible={false}
+                          name="bell"
+                          size={15}
+                          tintColor={colors.secondaryLabel}
                         />
-                      ) : null}
-                      {helper.scheduledNow ? (
-                        <>
-                          {helper.challenges.length > 0 ? <Separator inset={16} /> : null}
-                          <Text style={{ ...type.subhead, color: colors.label, padding: 16 }}>
-                            {t("helpScheduledNow")}
-                          </Text>
-                        </>
-                      ) : null}
-                      {helper.challenges.length > 0 || helper.scheduledNow ? (
-                        <Separator inset={16} />
-                      ) : null}
-                      {helper.availability.length > 0 ? (
-                        <AvailabilityOverview
-                          days={overviewDays(helper.availability, language)}
-                          intervals={helper.availability}
-                          language={language}
-                        />
-                      ) : (
-                        <Text
-                          style={{
-                            ...type.subhead,
-                            color: colors.secondaryLabel,
-                            padding: 16,
-                          }}
-                        >
-                          {t("helpScheduleEmpty")}
+                        <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
+                          {helper.challenges.map((challenge) => challenge.name).join(", ")}
                         </Text>
-                      )}
-                    </Section>
+                      </View>
+                    ) : null}
+                    {helper.availability.length > 0 ? (
+                      <>
+                        <View style={{ marginHorizontal: -16 }}>
+                          <AvailabilityOverview
+                            days={overviewDays(helper.availability, language)}
+                            intervals={helper.availability}
+                            language={language}
+                          />
+                        </View>
+                        <Text style={{ ...type.footnote, color: colors.tertiaryLabel }}>
+                          {t("helpScheduleNote")}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
+                        {t("helpScheduleEmpty")}
+                      </Text>
+                    )}
                   </View>
                 ) : null}
               </>
@@ -528,15 +561,13 @@ export function PersonProfileScreen({
       <DiaryNoteEditor
         visible={!preview && editingNote && entry !== null}
         initialNote={entry?.note ?? null}
+        photoUrl={shown?.photoUrl}
         onClose={() => setEditingNote(false)}
-        onSave={(note) => {
-          setEditingNote(false);
-          patch({ note }, "note");
-        }}
+        onSave={(note) => patch({ note }, "note")}
       />
       {shown ? (
         <SideBleed reach="window">
-          <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />
+          <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
         </SideBleed>
       ) : null}
       {shown ? (
@@ -549,6 +580,10 @@ export function PersonProfileScreen({
           userId={shown.userId}
           nameColor={nameColor}
           titleRoom={{ left: BACK_ROOM + side.left, right: roleRoom }}
+          barBackdrop={
+            <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
+          }
+          nativeBar={!floatingBack && !preview}
         >
           <View
             style={{
@@ -557,7 +592,7 @@ export function PersonProfileScreen({
               paddingRight: side.right,
             }}
           >
-            {content}
+            <ProminentSectionsProvider>{content}</ProminentSectionsProvider>
           </View>
         </ProfilePage>
       ) : (

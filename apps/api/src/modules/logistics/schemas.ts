@@ -122,10 +122,21 @@ const staffScanCountsSchema = z.object({
   activityCount: z.number().int(),
 });
 
+const scanHourBucketSchema = z.object({
+  hour: z.string(),
+  count: z.number().int(),
+});
+
 const myStaffScanStatsSchema = staffScanCountsSchema.extend({
   totalCount: z.number().int(),
   uniquePeopleCount: z.number().int(),
   lastScanAt: z.string().nullable(),
+  firstScanAt: z.string().nullable(),
+  hourly: z.array(scanHourBucketSchema),
+  busiestHour: scanHourBucketSchema.nullable(),
+  nightScans: z.number().int(),
+  rank: z.number().int().nullable(),
+  staffCount: z.number().int(),
 });
 
 export const scanLogResponse = z.object({

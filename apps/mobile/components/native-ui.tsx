@@ -1,5 +1,5 @@
 import Stack from "expo-router/stack";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   type ColorValue,
   Platform,
@@ -39,7 +39,16 @@ import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { CONTROL_INSET, colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
+import {
+  CONTROL_INSET,
+  colors,
+  isAccessibilityTextSize,
+  MIN_TARGET,
+  ROW_MIN_HEIGHT,
+  radius,
+  space,
+  type,
+} from "@/theme";
 import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 
@@ -54,7 +63,7 @@ export function Section({
 }) {
   const ink = useInk();
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: space.sm }}>
       {title ? (
         <Text
           selectable
@@ -126,7 +135,7 @@ export function RowIcon({
 }
 
 export function Separator({
-  inset = 16,
+  inset = space.lg,
   trailingInset = 0,
 }: {
   inset?: number;
@@ -169,6 +178,140 @@ export function AppSwitch(props: SwitchProps) {
   return <IosSwitch {...props} />;
 }
 
+/** One Settings-style row: label at the leading inset, its control at the trailing one. */
+const ROW_STYLE: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: space.md,
+  minHeight: ROW_MIN_HEIGHT,
+  paddingHorizontal: space.lg,
+};
+
+/** A row's label and, under it, a one-line subtitle in the secondary footnote (Apple HIG). */
+function RowText({
+  label,
+  detail,
+  disabled = false,
+}: {
+  label: string;
+  detail?: string;
+  disabled?: boolean;
+}) {
+  const ink = useInk();
+  return (
+    <View
+      style={{ flex: 1, gap: space.hair, justifyContent: "center", paddingVertical: space.row }}
+    >
+      <Text style={{ ...type.body, color: disabled ? ink.tertiaryLabel : ink.label }}>{label}</Text>
+      {detail ? (
+        <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>{detail}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function Disclosure() {
+  const ink = useInk();
+  return (
+    <SymbolView
+      name="chevron.right"
+      tintColor={ink.tertiaryLabel}
+      size={12}
+      weight="semibold"
+      accessible={false}
+      style={{ alignSelf: "center", marginLeft: space.sm }}
+    />
+  );
+}
+
+/** Sets a row's own page (the label side) apart from its control: two targets in one row. */
+function RowDivider() {
+  const ink = useInk();
+  return (
+    <View
+      style={{
+        alignSelf: "stretch",
+        backgroundColor: ink.separator,
+        marginVertical: space.md,
+        width: StyleSheet.hairlineWidth,
+      }}
+    />
+  );
+}
+
+/**
+ * A settings row whose value is chosen from a menu, drawn as an iOS pull-down value: the value
+ * in the secondary label and an up-down chevron, at the trailing inset (Apple HIG, pull-down
+ * buttons). `menu` wraps the trigger it is given in the menu itself. `onPress` makes the label
+ * side open a page of its own, as in `ToggleRow`.
+ */
+export function MenuRow({
+  label,
+  detail,
+  value,
+  accessibilityLabel,
+  onPress,
+  menu,
+}: {
+  label: string;
+  detail?: string;
+  value: string;
+  accessibilityLabel?: string;
+  onPress?: () => void;
+  menu: (trigger: ReactElement) => ReactNode;
+}) {
+  const ink = useInk();
+  const text = <RowText label={label} detail={detail} />;
+  const trigger = (
+    <View
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? `${label}, ${value}`}
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.xxs,
+        justifyContent: "flex-end",
+        minHeight: MIN_TARGET,
+      }}
+    >
+      <Text numberOfLines={1} style={{ ...type.body, color: ink.secondaryLabel, flexShrink: 1 }}>
+        {value}
+      </Text>
+      <SymbolView
+        accessible={false}
+        name="chevron.up.chevron.down"
+        size={type.footnote.fontSize}
+        weight="medium"
+        tintColor={ink.secondaryLabel}
+      />
+    </View>
+  );
+  return (
+    <View style={ROW_STYLE}>
+      {onPress ? (
+        <PressableFeedback
+          feedback="opacity"
+          accessibilityLabel={detail ? `${label}, ${detail}` : label}
+          accessibilityRole="button"
+          onPress={onPress}
+          style={{ alignSelf: "stretch", flex: 1, flexDirection: "row" }}
+        >
+          {text}
+          <Disclosure />
+        </PressableFeedback>
+      ) : (
+        text
+      )}
+      {onPress ? <RowDivider /> : null}
+      {/* The value never squeezes the label below half the row: it ellipsizes instead. */}
+      <View style={{ alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" }}>
+        {menu(trigger)}
+      </View>
+    </View>
+  );
+}
+
 /**
  * A settings row with a trailing switch. `detail` adds a secondary line;
  * `onPress` makes the label side open a detail screen (with a disclosure
@@ -194,34 +337,9 @@ export function ToggleRow({
   accessibilityLabel?: string;
   onPress?: () => void;
 }) {
-  const ink = useInk();
-  const text = (
-    <View style={{ flex: 1, gap: 2, justifyContent: "center", paddingVertical: 10 }}>
-      <Text
-        style={{
-          color: disabled ? ink.tertiaryLabel : ink.label,
-          fontSize: type.body.fontSize,
-        }}
-      >
-        {label}
-      </Text>
-      {detail ? (
-        <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-          {detail}
-        </Text>
-      ) : null}
-    </View>
-  );
+  const text = <RowText label={label} detail={detail} disabled={disabled} />;
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 12,
-        minHeight: 52,
-        paddingHorizontal: 16,
-      }}
-    >
+    <View style={ROW_STYLE}>
       {onPress ? (
         <PressableFeedback
           accessibilityLabel={detail ? `${label}, ${detail}` : label}
@@ -230,28 +348,12 @@ export function ToggleRow({
           style={{ alignSelf: "stretch", flex: 1, flexDirection: "row" }}
         >
           {text}
-          <SymbolView
-            name="chevron.right"
-            tintColor={ink.tertiaryLabel}
-            size={12}
-            weight="semibold"
-            accessible={false}
-            style={{ alignSelf: "center", marginLeft: 8 }}
-          />
+          <Disclosure />
         </PressableFeedback>
       ) : (
         text
       )}
-      {onPress ? (
-        <View
-          style={{
-            alignSelf: "stretch",
-            backgroundColor: ink.separator,
-            marginVertical: 12,
-            width: 0.5,
-          }}
-        />
-      ) : null}
+      {onPress ? <RowDivider /> : null}
       <AppSwitch
         accessibilityLabel={accessibilityLabel ?? label}
         disabled={disabled || busy}
@@ -297,16 +399,7 @@ export function InfoRow({
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const ink = useInk();
   return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: 12,
-        minHeight: 52,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-      }}
-    >
+    <View style={[ROW_STYLE, { paddingVertical: space.row }]}>
       {icon ? <RowIcon name={icon} color={iconColor} /> : null}
       <View
         style={
@@ -438,22 +531,39 @@ export function ActionButton({
   const isDisabled = disabled || busy;
   const filledDestructive = variant === "filled" && destructive;
   const disabledFilledDestructive = filledDestructive && disabled && !busy;
-  const foreground = filledDestructive
-    ? disabledFilledDestructive
-      ? colors.tertiaryLabel
-      : colors.destructive
-    : variant === "filled"
-      ? colors.primaryActionText
+  // On a category wash the page's blue and red sink into the colour: the backdrop's own light
+  // tones keep the action legible, as `AuthButton` does there.
+  const onWash = Boolean(useInk().scheme);
+  const foreground = onWash
+    ? variant === "filled"
+      ? disabledFilledDestructive
+        ? colors.onBackdropTertiary
+        : colors.onBackdropInverse
       : destructive
-        ? colors.destructive
-        : colors.accent;
+        ? colors.onBackdropDestructive
+        : colors.onBackdrop
+    : filledDestructive
+      ? disabledFilledDestructive
+        ? colors.tertiaryLabel
+        : colors.destructive
+      : variant === "filled"
+        ? colors.primaryActionText
+        : destructive
+          ? colors.destructive
+          : colors.accent;
   const filledBackground =
     variant === "filled"
-      ? destructive
+      ? onWash
         ? disabledFilledDestructive
-          ? colors.elevatedSurface
-          : colors.surface
-        : colors.primaryAction
+          ? colors.onBackdropTrack
+          : destructive
+            ? colors.onBackdropDestructive
+            : colors.onBackdrop
+        : destructive
+          ? disabledFilledDestructive
+            ? colors.elevatedSurface
+            : colors.surface
+          : colors.primaryAction
       : undefined;
   return (
     <PressableFeedback
@@ -469,10 +579,11 @@ export function ActionButton({
         {
           alignItems: "center",
           backgroundColor: filledBackground,
-          borderColor: variant === "outlined" || filledDestructive ? colors.separator : undefined,
+          borderColor:
+            variant === "outlined" || (filledDestructive && !onWash) ? colors.separator : undefined,
           borderCurve: "continuous",
           borderRadius: variant === "plain" ? 0 : radius.control,
-          borderWidth: variant === "outlined" || filledDestructive ? 1 : 0,
+          borderWidth: variant === "outlined" || (filledDestructive && !onWash) ? 1 : 0,
           flexDirection: "row",
           gap: space.sm,
           justifyContent: "center",

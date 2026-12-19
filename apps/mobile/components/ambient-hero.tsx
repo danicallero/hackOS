@@ -126,10 +126,12 @@ export function ImageBackdrop({
   uri,
   dark,
   fallback,
+  strong = false,
 }: {
   uri: string | null | undefined;
   dark: boolean;
   fallback?: RGB;
+  strong?: boolean;
 }) {
   const { color } = useImageTint(uri);
   return (
@@ -137,7 +139,7 @@ export function ImageBackdrop({
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        { experimental_backgroundImage: pageTint(color, dark, fallback) },
+        { experimental_backgroundImage: pageTint(color, dark, fallback, strong) },
       ]}
     />
   );

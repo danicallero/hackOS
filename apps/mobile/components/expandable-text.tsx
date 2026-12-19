@@ -9,13 +9,24 @@ const LINES = 4;
 const textStyle = { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 23 } as const;
 
 /** Plain readable text, clamped with a trailing More when it runs long. */
-export function ExpandableText({ text }: { text: string }) {
+export function ExpandableText({
+  text,
+  centred = false,
+}: {
+  text: string;
+  /** Under a centred header (a profile's), the text and its More are centred too. */
+  centred?: boolean;
+}) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      <Text selectable numberOfLines={expanded ? undefined : LINES} style={textStyle}>
+      <Text
+        selectable
+        numberOfLines={expanded ? undefined : LINES}
+        style={[textStyle, centred && { textAlign: "center" }]}
+      >
         {text}
       </Text>
       {/* iOS reports only the clamped lines, so measure an unclamped copy. */}
@@ -24,7 +35,11 @@ export function ExpandableText({ text }: { text: string }) {
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
         onTextLayout={(event) => setClamped(event.nativeEvent.lines.length > LINES)}
-        style={[textStyle, { opacity: 0, position: "absolute", left: 0, right: 0 }]}
+        style={[
+          textStyle,
+          centred && { textAlign: "center" },
+          { opacity: 0, position: "absolute", left: 0, right: 0 },
+        ]}
       >
         {text}
       </Text>
@@ -34,7 +49,7 @@ export function ExpandableText({ text }: { text: string }) {
           accessibilityRole="button"
           onPress={() => setExpanded(true)}
           style={{
-            alignSelf: "flex-end",
+            alignSelf: centred ? "center" : "flex-end",
             minHeight: 44,
             justifyContent: "center",
             paddingHorizontal: 8,

@@ -1,7 +1,7 @@
 import { Image, type ImageSource } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
-import { Modal, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -58,7 +58,7 @@ export function ProfilePhotoViewer({
   covering: SharedValue<boolean>;
   source: ImageSource | number;
   /** The header's cache, so the picture is the one already decoded there. */
-  cachePolicy: "disk" | "memory";
+  cachePolicy: "memory-disk" | "memory";
   name: string;
   /** A control in the bar's trailing corner (the photo's edit menu). */
   editControl?: ReactNode;
@@ -189,7 +189,7 @@ export function ProfilePhotoViewer({
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="light" animated />
+        <StatusBar style="light" hidden={Platform.OS === "android"} animated />
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.cutout }, backdrop]}
@@ -211,6 +211,7 @@ export function ProfilePhotoViewer({
               <Image
                 source={source}
                 cachePolicy={cachePolicy}
+                allowDownscaling={false}
                 accessibilityLabel={name}
                 contentFit="cover"
                 transition={0}

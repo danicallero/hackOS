@@ -1,23 +1,18 @@
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { Linking, ScrollView, useColorScheme } from "react-native";
+import { useState } from "react";
+import { Linking } from "react-native";
 
-import { ActionButton, Section, Separator } from "@/components/native-ui";
+import { InfoRow, Section, Separator } from "@/components/native-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { WashPage } from "@/components/wash-page";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** Privacy, terms and open-source licenses, kept out of the account overview. */
 export default function LegalScreen() {
-  const readable = useParticipantLayout("form");
-  useColorScheme();
   const { t } = useLocale();
   const router = useRouter();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const scrollRef = useRef<ScrollView>(null);
 
   const [linkError, setLinkError] = useState<Error | null>(null);
   const [retryUrl, setRetryUrl] = useState<string | null>(null);
@@ -35,20 +30,9 @@ export default function LegalScreen() {
       setOpening(false);
     }
   }
-  const trueTop = useTrueTopScroll(scrollRef);
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      {...trueTop.scrollProps}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        gap: 20,
-        paddingVertical: 16,
-        ...readable.content,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-    >
+    <WashPage wash="workshop" symbol="doc.text" title={t("accountLegalTitle")}>
       {linkError ? (
         <RequestFeedback
           error={linkError}
@@ -56,24 +40,46 @@ export default function LegalScreen() {
         />
       ) : null}
       <Section>
-        <ActionButton
+        <LinkRow
           label={t("accountPrivacyPolicy")}
-          icon="hand.raised"
+          external
           onPress={() => void open(`${EVENT_WEBSITE_URL}/privacy`)}
         />
         <Separator />
-        <ActionButton
+        <LinkRow
           label={t("accountTerms")}
-          icon="doc.text"
+          external
           onPress={() => void open(`${EVENT_WEBSITE_URL}/terms`)}
         />
         <Separator />
-        <ActionButton
-          label={t("legalLicenses")}
-          icon="books.vertical"
-          onPress={() => router.push("/others/licenses")}
-        />
+        <LinkRow label={t("legalLicenses")} onPress={() => router.push("/others/licenses")} />
       </Section>
-    </ScrollView>
+    </WashPage>
+  );
+}
+
+/** A page of the website leaves the app, marked as such; the licenses stay in it. */
+function LinkRow({
+  label,
+  external = false,
+  onPress,
+}: {
+  label: string;
+  external?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityLabel={label}
+      accessibilityRole={external ? "link" : "button"}
+      onPress={onPress}
+    >
+      <InfoRow
+        label={label}
+        value=""
+        accessoryIcon={external ? "arrow.up.right" : "chevron.right"}
+      />
+    </PressableFeedback>
   );
 }

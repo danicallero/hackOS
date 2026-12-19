@@ -14,3 +14,37 @@ index 2345734..6c255b0 100644
    [self emitOnBlurEvent];
    [self hideCancelButton];
  }
+diff --git a/ios/RNSScreenStackHeaderConfig.mm b/ios/RNSScreenStackHeaderConfig.mm
+--- a/ios/RNSScreenStackHeaderConfig.mm
++++ b/ios/RNSScreenStackHeaderConfig.mm
+@@ -660,6 +660,30 @@
+ 
+   if (shouldHide) {
+     navitem.title = config.title;
++
++    // Hiding the bar as part of a transition lays the leaving screen's back item out again at the screen's edge,
++    // seen on a slow swipe back to a screen without a bar (iOS 26+). With a transition running the bar fades along with
++    // it and hides once it ends; a cancelled swipe leaves it as it was.
++    id<UIViewControllerTransitionCoordinator> coordinator = navctr.transitionCoordinator;
++    if (animated && coordinator != nil && !wasHidden) {
++      static char hideRegisteredKey;
++      if (objc_getAssociatedObject(coordinator, &hideRegisteredKey) == nil) {
++        objc_setAssociatedObject(coordinator, &hideRegisteredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++        UINavigationBar *bar = navctr.navigationBar;
++        __weak UINavigationController *weakNavctr = navctr;
++        [coordinator
++            animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
++              bar.alpha = 0;
++            }
++            completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
++              if (!context.isCancelled) {
++                [weakNavctr setNavigationBarHidden:YES animated:NO];
++              }
++              bar.alpha = 1;
++            }];
++      }
++      return;
++    }
+ 
+     // Setting navigation bar visibility is split to mitigate iOS 26 bug with bar button items.
+     [navctr setNavigationBarHidden:YES animated:animated];

@@ -92,3 +92,9 @@ export const pointer = {
 
 /** Minimum touch target (Apple HIG 44 pt; Android 48 dp is covered by hitSlop). */
 export const MIN_TARGET = 44;
+
+/**
+ * A Settings-style list row: room for a label and a one-line subtitle, over the 44 pt minimum
+ * (Apple HIG, lists and tables).
+ */
+export const ROW_MIN_HEIGHT = 52;

@@ -34,6 +34,11 @@ export function canViewStaffStatistics(capabilities: string[]): boolean {
   return isOperator(capabilities) || has(capabilities, CAPABILITIES.LOGISTICS_STATS);
 }
 
+/** H27: event-wide figures, the same gate as `GET /api/logistics/stats`. */
+export function canViewEventStatistics(capabilities: string[]): boolean {
+  return has(capabilities, CAPABILITIES.LOGISTICS_STATS);
+}
+
 /**
  * #935: global sponsor administrators link NFC tags to sponsor stands by
  * tapping them. The same `sponsors:manage` gate as the web Stands page.

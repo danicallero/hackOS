@@ -522,10 +522,8 @@ export function DiaryScreen() {
         available={person !== null}
         photoUrl={person?.photoUrl ?? null}
         headline={person?.headline}
-        detail={
-          entry.note ?? (person?.projects.map((project) => project.name).join(", ") || undefined)
-        }
-        detailIsNote={Boolean(entry.note)}
+        // #935: the note stays private behind its own sheet, not previewed in the list.
+        detail={person?.projects.map((project) => project.name).join(", ") || undefined}
         starred={entry.starred}
         busy={busyKeys.has(`entry:${entry.id}`)}
         href={person ? personHref(person.userId) : undefined}
@@ -591,11 +589,10 @@ export function DiaryScreen() {
     <DiaryNoteEditor
       visible={noteTarget !== null}
       initialNote={noteInitial}
+      photoUrl={noteTarget?.entry.person?.photoUrl}
       onClose={() => setNoteTarget(null)}
       onSave={(note) => {
-        const target = noteTarget;
-        setNoteTarget(null);
-        if (target) void updatePerson(target.entry, { note });
+        if (noteTarget) void updatePerson(noteTarget.entry, { note });
       }}
     />
   );
@@ -810,6 +807,7 @@ export function DiaryScreen() {
             <WalletCircle
               testID="diary-help"
               symbol="questionmark.circle"
+              symbolSize={28}
               label={t("diaryHowItWorks")}
               onPress={tutorial.show}
             />
