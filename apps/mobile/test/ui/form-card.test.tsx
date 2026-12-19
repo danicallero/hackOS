@@ -1,0 +1,78 @@
+import { fireEvent, screen } from "@testing-library/react-native";
+import { StyleSheet, View } from "react-native";
+import { renderMobile } from "./render";
+
+let mockSideInsets = { left: 0, right: 0 };
+jest.mock("@/lib/vertical-bar-edge", () => ({
+  SideInsetsAppliedContext: require("react").createContext(false),
+  SurfaceInsetsContext: require("react").createContext(null),
+  useCardChromeTop: () => 47 + 18,
+  useSideInsets: () => mockSideInsets,
+}));
+jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
+
+import { FormCard, IMMERSIVE_HEADER_BAND, RisingFormCard } from "@/components/form-card";
+
+function Card({ dirty, onClosed }: { dirty: boolean; onClosed: () => void }) {
+  return (
+    <RisingFormCard dirty={dirty} onClosed={onClosed}>
+      <FormCard
+        ambient={<View testID="wash" style={StyleSheet.absoluteFill} />}
+        onClose={onClosed}
+        onSave={() => {}}
+        saveDisabled={false}
+        saving={false}
+        scrollTestID="form-card-scroll"
+        title="Edit profile"
+      >
+        <View />
+      </FormCard>
+    </RisingFormCard>
+  );
+}
+
+describe("FormCard (H55, #935)", () => {
+  afterEach(() => {
+    mockSideInsets = { left: 0, right: 0 };
+  });
+
+  it("runs the wash under the side column and keeps the rows clear of it", async () => {
+    mockSideInsets = { left: 0, right: 64 };
+    await renderMobile(<Card dirty={false} onClosed={jest.fn()} />);
+    expect(StyleSheet.flatten(screen.getByTestId("wash").props.style)).toMatchObject({
+      left: 0,
+      right: 0,
+    });
+    const rows = StyleSheet.flatten(
+      screen.getByTestId("form-card-scroll").props.contentContainerStyle,
+    );
+    expect(rows.paddingLeft).toBe(16);
+    expect(rows.paddingRight).toBe(16 + 64);
+    expect(rows.paddingTop).toBe(47 + 18 + IMMERSIVE_HEADER_BAND);
+  });
+
+  it("centers the title between the X and the checkmark at the card's chrome top", async () => {
+    await renderMobile(<Card dirty={false} onClosed={jest.fn()} />);
+    const title = StyleSheet.flatten(
+      screen.getByRole("header", { name: "Edit profile" }).props.style,
+    );
+    expect(title.textAlign).toBe("center");
+    expect(title.top).toBe(47 + 18);
+    expect(title.left).toBe(title.right);
+    expect(screen.getByRole("button", { name: "cancel" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "save" })).toBeTruthy();
+  });
+
+  it("leaves the route once from the X, clean (after its slide) or through the route's guard", async () => {
+    const clean = jest.fn();
+    await renderMobile(<Card dirty={false} onClosed={clean} />);
+    await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
+    expect(clean).toHaveBeenCalledTimes(1);
+
+    const dirty = jest.fn();
+    screen.unmount();
+    await renderMobile(<Card dirty onClosed={dirty} />);
+    await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
+    expect(dirty).toHaveBeenCalledTimes(1);
+  });
+});

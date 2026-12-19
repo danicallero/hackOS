@@ -722,6 +722,14 @@ function RootLayoutNav({
   const helpGlassSheetOptions = glassSheetOptions(noSidePadding);
   // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
   const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
+  // Every whole-screen form (`FormCard`): a card that animates and drags itself over the page below.
+  const formCardOptions = {
+    animation: "none",
+    contentStyle: { ...noSidePadding, backgroundColor: "transparent" },
+    gestureEnabled: false,
+    headerShown: false,
+    presentation: "transparentModal",
+  } as const;
   // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
   const onboardingOptions = {
     contentStyle: noSidePadding,
@@ -846,17 +854,7 @@ function RootLayoutNav({
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
             <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
             <Stack.Screen name="help-desk/requester/[id]" options={profileOptions} />
-            <Stack.Screen
-              name="help-desk/new-request"
-              options={{
-                // The creator is a card that animates and drags itself, as form-screen.
-                animation: "none",
-                contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
-                gestureEnabled: false,
-                headerShown: false,
-                presentation: "transparentModal",
-              }}
-            />
+            <Stack.Screen name="help-desk/new-request" options={formCardOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
@@ -926,28 +924,15 @@ function RootLayoutNav({
               sheetGrabberVisible: true,
             }}
           />
-          <Stack.Screen
-            name="form-screen"
-            options={{
-              // The content is a card that animates and drags itself over the page below.
-              animation: "none",
-              contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
-              gestureEnabled: false,
-              headerShown: false,
-              presentation: "transparentModal",
-            }}
-          />
-          <Stack.Screen
-            name="networking-profile"
-            options={{
-              contentStyle: noSidePadding,
-              headerShown: false,
-              presentation: "fullScreenModal",
-            }}
-          />
+          <Stack.Screen name="form-screen" options={formCardOptions} />
+          <Stack.Screen name="networking-profile" options={formCardOptions} />
         </Stack.Protected>
         <Stack.Protected guard={authenticated && (canEnterApp || helperAccess.eligible)}>
-          <Stack.Screen name="helper-profile" options={{ headerShown: true }} />
+          <Stack.Screen
+            name="helper-profile"
+            // H61: with event access it is the public profile editor; without, the mentor's home.
+            options={me?.hasEventAccess ? formCardOptions : { headerShown: true }}
+          />
           <Stack.Screen name="help-challenges" options={helpGlassSheetOptions} />
           <Stack.Screen name="help-topics" options={helpGlassSheetOptions} />
           <Stack.Screen name="help-helper-challenges" options={helpGlassSheetOptions} />
