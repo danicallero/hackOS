@@ -136,6 +136,8 @@ export default function OnboardingJourneyScreen() {
   const [error, setError] = useState<Error | null>(null);
   // H61: accepted mentors are not offered a way to turn mentoring down.
   const [mentorOptOut, setMentorOptOut] = useState(false);
+  // Only what the server still lets the person put off offers "Remind me later".
+  const [deferrable, setDeferrable] = useState<ReadonlySet<OnboardingStep>>(new Set());
   const [companies, setCompanies] = useState<OnboardingCompany[]>([]);
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
   const [index, setIndex] = useState(-1);
@@ -160,6 +162,11 @@ export default function OnboardingJourneyScreen() {
         ),
       );
       setCompanies(journey.companies ?? []);
+      setDeferrable(
+        new Set(
+          journey.steps.filter((item) => item.actions.includes("defer")).map((item) => item.step),
+        ),
+      );
       setQueue(journeySteps(journey, me, local));
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error("Failed to load"));
@@ -216,6 +223,7 @@ export default function OnboardingJourneyScreen() {
   const page = {
     dragging,
     decided,
+    deferrable,
     mentorOptOut,
     data,
     forward,
@@ -292,6 +300,7 @@ const PhaseFractionContext = createContext<(fraction: number | null) => void>(()
 
 const PageContext = createContext<{
   mentorOptOut: boolean;
+  deferrable: ReadonlySet<OnboardingStep>;
   dragging: boolean;
   decided: Map<OnboardingStep, OnboardingStatus>;
   data: StepData;
@@ -805,7 +814,8 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
   const { me } = useMeContext();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const decided = useContext(PageContext)?.decided;
+  const page = useContext(PageContext);
+  const decided = page?.decided;
   async function run(task: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -826,10 +836,16 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     busy,
     error,
     run,
-    later: () =>
-      run(async () => {
-        if (!decided?.has(step)) await decideStep(step, "defer");
-      }),
+    /** "Remind me later", while the server still lets the step be put off. */
+    exit: page?.deferrable.has(step)
+      ? {
+          disabled: busy,
+          onPress: () =>
+            void run(async () => {
+              if (!decided?.has(step)) await decideStep(step, "defer");
+            }),
+        }
+      : undefined,
     answer: (action: "complete" | "skip" | "decline", before?: () => Promise<unknown>) =>
       run(async () => {
         await before?.();
@@ -871,7 +887,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
                 await refetch();
               }),
           }}
-          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
+          later={decide.exit}
         >
           <Failure error={decide.error} />
         </Dock>
@@ -1033,7 +1049,7 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
               );
             },
           }}
-          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
+          later={decide.exit}
         >
           <Failure error={decide.error} />
         </Dock>
@@ -1104,7 +1120,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
               router.push("/helper-profile");
             },
           }}
-          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
+          later={decide.exit}
         >
           <Failure error={decide.error} />
         </Dock>
@@ -1133,7 +1149,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
                 rsvps.changed ? rsvps.save() : Promise.resolve(),
               ),
           }}
-          later={{ disabled: decide.busy, onPress: () => void decide.later() }}
+          later={decide.exit}
         />
       }
     >
@@ -1213,7 +1229,7 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
     schedule: t("notificationsActivityReminders"),
     challenge: t("notificationsChallenges"),
   };
-  const later = { disabled: decide.busy, onPress: () => void decide.later() };
+  const later = decide.exit;
   if (!prefs || !effective || !draft || !deviceChecked || phase === null)
     return (
       <StepPage key="loading" actions={<Dock later={later} />}>

@@ -449,6 +449,8 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("announcements")).toBeTruthy();
+    // The server no longer lets this step be put off: Continue is the only way on.
+    expect(screen.queryByLabelText("Remind me later")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Continue"));
     expect((await screen.findByLabelText("Queue calls")).props.disabled).toBeFalsy();
     await fireEvent.press(screen.getByLabelText("Continue"));

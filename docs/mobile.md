@@ -956,7 +956,8 @@ they are not device screenshots or proof of native toolbar behavior.
   Every step has the same dock (H59, H61, H73): Back at the leading edge and one primary,
   "Continue", which stays disabled (`accessibilityState.disabled`) until the step's
   completion condition holds; the only other exit is the same quiet "Remind me later",
-  which records `defer` and leaves. Skip appears nowhere on mobile: the one truly optional
+  which records `defer` and leaves. It is offered only while the step's server `actions`
+  include `defer` (the web's `STEP_EXITS`). Skip appears nowhere on mobile: the one truly optional
   step (share) stays on the web.
 
   | Step | Continue enabled when | Exits |
