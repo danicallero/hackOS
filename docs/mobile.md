@@ -945,20 +945,43 @@ they are not device screenshots or proof of native toolbar behavior.
   disabled, and offline the last cached plan is shown read-only.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
-  one step at a time: food, public profile, mentor profile, RSVP and email
+  one step at a time: food, public profile, mentor profile, meals and activities and
   notifications. It and `/notification-onboarding` take the full screen and cannot
   be swiped or backed away; their own actions leave them. Only `pending` and `deferred` steps are offered, so anything
-  completed on any device, skipped or declined never returns. "Remind me later" is
-  the same card in the same place on the intro and every step; the step comes back
-  the next time the app is opened from scratch. Food and
-  RSVP open with why the organization asks. Public
-  profile and mentor start with why, and each way out (opting out, not
-  being a mentor, later) says what it means under its label; not being a mentor is
-  only offered in the mentor step; opting out of the
-  public profile saves it hidden with `completeOnboarding`. Both complete only after
-  the profile is actually shared or published. Food answered elsewhere is read back
+  completed on any device, skipped or declined never returns. Every page carries the
+  edition's lockup (`BRAND_EVENT_LOCKUP` in `lib/brand-artwork.ts`, tinted to the
+  backdrop ink). The welcome says who the person joins as, from `me.attendanceKind`
+  ("You're joining as a representative of Faro Data and Orbital Labs" from the
+  journey's `companies`), then "Start" with a quiet "Remind me later" above it.
+  Every step has the same dock (H59, H61, H73): Back at the leading edge and one primary,
+  "Continue", which stays disabled (`accessibilityState.disabled`) until the step's
+  completion condition holds; the only other exit is the same quiet "Remind me later",
+  which records `defer` and leaves. Skip appears nowhere on mobile: the one truly optional
+  step (share) stays on the web.
+
+  | Step | Continue enabled when | Exits |
+  |---|---|---|
+  | Welcome | always ("Start") | Remind me later |
+  | Food and allergies | an answer: no restrictions, or at least one restriction or note | Remind me later |
+  | Food review (this phone only) | always; "Change" beside it while still editable | none |
+  | Public profile | one of the two answers is chosen | Remind me later |
+  | Mentor profile | one of the two answers is chosen (preselected when turning down is not allowed) | Remind me later |
+  | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
+  | Notifications | always, in every phase | Remind me later |
+  | Completion (sponsor representatives only) | always: "Go to {company}", or "Go to my companies" with a choice of company | none |
+
+  The choice steps open with why, then the two answers as single-choice cards (the way
+  out says what it means under its label; not being a mentor is only offered when the
+  server allows `decline`). Continue on "Set up my profile" or "Yes, I want to help"
+  opens the editor, whose own consent action publishes; the step completes once the
+  profile is actually shared or published. Continue on the way out records `decline`
+  (opting out of the public profile also saves it hidden). People who are not
+  participants (`attendsAsParticipant`) read neutral scan copy, the mentor step's
+  "Mentoring is not judging" point, and in the public profile editor "What you do"
+  with no project switch. Food answered elsewhere is read back
   once per phone, with Change while it is still editable and a pointer to the staff
-  once it is locked. The notifications step first registers this
+  once it is locked. Meals and activities are grouped by day, each with its time, place
+  and "Answers close …". The notifications step first registers this
   phone for push; when it is registered it walks three sub-steps with the same
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
@@ -966,7 +989,9 @@ they are not device screenshots or proof of native toolbar behavior.
   (queue email stays on), and the same when the permission is refused here even if
   another phone is registered; the step then says so and offers the system settings (or
   Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
-  email is never judged on an earlier state. Identity and the share card stay on the web.
+  email is never judged on an earlier state. After the last step a sponsor
+  representative gets a completion page that hands them to their company (`/companies/:id`);
+  everyone else simply leaves. Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
   steps are open, only in the foreground, and not when a link, widget, shortcut or
   notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
@@ -2040,13 +2065,14 @@ access). The checkmark saves the card; the help desk settings are always live. T
 renders as an accent pill. Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
-switch on, and the screen mirrors it; unpublishing leaves sharing as is); for a company's
-representative, a switch to take only requests about its challenges
-(`ownChallengesOnly`), which hides the next row while it is on; for
-any eligible helper with challenges in the event, a "Challenge alerts" row
-(All requests, or the chosen challenge names) that opens the same searchable
-multi-select sheet used by the request creator (`challengeIds`; none selected
-= every request; the checkmark saves the draft, Close discards it); the
+switch on, and the screen mirrors it; unpublishing leaves sharing as is); one
+"Request alerts" select (H66) over the stored pair, shown when there is more than one
+option: every challenge (`ownChallengesOnly` off, `challengeIds` cleared), only the
+company's challenges (representatives only: `ownChallengesOnly` on, the stored list
+kept) or only some challenges (with challenges in the event). "Only some" opens the same
+searchable multi-select sheet used by the request creator, and while it is the choice a
+"Challenge alerts" row lists the chosen names and reopens it (`challengeIds`; none
+selected = every request; the checkmark saves the draft, Close discards it); the
 categories; then
 "When you plan to be here" (`availability-timeline.tsx`), the web timeline on
 a phone: one 24-hour line per hacking day (`planDays` from `suggestedInterval`:
@@ -3338,7 +3364,7 @@ request notifies the other participants once, with a deep link to the request.
 
 ## Personal RSVP answers (H59)
 
-Account shows an RSVP navigation row at the end of Event data only when
+Account shows a "Meals and activities" navigation row (RSVP) at the end of Event data only when
 `GET /api/me/rsvps` offers the person at least one activity. Role targeting is
 resolved by the API; event access alone does not show the row.
 It pushes `/(tabs)/others/rsvps`, a subpage in the same native stack as
@@ -3346,11 +3372,10 @@ notification preferences, drawn as the onboarding's RSVP step: the same
 ceremony wash, drifting symbol, lead and glass cards, its large title on the page
 and only the native Back item in a transparent bar. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
-with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
-whatever is still open and unanswered in one tap, and can be undone before saving;
-the onboarding step and the next-entry sheet have it too. Each activity is its own card: a
-round glyph (a meal's fork and knife, otherwise a calendar), the name, its date and place on one
-line, the description, then the choices as three pills (the chosen one solid light with dark
+with explicit Yes / No / Not sure choices; there is no bulk answer. Activities are grouped
+under their day, and each is its own card: a
+round glyph (a meal's fork and knife, otherwise a calendar), the name, its time and place on one
+line, the description, then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
 text: on a tinted card a segmented control's track and thumb barely show). Closed or cached offline answers are read-only: the
 choices stay visible, greyed out with the answer still selected, and a closed one says so under
 them with a lock. An empty offer list has an explicit empty state; read errors

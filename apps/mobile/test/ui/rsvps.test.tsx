@@ -290,41 +290,19 @@ describe("Account RSVP subpage (H59)", () => {
     expect(mockApiFetch).not.toHaveBeenCalledWith("/api/me/meal-plan", expect.anything());
   });
 
-  it("marks only what is unanswered as Not sure in one tap, and takes it back", async () => {
-    const talk = { ...workshop, activityId: 14, name: "Talk" };
-    const party = { ...workshop, activityId: 15, name: "Party", answer: "no" };
-    const closed = { ...workshop, activityId: 16, name: "Closed", locked: true };
-    routeApi({
-      "GET /api/me/rsvps": () => ({ items: [lunch, dinner, workshop, talk, party, closed] }),
-    });
+  it("groups the activities by day, says until when each takes answers and has no bulk answer", async () => {
+    const party = { ...workshop, activityId: 15, name: "Party", date: "2030-10-19T12:00:00.000Z" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [lunch, dinner, workshop, party] }) });
     await renderMobile(<RsvpsScreen />);
-    await act(async () => fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes")));
-    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUnsure")));
+    await screen.findByText("Party");
+    const days = screen
+      .getAllByRole("header")
+      .map((header) => header.props.children)
+      .filter((text) => /2030|October|17|19/.test(String(text)));
+    expect(days).toHaveLength(2);
+    expect(screen.getAllByText("rsvpAnswerBy")).toHaveLength(3);
+    expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
     expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
-    expect(bodyOf("PUT", "/api/me/rsvps")).toBeUndefined();
-
-    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUndo")));
-    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUnsure")));
-    await act(async () => fireEvent.press(screen.getByLabelText("Talk: rsvpYes")));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({
-      answers: [
-        { activityId: 11, answer: "yes" },
-        { activityId: 13, answer: "unsure" },
-        { activityId: 14, answer: "yes" },
-      ],
-    });
-  });
-
-  it("leaves the marked activities unanswered after undoing", async () => {
-    await renderMobile(<RsvpsScreen />);
-    await act(async () => fireEvent.press(await screen.findByLabelText("Lunch: rsvpYes")));
-    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUnsure")));
-    await act(async () => fireEvent.press(screen.getByLabelText("rsvpMarkRestUndo")));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "save" })));
-    expect(bodyOf("PUT", "/api/me/rsvps")).toEqual({
-      answers: [{ activityId: 11, answer: "yes" }],
-    });
   });
 
   it("shows errors and reloads offers after a rejected save", async () => {
