@@ -394,16 +394,18 @@ file name and a Download button instead.
 first write, when no profile row exists yet), refuses removal-pending accounts
 with 409 and non-attendees with 403, then upserts. An owner `PUT` with
 `completeOnboarding: true` stamps completion once, under the
-same lock and audit transaction, including when every sharing setting stays hidden.
+same lock, including when every sharing setting stays hidden.
 A `PUT` that repeats the stored settings (or the hidden defaults, without a row),
-and does not newly complete onboarding, writes nothing, is not
-audited and broadcasts nothing. Every other `PUT` writes one `audit_log` row
-(`public_profile.updated`) in the same transaction, recording the changed field
-names and visibility before/after but never the free text or links. CV uploads
-and removals write the same action with `changedFields: ["cv"]` (plus
-`shareCv` when removal stops sharing), never the file name. Photo uploads and
-removals write `user.photo_updated` / `user.photo_removed` on the `user`
-entity with only `hasPhoto` before/after. Moderation writes
+and does not newly complete onboarding, writes nothing and broadcasts nothing.
+A staff `PUT`, and an owner `PUT` that changes `directoryVisible` or `shareCv`
+(consent), writes one `audit_log` row (`public_profile.updated`) in the same
+transaction, recording the changed field names and visibility before/after but
+never the free text or links; the owner's other edits are not audit events
+(see `audit-trail.md`). A CV upload is not audited; a removal by staff, or by the
+owner while it was shared, writes the same action with `changedFields: ["cv"]`
+(plus `shareCv` when it stops sharing), never the file name. Staff photo uploads
+and removals write `user.photo_updated` / `user.photo_removed` on the `user`
+entity with only `hasPhoto` before/after; the owner's own are not audited. Moderation writes
 `public_profile.moderated` with the staff reason and answers 409 for an account
 being removed.
 
@@ -470,7 +472,7 @@ Staff writes use the owner's row lock and refuse pending account removal;
 they do not require the target to retain event access. Audit records identify
 the staff actor, source `admin` and changed fields without retaining profile
 text, links or filenames. Repeating unchanged settings writes and broadcasts
-nothing. The existing photo removal route records its own audit entry.
+nothing. The staff photo removal route records its own audit entry.
 The legacy hide-and-clear route also enforces the synthetic-account boundary.
 
 Project data shows a member's photo under the same rule as the public profile:
