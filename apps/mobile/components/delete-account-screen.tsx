@@ -835,7 +835,7 @@ function RemovalPage({
         <ErrorToast
           error={error}
           onDismiss={onDismissError ?? (() => undefined)}
-          top={insets.top + space.sm}
+          top={insets.top + BAR_HEIGHT + space.sm}
         />
       ) : null}
     </View>
