@@ -525,17 +525,24 @@ export function AuthButton({
   onPress,
   disabled = false,
   busy = false,
+  destructive = false,
   testID,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+  /** An action that cannot be undone: red text on the light pill. */
+  destructive?: boolean;
   testID?: string;
 }) {
   const inverted = Boolean(useInk().scheme);
   const background = inverted ? colors.onBackdrop : colors.primaryAction;
-  const foreground = inverted ? colors.onBackdropInverse : colors.primaryActionText;
+  const foreground = destructive
+    ? colors.destructiveFill
+    : inverted
+      ? colors.onBackdropInverse
+      : colors.primaryActionText;
   return (
     <PressableFeedback
       accessibilityLabel={label}

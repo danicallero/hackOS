@@ -1690,6 +1690,12 @@ architecture: [`mobile.md`](./mobile.md).**
   whose label also opens a page shows a chevron after the label and a hairline divider before
   its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
   group whose other rows have none.
+- **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
+  plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
+  light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.
+- **A pinned action floats.** An action held at the bottom of a wash page has no backing panel:
+  a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
+  and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
   list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
   cards, `none` when the control draws its own) replaces ad-hoc

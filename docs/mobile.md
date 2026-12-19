@@ -981,12 +981,18 @@ they are not device screenshots or proof of native toolbar behavior.
   re-authentication needs a live server. The overview is grouped into Profile, Contact, Event
   details, App, Account, and Session; staff with personal logistics-statistics
   access or `sponsors:manage` also see a Staff section (Statistics and Company
-  tags respectively, [below](#company-tags-935)). Its Storage row opens
+  tags respectively, [below](#company-tags-935)). Statistics, Storage, Legal and Delete
+  account are drawn like Notifications and RSVP (`components/wash-page.tsx`: a wash, a drifting
+  symbol, the large title on the page, Back alone in a transparent bar) with plain rows and no
+  icon tiles: Statistics on the activity wash, Storage on the games wash, Legal on the workshop
+  wash, and Delete account on a red `destructive` wash (`PAGE_MESH` in
+  `components/activity-hero.tsx`, not a category); its code step keeps a fixed layout above the
+  keyboard over the same wash. Its Storage row opens
   `app/others/storage.tsx`, which contains storage controls only. Staff
   Statistics opens `app/others/statistics.tsx`, with personal scan
   counts and a link to scan history; Legal opens
-  `app/others/legal.tsx`, which keeps the privacy policy and terms links
-  together with Open-source licenses (`app/(tabs)/others/licenses/`,
+  `app/others/legal.tsx`, which keeps the privacy policy and terms links (marked as leaving the
+  app with `arrow.up.right`) together with Open-source licenses (`app/(tabs)/others/licenses/`,
   `components/licenses-screen.tsx`): every npm package in the shipped
   JavaScript bundle with its notice truncated to four lines and a link to its
   source repository (from the manifest's `repository`, else `homepage`), under
@@ -1002,16 +1008,25 @@ they are not device screenshots or proof of native toolbar behavior.
   indicator or verification modal. Deletion has no offline fallback — if the
   eligibility fetch fails, the screen shows a plain "no internet connection"
   message (deletion cannot proceed without a live server) and recovers on its
-  own via pull-to-refresh or reconnection, with no retry button. It keeps the server-selected distinction
-  between full account deletion and account closure with anonymous audit-data
-  retention (H54), while the user-facing action remains "Delete my account".
-  The first screen discloses the possible retained audit fields; the second
-  uses a native six-digit code field, a cooldown-protected resend action, and
-  high-contrast inline errors for incorrect, expired, and failed requests. Its
-  verification layout is intentionally fixed and non-scrollable: the input
-  stays anchored below the native header, keyboard avoidance resizes the lower
-  action area, and the destructive warning/button reserve space above the
-  floating tab bar.
+  own via pull-to-refresh or reconnection, with no retry button. Both steps sit on the red
+  `destructive` wash, the drifting symbol the page's only glyph, with the action floating over
+  the page (`AuthButton destructive`, no backing panel: a soft bottom `TopEdgeBlur` and bottom
+  padding the action's height let the last line scroll clear above it). The first step is plain
+  grouped lists driven entirely by the eligibility (H54), never inferred on the device: a lead of
+  what is lost (ticket and place only with `activeEventConsequences`) ending in the one sentence
+  on irreversibility; "What you lose" (participation and ticket with `activeEventConsequences`,
+  contacts and notes always, named certificates and ECTS only when anonymizing); then a list
+  titled by the outcome as the privacy policy words it ("Full deletion" for an account with no
+  event history, nothing kept; "Closure with anonymization" otherwise, with the retained audit
+  fields behind a disclosure) whose rows read in order (password with
+  `reauthenticationRequired`, else an emailed code with `securityPinRequired`; sign-out on every
+  device; the venue exit with `requiresVenueExit`; erasure; what stays), with the integrity note
+  as its footer under `integrityWarning`. The second step ("Enter the code") drops the drifting
+  symbol so nothing sits behind the field: six digit boxes sunk into the wash (`onBackdropWell`,
+  white digits and focus ring) over one hidden field with one-time-code autofill, or sign-in's
+  secure `AuthField` when `reauthenticationRequired`; a plain resend link with its cooldown; and
+  "Delete my account permanently", which rides just above the keyboard while it is open and asks
+  once more in a native destructive alert before sending.
   Each new visit starts at the consequence screen, even when a previous visit
   sent a code. The action remains available while the participant is inside;
   the API returns a pending-exit state, revokes access, and allows only the

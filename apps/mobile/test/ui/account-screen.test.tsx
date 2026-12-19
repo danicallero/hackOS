@@ -46,6 +46,14 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
+const mockAlert = jest.fn(
+  (_title: string, _body?: string, buttons?: Array<{ style?: string; onPress?: () => void }>) =>
+    buttons?.find((button) => button.style === "destructive")?.onPress?.(),
+);
+jest.mock("@/lib/alert", () => ({
+  alert: (...args: Parameters<typeof mockAlert>) => mockAlert(...args),
+}));
+
 jest.mock("@expo/ui/community/menu", () => {
   return { MenuView: ({ children }: { children: unknown }) => children };
 });
@@ -97,12 +105,21 @@ jest.mock("@/components/native-ui", () => {
         ReactLib.createElement(Native.Text, null, label),
         ReactLib.createElement(Native.Text, null, value),
       ),
-    Section: ({ title, children }: { title?: string; children: unknown }) =>
+    Section: ({
+      title,
+      footer,
+      children,
+    }: {
+      title?: string;
+      footer?: string;
+      children: unknown;
+    }) =>
       ReactLib.createElement(
         Native.View,
         null,
         title ? ReactLib.createElement(Native.Text, null, title) : null,
         children,
+        footer ? ReactLib.createElement(Native.Text, null, footer) : null,
       ),
     Separator: () => ReactLib.createElement(Native.View),
     StatusPill: ({ children }: { children: unknown }) =>
@@ -177,40 +194,41 @@ jest.mock("@/lib/i18n", () => {
       accountAccredited: "Accredited",
       accountContact: "Contact",
       accountDeleteSection: "Delete account",
-      accountDeleteIntro:
-        "Deleting your hackOS account is permanent. Your personal information will be removed from hackOS.",
-      accountDeleteOutcomeTitle: "Deletion outcome",
-      accountDeleteFullOutcomeTitle: "Full account deletion",
-      accountDeleteFullOutcomeDescription:
-        "Your account, identity, and personal information will be removed from hackOS.",
-      accountDeleteAnonymizedOutcomeTitle: "Account closure with anonymization",
-      accountDeleteAnonymizedOutcomeDescription:
-        "Your account and identity will be removed, while anonymous HackUDC audit data may remain for event auditing without a link to you.",
-      accountDeleteWhatHappens: "What happens when you delete your account",
-      accountDeleteIdentityConsequence: "Your account and identity are removed from hackOS.",
-      accountDeleteParticipationConsequence:
-        "If you're participating in HackUDC, your participation ends immediately.",
+      accountDeleteOutcomeDelete: "Full deletion",
+      accountDeleteOutcomeDeleteBody: "Nothing is kept.",
+      accountDeleteOutcomeAnonymize: "Closure with anonymization",
+      accountDeleteOutcomeAnonymizeBody: "Anonymous audit data stays.",
+      accountDeleteIntegrityWarning: "Staff will reconcile records.",
+      accountDeleteParticipationConsequence: "Your HackUDC participation ends at once.",
       accountDeleteDocumentationConsequence:
-        "GPUL won't be able to issue participation or ECTS documentation linked to you afterward.",
-      accountDeleteAnonymousDataTitle: "Anonymous event data",
-      accountDeleteAnonymousDataDescription:
-        "GPUL may keep anonymous attendance and demographic data required for HackUDC event auditing. This data will no longer be linked to your identity.",
+        "No named participation or ECTS certificates afterwards.",
       accountDeleteRetainedDisclosure: "See what data may be retained",
       accountDeleteRetainedDisclosureHide: "Hide retained data",
       accountDeleteVenueExitWarning:
         "You're recorded as inside the HackUDC venue. GPUL event staff must record your exit before hackOS can finish deleting your account.",
       accountDeleteContinue: "Continue to delete account",
-      accountDeleteAction: "Delete my account",
+      accountDeleteAction: "Delete my account permanently",
+      accountDeleteConfirmAlertTitle: "Delete your account?",
+      accountDeleteLead: "You'll lose your account and everything in it.",
+      accountDeleteLeadActive: "You'll lose your account, your ticket and your place at HackUDC.",
+      accountDeleteIrreversible: "This can't be undone.",
+      accountDeleteWhatYouLose: "What you lose",
+      accountDeleteWhatHappens: "What happens",
+      accountDeleteLoseTicket: "Your ticket and your badge.",
+      accountDeleteLoseContacts: "Your contacts and your notes on them.",
+      accountDeleteStepPassword: "You confirm with your password.",
+      accountDeleteStepCode: "You confirm with a code we email you.",
+      accountDeleteStepSignOut: "You're signed out on every device at once.",
+      accountDeleteStepErase: "Your profile, photo, CV and personal details are erased.",
       accountDeleteConfirmTitle: "Confirm account deletion",
-      accountDeleteVerificationBody:
-        "We've sent a 6-digit verification code to your verified email. Enter it below to confirm that you want to permanently delete your account.",
+      accountDeleteCodeTitle: "Enter the code",
+      accountDeleteVerificationBody: "We sent a 6-digit code to your email.",
       accountDeleteNoVerificationBody:
         "Your account is ready to be deleted. Confirm below to continue.",
       accountDeleteVerificationCodeLabel: "Security code",
       accountDeleteResendCode: "Resend code",
       accountDeleteResendIn: `Resend code in ${values?.seconds ?? ""}s`,
-      accountDeleteWarning:
-        "This can't be undone. If you're participating in HackUDC, deleting your account will also end your participation.",
+      accountDeleteWarning: "This can't be undone.",
       accountRetainedAge: "Age",
       accountRetainedGender: "Gender",
       accountRetainedUniversity: "University",
@@ -370,26 +388,20 @@ describe("account removal UI flow", () => {
     await renderMobile(<DeleteAccountScreen />);
 
     await waitFor(() => expect(mockFetchAccountRemovalEligibility).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByText(
-        "Deleting your hackOS account is permanent. Your personal information will be removed from hackOS.",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText("What happens when you delete your account")).toBeTruthy();
-    expect(screen.getByText("Full account deletion")).toBeTruthy();
+    expect(screen.getByText("Full deletion")).toBeTruthy();
+    expect(screen.getByText(/You'll lose your account and everything in it/)).toBeTruthy();
+    expect(screen.getByText(/This can't be undone\./)).toBeTruthy();
+    expect(screen.getByText(/You confirm with a code we email you/)).toBeTruthy();
+    expect(screen.queryByText("Your ticket and your badge.")).toBeNull();
     expect(screen.queryByText(/Step \d of \d/)).toBeNull();
-
-    await user.press(screen.getByRole("button", { name: "See what data may be retained" }));
-    expect(screen.getByText("Age")).toBeTruthy();
-    expect(screen.getByText("Verified venue-presence time")).toBeTruthy();
+    // A fresh account keeps nothing: no retained data, and no consequence that does not hold.
+    expect(screen.queryByRole("button", { name: "See what data may be retained" })).toBeNull();
+    expect(screen.queryByText("Your HackUDC participation ends at once.")).toBeNull();
 
     await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByText(
-        "We've sent a 6-digit verification code to your verified email. Enter it below to confirm that you want to permanently delete your account.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Enter the code")).toBeTruthy();
+    expect(screen.getByText("We sent a 6-digit code to your email.")).toBeTruthy();
     expect(screen.getByLabelText("Security code")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
@@ -398,7 +410,12 @@ describe("account removal UI flow", () => {
       new ApiError("The verification code is incorrect.", 400, "removal_pin_invalid"),
     );
     await user.type(screen.getByLabelText("Security code"), "123456");
-    await user.press(screen.getByRole("button", { name: "Delete my account" }));
+    await user.press(screen.getByRole("button", { name: "Delete my account permanently" }));
+    expect(mockAlert).toHaveBeenCalledWith(
+      "Delete your account?",
+      "This can't be undone.",
+      expect.any(Array),
+    );
 
     await waitFor(() => expect(screen.getByText("Enter the 6-digit security code.")).toBeTruthy());
     expect(screen.getByLabelText("Security code")).toBeTruthy();
@@ -406,13 +423,62 @@ describe("account removal UI flow", () => {
     await act(async () => {
       (mockFocusEffect.mock.calls[0]?.[0] as (() => void) | undefined)?.();
     });
-    expect(
-      screen.getByText(
-        "Deleting your hackOS account is permanent. Your personal information will be removed from hackOS.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Full deletion")).toBeTruthy();
     await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(2));
+  });
+
+  it("states anonymization and only the consequences that hold for the account (H54)", async () => {
+    mockFetchAccountRemovalEligibility.mockResolvedValue({
+      action: "anonymize",
+      reasonCode: "operational_history",
+      accessRevoked: true,
+      operationalHistoryRetained: true,
+      activeEventConsequences: true,
+      requiresVenueExit: true,
+      integrityWarning: false,
+      securityPinRequired: true,
+      reauthenticationRequired: false,
+    });
+    const user = userEvent.setup();
+    await renderMobile(<DeleteAccountScreen />);
+
+    expect(await screen.findByText("Closure with anonymization")).toBeTruthy();
+    expect(
+      screen.getByText(/You'll lose your account, your ticket and your place at HackUDC/),
+    ).toBeTruthy();
+    expect(screen.getByText("Your ticket and your badge.")).toBeTruthy();
+    expect(screen.getByText("Your HackUDC participation ends at once.")).toBeTruthy();
+    expect(
+      screen.getByText("No named participation or ECTS certificates afterwards."),
+    ).toBeTruthy();
+    expect(screen.getByText(/You're recorded as inside the HackUDC venue/)).toBeTruthy();
+    expect(screen.queryByText("Staff will reconcile records.")).toBeNull();
+
+    await user.press(screen.getByRole("button", { name: "See what data may be retained" }));
+    expect(screen.getByText("Age")).toBeTruthy();
+    expect(screen.getByText("Verified venue-presence time")).toBeTruthy();
+  });
+
+  it("asks for the password where the account must sign in again (H54)", async () => {
+    mockFetchAccountRemovalEligibility.mockResolvedValue({
+      action: "delete",
+      reasonCode: "fresh_account",
+      accessRevoked: true,
+      operationalHistoryRetained: false,
+      activeEventConsequences: false,
+      requiresVenueExit: false,
+      integrityWarning: true,
+      securityPinRequired: false,
+      reauthenticationRequired: true,
+    });
+    const user = userEvent.setup();
+    await renderMobile(<DeleteAccountScreen />);
+
+    expect(await screen.findByText("Staff will reconcile records.")).toBeTruthy();
+    expect(screen.getByText(/You confirm with your password/)).toBeTruthy();
+    await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
+    expect(await screen.findByLabelText("Current password")).toBeTruthy();
   });
 
   it("keeps secondary actions compact and refreshes when the photo opens", async () => {

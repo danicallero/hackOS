@@ -5,6 +5,7 @@ const mockFetchMyScanStats = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
+  useNavigation: () => ({ setOptions: jest.fn() }),
   useScrollToTop: jest.fn(),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));

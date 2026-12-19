@@ -531,22 +531,39 @@ export function ActionButton({
   const isDisabled = disabled || busy;
   const filledDestructive = variant === "filled" && destructive;
   const disabledFilledDestructive = filledDestructive && disabled && !busy;
-  const foreground = filledDestructive
-    ? disabledFilledDestructive
-      ? colors.tertiaryLabel
-      : colors.destructive
-    : variant === "filled"
-      ? colors.primaryActionText
+  // On a category wash the page's blue and red sink into the colour: the backdrop's own light
+  // tones keep the action legible, as `AuthButton` does there.
+  const onWash = Boolean(useInk().scheme);
+  const foreground = onWash
+    ? variant === "filled"
+      ? disabledFilledDestructive
+        ? colors.onBackdropTertiary
+        : colors.onBackdropInverse
       : destructive
-        ? colors.destructive
-        : colors.accent;
+        ? colors.onBackdropDestructive
+        : colors.onBackdrop
+    : filledDestructive
+      ? disabledFilledDestructive
+        ? colors.tertiaryLabel
+        : colors.destructive
+      : variant === "filled"
+        ? colors.primaryActionText
+        : destructive
+          ? colors.destructive
+          : colors.accent;
   const filledBackground =
     variant === "filled"
-      ? destructive
+      ? onWash
         ? disabledFilledDestructive
-          ? colors.elevatedSurface
-          : colors.surface
-        : colors.primaryAction
+          ? colors.onBackdropTrack
+          : destructive
+            ? colors.onBackdropDestructive
+            : colors.onBackdrop
+        : destructive
+          ? disabledFilledDestructive
+            ? colors.elevatedSurface
+            : colors.surface
+          : colors.primaryAction
       : undefined;
   return (
     <PressableFeedback
@@ -562,10 +579,11 @@ export function ActionButton({
         {
           alignItems: "center",
           backgroundColor: filledBackground,
-          borderColor: variant === "outlined" || filledDestructive ? colors.separator : undefined,
+          borderColor:
+            variant === "outlined" || (filledDestructive && !onWash) ? colors.separator : undefined,
           borderCurve: "continuous",
           borderRadius: variant === "plain" ? 0 : radius.control,
-          borderWidth: variant === "outlined" || filledDestructive ? 1 : 0,
+          borderWidth: variant === "outlined" || (filledDestructive && !onWash) ? 1 : 0,
           flexDirection: "row",
           gap: space.sm,
           justifyContent: "center",

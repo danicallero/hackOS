@@ -122,6 +122,12 @@ const SPECS = {
     android: () => "rgba(255, 255, 255, 0.13)",
     web: "rgba(255, 255, 255, 0.13)",
   },
+  /** A field sunk into the backdrop: dark enough for white characters on any wash, red included. */
+  onBackdropWell: {
+    ios: () => "rgba(0, 0, 0, 0.26)",
+    android: () => "rgba(0, 0, 0, 0.26)",
+    web: "rgba(0, 0, 0, 0.26)",
+  },
   /** Pointer hover wash for `row` controls (iPad/Mac pointer, Android mouse). */
   hover: {
     ios: () => Color.ios.quaternarySystemFill,

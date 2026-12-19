@@ -825,33 +825,21 @@ function RootLayoutNav({
             name="others/announcements"
             options={{ ...largeTitle, title: t("notificationsAnnouncements") }}
           />
-          <Stack.Screen
-            name="others/statistics"
-            options={{ ...largeTitle, title: t("accountStatistics") }}
-          />
+          <Stack.Screen name="others/statistics" options={washPageOptions} />
           <Stack.Screen name="others/stands" options={{ ...largeTitle, title: t("standsTitle") }} />
           <Stack.Screen name="others/stand/[id]" options={{ ...largeTitle, title: "" }} />
           <Stack.Screen
             name="others/sync-queue"
             options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
           />
-          <Stack.Screen
-            name="others/storage"
-            options={{ ...largeTitle, title: t("storageTitle") }}
-          />
-          <Stack.Screen
-            name="others/legal"
-            options={{ ...largeTitle, title: t("accountLegalTitle") }}
-          />
+          <Stack.Screen name="others/storage" options={washPageOptions} />
+          <Stack.Screen name="others/legal" options={washPageOptions} />
           <Stack.Screen
             name="others/licenses/index"
             options={{ ...compactTitle, title: t("legalLicenses") }}
           />
           <Stack.Screen name="others/licenses/[name]" options={compactTitle} />
-          <Stack.Screen
-            name="others/delete-account"
-            options={{ ...compactTitle, title: t("accountDeleteSection") }}
-          />
+          <Stack.Screen name="others/delete-account" options={washPageOptions} />
           <Stack.Screen name="others/person/[id]" options={profileOptions} />
           <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
