@@ -99,7 +99,7 @@ books first: pick an hour, describe the talk, book. Both are one save.
   the same time sit side by side, a lone one takes the whole width and height is
   duration. A free block says Book and what the hour is for (talk, workshop…)
   and opens the panel; once the company has no bookings left free blocks are
-  plain and inert, and the section says to ask the organisation for another.
+  plain and inert, and the section says no bookings are left.
   The company's own opens its talk; taken ones name the company (and its talk,
   while talks are shared) and references have no action. An hour without a
   place says so.

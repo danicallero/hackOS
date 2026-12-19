@@ -71,7 +71,7 @@ describe("SponsorScheduleTab (H68)", () => {
     query.others = null;
   });
 
-  it("shows other companies' talks only while the page is shared", async () => {
+  it("names other companies' talks on their hours only while the page is shared", async () => {
     query.others = {
       activities: [
         {
@@ -98,9 +98,12 @@ describe("SponsorScheduleTab (H68)", () => {
         </LocaleProvider>,
       ),
     );
-    expect(container.textContent).toContain("Their pitch");
     expect(hours("Globex")).toHaveLength(0);
-    expect(container.querySelector('[aria-label*="Globex keynote"]')).not.toBeNull();
+    const theirHour = container.querySelector(
+      '[data-calendar-track] [aria-label*="Globex keynote"]',
+    );
+    expect(theirHour?.textContent).toContain("Globex");
+    expect(container.textContent).not.toContain("Their pitch");
   });
 
   it("shows the organisation's instructions above the hours", async () => {
@@ -240,7 +243,7 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(query.refetch).toHaveBeenCalled();
   });
 
-  it("stops offering hours at the cap and says how to get another", () => {
+  it("stops offering hours at the cap and says why", () => {
     query.data = held(true);
     act(() => root.render(view));
     expect(hours("Reservar")).toHaveLength(0);
@@ -248,10 +251,8 @@ describe("SponsorScheduleTab (H68)", () => {
       '[data-calendar-track] [role="img"][aria-label*="Libre"]',
     );
     expect(closed?.textContent).toContain("Charla");
-    expect(closed?.className).not.toContain("border-dashed");
-    expect(container.textContent).toContain(
-      "No te quedan reservas; para otra, pídesela a la organización",
-    );
+    expect(closed?.className).not.toContain("border-chart-1");
+    expect(container.textContent).toContain("No te quedan reservas");
     expect(container.textContent).toContain("Our talk");
     expect(container.textContent).toContain("Grace Guest");
   });

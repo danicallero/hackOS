@@ -18,7 +18,6 @@ import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/s
 import { toast } from "@/lib/toast";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
-import { programmeTalks } from "./sponsor-programme";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
@@ -95,11 +94,6 @@ export function SponsorScheduleTab({
   const withoutHour = activities.filter((activity) => activity.scheduleId === null);
   const talks = companyTalks(data);
   const theirs = shared ? (others.data?.activities ?? []) : [];
-  const theirTalks = programmeTalks({
-    ...data,
-    slots: slots.filter((slot) => slot.claimedBy?.id !== enterpriseId),
-    activities: theirs,
-  }).filter((talk) => talk.activity);
 
   function done(booked: boolean) {
     setOpen(null);
@@ -139,9 +133,8 @@ export function SponsorScheduleTab({
       if (claimsLeft === 0) return { state: "closed", name: category, note: t("slotFree") };
       return {
         state: "free",
-        name: t("sponsorBook"),
-        detail: category,
-        add: true,
+        name: category,
+        action: t("sponsorBook"),
         onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
       };
     }
@@ -159,7 +152,8 @@ export function SponsorScheduleTab({
       const theirTalk = theirs.find((activity) => activity.scheduleId === slot.id);
       return {
         state: "other",
-        name: `${t("slotTaken")}, ${slot.claimedBy.name}`,
+        name: slot.claimedBy.name,
+        note: t("slotTaken"),
         detail: theirTalk && resolveScheduleText(theirTalk, language).title,
       };
     }
@@ -239,11 +233,6 @@ export function SponsorScheduleTab({
         </SectionCard>
       )}
 
-      {theirTalks.length > 0 && (
-        <SectionCard variant="plain" title={t("sponsorOtherTalks")}>
-          <SponsorTalks talks={theirTalks} detailed />
-        </SectionCard>
-      )}
       {shared && others.error && !others.data ? (
         <ContextualError message={apiErrorText(others.error, t, t("couldNotLoadSchedule"))} />
       ) : null}
