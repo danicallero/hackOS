@@ -101,8 +101,12 @@ export const sponsorSlotsApi = {
   workspaceOf,
   programme: (signal?: AbortSignal) =>
     api.get<SponsorProgrammeData>("/api/schedule/sponsor-slots", { signal }),
-  others: (signal?: AbortSignal) =>
-    api.get<Pick<SponsorProgrammeData, "activities">>("/api/sponsor-activities", { signal }),
+  /** Every company's but `enterpriseId`'s, the one being planned for (H71). */
+  others: (enterpriseId: number, signal?: AbortSignal) =>
+    api.get<Pick<SponsorProgrammeData, "activities">>(
+      `/api/sponsor-activities?enterpriseId=${enterpriseId}`,
+      { signal },
+    ),
   claim: (enterpriseId: number, slotId: number) =>
     api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`, undefined, once()),
   release: (enterpriseId: number, slotId: number) =>

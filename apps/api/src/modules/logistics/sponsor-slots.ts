@@ -175,12 +175,16 @@ export async function listActivities(enterpriseId: number) {
 }
 
 /** H71: what the other companies entered. Speakers travel as names, never as accounts. */
-export async function listOtherCompanyActivities(userId: number) {
+/**
+ * H71: `viewing` names the company being planned for. Leaving out only that one
+ * adds nothing the caller could not already read as a representative.
+ */
+export async function listOtherCompanyActivities(userId: number, viewing?: number) {
   const { rows: own } = await pool.query<{ enterprise_id: number }>(
     `SELECT enterprise_id FROM sponsors WHERE user_id = $1`,
     [userId],
   );
-  const mine = new Set(own.map((row) => row.enterprise_id));
+  const mine = new Set(viewing ? [viewing] : own.map((row) => row.enterprise_id));
   const others = new Map(
     (await listEnterprises(userId))
       .map((row) => [Number(row.id), String(row.name)] as const)

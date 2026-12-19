@@ -53,8 +53,11 @@ records stay editable.
 
 When the talks page is shared, `GET /api/sponsor-activities` returns other
 companies' activities, placed or not, with title, description, type and speaker
-names (never their accounts). Representatives read them below the hours and see
-each talk's title on the hour it takes; they cannot edit them.
+names (never their accounts). `?enterpriseId=` names the company being planned
+for and leaves out only that one, so a representative of several companies also
+sees the talks of their other companies; without it every company they
+represent is left out. Representatives see each talk's title, next to its
+company, on the hour it takes, and nothing more; they cannot edit them.
 
 ## Planning sheets (H71, H72)
 
