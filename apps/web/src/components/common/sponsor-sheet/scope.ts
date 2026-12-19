@@ -1,15 +1,16 @@
-/** `"all"` is the organisation's page; a company shows its own rows as editable (H71). */
-export type SheetScope = "all" | { enterpriseId: number };
+/**
+ * `"all"` is the organisation's page; otherwise the companies the person
+ * represents, whose rows are editable (H71). A person can represent several (H44).
+ */
+export type SheetScope = "all" | { companies: { id: number; name: string }[] };
 
 export function inScope(scope: SheetScope, enterpriseId: number): boolean {
-  return scope === "all" || scope.enterpriseId === enterpriseId;
+  return scope === "all" || scope.companies.some((company) => company.id === enterpriseId);
 }
 
-/** The scoped company leads the sheet. */
+/** The scoped companies lead the sheet. */
 export function scopeFirst<T extends { id: number }>(scope: SheetScope, companies: T[]): T[] {
   return scope === "all"
     ? companies
-    : [...companies].sort(
-        (a, b) => Number(b.id === scope.enterpriseId) - Number(a.id === scope.enterpriseId),
-      );
+    : [...companies].sort((a, b) => Number(inScope(scope, b.id)) - Number(inScope(scope, a.id)));
 }

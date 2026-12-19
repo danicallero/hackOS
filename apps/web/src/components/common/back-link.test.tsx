@@ -109,6 +109,18 @@ describe("BackLink (record back navigation)", () => {
     main.remove();
   });
 
+  it("never names an immersive detour such as the onboarding intro", () => {
+    const main = document.createElement("main");
+    main.innerHTML = '<div data-immersive-page=""><h1>Welcome to the event</h1></div>';
+    document.body.append(main);
+    window.history.pushState(null, "", "/onboarding");
+    main.remove();
+    window.history.pushState(null, "", "/enterprises/14");
+    const anchor = render("/enterprises");
+    expect(anchor.getAttribute("href")).toBe("/enterprises");
+    expect(anchor.textContent).toBe("Users");
+  });
+
   it("does not trust an entry that a replace navigation overwrote", () => {
     window.history.pushState(null, "", "/elsewhere");
     window.history.pushState(null, "", "/users");

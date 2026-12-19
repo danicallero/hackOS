@@ -606,11 +606,14 @@ no BullMQ-native retry queue: its durable row state owns retry and parking;
 other event-driven workers are listed separately in `background-workers.md`.
 
 ### sponsors (H43–H45, H58, H72, H74)
+
+A person can represent several enterprises: `GET /api/enterprises/mine` returns `{ enterprises }`, every one the caller represents in the viewed edition (see [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72)).
+
 Enterprises (each with an optional public-logo `priority` — the only tier key, 1 first, e.g. 1 root / 2 admin / 3 user / 4 collaborators — and a `position` manual order inside one priority, set with `POST /api/enterprises/reorder`, which rejects ids of different priorities unless a target `priority` is sent, which moves them into that tier (drag and drop); ties keep that order, then creation order; `kind` (`sponsor`/`collaborator`) is only a label: `GET /api/public/sponsors` returns everything and `?kind=` filters; challenges are not tied to the kind), sponsor (rep) membership on an enterprise, and the
 enterprise-invite-link flow that lets an org self-serve rep accounts without
 staff creating each one by hand. Any invite (email-bound or reusable link) can also be
 redeemed on a signed-in account with `POST /api/invites/link-account` instead of creating
-one; an email-bound invite only links to the verified account holding that address. Also owns the sponsor-only FAQ singleton
+one; an email-bound invite only links to the verified account holding that address, and the response's `enterpriseId` names the company a sponsor invite linked. Also owns the sponsor-only FAQ singleton
 (`GET/PUT /api/sponsor-faq`, H58) — an ordered `items` array, each item either
 a Q&A pair (`kind: 'qa'`) or a free-form text block (`kind: 'text'`), trilingual,
 saved wholesale. The web editor can reorder items and preview the unsaved sponsor view; item bodies render Markdown and retain the authored order (same "admin-edited jsonb array" shape as

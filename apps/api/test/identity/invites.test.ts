@@ -860,7 +860,7 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
       payload: { token: invite.token },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ userId: user, kind: "sponsor" });
+    expect(res.json()).toMatchObject({ userId: user, kind: "sponsor", enterpriseId: entId });
 
     const { rows: sponsors } = await pool.query(
       `SELECT 1 FROM sponsors WHERE user_id = $1 AND enterprise_id = $2`,

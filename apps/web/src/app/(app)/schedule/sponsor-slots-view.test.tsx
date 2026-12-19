@@ -12,7 +12,7 @@ const slotsApi = vi.hoisted(() => ({
   createActivity: vi.fn(),
   release: vi.fn(),
   updateActivity: vi.fn(),
-  workspace: vi.fn(),
+  workspaceOf: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
@@ -49,9 +49,10 @@ const workspace: SponsorWorkspace = {
   ],
 };
 
+const ACME = { id: 1, name: "Acme" };
 const view = (
   <LocaleProvider>
-    <SponsorScheduleTab />
+    <SponsorScheduleTab company={ACME} />
   </LocaleProvider>
 );
 
@@ -93,7 +94,7 @@ describe("SponsorScheduleTab (H68)", () => {
     await act(async () =>
       root.render(
         <LocaleProvider>
-          <SponsorScheduleTab />
+          <SponsorScheduleTab company={ACME} />
         </LocaleProvider>,
       ),
     );
@@ -302,5 +303,37 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(slotsApi.release).not.toHaveBeenCalled();
     await act(async () => buttons("Anular reserva").at(-1)?.click());
     expect(slotsApi.release).toHaveBeenCalledWith(1, 12);
+  });
+
+  it("names the company the talk is booked for", async () => {
+    act(() => root.render(view));
+    await pickHour();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Acme");
+  });
+
+  it("shows an hour held by another of the person's companies as theirs, and opens it (H44)", async () => {
+    const onCompany = vi.fn();
+    await act(async () =>
+      root.render(
+        <LocaleProvider>
+          <SponsorScheduleTab
+            company={ACME}
+            siblings={[{ id: 2, name: "Globex" }]}
+            onCompany={onCompany}
+          />
+        </LocaleProvider>,
+      ),
+    );
+    expect(hours("Ocupado")).toHaveLength(0);
+    const globex = hours("Globex");
+    expect(globex).toHaveLength(1);
+    await act(async () => globex[0]?.click());
+    expect(onCompany).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it("waits for the chosen company's hours instead of showing another's", () => {
+    query.data = { ...workspace, enterpriseId: 2 };
+    act(() => root.render(view));
+    expect(hours("Reservar")).toHaveLength(0);
   });
 });

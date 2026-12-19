@@ -27,17 +27,32 @@ type Open =
   | { kind: "cancel"; slot: SponsorSlot }
   | { kind: "delete"; activity: SponsorActivity };
 
+interface Company {
+  id: number;
+  name: string;
+}
+
 /**
  * H68/H69: a company books an hour and says what it gives there. Content only,
- * so whatever hosts it supplies the page and the heading.
+ * so whatever hosts it supplies the page and the heading. `company` is the one
+ * being planned for; `siblings` are the other companies the same person
+ * represents, whose hours `onCompany` switches to (H44).
  */
-export function SponsorScheduleTab() {
+export function SponsorScheduleTab({
+  company,
+  siblings = [],
+  onCompany,
+}: {
+  company: Company;
+  siblings?: Company[];
+  onCompany?: (id: number) => void;
+}) {
   const { t, language } = useLocale();
   const { data, error, refetch } = useLiveQuery(
-    () => sponsorSlotsApi.workspace(),
+    () => sponsorSlotsApi.workspaceOf(company.id),
     REALTIME_SCOPES.PUBLIC_CONTENT,
     [EVENTS.DATA_CHANGED],
-    { resourceKey: ["sponsor-slots"] },
+    { resourceKey: ["sponsor-slots", company.id] },
   );
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,7 +71,8 @@ export function SponsorScheduleTab() {
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
-  if (!data) {
+  // A switch shows the chosen company's hours only once they have arrived.
+  if (!data || data.enterpriseId !== company.id) {
     if (!error)
       return (
         <div className="max-w-3xl space-y-4">
@@ -124,6 +140,16 @@ export function SponsorScheduleTab() {
         name: t("sponsorBook"),
         add: true,
         onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
+      };
+    }
+    const sibling = siblings.find((option) => option.id === slot.claimedBy?.id);
+    if (sibling) {
+      const theirTalk = theirs.find((activity) => activity.scheduleId === slot.id);
+      return {
+        state: "other",
+        name: sibling.name,
+        detail: theirTalk && resolveScheduleText(theirTalk, language).title,
+        onPress: onCompany && (() => onCompany(sibling.id)),
       };
     }
     if (slot.claimedBy.id !== enterpriseId) {
@@ -226,6 +252,7 @@ export function SponsorScheduleTab() {
           booked={booked}
           hours={hoursFor(talk)}
           withoutHour={talk.slot && !booked ? withoutHour : []}
+          company={company.name}
           representatives={data.representatives}
           onTalk={(activity) => setOpen({ kind: "talk", talk: { ...talk, activity } })}
           onClose={() => setOpen(null)}
