@@ -65,14 +65,20 @@ jest.mock("@/components/app-menu", () => ({
 jest.mock("@/components/native-ui", () => ({
   FloatingGlassButton: () => null,
   MenuRow: ({
-    label,
+    accessibilityLabel,
     value,
     menu,
   }: {
-    label: string;
+    accessibilityLabel: string;
     value: string;
     menu: (trigger: ReactNode) => ReactNode;
-  }) => menu(<MockPressable accessibilityLabel={`${label}, ${value}`} />),
+  }) =>
+    menu(
+      <MockPressable
+        accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ text: value }}
+      />,
+    ),
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
   ToggleRow: ({
@@ -126,7 +132,8 @@ it("limits alerts to the company without touching the stored challenges", async 
     { published: true, topicIds: [4], ownChallengesOnly: true },
     "PUT",
   );
-  expect(screen.getByLabelText(`${SCOPE}, ${OWN}`)).toBeTruthy();
+  // The row names only the company; the menu item keeps the full label.
+  expect(screen.getByLabelText(`${SCOPE}, ${OWN}`).props.accessibilityValue.text).toBe("Acme");
   expect(screen.queryByLabelText("helpChallengeAlerts")).toBeNull();
 });
 

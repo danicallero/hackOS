@@ -1401,5 +1401,6 @@
   "networkingHeadlineWorkPlaceholder": "Software engineering",
   "helpAlertScope": "Request alerts",
   "helpAlertOwn": "Only from {company}'s challenges",
-  "helpAlertSome": "Only from some challenges"
+  "helpAlertSome": "Only from some challenges",
+  "helpAlertSomeShort": "Some challenges"
 }

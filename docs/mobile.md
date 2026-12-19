@@ -2070,7 +2070,8 @@ switch on, and the screen mirrors it; unpublishing leaves sharing as is); one
 "Request alerts" select (H66) over the stored pair, shown when there is more than one
 option: every challenge (`ownChallengesOnly` off, `challengeIds` cleared), only the
 company's challenges (representatives only: `ownChallengesOnly` on, the stored list
-kept) or only some challenges (with challenges in the event). "Only some" opens the same
+kept) or only some challenges (with challenges in the event). The row's value is short
+(the company's name, "Some challenges") since it has half the row; the menu keeps the full labels. "Only some" opens the same
 searchable multi-select sheet used by the request creator, and while it is the choice a
 "Challenge alerts" row lists the chosen names and reopens it (`challengeIds`; none
 selected = every request; the checkmark saves the draft, Close discards it); the

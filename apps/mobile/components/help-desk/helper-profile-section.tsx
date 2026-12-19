@@ -199,6 +199,11 @@ export function HelperProfileSection({
     option === "own"
       ? t("helpAlertOwn", { company: profile.company ?? "" })
       : t(option === "some" ? "helpAlertSome" : "helpAlertsAll");
+  // The row has half its width for the value, so it names only what the full label adds.
+  const scopeValue = (option: AlertScope) =>
+    option === "own"
+      ? (profile.company ?? "")
+      : t(option === "some" ? "helpAlertSomeShort" : "helpAlertsAll");
   const intervals = profile.availability;
   const window = profile.suggestedInterval;
   const days = planDays(window, intervals, language);
@@ -279,9 +284,11 @@ export function HelperProfileSection({
             <Separator inset={16} />
             <MenuRow
               label={t("helpAlertScope")}
-              value={scopeLabel(scope)}
+              value={scopeValue(scope)}
+              accessibilityLabel={`${t("helpAlertScope")}, ${scopeLabel(scope)}`}
               menu={(trigger) => (
                 <MenuView
+                  style={{ maxWidth: "100%" }}
                   actions={scopes.map((option) => ({
                     id: option,
                     title: scopeLabel(option),

@@ -1401,5 +1401,6 @@
   "networkingHeadlineWorkPlaceholder": "Enxeñaría de software",
   "helpAlertScope": "Avisos de peticións",
   "helpAlertOwn": "Só dos retos de {company}",
-  "helpAlertSome": "Só dalgúns retos"
+  "helpAlertSome": "Só dalgúns retos",
+  "helpAlertSomeShort": "Algúns retos"
 }
