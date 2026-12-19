@@ -72,6 +72,7 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await get("/api/sponsor-pages/challenges", rep)).json()).toEqual({
       body: { en: "", es: "", gl: "" },
       shared: false,
+      dueDate: null,
     });
 
     expect((await put("merch", { shared: true })).statusCode).toBe(200);
@@ -155,7 +156,11 @@ describe("sponsor cross-company visibility (H71)", () => {
     };
     expect((await put("schedule", { body }, rep)).statusCode).toBe(403);
     expect((await put("schedule", { body })).statusCode).toBe(200);
-    expect((await get("/api/sponsor-pages/schedule", rep)).json()).toEqual({ body, shared: false });
+    expect((await get("/api/sponsor-pages/schedule", rep)).json()).toEqual({
+      body,
+      shared: false,
+      dueDate: null,
+    });
   });
 
   it("shows other companies' talks only while the schedule page is shared", async () => {
@@ -189,10 +194,15 @@ describe("sponsor cross-company visibility (H71)", () => {
     const { admin, get, put } = await setup();
     const body = { en: "Do not repeat prizes", es: "No repitáis", gl: "Non repitades" };
     await put("challenges", { body });
-    expect((await put("challenges", { shared: true })).json()).toEqual({ body, shared: true });
+    expect((await put("challenges", { shared: true })).json()).toEqual({
+      body,
+      shared: true,
+      dueDate: null,
+    });
     expect((await get("/api/sponsor-pages/challenges", admin)).json()).toEqual({
       body,
       shared: true,
+      dueDate: null,
     });
     const { rows } = await pool.query(
       `SELECT actor_id, action, before, after, changed_fields FROM audit_log

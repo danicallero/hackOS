@@ -1597,6 +1597,7 @@ Table sponsor_merch_versions {
 
 Table sponsor_page_instructions {
   body jsonb [not null, default: `'{}'::jsonb`]
+  due_on date
   event_key text [not null, default: `current_edition()`]
   page_key text [not null]
   shared boolean [not null, default: `false`]

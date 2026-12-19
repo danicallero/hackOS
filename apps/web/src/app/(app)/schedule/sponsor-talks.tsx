@@ -39,12 +39,15 @@ export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspa
 export function SponsorTalks({
   talks,
   actions,
+  note,
   detailed = false,
 }: {
   talks: SponsorTalk[];
   /** Also shows each talk's description, for reading another company's (H71). */
   detailed?: boolean;
   actions?: (talk: SponsorTalk) => React.ReactNode;
+  /** A line under the talk's facts, such as its last change (H74). */
+  note?: (talk: SponsorTalk) => React.ReactNode;
 }) {
   const { t, language } = useLocale();
   return (
@@ -95,6 +98,7 @@ export function SponsorTalks({
                   {resolveScheduleText(activity, language).description ?? ""}
                 </Markdown>
               )}
+              {note?.(talk)}
             </div>
             {actions && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">{actions(talk)}</div>

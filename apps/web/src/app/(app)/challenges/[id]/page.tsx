@@ -111,6 +111,7 @@ export default function ChallengeDetailPage() {
               <VisibilityBadge
                 visibility={challenge.visibility}
                 availableFrom={challenge.available_from}
+                hiddenLabel={canAdmin ? undefined : t("hiddenUntilReveal")}
               />
               {challenge.enterprise && <p className="type-label">{challenge.enterprise.name}</p>}
             </div>

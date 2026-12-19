@@ -1,38 +1,29 @@
 "use client";
 
-import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import Link from "next/link";
 import { PageSection } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
 import { Button } from "@/components/ui/button";
-import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
-import { sponsorSlotsApi } from "@/lib/sponsor-slots";
-import { companyTalks, SponsorTalks } from "../../schedule/sponsor-talks";
+import { SponsorTalks } from "../../schedule/sponsor-talks";
 import type { Enterprise } from "../shared";
+import type { RecordChange, useCompanyTalks } from "./company-data";
+import { LastChange } from "./company-pending";
 
-/** The company's hours and talks, edited in Logistics (H68, H73). */
+/** The company's hours and talks, edited in Logistics, with who last changed each (H68, H73, H74). */
 export function EnterpriseTalks({
   enterprise,
   canManage,
+  query,
+  changes,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
+  query: ReturnType<typeof useCompanyTalks>;
+  changes: (RecordChange & { id: number })[] | undefined;
 }) {
   const { t } = useLocale();
-  const query = useLiveQuery(
-    async () => {
-      const workspace = await sponsorSlotsApi.workspaceOf(enterprise.id);
-      const talks = companyTalks(workspace);
-      const bookable = workspace.claimsLeft > 0 && workspace.slots.some((slot) => !slot.claimedBy);
-      // One entry per section state: no entry means there is nothing to show at all.
-      return talks.length > 0 || bookable ? [talks] : [];
-    },
-    REALTIME_SCOPES.PUBLIC_CONTENT,
-    [EVENTS.DATA_CHANGED],
-    { resourceKey: ["enterprise", enterprise.id, "talks"] },
-  );
   if (query.data?.length === 0) return null;
   const booked = Boolean(query.data?.[0]?.length);
 
@@ -49,7 +40,14 @@ export function EnterpriseTalks({
       }
     >
       <SectionRecords query={query} failure={t("couldNotLoadSchedule")} empty={null}>
-        {([talks]) => <SponsorTalks talks={talks ?? []} />}
+        {([talks]) => (
+          <SponsorTalks
+            talks={talks ?? []}
+            note={(talk) => (
+              <LastChange change={changes?.find((change) => change.id === talk.activity?.id)} />
+            )}
+          />
+        )}
       </SectionRecords>
     </PageSection>
   );

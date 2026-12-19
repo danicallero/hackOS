@@ -105,10 +105,12 @@ export function VersionHistory({
   challengeId,
   challengeName,
   onRestored,
+  defaultOpen = false,
 }: {
   challengeId: number;
   challengeName: string;
   onRestored: () => void | Promise<void>;
+  defaultOpen?: boolean;
 }) {
   const { t, language } = useLocale();
   const { data, error, refetch } = useLiveQuery(
@@ -165,6 +167,7 @@ export function VersionHistory({
       description={t("restoreChallengeVersionDesc")}
       restoreWarning={t("restoreChallengeUnsavedDesc")}
       recordName={challengeName}
+      defaultOpen={defaultOpen}
       trigger={
         <IconButton label={t("versionHistory")} variant="outline">
           <ClockCounterClockwiseIcon aria-hidden="true" />

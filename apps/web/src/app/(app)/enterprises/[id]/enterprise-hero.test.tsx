@@ -26,3 +26,19 @@ describe("company page back link (H73)", () => {
     expect(html()).toContain('href="/enterprises"');
   });
 });
+
+describe("company publication state (H45)", () => {
+  it("tells a representative the company stays hidden until the reveal", () => {
+    own.id = 7;
+    expect(html()).toContain("hiddenUntilReveal");
+    expect(html()).not.toContain("hiddenOption");
+  });
+
+  it("keeps the plain state for sponsor managers", () => {
+    own.id = null;
+    const markup = renderToStaticMarkup(
+      <EnterpriseHero enterprise={enterprise} canManage onEdit={vi.fn()} />,
+    );
+    expect(markup).toContain("hiddenOption");
+  });
+});

@@ -51,7 +51,14 @@ export function EnterpriseHero({
           </time>
         </>
       ) : (
-        t(enterprise.visibility === "visible" ? "visibleLabel" : "hiddenOption")
+        t(
+          enterprise.visibility === "visible"
+            ? "visibleLabel"
+            : // H45: the organisation reveals sponsors; a representative reads why theirs is hidden.
+              canManage
+              ? "hiddenOption"
+              : "hiddenUntilReveal",
+        )
       )}
     </>
   );

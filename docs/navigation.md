@@ -179,7 +179,11 @@ The invitation list and its record inspector stay together on that route (#777).
 A representative of exactly one company, without `sponsors:manage`, sees the
 Enterprises destination as **My company**, linking straight to
 `/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
-`ownCompanyNavItem`); that page has no back link (H73).
+`ownCompanyNavItem`); that page has no back link (H73). The entry moves to the
+personal area, right after Home (`withOwnCompany`), and leaves the Sponsors
+workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
+**For you** adds a row for that company while it has pending items, with the
+nearest deadline, linking to its page. Everyone else's navigation is unchanged.
 
 The enterprise detail page (`/enterprises/[id]`) has Summary (default for
 representatives), Profile (default for sponsor managers) and Members for

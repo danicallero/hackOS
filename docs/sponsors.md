@@ -15,7 +15,8 @@ private. `schedule` (the talks page) is private too. Instructions are trilingual
 one collapsible line, open until the account collapses it, or an icon button
 (`variant="button"`) for toolbars. Sponsor managers change both from the page header's
 settings gear (`sponsor-page-settings.tsx`): the sharing switch is a menu item
-and the instructions are edited in a dialog.
+and the instructions are edited in a dialog, together with the page's deadline
+(`due_on`, served as `dueDate`; H73).
 
 When challenge sharing is on, sponsor representatives can read the title,
 description, prizes and notes of other companies' challenges before the
