@@ -17,7 +17,11 @@ help requests they open, edit or cancel, onboarding step decisions, linking
 their own GitHub account, and Wallet registering their devices. The current
 data is the record of those.
 
-Consent is the exception. A person's own change is audited when it grants or
+A person's own decisions about their participation are audited: submitting
+an application or a project, confirming or declining their spot, and
+withdrawing from the waitlist. Those change what organizers act on.
+
+Consent is the other exception. A person's own change is audited when it grants or
 withdraws consent to share their data: directory visibility, sharing their CV,
 publishing as a helper or mentor, and declining networking in onboarding
 (recorded as the directory-consent change it makes). Taking a GitHub account
