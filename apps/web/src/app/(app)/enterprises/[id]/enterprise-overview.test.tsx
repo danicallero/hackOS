@@ -20,19 +20,27 @@ vi.mock("@/hooks/use-live-query", () => ({
     _events: unknown,
     options: { resourceKey: unknown[] },
   ) => {
-    load.push(fetcher);
-    const kind = String(options.resourceKey.includes("merch") ? "merch" : "challenges");
-    return { ...(results.get(kind) ?? { data: null, error: null }), refetch: vi.fn() };
+    const key = options.resourceKey;
+    const kind = ["merch", "talks", "deadlines", "members", "sponsor-faq"].find((k) =>
+      key.includes(k),
+    );
+    if (!kind) load.push(fetcher);
+    return {
+      ...(results.get(kind ?? "challenges") ?? { data: null, error: null }),
+      refetch: vi.fn(),
+    };
   },
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 
 vi.mock("./enterprise-talks", () => ({ EnterpriseTalks: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const enterprise = { id: 7, name: "Acme Example Labs" } as Enterprise;
 const challenge = (values: Record<string, unknown> = {}) => ({
   id: 3,
   title: "Build for good",
+  enterprise_id: enterprise.id,
   enterprise_name: enterprise.name,
   description: "",
   criteria: null,
@@ -47,6 +55,11 @@ let root: Root;
 let node: HTMLDivElement;
 beforeEach(() => {
   results.clear();
+  results.set("talks", { data: [], error: null });
+  results.set("deadlines", {
+    data: { challenges: "2027-02-01", merch: null, schedule: null },
+    error: null,
+  });
   load = [];
   get.mockReset();
   node = document.createElement("div");
@@ -67,20 +80,44 @@ const render = (canManage = false) =>
 const links = () => [...node.querySelectorAll("a")].map((a) => a.getAttribute("href"));
 
 describe("company summary (H73)", () => {
-  it("opens a challenge and offers its next missing step", async () => {
+  it("lists what is left with its deadline, and opens each challenge (H73)", async () => {
     results.set("challenges", { data: [challenge()], error: null });
     results.set("merch", { data: [], error: null });
     await render();
     expect(links()).toEqual([
       "/challenges/3",
+      "/sponsor-logistics?tab=merch",
       "/challenges/3",
       "/sponsor-logistics?tab=challenges",
       "/sponsor-logistics?tab=merch",
     ]);
+    expect(node.textContent).toContain("pendingTitle");
     expect(node.textContent).toContain("nextActionChallengeDescription");
-    expect(node.textContent).toContain("challengeState_draft");
+    expect(node.textContent).toContain("dueDateLabel");
+    expect(node.textContent).toContain("hiddenOption");
     expect(node.textContent).toContain("merchEmpty");
     expect(node.textContent).toContain("merchAdd");
+  });
+
+  it("never asks a representative to publish, and says nothing is left (H45)", async () => {
+    results.set("challenges", {
+      data: [
+        challenge({
+          description: "Ship",
+          criteria: "Impact",
+          prizes: [{ name: "Drone" }],
+          judging_panel_criteria: [{ key: "q" }],
+        }),
+      ],
+      error: null,
+    });
+    results.set("merch", {
+      data: [{ id: 1, enterpriseId: 7, location: "stand", item: "Stickers" }],
+      error: null,
+    });
+    await render();
+    expect(node.textContent).not.toContain("nextActionChallengePublish");
+    expect(node.textContent).toContain("pendingNothing");
   });
 
   it("shows the excerpt and prizes, and deep-links the judging step", async () => {
@@ -105,6 +142,7 @@ describe("company summary (H73)", () => {
       "Second prize",
     ]);
     expect(links()).toContain("/challenges/3?tab=judging");
+    expect(node.textContent).not.toContain("merchEmpty");
     expect(node.textContent).toContain("Stickers");
     expect(node.textContent).toContain("merchStand");
     expect(node.textContent).toContain("summaryManageMerch");
@@ -115,6 +153,7 @@ describe("company summary (H73)", () => {
     results.set("merch", { data: [], error: null });
     await render(true);
     expect(links()).toEqual([
+      "/sponsor-logistics?tab=merch&company=7",
       "/sponsor-logistics?tab=challenges&company=7",
       "/sponsor-logistics?tab=merch&company=7",
     ]);
@@ -125,7 +164,7 @@ describe("company summary (H73)", () => {
     [true, "/api/challenges"],
   ])("reads challenges by permission (manager: %s)", async (canManage, path) => {
     get.mockResolvedValue({
-      challenges: [challenge(), challenge({ id: 4, enterprise_name: "Other" })],
+      challenges: [challenge(), challenge({ id: 4, enterprise_id: 8, enterprise_name: "Other" })],
     });
     await render(canManage);
     await expect(load[0]?.()).resolves.toHaveLength(1);

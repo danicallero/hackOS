@@ -43,6 +43,7 @@ export const enterpriseFormSchema = z.object({
   kind: z.enum(["sponsor", "collaborator"]),
   visibility: z.enum(["visible", "hidden"]),
   availableFrom: z.string(),
+  representativeLimit: optionalPositiveInt,
 });
 export type EnterpriseFormValues = z.infer<typeof enterpriseFormSchema>;
 
@@ -156,5 +157,24 @@ export function EnterpriseKindPriorityFields({ form }: { form: EnterpriseForm })
         )}
       />
     </>
+  );
+}
+
+export function EnterpriseRepresentativeLimitField({ form }: { form: EnterpriseForm }) {
+  const { t } = useLocale();
+  return (
+    <FormField
+      control={form.control}
+      name="representativeLimit"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{t("representativeLimitLabel")}</FormLabel>
+          <FormControl>
+            <Input inputMode="numeric" placeholder={t("unlimited")} {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 }

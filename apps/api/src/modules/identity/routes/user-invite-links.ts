@@ -39,6 +39,7 @@ export interface UserInviteLinkRow {
   enterprise_id: number | null;
   application_id: number | null;
   created_by: number | null;
+  created_by_representative: boolean;
   role_ids: number[];
   wildcard_authorized: boolean;
   max_redeems: number | null;
@@ -54,8 +55,8 @@ export async function findUserInviteLink(
   lock = false,
 ): Promise<UserInviteLinkRow | undefined> {
   const { rows } = await db.query(
-    `SELECT id, token, kind, enterprise_id, application_id, created_by, role_ids,
-            wildcard_authorized, max_redeems, redeemed_count, expires_at, revoked_at, created_at
+    `SELECT id, token, kind, enterprise_id, application_id, created_by, created_by_representative,
+            role_ids, wildcard_authorized, max_redeems, redeemed_count, expires_at, revoked_at, created_at
        FROM user_invite_links
       WHERE token = $1${lock ? " FOR UPDATE" : ""}`,
     [token],

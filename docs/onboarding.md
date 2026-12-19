@@ -17,7 +17,9 @@ revision policy, trilingual welcome text, a logo/accent brand pair and a fixed l
 A change to enablement, requirement or applicable kinds increments the revision.
 The networking step is always optional; configuration cannot require consent.
 `PUT /api/me/onboarding/:step` persists a completed, skipped, deferred or
-declined decision with an idempotency key, row lock and audit entry. A deferral
+declined decision with an idempotency key and row lock. Step decisions are the
+person's own and are not audited; declining networking withdraws directory
+consent, audited as that `public_profile.updated` change. A deferral
 is only recorded: the step stays `deferred`, still owed, and each client decides
 when to offer it again. Mobile does so once each time the app is opened from
 scratch, not on return from the background, and waits for the next opening when

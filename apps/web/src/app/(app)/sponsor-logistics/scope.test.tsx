@@ -2,7 +2,11 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const session = vi.hoisted(() => ({ rep: false, held: [] as string[] }));
+const session = vi.hoisted(() => ({
+  rep: false,
+  held: [] as string[],
+  companies: [{ id: 7, name: "Acme" }],
+}));
 const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -24,7 +28,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/api", () => ({
   ApiError: Error,
-  api: { get: vi.fn(async () => ({ id: 7 })) },
+  api: { get: vi.fn(async () => ({ enterprises: session.companies })) },
 }));
 const shown = vi.hoisted(
   () => (view: string) => (props: object) => `${view} ${JSON.stringify(props)}`,
@@ -35,6 +39,7 @@ vi.mock("./rsvp-tab", () => ({ RsvpTab: shown("rsvp") }));
 vi.mock("../schedule/sponsor-programme", () => ({ SponsorProgramme: shown("all-talks") }));
 vi.mock("../schedule/sponsor-slots-view", () => ({ SponsorScheduleTab: shown("own-talks") }));
 
+import { resetServerStateForTests } from "@/lib/server-state";
 import ChallengesRedirect from "../challenges/page";
 import MerchRedirect from "../sponsor-merch/page";
 import SponsorLogisticsLayout from "./layout";
@@ -60,6 +65,8 @@ async function open(search: string) {
     views: [...container.querySelectorAll("nav a, [role=navigation] a")].map((a) => a.textContent),
     content: container.querySelector("main")?.textContent,
     denied: container.textContent?.includes("noAccessTitle"),
+    picker:
+      container.querySelector('[role="combobox"][aria-label="colEnterprise"]')?.textContent ?? null,
   };
   act(() => root.unmount());
   return result;
@@ -70,7 +77,9 @@ const ALL = ["sponsorMerch", "challenges", "rsvpOverviewTitle", "sponsorSchedule
 beforeEach(() => {
   session.rep = false;
   session.held = [];
+  session.companies = [{ id: 7, name: "Acme" }];
   navigation.replace.mockReset();
+  resetServerStateForTests();
 });
 
 describe("whose data Logistics shows (H8, H55)", () => {
@@ -78,9 +87,32 @@ describe("whose data Logistics shows (H8, H55)", () => {
     session.rep = true;
     expect(await open("tab=merch")).toMatchObject({
       views: ALL,
-      content: 'merch {"scope":{"enterpriseId":7}}',
+      content: 'merch {"scope":{"companies":[{"id":7,"name":"Acme"}]}}',
     });
-    expect((await open("tab=schedule")).content).toBe("own-talks {}");
+    const talks = await open("tab=schedule");
+    expect(talks.content).toBe('own-talks {"company":{"id":7,"name":"Acme"},"siblings":[]}');
+    expect(talks.picker).toBeNull();
+  });
+
+  it("gives a member of several companies all of them, one view at a time for talks", async () => {
+    session.rep = true;
+    session.companies = [
+      { id: 7, name: "Acme" },
+      { id: 8, name: "Globex" },
+    ];
+    const companies = JSON.stringify(session.companies);
+    expect((await open("tab=rsvp")).content).toBe(`rsvp {"scope":{"companies":${companies}}}`);
+    expect((await open("tab=challenges&company=8")).content).toBe(
+      `challenges {"scope":{"companies":${companies}},"companyId":8}`,
+    );
+    const talks = await open("tab=schedule&company=8");
+    expect(talks.content).toBe(
+      'own-talks {"company":{"id":8,"name":"Globex"},"siblings":[{"id":7,"name":"Acme"}]}',
+    );
+    expect(talks.picker).toBe("Globex");
+    expect((await open("tab=merch&company=99")).content).toBe(
+      `merch {"scope":{"companies":${companies}}}`,
+    );
   });
 
   it("shows staff every company, also when they belong to one", async () => {
@@ -99,7 +131,9 @@ describe("whose data Logistics shows (H8, H55)", () => {
     session.rep = true;
     session.held = ["queue:admin"];
     expect((await open("tab=challenges")).content).toBe('challenges {"scope":"all"}');
-    expect((await open("tab=rsvp")).content).toBe('rsvp {"scope":{"enterpriseId":7}}');
+    expect((await open("tab=rsvp")).content).toBe(
+      'rsvp {"scope":{"companies":[{"id":7,"name":"Acme"}]}}',
+    );
   });
 
   it("offers staff only the views their capabilities open", async () => {

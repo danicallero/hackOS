@@ -8,7 +8,7 @@ import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { DataTable } from "@/components/common/data-table";
 import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
@@ -41,23 +41,29 @@ import {
   EnterpriseRowActions,
 } from "./enterprise-columns";
 import { GroupedEnterprises } from "./grouped-enterprises";
+import { MyEnterprises } from "./my-enterprises";
 import type { Enterprise } from "./shared";
 
 const ALL = "all";
 const NONE = "none";
 
 export default function EnterprisesPage() {
-  const { t } = useLocale();
-  const router = useRouter();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const me = useMe();
+  if (!canManage && me?.isSponsorRep) return <MyEnterprises />;
+  return <ManagedEnterprises canManage={canManage} />;
+}
+
+function ManagedEnterprises({ canManage }: { canManage: boolean }) {
+  const { t } = useLocale();
+  const router = useRouter();
   const isMobile = useIsMobile();
   // Soft, in-place refresh when another admin creates/edits an enterprise
   // elsewhere. A failed background refetch keeps the list and selection (#1012).
   const {
     data,
     error,
-    loading: listLoading,
+    loading,
     stale,
     refetch: load,
   } = useLiveQuery(
@@ -67,15 +73,10 @@ export default function EnterprisesPage() {
     { resourceKey: enterprisesResource.key, enabled: canManage },
   );
   const enterprises = useMemo(() => data?.enterprises ?? [], [data]);
-  const listError =
+  const loadError =
     error && (data === null || isNotFoundError(error))
       ? apiErrorText(error, t, t("couldNotLoadEnterprises"))
       : null;
-  // A sponsor representative without manage access loads their own enterprise instead.
-  const [sponsorLoading, setSponsorLoading] = useState(true);
-  const [sponsorError, setSponsorError] = useState<string | null>(null);
-  const loading = canManage ? listLoading : sponsorLoading;
-  const loadError = canManage ? listError : sponsorError;
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -184,65 +185,6 @@ export default function EnterprisesPage() {
   };
   const rowVisibility = (enterprise: Enterprise, visible: boolean) =>
     void setVisibility([enterprise.id], visible);
-
-  const isSponsorOnly = !canManage && Boolean(me?.isSponsorRep);
-  const sponsorAlive = useRef(true);
-  const loadOwnEnterprise = useCallback(() => {
-    setSponsorLoading(true);
-    setSponsorError(null);
-    api
-      .get<Enterprise>("/api/enterprises/mine")
-      .then((enterprise) => {
-        if (sponsorAlive.current) router.replace(`/enterprises/${enterprise.id}`);
-      })
-      .catch((err) => {
-        if (!sponsorAlive.current) return;
-        const message = apiErrorText(err, t, t("couldNotLoadYourEnterprise"));
-        setSponsorError(message);
-        toast.error(message, t("toastDeleteCompany"));
-        setSponsorLoading(false);
-      });
-  }, [router, t]);
-  useEffect(() => {
-    if (!isSponsorOnly) return;
-    sponsorAlive.current = true;
-    loadOwnEnterprise();
-    return () => {
-      sponsorAlive.current = false;
-    };
-  }, [isSponsorOnly, loadOwnEnterprise]);
-
-  if (!canManage && me?.isSponsorRep && loading) {
-    return (
-      <PageLayout>
-        <PageHeader title={t("myEnterprise")} />
-        <DataTable
-          columns={columns}
-          data={[]}
-          getRowId={(e) => String(e.id)}
-          loading
-          empty={{ title: t("loadingEnterprise") }}
-        />
-      </PageLayout>
-    );
-  }
-
-  if (!canManage && me?.isSponsorRep && loadError) {
-    return (
-      <PageLayout>
-        <PageHeader title={t("myEnterprise")} />
-        <DataTable
-          columns={columns}
-          data={[]}
-          getRowId={(enterprise) => String(enterprise.id)}
-          error={{
-            message: loadError,
-            onRetry: loadOwnEnterprise,
-          }}
-        />
-      </PageLayout>
-    );
-  }
 
   if (!canManage) {
     return <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;

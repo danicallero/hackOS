@@ -12,7 +12,7 @@ const slotsApi = vi.hoisted(() => ({
   createActivity: vi.fn(),
   release: vi.fn(),
   updateActivity: vi.fn(),
-  workspace: vi.fn(),
+  workspaceOf: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
@@ -49,9 +49,10 @@ const workspace: SponsorWorkspace = {
   ],
 };
 
+const ACME = { id: 1, name: "Acme" };
 const view = (
   <LocaleProvider>
-    <SponsorScheduleTab />
+    <SponsorScheduleTab company={ACME} />
   </LocaleProvider>
 );
 
@@ -70,7 +71,7 @@ describe("SponsorScheduleTab (H68)", () => {
     query.others = null;
   });
 
-  it("shows other companies' talks only while the page is shared", async () => {
+  it("names other companies' talks on their hours only while the page is shared", async () => {
     query.others = {
       activities: [
         {
@@ -93,13 +94,16 @@ describe("SponsorScheduleTab (H68)", () => {
     await act(async () =>
       root.render(
         <LocaleProvider>
-          <SponsorScheduleTab />
+          <SponsorScheduleTab company={ACME} />
         </LocaleProvider>,
       ),
     );
-    expect(container.textContent).toContain("Their pitch");
     expect(hours("Globex")).toHaveLength(0);
-    expect(container.querySelector('[aria-label*="Globex keynote"]')).not.toBeNull();
+    const theirHour = container.querySelector(
+      '[data-calendar-track] [aria-label*="Globex keynote"]',
+    );
+    expect(theirHour?.textContent).toContain("Globex");
+    expect(container.textContent).not.toContain("Their pitch");
   });
 
   it("shows the organisation's instructions above the hours", async () => {
@@ -197,6 +201,26 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(document.querySelector("#talk-title")).toBeNull();
   });
 
+  it("says what a free hour is for and where, or that the place is undecided", () => {
+    query.data = {
+      ...workspace,
+      slots: [
+        workspace.slots[0],
+        {
+          ...workspace.slots[0],
+          id: 13,
+          location: null,
+          content: { ...text, title: "Lab", type: "workshop", activityId: null },
+        },
+      ],
+    };
+    act(() => root.render(view));
+    expect(hours("Reservar").map((block) => block.getAttribute("aria-label"))).toEqual([
+      expect.stringMatching(/, Reservar, Charla, Room 1$/),
+      expect.stringMatching(/, Reservar, Taller, Sala por confirmar$/),
+    ]);
+  });
+
   it("books the hour alone when the talk is not decided yet", async () => {
     act(() => root.render(view));
     await pickHour();
@@ -223,6 +247,11 @@ describe("SponsorScheduleTab (H68)", () => {
     query.data = held(true);
     act(() => root.render(view));
     expect(hours("Reservar")).toHaveLength(0);
+    const closed = container.querySelector(
+      '[data-calendar-track] [role="img"][aria-label*="Libre"]',
+    );
+    expect(closed?.textContent).toContain("Charla");
+    expect(closed?.className).not.toContain("border-chart-1");
     expect(container.textContent).toContain("No te quedan reservas");
     expect(container.textContent).toContain("Our talk");
     expect(container.textContent).toContain("Grace Guest");
@@ -302,5 +331,37 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(slotsApi.release).not.toHaveBeenCalled();
     await act(async () => buttons("Anular reserva").at(-1)?.click());
     expect(slotsApi.release).toHaveBeenCalledWith(1, 12);
+  });
+
+  it("names the company the talk is booked for", async () => {
+    act(() => root.render(view));
+    await pickHour();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Acme");
+  });
+
+  it("shows an hour held by another of the person's companies as theirs, and opens it (H44)", async () => {
+    const onCompany = vi.fn();
+    await act(async () =>
+      root.render(
+        <LocaleProvider>
+          <SponsorScheduleTab
+            company={ACME}
+            siblings={[{ id: 2, name: "Globex" }]}
+            onCompany={onCompany}
+          />
+        </LocaleProvider>,
+      ),
+    );
+    expect(hours("Ocupado")).toHaveLength(0);
+    const globex = hours("Globex");
+    expect(globex).toHaveLength(1);
+    await act(async () => globex[0]?.click());
+    expect(onCompany).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it("waits for the chosen company's hours instead of showing another's", () => {
+    query.data = { ...workspace, enterpriseId: 2 };
+    act(() => root.render(view));
+    expect(hours("Reservar")).toHaveLength(0);
   });
 });

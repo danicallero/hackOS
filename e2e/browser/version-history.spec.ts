@@ -124,6 +124,8 @@ async function setupApiMocks(page: import("@playwright/test").Page, user: object
           ],
         },
       });
+    if (path === "/api/enterprises/mine")
+      return route.fulfill({ json: { enterprises: [{ id: 5, name: "Demo Company" }] } });
     if (path === "/api/sponsor-merch")
       return route.fulfill({ json: { enterprises: [{ id: 5, name: "Demo Company" }], items: [] } });
     if (path === "/api/challenges/17") return route.fulfill({ json: challenge });

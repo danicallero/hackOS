@@ -49,6 +49,7 @@ export function SponsorTalkPanel({
   booked,
   hours,
   withoutHour,
+  company,
   representatives,
   onTalk,
   onBookOnly,
@@ -62,6 +63,8 @@ export function SponsorTalkPanel({
   hours: SponsorSlot[];
   /** Talks already written that the hour being booked can be for. */
   withoutHour: SponsorActivity[];
+  /** The company the talk is for. */
+  company: string;
   representatives: { userId: number; name: string }[];
   onTalk: (activity: SponsorActivity | null) => void;
   onBookOnly: (slot: SponsorSlot) => Promise<void>;
@@ -119,6 +122,7 @@ export function SponsorTalkPanel({
             ? "sponsorTalkWrite"
             : "sponsorBookTitle",
       )}
+      description={company}
       onOpenChange={async (open) => {
         if (!open && (await confirmDiscardUnsavedChanges(dirty))) onClose();
       }}

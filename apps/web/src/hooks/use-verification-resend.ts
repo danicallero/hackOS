@@ -6,9 +6,9 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 /** Sends a verification email for a known address and owns H3's visible cooldown. */
-export function useVerificationResend(email: string, callbackURL?: string) {
+export function useVerificationResend(email: string, callbackURL?: string, initialCooldown = 0) {
   const { t } = useLocale();
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(initialCooldown);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

@@ -47,6 +47,16 @@ function locationOf(url: string | URL | null | undefined): string {
   return `${target.pathname}${target.search}`;
 }
 
+/**
+ * The heading Back may name the page being left by. An immersive page (the
+ * onboarding intro) is a detour on the way somewhere else, never a place to
+ * name as the way back (H44, H73).
+ */
+function leavingHeading(known: string | null): string | null {
+  if (document.querySelector("[data-immersive-page]")) return null;
+  return document.querySelector("main h1")?.textContent?.trim() || known;
+}
+
 /** Idempotent; wraps the history methods once for the lifetime of the window. */
 export function installInAppHistory(): void {
   if (restore || typeof window === "undefined") return;
@@ -63,9 +73,7 @@ export function installInAppHistory(): void {
     const position = (positionOf(window.history.state) ?? -1) + 1;
     for (const key of [...locations.keys()]) if (key >= position) locations.delete(key);
     const previous = locations.get(position - 1);
-    if (previous) {
-      previous.label = document.querySelector("main h1")?.textContent?.trim() || previous.label;
-    }
+    if (previous) previous.label = leavingHeading(previous.label);
     locations.set(position, { url: locationOf(url), label: null });
     const result = pushState.call(window.history, stamp(state, position), unused, url);
     notify();

@@ -52,13 +52,12 @@ describe("enterprise management (H43-H45)", () => {
     });
     expect(denied.statusCode).toBe(403);
 
-    // mine returns their enterprise.
     const mine = await a.inject({
       method: "GET",
       url: "/api/enterprises/mine",
       headers: asUser(owner),
     });
-    expect(mine.json().id).toBe(entId);
+    expect(mine.json().enterprises.map((e: { id: number }) => e.id)).toEqual([entId]);
   });
 
   it("lets schedule managers list enterprises for the company picker (H48)", async () => {

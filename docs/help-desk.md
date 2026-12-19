@@ -60,8 +60,10 @@ the other. Availability starts no earlier than hacking and may continue through
 midnight after the final hacking day in the event timezone. The event window
 is the fallback when hacking dates are absent; no dates means no date bounds.
 Personal intervals remain limited to 24 actual hours, including clock changes.
-Successive availability edits coalesce in the audit trail under the same
-bounded edit policy as draft autosaves (see `audit-trail.md`).
+A helper's own availability and topic edits are not audit events; publishing
+or unpublishing is. Successive staff availability edits coalesce in the audit
+trail under the same bounded edit policy as draft autosaves (see
+`audit-trail.md`).
 
 In My profile → Mentoring the intervals are drawn as one line per event day, one
 under the other, on a continuous time axis. Drag across a line to mark a stretch
@@ -169,7 +171,7 @@ simultaneous claim and edit serialize: an edit after a claim answers 409
 `help_request_already_claimed`, a claim after an edit takes the edited request.
 Editing sets `queued_at = now()` (end of the queue; `created_at` is unchanged),
 re-runs routing and notifies only helpers who were not already recipients.
-It is audited (`edited`, changed field names only) and broadcast once.
+It is broadcast once; the requester's own edit is not an audit event.
 
 **Lifecycle.**
 
@@ -201,8 +203,9 @@ same viewers. A resolved request is a presence checkpoint at `resolved_at`
 for the claimer and the requester (see the logistics section of
 `docs/api-reference.md`): it never creates presence by itself.
 
-Every transition is audited (`help_request` entity) in the same
-transaction, and broadcasts `helpdesk.request.changed` `{requestId, status}`
+Every transition a helper makes (claim, release, resolve) is audited
+(`help_request` entity) in the same transaction; the requesting side opening,
+editing or cancelling its own request is not. Every transition broadcasts `helpdesk.request.changed` `{requestId, status}`
 to the personal stream of the requester, the routed helpers and the
 claimer, plus a payload-free `domain:helpdesk` refresh.
 

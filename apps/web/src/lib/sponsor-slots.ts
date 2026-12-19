@@ -84,11 +84,6 @@ export interface SlotContent {
   speakers: { userId: number; name: string }[];
 }
 
-async function workspace(): Promise<SponsorWorkspace> {
-  const { id } = await api.get<{ id: number }>("/api/enterprises/mine");
-  return workspaceOf(id);
-}
-
 async function workspaceOf(id: number): Promise<SponsorWorkspace> {
   const base = `/api/enterprises/${id}`;
   const [slots, activities] = await Promise.all([
@@ -103,12 +98,15 @@ async function workspaceOf(id: number): Promise<SponsorWorkspace> {
 const once = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } });
 
 export const sponsorSlotsApi = {
-  workspace,
   workspaceOf,
   programme: (signal?: AbortSignal) =>
     api.get<SponsorProgrammeData>("/api/schedule/sponsor-slots", { signal }),
-  others: (signal?: AbortSignal) =>
-    api.get<Pick<SponsorProgrammeData, "activities">>("/api/sponsor-activities", { signal }),
+  /** Every company's but `enterpriseId`'s, the one being planned for (H71). */
+  others: (enterpriseId: number, signal?: AbortSignal) =>
+    api.get<Pick<SponsorProgrammeData, "activities">>(
+      `/api/sponsor-activities?enterpriseId=${enterpriseId}`,
+      { signal },
+    ),
   claim: (enterpriseId: number, slotId: number) =>
     api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`, undefined, once()),
   release: (enterpriseId: number, slotId: number) =>

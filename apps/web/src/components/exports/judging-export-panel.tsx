@@ -20,7 +20,7 @@ function errorMessage(error: unknown, t: Translate, fallback: string): string {
 }
 
 export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [selectedChallenge, setSelectedChallenge] = useState("");
   const [loading, setLoading] = useState(true);
@@ -87,7 +87,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
           value={selectedChallenge}
           onChange={setSelectedChallenge}
           getId={(challenge) => challenge.id}
-          getLabel={(challenge) => textForDisplay(challenge.title)}
+          getLabel={(challenge) => textForDisplay(challenge.title, language)}
           disabled={loading || challenges.length === 0}
           placeholder={t("selectChallengeToExport")}
           searchPlaceholder={t("searchChallenges")}

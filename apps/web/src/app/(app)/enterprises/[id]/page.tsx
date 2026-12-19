@@ -120,7 +120,13 @@ export default function EnterpriseDetailPage() {
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}
-          members={<MembersCard enterpriseId={enterprise.id} canManage={canManage} />}
+          members={
+            <MembersCard
+              enterpriseId={enterprise.id}
+              canManage={canManage}
+              representativeLimit={enterprise.representative_limit}
+            />
+          }
           tags={
             canManage ? (
               <StandTagsCard

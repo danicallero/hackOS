@@ -21,7 +21,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
-const settings = { body: { en: "Bring items", es: "", gl: "" }, shared: false };
+const settings = { body: { en: "Bring items", es: "", gl: "" }, shared: false, dueDate: null };
 const onChange = vi.fn();
 let root: Root;
 let node: HTMLDivElement;
@@ -85,8 +85,35 @@ describe("sponsor page settings (H71)", () => {
     const saved = { ...settings, body: { en: "Bring items", es: "", gl: "" } };
     vi.mocked(api.put).mockResolvedValue(saved);
     await click(save());
-    expect(api.put).toHaveBeenLastCalledWith("/api/sponsor-pages/merch", { body: settings.body });
+    expect(api.put).toHaveBeenLastCalledWith("/api/sponsor-pages/merch", {
+      body: settings.body,
+      dueDate: null,
+    });
     expect(onChange).toHaveBeenCalledWith(saved);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("saves the page's deadline with its instructions (H73)", async () => {
+    vi.mocked(api.put).mockResolvedValue({ ...settings, dueDate: "2027-02-15" });
+    await render();
+    await open();
+    await click(item("menuitem"));
+    const input = document.querySelector<HTMLInputElement>("#merch-due-on")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "2027-02-15",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "save",
+      )!,
+    );
+    expect(api.put).toHaveBeenLastCalledWith("/api/sponsor-pages/merch", {
+      body: settings.body,
+      dueDate: "2027-02-15",
+    });
   });
 });
