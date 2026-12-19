@@ -16,10 +16,13 @@ async function subjects() {
 it("names the person an entry is about, whatever entity it is stored under (H53)", async () => {
   const staff = await createUser();
   const person = await createUser();
-  const { rows } = await pool.query<{ id: number }>(
+  const {
+    rows: [request],
+  } = await pool.query<{ id: number }>(
     "INSERT INTO data_subject_requests (subject_user_id, requested_by, type) VALUES ($1, $2, 'export') RETURNING id",
     [person, staff],
   );
+  if (!request) throw new Error("data-subject request not created");
   await audit(pool, { actorId: staff, entityType: "user", entityId: person, action: "a" });
   await audit(pool, {
     actorId: staff,
@@ -29,7 +32,7 @@ it("names the person an entry is about, whatever entity it is stored under (H53)
     after: { userId: person },
   });
   await auditMany(pool, [
-    { actorId: staff, entityType: "data_subject_request", entityId: rows[0].id, action: "c" },
+    { actorId: staff, entityType: "data_subject_request", entityId: request.id, action: "c" },
     { actorId: staff, entityType: "onboarding_step_state", entityId: `${person}:x`, action: "d" },
     { actorId: staff, entityType: "challenge", entityId: person, action: "e" },
   ]);
