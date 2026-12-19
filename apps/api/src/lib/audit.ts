@@ -22,14 +22,12 @@ export interface AuditEntry {
   userAgent?: string | null;
 }
 
-const BOUNDED_EDIT_ACTIONS: readonly string[] = [
-  "save_draft",
-  "review.update",
-  "onboarding.step_decided",
-];
+const BOUNDED_EDIT_ACTIONS: readonly string[] = ["save_draft", "review.update"];
 
-// H53: a walkthrough spans days (Later, returning logins) and stays one entry per person and edition.
-const UNWINDOWED_EDIT_ACTIONS: readonly string[] = ["onboarding.step_decided"];
+/** H53/H54: an identity-free event names no person, so account erasure cannot reach it. */
+function isIdentityFree(entry: AuditEntry): boolean {
+  return entry.ip === null && entry.userAgent === null;
+}
 
 /** An explicit `null` marks an intentionally identity-free event; only `undefined` falls back. */
 function explicitOrContext(explicit: string | null | undefined, fromContext?: string | null) {
@@ -49,7 +47,7 @@ function isHelpdeskWindowsReplacement(entry: AuditEntry): boolean {
   );
 }
 
-// H53: draft/availability autosaves and an onboarding walkthrough are one bounded edit, never a state-transition log.
+// H53: staff draft/availability autosaves are one bounded edit, never a state-transition log.
 function isBoundedEdit(entry: AuditEntry): boolean {
   return (
     BOUNDED_EDIT_ACTIONS.includes(entry.action) ||
@@ -69,9 +67,8 @@ async function mergeIntoRecentEdit(
        WHERE id = (SELECT id FROM audit_log
          WHERE entity_type = $1 AND entity_id = $2 AND actor_id IS NOT DISTINCT FROM $3::int
            AND action = $4 AND source = $7
-           AND ($4::text = ANY ($8::text[]) OR (
-             created_at > now() - interval '30 minutes'
-             AND COALESCE(last_edited_at, created_at) > now() - interval '2 minutes'))
+           AND created_at > now() - interval '30 minutes'
+           AND COALESCE(last_edited_at, created_at) > now() - interval '2 minutes'
          ORDER BY id DESC LIMIT 1)
          AND (entity_type <> 'helpdesk_schedule' OR changed_fields = ARRAY['windows']::text[])
        RETURNING id`,
@@ -83,7 +80,6 @@ async function mergeIntoRecentEdit(
       minimizedJson(entry.after, entry.entityType),
       entry.changedFields ?? changedAuditFields(entry.before, entry.after),
       actor.source,
-      UNWINDOWED_EDIT_ACTIONS,
     ],
   );
   return Boolean(merged.rowCount);
@@ -102,8 +98,9 @@ export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
     if (await mergeIntoRecentEdit(db, entry, actor)) return;
   }
   await db.query(
-    `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+    `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by, subject_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+       CASE WHEN $15::boolean THEN NULL ELSE audit_subject_user_id($2, $3, $6, $7) END)`,
     [
       actor.actorId,
       entry.entityType,
@@ -119,6 +116,7 @@ export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
       actor.requestId,
       actor.kind,
       actor.initiatedBy,
+      isIdentityFree(entry),
     ],
   );
 }
@@ -132,12 +130,14 @@ export async function auditMany(db: Queryable, entries: readonly AuditEntry[]): 
   const actors = entries.map(resolveAuditActor);
   const requestContext = getRequestContext();
   await db.query(
-    `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by)
+    `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by, subject_user_id)
      SELECT actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent,
-       ARRAY(SELECT jsonb_array_elements_text(changed_fields)), request_id, actor_kind, initiated_by FROM unnest(
+       ARRAY(SELECT jsonb_array_elements_text(changed_fields)), request_id, actor_kind, initiated_by,
+       CASE WHEN identity_free THEN NULL ELSE audit_subject_user_id(entity_type, entity_id, before, after) END
+     FROM unnest(
        $1::int[], $2::text[], $3::text[], $4::text[], $5::text[],
-       $6::jsonb[], $7::jsonb[], $8::text[], $9::text[], $10::text[], $11::jsonb[], $12::uuid[], $13::text[], $14::int[]
-     ) AS entries(actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by)`,
+       $6::jsonb[], $7::jsonb[], $8::text[], $9::text[], $10::text[], $11::jsonb[], $12::uuid[], $13::text[], $14::int[], $15::boolean[]
+     ) AS entries(actor_id, entity_type, entity_id, action, source, before, after, reason, ip, user_agent, changed_fields, request_id, actor_kind, initiated_by, identity_free)`,
     [
       actors.map((actor) => actor.actorId),
       entries.map((e) => e.entityType),
@@ -161,6 +161,7 @@ export async function auditMany(db: Queryable, entries: readonly AuditEntry[]): 
       actors.map((actor) => actor.requestId),
       actors.map((actor) => actor.kind),
       actors.map((actor) => actor.initiatedBy),
+      entries.map(isIdentityFree),
     ],
   );
 }

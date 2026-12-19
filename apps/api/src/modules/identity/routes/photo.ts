@@ -131,7 +131,7 @@ async function lockPhotoOwner(
   return rows[0].photo_key;
 }
 
-/** Who is changing whose photo: the owner themself, or user staff (H8). */
+/** Who is changing whose photo: the owner themself, or user staff (H8). Only staff changes are audited (H53). */
 interface PhotoChange {
   actorId: number;
   subjectId: number;
@@ -139,7 +139,7 @@ interface PhotoChange {
   missing: () => AppError;
 }
 
-/** Store a new photo for the subject and audit it in the same transaction (H53). */
+/** Store a new photo for the subject; staff changes are audited in the same transaction (H53). */
 async function replacePhoto(req: FastifyRequest, change: PhotoChange, showOnProfile = false) {
   const { actorId, subjectId, source, missing } = change;
   const timed = uploadPhaseTimer("profile_photo");
@@ -158,15 +158,17 @@ async function replacePhoto(req: FastifyRequest, change: PhotoChange, showOnProf
         subjectId,
         key,
       ]);
-      await audit(db, {
-        actorId,
-        entityType: "user",
-        entityId: subjectId,
-        action: "user.photo_updated",
-        before: { hasPhoto: before !== null },
-        after: { hasPhoto: true },
-        source,
-      });
+      if (actorId !== subjectId) {
+        await audit(db, {
+          actorId,
+          entityType: "user",
+          entityId: subjectId,
+          action: "user.photo_updated",
+          before: { hasPhoto: before !== null },
+          after: { hasPhoto: true },
+          source,
+        });
+      }
       if (showOnProfile) await showPhotoOnMyProfile(db, subjectId);
     });
     return before;
@@ -184,15 +186,17 @@ async function clearPhoto(req: FastifyRequest, change: PhotoChange) {
     await db.query(`UPDATE users SET photo_key = NULL, photo_updated_at = NULL WHERE id = $1`, [
       subjectId,
     ]);
-    await audit(db, {
-      actorId,
-      entityType: "user",
-      entityId: subjectId,
-      action: "user.photo_removed",
-      before: { hasPhoto: true },
-      after: { hasPhoto: false },
-      source,
-    });
+    if (actorId !== subjectId) {
+      await audit(db, {
+        actorId,
+        entityType: "user",
+        entityId: subjectId,
+        action: "user.photo_removed",
+        before: { hasPhoto: true },
+        after: { hasPhoto: false },
+        source,
+      });
+    }
     return before;
   });
   req.domainUnchanged = removed === null;
