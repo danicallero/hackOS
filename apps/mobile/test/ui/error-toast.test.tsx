@@ -23,8 +23,10 @@ describe("ErrorToastHost (H55)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     await act(async () => showError("couldNotSave"));
     expect(screen.getByText("couldNotSave")).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByRole("alert").props.style)).toEqual(
-      expect.objectContaining({ backgroundColor: colors.destructiveFill }),
+    let glass = screen.getByRole("alert");
+    while (glass.props.tintColor === undefined && glass.parent) glass = glass.parent;
+    expect(glass.props.tintColor ?? StyleSheet.flatten(glass.props.style).backgroundColor).toBe(
+      colors.destructiveGlassTint,
     );
     expect(screen.queryByText("Retry")).toBeNull();
     await act(async () => jest.advanceTimersByTime(5000));

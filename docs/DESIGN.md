@@ -1938,7 +1938,9 @@ architecture: [`mobile.md`](./mobile.md).**
   confirmation. After deleting, the screen of what was deleted closes too.
 - **Any failed action** (save, send, delete, join) uses `showError` /
   `showFailure` (`lib/error-toast.ts`), drawn by `ErrorToastHost`; the pill is
-  glass tinted `destructiveFill`, offers Retry only for transient failures and
+  Liquid Glass tinted `destructiveGlassTint` (an opaque red where glass is
+  unavailable), swiped up with a native pan so a scroll view under it never takes
+  the gesture, offers Retry only for transient failures and
   waits 8 s instead of 5 s when it has one. Load failures stay inline.
 - **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
   never over them, is announced, can be tapped away and always leaves after 5 s.

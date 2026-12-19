@@ -230,6 +230,12 @@ const SPECS = {
   onBackdropDestructive: { ios: () => "#ffb3ae", android: () => "#ffb3ae", web: "#ffb3ae" },
   /** A solid red that carries white text, over any backdrop. */
   destructiveFill: { ios: () => "#d70015", android: () => "#d70015", web: "#d70015" },
+  /** The error toast's glass tint: red enough for white text, clear enough to stay glass. */
+  destructiveGlassTint: {
+    ios: () => "rgba(215, 0, 21, 0.62)",
+    android: () => "#d70015",
+    web: "#d70015",
+  },
   destructiveSurface: {
     ios: () => iosDynamic("#fff0f0", "#3a1114"),
     android: () => schemeHex("#fff0f0", "#3a1114"),

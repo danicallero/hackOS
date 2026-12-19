@@ -293,7 +293,7 @@ export default function DeleteAccountScreen() {
       setRemovalPinAction(action);
       setScreen("verification");
       setCredential("");
-      setRemovalPinError(t("accountRemovalPinRequestError"));
+      // A cooldown means the last code went out and still works: nothing failed.
       return true;
     }
 

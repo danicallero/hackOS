@@ -442,8 +442,8 @@ Failed actions (save, send, cancel, delete, join) report through
 `showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
 `ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
 `FormModalShell` draws it (the most recently mounted host wins, since a native
-modal covers the root one). The pill uses the opaque red `colors.destructiveFill`, leaves after 5 s, or 8 s with an action,
-pauses while touched, and a tap or swipe up dismisses it. `showFailure(cause,
+modal covers the root one). The pill is Liquid Glass tinted `colors.destructiveGlassTint` (opaque red without glass), leaves after 5 s, or 8 s with an action,
+pauses while touched, and a tap or a swipe up (a gesture-handler pan) dismisses it. `showFailure(cause,
 message, retry)` adds Retry only for transient failures (network, timeout, 429,
 5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
 retry; a toast is never the only record of a load failure.
