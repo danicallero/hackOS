@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PageTitle } from "@/components/common/page-title";
@@ -199,7 +199,7 @@ function VerifyEmailInner() {
 
 /**
  * The verification step right after creating an account. The link is sent on
- * arrival; "Do it later" continues into the app, where the banner keeps asking.
+ * signup; "Do it later" continues into the app, where the banner keeps asking.
  * Verifying from the email lands on `next` (the onboarding journey).
  */
 function PendingVerification({ email, next }: { email: string; next: string }) {
@@ -208,14 +208,8 @@ function PendingVerification({ email, next }: { email: string; next: string }) {
   const { cooldown, resend, resending } = useVerificationResend(
     email,
     `/verify-email?verified=1&next=${encodeURIComponent(next)}`,
+    60,
   );
-  const sent = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the link is sent once on arrival.
-  useEffect(() => {
-    if (sent.current) return;
-    sent.current = true;
-    void resend();
-  }, []);
   return (
     <Card>
       <CardHeader className="items-center justify-items-center text-center">

@@ -83,7 +83,7 @@ export default function DemoProjectPage() {
             <ul className="divide-y divide-border/60">
               {project.challenges.map((challenge) => (
                 <li key={challenge.id} className="py-3 font-medium wrap-anywhere">
-                  {textForDisplay(challenge.title)}
+                  {textForDisplay(challenge.title, language)}
                 </li>
               ))}
             </ul>

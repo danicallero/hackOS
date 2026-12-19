@@ -193,9 +193,13 @@ export function EditCard({
               title,
               titleI18n: i18nWithEnglishFallback(titleI18n),
               description: descriptionEn,
-              descriptionI18n: descriptionEn ? i18nWithEnglishFallback(descriptionI18n) : null,
+              descriptionI18n: Object.values(descriptionI18n).some((text) => text.trim())
+                ? i18nWithEnglishFallback(descriptionI18n)
+                : null,
               criteria: criteriaEn || null,
-              criteriaI18n: criteriaEn ? i18nWithEnglishFallback(criteriaI18n) : null,
+              criteriaI18n: Object.values(criteriaI18n).some((text) => text.trim())
+                ? i18nWithEnglishFallback(criteriaI18n)
+                : null,
               prizes: normalizePrizes(prizes),
             }
           : {}),
@@ -423,7 +427,7 @@ export function EditCard({
               action={
                 <VersionHistory
                   challengeId={challenge.id}
-                  challengeName={textForDisplay(challenge.title)}
+                  challengeName={textForDisplay(challenge.title, language)}
                   onRestored={onSaved}
                 />
               }
