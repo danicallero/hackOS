@@ -351,8 +351,9 @@ jest.mock("@/components/help-desk/primitives", () => ({
     onChange: (challenge: { id: number; name: string }) => void;
   }) => ({ open: () => onChange({ id: 5, name: "Best API" }) }),
 }));
-jest.mock("@/components/help-desk/form-card", () => ({
-  HelpFormCard: ({
+jest.mock("@/components/form-card", () => ({
+  RisingFormCard: ({ children }: { children: React.ReactNode }) => children,
+  FormCard: ({
     children,
     saveLabel,
     saveDisabled,
@@ -401,6 +402,7 @@ jest.mock("@/components/schedule-form-parts", () => ({
 }));
 jest.mock("@/components/form-ink", () => ({
   BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
+  InkContext: require("react").createContext({}),
 }));
 
 beforeEach(() => {

@@ -42,7 +42,7 @@ the hardware-free native screen suite.
 **Help desk look.** Like Schedule, its tab pages keep the plain page background. Only an opened request takes the help desk's wash (the talk-category blue mesh while waiting, green once resolved, a calm red once canceled, via `HelpPage tinted`), with the state as the hero's large faint mark near the top, drifting slightly like the signed-out mark (hourglass while waiting, party popper once resolved, cross once canceled; never on list rows). The title is the fixed Help request (the native title is empty); once it has scrolled away it moves into the bar as a compact title with the state beneath, clear of the action pill, which then gathers the tile actions on iOS 26. Text on the wash uses the label colour and every state mark is drawn in it, since the warning, success and secondary hues fail contrast there, including under the hero mesh (`test/ui/help-contrast.test.ts`). The hero carries no absolute dates: History always lists Asked, Claimed and Resolved or Canceled once each, and a claim and a resolution at the same moment read as one line. The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge. The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; no custom blur band), with the compact title revealed by scroll offset (`useScrollTitleReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
 once it scrolls away (`FloatingTitle`, as the company and project pages), a single status line
 (symbol, state, queue position, and the moment only while the history has one entry), and
-open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
+open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the form card (`RisingFormCard` + `FormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
 
 **Long lists (H50, H63, H65, H66).** Announcement management, the helpers directory and the helper inbox load 50 rows at a time as the list nears its end (`lib/use-infinite-list.ts`); refreshing re-reads every loaded row, and an API that sends no `total` is taken as the whole list. Directory search is answered by the server. The API has no role, multi-category, status, challenge or order parameters, so choosing one of those (or grouping by challenge) loads every page before filtering. Directory filter options are the roles and categories of the rows seen so far.
 
@@ -618,7 +618,7 @@ page's axis, it drains into the top edge instead (see the profile page). Schedul
 `ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
 view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
-Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".
@@ -873,9 +873,10 @@ they are not device screenshots or proof of native toolbar behavior.
   action buttons.
   "Edit networking profile" (#934, #935), always shown in the same section, opens the
   `app/networking-profile.tsx` modal (`components/networking-profile-screen.tsx`,
-  `lib/networking-profile.ts`). It is a full screen on the activity editor's
-  surfaces and is always the editor: X leaves without saving, the checkmark saves
-  and closes. A glass panel docked at the bottom, as wide as the cards, holds the
+  `lib/networking-profile.ts`). It is the form card (`RisingFormCard` + `FormCard`,
+  like the activity and help request creators) and is always the editor: X or a drag
+  leaves, asking first when there are unsaved edits (`useHelpDraftGuard`), and the
+  checkmark saves and slides the card away. A glass panel docked at the bottom, as wide as the cards, holds the
   "Share my profile" switch with a line saying what the checkmark will do (shared,
   not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
   dot in the connections graph on public screens, which can be photographed, and
@@ -952,9 +953,8 @@ they are not device screenshots or proof of native toolbar behavior.
   be swiped or backed away; their own actions leave them. Only `pending` and `deferred` steps are offered, so anything
   completed on any device, skipped or declined never returns. Every page carries the
   edition's lockup (`BRAND_EVENT_LOCKUP` in `lib/brand-artwork.ts`, tinted to the
-  backdrop ink). The welcome says who the person joins as, from `me.attendanceKind`
-  ("You're joining as a representative of Faro Data and Orbital Labs" from the
-  journey's `companies`), then "Start" with a quiet "Remind me later" above it.
+  backdrop ink). The welcome lists the steps, then "Start" with a quiet "Remind me
+  later" above it; it does not restate the person's role or companies.
   Every step has the same dock (H59, H61, H73): Back at the leading edge and one primary,
   "Continue", which stays disabled (`accessibilityState.disabled`) until the step's
   completion condition holds; the only other exit is the same quiet "Remind me later",
@@ -971,7 +971,6 @@ they are not device screenshots or proof of native toolbar behavior.
   | Mentor profile | one of the two answers is chosen (preselected when turning down is not allowed) | Remind me later |
   | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
   | Notifications | always, in every phase | Remind me later |
-  | Completion (sponsor representatives only) | always: "Go to {company}", or "Go to my companies" with a choice of company | none |
 
   The choice steps open with why, then the two answers as single-choice cards (the way
   out says what it means under its label; not being a mentor is only offered when the
@@ -992,9 +991,8 @@ they are not device screenshots or proof of native toolbar behavior.
   (queue email stays on), and the same when the permission is refused here even if
   another phone is registered; the step then says so and offers the system settings (or
   Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
-  email is never judged on an earlier state. After the last step a sponsor
-  representative gets a completion page that hands them to their company (`/companies/:id`);
-  everyone else simply leaves. Identity and the share card stay on the web.
+  email is never judged on an earlier state. The last step's Continue closes the
+  journey for everyone. Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
   steps are open, only in the foreground, and not when a link, widget, shortcut or
   notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
@@ -1750,9 +1748,11 @@ the mascot is drawn only when there is no photo.
   keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's
   rounded corner when the column takes the status bar and the top inset drops to 0. Docked
   titles start at the band when the native back item stands in the column
-  (`barTitleInsets`); on Account the native bar's leading title is measured, reserved beside
-  the docked name, drops the avatar below it where they would touch, and hides while the
-  photo is open.
+  (`barTitleInsets`). Account's native bar has no title (only the Ticket item), and on iOS
+  its page runs under the side column like a person's profile, padding its rows itself, so
+  the open photo reaches under the column too. The header centres on `profileBand`: only the
+  part of the side column the page actually covers narrows it. On a folded Duo the wallet's
+  close control stands in the side column, where the Ticket button that opened it was.
 - **Android.** Its scroll view never goes above the top, so a drag down there is the
   page's own pull (`pullGesture`, simultaneous with the native scroll), with the same
   resistance, thresholds and haptics. The status bar is hidden while the page is focused.
@@ -1997,11 +1997,11 @@ behind Others. Routes: the tab owns a Stack at `app/(tabs)/help-desk/`
 rendering the same root. Pressing the tab (also via the rail, scrub and
 keyboard shortcut paths) navigates to the root, like Account.
 The public profile editor (`app/networking-profile.tsx`; its preview has an Exit preview button back to the editor) has one Help desk row
-(On / Off = published) that opens `app/helper-profile.tsx`, the help desk
-settings page; the editor re-reads the profile when it regains focus because
-publishing also shares it. The same page serves an accepted mentor without
-event access (`GET /api/me/helper-profile` → `eligible`), with Sign out
-instead of Back. The mobile
+(On / Off = published) that opens `app/helper-profile.tsx`, the same editor
+presented as the form card (`formCardOptions` while the person has event access); the editor re-reads the profile when it regains focus because
+publishing also shares it. The route serves an accepted mentor without
+event access (`GET /api/me/helper-profile` → `eligible`) as a plain page instead
+(their home after sign-in, so nothing to close back to), with Sign out. The mobile
 access gate lets only that route and `app/help-topics.tsx` through
 (`use-helper-preparation-access`).
 
@@ -3343,7 +3343,7 @@ catalog deletion. See [question-owned libraries](./form-libraries.md).
 
 ### Responsive Account and Wallet (H28, H55)
 
-Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
+Account uses the Contacts native toolbar pattern beside a rail or on iPad: no title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
 
 Android navigation responds to the current window. Compact passport proportions use a rail; tall covers keep the phone bottom bar. Opened windows at least 640 × 600 dp use list/detail panes, including portrait folds; narrower or short landscape windows keep one pane. This is window geometry, not physical hinge occlusion detection. The overflow hub uses the same visible-tab budget as the bar, lists only hidden destinations, and redirects to Account when none remain.
 

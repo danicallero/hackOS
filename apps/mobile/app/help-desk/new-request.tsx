@@ -1,4 +1,4 @@
-import { withNativeHeaderSheet } from "@/components/adaptive-frame";
 import { NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 
-export default withNativeHeaderSheet(NewHelpRequestScreen);
+/** H64: a `RisingFormCard` route: the card bleeds under the side column and pads itself. */
+export default NewHelpRequestScreen;

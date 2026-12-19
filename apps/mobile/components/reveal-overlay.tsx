@@ -165,14 +165,19 @@ export function RevealOverlay({
       edge: place?.edge ?? "right",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
-  const closeLeft = trailingClose
-    ? screen.width - 16 - side.right - ACCOUNT_WALLET_BUTTON_SIZE
-    : toolbarWalletRect({
-        screenWidth: screen.width,
-        safeAreaTop: insets.top,
-        edge: "left",
-        side: side.left > 0 ? side : undefined,
-      }).x;
+  // H55: beside a trailing side column the X stands in it, where the button that opened it was.
+  const closeInColumn = trailingClose && side.right > 0;
+  const closeLeft = closeInColumn
+    ? toolbarWalletRect({ screenWidth: screen.width, safeAreaTop: insets.top, edge: "right", side })
+        .x
+    : trailingClose
+      ? screen.width - 16 - side.right - ACCOUNT_WALLET_BUTTON_SIZE
+      : toolbarWalletRect({
+          screenWidth: screen.width,
+          safeAreaTop: insets.top,
+          edge: "left",
+          side: side.left > 0 ? side : undefined,
+        }).x;
   const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
   const size = { width: screen.width, height: screen.height };
 
@@ -327,7 +332,9 @@ export function RevealOverlay({
                   maxWidth: "60%",
                   position: "absolute",
                   right:
-                    16 + side.right + (trailingClose ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
+                    16 +
+                    side.right +
+                    (trailingClose && !closeInColumn ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
                   // On one line with the close control, wherever the open button stood.
                   top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
                 },

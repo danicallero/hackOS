@@ -1,6 +1,5 @@
 import { shouldShowEditionSelector } from "@hackos/shared/editions";
 import {
-  Stack,
   useFocusEffect,
   useLocalSearchParams,
   useNavigation,
@@ -65,7 +64,7 @@ import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
-import { useBarTop } from "@/lib/vertical-bar-edge";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import {
   ACCOUNT_WALLET_BUTTON_GAP,
   ACCOUNT_WALLET_BUTTON_INSET,
@@ -109,21 +108,17 @@ export default function AccountScreen() {
   }, [navigation, nativeHeader]);
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const ticketWidth = rolePillWidth(t("ticketLabel"), fontScale);
-  // Native toolbar items cannot be measured: a hidden copy of the bar's title gives its width.
-  const [barTitleWidth, setBarTitleWidth] = useState(0);
-  const barTitleStyle = {
-    color: colors.label,
-    fontSize: type.title.fontSize,
-    fontWeight: "700",
-  } as const;
-  // H28, H55: the avatar starts below whatever shares the bar's row with it, the ticket capsule
-  // or, in the native bar, the leading title (a folded Duo's band is too narrow for both).
+  // H28, H55: the avatar starts below the ticket capsule when it shares the bar's row; the
+  // native bar carries no title, so nothing else does.
   const ticketDrop = accountAvatarDrop({
     contentWidth: windowWidth - side.size,
     avatarSize,
-    buttonWidth: nativeHeader ? barTitleWidth : ticketWidth,
+    buttonWidth: nativeHeader ? 0 : ticketWidth,
   });
   const safeArea = useSafeAreaInsets();
+  const sideInsets = useSideInsets();
+  // H55: on iOS the page runs under the side column (its open photo too); the rows stay clear.
+  const rowInsets = process.env.EXPO_OS === "ios" ? sideInsets : { left: 0, right: 0 };
   const barTop = useBarTop();
   // The pull that opens the photo is also the page's refresh.
   const page = useProfilePage({
@@ -254,28 +249,6 @@ export default function AccountScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      {nativeHeader ? (
-        <>
-          {/* The open photo fills the bar's row: the title would sit on the picture (H55). */}
-          {page.open ? null : (
-            <Stack.Toolbar placement="left">
-              <Stack.Toolbar.View hidesSharedBackground>
-                <Text accessibilityRole="header" style={barTitleStyle}>
-                  {t("tabAccount")}
-                </Text>
-              </Stack.Toolbar.View>
-            </Stack.Toolbar>
-          )}
-          <Text
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            onLayout={({ nativeEvent }) => setBarTitleWidth(nativeEvent.layout.width)}
-            style={[barTitleStyle, { opacity: 0, position: "absolute" }]}
-          >
-            {t("tabAccount")}
-          </Text>
-        </>
-      ) : null}
       <ProfilePage
         testID="account-scroll"
         controller={page}
@@ -290,8 +263,7 @@ export default function AccountScreen() {
         userId={me.id}
         persist
         titleRoom={{
-          // The docked name stops short of the native bar's leading title (H55).
-          left: nativeHeader ? 16 + barTitleWidth + 8 : 0,
+          left: 0,
           // Beside a side column the native ticket item stands in it, outside the band.
           right: side.edge
             ? 0
@@ -344,7 +316,8 @@ export default function AccountScreen() {
             // The page is no scroll view: on iOS nothing adds the home indicator's inset for it.
             paddingBottom:
               Math.max(32, tabBarBottomInset + 24) + (Platform.OS === "ios" ? safeArea.bottom : 0),
-            paddingHorizontal: readable.content.paddingHorizontal,
+            paddingLeft: readable.content.paddingHorizontal + rowInsets.left,
+            paddingRight: readable.content.paddingHorizontal + rowInsets.right,
             width: readable.content.width,
           }}
         >

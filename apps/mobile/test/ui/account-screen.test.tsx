@@ -700,7 +700,7 @@ describe("account removal UI flow", () => {
     expect(contentTop()).toBe(oneLine + 34);
   });
 
-  it("starts the avatar below the native bar's title where they would touch (H28, H55)", async () => {
+  it("draws no title in the native bar beside a side column (H55)", async () => {
     mockLiquidGlass = true;
     try {
       await renderMobile(
@@ -709,18 +709,7 @@ describe("account removal UI flow", () => {
         </SideRegionProvider>,
       );
       await layOutAccount();
-      const contentTop = () =>
-        StyleSheet.flatten(screen.getByTestId("account-scroll-content").props.style).paddingTop;
-      const beside = contentTop();
-      const measure = screen
-        .getAllByText("tabAccount", { includeHiddenElements: true })
-        .find((text) => text.props.onLayout);
-      if (!measure) throw new Error("no measured bar title");
-      await act(async () => {
-        // Wider than the room beside the avatar in the 750 pt test window.
-        fireEvent(measure, "layout", { nativeEvent: { layout: { width: 400, height: 34 } } });
-      });
-      expect(contentTop()).toBe(beside + 36);
+      expect(screen.queryAllByText("tabAccount", { includeHiddenElements: true })).toHaveLength(0);
     } finally {
       mockLiquidGlass = false;
     }

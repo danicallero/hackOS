@@ -1667,6 +1667,14 @@ architecture: [`mobile.md`](./mobile.md).**
   A person's page (`ProminentSectionsProvider`) titles its sections in `title2` over a
   hairline instead of the secondary headline, and takes `ImageBackdrop strong`: a long, varied
   profile reads as chapters on a wash that is clearly theirs (#935).
+- **A whole mobile form is the form card (H55, #935).** Creators and editors that fill the screen
+  (activity create, help request, public profile, mentor profile) are `FormCard`
+  (`components/form-card.tsx`): a card that rises over the page that opened it, its wash running
+  under the foldable side column, grabber and centered title on the soft edge, X and checkmark as
+  glass buttons at `useCardChromeTop`, rows padded clear of the column. Its own route wraps it in
+  `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
+  a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
+  or a hand-drawn header for a form. Pickers it opens stay glass sheets.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out

@@ -87,9 +87,10 @@ export function RisingCard({
       if (shouldDismissCard(offset.value, velocityY, height)) {
         releaseVelocity.value = velocityY;
         runOnJS(onDismiss)();
-      } else {
-        offset.value = withSpring(0, { ...SETTLE, velocity: velocityY });
       }
+      // A dismissal that asks first (unsaved input) leaves the card where the finger let go: it
+      // settles back, and a confirmed close takes over with its own spring.
+      offset.value = withSpring(0, { ...SETTLE, velocity: velocityY });
     });
 
   // Pulled up, the card grows instead of lifting off the bottom edge.
