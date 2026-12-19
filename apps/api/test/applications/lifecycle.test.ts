@@ -682,6 +682,15 @@ describe("review + decide (H13, H14)", () => {
   });
 });
 
+async function spotAudits(responseId: number, action: string) {
+  const { rows } = await pool.query(
+    `SELECT actor_id, subject_user_id FROM audit_log
+      WHERE entity_type = 'application_response' AND entity_id = $1 AND action = $2`,
+    [String(responseId), action],
+  );
+  return rows;
+}
+
 describe("confirm / decline (H15)", () => {
   it("does not issue a ticket until a role-bearing acceptance is confirmed", async () => {
     // H8/H15: an accepted response only becomes event access once its
@@ -1002,6 +1011,10 @@ describe("confirm / decline (H15)", () => {
     });
     expect(walletAfter.json().ticketToken).toBe(ok.json().ticket_token);
     expect(walletAfter.json().acceptedSpots).toEqual([]);
+    // H53: accepting one's spot is a decision, audited and on the person's trail.
+    expect(await spotAudits(responseId, "confirmed")).toEqual([
+      { actor_id: userId, subject_user_id: userId },
+    ]);
   });
 
   it("admin override can confirm on behalf (audited via=admin_override, requires APPLICATIONS_CONFIRM_OVERRIDE)", async () => {
@@ -1067,6 +1080,10 @@ describe("confirm / decline (H15)", () => {
       headers: asUser(userId),
     });
     expect(again.json().already_declined).toBe(true);
+    // H53: declining one's spot is a decision, audited once and on the person's trail.
+    expect(await spotAudits(responseId, "declined")).toEqual([
+      { actor_id: userId, subject_user_id: userId },
+    ]);
   });
 
   it("expired window: confirm is a 409, resend gives a fresh token that works", async () => {

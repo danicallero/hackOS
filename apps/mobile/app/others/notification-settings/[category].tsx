@@ -1,22 +1,12 @@
-import { Redirect, Stack, useLocalSearchParams } from "expo-router";
-import {
-  categoryTitle,
-  isNotificationCategory,
-  NotificationCategoryScreen,
-} from "@/components/notification-settings-screen";
-import { useLocale } from "@/lib/i18n";
+import { Redirect, useLocalSearchParams } from "expo-router";
+import { NotificationCategoryScreen } from "@/components/notification-settings-screen";
 
-/** H51/H59: channel switches (and, for activities, reminders) for one notification type. */
+/**
+ * H51/H59: activity reminders. The other types keep their channels in a menu on Notifications
+ * itself, so an older link to one of them lands there.
+ */
 export default function NotificationCategoryRoute() {
-  const { t } = useLocale();
   const { category = "" } = useLocalSearchParams<{ category: string }>();
-  if (!isNotificationCategory(category)) {
-    return <Redirect href="/others/notification-settings" />;
-  }
-  return (
-    <>
-      <Stack.Screen options={{ title: categoryTitle(category, t) }} />
-      <NotificationCategoryScreen category={category} />
-    </>
-  );
+  if (category !== "schedule") return <Redirect href="/others/notification-settings" />;
+  return <NotificationCategoryScreen />;
 }

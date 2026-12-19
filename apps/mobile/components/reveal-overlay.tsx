@@ -154,9 +154,7 @@ export function RevealOverlay({
     }
   }, [open, present, shown, reduceMotion, progress, dragX, dragY]);
 
-  const place =
-    toolbar ??
-    (accountToolbar ? { edge: isPadIdiom() ? ("right" as const) : ("left" as const) } : null);
+  const place = toolbar ?? (accountToolbar ? { edge: "right" as const } : null);
   const side = useSideInsets();
   const origin =
     wallet.origin ??
@@ -164,17 +162,22 @@ export function RevealOverlay({
       screenWidth: screen.width,
       safeAreaTop: insets.top,
       side,
-      edge: place?.edge ?? "left",
+      edge: place?.edge ?? "right",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
-  const closeLeft = trailingClose
-    ? screen.width - 16 - side.right - ACCOUNT_WALLET_BUTTON_SIZE
-    : toolbarWalletRect({
-        screenWidth: screen.width,
-        safeAreaTop: insets.top,
-        edge: "left",
-        side: side.left > 0 ? side : undefined,
-      }).x;
+  // H55: beside a trailing side column the X stands in it, where the button that opened it was.
+  const closeInColumn = trailingClose && side.right > 0;
+  const closeLeft = closeInColumn
+    ? toolbarWalletRect({ screenWidth: screen.width, safeAreaTop: insets.top, edge: "right", side })
+        .x
+    : trailingClose
+      ? screen.width - 16 - side.right - ACCOUNT_WALLET_BUTTON_SIZE
+      : toolbarWalletRect({
+          screenWidth: screen.width,
+          safeAreaTop: insets.top,
+          edge: "left",
+          side: side.left > 0 ? side : undefined,
+        }).x;
   const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
   const size = { width: screen.width, height: screen.height };
 
@@ -230,7 +233,7 @@ export function RevealOverlay({
   }));
 
   if (!present) return null;
-  const chrome = accountWalletChrome(insets.top, Platform.OS);
+  const chrome = accountWalletChrome(insets.top);
   return (
     <Modal
       transparent
@@ -329,7 +332,9 @@ export function RevealOverlay({
                   maxWidth: "60%",
                   position: "absolute",
                   right:
-                    16 + side.right + (trailingClose ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
+                    16 +
+                    side.right +
+                    (trailingClose && !closeInColumn ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
                   // On one line with the close control, wherever the open button stood.
                   top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
                 },
@@ -351,6 +356,7 @@ export function WalletCircle({
   label,
   onPress,
   symbol,
+  symbolSize = 19,
   testID,
 }: {
   dark?: boolean;
@@ -358,6 +364,8 @@ export function WalletCircle({
   label: string;
   onPress: () => void;
   symbol: SymbolViewProps["name"];
+  /** A circled glyph draws well inside its point size: this lets it match the system bar's items. */
+  symbolSize?: number;
   testID: string;
 }) {
   const round = { borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2 };
@@ -386,7 +394,7 @@ export function WalletCircle({
         <SymbolView
           accessible={false}
           name={symbol}
-          size={19}
+          size={symbolSize}
           tintColor={dark ? colors.onStage : colors.label}
           weight="semibold"
         />

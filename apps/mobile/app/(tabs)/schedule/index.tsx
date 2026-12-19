@@ -824,7 +824,10 @@ export default function ScheduleScreen() {
             ) : null}
             <PaneNativeStack enabled={nativePane} rootOptions={listOptions}>
               {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}
-              <ScrollEdges mode={nativePane ? "soft" : twoPane ? "hidden" : null}>
+              {/* UIKit's marker aborts the app when it has no scroll view below it (H4, H55). */}
+              <ScrollEdges
+                mode={!listReady ? null : nativePane ? "soft" : twoPane ? "hidden" : null}
+              >
                 <ScheduleScrollGestureBoundary
                   enabled={scheduleScrollGuardEnabled}
                   gesture={scheduleScrollGesture}

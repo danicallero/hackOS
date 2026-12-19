@@ -1,6 +1,14 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { FlatList, Modal, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import {
+  type ColorValue,
+  FlatList,
+  Modal,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
@@ -10,8 +18,23 @@ import type { ProjectFile } from "@/lib/projects";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
-function Page({ photo, width, height }: { photo: ProjectFile; width: number; height: number }) {
-  const full = useApiImage(photo.url);
+/**
+ * One photo of the viewer: a file the API serves, or a bundled picture on its colour (a person's
+ * mascot, which opens like a photo: H7, H55).
+ */
+export type PhotoCarouselItem = Pick<ProjectFile, "objectKey" | "fileName"> &
+  ({ url: string } | { asset: number; background: ColorValue });
+
+function Page({
+  photo,
+  width,
+  height,
+}: {
+  photo: PhotoCarouselItem;
+  width: number;
+  height: number;
+}) {
+  const full = useApiImage("url" in photo ? photo.url : null);
   return (
     <ScrollView
       style={{ height, width }}
@@ -22,15 +45,28 @@ function Page({ photo, width, height }: { photo: ProjectFile; width: number; hei
       showsHorizontalScrollIndicator={false}
       showsVerticalScrollIndicator={false}
     >
-      {!full.loaded ? <RequestFeedback loading compact /> : null}
-      {full.props ? (
-        <Image
-          {...full.props}
-          accessibilityLabel={photo.fileName}
-          contentFit="contain"
-          style={[{ height, width }, !full.loaded && loadingImageStyle]}
-        />
-      ) : null}
+      {"asset" in photo ? (
+        <View style={{ height, justifyContent: "center", width }}>
+          <Image
+            source={photo.asset}
+            accessibilityLabel={photo.fileName}
+            contentFit="cover"
+            style={{ backgroundColor: photo.background, height: width, width }}
+          />
+        </View>
+      ) : (
+        <>
+          {!full.loaded ? <RequestFeedback loading compact /> : null}
+          {full.props ? (
+            <Image
+              {...full.props}
+              accessibilityLabel={photo.fileName}
+              contentFit="contain"
+              style={[{ height, width }, !full.loaded && loadingImageStyle]}
+            />
+          ) : null}
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -45,7 +81,7 @@ export function PhotoCarousel({
   initialIndex,
   onClose,
 }: {
-  photos: ProjectFile[];
+  photos: PhotoCarouselItem[];
   initialIndex: number;
   onClose: () => void;
 }) {

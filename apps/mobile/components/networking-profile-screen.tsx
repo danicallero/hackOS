@@ -1,22 +1,15 @@
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, HeaderBackdropContext, InkContext, PAGE_INK } from "@/components/form-ink";
-import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
+import { FormCard, RisingFormCard } from "@/components/form-card";
+import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
-import {
-  AppSwitch,
-  FloatingGlassButton,
-  Section,
-  Separator,
-  SWITCH_IN_ROW_STYLE,
-} from "@/components/native-ui";
+import { AppSwitch, Section, Separator, SWITCH_IN_ROW_STYLE } from "@/components/native-ui";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
@@ -47,8 +40,11 @@ import {
   sameDraft,
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
+import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
+import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
+import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -91,6 +87,8 @@ export default function NetworkingProfileScreen() {
   const fromOnboarding = useLocalSearchParams<{ from?: string }>().from === "onboarding";
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const side = useSideInsets();
+  const chromeTop = useCardChromeTop();
   const { t } = useLocale();
   const readable = useParticipantLayout("detail", true);
   const { me } = useMeContext();
@@ -103,6 +101,7 @@ export default function NetworkingProfileScreen() {
   const [explaining, setExplaining] = useState(false);
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [cvBusy, setCvBusy] = useState<"upload" | "remove" | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const cv = useCvViewer();
@@ -212,7 +211,7 @@ export default function NetworkingProfileScreen() {
       idempotencyKey.current = null;
       apply(next);
       void haptic("success");
-      router.back();
+      setSaved(true);
     } catch (cause) {
       setFailure({
         message: "networkingSaveError",
@@ -268,6 +267,7 @@ export default function NetworkingProfileScreen() {
   const dirty = Boolean(draft && stored && !sameDraft(draft, stored));
   const startsSharing = Boolean(draft?.directoryVisible && stored && !stored.directoryVisible);
   dirtyRef.current = dirty;
+  useHelpDraftGuard(dirty, saving);
   const fullName = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
 
   function openCv() {
@@ -443,6 +443,7 @@ export default function NetworkingProfileScreen() {
           projectsShared: form.showProject,
           onProjectsShared: (showProject) => update({ showProject }),
           projectsPlaceholder: t("networkingShowProject"),
+          participant: attendsAsParticipant(me),
         }}
       />
     );
@@ -466,30 +467,247 @@ export default function NetworkingProfileScreen() {
   const shareBand = Math.max(space.lg, insets.bottom) + SHARE_PANEL_ROOM;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <StatusBar style="light" />
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <ActivityBackdrop dark type="workshop" vivid />
-        </View>
-        <ScrollView
-          testID="networking-profile-scroll"
-          style={{
-            flex: 1,
-          }}
-          alwaysBounceVertical
-          contentInsetAdjustmentBehavior="never"
-          automaticallyAdjustKeyboardInsets
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            ...readable.content,
-            gap: 22,
-            paddingVertical: 16,
-            // Room to scroll the last field clear of the floating share panel.
-            paddingBottom: Math.max(32, insets.bottom + 16) + SHARE_PANEL_ROOM,
-            paddingTop: insets.top + IMMERSIVE_HEADER_BAND,
-          }}
+      <RisingFormCard closed={saved} dirty={dirty} onClosed={() => router.back()}>
+        <FormCard
+          ambient={
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <ActivityBackdrop dark type="workshop" vivid />
+            </View>
+          }
+          headerBackdrop={<ActivityBackdrop dark type="workshop" vivid />}
+          closeDisabled={saving}
+          contentKind="detail"
+          contentRoom={SHARE_PANEL_ROOM}
+          onClose={() => router.back()}
+          onSave={confirm}
+          overlay={
+            <>
+              {profile && draft && stored && process.env.EXPO_OS !== "android" ? (
+                <TopEdgeBlur dark edge="bottom" height={shareBand} />
+              ) : null}
+              {profile && draft && stored ? (
+                <View
+                  pointerEvents="box-none"
+                  style={{
+                    ...readable.content,
+                    bottom: Math.max(space.lg, insets.bottom),
+                    // H55: the rows' own column, clear of the Duo's side column the wash runs under.
+                    left: 0,
+                    paddingLeft: 16 + side.left,
+                    paddingRight: 16 + side.right,
+                    position: "absolute",
+                    right: 0,
+                    zIndex: 7,
+                  }}
+                >
+                  <GlassView
+                    colorScheme="dark"
+                    glassEffectStyle="regular"
+                    style={{
+                      alignItems: "center",
+                      borderRadius: radius.pass,
+                      flexDirection: "row",
+                      gap: space.sm,
+                      paddingHorizontal: space.lg,
+                      paddingVertical: space.sm,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ ...type.body, color: colors.onBackdrop }}>
+                        {t("networkingShare")}
+                      </Text>
+                      <Text
+                        accessibilityLiveRegion="polite"
+                        style={{ ...type.footnote, color: colors.onBackdropSecondary }}
+                      >
+                        {t(shareStatus())}
+                      </Text>
+                      <PressableFeedback
+                        accessibilityRole="button"
+                        feedback="opacity"
+                        hitSlop={8}
+                        onPress={() => setExplaining(true)}
+                        style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+                      >
+                        <Text
+                          style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}
+                        >
+                          {t("networkingShareMore")}
+                        </Text>
+                        <SymbolView
+                          accessible={false}
+                          name="chevron.right"
+                          size={11}
+                          tintColor={colors.onBackdrop}
+                        />
+                      </PressableFeedback>
+                    </View>
+                    <PressableFeedback
+                      accessibilityRole="button"
+                      feedback="opacity"
+                      haptic="light"
+                      hitSlop={10}
+                      onPress={() => setPreviewing(true)}
+                      style={{
+                        justifyContent: "center",
+                        minHeight: 44,
+                        paddingHorizontal: space.xs,
+                      }}
+                    >
+                      <Text
+                        style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}
+                      >
+                        {t("networkingPreview")}
+                      </Text>
+                    </PressableFeedback>
+                    <AppSwitch
+                      accessibilityLabel={t("networkingShare")}
+                      value={Boolean(draft.directoryVisible)}
+                      disabled={saving}
+                      onValueChange={(directoryVisible) => update({ directoryVisible })}
+                      style={SWITCH_IN_ROW_STYLE}
+                    />
+                  </GlassView>
+                </View>
+              ) : null}
+              <Modal
+                animationType="slide"
+                onRequestClose={() => setExplaining(false)}
+                transparent
+                visible={explaining}
+              >
+                <Pressable
+                  accessibilityLabel={t("close")}
+                  accessibilityRole="button"
+                  onPress={() => setExplaining(false)}
+                  style={{ flex: 1 }}
+                />
+                <GlassView
+                  colorScheme="dark"
+                  glassEffectStyle="regular"
+                  style={{
+                    borderCurve: "continuous",
+                    borderRadius: radius.pass,
+                    gap: space.lg,
+                    marginBottom: Math.max(space.lg, insets.bottom),
+                    marginHorizontal: space.sm,
+                    padding: space.xl,
+                  }}
+                >
+                  <Text style={{ ...type.headline, color: colors.onBackdrop }}>
+                    {t("networkingShare")}
+                  </Text>
+                  {NOTICE.map((point) => (
+                    <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>
+                      <View style={{ alignItems: "center", paddingTop: 1, width: 28 }}>
+                        <SymbolView
+                          accessible={false}
+                          name={point.icon}
+                          size={21}
+                          tintColor={colors.onBackdrop}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text
+                          selectable
+                          style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}
+                        >
+                          {t(point.title)}
+                        </Text>
+                        <Text
+                          selectable
+                          style={{ ...type.subhead, color: colors.onBackdropSecondary }}
+                        >
+                          {t(point.body)}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                  <PressableFeedback
+                    accessibilityRole="button"
+                    feedback="opacity"
+                    onPress={() => setExplaining(false)}
+                    style={{
+                      alignItems: "center",
+                      backgroundColor: colors.onBackdropCard,
+                      borderRadius: radius.full,
+                      height: 50,
+                      justifyContent: "center",
+                      marginTop: space.sm,
+                    }}
+                  >
+                    <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
+                      {t("close")}
+                    </Text>
+                  </PressableFeedback>
+                </GlassView>
+              </Modal>
+              <Modal
+                animationType="slide"
+                onRequestClose={() => setPreviewing(false)}
+                visible={previewing}
+              >
+                {/* The scanner's screen is an ordinary page, not this wash. */}
+                <InkContext.Provider value={PAGE_INK}>
+                  {previewing && profile && draft && stored ? (
+                    <View style={{ backgroundColor: colors.background, flex: 1 }}>
+                      <PersonProfileScreen
+                        preview={{
+                          person: scannedEntry(profile, draft),
+                          onClose: () => setPreviewing(false),
+                        }}
+                      />
+                      <View
+                        pointerEvents="box-none"
+                        style={{
+                          alignItems: "center",
+                          bottom: Math.max(space.lg, insets.bottom),
+                          left: 0,
+                          position: "absolute",
+                          right: 0,
+                        }}
+                      >
+                        <GlassView
+                          colorScheme="auto"
+                          glassEffectStyle="regular"
+                          isInteractive
+                          style={{ borderRadius: radius.full, overflow: "hidden" }}
+                        >
+                          <PressableFeedback
+                            accessibilityRole="button"
+                            accessibilityLabel={t("networkingPreviewExit")}
+                            feedback="opacity"
+                            haptic="light"
+                            onPress={() => setPreviewing(false)}
+                            style={{
+                              justifyContent: "center",
+                              minHeight: 48,
+                              paddingHorizontal: space.xl,
+                            }}
+                          >
+                            <Text
+                              style={{ ...type.callout, color: colors.label, fontWeight: "700" }}
+                            >
+                              {t("networkingPreviewExit")}
+                            </Text>
+                          </PressableFeedback>
+                        </GlassView>
+                      </View>
+                    </View>
+                  ) : null}
+                </InkContext.Provider>
+              </Modal>
+              {cv.viewer}
+              <ProfileVisibilityTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
+            </>
+          }
+          saveDisabled={saving || !dirty || cvBusy !== null || photoBusy}
+          saveLabel={t(startsSharing ? "networkingShareAction" : "save")}
+          saving={saving}
+          scrollTestID="networking-profile-scroll"
+          title={t("networkingTitle")}
         >
-          <DriftingSymbol name="person.2" top={insets.top} />
+          <DriftingSymbol name="person.2" top={chromeTop} />
           {profile && draft && stored ? (
             <>
               <View style={{ gap: 24 }}>{renderCard(profile, draft)}</View>
@@ -507,238 +725,8 @@ export default function NetworkingProfileScreen() {
               onRetry={failure.retry}
             />
           ) : null}
-        </ScrollView>
-        <HeaderBackdropContext.Provider value={<ActivityBackdrop dark type="workshop" vivid />}>
-          <ImmersiveHeader
-            grabber={false}
-            ink={BACKDROP_INK}
-            title={t("networkingTitle")}
-            top={insets.top}
-          />
-        </HeaderBackdropContext.Provider>
-        {profile && draft && stored && process.env.EXPO_OS !== "android" ? (
-          <TopEdgeBlur dark edge="bottom" height={shareBand} />
-        ) : null}
-        {profile && draft && stored ? (
-          <View
-            pointerEvents="box-none"
-            style={{
-              bottom: Math.max(space.lg, insets.bottom),
-              alignSelf: "center",
-              position: "absolute",
-              width: readable.innerWidth,
-              zIndex: 7,
-            }}
-          >
-            <GlassView
-              colorScheme="dark"
-              glassEffectStyle="regular"
-              style={{
-                alignItems: "center",
-                borderRadius: radius.pass,
-                flexDirection: "row",
-                gap: space.sm,
-                paddingHorizontal: space.lg,
-                paddingVertical: space.sm,
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{ ...type.body, color: colors.onBackdrop }}>
-                  {t("networkingShare")}
-                </Text>
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={{ ...type.footnote, color: colors.onBackdropSecondary }}
-                >
-                  {t(shareStatus())}
-                </Text>
-                <PressableFeedback
-                  accessibilityRole="button"
-                  feedback="opacity"
-                  hitSlop={8}
-                  onPress={() => setExplaining(true)}
-                  style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                >
-                  <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
-                    {t("networkingShareMore")}
-                  </Text>
-                  <SymbolView
-                    accessible={false}
-                    name="chevron.right"
-                    size={11}
-                    tintColor={colors.onBackdrop}
-                  />
-                </PressableFeedback>
-              </View>
-              <PressableFeedback
-                accessibilityRole="button"
-                feedback="opacity"
-                haptic="light"
-                hitSlop={10}
-                onPress={() => setPreviewing(true)}
-                style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: space.xs }}
-              >
-                <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
-                  {t("networkingPreview")}
-                </Text>
-              </PressableFeedback>
-              <AppSwitch
-                accessibilityLabel={t("networkingShare")}
-                value={Boolean(draft.directoryVisible)}
-                disabled={saving}
-                onValueChange={(directoryVisible) => update({ directoryVisible })}
-                style={SWITCH_IN_ROW_STYLE}
-              />
-            </GlassView>
-          </View>
-        ) : null}
-        <Modal
-          animationType="slide"
-          onRequestClose={() => setExplaining(false)}
-          transparent
-          visible={explaining}
-        >
-          <Pressable
-            accessibilityLabel={t("close")}
-            accessibilityRole="button"
-            onPress={() => setExplaining(false)}
-            style={{ flex: 1 }}
-          />
-          <GlassView
-            colorScheme="dark"
-            glassEffectStyle="regular"
-            style={{
-              borderCurve: "continuous",
-              borderRadius: radius.pass,
-              gap: space.lg,
-              marginBottom: Math.max(space.lg, insets.bottom),
-              marginHorizontal: space.sm,
-              padding: space.xl,
-            }}
-          >
-            <Text style={{ ...type.headline, color: colors.onBackdrop }}>
-              {t("networkingShare")}
-            </Text>
-            {NOTICE.map((point) => (
-              <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>
-                <View style={{ alignItems: "center", paddingTop: 1, width: 28 }}>
-                  <SymbolView
-                    accessible={false}
-                    name={point.icon}
-                    size={21}
-                    tintColor={colors.onBackdrop}
-                  />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text
-                    selectable
-                    style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}
-                  >
-                    {t(point.title)}
-                  </Text>
-                  <Text selectable style={{ ...type.subhead, color: colors.onBackdropSecondary }}>
-                    {t(point.body)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-            <PressableFeedback
-              accessibilityRole="button"
-              feedback="opacity"
-              onPress={() => setExplaining(false)}
-              style={{
-                alignItems: "center",
-                backgroundColor: colors.onBackdropCard,
-                borderRadius: radius.full,
-                height: 50,
-                justifyContent: "center",
-                marginTop: space.sm,
-              }}
-            >
-              <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
-                {t("close")}
-              </Text>
-            </PressableFeedback>
-          </GlassView>
-        </Modal>
-        <Modal
-          animationType="slide"
-          onRequestClose={() => setPreviewing(false)}
-          visible={previewing}
-        >
-          {/* The scanner's screen is an ordinary page, not this wash. */}
-          <InkContext.Provider value={PAGE_INK}>
-            {previewing && profile && draft && stored ? (
-              <View style={{ backgroundColor: colors.background, flex: 1 }}>
-                <PersonProfileScreen
-                  preview={{
-                    person: scannedEntry(profile, draft),
-                    onClose: () => setPreviewing(false),
-                  }}
-                />
-                <View
-                  pointerEvents="box-none"
-                  style={{
-                    alignItems: "center",
-                    bottom: Math.max(space.lg, insets.bottom),
-                    left: 0,
-                    position: "absolute",
-                    right: 0,
-                  }}
-                >
-                  <GlassView
-                    colorScheme="auto"
-                    glassEffectStyle="regular"
-                    isInteractive
-                    style={{ borderRadius: radius.full, overflow: "hidden" }}
-                  >
-                    <PressableFeedback
-                      accessibilityRole="button"
-                      accessibilityLabel={t("networkingPreviewExit")}
-                      feedback="opacity"
-                      haptic="light"
-                      onPress={() => setPreviewing(false)}
-                      style={{
-                        justifyContent: "center",
-                        minHeight: 48,
-                        paddingHorizontal: space.xl,
-                      }}
-                    >
-                      <Text style={{ ...type.callout, color: colors.label, fontWeight: "700" }}>
-                        {t("networkingPreviewExit")}
-                      </Text>
-                    </PressableFeedback>
-                  </GlassView>
-                </View>
-              </View>
-            ) : null}
-          </InkContext.Provider>
-        </Modal>
-        {cv.viewer}
-        <ProfileVisibilityTutorial visible={tutorial.visible} onDismiss={tutorial.dismiss} />
-
-        <FloatingGlassButton
-          top={insets.top}
-          side="left"
-          colorScheme="dark"
-          icon="xmark"
-          tintColor={colors.onBackdrop}
-          accessibilityLabel={t("cancel")}
-          disabled={saving}
-          onPress={() => router.back()}
-        />
-        <FloatingGlassButton
-          top={insets.top}
-          side="right"
-          colorScheme="dark"
-          icon="checkmark"
-          tintColor={colors.onBackdrop}
-          accessibilityLabel={t(startsSharing ? "networkingShareAction" : "save")}
-          accessibilityState={{ busy: saving }}
-          disabled={saving || !dirty || cvBusy !== null || photoBusy}
-          onPress={confirm}
-        />
-      </View>
+        </FormCard>
+      </RisingFormCard>
     </InkContext.Provider>
   );
 }

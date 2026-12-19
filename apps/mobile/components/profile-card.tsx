@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
+import { ExpandableText } from "@/components/expandable-text";
 import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
@@ -17,7 +18,7 @@ import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts"
 import { DetailRow, VisibilityToggle } from "@/components/profile-parts";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RevealView } from "@/components/skeleton";
-import { SymbolView } from "@/components/symbol";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { DirectoryEntry } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
@@ -64,6 +65,8 @@ export interface ProfileCardEdit {
   onProjectsShared: (shared: boolean) => void;
   /** Stands in for project names the card does not carry while they are hidden. */
   projectsPlaceholder: string;
+  /** Only participants have a project to show and are asked what they study. */
+  participant: boolean;
 }
 
 /**
@@ -91,6 +94,8 @@ export function ProfileCard({
   placeholder,
   revealBody = false,
   cv,
+  identityTrailing,
+  pageHeader = false,
 }: {
   data: ProfileCardData;
   avatar: ReactNode;
@@ -116,6 +121,10 @@ export function ProfileCard({
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
+  /** The reader's own actions, at the end of the row of networks (#935). */
+  identityTrailing?: ReactNode;
+  /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
+  pageHeader?: boolean;
 }) {
   const ink = useInk();
   const { t } = useLocale();
@@ -199,7 +208,7 @@ export function ProfileCard({
     }
     eyeUsed = true;
   }
-  if (edit && !eyeUsed) {
+  if (edit?.participant && !eyeUsed) {
     rows.push(
       <DetailRow
         key="projects"
@@ -222,47 +231,79 @@ export function ProfileCard({
     );
   }
 
+  // Pulled to the trailing edge by their own targets' padding, as the glyphs at the leading one.
+  const actionsAtEnd = identityTrailing ? (
+    <View
+      style={{ alignItems: "center", flexDirection: "row", marginRight: -11, marginVertical: -11 }}
+    >
+      {identityTrailing}
+    </View>
+  ) : undefined;
+  const identityRow = (
+    // With a bio, the reader's actions sit on the About title's line instead (#935).
+    <IdentityButtons
+      links={data.socials}
+      cv={cv}
+      bare={pageHeader}
+      trailing={pageHeader && (bio || locationNote) ? undefined : identityTrailing}
+    />
+  );
   const header = (
-    <View style={{ alignItems: "center", gap: 14 }}>
+    <View style={{ alignItems: "center", gap: pageHeader ? space.sm : 14 }}>
       {identityAccessory ? (
         <View style={{ position: "absolute", right: 0, top: 0 }}>{identityAccessory}</View>
       ) : null}
-      {avatar}
-      <View onLayout={onNameLayout} style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-        <Animated.View
-          ref={nameRowRef}
-          style={[{ alignItems: "center", flexDirection: "row", gap: 10 }, nameRowStyle]}
-        >
-          <Text
-            selectable
-            accessibilityRole="header"
-            style={{
-              color: nameColor ?? ink.label,
-              fontSize: type.title.fontSize,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
+      {pageHeader ? null : avatar}
+      {/* Under a page header the name is drawn above: an empty block would only add a gap. */}
+      <View
+        onLayout={onNameLayout}
+        style={[
+          { alignItems: "center", gap: 4, paddingHorizontal: 8 },
+          pageHeader ? { display: "none" } : null,
+        ]}
+      >
+        {pageHeader ? null : (
+          <Animated.View
+            ref={nameRowRef}
+            style={[{ alignItems: "center", flexDirection: "row", gap: 10 }, nameRowStyle]}
           >
-            {data.displayName}
-          </Text>
-          {edit ? (
-            <VisibilityToggle
-              visible={edit.surnameShared}
-              label={t("networkingShowSurname")}
-              onChange={edit.onSurnameShared}
-            />
-          ) : null}
-        </Animated.View>
+            <Text
+              selectable
+              accessibilityRole="header"
+              style={{
+                color: nameColor ?? ink.label,
+                fontSize: type.title.fontSize,
+                fontWeight: "700",
+                textAlign: "center",
+              }}
+            >
+              {data.displayName}
+            </Text>
+            {edit ? (
+              <VisibilityToggle
+                visible={edit.surnameShared}
+                label={t("networkingShowSurname")}
+                onChange={edit.onSurnameShared}
+              />
+            ) : null}
+          </Animated.View>
+        )}
         {edit ? (
           <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
             <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
-              {t("networkingHeadline")}
+              {t(edit.participant ? "networkingHeadline" : "networkingHeadlineWork")}
             </Text>
             <TextInput
-              accessibilityLabel={t("networkingHeadline")}
+              accessibilityLabel={t(
+                edit.participant ? "networkingHeadline" : "networkingHeadlineWork",
+              )}
               maxLength={edit.headlineMax}
               onChangeText={edit.onHeadline}
-              placeholder={t("networkingHeadlinePlaceholder")}
+              placeholder={t(
+                edit.participant
+                  ? "networkingHeadlinePlaceholder"
+                  : "networkingHeadlineWorkPlaceholder",
+              )}
               keyboardAppearance={ink.scheme}
               placeholderTextColor={ink.tertiaryLabel}
               style={{
@@ -275,7 +316,7 @@ export function ProfileCard({
               value={edit.headline}
             />
           </View>
-        ) : headline ? (
+        ) : headline && !pageHeader ? (
           <Text
             selectable
             style={{
@@ -288,7 +329,7 @@ export function ProfileCard({
             {headline}
           </Text>
         ) : null}
-        {!edit && locationNote ? (
+        {!edit && !pageHeader && locationNote ? (
           <View
             accessible
             accessibilityLabel={`${t("directoryLocation")}, ${locationNote}`}
@@ -302,7 +343,36 @@ export function ProfileCard({
         ) : null}
         {afterName}
       </View>
-      {edit ? null : <IdentityButtons links={data.socials} cv={cv} />}
+      {/* #935: a person's page reads as one block under the name, as event apps' profiles do:
+          bio, then quiet facts with their icons, then the networks. */}
+      {pageHeader && !edit && (afterName || locationNote) ? (
+        <View
+          style={{
+            alignItems: "center",
+            alignSelf: "stretch",
+            flexDirection: "row",
+            gap: space.sm,
+          }}
+        >
+          <View
+            style={{
+              columnGap: space.lg,
+              flex: 1,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              rowGap: space.xs,
+            }}
+          >
+            {afterName}
+            {locationNote ? (
+              <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
+            ) : null}
+          </View>
+          {/* #935: the reader's actions share the location's line when there is one. */}
+          {locationNote ? actionsAtEnd : null}
+        </View>
+      ) : null}
+      {edit || (pageHeader && bio) ? null : identityRow}
     </View>
   );
   const body = (
@@ -331,19 +401,16 @@ export function ProfileCard({
             value={edit.bio}
           />
         </Section>
+      ) : bio && pageHeader ? (
+        <PageSection title={t("profileAbout")} trailing={locationNote ? undefined : actionsAtEnd}>
+          {/* One block: the networks sit under the bio, without a hairline between them. */}
+          <View style={{ gap: space.md }}>
+            <ExpandableText text={bio} />
+            {identityRow}
+          </View>
+        </PageSection>
       ) : bio ? (
-        <Text
-          selectable
-          style={{
-            color: ink.label,
-            fontSize: type.callout.fontSize,
-            lineHeight: 23,
-            paddingHorizontal: space.xs,
-            textAlign: "center",
-          }}
-        >
-          {bio}
-        </Text>
+        <ExpandableText text={bio} centred />
       ) : null}
 
       {beforeCategories}
@@ -413,5 +480,30 @@ export function ProfileCard({
       {header}
       {placeholder ?? (revealBody ? <RevealView>{body}</RevealView> : body)}
     </>
+  );
+}
+
+/** A quiet fact under a person's name: its symbol and its words, in the secondary colour. */
+export function MetaFact({
+  icon,
+  label,
+  caption,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  caption?: string;
+}) {
+  const ink = useInk();
+  return (
+    <View
+      accessible
+      accessibilityLabel={caption ? `${caption}, ${label}` : label}
+      style={{ alignItems: "center", flexDirection: "row", gap: 6, maxWidth: "100%" }}
+    >
+      <SymbolView accessible={false} name={icon} size={15} tintColor={ink.secondaryLabel} />
+      <Text selectable style={{ ...type.subhead, color: ink.secondaryLabel, flexShrink: 1 }}>
+        {label}
+      </Text>
+    </View>
   );
 }

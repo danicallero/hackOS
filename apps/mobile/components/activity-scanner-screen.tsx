@@ -1261,7 +1261,7 @@ function ActivityStatistics({
           label: meal ? t("scannerExtraServings") : t("scannerExtraScans"),
           value: stats?.repeats ?? pending,
         },
-        { label: t("scannerInsideBuilding"), value: inside ?? pending, divider: true },
+        { label: t("scannerInside"), value: inside ?? pending, divider: true },
       ]}
     />
   );

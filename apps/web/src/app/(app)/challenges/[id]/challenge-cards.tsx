@@ -52,11 +52,13 @@ import {
   asI18n,
   type Challenge,
   i18nWithEnglishFallback,
+  isScheduled,
   type Prize,
   textForDisplay,
 } from "@/lib/challenges";
-import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
+import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { loadStaffProjectPage } from "@/lib/native-projects";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
@@ -119,11 +121,13 @@ export function EditCard({
   const { t, language } = useLocale();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
-  const { tab, setTab } = useUrlTab({
+  const { tab: requestedTab, setTab } = useUrlTab({
     values: CHALLENGE_TABS,
     defaultValue: "content",
     aliases: CHALLENGE_TAB_ALIASES,
   });
+  const showWinners = useWinnersRelevant(challenge.id, canAdmin);
+  const tab = requestedTab === "winners" && !showWinners ? "content" : requestedTab;
   const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
   const [questions, setQuestions] = useState<Question[]>(
     asQuestions(challenge.judging_panel_criteria),
@@ -193,9 +197,13 @@ export function EditCard({
               title,
               titleI18n: i18nWithEnglishFallback(titleI18n),
               description: descriptionEn,
-              descriptionI18n: descriptionEn ? i18nWithEnglishFallback(descriptionI18n) : null,
+              descriptionI18n: Object.values(descriptionI18n).some((text) => text.trim())
+                ? i18nWithEnglishFallback(descriptionI18n)
+                : null,
               criteria: criteriaEn || null,
-              criteriaI18n: criteriaEn ? i18nWithEnglishFallback(criteriaI18n) : null,
+              criteriaI18n: Object.values(criteriaI18n).some((text) => text.trim())
+                ? i18nWithEnglishFallback(criteriaI18n)
+                : null,
               prizes: normalizePrizes(prizes),
             }
           : {}),
@@ -283,7 +291,7 @@ export function EditCard({
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="winners">{t("winnersTabLabel")}</TabsTrigger>
+            {showWinners && <TabsTrigger value="winners">{t("winnersTabLabel")}</TabsTrigger>}
             <TabsTrigger value="publish" className="gap-2">
               {t("publishTabLabel")}
               {dirtyTabs.publish && (
@@ -401,17 +409,22 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="publish" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
-              <div className="space-y-5">
-                <PublicationFormFields
-                  id="challenge-publication"
-                  form={form}
-                  scheduled={scheduledPublish}
-                  setScheduled={setScheduledPublish}
-                  disabled={!canAdmin}
-                />
-              </div>
-            </EditorSection>
+            {canAdmin ? (
+              <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
+                <div className="space-y-5">
+                  <PublicationFormFields
+                    id="challenge-publication"
+                    form={form}
+                    scheduled={scheduledPublish}
+                    setScheduled={setScheduledPublish}
+                  />
+                </div>
+              </EditorSection>
+            ) : challenge.visibility === "hidden" ? (
+              <EditorSection title={t("publicationTitle")}>
+                <RevealNotice challenge={challenge} />
+              </EditorSection>
+            ) : null}
             {canAdmin && (
               <EditorSection title={t("participationTitle")}>
                 <MandatoryField control={form.control} />
@@ -423,7 +436,7 @@ export function EditCard({
               action={
                 <VersionHistory
                   challengeId={challenge.id}
-                  challengeName={textForDisplay(challenge.title)}
+                  challengeName={textForDisplay(challenge.title, language)}
                   onRestored={onSaved}
                 />
               }
@@ -713,5 +726,41 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
         </div>
       )}
     </EditorSection>
+  );
+}
+
+/**
+ * Winners concern a representative once there is something to award: a winner
+ * already set or a project submitted to the challenge (H46). Staff always see them.
+ */
+function useWinnersRelevant(challengeId: number, canAdmin: boolean): boolean {
+  const winners = useServerResource(
+    ["challenge", challengeId, "winners"],
+    () => api.get<{ winners: Winner[] }>(`/api/challenges/${challengeId}/winners`),
+    { enabled: !canAdmin },
+  );
+  const submitted = useServerResource(
+    ["challenge", challengeId, "submitted-projects"],
+    async (signal) =>
+      (await loadStaffProjectPage({ challengeId, limit: 1, offset: 0 }, signal)).counts.submitted,
+    { enabled: !canAdmin },
+  );
+  if (canAdmin) return true;
+  return (winners.data?.winners.length ?? 0) > 0 || (submitted.data ?? 0) > 0;
+}
+
+/**
+ * H45: the organisation reveals challenges; a representative reads when, not a
+ * form they cannot use. The hero already shows the state.
+ */
+function RevealNotice({ challenge }: { challenge: Challenge }) {
+  const { t, language } = useLocale();
+  const scheduled = isScheduled(challenge.available_from) && challenge.available_from;
+  return (
+    <p className="text-sm">
+      {scheduled
+        ? `${t("dataStatusScheduled")}: ${formatEventDate(scheduled, language, "dateTime")}`
+        : t("challengeRevealedByOrganisation")}
+    </p>
   );
 }

@@ -16,6 +16,13 @@ export interface OnboardingJourney {
   eventKey: string;
   revision: number;
   steps: ResolvedOnboardingStep[];
+  /** H73: the current-edition companies the person represents, by name; absent on older servers. */
+  companies?: OnboardingCompany[];
+}
+
+export interface OnboardingCompany {
+  id: number;
+  name: string;
 }
 
 export const ONBOARDING_PATH = "/onboarding";
@@ -143,4 +150,13 @@ export function shouldPresentOnboarding({
   if (handledUserIds.has(me.id) || openedAtDestination()) return false;
   if (pathname === "/" || pathname === ONBOARDING_PATH) return false;
   return !isScannerPath(pathname);
+}
+
+/**
+ * Whether the person reads the participant wording (wristband scans, project, studies).
+ * Unknown attendance keeps it: applicants are participants-to-be.
+ */
+export function attendsAsParticipant(me: Pick<Me, "attendanceKind"> | null): boolean {
+  const kind = me?.attendanceKind ?? null;
+  return kind === null || kind === "participant";
 }

@@ -30,7 +30,7 @@ import type {
 
 const COLUMNS = `id, name, website, logo_url,
   COALESCE(logo_negative_url, logo_url) AS logo_negative_url, description, description_i18n, priority, kind, position,
-  visibility, available_from, director_id, stand_scannable, created_at`;
+  visibility, available_from, director_id, stand_scannable, representative_limit, created_at`;
 
 const COLUMN_FOR: Record<string, string> = {
   name: "name",
@@ -43,6 +43,7 @@ const COLUMN_FOR: Record<string, string> = {
   kind: "kind",
   visibility: "visibility",
   availableFrom: "available_from",
+  representativeLimit: "representative_limit",
 };
 
 // Enterprises have no marker column of their own. A marker is inherited from
@@ -155,8 +156,11 @@ const SUMMARY_MAX = 240;
 
 /**
  * A company's page (H44, H45): what signed-in attendees see when they open it.
- * Sponsor administrators (SPONSORS_MANAGE) see any enterprise; everyone else only a visible one, 404 otherwise so a hidden company
- * cannot be probed. Holding some unrelated capability (a scanner volunteer) does
+ * Sponsor administrators (SPONSORS_MANAGE) see any enterprise, and a company's own
+ * representatives see their own one before its reveal (the hand-off at the end of
+ * their onboarding lands here, H59); everyone else only a visible one, 404 otherwise
+ * so a hidden company cannot be probed. Own representatives still see only revealed
+ * challenges. Holding some unrelated capability (a scanner volunteer) does
  * not reveal hidden companies, hidden challenges (those need SPONSORS_MANAGE or
  * CHALLENGES_MANAGE) or draft schedule items (those need SCHEDULE_READ or
  * SCHEDULE_MANAGE). Challenges count once revealed (H45), the
@@ -183,8 +187,10 @@ export async function getEnterpriseProfile(
             e.description_i18n
        FROM enterprises e
       WHERE e.id = $1
-        AND ($2::boolean OR (e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [enterpriseId, canManage],
+        AND ($2::boolean
+             OR (e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC})
+             OR EXISTS (SELECT 1 FROM sponsors own WHERE own.enterprise_id = e.id AND own.user_id = $3))`,
+    [enterpriseId, canManage, viewerId],
   );
   const enterprise = rows[0];
   if (!enterprise) throw new NotFoundError("Enterprise not found", { id: enterpriseId });
@@ -255,23 +261,6 @@ export async function listEnterprises(actorId: number) {
     [syntheticOperator],
   );
   return rows;
-}
-
-/** The enterprise `userId` is a sponsor rep of (H44 "mi empresa"). */
-export async function myEnterprise(userId: number) {
-  const syntheticOperator = await isSyntheticOperator(pool, userId);
-  const { rows } = await pool.query(
-    `SELECT ${COLUMNS}
-       FROM enterprises e
-      WHERE id = (SELECT s.enterprise_id FROM sponsors s
-                    JOIN enterprises se ON se.id = s.enterprise_id AND se.event_key = current_edition()
-                   WHERE s.user_id = $1 ORDER BY s.id LIMIT 1)
-        AND (($2::boolean AND ${ENTERPRISE_HAS_SYNTHETIC} AND NOT ${ENTERPRISE_HAS_REAL})
-          OR (NOT $2::boolean AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [userId, syntheticOperator],
-  );
-  if (!rows[0]) throw new NotFoundError("You are not linked to an enterprise", { userId });
-  return rows[0];
 }
 
 export async function createEnterprise(body: CreateEnterpriseBody, actorId: number | null) {
@@ -350,7 +339,12 @@ export async function updateEnterprise(
         entityType: "enterprise",
         entityId: id,
         action: "updated",
-        after: { fields: Object.keys(body) },
+        after: {
+          fields: Object.keys(body),
+          ...(body.representativeLimit !== undefined
+            ? { representativeLimit: body.representativeLimit }
+            : {}),
+        },
       });
       return rows[0];
     });

@@ -1,6 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, Animated, PanResponder, Text } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Text } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Reanimated, {
+  Easing,
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -9,6 +20,9 @@ import { colors, radius, space, type } from "@/theme";
 const VISIBLE_MS = 5000;
 // Long enough to read the failure and reach the action.
 const VISIBLE_WITH_ACTION_MS = 8000;
+// A flick or a drag past this many points sends it away.
+const DISMISS_DISTANCE = 24;
+const DISMISS_VELOCITY = -400;
 
 /** A failure to put right: it announces itself, covers the header and leaves on its own. */
 export interface FormError {
@@ -31,41 +45,33 @@ export function ErrorToast({
   const reducedMotion = useReducedMotion();
   const { t } = useLocale();
   const [held, setHeld] = useState(false);
-  const [entrance] = useState(() => new Animated.Value(0));
-  const [drag] = useState(() => new Animated.Value(0));
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        // Taken from the press only once the finger moves, so a tap still dismisses.
-        onMoveShouldSetPanResponderCapture: (_, { dy }) => Math.abs(dy) > 4,
-        onPanResponderMove: (_, { dy }) => drag.setValue(dy < 0 ? dy : dy / 6),
-        onPanResponderRelease: (_, { dy, vy }) => {
-          if (dy < -24 || vy < -0.4) {
-            Animated.timing(drag, {
-              duration: 160,
-              toValue: -(top + 120),
-              useNativeDriver: true,
-            }).start(onDismiss);
-          } else {
-            Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
-          }
-        },
-        onPanResponderTerminate: () => drag.setValue(0),
-      }),
-    [drag, onDismiss, top],
-  );
+  const entrance = useSharedValue(0);
+  const drag = useSharedValue(0);
+  // A native pan, so it wins over a scroll view underneath; the press still takes a tap.
+  const swipe = Gesture.Pan()
+    .activeOffsetY([-6, 6])
+    .onBegin(() => runOnJS(setHeld)(true))
+    .onUpdate(({ translationY }) => {
+      drag.value = translationY < 0 ? translationY : translationY / 6;
+    })
+    .onEnd(({ translationY, velocityY }) => {
+      if (translationY < -DISMISS_DISTANCE || velocityY < DISMISS_VELOCITY) {
+        drag.value = withTiming(
+          -(top + 120),
+          { duration: 180, easing: Easing.in(Easing.quad) },
+          (finished) => {
+            if (finished) runOnJS(onDismiss)();
+          },
+        );
+      } else {
+        drag.value = withSpring(0);
+      }
+    })
+    .onFinalize(() => runOnJS(setHeld)(false));
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new error enters again
   useEffect(() => {
-    drag.setValue(0);
-    entrance.setValue(reducedMotion ? 1 : 0);
-    if (reducedMotion) return;
-    Animated.spring(entrance, {
-      damping: 11,
-      mass: 0.9,
-      stiffness: 180,
-      toValue: 1,
-      useNativeDriver: true,
-    }).start();
+    drag.value = 0;
+    entrance.value = reducedMotion ? 1 : withSpring(1, { damping: 11, mass: 0.9, stiffness: 180 });
   }, [error, drag, entrance, reducedMotion]);
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(error.message);
@@ -75,75 +81,79 @@ export function ErrorToast({
     const timeout = setTimeout(onDismiss, error.onRetry ? VISIBLE_WITH_ACTION_MS : VISIBLE_MS);
     return () => clearTimeout(timeout);
   }, [error, held, onDismiss]);
+  // The spring overshoots 1, which tips the toast the other way before it settles.
+  const motionStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(entrance.value, [0, 0.4], [0, 1], "clamp"),
+    transform: [
+      { translateY: interpolate(entrance.value, [0, 1], [-24, 0]) + drag.value },
+      { scale: interpolate(entrance.value, [0, 1], [0.85, 1]) },
+      { rotate: `${interpolate(entrance.value, [0, 1], [-4, 0])}deg` },
+    ],
+  }));
   return (
-    // The spring overshoots 1, which tips the toast the other way before it settles.
-    <Animated.View
-      {...swipe.panHandlers}
-      onTouchStart={() => setHeld(true)}
-      onTouchEnd={() => setHeld(false)}
-      onTouchCancel={() => setHeld(false)}
-      pointerEvents="box-none"
-      style={{
-        left: space.lg,
-        opacity: entrance.interpolate({
-          inputRange: [0, 0.4],
-          outputRange: [0, 1],
-          extrapolate: "clamp",
-        }),
-        position: "absolute",
-        right: space.lg,
-        top,
-        transform: [
-          { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
-          { translateY: drag },
-          { scale: entrance.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) },
-          { rotate: entrance.interpolate({ inputRange: [0, 1], outputRange: ["-4deg", "0deg"] }) },
-        ],
-        zIndex: 20,
-      }}
-    >
-      <PressableFeedback
-        accessibilityRole="alert"
-        testID={testID}
-        feedback="opacity"
-        onPress={onDismiss}
-        style={{
-          alignItems: "center",
-          alignSelf: "center",
-          backgroundColor: colors.destructiveFill,
-          borderRadius: radius.full,
-          flexDirection: "row",
-          gap: space.md,
-          minHeight: 56,
-          paddingHorizontal: space.xl,
-          paddingVertical: space.md,
-        }}
+    <GestureDetector gesture={swipe}>
+      <Reanimated.View
+        onTouchStart={() => setHeld(true)}
+        onTouchEnd={() => setHeld(false)}
+        onTouchCancel={() => setHeld(false)}
+        style={[
+          {
+            alignItems: "center",
+            left: space.lg,
+            position: "absolute",
+            right: space.lg,
+            top,
+            zIndex: 20,
+          },
+          motionStyle,
+        ]}
       >
-        <SymbolView
-          accessible={false}
-          name="exclamationmark.triangle.fill"
-          size={20}
-          tintColor={colors.onBackdrop}
-        />
-        <Text style={{ ...type.subhead, color: colors.onBackdrop, flexShrink: 1 }}>
-          {error.message}
-        </Text>
-        {error.onRetry ? (
+        <GlassView
+          isInteractive
+          tintColor={colors.destructiveGlassTint}
+          style={{ borderCurve: "continuous", borderRadius: radius.full }}
+        >
           <PressableFeedback
-            accessibilityRole="button"
+            accessibilityRole="alert"
+            testID={testID}
             feedback="opacity"
-            hitSlop={8}
-            onPress={() => {
-              onDismiss();
-              error.onRetry?.();
+            onPress={onDismiss}
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              gap: space.md,
+              minHeight: 56,
+              paddingHorizontal: space.xl,
+              paddingVertical: space.md,
             }}
           >
-            <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "700" }}>
-              {t("retry")}
+            <SymbolView
+              accessible={false}
+              name="exclamationmark.triangle.fill"
+              size={20}
+              tintColor={colors.onBackdrop}
+            />
+            <Text style={{ ...type.subhead, color: colors.onBackdrop, flexShrink: 1 }}>
+              {error.message}
             </Text>
+            {error.onRetry ? (
+              <PressableFeedback
+                accessibilityRole="button"
+                feedback="opacity"
+                hitSlop={8}
+                onPress={() => {
+                  onDismiss();
+                  error.onRetry?.();
+                }}
+              >
+                <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "700" }}>
+                  {t("retry")}
+                </Text>
+              </PressableFeedback>
+            ) : null}
           </PressableFeedback>
-        ) : null}
-      </PressableFeedback>
-    </Animated.View>
+        </GlassView>
+      </Reanimated.View>
+    </GestureDetector>
   );
 }

@@ -223,8 +223,8 @@ describe("H61 helper profile", () => {
       `SELECT count(*)::int AS n FROM audit_log WHERE entity_type = 'helper_profile' AND actor_id = $1`,
       [h],
     );
-    // The generalist publish and the later topic change are each audited once; repeats are not.
-    expect(rows[0].n).toBe(2);
+    // H53: only the publication (consent) is audited; the helper's own topic edits are not.
+    expect(rows[0].n).toBe(1);
   });
 
   it("lets accepted mentors prepare before confirmation and refuses everyone else", async () => {
@@ -263,18 +263,27 @@ describe("H61 helper profile", () => {
     expect(denied.json().error.details.code).toBe("helper_not_eligible");
   });
 
-  it("groups availability autosaves and ignores unchanged saves (H53, H62)", async () => {
+  it("groups staff availability autosaves, ignores unchanged saves and never audits the helper's own (H53, H62)", async () => {
     const id = await helper([], { scheduled: false, present: false });
+    const staff = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);
     const start = Date.now() + hour;
+    const intervals = (offset: number) => ({
+      intervals: [
+        {
+          startsAt: new Date(start + offset).toISOString(),
+          endsAt: new Date(start + hour).toISOString(),
+        },
+      ],
+    });
     const put = (offset: number) =>
-      call("PUT", "/api/me/helper-profile/availability", id, {
-        intervals: [
-          {
-            startsAt: new Date(start + offset).toISOString(),
-            endsAt: new Date(start + hour).toISOString(),
-          },
-        ],
-      });
+      call("PUT", `/api/users/${id}/helper-profile/availability`, staff, intervals(offset));
+    expect(
+      (await call("PUT", "/api/me/helper-profile/availability", id, intervals(5 * 60_000)))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await pool.query("SELECT 1 FROM audit_log WHERE action = 'availability_updated'")).rowCount,
+    ).toBe(0);
     expect((await put(0)).statusCode).toBe(200);
     expect((await put(15 * 60_000)).statusCode).toBe(200);
     const read = () =>
@@ -285,7 +294,9 @@ describe("H61 helper profile", () => {
     let rows = (await read()).rows;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      before: { intervals: 0 },
+      actor_id: staff,
+      source: "admin",
+      before: { intervals: 1 },
       after: { intervals: 1 },
       changed_fields: ["intervals"],
     });
@@ -781,13 +792,8 @@ describe("H66 claiming", () => {
       `SELECT action FROM audit_log WHERE entity_type = 'help_request' AND entity_id = $1 ORDER BY id`,
       [String(id)],
     );
-    expect(rows.map((r) => r.action)).toEqual([
-      "created",
-      "claimed",
-      "released",
-      "claimed",
-      "resolved",
-    ]);
+    // H53: the requester's own request is not an audit event; helpers acting on it are.
+    expect(rows.map((r) => r.action)).toEqual(["claimed", "released", "claimed", "resolved"]);
   });
 
   it("does not notify a claimer whose account is being removed when the request resolves (H54)", async () => {
@@ -1182,12 +1188,6 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(ok.json().preview.challenges).toHaveLength(2);
     const detail = await call("GET", `/api/helpdesk/helpers/${mentor}`, mentor);
     expect(detail.json().challenges).toHaveLength(2);
-    const { rows } = await pool.query(
-      `SELECT after FROM audit_log WHERE entity_type = 'helper_profile' AND entity_id = $1
-        ORDER BY id DESC LIMIT 1`,
-      [mentor],
-    );
-    expect(rows[0].after.changedFields).toContain("challengeIds");
 
     // Omitting the field keeps the stored set; [] clears it.
     const keep = await call("PUT", "/api/me/helper-profile", mentor, {
@@ -1673,12 +1673,6 @@ describe("H64-H65 queue order and request edits", () => {
       [ra.id],
     );
     expect(rows[0].moved).toBe(true);
-    const audit = await pool.query(
-      `SELECT after FROM audit_log WHERE entity_type = 'help_request' AND entity_id = $1
-        AND action = 'edited'`,
-      [String(ra.id)],
-    );
-    expect(audit.rows[0].after.changedFields.sort()).toEqual(["description", "location"]);
   });
 
   it("re-routes: notifies newly matched helpers once and nobody twice", async () => {

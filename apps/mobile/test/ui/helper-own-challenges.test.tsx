@@ -2,13 +2,14 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Pressable as MockPressable, Switch as MockSwitch, View as MockView } from "react-native";
 
-// H61, H65: a company's representative can take only the requests about its own challenges.
+// H61, H65, H66: which requests alert a helper, chosen in one select.
 
 const mockApiFetch = jest.fn();
 const mockHelpMutation = jest.fn();
+const mockPush = jest.fn();
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: mockPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
 jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
@@ -38,8 +39,46 @@ jest.mock("@/components/app-text", () => ({ AppText: () => null }));
 jest.mock("@/components/project-ui", () => ({
   NavRow: ({ title }: { title: string }) => <MockPressable accessibilityLabel={title} />,
 }));
+jest.mock("@/components/app-menu", () => ({
+  MenuView: ({
+    actions,
+    onPressAction,
+    children,
+  }: {
+    actions: { id: string; title: string; state?: string }[];
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children: ReactNode;
+  }) => (
+    <MockView>
+      {children}
+      {actions.map((action) => (
+        <MockPressable
+          key={action.id}
+          accessibilityLabel={action.title}
+          accessibilityState={{ checked: action.state === "on" }}
+          onPress={() => onPressAction({ nativeEvent: { event: action.id } })}
+        />
+      ))}
+    </MockView>
+  ),
+}));
 jest.mock("@/components/native-ui", () => ({
   FloatingGlassButton: () => null,
+  MenuRow: ({
+    accessibilityLabel,
+    value,
+    menu,
+  }: {
+    accessibilityLabel: string;
+    value: string;
+    menu: (trigger: ReactNode) => ReactNode;
+  }) =>
+    menu(
+      <MockPressable
+        accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ text: value }}
+      />,
+    ),
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
   ToggleRow: ({
@@ -68,43 +107,73 @@ const profile = {
   company: "Acme" as string | null,
   ownChallengesOnly: false,
 };
-const OWN = "helpDeskOwnChallengesOnly Acme";
+const SCOPE = "helpAlertScope";
+const OWN = "helpAlertOwn Acme";
 
 beforeEach(() => {
   mockHelpMutation.mockReset();
+  mockPush.mockReset();
   mockApiFetch.mockReset().mockResolvedValue(profile);
 });
 
-it("saves the choice without touching the stored challenges and hides their picker", async () => {
+// H66: one select over the stored pair (own company only, or a challenge list; none is every request).
+it("shows the stored choice as the select's value", async () => {
+  await renderMobile(<HelperProfileSection />);
+  expect(await screen.findByLabelText(`${SCOPE}, helpAlertSome`)).toBeTruthy();
+  expect(screen.getByLabelText("helpChallengeAlerts")).toBeTruthy();
+});
+
+it("limits alerts to the company without touching the stored challenges", async () => {
   mockHelpMutation.mockResolvedValue({ ...profile, ownChallengesOnly: true });
   await renderMobile(<HelperProfileSection />);
-  expect(await screen.findByLabelText("helpChallengeAlerts")).toBeTruthy();
-  await act(async () => fireEvent(screen.getByLabelText(OWN), "valueChange", true));
+  await act(async () => fireEvent.press(await screen.findByLabelText(OWN)));
   expect(mockHelpMutation).toHaveBeenCalledWith(
     "/api/me/helper-profile",
     { published: true, topicIds: [4], ownChallengesOnly: true },
     "PUT",
   );
-  expect(screen.getByLabelText(OWN).props.value).toBe(true);
+  // The row names only the company; the menu item keeps the full label.
+  expect(screen.getByLabelText(`${SCOPE}, ${OWN}`).props.accessibilityValue.text).toBe("Acme");
   expect(screen.queryByLabelText("helpChallengeAlerts")).toBeNull();
 });
 
-it("puts the switch back when saving fails", async () => {
+it("clears both limits for every challenge", async () => {
+  mockApiFetch.mockResolvedValue({ ...profile, ownChallengesOnly: true });
+  mockHelpMutation.mockResolvedValue({ ...profile, challengeIds: [], challenges: [] });
+  await renderMobile(<HelperProfileSection />);
+  await act(async () => fireEvent.press(await screen.findByLabelText("helpAlertsAll")));
+  expect(mockHelpMutation).toHaveBeenCalledWith(
+    "/api/me/helper-profile",
+    { published: true, topicIds: [4], ownChallengesOnly: false, challengeIds: [] },
+    "PUT",
+  );
+});
+
+it("opens the challenge picker for some challenges", async () => {
+  mockApiFetch.mockResolvedValue({ ...profile, challengeIds: [], challenges: [] });
+  await renderMobile(<HelperProfileSection />);
+  await act(async () => fireEvent.press(await screen.findByLabelText("helpAlertSome")));
+  expect(mockPush).toHaveBeenCalledWith("/help-helper-challenges");
+  expect(mockHelpMutation).not.toHaveBeenCalled();
+});
+
+it("puts the choice back when saving fails", async () => {
   mockHelpMutation.mockRejectedValue(new Error("down"));
   await renderMobile(<HelperProfileSection />);
-  await act(async () => fireEvent(await screen.findByLabelText(OWN), "valueChange", true));
-  expect(screen.getByLabelText(OWN).props.value).toBe(false);
+  await act(async () => fireEvent.press(await screen.findByLabelText(OWN)));
+  expect(screen.getByLabelText(`${SCOPE}, helpAlertSome`)).toBeTruthy();
 });
 
 it("is offered to a company without challenges yet", async () => {
   mockApiFetch.mockResolvedValue({ ...profile, challengeOptions: [], challenges: [] });
   await renderMobile(<HelperProfileSection />);
   expect(await screen.findByLabelText(OWN)).toBeTruthy();
+  expect(screen.queryByLabelText("helpAlertSome")).toBeNull();
 });
 
-it("is not offered to someone who represents no company", async () => {
+it("offers no company option to someone who represents no company", async () => {
   mockApiFetch.mockResolvedValue({ ...profile, company: null });
   await renderMobile(<HelperProfileSection />);
-  expect(await screen.findByLabelText("helpChallengeAlerts")).toBeTruthy();
-  expect(screen.queryByLabelText(/helpDeskOwnChallengesOnly/)).toBeNull();
+  expect(await screen.findByLabelText("helpAlertSome")).toBeTruthy();
+  expect(screen.queryByLabelText(/helpAlertOwn/)).toBeNull();
 });

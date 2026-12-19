@@ -39,6 +39,7 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
 }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
+  useNavigation: () => ({ setOptions: () => undefined }),
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);

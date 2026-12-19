@@ -1,7 +1,10 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
+import { ErrorToast } from "@/components/error-toast";
+import { FormCard, RisingFormCard } from "@/components/form-card";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -28,10 +31,10 @@ import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
 import { colors, space, type } from "@/theme";
-import { HelpFormCard } from "./form-card";
 import { useChallengePicker, useTopicPicker } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
 import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
+import { HELP_DESK_TINT, HelpGlassInk } from "./surface";
 
 /**
  * Server-backed request list: the caller's own requests (Active, Closed), or the helper view
@@ -180,6 +183,7 @@ export function NewHelpRequestScreen() {
   const other = topics.length === 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [dismissedError, setDismissedError] = useState<Error | null>(null);
   const [created, setCreated] = useState<number | null>(null);
   const prefilled = useRef(false);
   useEffect(() => {
@@ -267,108 +271,130 @@ export function NewHelpRequestScreen() {
   }
   const topicPicker = useTopicPicker({ selected: topics, onChange: changeTopics, maximum: 5 });
   const challengePicker = useChallengePicker({ selected: challenge, onChange: changeChallenge });
-  const toast = error ? { message: error.message || t("helpSaveError") } : null;
+  const toast = error && error !== dismissedError ? error : null;
   return (
-    <HelpFormCard
-      title={t(edit ? "helpEdit" : "helpRequest")}
-      saveLabel={t(edit ? "helpSaveEdit" : "helpSend")}
-      saveDisabled={!valid || busy}
-      saving={busy}
-      dirty={dirty}
-      error={toast}
-      onClose={() => router.back()}
-      onSave={() => void submit()}
-    >
-      {!allowed ? (
-        <Text style={{ ...type.subhead, color: BACKDROP_INK.label }}>{t("helpNoAccess")}</Text>
-      ) : edit && !original ? (
-        <RequestFeedback
-          loading={existing.loading && !existing.error}
-          error={existing.error}
-          onRetry={() => void existing.load()}
-        />
-      ) : (
-        <>
-          {hours.closed ? (
-            <GlassSection>
-              <View
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: space.md,
-                  padding: space.lg,
-                }}
-              >
-                <SymbolView
-                  accessible={false}
-                  name="clock"
-                  size={20}
-                  tintColor={BACKDROP_INK.secondaryLabel}
+    <RisingFormCard dirty={dirty} onClosed={() => router.back()}>
+      <FormCard
+        ambient={
+          <>
+            <ActivityBackdrop dark rich type={HELP_DESK_TINT} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+              <ActivityHero dark showSymbol={false} type={HELP_DESK_TINT} />
+            </View>
+          </>
+        }
+        headerBackdrop={<ActivityBackdrop dark rich type={HELP_DESK_TINT} />}
+        notice={(top) =>
+          toast ? (
+            <ErrorToast
+              error={{ message: toast.message || t("helpSaveError") }}
+              onDismiss={() => setDismissedError(toast)}
+              top={top}
+            />
+          ) : null
+        }
+        onClose={() => router.back()}
+        onSave={() => void submit()}
+        saveDisabled={!valid || busy}
+        saveLabel={t(edit ? "helpSaveEdit" : "helpSend")}
+        saving={busy}
+        title={t(edit ? "helpEdit" : "helpRequest")}
+      >
+        <HelpGlassInk>
+          {!allowed ? (
+            <Text style={{ ...type.subhead, color: BACKDROP_INK.label }}>{t("helpNoAccess")}</Text>
+          ) : edit && !original ? (
+            <RequestFeedback
+              loading={existing.loading && !existing.error}
+              error={existing.error}
+              onRetry={() => void existing.load()}
+            />
+          ) : (
+            <>
+              {hours.closed ? (
+                <GlassSection>
+                  <View
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: space.md,
+                      padding: space.lg,
+                    }}
+                  >
+                    <SymbolView
+                      accessible={false}
+                      name="clock"
+                      size={20}
+                      tintColor={BACKDROP_INK.secondaryLabel}
+                    />
+                    <Text style={{ ...type.subhead, color: BACKDROP_INK.label, flex: 1 }}>
+                      {helpClosedText(hours.schedule, language, t)}
+                    </Text>
+                  </View>
+                </GlassSection>
+              ) : null}
+              <GlassSection>
+                <FormField
+                  label={t("helpDetails")}
+                  value={description}
+                  onChange={setDescription}
+                  maxLength={500}
+                  multiline
+                  disabled={busy}
                 />
-                <Text style={{ ...type.subhead, color: BACKDROP_INK.label, flex: 1 }}>
-                  {helpClosedText(hours.schedule, language, t)}
+                <Separator inset={space.lg} />
+                <FormField
+                  label={t("helpLocation")}
+                  value={location}
+                  onChange={setLocation}
+                  maxLength={120}
+                  disabled={busy}
+                />
+              </GlassSection>
+              <GlassSection>
+                <OptionRow
+                  icon="tag"
+                  label={t("helpCategories")}
+                  muted={topics.length === 0}
+                  onPress={busy ? undefined : topicPicker.open}
+                  value={
+                    topics.length ? topics.map((topic) => topic.name).join(", ") : t("helpOther")
+                  }
+                />
+                <Separator inset={space.lg + 32} />
+                <OptionRow
+                  icon="flag"
+                  label={t("helpChallenge")}
+                  muted={!challenge}
+                  onPress={busy ? undefined : challengePicker.open}
+                  value={challenge?.name ?? t("helpNoChallenge")}
+                />
+              </GlassSection>
+              <View style={{ gap: space.sm }}>
+                <GlassSection>
+                  <SwitchRow
+                    icon="building.2"
+                    label={t("helpPreferSponsor")}
+                    value={preferSponsor && !!challenge}
+                    disabled={busy || !challenge}
+                    onChange={setPreferSponsor}
+                  />
+                </GlassSection>
+                <Text
+                  style={{
+                    ...type.footnote,
+                    color: BACKDROP_INK.secondaryLabel,
+                    paddingHorizontal: space.lg,
+                  }}
+                >
+                  {t("helpPreferSponsorNote")}
                 </Text>
               </View>
-            </GlassSection>
-          ) : null}
-          <GlassSection>
-            <FormField
-              label={t("helpDetails")}
-              value={description}
-              onChange={setDescription}
-              maxLength={500}
-              multiline
-              disabled={busy}
-            />
-            <Separator inset={space.lg} />
-            <FormField
-              label={t("helpLocation")}
-              value={location}
-              onChange={setLocation}
-              maxLength={120}
-              disabled={busy}
-            />
-          </GlassSection>
-          <GlassSection>
-            <OptionRow
-              icon="tag"
-              label={t("helpCategories")}
-              muted={topics.length === 0}
-              onPress={busy ? undefined : topicPicker.open}
-              value={topics.length ? topics.map((topic) => topic.name).join(", ") : t("helpOther")}
-            />
-            <Separator inset={space.lg + 32} />
-            <OptionRow
-              icon="flag"
-              label={t("helpChallenge")}
-              muted={!challenge}
-              onPress={busy ? undefined : challengePicker.open}
-              value={challenge?.name ?? t("helpNoChallenge")}
-            />
-          </GlassSection>
-          <View style={{ gap: space.sm }}>
-            <GlassSection>
-              <SwitchRow
-                icon="building.2"
-                label={t("helpPreferSponsor")}
-                value={preferSponsor && !!challenge}
-                disabled={busy || !challenge}
-                onChange={setPreferSponsor}
-              />
-            </GlassSection>
-            <Text
-              style={{
-                ...type.footnote,
-                color: BACKDROP_INK.secondaryLabel,
-                paddingHorizontal: space.lg,
-              }}
-            >
-              {t("helpPreferSponsorNote")}
-            </Text>
-          </View>
-        </>
-      )}
-    </HelpFormCard>
+            </>
+          )}
+        </HelpGlassInk>
+      </FormCard>
+    </RisingFormCard>
   );
 }
 

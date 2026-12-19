@@ -93,27 +93,49 @@ export function useNotificationPreferences() {
     [channelState],
   );
 
-  async function toggle(category: string, channel: NotificationChannel, enabled: boolean) {
-    if (!prefs) return;
-    const key = `${category}:${channel}`;
-    const previous = prefs;
-    actionRetry.current = () => toggle(category, channel, enabled);
-    setSavingKey(key);
+  // A menu that stays open takes several changes in a row: each applies on top of the last and
+  // they are saved one after another, so a later response never undoes an earlier choice.
+  const latest = useRef(prefs);
+  latest.current = prefs;
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  function setChannels(
+    category: string,
+    changes: Array<{ channel: NotificationChannel; enabled: boolean }>,
+  ): Promise<void> {
+    const current = latest.current;
+    if (!current || !changes.length) return Promise.resolve();
+    const overrides = changes.map((change) => ({ category, ...change }));
+    actionRetry.current = () => setChannels(category, changes);
     setActionError(null);
     // Optimistic: flip instantly, reconcile with the server in the
     // background — only revert if the request actually fails.
-    setData(withNotificationOverrides(prefs, [{ category, channel, enabled }]));
+    const next = withNotificationOverrides(current, overrides);
+    latest.current = next;
+    setData(next);
     void haptic("selection");
-    try {
-      const next = await savePreferences([{ category, channel, enabled }]);
-      setData(next);
-      emitNotificationPreferenceChange(next);
-    } catch (cause) {
-      setData(previous);
-      setActionError(cause instanceof Error ? cause : new Error("Failed to save preference"));
-    } finally {
-      setSavingKey(null);
-    }
+    const run = queue.current.then(async () => {
+      setSavingKey(`${category}:${changes[0]?.channel}`);
+      try {
+        const saved = await savePreferences(overrides);
+        if (latest.current === next) {
+          setData(saved);
+          emitNotificationPreferenceChange(saved);
+        }
+      } catch (cause) {
+        latest.current = current;
+        setData(current);
+        setActionError(cause instanceof Error ? cause : new Error("Failed to save preference"));
+      } finally {
+        setSavingKey(null);
+      }
+    });
+    queue.current = run;
+    return run;
+  }
+
+  function toggle(category: string, channel: NotificationChannel, enabled: boolean) {
+    return setChannels(category, [{ channel, enabled }]);
   }
 
   return {
@@ -126,6 +148,7 @@ export function useNotificationPreferences() {
     enabledFor,
     emailLockedFor,
     toggle,
+    setChannels,
     savingKey,
     actionError,
     retry: () => {

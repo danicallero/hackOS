@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, ScrollView, StyleSheet } from "react-native";
+import { Alert, Dimensions, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -46,6 +46,14 @@ const mockMeContext = {
   refetch: jest.fn().mockResolvedValue(undefined),
 };
 
+const mockAlert = jest.fn(
+  (_title: string, _body?: string, buttons?: Array<{ style?: string; onPress?: () => void }>) =>
+    buttons?.find((button) => button.style === "destructive")?.onPress?.(),
+);
+jest.mock("@/lib/alert", () => ({
+  alert: (...args: Parameters<typeof mockAlert>) => mockAlert(...args),
+}));
+
 jest.mock("@expo/ui/community/menu", () => {
   return { MenuView: ({ children }: { children: unknown }) => children };
 });
@@ -59,8 +67,27 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockSearchParams,
   useRouter: () => ({ push: mockPush, replace: mockReplace, setParams: mockSetParams }),
   useScrollToTop: jest.fn(),
+  Stack: (() => {
+    const Toolbar = ({ children }: { children: unknown }) => children;
+    Toolbar.View = ({ children }: { children: unknown }) => children;
+    Toolbar.Button = () => null;
+    return { Screen: () => null, Toolbar };
+  })(),
 }));
-jest.mock("expo-router/stack", () => ({ Stack: { Screen: () => null } }));
+let mockLiquidGlass = false;
+jest.mock("@/components/glass-view", () => ({
+  ...jest.requireActual("@/components/glass-view"),
+  isRealLiquidGlassAvailable: () => mockLiquidGlass,
+}));
+jest.mock("expo-router/stack", () => {
+  const Toolbar = ({ children }: { children: unknown }) => children;
+  Toolbar.Button = () => null;
+  return {
+    __esModule: true,
+    default: { Screen: () => null, Toolbar },
+    Stack: { Screen: () => null },
+  };
+});
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
@@ -97,12 +124,21 @@ jest.mock("@/components/native-ui", () => {
         ReactLib.createElement(Native.Text, null, label),
         ReactLib.createElement(Native.Text, null, value),
       ),
-    Section: ({ title, children }: { title?: string; children: unknown }) =>
+    Section: ({
+      title,
+      footer,
+      children,
+    }: {
+      title?: string;
+      footer?: string;
+      children: unknown;
+    }) =>
       ReactLib.createElement(
         Native.View,
         null,
         title ? ReactLib.createElement(Native.Text, null, title) : null,
         children,
+        footer ? ReactLib.createElement(Native.Text, null, footer) : null,
       ),
     Separator: () => ReactLib.createElement(Native.View),
     StatusPill: ({ children }: { children: unknown }) =>
@@ -177,40 +213,41 @@ jest.mock("@/lib/i18n", () => {
       accountAccredited: "Accredited",
       accountContact: "Contact",
       accountDeleteSection: "Delete account",
-      accountDeleteIntro:
-        "Deleting your hackOS account is permanent. Your personal information will be removed from hackOS.",
-      accountDeleteOutcomeTitle: "Deletion outcome",
-      accountDeleteFullOutcomeTitle: "Full account deletion",
-      accountDeleteFullOutcomeDescription:
-        "Your account, identity, and personal information will be removed from hackOS.",
-      accountDeleteAnonymizedOutcomeTitle: "Account closure with anonymization",
-      accountDeleteAnonymizedOutcomeDescription:
-        "Your account and identity will be removed, while anonymous HackUDC audit data may remain for event auditing without a link to you.",
-      accountDeleteWhatHappens: "What happens when you delete your account",
-      accountDeleteIdentityConsequence: "Your account and identity are removed from hackOS.",
-      accountDeleteParticipationConsequence:
-        "If you're participating in HackUDC, your participation ends immediately.",
+      accountDeleteOutcomeDelete: "Full deletion",
+      accountDeleteOutcomeDeleteBody: "Nothing is kept.",
+      accountDeleteOutcomeAnonymize: "Closure with anonymization",
+      accountDeleteOutcomeAnonymizeBody: "Anonymous audit data stays.",
+      accountDeleteIntegrityWarning: "Staff will reconcile records.",
+      accountDeleteParticipationConsequence: "Your HackUDC participation ends at once.",
       accountDeleteDocumentationConsequence:
-        "GPUL won't be able to issue participation or ECTS documentation linked to you afterward.",
-      accountDeleteAnonymousDataTitle: "Anonymous event data",
-      accountDeleteAnonymousDataDescription:
-        "GPUL may keep anonymous attendance and demographic data required for HackUDC event auditing. This data will no longer be linked to your identity.",
+        "No named participation or ECTS certificates afterwards.",
       accountDeleteRetainedDisclosure: "See what data may be retained",
       accountDeleteRetainedDisclosureHide: "Hide retained data",
       accountDeleteVenueExitWarning:
         "You're recorded as inside the HackUDC venue. GPUL event staff must record your exit before hackOS can finish deleting your account.",
       accountDeleteContinue: "Continue to delete account",
-      accountDeleteAction: "Delete my account",
+      accountDeleteAction: "Delete my account permanently",
+      accountDeleteConfirmAlertTitle: "Delete your account?",
+      accountDeleteLead: "You'll lose your account and everything in it.",
+      accountDeleteLeadActive: "You'll lose your account, your ticket and your place at HackUDC.",
+      accountDeleteIrreversible: "This can't be undone.",
+      accountDeleteWhatYouLose: "What you lose",
+      accountDeleteWhatHappens: "What happens",
+      accountDeleteLoseTicket: "Your ticket and your badge.",
+      accountDeleteLoseContacts: "Your contacts and your notes on them.",
+      accountDeleteStepPassword: "You confirm with your password.",
+      accountDeleteStepCode: "You confirm with a code we email you.",
+      accountDeleteStepSignOut: "You're signed out on every device at once.",
+      accountDeleteStepErase: "Your profile, photo, CV and personal details are erased.",
       accountDeleteConfirmTitle: "Confirm account deletion",
-      accountDeleteVerificationBody:
-        "We've sent a 6-digit verification code to your verified email. Enter it below to confirm that you want to permanently delete your account.",
+      accountDeleteCodeTitle: "Enter the code",
+      accountDeleteVerificationBody: "We sent a 6-digit code to your email.",
       accountDeleteNoVerificationBody:
         "Your account is ready to be deleted. Confirm below to continue.",
       accountDeleteVerificationCodeLabel: "Security code",
       accountDeleteResendCode: "Resend code",
       accountDeleteResendIn: `Resend code in ${values?.seconds ?? ""}s`,
-      accountDeleteWarning:
-        "This can't be undone. If you're participating in HackUDC, deleting your account will also end your participation.",
+      accountDeleteWarning: "This can't be undone.",
       accountRetainedAge: "Age",
       accountRetainedGender: "Gender",
       accountRetainedUniversity: "University",
@@ -230,7 +267,7 @@ jest.mock("@/lib/i18n", () => {
       accountLanguage: "Language",
       accountName: "Name",
       accountNoneDeclared: "None declared",
-      accountNotAccredited: "Accreditation pending",
+      accountNotAccredited: "Not accredited",
       accountNotSet: "Not set",
       accountPrivacyPolicy: "Privacy policy",
       accountRemovalLoadError: "Couldn't load the account-deletion options.",
@@ -316,8 +353,32 @@ import AccountScreen from "@/components/account-screen";
 import DeleteAccountScreen from "@/components/delete-account-screen";
 import { ApiError } from "@/lib/api";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
+import { SideRegionProvider } from "@/lib/side-region";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
+
+/** Lays the page out: a 600 pt viewport, long content, and the Notifications row at y 900. */
+async function layOutAccount(rowY = 900) {
+  await act(async () => {
+    fireEvent(screen.getByTestId("account-scroll"), "layout", {
+      nativeEvent: { layout: { width: 390, height: 600 } },
+    });
+    fireEvent(screen.getByTestId("account-scroll-content"), "layout", {
+      nativeEvent: { layout: { width: 390, height: 3000 } },
+    });
+    fireEvent(screen.getByTestId("account-notifications"), "layout", {
+      nativeEvent: { layout: { y: rowY } },
+    });
+  });
+}
+
+/** Where the highlight leaves the row: a third of the way down the viewport. */
+function highlightTarget(rowY = 900) {
+  const { paddingTop } = StyleSheet.flatten(
+    screen.getByTestId("account-scroll-content").props.style,
+  );
+  return paddingTop + rowY - 200;
+}
 
 describe("account removal UI flow", () => {
   beforeEach(() => {
@@ -342,31 +403,25 @@ describe("account removal UI flow", () => {
     });
   });
 
-  it("keeps deletion to two screens and shows verification errors inline", async () => {
+  it("keeps deletion to two screens and shows verification errors as a toast", async () => {
     const user = userEvent.setup();
     await renderMobile(<DeleteAccountScreen />);
 
     await waitFor(() => expect(mockFetchAccountRemovalEligibility).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByText(
-        "Deleting your hackOS account is permanent. Your personal information will be removed from hackOS.",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText("What happens when you delete your account")).toBeTruthy();
-    expect(screen.getByText("Full account deletion")).toBeTruthy();
+    expect(screen.getByText("Full deletion")).toBeTruthy();
+    expect(screen.getByText(/You'll lose your account and everything in it/)).toBeTruthy();
+    expect(screen.getByText(/This can't be undone\./)).toBeTruthy();
+    expect(screen.getByText(/You confirm with a code we email you/)).toBeTruthy();
+    expect(screen.queryByText("Your ticket and your badge.")).toBeNull();
     expect(screen.queryByText(/Step \d of \d/)).toBeNull();
-
-    await user.press(screen.getByRole("button", { name: "See what data may be retained" }));
-    expect(screen.getByText("Age")).toBeTruthy();
-    expect(screen.getByText("Verified venue-presence time")).toBeTruthy();
+    // A fresh account keeps nothing: no retained data, and no consequence that does not hold.
+    expect(screen.queryByRole("button", { name: "See what data may be retained" })).toBeNull();
+    expect(screen.queryByText("Your HackUDC participation ends at once.")).toBeNull();
 
     await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByText(
-        "We've sent a 6-digit verification code to your verified email. Enter it below to confirm that you want to permanently delete your account.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Enter the code")).toBeTruthy();
+    expect(screen.getByText("We sent a 6-digit code to your email.")).toBeTruthy();
     expect(screen.getByLabelText("Security code")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
@@ -375,7 +430,12 @@ describe("account removal UI flow", () => {
       new ApiError("The verification code is incorrect.", 400, "removal_pin_invalid"),
     );
     await user.type(screen.getByLabelText("Security code"), "123456");
-    await user.press(screen.getByRole("button", { name: "Delete my account" }));
+    await user.press(screen.getByRole("button", { name: "Delete my account permanently" }));
+    expect(mockAlert).toHaveBeenCalledWith(
+      "Delete your account?",
+      "This can't be undone.",
+      expect.any(Array),
+    );
 
     await waitFor(() => expect(screen.getByText("Enter the 6-digit security code.")).toBeTruthy());
     expect(screen.getByLabelText("Security code")).toBeTruthy();
@@ -383,16 +443,65 @@ describe("account removal UI flow", () => {
     await act(async () => {
       (mockFocusEffect.mock.calls[0]?.[0] as (() => void) | undefined)?.();
     });
-    expect(
-      screen.getByText(
-        "Deleting your hackOS account is permanent. Your personal information will be removed from hackOS.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Full deletion")).toBeTruthy();
     await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
     await waitFor(() => expect(mockRequestAccountRemovalPin).toHaveBeenCalledTimes(2));
   });
 
-  it("keeps secondary actions compact and refreshes from pull-to-refresh", async () => {
+  it("states anonymization and only the consequences that hold for the account (H54)", async () => {
+    mockFetchAccountRemovalEligibility.mockResolvedValue({
+      action: "anonymize",
+      reasonCode: "operational_history",
+      accessRevoked: true,
+      operationalHistoryRetained: true,
+      activeEventConsequences: true,
+      requiresVenueExit: true,
+      integrityWarning: false,
+      securityPinRequired: true,
+      reauthenticationRequired: false,
+    });
+    const user = userEvent.setup();
+    await renderMobile(<DeleteAccountScreen />);
+
+    expect(await screen.findByText("Closure with anonymization")).toBeTruthy();
+    expect(
+      screen.getByText(/You'll lose your account, your ticket and your place at HackUDC/),
+    ).toBeTruthy();
+    expect(screen.getByText("Your ticket and your badge.")).toBeTruthy();
+    expect(screen.getByText("Your HackUDC participation ends at once.")).toBeTruthy();
+    expect(
+      screen.getByText("No named participation or ECTS certificates afterwards."),
+    ).toBeTruthy();
+    expect(screen.getByText(/You're recorded as inside the HackUDC venue/)).toBeTruthy();
+    expect(screen.queryByText("Staff will reconcile records.")).toBeNull();
+
+    await user.press(screen.getByRole("button", { name: "See what data may be retained" }));
+    expect(screen.getByText("Age")).toBeTruthy();
+    expect(screen.getByText("Verified venue-presence time")).toBeTruthy();
+  });
+
+  it("asks for the password where the account must sign in again (H54)", async () => {
+    mockFetchAccountRemovalEligibility.mockResolvedValue({
+      action: "delete",
+      reasonCode: "fresh_account",
+      accessRevoked: true,
+      operationalHistoryRetained: false,
+      activeEventConsequences: false,
+      requiresVenueExit: false,
+      integrityWarning: true,
+      securityPinRequired: false,
+      reauthenticationRequired: true,
+    });
+    const user = userEvent.setup();
+    await renderMobile(<DeleteAccountScreen />);
+
+    expect(await screen.findByText("Staff will reconcile records.")).toBeTruthy();
+    expect(screen.getByText(/You confirm with your password/)).toBeTruthy();
+    await user.press(screen.getByRole("button", { name: "Continue to delete account" }));
+    expect(await screen.findByLabelText("Current password")).toBeTruthy();
+  });
+
+  it("keeps secondary actions compact and refreshes when the photo opens", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
 
@@ -405,9 +514,11 @@ describe("account removal UI flow", () => {
     expect(screen.getByRole("button", { name: "Delete account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
 
-    const scroll = screen.getByTestId("account-scroll");
+    await layOutAccount();
     await act(async () => {
-      scroll.props.refreshControl.props.onRefresh();
+      fireEvent(screen.getByTestId("account-avatar"), "accessibilityAction", {
+        nativeEvent: { actionName: "enlarge" },
+      });
     });
     await waitFor(() => expect(mockMeContext.refetch).toHaveBeenCalledTimes(1));
 
@@ -423,20 +534,13 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
   });
 
-  it("keeps the wallet button above the enlarged photo (H28, H55)", async () => {
-    const me = mockMeContext.me as { image: string | null };
-    me.image = "/api/users/1/photo?v=1";
-    try {
-      await renderMobile(<AccountScreen />);
-      const layer = (testID: string) =>
-        StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style)
-          .zIndex;
-      expect(layer("profile-photo-pinned")).toBeGreaterThan(layer("profile-photo-expansion"));
-      const pinned = within(screen.getByTestId("profile-photo-pinned"));
-      expect(pinned.getByTestId("account-wallet-button")).toBeTruthy();
-    } finally {
-      me.image = null;
-    }
+  it("draws the Ticket button over the page, outside its scrolling content (H28, H55)", async () => {
+    await renderMobile(<AccountScreen />);
+    const button = screen.getByTestId("account-wallet-button");
+    expect(within(button).getByText("Ticket")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("account-scroll")).queryByTestId("account-wallet-button"),
+    ).toBeNull();
   });
 
   it("opens the wallet from the header button, over the whole screen (H28)", async () => {
@@ -451,7 +555,10 @@ describe("account removal UI flow", () => {
     expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toBe(screen.getByTestId("wallet-close"));
-    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 16 });
+    // Where the trailing ticket button stood: 16 pt in from the right edge.
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({
+      left: Dimensions.get("window").width - 16 - 44,
+    });
     expect(mockPush).not.toHaveBeenCalled();
 
     await user.press(close);
@@ -472,13 +579,6 @@ describe("account removal UI flow", () => {
     expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 14 });
   });
 
-  it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {
-    await renderMobile(<AccountScreen />);
-    const scroll = screen.getByTestId("account-scroll");
-    const button = within(scroll).getByTestId("account-wallet-button");
-    expect(within(button).getByText("Ticket")).toBeTruthy();
-  });
-
   it("closes the wallet on Android system back before leaving Account (H28)", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
@@ -494,14 +594,7 @@ describe("account removal UI flow", () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
     mockSearchParams = { highlight: "notifications", highlightAt: "1" };
     await renderMobile(<AccountScreen />);
-    const scroll = screen.getByTestId("account-scroll");
-
-    await act(async () => {
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { height: 600 } } });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 900 } },
-      });
-    });
+    await layOutAccount();
 
     expect(mockSetParams).toHaveBeenCalledTimes(1);
     expect(mockSetParams).toHaveBeenCalledWith({
@@ -519,16 +612,11 @@ describe("account removal UI flow", () => {
       jest.advanceTimersByTime(200);
     });
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: 700 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: highlightTarget() });
     expect(screen.getByTestId("account-notifications-highlight")).toBeTruthy();
 
     // Later layout passes before the router drops the param must not replay it.
-    await act(async () => {
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { height: 640 } } });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 920 } },
-      });
-    });
+    await layOutAccount(920);
     expect(mockSetParams).toHaveBeenCalledTimes(1);
     await act(async () => {
       jest.advanceTimersByTime(2000);
@@ -538,42 +626,15 @@ describe("account removal UI flow", () => {
     jest.useRealTimers();
   });
 
-  it("starts the highlight scroll and tab re-press from the true top under an automatic inset", async () => {
-    jest.useFakeTimers();
+  it("returns to the top on a tab re-press", async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
-    // iOS reports the large-title inset as a negative resting offset; the
-    // jest ScrollView emits no UI-thread scroll events to capture it from.
-    const collapse = require("@/components/profile-avatar-collapse");
-    const realHook = collapse.useProfileAvatarCollapse;
-    const hook = jest
-      .spyOn(collapse, "useProfileAvatarCollapse")
-      .mockImplementation((...args: unknown[]) => {
-        const controller = realHook(...args);
-        controller.restingOffset.value = -150;
-        return controller;
-      });
-    mockSearchParams = { highlight: "notifications", highlightAt: "1" };
     await renderMobile(<AccountScreen />);
-    const scroll = screen.getByTestId("account-scroll");
-
-    await act(async () => {
-      fireEvent(scroll, "layout", { nativeEvent: { layout: { height: 600 } } });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 900 } },
-      });
-    });
-
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: false, y: -150 });
-    // Without it iOS clamps a negative target to the raw inset, i.e. y 0.
-    expect(scroll.props.scrollToOverflowEnabled).toBe(true);
-    // Tab re-press scrolls to the same true top, not y 0.
+    await layOutAccount();
     const { useScrollToTop } = require("expo-router");
     const topRef = (useScrollToTop as jest.Mock).mock.calls.at(-1)[0];
     topRef.current.scrollToTop();
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: -150 });
-    hook.mockRestore();
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: 0 });
     scrollTo.mockRestore();
-    jest.useRealTimers();
   });
 
   it("replays the scroll from the top on every gear tap (new nonce)", async () => {
@@ -581,14 +642,7 @@ describe("account removal UI flow", () => {
     const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
     mockSearchParams = { highlight: "notifications", highlightAt: "1" };
     const view = await renderMobile(<AccountScreen />);
-    await act(async () => {
-      fireEvent(screen.getByTestId("account-scroll"), "layout", {
-        nativeEvent: { layout: { height: 600 } },
-      });
-      fireEvent(screen.getByTestId("account-notifications"), "layout", {
-        nativeEvent: { layout: { y: 900 } },
-      });
-    });
+    await layOutAccount();
     await act(async () => {
       jest.advanceTimersByTime(500);
     });
@@ -614,7 +668,7 @@ describe("account removal UI flow", () => {
       jest.advanceTimersByTime(500);
     });
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: 700 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ animated: true, y: highlightTarget() });
     expect(mockSetParams).toHaveBeenCalledTimes(2);
     scrollTo.mockRestore();
     jest.useRealTimers();
@@ -628,6 +682,37 @@ describe("account removal UI flow", () => {
       });
     });
     expect(mockSetParams).not.toHaveBeenCalled();
+  });
+
+  it("moves the page down when a narrow band wraps the name (H55)", async () => {
+    await renderMobile(<AccountScreen />);
+    await layOutAccount();
+    const contentTop = () =>
+      StyleSheet.flatten(screen.getByTestId("account-scroll-content").props.style).paddingTop;
+    const oneLine = contentTop();
+    const name = screen
+      .getAllByText("Ada Lovelace", { includeHiddenElements: true })
+      .find((text) => text.props.numberOfLines === 2 && text.props.onLayout);
+    if (!name) throw new Error("no page name");
+    await act(async () => {
+      fireEvent(name, "layout", { nativeEvent: { layout: { width: 200, height: 68 } } });
+    });
+    expect(contentTop()).toBe(oneLine + 34);
+  });
+
+  it("draws no title in the native bar beside a side column (H55)", async () => {
+    mockLiquidGlass = true;
+    try {
+      await renderMobile(
+        <SideRegionProvider value={{ edge: "right", size: 64 }}>
+          <AccountScreen />
+        </SideRegionProvider>,
+      );
+      await layOutAccount();
+      expect(screen.queryAllByText("tabAccount", { includeHiddenElements: true })).toHaveLength(0);
+    } finally {
+      mockLiquidGlass = false;
+    }
   });
 
   it("shows Statistics only with staff statistics access", async () => {

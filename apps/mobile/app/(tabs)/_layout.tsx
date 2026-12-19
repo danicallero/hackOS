@@ -32,15 +32,16 @@ export default function TabLayout() {
   const navigation = useNavigation();
   // Typed routes narrow this to the layout's own segment; the child is read at runtime.
   const segments: readonly string[] = useSegments();
-  const labelKey = tabLabelKeyForSegment(segments[1]);
-  const title = labelKey ? t(labelKey) : "";
+  const labelKey = segments[0] === "(tabs)" ? tabLabelKeyForSegment(segments[1]) : undefined;
 
   // The root stack titles a pushed detail's back item (and its long-press
   // menu) after this screen; without a title it falls back to the route
-  // group's name, "(tabs)". Name it after the active tab instead.
+  // group's name, "(tabs)". Name it after the active tab instead. The
+  // segments are the whole app's: while a detail is pushed over the tabs they
+  // name that detail, so the tab's name is kept rather than cleared.
   useLayoutEffect(() => {
-    navigation.setOptions({ title });
-  }, [navigation, title]);
+    if (labelKey) navigation.setOptions({ title: t(labelKey) });
+  }, [navigation, labelKey, t]);
 
   // Keep the initial loading guard: mounting the router before the profile is
   // known would register a participant tab set and then change it underneath

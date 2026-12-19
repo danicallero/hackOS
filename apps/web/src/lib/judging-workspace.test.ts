@@ -85,6 +85,7 @@ describe("judging workspace H29-H40", () => {
       canOperate: true,
       canJudge: false,
       canAdmin: false,
+      canPause: true,
       canExport: false,
     });
     expect(workspaceAccess({ operate: true, judge: true, admin: true, exportData: true })).toEqual({
@@ -92,8 +93,15 @@ describe("judging workspace H29-H40", () => {
       canOperate: true,
       canJudge: true,
       canAdmin: true,
+      canPause: true,
       canExport: true,
     });
+  });
+
+  it("H35 lets queue:admin alone pause and resume a room, like the route (#1675)", () => {
+    expect(
+      workspaceAccess({ operate: false, judge: false, admin: true, exportData: false }),
+    ).toMatchObject({ canOperate: false, canJudge: false, canPause: true });
   });
 
   it("H40 grants judge access to an association-only room judge with zero capabilities", () => {
@@ -110,6 +118,7 @@ describe("judging workspace H29-H40", () => {
       canOperate: false,
       canJudge: true,
       canAdmin: false,
+      canPause: true,
       canExport: false,
     });
     expect(
@@ -119,6 +128,7 @@ describe("judging workspace H29-H40", () => {
       canOperate: false,
       canJudge: false,
       canAdmin: false,
+      canPause: false,
       canExport: false,
     });
   });

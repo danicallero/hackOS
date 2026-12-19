@@ -712,10 +712,24 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // An Account page drawn on its onboarding step's wash (`WashPage`): Back alone, light, in the bar.
+  const washPageOptions = {
+    ...transparentDetailHeaderOptions,
+    contentStyle: noSidePadding,
+    headerTintColor: colors.onBackdrop,
+  };
   // Help desk pickers are the activity creator's glass sheet: the wash shows the page through.
   const helpGlassSheetOptions = glassSheetOptions(noSidePadding);
   // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
   const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
+  // Every whole-screen form (`FormCard`): a card that animates and drags itself over the page below.
+  const formCardOptions = {
+    animation: "none",
+    contentStyle: { ...noSidePadding, backgroundColor: "transparent" },
+    gestureEnabled: false,
+    headerShown: false,
+    presentation: "transparentModal",
+  } as const;
   // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
   const onboardingOptions = {
     contentStyle: noSidePadding,
@@ -804,63 +818,43 @@ function RootLayoutNav({
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen
             name="others/rsvps"
-            options={{ ...largeTitle, title: t("profileRsvpTitle") }}
+            // The page draws its own title on the onboarding's wash; the bar keeps only Back.
+            options={washPageOptions}
           />
+          {/* As the RSVP page: their own title on the onboarding step's wash, Back alone in the bar. */}
+          <Stack.Screen name="others/notification-settings/index" options={washPageOptions} />
+          <Stack.Screen name="others/notification-settings/[category]" options={washPageOptions} />
           <Stack.Screen
-            name="others/notification-settings/index"
-            options={{ ...largeTitle, title: t("alertsNotifications") }}
+            name="others/notification-settings/live-activities"
+            options={washPageOptions}
           />
-          <Stack.Screen name="others/notification-settings/[category]" options={largeTitle} />
-          <Stack.Screen name="others/notification-settings/live-activities" options={largeTitle} />
-          <Stack.Screen name="others/reminders/[kind]" options={largeTitle} />
+          <Stack.Screen name="others/reminders/[kind]" options={washPageOptions} />
           <Stack.Screen
             name="others/announcements"
             options={{ ...largeTitle, title: t("notificationsAnnouncements") }}
           />
-          <Stack.Screen
-            name="others/statistics"
-            options={{ ...largeTitle, title: t("accountStatistics") }}
-          />
+          <Stack.Screen name="others/statistics" options={washPageOptions} />
           <Stack.Screen name="others/stands" options={{ ...largeTitle, title: t("standsTitle") }} />
           <Stack.Screen name="others/stand/[id]" options={{ ...largeTitle, title: "" }} />
           <Stack.Screen
             name="others/sync-queue"
             options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
           />
-          <Stack.Screen
-            name="others/storage"
-            options={{ ...largeTitle, title: t("storageTitle") }}
-          />
-          <Stack.Screen
-            name="others/legal"
-            options={{ ...largeTitle, title: t("accountLegalTitle") }}
-          />
+          <Stack.Screen name="others/storage" options={washPageOptions} />
+          <Stack.Screen name="others/legal" options={washPageOptions} />
           <Stack.Screen
             name="others/licenses/index"
             options={{ ...compactTitle, title: t("legalLicenses") }}
           />
           <Stack.Screen name="others/licenses/[name]" options={compactTitle} />
-          <Stack.Screen
-            name="others/delete-account"
-            options={{ ...compactTitle, title: t("accountDeleteSection") }}
-          />
+          <Stack.Screen name="others/delete-account" options={washPageOptions} />
           <Stack.Screen name="others/person/[id]" options={profileOptions} />
           <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
             <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
             <Stack.Screen name="help-desk/requester/[id]" options={profileOptions} />
-            <Stack.Screen
-              name="help-desk/new-request"
-              options={{
-                // The creator is a card that animates and drags itself, as form-screen.
-                animation: "none",
-                contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
-                gestureEnabled: false,
-                headerShown: false,
-                presentation: "transparentModal",
-              }}
-            />
+            <Stack.Screen name="help-desk/new-request" options={formCardOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
@@ -930,28 +924,15 @@ function RootLayoutNav({
               sheetGrabberVisible: true,
             }}
           />
-          <Stack.Screen
-            name="form-screen"
-            options={{
-              // The content is a card that animates and drags itself over the page below.
-              animation: "none",
-              contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
-              gestureEnabled: false,
-              headerShown: false,
-              presentation: "transparentModal",
-            }}
-          />
-          <Stack.Screen
-            name="networking-profile"
-            options={{
-              contentStyle: noSidePadding,
-              headerShown: false,
-              presentation: "fullScreenModal",
-            }}
-          />
+          <Stack.Screen name="form-screen" options={formCardOptions} />
+          <Stack.Screen name="networking-profile" options={formCardOptions} />
         </Stack.Protected>
         <Stack.Protected guard={authenticated && (canEnterApp || helperAccess.eligible)}>
-          <Stack.Screen name="helper-profile" options={{ headerShown: true }} />
+          <Stack.Screen
+            name="helper-profile"
+            // H61: with event access it is the public profile editor; without, the mentor's home.
+            options={me?.hasEventAccess ? formCardOptions : { headerShown: true }}
+          />
           <Stack.Screen name="help-challenges" options={helpGlassSheetOptions} />
           <Stack.Screen name="help-topics" options={helpGlassSheetOptions} />
           <Stack.Screen name="help-helper-challenges" options={helpGlassSheetOptions} />

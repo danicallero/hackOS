@@ -8,7 +8,6 @@ import { EVENTS } from "@hackos/shared/events";
 import type { preHandlerHookHandler } from "fastify";
 import { config } from "../../config.js";
 import { pool, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
 import {
   BadRequestError,
   NotFoundError,
@@ -292,34 +291,16 @@ export async function registerAppleDevice(input: {
       [pass.user_id],
     );
     if (active.rowCount === 0) throw new UnauthorizedError();
+    // H53: device registration is Wallet's own plumbing, not an audit event.
     const r = await client.query(
-      `WITH previous AS (
-         SELECT push_token FROM wallet_pass_devices
-          WHERE pass_id = $1 AND device_library_identifier = $2
-       )
-       INSERT INTO wallet_pass_devices (pass_id, device_library_identifier, push_token)
+      `INSERT INTO wallet_pass_devices (pass_id, device_library_identifier, push_token)
        VALUES ($1, $2, $3)
        ON CONFLICT (pass_id, device_library_identifier)
        DO UPDATE SET push_token = EXCLUDED.push_token
-       RETURNING (xmax = 0) AS inserted,
-                 (SELECT push_token FROM previous) IS DISTINCT FROM $3 AS changed`,
+       RETURNING (xmax = 0) AS inserted`,
       [pass.id, input.deviceLibraryIdentifier, input.pushToken],
     );
-    const inserted = Boolean(r.rows[0]?.inserted);
-    // H53: Wallet re-registers the same device repeatedly; only a new device
-    // or a rotated push token is a change worth a row.
-    if (inserted || r.rows[0]?.changed) {
-      await audit(client, {
-        actorId: pass.user_id,
-        actorKind: "device",
-        source: "device",
-        entityType: "wallet_pass_device",
-        entityId: pass.id,
-        action: inserted ? "registered" : "updated",
-        after: { userId: pass.user_id, passId: pass.id },
-      });
-    }
-    return inserted;
+    return Boolean(r.rows[0]?.inserted);
   });
 }
 
@@ -329,25 +310,10 @@ export async function unregisterAppleDevice(input: {
   authorization?: string;
 }): Promise<void> {
   const pass = await requirePassBySerial(input.serialNumber, input.authorization, true);
-  await withTransaction(async (client) => {
-    const r = await client.query(
-      `DELETE FROM wallet_pass_devices
-        WHERE pass_id = $1 AND device_library_identifier = $2
-        RETURNING pass_id`,
-      [pass.id, input.deviceLibraryIdentifier],
-    );
-    if ((r.rowCount ?? 0) > 0) {
-      await audit(client, {
-        actorId: pass.user_id,
-        actorKind: "device",
-        source: "device",
-        entityType: "wallet_pass_device",
-        entityId: pass.id,
-        action: "unregistered",
-        before: { userId: pass.user_id, passId: pass.id },
-      });
-    }
-  });
+  await pool.query(
+    `DELETE FROM wallet_pass_devices WHERE pass_id = $1 AND device_library_identifier = $2`,
+    [pass.id, input.deviceLibraryIdentifier],
+  );
 }
 
 export async function appleChangedSerials(input: {

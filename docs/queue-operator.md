@@ -1,7 +1,7 @@
 # Queue operator console
 
 The **All rooms overview** tab in Queue operations is the room-first console for queue
-operators. It shows only unpaused rooms, then answers the operational questions
+operators. It shows a card for each unpaused room, then answers the operational questions
 in order: which teams are in each waiting room, and which team is coming next?
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
@@ -24,7 +24,15 @@ Judging shows **No judging rooms available** after a successful room lookup
 returns an empty list. A failed setup request shows its error.
 
 With every room paused, the tab says so with the number of distinct teams still
-in a queue and links to `/judging`, where a room is resumed (H35).
+in a queue and links to `/judging`, where a room is resumed (H35). With some
+rooms active and others paused, one line below the room cards names the paused
+rooms, gives the number of distinct teams still in their queues and links to
+`/judging`. Rooms start paused, so this keeps a room that was never opened from
+going unnoticed. With no paused room, the line does not appear.
+
+Queue operators, queue administrators, panel judges and judges of the room's
+enterprise can pause and resume a room; the judging screen shows the control to
+exactly those people.
 
 Each room card contains the room name, its queue name, one numbered **Waiting
 room** list, and a single **Coming next** entry. Room state, location, waiting

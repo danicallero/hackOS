@@ -166,3 +166,7 @@ and only then appears here.
   yes/no/unsure API and shows open activities and closed answers; next-entry
   profile tasks include pending activity RSVPs for every eligible attendee.
   Unchanged or unanswered items are never submitted as implicit No answers.
+
+## Self-reminders
+
+Non-participant attendees receive a single digest of their own unanswered offered items when those items close within 24 hours. An explicit unsure answer is an answer; closed, unoffered and previously reminded items are excluded. Each item is reminded at most once per edition, even across overlapping worker ticks. Channel choices follow the schedule notification preferences; the digest links to My profile › RSVP and gives dates and deadlines in the event timezone.

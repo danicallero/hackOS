@@ -25,6 +25,7 @@ import {
   type EnterpriseFormValues,
   EnterpriseKindPriorityFields,
   EnterpriseProfileFields,
+  EnterpriseRepresentativeLimitField,
   enterpriseFormSchema,
 } from "../enterprise-form-fields";
 import type { Enterprise } from "../shared";
@@ -49,6 +50,7 @@ function toFormValues(e: Enterprise): EnterpriseFormValues {
     kind: e.kind,
     visibility: e.visibility,
     availableFrom: toDatetimeLocal(e.available_from),
+    representativeLimit: e.representative_limit != null ? String(e.representative_limit) : "",
   };
 }
 
@@ -57,7 +59,7 @@ function dialogKeys(kind: EnterpriseDialogKind, canManage: boolean) {
   if (kind === "logo") return ["logoUrl", "logoNegativeUrl"] as const;
   if (kind === "publication") return ["visibility", "availableFrom"] as const;
   return canManage
-    ? (["website", "description", "name", "kind", "priority"] as const)
+    ? (["website", "description", "name", "kind", "priority", "representativeLimit"] as const)
     : (["website", "description"] as const);
 }
 
@@ -72,6 +74,9 @@ function patchOf(values: EnterpriseFormValues, keys: readonly (keyof EnterpriseF
     kind: () => ({ kind: values.kind }),
     visibility: () => ({ visibility: values.visibility }),
     availableFrom: () => ({ availableFrom: fromDatetimeLocal(values.availableFrom) }),
+    representativeLimit: () => ({
+      representativeLimit: values.representativeLimit ? Number(values.representativeLimit) : null,
+    }),
   };
   return Object.assign({}, ...keys.map((key) => value[key]()));
 }
@@ -150,6 +155,7 @@ export function EnterpriseDialog({
               {canManage && (
                 <div className="grid items-start gap-5 sm:grid-cols-2">
                   <EnterpriseKindPriorityFields form={form} />
+                  <EnterpriseRepresentativeLimitField form={form} />
                 </div>
               )}
             </>

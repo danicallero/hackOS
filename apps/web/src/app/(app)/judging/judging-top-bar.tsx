@@ -49,7 +49,7 @@ export function JudgingTopBar({
   judgingForm,
   onTimingSaved,
   canJudge,
-  canOperate,
+  canPause,
   canExport,
   focusMode,
   onFocusModeChange,
@@ -71,7 +71,7 @@ export function JudgingTopBar({
   judgingForm: JudgingDemoForm | null;
   onTimingSaved: () => void;
   canJudge: boolean;
-  canOperate: boolean;
+  canPause: boolean;
   canExport: boolean;
   focusMode: boolean;
   onFocusModeChange: (next: boolean) => void;
@@ -85,7 +85,7 @@ export function JudgingTopBar({
   const { t } = useLocale();
   const router = useRouter();
   const { api, demo } = useJudgingSource();
-  const pauseToggleDisabled = !activeRoomId || busy === "pause" || (!canOperate && !canJudge);
+  const pauseToggleDisabled = !activeRoomId || busy === "pause" || !canPause;
   return (
     <Surface padding="none" className="px-5 py-3">
       {/* Fluid header (H29, issue #61): room, live numbers and actions share one row and

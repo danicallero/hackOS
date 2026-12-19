@@ -149,6 +149,8 @@ const ANDROID_SYMBOL_NAMES = {
   "person.badge.plus": "person_add",
   "person.crop.circle.fill": "account_circle",
   "person.crop.circle.badge.checkmark": "how_to_reg",
+  "person.crop.circle.badge.xmark": "person_remove",
+  "flag.slash": "flag",
   "person.fill": "person",
   "person.line.dotted.person.fill": "supervisor_account",
   "person.text.rectangle": "contact_page",

@@ -5,6 +5,7 @@ import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 // The native journey: only steps still awaiting an answer, one at a time, each answer persisted.
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 const mockApiFetch = jest.fn();
 
 let mockPermission = "granted";
@@ -23,7 +24,7 @@ jest.mock("@/lib/onboarding-device", () => ({
   markDeviceStep: jest.fn(async () => undefined),
 }));
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn(), back: mockBack, replace: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn() }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
 let mockMe: Record<string, unknown> = {};
@@ -159,6 +160,7 @@ beforeEach(() => {
   mockDeviceSteps = ["notifications"];
   mockPermission = "granted";
   mockBack.mockReset();
+  mockPush.mockReset();
   mockApiFetch.mockReset();
   mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
     path === "/api/me/onboarding" && !init?.method
@@ -177,16 +179,24 @@ beforeEach(() => {
 });
 
 function onlyOpen(...names: string[]) {
+  openWith(names);
+}
+
+function openWith(names: string[], companies?: { id: number; name: string }[]) {
   mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
     path === "/api/me/onboarding" && !init?.method
       ? Promise.resolve({
           eventKey: "default",
           revision: 1,
           steps: names.map((name) => step(name, "pending")),
+          companies,
         })
       : Promise.resolve({}),
   );
 }
+
+const disabled = (label: string) =>
+  screen.getByLabelText(label).props.accessibilityState?.disabled === true;
 
 function onlyNotificationsOpen() {
   mockDeviceSteps = [];
@@ -206,6 +216,7 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApiFetch).toHaveBeenCalledWith(
       "/api/me/onboarding/mentor_profile",
@@ -218,8 +229,9 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     await fireEvent.press(await screen.findByLabelText("I won't be a mentor"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    await fireEvent.press(screen.getByLabelText("I won't be a mentor"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(2));
     expect(
       mockApiFetch.mock.calls.filter(([path]) => path === "/api/me/onboarding/mentor_profile"),
@@ -268,17 +280,52 @@ describe("OnboardingJourneyScreen", () => {
     "mentor_profile",
     "rsvp",
     "notifications",
-  ])("offers the same Later, with what it means, in %s", async (name) => {
+  ])("offers Remind me later as the only exit, never Skip, in %s", async (name) => {
     if (name === "notifications") onlyNotificationsOpen();
     else onlyOpen(name);
     await render(<OnboardingJourneyScreen />);
-    expect((await screen.findByLabelText("Remind me later")).props.accessibilityHint).toBe(
-      "We will ask you again later.",
-    );
+    expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect((await screen.findByLabelText("Remind me later")).props.accessibilityHint).toBe(
-      "We will ask you again later.",
+    expect(await screen.findByLabelText("Remind me later")).toBeTruthy();
+    expect(screen.queryByLabelText("Skip")).toBeNull();
+  });
+
+  it("keeps Continue disabled on a choice step until one answer is chosen", async () => {
+    onlyOpen("networking");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByLabelText("Continue")).toBeTruthy();
+    expect(disabled("Continue")).toBe(true);
+    await fireEvent.press(screen.getByLabelText("Set up my profile"));
+    expect(screen.getByLabelText("Set up my profile").props.accessibilityState.checked).toBe(true);
+    expect(disabled("Continue")).toBe(false);
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    expect(mockPush).toHaveBeenCalledWith("/networking-profile?from=onboarding");
+    expect(mockApiFetch.mock.calls.map(([path]) => path)).not.toContain(
+      "/api/me/onboarding/networking",
     );
+  });
+
+  it("keeps Continue disabled on food until it is answered", async () => {
+    onlyOpen("dietary");
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByLabelText("Continue")).toBeTruthy();
+    expect(disabled("Continue")).toBe(true);
+  });
+
+  it("names no role or company and closes on the last step, without a hand-off (H73)", async () => {
+    mockMe = { foodIntolerances: [], attendanceKind: "sponsor", isSponsorRep: true };
+    openWith(["mentor_profile"], [{ id: 13, name: "Orbital Labs" }]);
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(screen.queryByText(/joining/)).toBeNull();
+    expect(await screen.findByText("Mentoring is not judging")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("I won't be a mentor"));
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText("Go to Orbital Labs")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("asks what this phone shows before the email choices when the app is registered", async () => {
@@ -385,6 +432,8 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByLabelText("announcements")).toBeTruthy();
+    // The server no longer lets this step be put off: Continue is the only way on.
+    expect(screen.queryByLabelText("Remind me later")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Continue"));
     expect((await screen.findByLabelText("Queue calls")).props.disabled).toBeFalsy();
     await fireEvent.press(screen.getByLabelText("Continue"));
@@ -402,7 +451,6 @@ describe("OnboardingJourneyScreen", () => {
     expect(
       screen.getByText("Nobody sees your profile. You can turn it on later in Account."),
     ).toBeTruthy();
-    expect(screen.getByText("We will ask you again later.")).toBeTruthy();
   });
 
   it("explains why attendance is asked", async () => {
@@ -441,7 +489,7 @@ describe("OnboardingJourneyScreen", () => {
     expect(screen.queryByLabelText("Change")).toBeNull();
   });
 
-  it("asks for the missing RSVP answers instead of sending an incomplete step", async () => {
+  it("keeps Continue disabled until every open activity has an answer", async () => {
     const items = [
       { activityId: 1, answer: "yes", locked: false },
       { activityId: 2, answer: null, locked: false },
@@ -452,8 +500,9 @@ describe("OnboardingJourneyScreen", () => {
     onlyOpen("rsvp");
     const view = await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    await fireEvent.press(await screen.findByLabelText("Continue"));
-    expect(await screen.findByText(/Some activities have no answer yet/)).toBeTruthy();
+    expect(await screen.findByLabelText("Continue")).toBeTruthy();
+    expect(disabled("Continue")).toBe(true);
+    await fireEvent.press(screen.getByLabelText("Continue"));
     expect(save).not.toHaveBeenCalled();
 
     mockRsvps = { ...mockRsvps, draft: { 2: "unsure" } };

@@ -13,6 +13,7 @@ jest.mock("expo-router", () => ({
   ...jest.requireActual("expo-router"),
   Stack: { Screen: () => null },
   useRouter: () => ({ push: mockPush }),
+  useNavigation: () => ({ setOptions: jest.fn() }),
   useScrollToTop: jest.fn(),
 }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));

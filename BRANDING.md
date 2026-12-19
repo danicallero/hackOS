@@ -16,6 +16,8 @@ event's deployment must replace them with its own before going live.
 | Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
 | Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
+| Event lockup in the onboarding header | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand/hackudc-lockup.svg` |
+| Event lockup in the mobile onboarding journey | `BRAND_EVENT_LOCKUP` in `apps/mobile/lib/brand-artwork.ts`, `apps/mobile/assets/brand/hackudc-lockup.svg` |
 | Link preview card | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/icons/brand-mark.svg`, `apps/web/public/brand/hackudc-lockup.svg` |
 | Cookie notice, onboarding and share-card art | `apps/web/public/ursula-cookie.png`, `apps/web/public/onboarding` |
 | App Store offer on the landing page (iOS visitors) | `apps/web/src/lib/env.ts` (`NEXT_PUBLIC_IOS_APP_STORE_ID`, empty turns it off) |

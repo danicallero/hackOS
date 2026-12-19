@@ -830,7 +830,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "My scan counts",
         description:
-          "Counts of scans the calling operator personally performed, by domain: accreditation check-ins, presence door-scans, activity/meal scans. Also returns the total scans, distinct people reached, and the latest scan time. Any scan-capable operator can read their own counts.",
+          "Counts of scans the calling operator personally performed, by domain: accreditation check-ins, presence door-scans, activity/meal scans. Also returns the total scans, distinct people reached, the first and latest scan times, and facts about the operator's own scanning: `hourly` (UTC hour buckets as ISO instants, ascending, only hours with scans), `busiestHour` (the fullest bucket, earliest on a tie; null without scans), `nightScans` (scans between 00:00 and 05:59 in the event's time zone), and `rank`/`staffCount` (the caller's competition rank by total among all staff with at least one counted scan, and how many such staff there are; rank is null when the caller has no counted scans, and fixture accounts are never ranked). No other staff member's identity or counts are returned. Any scan-capable operator can read their own counts.",
         response: { 200: staffScanStatsResponse },
       },
     },

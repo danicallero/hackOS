@@ -3,7 +3,7 @@ import type {
   MyLiveActivityPreferences,
 } from "@hackos/shared/live-activities";
 import { useState } from "react";
-import { ScrollView, Text, useWindowDimensions } from "react-native";
+import { Text, useWindowDimensions } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { useInk } from "@/components/form-ink";
 import {
@@ -19,10 +19,11 @@ import {
   SortableList,
   SortableScrollLock,
 } from "@/components/sortable-list";
+import { WashPage } from "@/components/wash-page";
 import { useLocale } from "@/lib/i18n";
+import { liveActivityHost } from "@/lib/live-activities/host";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
-import { type } from "@/theme";
+import { colors, type } from "@/theme";
 
 type KindPreference = MyLiveActivityPreferences["kinds"][number];
 
@@ -50,7 +51,6 @@ export function LiveActivityKindsScreen() {
   const kinds = useLiveActivityKinds(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
 
   async function onRefresh() {
     setRefreshing(true);
@@ -63,16 +63,17 @@ export function LiveActivityKindsScreen() {
 
   return (
     <SortableScrollLock.Provider value={setDragging}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          gap: 20,
-          padding: 16,
-          paddingBottom: Math.max(32, tabBarBottomInset + 16),
-        }}
+      <WashPage
+        wash="deadline"
+        symbol="bell.badge"
+        title={t(liveActivityHost.platform === "android" ? "liveUpdates" : "liveActivities")}
         scrollEnabled={!dragging}
         refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+          <AppRefreshControl
+            refreshing={refreshing}
+            tintColor={String(colors.onBackdropSecondary)}
+            onRefresh={() => void onRefresh()}
+          />
         }
       >
         {kinds.loading && !kinds.ready ? <RequestFeedback loading /> : null}
@@ -104,7 +105,7 @@ export function LiveActivityKindsScreen() {
             />
           </Section>
         ) : null}
-      </ScrollView>
+      </WashPage>
     </SortableScrollLock.Provider>
   );
 }

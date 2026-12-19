@@ -42,7 +42,7 @@ the hardware-free native screen suite.
 **Help desk look.** Like Schedule, its tab pages keep the plain page background. Only an opened request takes the help desk's wash (the talk-category blue mesh while waiting, green once resolved, a calm red once canceled, via `HelpPage tinted`), with the state as the hero's large faint mark near the top, drifting slightly like the signed-out mark (hourglass while waiting, party popper once resolved, cross once canceled; never on list rows). The title is the fixed Help request (the native title is empty); once it has scrolled away it moves into the bar as a compact title with the state beneath, clear of the action pill, which then gathers the tile actions on iOS 26. Text on the wash uses the label colour and every state mark is drawn in it, since the warning, success and secondary hues fail contrast there, including under the hero mesh (`test/ui/help-contrast.test.ts`). The hero carries no absolute dates: History always lists Asked, Claimed and Resolved or Canceled once each, and a claim and a resolution at the same moment read as one line. The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge. The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; no custom blur band), with the compact title revealed by scroll offset (`useScrollTitleReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
 once it scrolls away (`FloatingTitle`, as the company and project pages), a single status line
 (symbol, state, queue position, and the moment only while the history has one entry), and
-open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
+open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the form card (`RisingFormCard` + `FormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
 
 **Long lists (H50, H63, H65, H66).** Announcement management, the helpers directory and the helper inbox load 50 rows at a time as the list nears its end (`lib/use-infinite-list.ts`); refreshing re-reads every loaded row, and an API that sends no `total` is taken as the whole list. Directory search is answered by the server. The API has no role, multi-category, status, challenge or order parameters, so choosing one of those (or grouping by challenge) loads every page before filtering. Directory filter options are the roles and categories of the rows seen so far.
 
@@ -204,8 +204,11 @@ below.
   history (`others/person/[id]` or `scan/person/[id]`), so Back returns to the
   filtered history instead of switching tabs.
 - `GET /api/me/logistics/stats` — the caller's own accreditation/presence/
-  activity scan counts plus total, distinct people, and most recent scan,
-  shown in the operator Statistics operations hub. That hub also links to the
+  activity scan counts plus total, distinct people, first and most recent
+  scan, UTC-hour buckets with the busiest hour, night scans (00:00-05:59 in
+  the event's time zone) and the caller's rank among scanning staff (a
+  position and a field size, no other staff identities), shown in the
+  operator Statistics operations hub. That hub also links to the
   full scan history. Local queue reconciliation has its own dedicated
   operations screen. `GET
   /api/logistics/stats/by-staff` is the `LOGISTICS_STATS`-gated cross-staff
@@ -439,8 +442,8 @@ Failed actions (save, send, cancel, delete, join) report through
 `showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
 `ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
 `FormModalShell` draws it (the most recently mounted host wins, since a native
-modal covers the root one). The pill uses the opaque red `colors.destructiveFill`, leaves after 5 s, or 8 s with an action,
-pauses while touched, and a tap or swipe up dismisses it. `showFailure(cause,
+modal covers the root one). The pill is Liquid Glass tinted `colors.destructiveGlassTint` (opaque red without glass), leaves after 5 s, or 8 s with an action,
+pauses while touched, and a tap or a swipe up (a gesture-handler pan) dismisses it. `showFailure(cause,
 message, retry)` adds Retry only for transient failures (network, timeout, 429,
 5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
 retry; a toast is never the only record of a load failure.
@@ -610,10 +613,12 @@ nor traits. JavaScript subscribes to those events and reads the initial/resized 
 so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
-collapse uses the island region as its morph target (it sits in the side column on a foldable
-iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+collapse uses the island region as its morph target; when that sits in the side column, off the
+page's axis, it drains into the top edge instead (see the profile page). Schedule mounts its
+`ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
+view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
-Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".
@@ -798,7 +803,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge to zoom back (or pull down, where no photo opens with that pull), and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request): on a stronger, more saturated wash of their photo's colour, one block under the centred photo and name: the location as a quiet line with its pin, then the bio, left-aligned under an About title, with one row under it (no hairline between) from the leading edge: the CV (its letters) and networks as bare glyphs, while a contact's Favorite (a star) and Note (its icon and word, one button) sit at the end of the location's line, or of the About title's line without a location, or of the glyph row with neither; without a bio the row stands under the header. The role stays a liquid-glass capsule at the bar's right. The note lives behind its button only: it opens on the activity creator's glass picker sheet, in the person's colour, the text written straight on it with no box and no keyboard until tapped, and it saves itself a moment after typing stops; the contacts list never previews it. Then each section led by a large title over a hairline, every category as a translucent tag, and the helper's availability drawn straight on the wash with their presence as a small dot at the end of its title (the same dot and word as in the help desk's helper rows; scanners and the coverage report say "Inside the venue" too), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (all of them) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The Contacts and queue help buttons share one circled question mark at the system bar's size. A row of these pages (`PageRow`), like a reminder's, takes one press and then none for a second (`usePressOnce`): a push takes a moment to start, and repeated taps used to stack copies of an activity. The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -851,9 +856,11 @@ they are not device screenshots or proof of native toolbar behavior.
   food-intolerance labels; the label dictionary is also cached on device
   (`lib/offline-cache.ts`) so a device that goes offline before its first
   successful fetch still shows dietary labels instead of bare numeric ids.
-  The account photo uses the shared scroll-driven `ProfileAvatarCollapse`
-  overlay described below, so it remains clipped while it moves into the
-  device's top camera cutout.
+  The header is the shared profile page described under the person profile
+  (`components/profile-page.tsx`). The status line is the role and the
+  accreditation, joined with a comma ("Organizer, Accredited"); the Ticket
+  button sits in the bar's trailing corner and the wallet's close circle opens
+  where it stood (H28).
   Food intolerances opens `app/profile-tasks.tsx` to edit the dietary answer,
   including an explicit "No restrictions" option (#933) that `PATCH /api/me`
   records as a confirmed empty answer; the row is read-only offline or once
@@ -866,9 +873,10 @@ they are not device screenshots or proof of native toolbar behavior.
   action buttons.
   "Edit networking profile" (#934, #935), always shown in the same section, opens the
   `app/networking-profile.tsx` modal (`components/networking-profile-screen.tsx`,
-  `lib/networking-profile.ts`). It is a full screen on the activity editor's
-  surfaces and is always the editor: X leaves without saving, the checkmark saves
-  and closes. A glass panel docked at the bottom, as wide as the cards, holds the
+  `lib/networking-profile.ts`). It is the form card (`RisingFormCard` + `FormCard`,
+  like the activity and help request creators) and is always the editor: X or a drag
+  leaves, asking first when there are unsaved edits (`useHelpDraftGuard`), and the
+  checkmark saves and slides the card away. A glass panel docked at the bottom, as wide as the cards, holds the
   "Share my profile" switch with a line saying what the checkmark will do (shared,
   not shared, will be shared or will be hidden on confirm), "More info" (a glass card: wristband scanning, being a
   dot in the connections graph on public screens, which can be photographed, and
@@ -940,20 +948,42 @@ they are not device screenshots or proof of native toolbar behavior.
   disabled, and offline the last cached plan is shown read-only.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
-  one step at a time: food, public profile, mentor profile, RSVP and email
+  one step at a time: food, public profile, mentor profile, meals and activities and
   notifications. It and `/notification-onboarding` take the full screen and cannot
   be swiped or backed away; their own actions leave them. Only `pending` and `deferred` steps are offered, so anything
-  completed on any device, skipped or declined never returns. "Remind me later" is
-  the same card in the same place on the intro and every step; the step comes back
-  the next time the app is opened from scratch. Food and
-  RSVP open with why the organization asks. Public
-  profile and mentor start with why, and each way out (opting out, not
-  being a mentor, later) says what it means under its label; not being a mentor is
-  only offered in the mentor step; opting out of the
-  public profile saves it hidden with `completeOnboarding`. Both complete only after
-  the profile is actually shared or published. Food answered elsewhere is read back
+  completed on any device, skipped or declined never returns. Every page carries the
+  edition's lockup (`BRAND_EVENT_LOCKUP` in `lib/brand-artwork.ts`, tinted to the
+  backdrop ink). The welcome lists the steps, then "Start" with a quiet "Remind me
+  later" above it; it does not restate the person's role or companies.
+  Every step has the same dock (H59, H61, H73): Back at the leading edge and one primary,
+  "Continue", which stays disabled (`accessibilityState.disabled`) until the step's
+  completion condition holds; the only other exit is the same quiet "Remind me later",
+  which records `defer` and leaves. It is offered only while the step's server `actions`
+  include `defer` (the web's `STEP_EXITS`). Skip appears nowhere on mobile: the one truly optional
+  step (share) stays on the web.
+
+  | Step | Continue enabled when | Exits |
+  |---|---|---|
+  | Welcome | always ("Start") | Remind me later |
+  | Food and allergies | an answer: no restrictions, or at least one restriction or note | Remind me later |
+  | Food review (this phone only) | always; "Change" beside it while still editable | none |
+  | Public profile | one of the two answers is chosen | Remind me later |
+  | Mentor profile | one of the two answers is chosen (preselected when turning down is not allowed) | Remind me later |
+  | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
+  | Notifications | always, in every phase | Remind me later |
+
+  The choice steps open with why, then the two answers as single-choice cards (the way
+  out says what it means under its label; not being a mentor is only offered when the
+  server allows `decline`). Continue on "Set up my profile" or "Yes, I want to help"
+  opens the editor, whose own consent action publishes; the step completes once the
+  profile is actually shared or published. Continue on the way out records `decline`
+  (opting out of the public profile also saves it hidden). People who are not
+  participants (`attendsAsParticipant`) read neutral scan copy, the mentor step's
+  "Mentoring is not judging" point, and in the public profile editor "What you do"
+  with no project switch. Food answered elsewhere is read back
   once per phone, with Change while it is still editable and a pointer to the staff
-  once it is locked. The notifications step first registers this
+  once it is locked. Meals and activities are grouped by day, each with its time, place
+  and "Answers close …". The notifications step first registers this
   phone for push; when it is registered it walks three sub-steps with the same
   layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
@@ -961,7 +991,8 @@ they are not device screenshots or proof of native toolbar behavior.
   (queue email stays on), and the same when the permission is refused here even if
   another phone is registered; the step then says so and offers the system settings (or
   Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
-  email is never judged on an earlier state. Identity and the share card stay on the web.
+  email is never judged on an earlier state. The last step's Continue closes the
+  journey for everyone. Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
   steps are open, only in the foreground, and not when a link, widget, shortcut or
   notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
@@ -979,12 +1010,18 @@ they are not device screenshots or proof of native toolbar behavior.
   re-authentication needs a live server. The overview is grouped into Profile, Contact, Event
   details, App, Account, and Session; staff with personal logistics-statistics
   access or `sponsors:manage` also see a Staff section (Statistics and Company
-  tags respectively, [below](#company-tags-935)). Its Storage row opens
+  tags respectively, [below](#company-tags-935)). Statistics, Storage, Legal and Delete
+  account are drawn like Notifications and RSVP (`components/wash-page.tsx`: a wash, a drifting
+  symbol, the large title on the page, Back alone in a transparent bar) with plain rows and no
+  icon tiles: Statistics on the activity wash, Storage on the games wash, Legal on the workshop
+  wash, and Delete account on a red `destructive` wash (`PAGE_MESH` in
+  `components/activity-hero.tsx`, not a category); its code step keeps a fixed layout above the
+  keyboard over the same wash. Its Storage row opens
   `app/others/storage.tsx`, which contains storage controls only. Staff
   Statistics opens `app/others/statistics.tsx`, with personal scan
   counts and a link to scan history; Legal opens
-  `app/others/legal.tsx`, which keeps the privacy policy and terms links
-  together with Open-source licenses (`app/(tabs)/others/licenses/`,
+  `app/others/legal.tsx`, which keeps the privacy policy and terms links (marked as leaving the
+  app with `arrow.up.right`) together with Open-source licenses (`app/(tabs)/others/licenses/`,
   `components/licenses-screen.tsx`): every npm package in the shipped
   JavaScript bundle with its notice truncated to four lines and a link to its
   source repository (from the manifest's `repository`, else `homepage`), under
@@ -1000,16 +1037,28 @@ they are not device screenshots or proof of native toolbar behavior.
   indicator or verification modal. Deletion has no offline fallback — if the
   eligibility fetch fails, the screen shows a plain "no internet connection"
   message (deletion cannot proceed without a live server) and recovers on its
-  own via pull-to-refresh or reconnection, with no retry button. It keeps the server-selected distinction
-  between full account deletion and account closure with anonymous audit-data
-  retention (H54), while the user-facing action remains "Delete my account".
-  The first screen discloses the possible retained audit fields; the second
-  uses a native six-digit code field, a cooldown-protected resend action, and
-  high-contrast inline errors for incorrect, expired, and failed requests. Its
-  verification layout is intentionally fixed and non-scrollable: the input
-  stays anchored below the native header, keyboard avoidance resizes the lower
-  action area, and the destructive warning/button reserve space above the
-  floating tab bar.
+  own via pull-to-refresh or reconnection, with no retry button. Both steps sit on the red
+  `destructive` wash, the drifting symbol the page's only glyph, with the action floating over
+  the page (`AuthButton destructive`, no backing panel: a soft bottom `TopEdgeBlur` and bottom
+  padding the action's height let the last line scroll clear above it). The first step is plain
+  grouped lists driven entirely by the eligibility (H54), never inferred on the device: a lead of
+  what is lost (ticket and place only with `activeEventConsequences`) ending in the one sentence
+  on irreversibility; "What you lose" (participation and ticket with `activeEventConsequences`,
+  contacts and notes always, named certificates and ECTS only when anonymizing); then a list
+  titled by the outcome as the privacy policy words it ("Full deletion" for an account with no
+  event history, nothing kept; "Closure with anonymization" otherwise, with the retained audit
+  fields behind a disclosure) whose rows read in order (password with
+  `reauthenticationRequired`, else an emailed code with `securityPinRequired`; sign-out on every
+  device; the venue exit with `requiresVenueExit`; erasure; what stays), with the integrity note
+  as its footer under `integrityWarning`. The second step ("Enter the code") drops the drifting
+  symbol so nothing sits behind the field: six digit boxes sunk into the wash (`onBackdropWell`,
+  white digits and focus ring) over one hidden field with one-time-code autofill, or sign-in's
+  secure `AuthField` when `reauthenticationRequired`; a plain resend link with its cooldown under
+  the boxes; and
+  "Delete my account permanently", which rides just above the keyboard while it is open and asks
+  once more in a native destructive alert before sending. Failures show as sign-in's error toast
+  at the top; a wrong code or password also shakes the field (with an error haptic) and reddens
+  the boxes, as a wrong sign-in password does.
   Each new visit starts at the consequence screen, even when a previous visit
   sent a code. The action remains available while the participant is inside;
   the API returns a pending-exit state, revokes access, and allows only the
@@ -1021,7 +1070,18 @@ they are not device screenshots or proof of native toolbar behavior.
   look). If the stats fetch fails, the totals/breakdown sections are hidden
   entirely (rather than showing "—" placeholders) behind a "couldn't load"
   message, and pull-to-refresh — not a retry button — is how the screen
-  recovers. The full sync-queue reconciliation screen
+  recovers. Holders of `LOGISTICS_STATS` (`canViewEventStatistics` in
+  `lib/tabs.ts`, the same gate as the route) also get the event as a whole
+  below their own figures (H27, `components/event-statistics.tsx`, reading
+  `GET /api/logistics/stats` through `lib/event-stats.ts`): inside now,
+  accredited out of expected and submitted projects first; then arrivals by
+  hour as a column chart over the event's local hours (quiet hours zero-filled,
+  the busiest named above it); then one row per role with inside, accredited
+  out of expected and a share bar; projects by challenge (optional challenges, each
+  with its count and its share of submitted projects); then the five most attended meals and
+  activities with the share of those inside who came. Scan operators without
+  that capability never request it. It refreshes on focus and pull-to-refresh
+  and retries on reconnect. The full sync-queue reconciliation screen
   (`app/(tabs)/others/sync-queue.tsx`) is kept separate from Statistics. The
   Storage screen carries the
   "App storage" section (`lib/storage-usage.ts`) showing the size of the offline API
@@ -1161,10 +1221,28 @@ they are not device screenshots or proof of native toolbar behavior.
   for about a second — no animation under Reduce Motion — then clears the
   param). Account →
   Notifications (`components/notification-settings-screen.tsx`,
-  `others/notification-settings/`) lists each notification type with its state;
-  a type opens its channel switches. Activity reminders
-  (`components/reminders-view.tsx`) continues with a bulk switch per activity
-  type (the label side, marked by a chevron, opens that type's activities).
+  `others/notification-settings/`) is drawn as the onboarding's notifications step
+  (`components/wash-page.tsx`, shared with the RSVP page): the deadline wash, the drifting
+  bell, its large title on the page and only Back in a transparent bar, with no band under
+  it at rest (iOS 26's own scroll edge, hidden until the page scrolls under Back, then soft) (its subpages too:
+  activity reminders, one kind's reminders on that kind's own wash and symbol, and Live Activities).
+  It lists each notification type, without icons, in two groups (The event: announcements,
+  activity reminders, challenges; Judging: queue calls, teams entering rooms): its name, a one-line note of
+  what it sends only where the name leaves it unclear (queue calls, challenges, teams entering
+  rooms), and at the row's end its channels (`components/channel-menu`) labelled with those on
+  ("Inbox, Email, Push", or Off). Each type is a `MenuRow` (`components/native-ui.tsx`): the
+  same leading inset, row height and label/subtitle styles as `ToggleRow` and `InfoRow`, and the
+  channels drawn as an iOS pull-down value (body-size secondary text and an up-down chevron at the
+  trailing inset, never more than half the row). Sending announcements is a plain disclosure row. On iOS that menu is SwiftUI and stays open while channels are
+  switched (`menuActionDismissBehavior("disabled")`, as the filters' menus); Off, at its top,
+  clears them all in one save and closes it. Android's menu closes after each choice. Changes
+  apply at once and save one after another (`setChannels`), so quick switches never undo each
+  other. A type with a single channel to choose is a switch instead (queue calls by email,
+  since they always arrive in the app; teams entering rooms by push); queue calls' email is a
+  locked switch, with the rule under it, while no phone is registered. Activity
+  reminders is a plain row to its own page (with how many are active), whose first row
+  holds its channels: a bulk switch per activity type (the label side, marked by a chevron, opens
+  that type's activities). An older link to another type's page lands on Notifications.
   The header search (`lib/use-header-search.ts`, same native configuration as
   Schedule) replaces the type list with the matching activities, each with its
   own reminder switch; the per-type screen has the same search. Switch rows use `ToggleRow` from
@@ -1497,8 +1575,7 @@ not searchable. Rows (`components/diary-person-row.tsx`) are one full-width
 pressable that opens the profile, with the avatar zooming into it on iOS; the trailing star and menu are separate
 siblings so they never also open it. A profile hidden after it was saved keeps
 only the menu (no star). The diary's header owns the status-bar area on both
-platforms; the profile keeps an Android status-bar scrim, so scrolled content
-never slides behind the clock.
+platforms; on Android the profile hides the status bar while it is in front.
 
 **Company screen (H44, H45, H59).** `app/companies/[id].tsx`
 (`components/company-profile-screen.tsx`) reads `GET /api/enterprises/:id/profile`
@@ -1611,236 +1688,82 @@ then), bio, links, location (a `mappin`), project, challenges and
 "Remove from diary", which then returns to the diary. iOS uses the transparent native detail
 header (`transparentDetailHeaderOptions`, as the scanner's person detail), so
 no bar covers the centered avatar; Android floats its own glass back button.
-That public photo uses the same `ProfileAvatarCollapse` overlay as the signed-in
-account: Reanimated maps 120 pt of upward scroll to the shared mask and dark
-cover progress. An avatar that starts farther from the camera than the pose
-where Telegram's mask begins (its center 234/300 of its size below the cutout's
-lower edge) first rides up with the content, unchanged and at the text's own
-speed, for that extra distance (`profileAvatarCarryDistance`); the in-content
-avatar stays visible through that carry and the mask takes over only as the
-morph starts, so a lower avatar (Account below the Wallet button, the person
-profile under its header) never shoots up ahead of the text. The 120 pt range
-then begins after the carry. The floating overlay clips at the measured top of
-the name block, with its height driven by the same Reanimated scroll value, so
-the photo cannot paint over the name and the clip stays on the UI thread while
-scrolling. The Android gooey view below already rises with
-the content, so it has no carry. A released drag never rests half-morphed: inside
-that range direction decides, from the last non-zero scroll delta (the release velocity only
-without one). Moving up, with the merge started, auto-collapses; moving down,
-with the droplet coming out, auto-expands; only a release with no movement
-takes the nearer rest. The expanded rest is where the morph starts, and a
-release during the carry is plain scrolling and stays put. A moving release decides when its momentum ends, by the
-momentum's own direction (instant under Reduce Motion); programmatic scrolls
-are never snapped. One medium haptic marks the photo touching the camera
-cutout on the way up (morph progress 0.2 after the carry, where the mask's
-lip joins the island) and the first pull out of the collapsed rest on the way down; a
-release never taps. Both rests are measured from the true
-top, which on iOS sits at a negative content offset under the automatic inset
-(at least the status-bar overlap, or the full native header height on a
-screen that shows one, such as the person profile's transparent header,
-seeded once the host is measured, then lowered by scroll events before the
-first drag), never from y 0, which is inside the morph. Both scroll views set `scrollToOverflowEnabled`: iOS otherwise clamps every
-programmatic scroll to the raw `contentInset` (0), so a snap or jump to the
-true top landed at y 0, mid-morph. A page too short to reach the collapsed
-rest snaps expanded instead, so the person profile floors its content at the
-viewport plus the carry and collapse distance past the true top (`contentMinHeight`):
-otherwise a short profile could only ever expand. Account's tab re-press and gear scroll go to that true top,
-and on focus it moves a scroll left inside the morph (such as a remount
-restoring y 0) to the nearer rest. A native `MaskedView` clips the original cubic keyframes from
-Telegram's `UserAvatarMask` (`lib/telegram-avatar-mask.json`), evaluated on the
-UI thread rather than approximating the connection with a circle/capsule union.
-The source asset is TelegramMessenger/Telegram-iOS's UserAvatarMask animation;
-its two path tracks retain their original 512-point coordinates, timing and
-layer lifetime. The canvas converges to the cutout's lower edge as in Swift's
-`PeerInfoHeaderNode`; it does not paint a replacement system island. A black
-backing follows mask progress, with the separate `-0.25 + progress * 1.55`
-fade curve and the radial gradient stops from `DynamicIslandBlurNode`.
-The React Native cover currently uses dark paint rather than UIKit's animated
-native blur. Static photos and deterministic mascots share the mask; optional live avatar
-children remain inside it.
-On iOS, the target uses window-space safe-area geometry because UIKit does not
-expose the Dynamic Island frame to apps. The hardware island is 126 x 37.33 pt
-with its top at `safeAreaTop - 48` (11 pt on a 59 pt inset, 14 pt on a 62 pt
-inset; screens 393/402/430/440 wide). The target is that rectangle inset 1 pt on
-every side (124 x 35.33 pt, horizontally centered on the window) so the shrinking
-avatar and black backing hide inside the island instead of poking out. The
-avatar and target are both measured in the same `measureInWindow` coordinate
-space, and the host is re-measured about 450 and 900 ms after layout so a screen
-that is still sliding in (stack push, modal) does not leave a stale origin. A
-measurement waits until the scroll offset has held still for a frame and is
-retried if it moved meanwhile, because Fabric measures the committed shadow tree
-(whose scroll state trails the live offset); otherwise a programmatic scroll,
-such as the alerts gear's jump to notification preferences, would leave the
-mask drawn away from the avatar. The
-mask frame center travels linearly from the avatar center to the target center,
-matching the Telegram path canvas, so the image, mask and backing stay on one
-center line and end on the island center. The Telegram blob rises and narrows
-faster than that linear frame, so while it exists the image is a square
-centered on the blob's real bounds (`profileAvatarContentFrame`), plus the neck
-above it, never exposing the backing at its top. The image also carries its
-own clip (`profileAvatarContentRadii`): until the neck forms (morph progress
-0.15) the mask is exactly the circle inscribed in that square, so the image is
-cut to the same circle (radius half its side, starting at the expanded size)
-and no frame shows it square while the native mask catches up; the top corners
-then straighten as the neck fills the top of the frame. The image never follows the
-linear frame: the mask reaches the island at a fixed progress whatever the
-start's distance, so on a lower avatar (the person profile under its header)
-the linear frame trails below the clip and would pull the photo off center.
-Once the blob ends its last square eases into the island. The
-lower-lip track of the path (bezier handles included) is narrowed to the
-straight run of the island's lower edge (`width - height`; a circular hole
-punch gets the chord at the lip's depth), so it never reaches into the
-island's curved corners.
-**Pulling the photo open (H7, H55).** On Account and on every `PersonProfileScreen`
-(diary, networking preview, help desk) a real photo also goes the other way: pulling
-32 pt past the true top with the finger down opens it from the circle to a full-width
-square, with one medium haptic. It stays open when let go; scrolling up closes it to
-the circle and carries on into the drop. `lib/profile-photo-expansion.ts` holds the
-geometry, `components/profile-photo-expansion.tsx` draws it and
-`useProfileAvatarCollapse` owns the gesture.
+**The profile page (H7, H55, #935).** Account and every `PersonProfileScreen` (diary,
+networking preview, help desk) are one component: `useProfilePage` + `ProfilePage`
+(`components/profile-page.tsx`), with the geometry and motion as pure worklets in
+`lib/profile-page.ts`. The page is a native `Animated.ScrollView`, so the glide and the
+bounce at both ends are the platform's own. Its only stops are taken at a release: a glide
+that would come to rest inside the header goes on to rest or collapsed, whichever is
+nearer that rest; any longer glide, and any glide a touch interrupts, stays where it is.
+From the content, a short glide back stops on the collapsed header; only a release on the
+header, or a fling across all of it, opens it again.
+A glide past the closing point shuts the open photo as a push would.
+The header (avatar or photo, name, status)
+lives inside the scroll view, held in place by the offset, and is drawn from the
+scroll offset alone, so a drag on the photo scrolls the page too. The photo is decoded once at full
+size (`allowDownscaling={false}`) and the signed-in person's is kept in memory and on disk
+(`memory-disk`), so shrinking into the island or opening never reloads it at another size;
+the mascot is drawn only when there is no photo.
 
-- One shared value, `expansion`, covers the whole path: 1 is the open photo, 0 the
-  circle and -1/3 rest. Scroll made while the photo is still closing is held at the
-  point where the drop starts (`profilePhotoHeldOffset`) and released between 0 and
-  -1/3, so even a flick goes photo, circle, drop.
-- The open photo is always a square that spans its pane (not the window) from the very
-  top; a picture that is not square is cropped to its center. Where less than 220 pt of
-  page would remain below (a wide tablet pane) it is contained under the status bar with
-  rounded corners, and where that would not enlarge it (phone landscape) it does not
-  open. The page moves down by transform, so the name sits below the photo in its
-  normal colours. Floating controls stay above the photo;
-  Account's ticket button also stays put while the photo stretches (`ProfilePhotoPinned`).
-- **Refresh.** With a loaded photo the pull no longer drives the refresh control: the
-  same commit that opens the photo refreshes the page (`onExpand`). Without a photo
-  (mascot, still loading, failed) pull-to-refresh is unchanged
-  (`profileRefreshControl`).
-- Without the gesture: tapping another person's photo opens it, Account's avatar keeps
-  its menu and offers an "Enlarge photo" accessibility action, and tapping the open
-  photo, or the VoiceOver escape gesture, closes it.
+- **Rest.** Measured from the bar's button row (its centre is `barCentreY`): a 100 pt
+  avatar 40 pt below it, the 28 pt name 116 pt below and the status 143 pt below; the
+  content starts 20 pt under the status's foot, or under the name's when there is no status. An avatar that would touch the bar's keys
+  (Account's Ticket, a person's role pill) moves down below them (`accountAvatarDrop`).
+- **Collapse.** Scrolling up draws the avatar into the camera cutout: its centre travels
+  1:1 to the island, it shrinks as `(1 − s)^0.85`, a soft blurred copy and a darkening
+  take over, and a black neck (`profileSuctionBlackPath`) joins it to the island. There is
+  no resistance and no haptic on the way. The name stops on the button row and shrinks to
+  a two-line bar title (name, status under it at 13 pt) docked at the bar's leading edge,
+  clear of the keys on both sides (`titleRoom`); a name too wide crossfades to one
+  truncated line; a status too wide for the bar's room does the same, so neither runs under
+  the keys. Once the content passes under the bar, a band in the page's own tint (its wash, or
+  the page colour on Account) fades in under the title: opaque through the bar, then soft,
+  never the pale chrome material. Where the screen has a native bar on iOS 26 (a person's
+  page), the system's soft scroll edge takes its place, as on company and activity pages: the
+  titles are drawn over the scroll view, so the edge never blurs them. The system's own scroll-edge blur is off: the header is in the scroll view
+  and would blur its own titles.
+- **Opening the photo.** Pulling past the top resists (`0.55·d / (1 + d/600)`) and, 120 pt
+  of finger travel down, opens the photo with a rigid haptic: a full-width rectangle of
+  width + 60 pt from the screen's top, aspect-filled, with the name and status white at
+  its leading foot over an 88 pt blurred, darkened band; the content starts 15 pt below
+  it. The open photo is never darkened or blurred. Pushing up 50 pt closes it 1:1 with a
+  soft haptic, and the name rides up with it. Opening is also the page's refresh
+  (`onExpand`). Pulling on further from the open photo opens the viewer.
+- **Viewer** (`components/profile-photo-viewer.tsx`). The photo on black, a square
+  centred vertically, flown out of the header's live frame from the same cached image, so
+  it takes over only once drawn. Dragging up or down carries it with the finger while the
+  black fades over the page; past the threshold it lands back on the header's open photo.
+  It pinches, double-taps to zoom, and carries a glass close button and, on Account, a
+  glass edit-photo menu (`ProfilePhotoMenu` with its own `trigger`).
+- **Camera target.** `resolveProfileCameraTarget` (`lib/profile-avatar-collapse.ts`)
+  places the island (Dynamic Island, notch, Android hole punch, top-connected occlusion
+  regions). Where the camera is not above the page (a Duo's island in its side column, or
+  an iPhone with no cutout, folded or open), the avatar drains straight up into the
+  display's top edge over the band's middle instead (`TOP_EDGE_SLIT`); Reduce Motion and
+  iPad keep it riding the page with no suction.
+- **Beside a side column (H55).** The open photo spans the whole page, under the column
+  too (`photoWidth`), and its titles stay in the band. The name's measured line count feeds
+  the layout, so a name the narrow band wraps pushes the status and content down, and on the
+  open photo it grows upwards. Bar rows the page draws (docked titles, the role pill, glass
+  keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's
+  rounded corner when the column takes the status bar and the top inset drops to 0. Docked
+  titles start at the band when the native back item stands in the column
+  (`barTitleInsets`). Account's native bar has no title (only the Ticket item), and on iOS
+  its page runs under the side column like a person's profile, padding its rows itself, so
+  the open photo reaches under the column too. The header centres on `profileBand`: only the
+  part of the side column the page actually covers narrows it. On a folded Duo the wallet's
+  close control stands in the side column, where the Ticket button that opened it was.
+- **Android.** Its scroll view never goes above the top, so a drag down there is the
+  page's own pull (`pullGesture`, simultaneous with the native scroll), with the same
+  resistance, thresholds and haptics. The status bar is hidden while the page is focused.
+  The neck is the drawn black shape itself (Android's mask view does not redraw an animated
+  mask) and the blurred copy is left out. The soft bands are plain fades there, so they fade
+  in with the scroll (`TopEdgeBlur`'s `progress`) instead of scaling a blur.
 - The zoom transition a profile opens with also closes it on a downward drag, the same
-  drag that opens the photo. With a photo only the swipe from the left edge closes it
-  (`usePreventZoomTransitionDismissal`); without one, pulling down still does.
-- Reduce Motion crossfades the photo in place. Android scroll views do not move past
-  their top, so a pan beside the scroll supplies the elastic pull there
-  (`ProfilePhotoPull`).
-- The API stores a single size of each photo. Photos taken in the app are 1024 px
-  square, slightly under the width of a 3x phone.
-
-The morph only runs where a real camera cutout exists:
-
-- **iPhone with Dynamic Island** (safe-area top >= 55 pt, portrait): the island
-  geometry above, unchanged.
-- **iPhone with a notch** (44/47 pt top safe area, portrait; H7): the same
-  scroll-driven mask merges into a centered 150 × 30 pt target attached to the
-  screen's top edge. It fits inside the hardware notch, rather than ending at
-  the safe-area bottom below it, so the neck meets the notch without a visible
-  gap. Top-connected system occlusion regions use this target too; only floating
-  islands retain the existing 4 pt inset around the reported region. Carry,
-  snapping, haptics and Reduce Motion follow the shared morph contract.
-- **Android with a hole punch**: the target is the actual cutout, read at
-  runtime from `WindowInsets.getDisplayCutout().boundingRects` (API 28+) through
-  `CameraCapabilities.getDisplayCutoutRects()` in `modules/camera-capabilities`
-  (rects in dp, window coordinates, re-read on rotation/resize). On Android 12+
-  (API 31) each rect is tightened to the cutout's own shape
-  (`DisplayCutout.getCutoutPath()` clipped to that rect), because OEMs often pad
-  the reported rects. The target is a circle (a hole punch is round): the largest
-  circle centered in the measured rect, so its diameter sets the morph width. A rect is a hole
-  punch when both sides are <= 72 dp and it sits in the top 96 dp, so centered
-  and off-center punches (and small waterdrops) work; the topmost one wins. Wide
-  notches and side cutouts are ignored. **This needs a new native Android build**
-  (development client and store build); on an older build the module lacks the
-  function and Android uses the plain collapse. With a hole punch, Android does
-  not use the island mask above (its keyframes squeeze a small round target
-  into a thin vertical needle); it uses the native gooey view described below.
-- **Duo lateral island, no cutout, unknown, API < 28, iPhone without a camera cutout, landscape**
-  (`hasCutout: false`): no morph and no overlay (`simple`). The avatar stays in
-  the scroll content: it holds still and shrinks to 0.75 until the view right
-  below it (the name block, wired with `onNameLayout`) reaches its shrunken
-  bottom, then scrolls up and off screen with the page, so it never parks at
-  the top or covers the name. The release offset is the measured layout gap
-  plus half the shrink (`profileAvatarSimpleReleaseOffset`); the transform is
-  `profileAvatarSimpleTransform`. No snap, no haptics and no
-  `contentMinHeight` floor apply, since nothing is ever half-morphed.
-
-`cameraCutoutFrame` (a `useProfileAvatarCollapse` option) still overrides the
-target for OEM placements in the top camera band. A lateral Duo island uses the in-content collapse so the avatar never crosses the page diagonally into the system rail. Reduced Motion uses the same in-content path without
-the hold or shrink: the avatar simply scrolls with the page.
-
-#### Android hole-punch gooey morph
-
-`modules/profile-gooey` is a local Android-only Expo module exporting
-`ProfileGooeyView` (Kotlin `ExpoView`; `null` on iOS, web and on a binary
-built before the module existed). `ProfileAvatarCollapse` renders it only when
-`Platform.OS === "android"`, the target has a hole punch, Reduce Motion is off
-and the native view exists; every other case keeps the paths above unchanged
-(iOS never reaches it).
-
-- **Children**: one React child, the avatar circle (photo, initials or live
-  content), laid out once by Yoga at the expanded frame. The native view draws
-  its recorded display list scaled uniformly onto the animated circle and
-  clipped to that circle, so photo and initials alike behave as one raster and
-  are never re-laid out. `ExpoView` is a `LinearLayout`, so the view overrides
-  `onMeasure`/`onLayout`: otherwise an Android layout pass re-measures the child
-  at wrap-content (the whole canvas) and the avatar is drawn as a tall rounded
-  rectangle.
-- **Static props** (dp, view-local): `holeX`, `holeY`, `holeDiameter`.
-- **Animated props** from `useAnimatedProps` on the UI thread, no per-frame JS:
-  `avatarX`, `avatarY`, `avatarDiameter`, `darkness`, `blurRadius`,
-  `bridgeReach`, `pill`, `drip`, all computed by `profileGooeyFrame` in
-  `lib/profile-avatar-collapse.ts` from `profileGooeyProgress(scrollOffset, 120)`.
-- **Timeline** (`profileGooeyFrame`, a pure function of progress and the
-  scroll distance, so scrolling back retraces it exactly). The avatar never
-  stops rising: its bottom edge moves up with the content, keeping its gap to
-  the text below, or along an ease-in path to the lens center when that is
-  higher, so it is in the lens by progress 1. It stays a circle and shrinks
-  uniformly towards its top to 1 dp inside the lens by 0.55
-  (`PROFILE_GOOEY_SHRINK_END`), gliding to the lens column; until then it also
-  keeps at least the staging gap (0.9 lens diameters) below the lens, so a
-  photo never touches it. It blurs (up to 6 dp) and darkens (`darkness`) from
-  55% of the shrink (`PROFILE_GOOEY_FADE_START`), is 85% black once fully
-  shrunk, and turns fully black exactly at the staging gap, where the black
-  metaball neck starts (two-circle tangent construction, emerging from a
-  point), fattens into a straight-sided pill (`pill`) that shortens into the
-  lens, and a short drip bulges from the lens and retracts.
-- **Rendering**: while `darkness < 1` the avatar is drawn clipped to its
-  circle (which also trims the blur, so nothing bleeds outside it) over a black
-  underlay that fills the rim the blur leaves translucent, with a black wash of
-  `darkness` on top; above it the ink draws only the lens. Once fully black,
-  the ink's own avatar disc, neck, pill and drip replace it at the same size
-  and position, so there is never a second blob or a colored halo.
-  Android 12+ (API 31) records the ink into a reused `RenderNode`, blurs it with
-  `RenderEffect` and composites it through an alpha-threshold color matrix
-  (liquid edges); the avatar goes through a second reused node with the
-  progressive blur. Android 9–11 draws the same
-  shapes directly, anti-aliased, without blur. No bitmaps are allocated; both
-  nodes drop their display lists and effects on detach. The canvas is the
-  avatar/lens bounds plus a 24 dp margin (`PROFILE_GOOEY_MARGIN`).
-
-Differences from Telegram Android's profile header: Telegram reads the cutout
-from the private `config_mainBuiltInDisplayCutout` resource and drops
-non-centered cutouts, we use the public `DisplayCutout` API (off-center punches
-work); Telegram ends the avatar at half the lens width and moves it in one
-straight line, we end at the lens size and stage it under the lens first so a
-large photo never stretches toward the camera; Telegram's goo is a
-blur-threshold of the whole avatar on every API level (a CPU stack blur below
-Android 12), ours is a geometric neck, only softened by a GPU blur on 12+;
-devices without a hole punch keep our plain collapse instead of Telegram's
-black status-bar target.
-
-**Testing on a Pixel (9a or any hole-punch device)**: build a development
-client (`pnpm --filter @hackos/mobile android`, or an EAS development build;
-a JS-only reload is not enough the first time), sign in, open Others ›
-Account and scroll up slowly: the photo (or initials) should stay a perfect
-circle, shrink as one picture while darkening and blurring into a black disc
-the size of the lens just below it, then rise with a liquid neck and disappear
-into the lens, with no second blob or colored halo at any point. Scroll back down slowly to watch the droplet come out and
-regrow; release mid-way to check it snaps to a rest; repeat quickly with a
-fling. Repeat on a person profile (Diary › a person). Check dark mode, with
-a centered punch hole on an emulator (the system image's Pixel overlays carry
-the real cutout: `adb shell cmd overlay enable
-com.android.internal.emulation.pixel_9` plus `adb shell wm size 1080x2424`;
-the emulator reports the hole to apps but does not paint it black), and with Remove animations on (plain circle collapse, no
-neck). On a device without a cutout the plain collapse must be unchanged.
+  drag that opens the photo; with a photo only the swipe from the left edge closes it
+  (`usePreventZoomTransitionDismissal`).
+- The person page's identity comes from the page header: `ProfileCard` takes
+  `pageHeader` and starts below it (location, links, actions, bio and the rest).
 The CV route needs the session, so `useCvViewer` (`components/cv-viewer.tsx`,
 the CV wording over `usePrivateFile` in `components/file-viewer.tsx`) downloads
 it with the session cookie (`expo-file-system`) into its own cache directory,
@@ -2074,11 +1997,11 @@ behind Others. Routes: the tab owns a Stack at `app/(tabs)/help-desk/`
 rendering the same root. Pressing the tab (also via the rail, scrub and
 keyboard shortcut paths) navigates to the root, like Account.
 The public profile editor (`app/networking-profile.tsx`; its preview has an Exit preview button back to the editor) has one Help desk row
-(On / Off = published) that opens `app/helper-profile.tsx`, the help desk
-settings page; the editor re-reads the profile when it regains focus because
-publishing also shares it. The same page serves an accepted mentor without
-event access (`GET /api/me/helper-profile` → `eligible`), with Sign out
-instead of Back. The mobile
+(On / Off = published) that opens `app/helper-profile.tsx`, the same editor
+presented as the form card (`formCardOptions` while the person has event access); the editor re-reads the profile when it regains focus because
+publishing also shares it. The route serves an accepted mentor without
+event access (`GET /api/me/helper-profile` → `eligible`) as a plain page instead
+(their home after sign-in, so nothing to close back to), with Sign out. The mobile
 access gate lets only that route and `app/help-topics.tsx` through
 (`use-helper-preparation-access`).
 
@@ -2157,13 +2080,15 @@ access). The checkmark saves the card; the help desk settings are always live. T
 renders as an accent pill. Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
-switch on, and the screen mirrors it; unpublishing leaves sharing as is); for a company's
-representative, a switch to take only requests about its challenges
-(`ownChallengesOnly`), which hides the next row while it is on; for
-any eligible helper with challenges in the event, a "Challenge alerts" row
-(All requests, or the chosen challenge names) that opens the same searchable
-multi-select sheet used by the request creator (`challengeIds`; none selected
-= every request; the checkmark saves the draft, Close discards it); the
+switch on, and the screen mirrors it; unpublishing leaves sharing as is); one
+"Request alerts" select (H66) over the stored pair, shown when there is more than one
+option: every challenge (`ownChallengesOnly` off, `challengeIds` cleared), only the
+company's challenges (representatives only: `ownChallengesOnly` on, the stored list
+kept) or only some challenges (with challenges in the event). The row's value is short
+(the company's name, "Some challenges") since it has half the row; the menu keeps the full labels. "Only some" opens the same
+searchable multi-select sheet used by the request creator, and while it is the choice a
+"Challenge alerts" row lists the chosen names and reopens it (`challengeIds`; none
+selected = every request; the checkmark saves the draft, Close discards it); the
 categories; then
 "When you plan to be here" (`availability-timeline.tsx`), the web timeline on
 a phone: one 24-hour line per hacking day (`planDays` from `suggestedInterval`:
@@ -3418,7 +3343,7 @@ catalog deletion. See [question-owned libraries](./form-libraries.md).
 
 ### Responsive Account and Wallet (H28, H55)
 
-Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
+Account uses the Contacts native toolbar pattern beside a rail or on iPad: no title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
 
 Android navigation responds to the current window. Compact passport proportions use a rail; tall covers keep the phone bottom bar. Opened windows at least 640 × 600 dp use list/detail panes, including portrait folds; narrower or short landscape windows keep one pane. This is window geometry, not physical hinge occlusion detection. The overflow hub uses the same visible-tab budget as the bar, lists only hidden destinations, and redirects to Account when none remain.
 
@@ -3455,16 +3380,21 @@ request notifies the other participants once, with a deep link to the request.
 
 ## Personal RSVP answers (H59)
 
-Account shows an RSVP navigation row at the end of Event data only when
+Account shows a "Meals and activities" navigation row (RSVP) at the end of Event data only when
 `GET /api/me/rsvps` offers the person at least one activity. Role targeting is
 resolved by the API; event access alone does not show the row.
 It pushes `/(tabs)/others/rsvps`, a subpage in the same native stack as
-notification preferences, with its own large title and native Back item. It reads
+notification preferences, drawn as the onboarding's RSVP step: the same
+ceremony wash, drifting symbol, lead and glass cards, its large title on the page
+and only the native Back item in a transparent bar. It reads
 `GET /api/me/rsvps`, including non-meal activities and role-targeted offers,
-with explicit Yes / No / Not sure choices. "Mark the rest as Not sure" answers
-whatever is still open and unanswered in one tap, and can be undone before saving;
-the onboarding step and the next-entry sheet have it too. Closed or cached offline answers
-are read-only. An empty offer list has an explicit empty state; read errors
+with explicit Yes / No / Not sure choices; there is no bulk answer. Activities are grouped
+under their day, and each is its own card: a
+round glyph (a meal's fork and knife, otherwise a calendar), the name, its time and place on one
+line, the description, then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
+text: on a tinted card a segmented control's track and thumb barely show). Closed or cached offline answers are read-only: the
+choices stay visible, greyed out with the answer still selected, and a closed one says so under
+them with a lock. An empty offer list has an explicit empty state; read errors
 have Retry. Save sends only changed, unlocked answers, leaving unanswered
 items untouched.
 

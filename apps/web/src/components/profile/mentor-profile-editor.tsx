@@ -10,9 +10,16 @@ import { FormActions } from "@/components/common/form-actions";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
-import { ShareToggleCard, SwitchRow } from "@/components/profile/public-profile-form";
+import { ShareToggleCard } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -33,6 +40,8 @@ import { toast } from "@/lib/toast";
  * and links stay in the public profile. Publication does not depend on the
  * networking opt-in. Renders nothing for someone who can do neither.
  */
+type AlertScope = "all" | "own" | "some";
+
 export function MentorProfileEditor({
   onSaved,
   onDirtyChange,
@@ -72,6 +81,8 @@ export function MentorProfileEditor({
   const [topics, setTopics] = useState<MyHelperProfile["topics"] | null>(null);
   const [challengeIds, setChallengeIds] = useState<number[] | null>(null);
   const [ownOnly, setOwnOnly] = useState<boolean | null>(null);
+  // "Some challenges" chosen before any challenge is picked.
+  const [picking, setPicking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +112,17 @@ export function MentorProfileEditor({
     );
   if (!stored || own.loading) return <Spinner className="size-5" />;
   if (!stored.eligible && !helper) return null;
+
+  const alertScope: AlertScope = shownOwnOnly
+    ? "own"
+    : picking || shownChallenges.length > 0
+      ? "some"
+      : "all";
+  function chooseScope(scope: AlertScope) {
+    setOwnOnly(scope === "own");
+    setPicking(scope === "some");
+    if (scope === "all") setChallengeIds([]);
+  }
 
   const canBrowse = canAny(
     CAPABILITIES.HELPDESK_REQUEST,
@@ -146,6 +168,7 @@ export function MentorProfileEditor({
       setTopics(null);
       setChallengeIds(null);
       setOwnOnly(null);
+      setPicking(false);
       toast.success(t("mentorProfileSaved"));
       onSaved?.(saved);
     } catch (cause) {
@@ -183,33 +206,50 @@ export function MentorProfileEditor({
             <p className="text-muted-foreground text-sm text-pretty">{t("mentorExpertiseHint")}</p>
           </div>
         )}
-        {helper?.company && (
-          <SwitchRow
-            checked={shownOwnOnly}
-            onChange={setOwnOnly}
-            label={t("helpDeskOwnChallengesOnly", { company: helper.company })}
-            hint={t("helpDeskOwnChallengesOnlyHint")}
-            disabled={pending}
-          />
-        )}
-        {helper && !shownOwnOnly && helper.challengeOptions.length > 0 && (
+        {helper && (helper.company || helper.challengeOptions.length > 0) && (
           <div className="space-y-2">
-            <Label htmlFor={`${labelId}-challenges`}>{t("helpDeskChallengeAlerts")}</Label>
-            <MultiSelect
-              id={`${labelId}-challenges`}
-              options={helper.challengeOptions.map((option) => ({
-                value: String(option.id),
-                label: option.name,
-              }))}
-              value={shownChallenges.map(String)}
-              onChange={(values) => setChallengeIds(values.map(Number))}
-              placeholder={t("helpDeskAllChallenges")}
-              searchPlaceholder={t("helpDeskSearchChallenges")}
+            <Label htmlFor={`${labelId}-alerts`}>{t("helpDeskAlertScope")}</Label>
+            {/* H66: one choice over the stored pair (own company only, or a challenge list; none is every request). */}
+            <Select
+              value={alertScope}
+              onValueChange={(scope) => chooseScope(scope as AlertScope)}
               disabled={pending}
-            />
-            <p className="text-muted-foreground text-sm text-pretty">
-              {t("helpDeskChallengeAlertsNote")} {t("mentorChallengesPartial")}
-            </p>
+            >
+              <SelectTrigger id={`${labelId}-alerts`} className="w-full sm:w-auto">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("helpDeskAlertAll")}</SelectItem>
+                {helper.company && (
+                  <SelectItem value="own">
+                    {t("helpDeskAlertOwn", { company: helper.company })}
+                  </SelectItem>
+                )}
+                {helper.challengeOptions.length > 0 && (
+                  <SelectItem value="some">{t("helpDeskAlertSome")}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {alertScope === "some" && (
+              <>
+                <MultiSelect
+                  id={`${labelId}-challenges`}
+                  aria-label={t("helpDeskAlertSome")}
+                  options={helper.challengeOptions.map((option) => ({
+                    value: String(option.id),
+                    label: option.name,
+                  }))}
+                  value={shownChallenges.map(String)}
+                  onChange={(values) => setChallengeIds(values.map(Number))}
+                  placeholder={t("helpDeskPickChallenges")}
+                  searchPlaceholder={t("helpDeskSearchChallenges")}
+                  disabled={pending}
+                />
+                <p className="text-muted-foreground text-sm text-pretty">
+                  {t("helpDeskChallengesVisibleNote")}
+                </p>
+              </>
+            )}
           </div>
         )}
       </div>

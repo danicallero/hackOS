@@ -4,7 +4,7 @@ import { PublicPage } from "@/app/(public)/public-page";
 import { Spinner } from "@/components/common/spinner";
 import { useNextSteps } from "@/hooks/use-next-steps";
 import { useLocale } from "@/lib/i18n";
-import { NextStepsSection } from "./next-steps-section";
+import { ForYouSection } from "./company-step";
 import { ScheduleNowSection, useViewerSchedule } from "./schedule-now-section";
 
 /**
@@ -25,7 +25,7 @@ export function EventHome() {
         </div>
       ) : (
         <>
-          <NextStepsSection next={next} />
+          <ForYouSection next={next} />
           <ScheduleNowSection schedule={schedule} />
         </>
       )}

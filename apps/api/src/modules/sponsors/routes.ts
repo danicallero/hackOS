@@ -60,7 +60,6 @@ import {
   listJudgeCandidates,
   listPublicSponsors,
   listUserEnterprises,
-  myEnterprise,
   removeEnterpriseJudge,
   removeEnterpriseMember,
   reorderEnterprises,
@@ -196,19 +195,19 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     async (req) => reorderEnterprises(req.body.ids, req.body.priority, req.userId),
   );
 
-  // Sponsor rep's own enterprise (H44).
+  // A representative may act for several companies (H44, H68, H72).
   r.get(
     "/api/enterprises/mine",
     {
       ...access({ kind: "authenticated" }),
       preHandler: requireAuth,
       schema: {
-        summary: "Get my enterprise",
+        summary: "List my enterprises",
         description:
-          "Returns the caller's sponsor enterprise affiliation in the viewed edition (H44).",
+          "Returns every enterprise the caller represents in the viewed edition, ordered by name; `enterprises` is empty when the caller represents none. A person can represent several companies and act for each of them (H44, H68, H72).",
       },
     },
-    async (req) => myEnterprise(actor(req.userId)),
+    async (req) => ({ enterprises: await listUserEnterprises(actor(req.userId), req.userId) }),
   );
 
   r.get(
@@ -221,7 +220,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         params: enterpriseIdParam,
         summary: "Read a company's profile",
         description:
-          "H44/H45 company page for signed-in users: name, logos, website and description (`description` is the fallback text, `descriptionTranslations` the per-language versions to prefer); `representatives` (the company's sponsor members, with `avatarUrl` only while they share their photo on their public profile); `challenges` (only revealed ones, with a `summary` cut from the description); and `activities`, the caller's own schedule feed (same audience and visibility rules as GET /api/public/activities, H59) narrowed to the items linked to the company plus those a member of the company speaks at, each once, by start time. A hidden or not-yet-revealed company answers 404 unless the caller holds sponsors:manage, who sees everything it has (hidden challenges also need challenges:manage, draft schedule items schedule:read or schedule:manage; any other capability reveals nothing extra).",
+          "H44/H45 company page for signed-in users: name, logos, website and description (`description` is the fallback text, `descriptionTranslations` the per-language versions to prefer); `representatives` (the company's sponsor members, with `avatarUrl` only while they share their photo on their public profile); `challenges` (only revealed ones, with a `summary` cut from the description); and `activities`, the caller's own schedule feed (same audience and visibility rules as GET /api/public/activities, H59) narrowed to the items linked to the company plus those a member of the company speaks at, each once, by start time. A hidden or not-yet-revealed company answers 404 unless the caller is one of its own representatives (who get the page with the same revealed-only challenges) or holds sponsors:manage, who sees everything it has (hidden challenges also need challenges:manage, draft schedule items schedule:read or schedule:manage; any other capability reveals nothing extra).",
         response: { 200: enterpriseProfileResponse },
       },
     },
@@ -261,7 +260,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         body: updateEnterpriseBody,
         summary: "Update a scoped enterprise",
         description:
-          "Sponsor representatives may update their profile fields; global administrators may update all enterprise fields (H44). `descriptionI18n` ({en, es, gl}) sets the per-language description and overwrites `description` with its first non-empty translation (en, es, gl); all-empty clears both.",
+          "Sponsor representatives may update their profile fields; global administrators may update all enterprise fields (H44), including `representativeLimit`, the most representatives the company may have (null is unlimited; H43). The limit bounds only links its representatives create; lowering it keeps existing members. `descriptionI18n` ({en, es, gl}) sets the per-language description and overwrites `description` with its first non-empty translation (en, es, gl); all-empty clears both.",
       },
     },
     async (req) => {

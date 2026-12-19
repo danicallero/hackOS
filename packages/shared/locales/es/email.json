@@ -175,6 +175,12 @@
         "subject": "Solicitud de ayuda resuelta",
         "body": "{{actorName}} ha marcado esta solicitud como resuelta."
       }
+    },
+    "rsvp": {
+      "reminder": {
+        "subject": "RSVP pendiente",
+        "body": "Por favor, avísanos si vas a venir a las siguientes actividades. La fecha límite de cada respuesta aparece entre paréntesis.\n\n{{items}}\n\nResponder: {{url}}"
+      }
     }
   },
   "push": {
@@ -240,6 +246,12 @@
       "resolved": {
         "title": "Solicitud de ayuda resuelta",
         "body": "{{actorName}} ha marcado esta solicitud como resuelta."
+      }
+    },
+    "rsvp": {
+      "reminder": {
+        "title": "RSVP pendiente",
+        "body": "Responde a tus actividades"
       }
     }
   }

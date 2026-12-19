@@ -229,7 +229,7 @@ Header and content share the theme's card surface without a decorative top rule.
 The email header uses the centered horizontal HackUDC 2027 marketing wordmark
 in red for light mail and cream for supported dark-mode clients, using PNG
 exports of the supplied edition SVGs (`public/email/hackudc-2027{,-dark}.*`);
-the app keeps its hackOS product wordmark. Arvo headings, sans body
+the app keeps its hackOS product wordmark (the onboarding journey, which speaks for the event, shows the edition lockup). Arvo headings, sans body
 text, pill actions and 8px surfaces retain the edition geometry. The acceptance
 heading names confirmation, the primary button confirms, and declining is a
 secondary outlined button. Copy leads with the outcome, shows the exact localized
@@ -501,6 +501,7 @@ A deployment's look comes from these places; change nothing else:
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
+| Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |
 
 The mobile app's mark, in its icon and in the middle of the wallet code, is
@@ -1663,6 +1664,17 @@ architecture: [`mobile.md`](./mobile.md).**
     `ActivitySection`; round controls use `ROUND_ACTION`. Below `sm` the
     timetable is the same clock, category timeline and card
     (`schedule-agenda-row.tsx`); wider screens keep the hour grid.
+  A person's page (`ProminentSectionsProvider`) titles its sections in `title2` over a
+  hairline instead of the secondary headline, and takes `ImageBackdrop strong`: a long, varied
+  profile reads as chapters on a wash that is clearly theirs (#935).
+- **A whole mobile form is the form card (H55, #935).** Creators and editors that fill the screen
+  (activity create, help request, public profile, mentor profile) are `FormCard`
+  (`components/form-card.tsx`): a card that rises over the page that opened it, its wash running
+  under the foldable side column, grabber and centered title on the soft edge, X and checkmark as
+  glass buttons at `useCardChromeTop`, rows padded clear of the column. Its own route wraps it in
+  `RisingFormCard` (`transparentModal`, `formCardOptions` in `app/_layout.tsx`); a form opened from
+  a screen pushes it through `/form-screen` (`FormModalShell immersive`). Never a `fullScreenModal`
+  or a hand-drawn header for a form. Pickers it opens stay glass sheets.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out
@@ -1673,9 +1685,26 @@ architecture: [`mobile.md`](./mobile.md).**
   own scroll edge effect.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
   matches the page, and never give a content page an opaque header bar.
+  The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
+  `painted` on iOS too: the page's wash through the bar, then soft, never the pale material.
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
+- **Settings rows are three primitives (Apple HIG lists).** `ToggleRow` (a switch),
+  `InfoRow` (a value or a disclosure) and `MenuRow` (a value picked from a menu, shown as a
+  pull-down: the value in body-size `secondaryLabel` and `chevron.up.chevron.down`) in
+  `components/native-ui.tsx`. They share one shape: `space.lg` leading and trailing insets,
+  `ROW_MIN_HEIGHT` (52), the label in `type.body`, an optional one-line subtitle in
+  `type.footnote` `secondaryLabel`, and hairlines from `Separator` at the label's inset. A row
+  whose label also opens a page shows a chevron after the label and a hairline divider before
+  its control. Don't hand-build a settings row, and don't put an icon tile on one row of a
+  group whose other rows have none.
+- **Actions on a wash use the backdrop's tones.** Under `BACKDROP_INK`, `ActionButton` draws a
+  plain action in `onBackdrop` (`onBackdropDestructive` when destructive) and a filled one as a
+  light pill with `onBackdropInverse` text: the page's blue and red sink into the wash.
+- **A pinned action floats.** An action held at the bottom of a wash page has no backing panel:
+  a soft bottom `TopEdgeBlur` and bottom padding its height let the page scroll clear beneath it,
+  and over a field it rides just above the keyboard.
 - **One pressed vocabulary.** `PressableFeedback` (`feedback`: `row` highlight for
   list cells, `opacity` for text/icon buttons, `scale` for filled buttons and
   cards, `none` when the control draws its own) replaces ad-hoc
@@ -1855,17 +1884,34 @@ architecture: [`mobile.md`](./mobile.md).**
   fills the row. The symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
+- **An Account page that edits an onboarding answer wears its step** (`WashPage`): the same
+  category wash, faint drifting symbol and white large title on the page, with Back alone in a
+  clear bar. RSVPs and Notifications (with its subpages) do; a choice among a type's channels is
+  a native multi-select menu at the row's end, labelled with what is on.
+- **Mobile charts are ink, not a palette** (`components/stat-charts.tsx`, H27). `ColumnChart`
+  draws one column per time bucket in the tertiary ink, the busiest in the full label ink, over
+  a separator baseline, with the first and last bucket named under it and no axis. `ShareBar`
+  draws parts of a whole as nested capsules on a separator track, the last part solid. Both read
+  `useInk()`, so they work on a wash and on the plain page alike. A chart is one image to
+  VoiceOver/TalkBack whose label states its exact values; a share bar is hidden because its row
+  already says the numbers. Headline numbers come before any chart.
 - **The web onboarding takes that composition and keeps the web's look**
   (`components/onboarding/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come
   from mobile; canvas, cards, fields and buttons are the web's own in both themes.
+  It speaks for the event, so its header carries the edition lockup
+  (`EventLockup`, `BRAND_EVENT_LOCKUP`) instead of the hackOS wordmark, alone:
+  no control sits beside it. A step's dock is its quiet ways out (Skip, Remind me
+  later, by step policy) at the leading edge, then Back and one primary at the
+  trailing edge, disabled until the step can be finished; declines are
+  single-choice cards answered with Continue, never extra footer links. The
+  overview has a quiet "Finish later" beside Start.
   Each step tints the canvas flat with its `--schedule-*` category, which also
   colours the symbol, the progress and the icons that explain a step; no gradient,
-  white-on-colour text or control variants. From 64rem the wordmark, title,
+  white-on-colour text or control variants. From 64rem the lockup, title,
   progress and lead take a left column and the step the right one; below that it is
-  one column. The dock belongs to the stage: a step supplies its own actions, never
-  Back or "Remind me later", so both sit in the same place even while a step loads
-  or fails. In a window under 30rem high the dock scrolls with the content.
+  one column. The stage owns Back and the ways out, so they sit in the same place
+  even while a step loads or fails; a step supplies only its primary. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
   a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,
@@ -1907,7 +1953,9 @@ architecture: [`mobile.md`](./mobile.md).**
   confirmation. After deleting, the screen of what was deleted closes too.
 - **Any failed action** (save, send, delete, join) uses `showError` /
   `showFailure` (`lib/error-toast.ts`), drawn by `ErrorToastHost`; the pill is
-  glass tinted `destructiveFill`, offers Retry only for transient failures and
+  Liquid Glass tinted `destructiveGlassTint` (an opaque red where glass is
+  unavailable), swiped up with a native pan so a scroll view under it never takes
+  the gesture, offers Retry only for transient failures and
   waits 8 s instead of 5 s when it has one. Load failures stay inline.
 - **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
   never over them, is announced, can be tapped away and always leaves after 5 s.

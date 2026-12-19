@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { BRAND_EVENT_LOCKUP } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
 /**
@@ -62,6 +63,23 @@ export function BrandMark({ className }: { className?: string }) {
       aria-hidden="true"
       // biome-ignore lint/security/noDangerouslySetInnerHtml: same-origin static asset (public/icons/brand-mark.svg), not user input.
       dangerouslySetInnerHTML={markup ? { __html: markup } : undefined}
+    />
+  );
+}
+
+/**
+ * The edition's lockup (`BRAND_EVENT_LOCKUP`), recoloured to currentColor through
+ * a mask so it follows the theme like the wordmark does.
+ */
+export function EventLockup({ className }: { className?: string }) {
+  const { src, width, height, label } = BRAND_EVENT_LOCKUP;
+  const mask = `url("${src}") left center / contain no-repeat`;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={cn("block h-7 bg-current", className)}
+      style={{ aspectRatio: `${width} / ${height}`, mask, WebkitMask: mask }}
     />
   );
 }

@@ -1,6 +1,14 @@
 import * as Haptics from "expo-haptics";
 
-export type HapticIntent = "selection" | "light" | "medium" | "success" | "warning" | "error";
+export type HapticIntent =
+  | "selection"
+  | "light"
+  | "medium"
+  | "rigid"
+  | "soft"
+  | "success"
+  | "warning"
+  | "error";
 
 /**
  * H22-H26/H51: tactile feedback is best-effort and must never make an
@@ -23,6 +31,12 @@ export async function haptic(intent: HapticIntent): Promise<void> {
         return;
       case "medium":
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        return;
+      case "rigid":
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+        return;
+      case "soft":
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
         return;
       case "success":
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

@@ -38,6 +38,29 @@ describe("HackUDC 2027 onboarding", () => {
     ]);
   });
 
+  it("names the companies a sponsor representative comes with, and none for others (H73)", async () => {
+    const app = await getApp();
+    const rep = await attendee();
+    const other = await createUser();
+    const names = ["Zeta Labs", "Alfa Systems"];
+    for (const name of names) {
+      await pool.query(
+        `WITH created AS (INSERT INTO enterprises (name) VALUES ($1) RETURNING id)
+         INSERT INTO sponsors (enterprise_id, user_id) SELECT id, $2 FROM created`,
+        [name, rep],
+      );
+    }
+    const read = async (userId: number) =>
+      (
+        await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) })
+      ).json().companies;
+    expect((await read(rep)).map((company: { name: string }) => company.name)).toEqual([
+      "Alfa Systems",
+      "Zeta Labs",
+    ]);
+    expect(await read(other)).toEqual([]);
+  });
+
   it("never asks again after somebody says they are not a technical profile (H61)", async () => {
     const app = await getApp();
     await pool.query("INSERT INTO event_config (id) VALUES (1)");
@@ -247,10 +270,6 @@ describe("HackUDC 2027 onboarding", () => {
     expect(first.statusCode).toBe(200);
     expect(replay.statusCode).toBe(200);
     expect(replay.json()).toEqual(first.json());
-    const { rows: auditRows } = await pool.query(
-      "SELECT count(*)::int AS n FROM audit_log WHERE action='onboarding.step_decided'",
-    );
-    expect(auditRows[0].n).toBe(1);
     const competing = await attendee();
     const one = app.inject({
       method: "PUT",
@@ -286,14 +305,6 @@ describe("HackUDC 2027 onboarding", () => {
     expect((await put(later())).statusCode).toBe(200);
     expect((await put({ action: "skip" })).statusCode).toBe(200);
     expect((await put(later())).statusCode).toBe(409);
-    // H53: the whole walkthrough coalesces into one entry with its net change.
-    const { rows } = await pool.query(
-      "SELECT before, after, changed_fields FROM audit_log WHERE action='onboarding.step_decided'",
-    );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].before).toEqual({ steps: [] });
-    expect(rows[0].after).toEqual({ steps: [{ step: "welcome", status: "skipped" }] });
-    expect(rows[0].changed_fields).toEqual(["welcome"]);
   });
 
   it("records a deferral without a date and keeps it put off, replaying a repeated request", async () => {
@@ -319,10 +330,6 @@ describe("HackUDC 2027 onboarding", () => {
     expect(read.json().steps).toContainEqual(
       expect.objectContaining({ step: "dietary", status: "deferred", deferredUntil: null }),
     );
-    const { rows } = await pool.query(
-      "SELECT after FROM audit_log WHERE action='onboarding.step_decided'",
-    );
-    expect(rows).toEqual([{ after: { steps: [{ step: "dietary", status: "deferred" }] } }]);
   });
 
   it("still honours the date released app versions send", async () => {
@@ -422,7 +429,7 @@ describe("HackUDC 2027 onboarding", () => {
     expect((await decide("complete")).statusCode).toBe(200);
   });
 
-  it("keeps one audit entry for a walkthrough resumed days later (H53)", async () => {
+  it("audits a person's own step decisions only when declining withdraws directory consent (H53)", async () => {
     const app = await getApp();
     const userId = await attendee();
     const put = (step: string, action: string) =>
@@ -434,15 +441,24 @@ describe("HackUDC 2027 onboarding", () => {
       });
     expect((await put("welcome", "skip")).statusCode).toBe(200);
     await pool.query(
-      "UPDATE audit_log SET created_at = now() - interval '3 days', last_edited_at = now() - interval '3 days' WHERE action='onboarding.step_decided'",
+      `INSERT INTO user_public_profiles (user_id,directory_visible,consented_at) VALUES ($1,true,now())
+       ON CONFLICT (user_id) DO UPDATE SET directory_visible=true, consented_at=now()`,
+      [userId],
     );
-    expect((await put("share", "complete")).statusCode).toBe(200);
+    expect((await put("networking", "decline")).statusCode).toBe(200);
     const { rows } = await pool.query(
-      "SELECT before, after, changed_fields FROM audit_log WHERE action='onboarding.step_decided'",
+      "SELECT entity_type, action, actor_id, subject_user_id, before, after FROM audit_log",
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].before).toEqual({ steps: [] });
-    expect(rows[0].changed_fields.sort()).toEqual(["share", "welcome"]);
+    expect(rows).toEqual([
+      {
+        entity_type: "user_public_profile",
+        action: "public_profile.updated",
+        actor_id: userId,
+        subject_user_id: userId,
+        before: { directoryVisible: true },
+        after: { directoryVisible: false, changedFields: ["directoryVisible"] },
+      },
+    ]);
   });
 
   it("keeps participant precedence in the adopted edition and records a repeated role grant in a new edition", async () => {

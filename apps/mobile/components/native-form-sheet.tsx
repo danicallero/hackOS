@@ -29,10 +29,11 @@ const NO_FRAME_INSETS: HorizontalInsets = { left: 0, right: 0 };
 /** `form-screen` is a whole-screen card that rises from the bottom, for creators and editors. */
 const sheets = new Map<string, FormSheet>();
 const listeners = new Map<string, Set<() => void>>();
-const DismissContext = createContext<(() => void) | undefined>(undefined);
+/** What the X of a card drawn in a sheet route calls: it animates the card away before the pop. */
+export const SheetDismissContext = createContext<(() => void) | undefined>(undefined);
 
 /** Closes the route the caller is drawn in; undefined outside a sheet route. */
-export const useSheetDismiss = () => useContext(DismissContext);
+export const useSheetDismiss = () => useContext(SheetDismissContext);
 
 function subscribe(id: string, listener: () => void) {
   const subscribers = listeners.get(id) ?? new Set<() => void>();
@@ -139,9 +140,9 @@ export function NativeFormSheetScreen({ frame: Frame }: { frame?: Frame }) {
   const frameInsets = crease ? pageInsets : NO_FRAME_INSETS;
   const contentInsets = crease ? NO_FRAME_INSETS : pageInsets;
   const body = (
-    <DismissContext.Provider value={dismiss}>
+    <SheetDismissContext.Provider value={dismiss}>
       {lastSheet.current?.content ?? null}
-    </DismissContext.Provider>
+    </SheetDismissContext.Provider>
   );
   const content = Frame ? (
     <SurfaceInsetsContext.Provider value={contentInsets}>{body}</SurfaceInsetsContext.Provider>

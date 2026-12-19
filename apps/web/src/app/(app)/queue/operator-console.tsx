@@ -4,6 +4,7 @@ import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
+import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -48,6 +49,7 @@ export function QueueOperatorConsole({
   const { t } = useLocale();
   const [busy, setBusy] = useState<string | null>(null);
   const activeRooms = useMemo(() => rooms.filter((room) => !room.state?.is_paused), [rooms]);
+  const pausedRooms = useMemo(() => rooms.filter((room) => room.state?.is_paused), [rooms]);
   const allRows = useMemo(
     () => sortOperatorRows(operatorRowsForRooms(activeRooms, "all")),
     [activeRooms],
@@ -125,20 +127,47 @@ export function QueueOperatorConsole({
           }
         />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-3">
-          {activeRooms.map((room) => (
-            <RoomOperatorCard
-              key={room.room.id}
-              room={room}
-              matchingEntryIds={matchingEntryIds}
-              canOperate={canOperate}
-              busy={busy}
-              onAction={runAction}
-              t={t}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-5 lg:grid-cols-3">
+            {activeRooms.map((room) => (
+              <RoomOperatorCard
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+              />
+            ))}
+          </div>
+          {pausedRooms.length > 0 && <PausedRoomsLine rooms={pausedRooms} />}
+        </>
       )}
+    </div>
+  );
+}
+
+/** Rooms start paused, so one never opened must stay visible beside the active ones (H35, #1675). */
+function PausedRoomsLine({ rooms }: { rooms: RoomView[] }) {
+  const { t, language } = useLocale();
+  const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
+    rooms.map((room) => room.room.name),
+  );
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-control border px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <PauseIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+        <p className="flex min-w-0 flex-wrap gap-x-3 text-sm">
+          <span className="font-medium">{t("queuePausedRoomNames", { rooms: names })}</span>
+          <span className="text-muted-foreground">
+            {t("queueTeamsInQueue", { count: queuedTeams(rooms) })}
+          </span>
+        </p>
+      </div>
+      <Button variant="outline" size="sm" asChild>
+        <Link href="/judging">{t("queueGoToRooms")}</Link>
+      </Button>
     </div>
   );
 }
@@ -158,9 +187,10 @@ function RoomOperatorCard({
   onAction: (entry: QueueEntry, action: OperatorAction, roomId?: number) => Promise<void>;
   t: Translate;
 }) {
+  const { language } = useLocale();
   const called = room.called.filter((entry) => matchingEntryIds.has(entry.id));
   const next = room.next.find((entry) => matchingEntryIds.has(entry.id));
-  const queueName = textForDisplay(room.challenge?.title ?? "") || t("challengeFallback");
+  const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
     <SectionCard

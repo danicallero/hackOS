@@ -27,7 +27,6 @@ export function DiaryPersonRow({
   photoUrl,
   headline,
   detail,
-  detailIsNote = false,
   starred,
   busy,
   available = true,
@@ -43,7 +42,6 @@ export function DiaryPersonRow({
   photoUrl: string | null;
   headline?: string | null;
   detail?: string | null;
-  detailIsNote?: boolean;
   starred: boolean;
   busy: boolean;
   available?: boolean;
@@ -91,13 +89,8 @@ export function DiaryPersonRow({
         ) : null}
         {detail ? (
           <Text
-            // The owner's own note gets a second line; a project name stays on one.
-            numberOfLines={detailIsNote ? 2 : 1}
-            style={{
-              color: detailIsNote ? colors.label : colors.secondaryLabel,
-              fontSize: type.compact.fontSize,
-              fontStyle: detailIsNote ? "italic" : "normal",
-            }}
+            numberOfLines={1}
+            style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
           >
             {detail}
           </Text>

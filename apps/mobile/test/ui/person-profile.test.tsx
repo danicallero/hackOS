@@ -1,6 +1,6 @@
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Alert, Linking, Platform } from "react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { Alert, Linking, Platform, StyleSheet } from "react-native";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -14,10 +14,12 @@ const mockBack = jest.fn();
 const mockRouterPush = jest.fn();
 const mockPreventDismissal: jest.Mock = jest.fn();
 jest.mock("expo-router", () => ({
+  useNavigation: () => ({ setOptions: () => undefined }),
   usePreventZoomTransitionDismissal: (options: unknown) => mockPreventDismissal(options),
   useLocalSearchParams: () => ({ id: mockId }),
   Link: require("./mock-link").makeLink((href: unknown) => mockRouterPush(href)),
   useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
 jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Screen: () => null } }));
 const mockDownload: jest.Mock = jest.fn();
@@ -163,6 +165,8 @@ beforeEach(() => {
   });
 });
 
+const HIDDEN = { includeHiddenElements: true };
+
 it("shows the profile while the diary request is still pending", async () => {
   const fetchProfile = jest.mocked(apiFetch).getMockImplementation();
   let resolveDiary!: (value: { items: DiaryEntry[] }) => void;
@@ -179,27 +183,21 @@ it("shows the profile while the diary request is still pending", async () => {
 
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Robotics engineer")).toBeTruthy();
-  expect(screen.queryByText("Ask about the arm")).toBeNull();
+  expect(screen.queryByRole("button", { name: "diaryEditNote" })).toBeNull();
 
   await act(async () => resolveDiary({ items: [entry] }));
-  expect(screen.getByText("Ask about the arm")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "diaryEditNote" })).toBeTruthy();
 });
 
 it("shows the whole profile with the saved note", async () => {
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();
-  for (const text of [
-    "Robotics engineer",
-    "I build rovers.",
-    "Table 12",
-    "Rover",
-    "Robotics",
-    "Ask about the arm",
-  ]) {
+  for (const text of ["Robotics engineer", "I build rovers.", "Table 12", "Rover", "Robotics"]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
   const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
-  // A note exists, so its section shows it and the tile edits it.
+  // #935: the note stays private behind its button, which edits it when there is one.
+  expect(screen.queryByText("Ask about the arm")).toBeNull();
   expect(screen.getByRole("button", { name: "diaryEditNote" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "diaryNote" })).toBeNull();
   expect(screen.getByRole("link", { name: "directoryWebsite, ana.dev" })).toBeTruthy();
@@ -210,7 +208,7 @@ it("shows the whole profile with the saved note", async () => {
 it("draws the photo itself behind the header (H44, H48)", async () => {
   await renderMobile(<PersonProfileScreen />);
   await screen.findByText("Ana Souto");
-  expect(JSON.stringify(screen.getByTestId("person-hero-image").props.source)).toContain(
+  expect(JSON.stringify(screen.getByTestId("profile-photo-image", HIDDEN).props.source)).toContain(
     String(profile.photoUrl),
   );
 });
@@ -233,17 +231,11 @@ it("keeps the downward drag for the photo, bounding the zoom dismissal only afte
 
 it("uses the assigned mascot background without a photo (H48)", async () => {
   personResult = { ...profile, photoUrl: null };
-  const hex = mascotAvatarChoice(profile.userId).background;
-  const rgb = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
   await renderMobile(<PersonProfileScreen />);
   await screen.findByText("Ana Souto");
-  expect(screen.getByTestId("person-hero").props.style).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        experimental_backgroundImage: expect.stringContaining(`rgba(${rgb.join(",")},0.8)`),
-      }),
-    ]),
-  );
+  expect(
+    StyleSheet.flatten(screen.getByTestId("profile-photo", HIDDEN).props.style).backgroundColor,
+  ).toBe(mascotAvatarChoice(profile.userId, "Ana Souto").background);
 });
 
 it("lists every company the person belongs to, each opening its page (H44)", async () => {
@@ -276,31 +268,20 @@ it("keeps Report available when the diary read fails (H18)", async () => {
   expect(screen.queryByRole("button", { name: /diaryRemoveFromDiary/ })).toBeNull();
 });
 
-async function layoutProfile(insets?: { top: number }) {
+/** Lays the page out in an 852 pt viewport and reads the scroll content's minimum height. */
+async function layOutProfile(insets: { top: number }) {
   await renderMobile(<PersonProfileScreen />, { insets });
   await screen.findByText("Ana Souto");
-  const scroll = screen.getByTestId("person-profile");
-  let host = scroll.parent;
-  while (host && !host.props.onLayout) host = host.parent;
-  await fireEvent(host as NonNullable<typeof host>, "layout", {
+  await fireEvent(screen.getByTestId("person-profile"), "layout", {
     nativeEvent: { layout: { x: 0, y: 0, width: 393, height: 852 } },
   });
-  return screen.getByTestId("person-profile").props.contentContainerStyle.minHeight;
+  return screen.getByTestId("person-profile-scroll").props.contentContainerStyle.minHeight;
 }
 
-it("keeps a short profile scrollable past the collapsed avatar (#935)", async () => {
-  // A Dynamic Island iPhone, where the avatar morphs into the island.
-  const minHeight = await layoutProfile({ top: 59 });
-  // The viewport plus enough scroll for the 120 pt morph past the true top.
-  expect(minHeight).toBeGreaterThanOrEqual(852 + 120 - 59);
-});
-
-it("keeps a short notch profile scrollable through the full merge (H7)", async () => {
-  expect(await layoutProfile({ top: 47 })).toBeGreaterThanOrEqual(852 + 120 - 47);
-});
-
-it("does not pad a short profile without a camera cutout to collapse into (#935)", async () => {
-  expect(await layoutProfile({ top: 20 })).toBeUndefined();
+it.each([
+  59, 47, 20,
+])("keeps a short profile scrollable to its collapsed header (#935): top inset %i", async (top) => {
+  expect(await layOutProfile({ top })).toBeGreaterThan(852);
 });
 
 it("lists every project the person is in (#935)", async () => {
@@ -475,26 +456,26 @@ it("shows one unavailable state for a hidden or unreadable profile", async () =>
   expect(await screen.findByText("directoryPersonNotFound")).toBeTruthy();
 });
 
-it("gives only a real photo the layer that opens it, never a mascot (H7, H55)", async () => {
-  const view = await renderMobile(<PersonProfileScreen />);
-  await screen.findByText("Ana Souto");
-  const hidden = { includeHiddenElements: true };
-  expect(screen.getByTestId("profile-photo-expansion", hidden)).toBeTruthy();
-  await view.unmount();
+it("opens a mascot like a photo, on its colour (H7, H55)", async () => {
   personResult = { ...profile, photoUrl: null };
   await renderMobile(<PersonProfileScreen />);
   await screen.findByText("Ana Souto");
-  expect(screen.queryByTestId("profile-photo-expansion", hidden)).toBeNull();
-  expect(screen.queryByRole("imagebutton", { name: "profilePhotoEnlarge" })).toBeNull();
+  const photo = screen.getByTestId("profile-photo", HIDDEN);
+  expect(StyleSheet.flatten(photo.props.style).backgroundColor).toBeTruthy();
+  expect(within(photo).getByTestId("profile-photo-press", HIDDEN)).toBeTruthy();
+  expect(screen.queryByTestId("profile-photo-image", HIDDEN)).toBeNull();
 });
 
 it("preserves the rendered profile after refresh fails, then retries without losing it", async () => {
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();
   personResult = new Error("offline");
-  const scroll = screen.getByTestId("person-profile");
+  await fireEvent(screen.getByTestId("person-profile"), "layout", {
+    nativeEvent: { layout: { x: 0, y: 0, width: 393, height: 852 } },
+  });
+  // The pull that opens the photo is also the refresh.
   await act(async () => {
-    await scroll.props.refreshControl.props.onRefresh();
+    fireEvent.press(screen.getByTestId("profile-photo-press", HIDDEN));
   });
   expect(await screen.findByText("requestError")).toBeTruthy();
   expect(screen.getByText("Ana Souto")).toBeTruthy();
@@ -583,13 +564,13 @@ describe("progressive load (#935)", () => {
     await renderMobile(<PersonProfileScreen />);
     expect(screen.getByText("Ana Souto")).toBeTruthy();
     expect(screen.getByText("Robotics engineer")).toBeTruthy();
-    expect(screen.getByTestId("person-hero")).toBeTruthy();
+    expect(screen.getByTestId("profile-photo", HIDDEN)).toBeTruthy();
     expect(screen.getByTestId("person-profile-skeleton")).toBeTruthy();
     expect(screen.queryByText("I build rovers.")).toBeNull();
     // The avatar asks for the same cached photo the list drew.
-    expect(JSON.stringify(screen.getByTestId("person-hero-image").props.source)).toContain(
-      String(profile.photoUrl),
-    );
+    expect(
+      JSON.stringify(screen.getByTestId("profile-photo-image", HIDDEN).props.source),
+    ).toContain(String(profile.photoUrl));
 
     await release();
     expect(await screen.findByText("I build rovers.")).toBeTruthy();

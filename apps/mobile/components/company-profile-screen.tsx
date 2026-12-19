@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
   type NativeScrollEvent,
@@ -12,7 +12,6 @@ import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ChallengeRow } from "@/components/challenge-rows";
 import { Logo } from "@/components/company-logo";
@@ -29,7 +28,7 @@ import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { QuietAction } from "@/components/profile-facts";
+import { QuietAction, RoundAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
@@ -48,12 +47,12 @@ import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { safeBack } from "@/lib/navigation";
+import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -82,7 +81,8 @@ function BarStar({
   label: string;
   onPress: () => void;
 }) {
-  const insets = useSafeAreaInsets();
+  const barTop = useBarTop();
+  const side = useSideInsets();
   const glass = isRealLiquidGlassAvailable();
   const fade = useAnimatedStyle(
     () => ({ opacity: withTiming(shown ? 1 : 0, { duration: motion.duration.slow }) }),
@@ -94,7 +94,8 @@ function BarStar({
       importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
       pointerEvents={shown ? "box-none" : "none"}
       style={[
-        { position: "absolute", right: space.lg, top: insets.top, zIndex: 10 },
+        // H55: clear of a side column, where the camera and the system's items stand.
+        { position: "absolute", right: space.lg + side.right, top: barTop, zIndex: 10 },
         glass ? null : fade,
       ]}
     >
@@ -128,44 +129,6 @@ function BarStar({
         </Animated.View>
       </GlassView>
     </Animated.View>
-  );
-}
-
-/** A round control beside the logo. */
-function RoundAction({
-  role = "button",
-  label,
-  selected,
-  busy,
-  onPress,
-  children,
-}: {
-  role?: "button" | "link";
-  label: string;
-  selected?: boolean;
-  busy: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <PressableFeedback
-      accessibilityRole={role}
-      accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy, selected }}
-      disabled={busy}
-      feedback="opacity"
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderRadius: radius.full,
-        height: MIN_TARGET,
-        justifyContent: "center",
-        width: MIN_TARGET,
-      }}
-    >
-      {busy ? <AppActivityIndicator color={colors.accent} /> : children}
-    </PressableFeedback>
   );
 }
 
@@ -300,6 +263,7 @@ export function CompanyProfileScreen() {
   const header: CompanySeed | null =
     profile ?? (seed && (state.status === "loading" || state.status === "error") ? seed : null);
   const name = header?.name ?? "";
+  useBackMenuTitle(name);
   // Reopening this company, or a representative, starts from what is known now.
   useEffect(() => {
     if (!profile) return;
@@ -457,14 +421,16 @@ export function CompanyProfileScreen() {
                     <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
                       <SymbolView
                         accessible={false}
-                        name={entry ? "checkmark.circle.fill" : "qrcode.viewfinder"}
-                        size={16}
-                        tintColor={entry ? colors.success : (nameColor ?? colors.secondaryLabel)}
+                        name={entry ? "checkmark" : "qrcode.viewfinder"}
+                        size={14}
+                        tintColor={nameColor ?? colors.label}
                       />
+                      {/* In the name's own colour: secondary grey and the green check sank on
+                          light washes (#935). */}
                       <Text
                         style={{
                           ...type.subhead,
-                          color: nameColor ?? colors.secondaryLabel,
+                          color: nameColor ?? colors.label,
                           flexShrink: 1,
                         }}
                       >
@@ -580,6 +546,7 @@ export function CompanyProfileScreen() {
       {scrolled && header ? (
         <ScrollBarTitle
           nativeEdge={nativeEdge}
+          floatingBack={floatingBack}
           progress={titleProgress}
           title={name}
           end={entry ? 72 : 16}

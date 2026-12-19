@@ -22,6 +22,11 @@ import { grantLinkLateSubmission } from "../../applications/late-grants.js";
 import { getEventName } from "../../event/service.js";
 import { languageSchema } from "../../logistics/schemas.js";
 import { reconcileTicketAccess } from "../../logistics/tickets.js";
+import {
+  assertRepresentativeSeat,
+  atRepresentativeLimit,
+  representativeSeats,
+} from "../../sponsors/representative-limit.js";
 import { createVerificationReminderLink } from "../auth.js";
 import {
   inviteContainsWildcardRole,
@@ -440,6 +445,9 @@ async function redeemInvite(
 
   const enterpriseId = redeemableEnterpriseId(redeemable);
   if (kind === "sponsor" && enterpriseId !== null) {
+    if (userLink?.created_by_representative) {
+      await assertRepresentativeSeat(client, enterpriseId, userId);
+    }
     await linkSponsorToEnterprise(client, userId, enterpriseId);
   }
   await recordRedeemedLinks(client, redeemable, target);
@@ -560,7 +568,6 @@ async function applyInviteProfile(
     shirtSize?: string | null;
   },
   emailBound: boolean,
-  requireDietary: boolean,
 ): Promise<void> {
   // An email-bound link proves mailbox ownership. A reusable link does
   // not, so it gets the sign-up verification email.
@@ -576,8 +583,6 @@ async function applyInviteProfile(
            THEN 'present'
            ELSE 'not_provided'
          END,
-         -- #933: an answer counts only when this invite kind showed the
-         -- dietary fields (H10) and the claimant sent them.
          dietary_confirmed_at = CASE WHEN $7 THEN now() ELSE dietary_confirmed_at END,
          shirt_size = COALESCE($5, shirt_size)
      WHERE id = $1`,
@@ -588,8 +593,7 @@ async function applyInviteProfile(
       body.foodIntoleranceNotes ?? null,
       body.shirtSize ?? null,
       emailBound,
-      requireDietary &&
-        (body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined),
+      body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined,
     ],
   );
 }
@@ -1032,7 +1036,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Look up an invite",
         description:
-          "Inspect an invite token before accepting it (H9/H10) — resolves an email-bound invite or a reusable account link. Public, unauthenticated; rate limited to 30/min per IP (#538).",
+          "Inspect an invite token before accepting it (H9/H10) — resolves an email-bound invite or a reusable account link. `representativeLimitReached` is true for a link a company representative created while the company is at the representative limit the organisation set (H43); redeeming it fails with `representative_limit_reached`. Public, unauthenticated; rate limited to 30/min per IP (#538).",
         querystring: z.object({ token: z.string().min(1) }),
         response: {
           200: z.object({
@@ -1044,6 +1048,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
             redeemedCount: z.number(),
             remainingRedeems: z.number().nullable(),
             expired: z.boolean(),
+            representativeLimitReached: z.boolean(),
             requireShirtSize: z.boolean(),
             requireDietary: z.boolean(),
             roleNames: z.array(z.string()),
@@ -1069,6 +1074,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           redeemedCount: 0,
           remainingRedeems: null,
           expired: row.expires_at < new Date(),
+          representativeLimitReached: false,
           roleNames: await roleNamesOf(row.role_ids),
           ...(await inviteRequirements(kind)),
         };
@@ -1089,6 +1095,10 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         redeemedCount: link.redeemed_count,
         remainingRedeems: remainingLinkRedeems(link),
         expired: inviteLinkIsExpired(link),
+        representativeLimitReached:
+          userLink?.created_by_representative === true &&
+          userLink.enterprise_id !== null &&
+          atRepresentativeLimit(await representativeSeats(pool, userLink.enterprise_id)),
         roleNames: await roleNamesOf(userLink?.role_ids ?? []),
         ...(await inviteRequirements(kind)),
       };
@@ -1107,7 +1117,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Accept an invite",
         description:
-          "Redeem an invite token and create the invitee's account (H9/H10). Dietary confirmation requires an explicit answer when the invite asks for one. Public and rate limited to 20/hour per IP (#538).",
+          "Redeem an invite token and create the invitee's account (H9/H10). A link a company representative created fails with 409 `representative_limit_reached` while the company is at its representative limit (H43). An explicitly supplied dietary answer records confirmation. Public and rate limited to 20/hour per IP (#538).",
         body: z.object({
           token: z.string().min(1),
           email: z.string().email().optional(),
@@ -1155,13 +1165,13 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         // event-configurable (H10). Dietary restrictions are collected
         // whenever the event asks for them but — like everywhere else in the
         // app (H12) — are never a hard block: an invitee may simply have none.
-        const { requireShirtSize, requireDietary } = await inviteRequirements(kind);
+        const { requireShirtSize } = await inviteRequirements(kind);
         if (requireShirtSize && !req.body.shirtSize) {
           throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
         }
 
         const userId = await createCredentialUser(client, { email, name, surname, password });
-        await applyInviteProfile(client, userId, req.body, Boolean(invite), requireDietary);
+        await applyInviteProfile(client, userId, req.body, Boolean(invite));
         if (!invite) {
           await enqueueAuthEmail(client, userId, "auth.verify", {
             name,
@@ -1192,7 +1202,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Accept an invite with the signed-in account",
         description:
-          "Redeem an invite token on the caller's existing account instead of creating a new one (H9/H10): sponsor enterprise link, pre-assigned roles and the entitlements they derive. An email-bound invite only links to the verified account holding that address; a reusable link links any signed-in account once. A shirt size is required when the invite kind demands one and the account has none.",
+          "Redeem an invite token on the caller's existing account instead of creating a new one (H9/H10): sponsor enterprise link, pre-assigned roles and the entitlements they derive. An email-bound invite only links to the verified account holding that address; a reusable link links any signed-in account once. A shirt size is required when the invite kind demands one and the account has none. `enterpriseId` is the company a sponsor invite linked the account to (null for other kinds), so the client can open that company's page (H44). A representative-created link fails with 409 `representative_limit_reached` while the company is at its representative limit, unless the account already represents it (H43).",
         body: z.object({
           token: z.string().min(1),
           shirtSize: z.string().min(1).max(10).nullish(),
@@ -1202,6 +1212,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
             userId: z.number(),
             email: z.string(),
             kind: inviteKind,
+            enterpriseId: z.number().nullable(),
           }),
         },
       },
@@ -1241,7 +1252,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           },
           true,
         );
-        return { userId, email: user.email, kind };
+        const enterpriseId = kind === "sponsor" ? redeemableEnterpriseId(redeemable) : null;
+        return { userId, email: user.email, kind, enterpriseId };
       });
     },
   );

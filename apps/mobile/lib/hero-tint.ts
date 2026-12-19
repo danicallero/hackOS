@@ -62,8 +62,29 @@ export function ambientVeil(dark: boolean): string {
 }
 
 /** H44, H48: a faint wash of the picture's color down the whole page, light enough to read on. */
-export function pageTint(color: string | null, dark: boolean, fallback: RGB = NEUTRAL): string {
-  const [r, g, b] = parseHex(color) ?? fallback;
-  const [top, bottom] = dark ? [0.2, 0.1] : [0.14, 0.07];
+export function pageTint(
+  color: string | null,
+  dark: boolean,
+  fallback: RGB = NEUTRAL,
+  strong = false,
+): string {
+  const base = parseHex(color) ?? fallback;
+  // #935: a person's page carries its photo's colour further, its hue lifted out of the grey a
+  // face's dominant colour often is, so the page reads as theirs.
+  const [r, g, b] = strong ? saturate(base, 2.2) : base;
+  const [top, bottom] = strong
+    ? dark
+      ? [0.42, 0.18]
+      : [0.36, 0.14]
+    : dark
+      ? [0.2, 0.1]
+      : [0.14, 0.07];
   return `linear-gradient(to bottom, rgba(${r},${g},${b},${top}) 0%, rgba(${r},${g},${b},${bottom}) 100%)`;
+}
+
+function saturate([r, g, b]: RGB, factor: number): RGB {
+  const grey = (r + g + b) / 3;
+  const lift = (channel: number) =>
+    Math.round(Math.min(255, Math.max(0, grey + (channel - grey) * factor)));
+  return [lift(r), lift(g), lift(b)];
 }

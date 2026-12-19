@@ -7,36 +7,14 @@ const mockBack = jest.fn();
 let mockParams: { from?: string } = {};
 const mockPickDocument = jest.fn();
 const mockHeaderOptions = jest.fn();
-jest.mock("@/components/adaptive-frame", () => ({
-  // Same branch as the real HOC: unwrapped on iOS with Liquid Glass, framed otherwise.
-  withNativeHeaderSheet: (Screen: unknown) => (props: object) => {
-    const ReactLib = require("react");
-    const { View } = require("react-native");
-    const { isRealLiquidGlassAvailable } = require("@/components/glass-view");
-    const screen = ReactLib.createElement(Screen as never, props);
-    return process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable()
-      ? screen
-      : ReactLib.createElement(View, { testID: "networking-sheet-frame" }, screen);
-  },
-  withSheetFrame: (Screen: unknown) => (props: object) => {
-    const ReactLib = require("react");
-    const { View } = require("react-native");
-    return ReactLib.createElement(
-      View,
-      { testID: "networking-sheet-frame" },
-      ReactLib.createElement(Screen, props),
-    );
-  },
+const mockDraftGuard = jest.fn();
+jest.mock("@/lib/use-help-draft-guard", () => ({
+  useHelpDraftGuard: (dirty: boolean, busy: boolean) => mockDraftGuard(dirty, busy),
 }));
 let mockNativeHeader = false;
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children?: unknown }) => children,
   isRealLiquidGlassAvailable: () => mockNativeHeader,
-}));
-jest.mock("@/components/form-modal-sections", () => ({
-  IMMERSIVE_HEADER_BAND: 72,
-  ImmersiveHeader: ({ title }: { title: string }) =>
-    require("react").createElement(require("react-native").Text, null, title),
 }));
 jest.mock("@/components/person-profile-screen", () => ({
   PersonProfileScreen: ({ preview }: { preview: { person: { headline: string | null } } }) =>
@@ -154,9 +132,16 @@ jest.mock("@/components/native-ui", () => {
   };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+let mockAttendance: string | null = null;
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({
-    me: { name: "Ada", surname: "Lovelace", email: "ada@example.com", image: null },
+    me: {
+      name: "Ada",
+      surname: "Lovelace",
+      email: "ada@example.com",
+      image: null,
+      attendanceKind: mockAttendance,
+    },
   }),
 }));
 // The native menu: its actions render as menu items next to the trigger.
@@ -217,7 +202,7 @@ jest.mock("@/lib/github", () => ({
   linkGithubAccount: (selectAccount: boolean) => mockLinkGithubAccount(selectAccount),
 }));
 
-import { IMMERSIVE_HEADER_BAND } from "@/components/form-modal-sections";
+import { IMMERSIVE_HEADER_BAND } from "@/components/form-card";
 import { NetworkingInvite } from "@/components/networking-invite";
 import NetworkingProfileScreen from "@/components/networking-profile-screen";
 import NetworkingProfileRoute from "../../app/networking-profile";
@@ -312,6 +297,17 @@ describe("NetworkingProfileScreen", () => {
     await renderMobile(<NetworkingProfileScreen />);
     expect(await screen.findByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
     expect(screen.getByLabelText("networkingHeadline")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: /^networkingShowProject/ })).toBeTruthy();
+  });
+
+  it("asks someone who is not competing what they do, with no project to show", async () => {
+    mockAttendance = "sponsor";
+    mockApiFetch.mockResolvedValueOnce(profile);
+    await renderMobile(<NetworkingProfileScreen />);
+    expect(await screen.findByLabelText("networkingHeadlineWork")).toBeTruthy();
+    expect(screen.queryByLabelText("networkingHeadline")).toBeNull();
+    expect(screen.queryByRole("switch", { name: /^networkingShowProject/ })).toBeNull();
+    mockAttendance = null;
   });
 
   it("edits in place, greys the CV when its eye is closed and saves shareCv false", async () => {
@@ -631,17 +627,29 @@ describe("NetworkingProfileScreen", () => {
 });
 
 describe("Networking profile safe areas and native controls (H55, #935)", () => {
-  test("fallback chrome clears a nonzero sheet top safe area", async () => {
+  test("is the form card: chrome under the status bar, rows under the header band", async () => {
     mockApiFetch.mockResolvedValue(shared);
     await renderMobile(<NetworkingProfileRoute />, { insets: { top: 47 } });
-    expect(screen.getByTestId("networking-sheet-frame")).toBeTruthy();
-    const edit = await screen.findByRole("button", { name: "cancel" });
-    expect(StyleSheet.flatten(edit.props.style).top).toBe(47);
+    const chromeTop = 47 + 18;
+    const close = await screen.findByRole("button", { name: "cancel" });
+    expect(StyleSheet.flatten(close.props.style).top).toBe(chromeTop);
+    expect(screen.getByRole("header", { name: "networkingTitle" })).toBeTruthy();
     expect(
       StyleSheet.flatten(
         screen.getByTestId("networking-profile-scroll").props.contentContainerStyle,
       ).paddingTop,
-    ).toBe(47 + IMMERSIVE_HEADER_BAND);
+    ).toBe(chromeTop + IMMERSIVE_HEADER_BAND);
+  });
+
+  test("guards unsaved edits against closing, and not after they are saved", async () => {
+    mockApiFetch
+      .mockResolvedValueOnce(shared)
+      .mockResolvedValueOnce({ ...shared, headline: "Other" });
+    await renderMobile(<NetworkingProfileRoute />);
+    await fireEvent.changeText(await screen.findByLabelText("networkingHeadline"), "Other");
+    expect(mockDraftGuard).toHaveBeenLastCalledWith(true, false);
+    await fireEvent.press(screen.getByRole("button", { name: "save" }));
+    await waitFor(() => expect(mockDraftGuard).toHaveBeenLastCalledWith(false, false));
   });
 
   test("previews the pending card in the scanned profile screen, without saving it", async () => {

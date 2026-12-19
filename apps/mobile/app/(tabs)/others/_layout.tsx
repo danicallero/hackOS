@@ -32,7 +32,21 @@ export default function OthersLayout() {
       />
       <Stack.Screen
         name="account"
-        options={{ headerShown, headerLargeTitle: true, title: t("tabAccount") }}
+        options={{
+          headerShown,
+          headerLargeTitle: true,
+          title: t("tabAccount"),
+          // H55: on iOS the open photo runs under the side column; the screen pads its own rows.
+          ...(process.env.EXPO_OS === "ios"
+            ? {
+                contentStyle: {
+                  ...stackScreenOptions.contentStyle,
+                  paddingLeft: 0,
+                  paddingRight: 0,
+                },
+              }
+            : null),
+        }}
       />
       <Stack.Screen name="scan-log" />
       {/* Compact title over the scrolling queue, like Open-source licenses; iPad keeps its large title. */}
@@ -52,7 +66,8 @@ export default function OthersLayout() {
           headerLargeTitle: false,
           headerShadowVisible: false,
           headerShown: true,
-          title: "",
+          headerTitleStyle: { color: "transparent" },
+          title: t("tabWallet"),
         }}
       />
       <Stack.Screen

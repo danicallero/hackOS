@@ -47,6 +47,8 @@ export interface Me {
   isEnterpriseJudge: boolean;
   isSponsorRep: boolean;
   soleSponsorEnterpriseId: number | null;
+  /** How the person attends the viewed edition; participant confirmation wins over mentor, sponsor and staff. */
+  attendanceKind?: "participant" | "mentor" | "sponsor" | "staff" | null;
   /** Current role-derived event entitlement — drives ticket/wallet exposure and participant-only nav. */
   hasEventAccess: boolean;
   /** Has a project of their own — drives My project nav visibility (issue #424). */
@@ -284,6 +286,8 @@ export interface InviteLookup {
   redeemedCount: number;
   remainingRedeems: number | null;
   expired: boolean;
+  /** H43: a representative's link while the company is at its representative limit. */
+  representativeLimitReached: boolean;
   roleNames: string[];
   /** Whether this claim must supply a shirt size / should show dietary fields (H10). */
   requireShirtSize: boolean;

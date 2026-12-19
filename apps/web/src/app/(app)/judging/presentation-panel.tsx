@@ -62,6 +62,7 @@ export function PresentationPanel({
   canViewResults,
   canJudge,
   canOperate,
+  canPause,
   busy,
   preparationSeconds,
   presentationSeconds,
@@ -81,6 +82,7 @@ export function PresentationPanel({
   canViewResults: boolean;
   canJudge: boolean;
   canOperate: boolean;
+  canPause: boolean;
   busy: string | null;
   /** Track's configured preparation allowance; null until loaded. */
   preparationSeconds: number | null;
@@ -267,7 +269,7 @@ export function PresentationPanel({
             title={t("roomIsPaused")}
             description={t("roomIsPausedDescription")}
             action={
-              (canOperate || canJudge) && (
+              canPause && (
                 <Button
                   size="sm"
                   disabled={busy != null}
@@ -403,7 +405,7 @@ function ProjectInfo({
         ? [
             {
               id: entry.challenge_id,
-              title: challengeName(t, challenge, entry.challenge_id),
+              title: challengeName(t, challenge, entry.challenge_id, language),
               queue_group_id: null,
               status: entry.status,
               room_id: null,

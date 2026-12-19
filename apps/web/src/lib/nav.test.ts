@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { LANGS, translateMessage } from "./i18n";
 import {
   isNavItemVisible,
+  isOwnCompanyMoved,
   type NavVisibilityContext,
   ownCompanyNavItem,
   PERSONAL_NAV,
@@ -10,6 +11,7 @@ import {
   visibleNavGroups,
   visibleSubDestinations,
   WORKSPACES,
+  withOwnCompany,
   workspaceForPath,
   writeLastWorkspace,
 } from "./nav";
@@ -533,5 +535,26 @@ describe("a representative of one company (H73)", () => {
     expect(ownCompanyNavItem(enterprises, null)).toBe(enterprises);
     const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
     expect(ownCompanyNavItem(profile, 7)).toBe(profile);
+  });
+});
+
+describe("a representative's company beside Home (H73)", () => {
+  it("sits right after Home and leaves the Sponsors workspace", () => {
+    const personal = withOwnCompany(PERSONAL_NAV, 7);
+    expect(personal.slice(0, 2).map((item) => [item.title, item.href])).toEqual([
+      [PERSONAL_NAV[0]?.title, PERSONAL_NAV[0]?.href],
+      ["myEnterprise", "/enterprises/7"],
+    ]);
+    const sponsors = WORKSPACES.find((workspace) => workspace.id === "sponsors")!;
+    expect(sponsors.items.filter((item) => isOwnCompanyMoved(item, 7)).map((i) => i.href)).toEqual([
+      "/enterprises",
+    ]);
+  });
+
+  it("changes nothing for anyone else", () => {
+    expect(withOwnCompany(PERSONAL_NAV, null)).toBe(PERSONAL_NAV);
+    expect(WORKSPACES.flatMap((w) => w.items).some((item) => isOwnCompanyMoved(item, null))).toBe(
+      false,
+    );
   });
 });

@@ -30,7 +30,7 @@ export function DietaryStep(props: StepProps) {
           part="dietary"
           onDirtyChange={setDirty}
           onSaved={() => props.decide("complete")}
-          submitLabel={t("onboardingSaveAndContinue")}
+          submitLabel={t("onboardingContinue")}
           onCancel={answered ? () => setEditing(false) : undefined}
         />
       ) : (
@@ -48,7 +48,7 @@ export function DietaryStep(props: StepProps) {
               me.dietaryLocked ? undefined : { label: t("change"), onClick: () => setEditing(true) }
             }
             primary={{
-              label: t(me.dietaryLocked ? "onboardingContinue" : "onboardingDietaryCorrect"),
+              label: t("onboardingContinue"),
               onClick: () => props.decide("complete"),
             }}
           />

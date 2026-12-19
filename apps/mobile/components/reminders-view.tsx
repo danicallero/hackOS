@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import {
   AppSwitch,
   EmptyState,
@@ -12,10 +13,11 @@ import {
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { WashPage } from "@/components/wash-page";
+import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import {
   fetchPublicSchedule,
   resolveScheduleText,
@@ -24,13 +26,14 @@ import {
 } from "@/lib/schedule";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { matchesQuery, useHeaderSearch } from "@/lib/use-header-search";
+import { usePressOnce } from "@/lib/use-press-once";
 import {
   itemCategory,
   kindCategory,
   useScheduleNotifications,
 } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, type } from "@/theme";
+import { type } from "@/theme";
 
 /**
  * Reminder rows reserve a leading column for the start time, wide enough for
@@ -199,7 +202,6 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
   const { t, language } = useLocale();
   const { items, notifications, loading, error, staleSince, reload } = useScheduleReminders();
   const query = useHeaderSearch(t("scheduleSearchPlaceholder"));
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const timeColumnWidth = useTimeColumnWidth();
   const visible = items.filter(
     (item) => item.type === kind && matchesQuery(query, item.title, item.location),
@@ -224,15 +226,7 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
   }, [visible, language, eventZone]);
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag"
-      contentContainerStyle={{
-        gap: 20,
-        padding: 16,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-    >
+    <WashPage wash={kind} symbol={activityKindSymbol(kind)} title={scheduleTypeLabel(kind, t)}>
       <StaleDataBanner updatedAt={staleSince} />
       {error && items.length > 0 ? (
         <RequestFeedback error={error} onRetry={() => void reload()} />
@@ -271,7 +265,7 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
           </Section>
         ))
       )}
-    </ScrollView>
+    </WashPage>
   );
 }
 
@@ -291,14 +285,16 @@ function ReminderRow({
   onToggle: () => void;
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   const router = useRouter();
+  const beginNavigation = usePressOnce();
   const startsAt = new Date(item.startsAt);
   useEventTimeZone();
   const time = formatEventTime(startsAt, language, { hour: "2-digit", minute: "2-digit" });
   const day = formatEventTime(startsAt, language, { weekday: "short" });
   const meta = [item.type ? scheduleTypeLabel(item.type, t) : null, item.location]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <View
@@ -315,12 +311,13 @@ function ReminderRow({
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={[item.title, showDay ? day : null, time].filter(Boolean).join(", ")}
-        onPress={() =>
+        onPress={() => {
+          if (!beginNavigation()) return;
           router.push({
             pathname: "/schedule/[id]",
             params: { id: String(item.id), title: item.title },
-          })
-        }
+          });
+        }}
         style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 12 }}
       >
         <View style={{ width: timeColumnWidth }}>
@@ -329,7 +326,7 @@ function ReminderRow({
             minimumFontScale={0.8}
             numberOfLines={1}
             style={{
-              color: subscribed ? colors.accent : colors.label,
+              color: subscribed ? ink.label : ink.secondaryLabel,
               fontSize: type.subhead.fontSize,
               fontVariant: ["tabular-nums"],
               fontWeight: "600",
@@ -341,7 +338,7 @@ function ReminderRow({
             <Text
               numberOfLines={1}
               style={{
-                color: colors.secondaryLabel,
+                color: ink.secondaryLabel,
                 fontSize: type.caption.fontSize,
                 textTransform: "capitalize",
               }}
@@ -351,13 +348,13 @@ function ReminderRow({
           ) : null}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={2} style={{ color: colors.label, fontSize: type.callout.fontSize }}>
+          <Text numberOfLines={2} style={{ color: ink.label, fontSize: type.callout.fontSize }}>
             {item.title}
           </Text>
           {meta ? (
             <Text
               numberOfLines={1}
-              style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+              style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
             >
               {meta}
             </Text>

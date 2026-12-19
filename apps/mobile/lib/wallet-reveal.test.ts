@@ -7,21 +7,22 @@ import {
   walletDragScale,
 } from "./wallet-reveal";
 
-const origin = { x: 16, y: 60, width: 44, height: 44 };
+// The ticket button trails the bar: 16 pt in from the right edge of a 400 pt screen.
+const origin = { x: 340, y: 60, width: 44, height: 44 };
 const screen = { width: 400, height: 800 };
 
 describe("walletCardFrame (H28)", () => {
   it("starts in the button's place, invisible and not yet dark", () => {
     const frame = walletCardFrame(0, origin, screen);
-    expect(frame.card).toEqual({ left: 16, top: 60, width: 44, height: 44, borderRadius: 22 });
+    expect(frame.card).toEqual({ left: 340, top: 60, width: 44, height: 44, borderRadius: 22 });
     expect(frame.presence).toBe(0);
     expect(frame.stage).toBe(0);
     expect(frame.content.opacity).toBe(0);
   });
 
   it("leaves a capsule at its own width, with its round ends", () => {
-    const frame = walletCardFrame(0, { x: 16, y: 60, width: 112, height: 44 }, screen);
-    expect(frame.card).toEqual({ left: 16, top: 60, width: 112, height: 44, borderRadius: 22 });
+    const frame = walletCardFrame(0, { x: 272, y: 60, width: 112, height: 44 }, screen);
+    expect(frame.card).toEqual({ left: 272, top: 60, width: 112, height: 44, borderRadius: 22 });
   });
 
   it("ends as the whole display with the wallet at rest", () => {
@@ -36,12 +37,7 @@ describe("walletCardFrame (H28)", () => {
 
 describe("wallet button placement (H28)", () => {
   it("puts the floating button and the content below the safe area", () => {
-    expect(accountWalletChrome(50, "ios")).toEqual({
-      buttonTop: 58,
-      scrollButtonTop: 8,
-      walletContentTop: 102,
-    });
-    expect(accountWalletChrome(50, "android").scrollButtonTop).toBe(58);
+    expect(accountWalletChrome(50)).toEqual({ buttonTop: 58, walletContentTop: 102 });
   });
 
   it("moves the avatar below the ticket button only where they would touch", () => {
@@ -51,7 +47,7 @@ describe("wallet button placement (H28)", () => {
     expect(accountAvatarDrop({ ...place, buttonWidth: 133, contentWidth: 375 })).toBe(36);
   });
 
-  it("places a toolbar item from the edge it hangs on", () => {
+  it("places a toolbar item from the edge it hangs on, the trailing one by default", () => {
     const place = { screenWidth: 400, safeAreaTop: 50 };
     expect(toolbarWalletRect({ ...place, edge: "left" }).x).toBe(16);
     expect(toolbarWalletRect({ ...place, edge: "right", trailing: 100 }).x).toBe(240);

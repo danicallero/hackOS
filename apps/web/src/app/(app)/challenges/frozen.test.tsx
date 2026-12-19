@@ -1,7 +1,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
 import type { Challenge } from "@/lib/challenges";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { EditCard } from "./[id]/challenge-cards";
 
 vi.mock("next/navigation", () => ({
@@ -40,7 +42,18 @@ const challenge = (visibility: "visible" | "hidden"): Challenge =>
 
 let root: Root;
 let container: HTMLDivElement;
+let winners: unknown[] = [];
+let submitted = 0;
 beforeEach(() => {
+  resetServerStateForTests();
+  winners = [];
+  submitted = 0;
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path.endsWith("/winners")
+      ? { winners }
+      : path.endsWith("/versions")
+        ? { versions: [] }
+        : { repos: [], total: submitted, counts: { draft: 0, submitted } }) as typeof api.get);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -50,12 +63,12 @@ afterEach(() => {
   container.remove();
 });
 
-const render = (visibility: "visible" | "hidden") =>
+const render = (visibility: "visible" | "hidden", canAdmin = false) =>
   act(async () =>
     root.render(
       <EditCard
         challenge={challenge(visibility)}
-        canAdmin={false}
+        canAdmin={canAdmin}
         canEditTiming={false}
         onSaved={vi.fn()}
         renderHeader={() => null}
@@ -82,5 +95,38 @@ describe("a company's published challenge (H44)", () => {
     await render("hidden");
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(save().disabled).toBe(true);
+  });
+});
+
+describe("the challenge editor for a representative (H44, H45, H46)", () => {
+  const tabs = () => [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+
+  it("hides Winners until there is something to award", async () => {
+    await render("hidden");
+    expect(tabs()).not.toContain("winnersTabLabel");
+    submitted = 2;
+    resetServerStateForTests();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render("hidden");
+    expect(tabs()).toContain("winnersTabLabel");
+  });
+
+  it("always shows Winners to staff", async () => {
+    await render("hidden", true);
+    expect(tabs()).toContain("winnersTabLabel");
+  });
+
+  it("explains the reveal instead of showing publication controls it cannot use", async () => {
+    await render("hidden");
+    const publish = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) =>
+      tab.textContent?.startsWith("publishTabLabel"),
+    )!;
+    await act(async () => {
+      publish.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      publish.click();
+    });
+    expect(container.textContent).toContain("challengeRevealedByOrganisation");
+    expect(container.querySelector("#challenge-publication")).toBeNull();
   });
 });

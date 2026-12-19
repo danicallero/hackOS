@@ -74,7 +74,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     exportData: can(CAPABILITIES.JUDGING_EXPORT),
     isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
   });
-  const { canOperate, canAdmin } = access;
+  const { canOperate, canAdmin, canPause } = access;
   // The demo's page decides who enters it.
   const canUse = access.canUse || demo;
   // Anyone who reaches the demo can evaluate in it; there is nothing to export.
@@ -351,6 +351,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
       canViewResults={!demo && (canAdmin || Boolean(me?.isSponsorRep))}
       canJudge={canJudge}
       canOperate={canOperate}
+      canPause={canPause}
       busy={busy}
       preparationSeconds={pace.data?.configuredPreparationSeconds ?? null}
       presentationSeconds={pace.data?.configuredPresentationSeconds ?? null}
@@ -427,7 +428,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
         }
         onTimingSaved={refreshLive}
         canJudge={canJudge}
-        canOperate={canOperate}
+        canPause={canPause}
         canExport={canExport}
         focusMode={focusMode}
         onFocusModeChange={changeFocusMode}
@@ -445,7 +446,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
         <Alert variant="warning" role="status" className={cn(pausedInProject && "xl:hidden")}>
           <AlertDescription className="flex items-center justify-between gap-3">
             {t("roomIsPaused")}
-            {(canOperate || canJudge) && (
+            {canPause && (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
                 size="sm"

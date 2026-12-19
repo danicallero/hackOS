@@ -71,7 +71,7 @@ export function StepNavigationRow({
       <PressableFeedback
         accessibilityLabel={primary.label}
         accessibilityRole="button"
-        accessibilityState={{ busy: primary.busy }}
+        accessibilityState={{ busy: primary.busy, disabled: primary.disabled }}
         disabled={primary.disabled || primary.busy}
         feedback="opacity"
         haptic="light"
@@ -84,6 +84,7 @@ export function StepNavigationRow({
           height: HEIGHT,
           justifyContent: "center",
           minWidth: 0,
+          opacity: primary.disabled && !primary.busy ? 0.45 : 1,
           paddingHorizontal: space.xl,
         }}
       >

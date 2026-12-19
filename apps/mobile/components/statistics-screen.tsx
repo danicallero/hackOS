@@ -1,37 +1,51 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { ScrollView, Text, type TextStyle, useColorScheme, View } from "react-native";
+import { type ReactNode, useCallback, useState } from "react";
+import type { TextStyle } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
-import { ActionButton, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
+import { EventStatistics } from "@/components/event-statistics";
+import { BACKDROP_INK } from "@/components/form-ink";
+import { InfoRow, Section, Separator } from "@/components/native-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { WashPage } from "@/components/wash-page";
 import { formatDeviceClock } from "@/lib/clock-options";
+import { type EventStats, fetchEventStats } from "@/lib/event-stats";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fetchMyScanStats, type MyScanStats } from "@/lib/scan-log";
 import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
-import { canViewStaffStatistics } from "@/lib/tabs";
+import { canViewEventStatistics, canViewStaffStatistics } from "@/lib/tabs";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
-import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
-import { type } from "@/theme/tokens";
 
 /** Personal scan statistics and staff operations (H22-H27). */
 export default function StatisticsScreen() {
-  useColorScheme();
   const router = useRouter();
   const { t } = useLocale();
-  const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const scrollRef = useRef<ScrollView>(null);
   const { me, loading, error, refetch } = useMeContext();
   const [myStats, setMyStats] = useState<MyScanStats | null>(null);
   const [statsError, setStatsError] = useState<Error | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [eventStats, setEventStats] = useState<EventStats | null>(null);
+  const [eventError, setEventError] = useState<Error | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const trueTop = useTrueTopScroll(scrollRef);
-
   const canViewStats = canViewStaffStatistics(me?.capabilities ?? []);
+  const canViewEvent = canViewEventStatistics(me?.capabilities ?? []);
+
+  const loadEventStats = useCallback(async () => {
+    if (!canViewEvent) {
+      setEventStats(null);
+      setEventError(null);
+      return;
+    }
+    setEventError(null);
+    try {
+      setEventStats(await fetchEventStats());
+    } catch (cause) {
+      setEventError(cause instanceof Error ? cause : new Error());
+    }
+  }, [canViewEvent]);
 
   const loadStats = useCallback(async () => {
     if (!canViewStats) {
@@ -53,41 +67,48 @@ export default function StatisticsScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadStats();
-    }, [loadStats]),
+      void loadEventStats();
+    }, [loadStats, loadEventStats]),
   );
 
   // No connection yet when this screen first loaded — keep checking instead
   // of leaving the error on screen until the user manually retries.
   useRetryOnReconnect(statsError !== null, loadStats);
+  useRetryOnReconnect(eventError !== null, loadEventStats);
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([refetch(), loadStats()]);
+    await Promise.all([refetch(), loadStats(), loadEventStats()]);
     setRefreshing(false);
   }
 
-  if (loading && !me) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <RequestFeedback loading />
-      </View>
-    );
-  }
-  if (!me) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
-        <RequestFeedback error={error} onRetry={() => void refetch()} />
-      </View>
-    );
-  }
+  const page = (children: ReactNode) => (
+    <WashPage
+      wash="activity"
+      symbol="chart.bar.xaxis"
+      title={t("accountStatistics")}
+      lead={t("statisticsOverviewDescription")}
+      refreshControl={
+        me && canViewStats ? (
+          <AppRefreshControl
+            refreshing={refreshing}
+            tintColor={String(colors.onBackdropSecondary)}
+            onRefresh={() => void onRefresh()}
+          />
+        ) : undefined
+      }
+    >
+      {children}
+    </WashPage>
+  );
+  if (loading && !me) return page(<RequestFeedback loading />);
+  if (!me) return page(<RequestFeedback error={error} onRetry={() => void refetch()} />);
   if (!canViewStats) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
-        <RequestFeedback
-          error={new Error(t("statisticsStaffOnly"))}
-          message={t("statisticsStaffOnly")}
-        />
-      </View>
+    return page(
+      <RequestFeedback
+        error={new Error(t("statisticsStaffOnly"))}
+        message={t("statisticsStaffOnly")}
+      />,
     );
   }
 
@@ -98,31 +119,8 @@ export default function StatisticsScreen() {
         (myStats.activityCount ?? 0))
     : null;
 
-  return (
-    <ScrollView
-      ref={scrollRef}
-      {...trueTop.scrollProps}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        gap: 22,
-        padding: 16,
-        paddingBottom: Math.max(32, tabBarBottomInset + 16),
-      }}
-      refreshControl={
-        <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }
-    >
-      <Text
-        style={{
-          color: colors.secondaryLabel,
-          fontSize: type.subhead.fontSize,
-          lineHeight: 21,
-          paddingHorizontal: 4,
-        }}
-      >
-        {t("statisticsOverviewDescription")}
-      </Text>
-
+  return page(
+    <>
       {statsError ? (
         <RequestFeedback
           error={statsError}
@@ -134,23 +132,21 @@ export default function StatisticsScreen() {
       {statsLoading && !myStats ? <RequestFeedback loading /> : null}
       {myStats ? (
         <>
+          {/* The facts come first: this page is read for them; the breakdown follows. */}
           <Section title={t("statisticsActivityTitle")} footer={t("statisticsActivityFooter")}>
             <InfoRow
-              icon="chart.bar.xaxis"
-              label={t("statisticsTotalScans")}
-              value={displayCount(totalScans)}
-              valueStyle={{ color: colors.label, fontVariant: ["tabular-nums"], fontWeight: "700" }}
-            />
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              icon="person.2.fill"
               label={t("statisticsPeopleReached")}
               value={displayCount(myStats?.uniquePeopleCount)}
-              valueStyle={{ color: colors.label, fontVariant: ["tabular-nums"], fontWeight: "700" }}
+              valueStyle={{ color: BACKDROP_INK.label, ...countStyle, fontWeight: "700" }}
             />
-            <Separator inset={ROW_ICON_INSET} />
+            <Separator />
             <InfoRow
-              icon="clock.arrow.circlepath"
+              label={t("statisticsTotalScans")}
+              value={displayCount(totalScans)}
+              valueStyle={{ color: BACKDROP_INK.label, ...countStyle, fontWeight: "700" }}
+            />
+            <Separator />
+            <InfoRow
               label={t("statisticsLastScan")}
               value={formatLastScan(myStats?.lastScanAt ?? null, t)}
             />
@@ -158,42 +154,51 @@ export default function StatisticsScreen() {
 
           <Section title={t("statisticsBreakdownTitle")}>
             <InfoRow
-              icon="person.badge.key.fill"
               label={t("myStatsAccreditation")}
               value={displayCount(myStats?.accreditationCount)}
-              valueStyle={{ color: colors.secondaryLabel, ...countStyle }}
+              valueStyle={countStyle}
             />
-            <Separator inset={ROW_ICON_INSET} />
+            <Separator />
             <InfoRow
-              icon="door.left.hand.open"
               label={t("myStatsPresence")}
               value={displayCount(myStats?.presenceCount)}
-              valueStyle={{ color: colors.secondaryLabel, ...countStyle }}
+              valueStyle={countStyle}
             />
-            <Separator inset={ROW_ICON_INSET} />
+            <Separator />
             <InfoRow
-              icon="list.bullet.rectangle"
               label={t("myStatsActivity")}
               value={displayCount(myStats?.activityCount)}
-              valueStyle={{ color: colors.secondaryLabel, ...countStyle }}
+              valueStyle={countStyle}
             />
           </Section>
         </>
       ) : null}
 
       <Section title={t("statisticsHistoryTitle")}>
-        <ActionButton
-          icon="clock.arrow.circlepath"
-          label={t("statisticsOpenHistory")}
+        <PressableFeedback
+          feedback="opacity"
+          accessibilityLabel={t("statisticsOpenHistory")}
+          accessibilityRole="button"
           onPress={() =>
             router.push({
               pathname: SCAN_LOG_ROUTES.account,
               params: { from: "statistics" },
             })
           }
-        />
+        >
+          <InfoRow label={t("statisticsOpenHistory")} value="" accessoryIcon="chevron.right" />
+        </PressableFeedback>
       </Section>
-    </ScrollView>
+
+      {eventError && !eventStats ? (
+        <RequestFeedback
+          error={eventError}
+          message={t("statisticsCouldNotLoad")}
+          onRetry={() => void loadEventStats()}
+        />
+      ) : null}
+      {eventStats ? <EventStatistics stats={eventStats} /> : null}
+    </>,
   );
 }
 

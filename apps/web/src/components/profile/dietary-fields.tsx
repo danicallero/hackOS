@@ -4,7 +4,7 @@ import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useId } from "react";
 import { useFormContext } from "react-hook-form";
-import { ChoiceCard } from "@/components/common/choice-card";
+import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -62,11 +62,7 @@ export function DietaryFields({
             };
             return (
               <FormItem>
-                <div
-                  role="radiogroup"
-                  aria-label={t("dietaryRestrictions")}
-                  className="grid gap-3 sm:grid-cols-2"
-                >
+                <ChoiceGroup label={t("dietaryRestrictions")} className="grid gap-3 sm:grid-cols-2">
                   <ChoiceCard
                     icon={ForkKnifeIcon}
                     title={t("onboardingDietaryNone")}
@@ -81,7 +77,7 @@ export function DietaryFields({
                     checked={question.answered && field.value}
                     onSelect={() => answer(true)}
                   />
-                </div>
+                </ChoiceGroup>
                 <FormMessage />
               </FormItem>
             );

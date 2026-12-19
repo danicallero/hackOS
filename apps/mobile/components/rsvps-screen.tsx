@@ -1,37 +1,36 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ScrollView, Text } from "react-native";
+import { Text } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { ActionButton, Section } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
+import { WashPage } from "@/components/wash-page";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
-import { colors, space, type } from "@/theme";
-import { useParticipantLayout } from "@/theme/layout-participant";
+import { space, type } from "@/theme";
 
-/** H59: Account pushes this page using the same stack as notification preferences. */
+/**
+ * H59: Account pushes this page. It reads as the onboarding's RSVP step, on the same ceremony
+ * wash, so answering here or there looks like one thing.
+ */
 export default function RsvpsScreen() {
+  const { t } = useLocale();
   const { me, offline, refetch, loading, error } = useMeContext();
-  const readable = useParticipantLayout("form");
-  const bottomInset = useRouterTabBarScrollBottomInset();
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        ...readable.content,
-        gap: space.lg,
-        paddingVertical: space.lg,
-        paddingBottom: Math.max(space.xl, bottomInset + space.lg),
-      }}
+    <WashPage
+      wash="ceremony"
+      symbol="calendar.badge.checkmark"
+      title={t("profileRsvpTitle")}
+      lead={t("onboardingRsvpLead")}
     >
       {me?.hasEventAccess ? (
         <RsvpEditor userId={me.id} offline={Boolean(offline)} onSaved={refetch} />
       ) : (
         <RequestFeedback loading={loading} error={error} onRetry={() => void refetch()} />
       )}
-    </ScrollView>
+    </WashPage>
   );
 }
 
@@ -45,6 +44,7 @@ function RsvpEditor({
   onSaved: () => unknown;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const rsvps = useRsvps(userId);
   const load = rsvps.load;
   useFocusEffect(
@@ -78,7 +78,7 @@ function RsvpEditor({
           <Text
             selectable
             style={{
-              color: colors.secondaryLabel,
+              color: ink.secondaryLabel,
               fontSize: type.body.fontSize,
               padding: space.lg,
             }}
