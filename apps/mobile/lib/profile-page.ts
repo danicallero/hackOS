@@ -57,6 +57,8 @@ export type ProfilePageLayout = {
   rowCentreY: number;
   bandLeft: number;
   bandWidth: number;
+  /** The open photo's width: the whole page, under a side column too (H55). */
+  photoWidth: number;
   avatar: ProfileRect;
   nameCentreY: number;
   statusCentreY: number;
@@ -74,6 +76,7 @@ export type ProfilePageLayout = {
 export function profilePageLayout({
   bandLeft,
   bandWidth,
+  pageWidth = bandLeft + bandWidth,
   avatarSize,
   rowCentreY,
   nameLines = 1,
@@ -82,6 +85,8 @@ export function profilePageLayout({
 }: {
   bandLeft: number;
   bandWidth: number;
+  /** The whole page's width, side columns included. */
+  pageWidth?: number;
   avatarSize: number;
   /** The bar's button row centre, where the docked title sits. */
   rowCentreY: number;
@@ -105,6 +110,7 @@ export function profilePageLayout({
     rowCentreY,
     bandLeft,
     bandWidth,
+    photoWidth: pageWidth,
     suctionCarry: drop,
     avatar: {
       left: centreX - avatarSize / 2,
@@ -235,10 +241,10 @@ export type ProfilePhotoPose = {
 export function profileOpenPhotoRect(layout: ProfilePageLayout, stretch: number): ProfileRect {
   "worklet";
   return {
-    left: layout.bandLeft - stretch / 2,
+    left: -stretch / 2,
     top: 0,
-    width: layout.bandWidth + stretch,
-    height: layout.bandWidth + PROFILE_PHOTO_FOOT + stretch,
+    width: layout.photoWidth + stretch,
+    height: layout.photoWidth + PROFILE_PHOTO_FOOT + stretch,
   };
 }
 
@@ -277,7 +283,7 @@ export function profilePhotoPose(
     bottomRadius: radius * (1 - clamped),
     overPhoto: smooth(ramp(growth, 0.72, 0.98)),
     contentShift:
-      (layout.bandWidth + PROFILE_PHOTO_FOOT + CONTENT_BELOW_PHOTO - layout.contentTop) * expand,
+      (layout.photoWidth + PROFILE_PHOTO_FOOT + CONTENT_BELOW_PHOTO - layout.contentTop) * expand,
     shown,
     suctionVisibility: shown ? 1 - smooth(ramp(growth, 0, 0.25)) : 1,
     foot: smooth(ramp(clamped, 0.05, 0.55)),
@@ -356,14 +362,17 @@ export function profileTitlePose(
   const statusY = nameY + statusGap;
   const onPhoto = clamp01(profilePhotoGrowthAt(expand));
   // The open photo rides a push up with the page until it closes, and its titles ride with it.
-  const photoBottom = layout.bandWidth + PROFILE_PHOTO_FOOT + stretch - Math.max(0, offset);
+  const photoBottom = layout.photoWidth + PROFILE_PHOTO_FOOT + stretch - Math.max(0, offset);
   const leading = layout.bandLeft + ON_PHOTO_INSET;
   const photoNameX = leading + (nameWidth * ON_PHOTO_NAME_SCALE) / 2 - bandMid;
   const photoStatusX = leading + (statusWidth * ON_PHOTO_STATUS_SCALE) / 2 - bandMid;
+  // A wrapped name grows upwards on the photo, so its second line never covers the status (H55).
+  const photoNameRise =
+    ((Math.min(2, Math.max(1, nameLines)) - 1) * PROFILE_NAME_LINE * ON_PHOTO_NAME_SCALE) / 2;
   return {
     docked,
     nameX: mix(shift, photoNameX, onPhoto),
-    nameY: mix(nameY, photoBottom - ON_PHOTO_NAME_ABOVE_BOTTOM, onPhoto),
+    nameY: mix(nameY, photoBottom - ON_PHOTO_NAME_ABOVE_BOTTOM - photoNameRise, onPhoto),
     nameScale: mix(nameScale, ON_PHOTO_NAME_SCALE, onPhoto),
     statusX: mix(statusShift, photoStatusX, onPhoto),
     statusY: mix(statusY, photoBottom - ON_PHOTO_STATUS_ABOVE_BOTTOM, onPhoto),

@@ -76,7 +76,8 @@ import {
   PROFILE_PHOTO_RELEASE_SPRING,
   profileScreenCornerRadius,
 } from "@/lib/profile-photo-expansion";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { isPadIdiom } from "@/lib/tabs";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
@@ -121,6 +122,8 @@ const PINCH_DIM = 0.5;
 const ON_PHOTO_STATUS = "rgba(255,255,255,0.85)";
 
 const NO_ROOM: ProfileTitleRoom = { left: 0, right: 0 };
+/** Where the avatar drains without a camera above it: a notch-sized gap just past the top edge. */
+const TOP_EDGE_SLIT = { width: 150, height: 30 };
 
 /* Camera target ------------------------------------------------------------------------------- */
 
@@ -150,7 +153,6 @@ function useCameraTarget(safeTop: number) {
     }
   }, [width, height]);
   const island = useMemo(() => islandFrameForRegion(region), [region]);
-  // A foldable's island in its side column is off the page's axis: no suction there.
   const lateral = island !== null && Math.abs(island.left + island.width / 2 - width / 2) > 40;
   const target = useMemo(
     () =>
@@ -180,7 +182,6 @@ export type ProfilePageController = ReturnType<typeof useProfilePage>;
  */
 export function useProfilePage({
   avatarSize,
-  nameLines,
   drop = 0,
   barCentreY,
   hasStatus = true,
@@ -188,7 +189,6 @@ export function useProfilePage({
   onExpand,
 }: {
   avatarSize: number;
-  nameLines: number;
   /** Extra room above the avatar for a control in the bar's row that it would touch. */
   drop?: number;
   /** The bar's button row centre (window coordinates), where the docked title lines up. */
@@ -209,31 +209,45 @@ export function useProfilePage({
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const rootRef = useRef<View>(null);
   const [contentBottom, setContentBottom] = useState(0);
+  // A narrow band (a folded Duo beside its column) wraps the name: the header grows for it (H55).
+  const [nameLines, setNameLines] = useState(1);
   const bandLeft = side.left;
   const bandWidth = Math.max(0, viewport.width - side.left - side.right);
-  const rowCentreY = (barCentreY ?? insets.top + 22) - origin.y;
+  const barTop = useBarTop();
+  const rowCentreY = (barCentreY ?? barTop + 22) - origin.y;
   const layout = useMemo(
     () =>
       profilePageLayout({
         bandLeft,
         bandWidth,
+        pageWidth: viewport.width,
         avatarSize,
         rowCentreY,
         nameLines,
         drop,
         hasStatus,
       }),
-    [bandLeft, bandWidth, avatarSize, rowCentreY, nameLines, drop, hasStatus],
+    [bandLeft, bandWidth, viewport.width, avatarSize, rowCentreY, nameLines, drop, hasStatus],
   );
-  const suction = target.hasCutout && !reduceMotion && !lateral;
+  // H55: a foldable's camera stands in its side column, off the page's axis, or nowhere above the
+  // page at all, folded or open: the avatar drains straight up into the display's top edge instead.
+  const topEdge = lateral || (!target.hasCutout && Platform.OS === "ios" && !isPadIdiom());
+  const suction = (target.hasCutout || topEdge) && !reduceMotion;
   const island: ProfileRect = useMemo(
-    () => ({
-      left: target.left - origin.x,
-      top: target.top - origin.y,
-      width: target.width,
-      height: target.height,
-    }),
-    [target, origin],
+    () =>
+      topEdge
+        ? {
+            left: bandLeft + bandWidth / 2 - TOP_EDGE_SLIT.width / 2,
+            top: -TOP_EDGE_SLIT.height,
+            ...TOP_EDGE_SLIT,
+          }
+        : {
+            left: target.left - origin.x,
+            top: target.top - origin.y,
+            width: target.width,
+            height: target.height,
+          },
+    [target, origin, topEdge, bandLeft, bandWidth],
   );
   const suctionDistance = profileSuctionDistance(layout.avatar, island);
   const maxOffset = Math.max(
@@ -426,6 +440,7 @@ export function useProfilePage({
         if (x !== origin.x || y !== origin.y) setOrigin({ x, y });
       });
     },
+    setNameLines,
     onContentLayout: ({ nativeEvent }: LayoutChangeEvent) =>
       setContentBottom(nativeEvent.layout.height),
     viewportHeight: viewport.height,
@@ -1127,6 +1142,8 @@ function ProfileTitles({
   const [nameSize, setNameSize] = useState({ width: 0, height: PROFILE_NAME_LINE });
   const [statusWidth, setStatusWidth] = useState(0);
   const lines = nameSize.height > PROFILE_NAME_LINE * 1.5 ? 2 : 1;
+  const { setNameLines } = controller;
+  useEffect(() => setNameLines(lines), [setNameLines, lines]);
   const titles = useDerivedValue(() =>
     profileTitlePose(
       offset.value,

@@ -1,8 +1,8 @@
 import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassView } from "@/components/glass-view";
 import { LegacyHeaderIconButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
+import { useBarTop } from "@/lib/vertical-bar-edge";
 import { CONTROL_INSET, radius } from "@/theme";
 
 /**
@@ -12,9 +12,9 @@ import { CONTROL_INSET, radius } from "@/theme";
 /** Centered in the native bar (same line as a native back item), so the bar's blur ends below it. */
 export function FloatingBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
-  const insets = useSafeAreaInsets();
+  const top = useBarTop();
   return (
-    <View style={{ left: CONTROL_INSET, position: "absolute", top: insets.top, zIndex: 10 }}>
+    <View style={{ left: CONTROL_INSET, position: "absolute", top, zIndex: 10 }}>
       <GlassView
         colorScheme="auto"
         glassEffectStyle="regular"

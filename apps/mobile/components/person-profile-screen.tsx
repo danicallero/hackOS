@@ -55,8 +55,9 @@ import { reportContent } from "@/lib/reports";
 import { iconForRole } from "@/lib/role-filters";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
+import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -126,6 +127,8 @@ export function PersonProfileScreen({
   const { t, language } = useLocale();
   const readable = useParticipantLayout("detail");
   const side = useSideInsets();
+  const barTop = useBarTop();
+  const sideRegion = useSideRegion();
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
@@ -309,14 +312,13 @@ export function PersonProfileScreen({
   // H55: the profile page as Account's: the pull that opens the photo is also its refresh.
   const page = useProfilePage({
     avatarSize,
-    nameLines: 1,
     // The avatar moves below the bar's keys where they would touch it, as Account's (H61).
     drop: accountAvatarDrop({
       contentWidth: window.width - side.left - side.right,
       avatarSize,
       buttonWidth: Math.max(44, roleName ? rolePillWidth(roleName, fontScale) : 0),
     }),
-    barCentreY: insets.top + 22,
+    barCentreY: barTop + 22,
     hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
@@ -550,7 +552,14 @@ export function PersonProfileScreen({
       )}
     </View>
   );
-  const roleRoom = roleName ? rolePillWidth(roleName, fontScale) + 16 + side.right + 8 : 0;
+  // Room within the band, which already stops at the side column. Beside a column the native
+  // back item stands in it, so only a floating back takes the bar's leading corner (H55).
+  const backInBar =
+    floatingBack || preview !== undefined || process.env.EXPO_OS !== "ios" || !sideRegion.edge;
+  const titleRoom = {
+    left: backInBar ? Math.max(0, BACK_ROOM - side.left) : 0,
+    right: roleName ? rolePillWidth(roleName, fontScale) + 16 + 8 : 0,
+  };
 
   return (
     <View style={{ flex: 1 }}>
@@ -579,7 +588,7 @@ export function PersonProfileScreen({
           status={shown.headline}
           userId={shown.userId}
           nameColor={nameColor}
-          titleRoom={{ left: BACK_ROOM + side.left, right: roleRoom }}
+          titleRoom={titleRoom}
           barBackdrop={
             <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} strong />
           }
@@ -620,7 +629,7 @@ export function PersonProfileScreen({
             justifyContent: "center",
             position: "absolute",
             right: 16 + side.right,
-            top: insets.top,
+            top: barTop,
             zIndex: 6,
           }}
         >

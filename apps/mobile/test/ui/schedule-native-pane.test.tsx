@@ -7,6 +7,13 @@ let mockRunFocus = false;
 let mockHeaderMeasured = true;
 let mockBarEdge: "left" | "right" | null = null;
 let mockListProps: Record<string, unknown> = {};
+let mockScrollMarkers = 0;
+jest.mock("react-native-screens/experimental", () => ({
+  ScrollViewMarker: ({ children }: { children: unknown }) => {
+    mockScrollMarkers += 1;
+    return children;
+  },
+}));
 let mockPanes: {
   enabled: boolean;
   rootOptions: Record<string, unknown>;
@@ -106,6 +113,7 @@ beforeEach(() => {
   mockHeaderMeasured = true;
   mockListProps = {};
   mockPanes = [];
+  mockScrollMarkers = 0;
   (apiFetch as jest.Mock).mockResolvedValue({
     items: [
       {
@@ -177,9 +185,12 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     }
     await renderMobile(<Screen />);
     expect(mockListProps.topInset).toBeUndefined();
+    // A marker without its scroll view aborts the iOS app (the folded Duo crash).
+    expect(mockScrollMarkers).toBe(0);
     mockHeaderMeasured = true;
     await act(async () => update());
     expect(mockListProps.topInset).toBe(96);
+    expect(mockScrollMarkers).toBeGreaterThan(0);
   });
 
   it("insets the list by the pane bar so the pinned date sits right under it", async () => {
