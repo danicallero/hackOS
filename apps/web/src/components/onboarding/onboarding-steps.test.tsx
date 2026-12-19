@@ -10,6 +10,14 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
   refresh: vi.fn().mockResolvedValue(undefined),
   saved: vi.fn(),
+  getPreferences: vi.fn(),
+  completeOnboarding: vi.fn(),
+}));
+vi.mock("@/lib/notifications", () => ({
+  notificationsApi: {
+    getPreferences: mocks.getPreferences,
+    completeOnboarding: mocks.completeOnboarding,
+  },
 }));
 
 vi.mock("@/lib/session", () => ({
@@ -61,7 +69,13 @@ vi.mock("@/components/profile/mentor-profile-editor", () => ({
 }));
 
 import { DietaryStep } from "./dietary-step";
-import { LeaveContext, type LeaveHandle, MentorStep, type StepProps } from "./onboarding-steps";
+import {
+  LeaveContext,
+  type LeaveHandle,
+  MentorStep,
+  NotificationsStep,
+  type StepProps,
+} from "./onboarding-steps";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -170,7 +184,11 @@ describe("MentorStep (H61, H62)", () => {
   it("shows each option with its consequence, and only the ones the server allows", async () => {
     await act(async () => root.render(<Host {...props()} />));
     expect(container.textContent).toContain("onboardingNotTechnicalBody");
+    expect(button("onboardingContinue")?.disabled).toBe(true);
     await click("onboardingNotTechnical");
+    expect(button("onboardingNotTechnical")?.getAttribute("aria-checked")).toBe("true");
+    expect(decide).not.toHaveBeenCalled();
+    await click("onboardingContinue");
     expect(decide).toHaveBeenCalledWith("decline");
     await act(async () => root.render(<Host {...props({ allowed: ["complete", "defer"] })} />));
     expect(button("onboardingNotTechnical")).toBeUndefined();
@@ -179,6 +197,7 @@ describe("MentorStep (H61, H62)", () => {
   it("publishes only from its last button; leaving early keeps the edits unpublished", async () => {
     await act(async () => root.render(<Host {...props()} />));
     await click("onboardingMentorYes");
+    await click("onboardingContinue");
     let left: boolean | undefined;
     await act(async () => {
       left = await leave.current?.draft?.();
@@ -199,5 +218,17 @@ describe("MentorStep (H61, H62)", () => {
     await click("onboardingContinue");
     await click("onboardingContinue");
     expect(mocks.saved).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe("NotificationsStep (H51)", () => {
+  it("finishes with the defaults even when the choices could not load", async () => {
+    mocks.getPreferences.mockRejectedValue(new Error("Offline"));
+    mocks.completeOnboarding.mockResolvedValue({});
+    await act(async () => root.render(<NotificationsStep {...props()} />));
+    expect(button("onboardingContinue")?.disabled).toBe(false);
+    await click("onboardingContinue");
+    expect(mocks.completeOnboarding).toHaveBeenCalledWith([]);
+    expect(decide).toHaveBeenCalledWith("complete");
   });
 });

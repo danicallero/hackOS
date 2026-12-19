@@ -21,7 +21,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
-import { ChoiceCard } from "@/components/common/choice-card";
+import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { QrCode } from "@/components/common/qr-code";
 import { Spinner } from "@/components/common/spinner";
@@ -190,6 +190,7 @@ export function MentorStep(props: StepProps) {
   const [dirty, setDirty] = useState(false);
   const published = props.status === "completed";
   const [phase, setPhase] = useState<"ask" | "what" | "when">(published ? "what" : "ask");
+  const [answer, setAnswer] = useState<"mentor" | "decline" | null>(null);
   // Only the last button is the opt-in: leaving through a marker keeps the edits unpublished.
   const [publishing, setPublishing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -226,22 +227,34 @@ export function MentorStep(props: StepProps) {
           >
             {t("onboardingMentorQuestion")}
           </h2>
-          <ChoiceCard
-            icon={HandHeartIcon}
-            title={t("onboardingMentorYes")}
-            body={t("onboardingMentorYesBody")}
-            disabled={props.pending}
-            onSelect={() => setPhase("what")}
-          />
-          {props.allowed.includes("decline") && (
+          <ChoiceGroup labelledBy="onboarding-mentor-question" className="space-y-3">
             <ChoiceCard
-              icon={ProhibitIcon}
-              title={t("onboardingNotTechnical")}
-              body={t("onboardingNotTechnicalBody")}
+              icon={HandHeartIcon}
+              title={t("onboardingMentorYes")}
+              body={t("onboardingMentorYesBody")}
+              checked={answer === "mentor"}
               disabled={props.pending}
-              onSelect={() => props.decide("decline")}
+              onSelect={() => setAnswer("mentor")}
             />
-          )}
+            {props.allowed.includes("decline") && (
+              <ChoiceCard
+                icon={ProhibitIcon}
+                title={t("onboardingNotTechnical")}
+                body={t("onboardingNotTechnicalBody")}
+                checked={answer === "decline"}
+                disabled={props.pending}
+                onSelect={() => setAnswer("decline")}
+              />
+            )}
+          </ChoiceGroup>
+          <JourneyDock
+            pending={props.pending}
+            primary={{
+              label: t("onboardingContinue"),
+              disabled: !answer,
+              onClick: () => (answer === "decline" ? props.decide("decline") : setPhase("what")),
+            }}
+          />
         </section>
       )}
       {phase !== "ask" && (
@@ -318,19 +331,12 @@ export function NotificationsStep(props: StepProps) {
     };
   }, [attempt, t]);
 
-  if (!prefs)
-    return error ? (
-      <ContextualError message={error} onRetry={() => setAttempt((n) => n + 1)} />
-    ) : (
-      <Spinner className="size-5" />
-    );
-
+  // The defaults are a complete answer, so Continue works before the choices load.
   async function save() {
-    if (!prefs) return;
     setBusy(true);
     setError(null);
     try {
-      await notificationsApi.completeOnboarding(emailChoiceItems(prefs, email));
+      await notificationsApi.completeOnboarding(prefs ? emailChoiceItems(prefs, email) : []);
       await refresh();
       props.decide("complete");
     } catch (cause) {
@@ -342,15 +348,21 @@ export function NotificationsStep(props: StepProps) {
 
   return (
     <div className="space-y-4">
-      <JourneyCard>
-        <NotificationChoices
-          prefs={prefs}
-          email={email}
-          onChange={setEmail}
-          pending={busy}
-          error={error}
-        />
-      </JourneyCard>
+      {prefs ? (
+        <JourneyCard>
+          <NotificationChoices
+            prefs={prefs}
+            email={email}
+            onChange={setEmail}
+            pending={busy}
+            error={error}
+          />
+        </JourneyCard>
+      ) : error ? (
+        <ContextualError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : (
+        <Spinner className="size-5" />
+      )}
       <div className="text-muted-foreground space-y-2 text-sm text-pretty">
         <p>{t("onboardingNotificationsAppNote")}</p>
         <StoreLinks />
@@ -364,15 +376,13 @@ export function NotificationsStep(props: StepProps) {
   );
 }
 
-/** The share card for the signed-in person; `onContinue`/`onSkip` only inside the journey. */
+/** The share card for the signed-in person; `onContinue` only inside the journey. */
 export function ShareCard({
   onContinue,
-  onSkip,
   hideTitle = false,
   guided = false,
 }: {
   onContinue?: () => void;
-  onSkip?: () => void;
   hideTitle?: boolean;
   guided?: boolean;
 }) {
@@ -397,7 +407,6 @@ export function ShareCard({
           photoUrl: me.image,
         }}
         onContinue={onContinue}
-        onSkip={onSkip}
       />
     </div>
   );
@@ -426,14 +435,7 @@ const SHARE_ROLE: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {
 };
 
 export function ShareStep({ decide }: StepProps) {
-  return (
-    <ShareCard
-      hideTitle
-      guided
-      onContinue={() => decide("complete")}
-      onSkip={() => decide("skip")}
-    />
-  );
+  return <ShareCard hideTitle guided onContinue={() => decide("complete")} />;
 }
 
 /** Store listings of the HackUDC OS mobile app. */

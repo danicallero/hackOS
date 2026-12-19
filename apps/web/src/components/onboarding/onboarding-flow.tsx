@@ -183,11 +183,13 @@ export function OnboardingFlow() {
         wash="talk"
         symbol={SparkleIcon}
         title={t("onboardingIntroTitle")}
-        onLeave={away}
       >
         <ContextualError
           message={apiErrorText(state.error, t, t("onboardingCouldNotLoad"))}
           onRetry={state.reload}
+        />
+        <JourneyDock
+          secondary={{ label: t("onboardingFinishLater"), onClick: away, quiet: true }}
         />
       </JourneyStage>
     );
@@ -239,11 +241,12 @@ export function OnboardingFlow() {
         }
         segments={resuming ? segments : undefined}
         onOpen={show}
-        onLeave={away}
         pending={busy}
       >
         <Overview steps={steps} onOpen={show} />
         <JourneyDock
+          // The journey's only way out: steps keep Back and their one way forward.
+          secondary={{ label: t("onboardingFinishLater"), onClick: away, quiet: true }}
           primary={{
             label: t(resuming ? "onboardingContinue" : "onboardingStart"),
             onClick: () => {
@@ -287,13 +290,12 @@ export function OnboardingFlow() {
           ? undefined
           : () => (previous ? void goTo(previous) : setOverview("reopened"))
       }
-      // Leaving puts the shown step off while the server allows it; leaving is always possible.
-      onLeave={
-        step.step === "completion"
-          ? undefined
-          : () =>
-              step.actions.includes("defer") ? void decide(step.step, "defer", leaveTo) : away()
-      }
+      exits={STEP_EXITS[step.step]
+        .filter((action) => step.actions.includes(action))
+        .map((action) => ({
+          label: t(EXIT_LABELS[action]),
+          onClick: () => void decide(step.step, action),
+        }))}
       pending={busy}
     >
       <LeaveContext.Provider value={leave}>
@@ -366,6 +368,25 @@ function welcomeText(state: OnboardingState, language: Language): string {
 }
 
 /** Each step wears a schedule category and its symbol, matching the mobile journey. */
+/**
+ * How each step can be left without finishing it (H59). A step whose answer the event
+ * needs is only put off; sharing is the one truly optional step. Choice steps decline
+ * in their cards, and notifications' defaults already finish it, so neither is skipped.
+ */
+const STEP_EXITS: Record<OnboardingStep, readonly ("skip" | "defer")[]> = {
+  welcome: [],
+  profile: ["defer"],
+  dietary: ["defer"],
+  networking: ["defer"],
+  mentor_profile: ["defer"],
+  rsvp: ["defer"],
+  notifications: ["defer"],
+  share: ["skip", "defer"],
+  completion: [],
+};
+
+const EXIT_LABELS = { skip: "onboardingSkip", defer: "onboardingRemindLater" } as const;
+
 const STEP_LOOK: Record<OnboardingStep, { wash: JourneyWash; icon: Icon }> = {
   welcome: { wash: "talk", icon: SparkleIcon },
   profile: { wash: "activity", icon: UserIcon },

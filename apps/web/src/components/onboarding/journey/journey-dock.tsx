@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
 
-interface DockAction {
+export interface DockAction {
   label: string;
   onClick: () => void;
+  /** A way out rather than another answer: drawn without a fill. */
+  quiet?: boolean;
 }
 
 type DockPrimary = {
@@ -29,6 +31,8 @@ export interface JourneyDockActions {
   secondary?: DockAction;
   /** Overrides the journey's Back while a step is inside one of its own parts. */
   onBack?: () => void;
+  /** The step's ways out (skip, remind me later), quiet at the leading edge. */
+  exits?: readonly DockAction[];
   pending?: boolean;
 }
 
@@ -37,6 +41,7 @@ export interface JourneyDockHost {
   slot: HTMLElement | null;
   setTaken: (taken: boolean) => void;
   onBack?: () => void;
+  exits?: readonly DockAction[];
   pending: boolean;
 }
 
@@ -58,6 +63,7 @@ export function JourneyDock(actions: JourneyDockActions) {
     <DockRow
       {...actions}
       onBack={actions.onBack ?? host.onBack}
+      exits={actions.exits ?? host.exits}
       pending={actions.pending || host.pending}
     />,
     host.slot,
@@ -65,32 +71,55 @@ export function JourneyDock(actions: JourneyDockActions) {
 }
 
 /**
- * Back at the leading edge, the one way forward at the trailing edge, so Back never
- * stands where Continue is expected. Leaving for later lives in the stage's header.
+ * The step's quiet ways out at the leading edge; Back and the one way forward at the
+ * trailing edge, so neither stands where the other is expected.
  */
-export function DockRow({ primary, secondary, onBack, pending = false }: JourneyDockActions) {
+export function DockRow({
+  primary,
+  secondary,
+  onBack,
+  exits = [],
+  pending = false,
+}: JourneyDockActions) {
   const { t } = useLocale();
-  if (!primary && !secondary && !onBack) return null;
+  if (!primary && !secondary && !onBack && exits.length === 0) return null;
   return (
-    <div className="flex items-center gap-2">
-      {onBack && (
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-lg"
-          aria-label={t("onboardingBack")}
-          disabled={pending}
-          onClick={onBack}
-          className="shrink-0"
-        >
-          <CaretLeftIcon aria-hidden="true" weight="bold" />
-        </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      {exits.length > 0 && (
+        <div className="-ml-3 flex shrink-0 gap-1">
+          {exits.map((exit) => (
+            <Button
+              key={exit.label}
+              type="button"
+              variant="ghost"
+              size="lg"
+              disabled={pending}
+              onClick={exit.onClick}
+              className="px-3"
+            >
+              {exit.label}
+            </Button>
+          ))}
+        </div>
       )}
       <div className="ml-auto flex min-w-0 flex-1 justify-end gap-2 lg:flex-none">
+        {onBack && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label={t("onboardingBack")}
+            disabled={pending}
+            onClick={onBack}
+            className="shrink-0"
+          >
+            <CaretLeftIcon aria-hidden="true" weight="bold" />
+          </Button>
+        )}
         {secondary && (
           <Button
             type="button"
-            variant="secondary"
+            variant={secondary.quiet ? "ghost" : "secondary"}
             size="lg"
             disabled={pending}
             onClick={secondary.onClick}

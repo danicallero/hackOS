@@ -10,7 +10,7 @@ import { ToggleRightIcon } from "@phosphor-icons/react/dist/csr/ToggleRight";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChoiceCard } from "@/components/common/choice-card";
+import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
@@ -147,6 +147,7 @@ export function PublicProfileCard({
   const formId = useId();
   const partHeading = usePartHeading(phase);
   const [savingChoice, setSavingChoice] = useState<"create" | "hidden" | null>(null);
+  const [answer, setAnswer] = useState<"create" | "hidden" | null>(null);
   const pending = savingChoice !== null;
   const [photoBusy, setPhotoBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -413,18 +414,32 @@ export function PublicProfileCard({
                   >
                     {t("networkingOnboardingQuestion")}
                   </h2>
-                  <ChoiceCard
-                    icon={IdentificationBadgeIcon}
-                    title={t("networkingOnboardingSetUp")}
-                    body={t("networkingOnboardingSetUpBody")}
-                    onSelect={() => setPhase("shows")}
-                  />
-                  <ChoiceCard
-                    icon={EyeSlashIcon}
-                    title={t("networkingOnboardingHidden")}
-                    body={t("networkingOnboardingHiddenBody")}
-                    loading={savingChoice === "hidden"}
-                    onSelect={() => void submitChoice(false)}
+                  <ChoiceGroup labelledBy="networking-question" className="space-y-3">
+                    <ChoiceCard
+                      icon={IdentificationBadgeIcon}
+                      title={t("networkingOnboardingSetUp")}
+                      body={t("networkingOnboardingSetUpBody")}
+                      checked={answer === "create"}
+                      disabled={pending}
+                      onSelect={() => setAnswer("create")}
+                    />
+                    <ChoiceCard
+                      icon={EyeSlashIcon}
+                      title={t("networkingOnboardingHidden")}
+                      body={t("networkingOnboardingHiddenBody")}
+                      checked={answer === "hidden"}
+                      disabled={pending}
+                      onSelect={() => setAnswer("hidden")}
+                    />
+                  </ChoiceGroup>
+                  <JourneyDock
+                    primary={{
+                      label: t("onboardingContinue"),
+                      disabled: !answer,
+                      loading: savingChoice === "hidden",
+                      onClick: () =>
+                        answer === "hidden" ? void submitChoice(false) : setPhase("shows"),
+                    }}
                   />
                 </section>
               </div>

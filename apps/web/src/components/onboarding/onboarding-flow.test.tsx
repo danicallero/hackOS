@@ -394,19 +394,47 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
-  it("leaves from every step the same way, putting it off only while the server allows it", async () => {
-    mocks.read.mockResolvedValue(
-      journey({ mentor_profile: step("mentor_profile", "completed", []) }),
-    );
+  it("puts off a step the event needs, and only lets the share step be skipped", async () => {
+    const base = journey();
+    mocks.read.mockResolvedValue({
+      ...base,
+      steps: [
+        ...base.steps.filter((item) => item.step !== "completion"),
+        step("share", "pending"),
+        step("completion", "pending"),
+      ],
+    });
     await mount();
-    await click("onboardingFinishLater");
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+    const text = (label: string) =>
+      [...container.querySelectorAll("button")].some((b) => b.textContent === label);
+    expect(text("onboardingRemindLater")).toBe(true);
+    expect(text("onboardingSkip")).toBe(false);
+    await click("onboardingRemindLater");
     expect(mocks.decide).toHaveBeenCalledWith("networking", "defer");
-    expect(mocks.push).toHaveBeenCalledWith("/event");
+    expect(mocks.push).not.toHaveBeenCalled();
 
-    mocks.decide.mockClear();
+    expect(container.querySelector("h1")?.textContent).toBe("title:mentor_profile");
+    await click("onboardingRemindLater");
+    expect(container.querySelector("h1")?.textContent).toBe("title:share");
+    await click("onboardingSkip");
+    expect(mocks.decide).toHaveBeenCalledWith("share", "skip");
+  });
+
+  it("offers the way out only on the overview, returning where the person came from", async () => {
+    const finishLater = () =>
+      [...container.querySelectorAll("button")].find(
+        (b) => b.textContent === "onboardingFinishLater",
+      );
+    window.history.replaceState(null, "", "/onboarding?next=/event/7");
+    await mountIntro();
+    expect(finishLater()).toBeDefined();
+    await click("onboardingContinue");
+    expect(container.querySelector("h1")?.textContent).toBe("title:networking");
+    expect(finishLater()).toBeUndefined();
+
     act(() => root.unmount());
     root = createRoot(container);
-    window.history.replaceState(null, "", "/onboarding?step=mentor_profile&next=/event/7");
     await mountIntro();
     await click("onboardingFinishLater");
     expect(mocks.decide).not.toHaveBeenCalled();

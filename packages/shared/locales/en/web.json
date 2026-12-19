@@ -4837,6 +4837,8 @@
   "shareConfirmPlace": "Confirm your place",
   "appStoreNotice": "Get or update the hackOS app.",
   "openAppStore": "Open App Store",
+  "onboardingRemindLater": "Remind me later",
+  "onboardingSkip": "Skip",
   "onboardingFinishLater": "Finish later",
   "onboardingJoiningAsParticipant": "You're joining as a participant.",
   "onboardingJoiningAsMentor": "You're joining as a mentor.",

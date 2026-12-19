@@ -1892,15 +1892,17 @@ architecture: [`mobile.md`](./mobile.md).**
   screen, the large drifting symbol, progress segments and the docked actions come
   from mobile; canvas, cards, fields and buttons are the web's own in both themes.
   It speaks for the event, so its header carries the edition lockup
-  (`EventLockup`, `BRAND_EVENT_LOCKUP`) instead of the hackOS wordmark, with the
-  journey's only way out, "Finish later", beside it. The dock is Back at the
-  leading edge and one primary at the trailing edge, disabled until the step can
-  be finished; declines are choice cards, never extra footer links.
+  (`EventLockup`, `BRAND_EVENT_LOCKUP`) instead of the hackOS wordmark, alone:
+  no control sits beside it. A step's dock is its quiet ways out (Skip, Remind me
+  later, by step policy) at the leading edge, then Back and one primary at the
+  trailing edge, disabled until the step can be finished; declines are
+  single-choice cards answered with Continue, never extra footer links. The
+  overview has a quiet "Finish later" beside Start.
   Each step tints the canvas flat with its `--schedule-*` category, which also
   colours the symbol, the progress and the icons that explain a step; no gradient,
   white-on-colour text or control variants. From 64rem the lockup, title,
   progress and lead take a left column and the step the right one; below that it is
-  one column. The stage owns Back and "Finish later", so both sit in the same place
+  one column. The stage owns Back and the ways out, so they sit in the same place
   even while a step loads or fails; a step supplies only its primary. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
