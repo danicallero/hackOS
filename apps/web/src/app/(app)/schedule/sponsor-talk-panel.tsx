@@ -47,9 +47,9 @@ const NEW_TALK = "new";
 export function SponsorTalkPanel({
   talk,
   booked,
-  company,
   hours,
   withoutHour,
+  company,
   representatives,
   onTalk,
   onBookOnly,
@@ -59,12 +59,12 @@ export function SponsorTalkPanel({
   talk: SponsorTalk;
   /** The company already holds the hour; otherwise saving books it. */
   booked: boolean;
-  /** Who it is for, named where the person acts for several companies (H44). */
-  company?: string;
   /** Hours the talk can take, its current one included. */
   hours: SponsorSlot[];
   /** Talks already written that the hour being booked can be for. */
   withoutHour: SponsorActivity[];
+  /** The company the talk is for. */
+  company: string;
   representatives: { userId: number; name: string }[];
   onTalk: (activity: SponsorActivity | null) => void;
   onBookOnly: (slot: SponsorSlot) => Promise<void>;

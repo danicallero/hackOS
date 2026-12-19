@@ -21,9 +21,11 @@ represents in the viewed edition by name (empty for nobody). On the web:
 - In Logistics, Merchandising and Challenges show every company the person
   represents as its own editable group, with the company column naming each
   row's owner and a company picker on new rows. RSVP lists each company's
-  members under its name. Talks acts for one company at a time, chosen in the
-  page header; the booking panel names it, and an hour another of the person's
-  companies holds shows that company's name and switches to it when pressed.
+  members under its name. Talks acts for one company at a time: the Logistics
+  page picks it in the header and passes it to `SponsorScheduleTab` as
+  `company`, with the person's other companies as `siblings`; the booking panel
+  names the company, and an hour a sibling holds shows that company's name and
+  switches to it when pressed.
   `?company=<id>` preselects one of the person's companies (Talks) or filters by
   it (the other views).
 - Accepting a sponsor invite on an existing account (`POST

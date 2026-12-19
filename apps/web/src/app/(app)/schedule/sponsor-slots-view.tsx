@@ -6,19 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { HeaderActions } from "@/components/common/header-actions";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -43,25 +34,20 @@ interface Company {
 
 /**
  * H68/H69: a company books an hour and says what it gives there. Content only,
- * so whatever hosts it supplies the page and the heading. A person who
- * represents several companies acts for one at a time, chosen in the header (H44).
+ * so whatever hosts it supplies the page and the heading. `company` is the one
+ * being planned for; `siblings` are the other companies the same person
+ * represents, whose hours `onCompany` switches to (H44).
  */
 export function SponsorScheduleTab({
-  companies,
-  companyId,
+  company,
+  siblings = [],
+  onCompany,
 }: {
-  companies: Company[];
-  /** Opened from a link about this company. */
-  companyId?: number;
+  company: Company;
+  siblings?: Company[];
+  onCompany?: (id: number) => void;
 }) {
   const { t, language } = useLocale();
-  const [chosen, setChosen] = usePersistedState<number | null>("sponsor-talks:company", null);
-  useEffect(() => {
-    if (companyId !== undefined) setChosen(companyId);
-  }, [companyId, setChosen]);
-  const company =
-    companies.find((option) => option.id === (companyId ?? chosen)) ?? (companies[0] as Company);
-  const many = companies.length > 1;
   const { data, error, refetch } = useLiveQuery(
     () => sponsorSlotsApi.workspaceOf(company.id),
     REALTIME_SCOPES.PUBLIC_CONTENT,
@@ -85,48 +71,21 @@ export function SponsorScheduleTab({
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
-  const picker = many && (
-    <HeaderActions>
-      <Select
-        value={String(company.id)}
-        onValueChange={(value) => {
-          setOpen(null);
-          setChosen(Number(value));
-        }}
-      >
-        <SelectTrigger className="w-56 max-w-full" aria-label={t("colEnterprise")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {companies.map((option) => (
-            <SelectItem key={option.id} value={String(option.id)}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </HeaderActions>
-  );
-
   // A switch shows the chosen company's hours only once they have arrived.
   if (!data || data.enterpriseId !== company.id) {
     if (!error)
       return (
         <div className="max-w-3xl space-y-4">
-          {picker}
           <Skeleton className="h-8 w-72" />
           <Skeleton className="h-64 w-full" />
         </div>
       );
     const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
-      <>
-        {picker}
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-          onRetry={transient ? () => refetch() : undefined}
-        />
-      </>
+      <ContextualError
+        message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
+        onRetry={transient ? () => refetch() : undefined}
+      />
     );
   }
 
@@ -183,16 +142,14 @@ export function SponsorScheduleTab({
         onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
       };
     }
-    const sibling = companies.find(
-      (option) => option.id === slot.claimedBy?.id && option.id !== enterpriseId,
-    );
+    const sibling = siblings.find((option) => option.id === slot.claimedBy?.id);
     if (sibling) {
       const theirTalk = theirs.find((activity) => activity.scheduleId === slot.id);
       return {
         state: "other",
         name: sibling.name,
         detail: theirTalk && resolveScheduleText(theirTalk, language).title,
-        onPress: () => setChosen(sibling.id),
+        onPress: onCompany && (() => onCompany(sibling.id)),
       };
     }
     if (slot.claimedBy.id !== enterpriseId) {
@@ -222,7 +179,6 @@ export function SponsorScheduleTab({
 
   return (
     <div ref={top} className="max-w-3xl space-y-10">
-      {picker}
       {instructions.notice}
       {talks.length > 0 && (
         <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
@@ -294,9 +250,9 @@ export function SponsorScheduleTab({
           key={talk.activity?.id ?? "new"}
           talk={talk}
           booked={booked}
-          company={many ? company.name : undefined}
           hours={hoursFor(talk)}
           withoutHour={talk.slot && !booked ? withoutHour : []}
+          company={company.name}
           representatives={data.representatives}
           onTalk={(activity) => setOpen({ kind: "talk", talk: { ...talk, activity } })}
           onClose={() => setOpen(null)}

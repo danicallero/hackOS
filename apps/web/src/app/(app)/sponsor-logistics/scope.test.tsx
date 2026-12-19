@@ -65,6 +65,8 @@ async function open(search: string) {
     views: [...container.querySelectorAll("nav a, [role=navigation] a")].map((a) => a.textContent),
     content: container.querySelector("main")?.textContent,
     denied: container.textContent?.includes("noAccessTitle"),
+    picker:
+      container.querySelector('[role="combobox"][aria-label="colEnterprise"]')?.textContent ?? null,
   };
   act(() => root.unmount());
   return result;
@@ -87,9 +89,9 @@ describe("whose data Logistics shows (H8, H55)", () => {
       views: ALL,
       content: 'merch {"scope":{"companies":[{"id":7,"name":"Acme"}]}}',
     });
-    expect((await open("tab=schedule")).content).toBe(
-      'own-talks {"companies":[{"id":7,"name":"Acme"}]}',
-    );
+    const talks = await open("tab=schedule");
+    expect(talks.content).toBe('own-talks {"company":{"id":7,"name":"Acme"},"siblings":[]}');
+    expect(talks.picker).toBeNull();
   });
 
   it("gives a member of several companies all of them, one view at a time for talks", async () => {
@@ -103,9 +105,11 @@ describe("whose data Logistics shows (H8, H55)", () => {
     expect((await open("tab=challenges&company=8")).content).toBe(
       `challenges {"scope":{"companies":${companies}},"companyId":8}`,
     );
-    expect((await open("tab=schedule&company=8")).content).toBe(
-      `own-talks {"companies":${companies},"companyId":8}`,
+    const talks = await open("tab=schedule&company=8");
+    expect(talks.content).toBe(
+      'own-talks {"company":{"id":8,"name":"Globex"},"siblings":[{"id":7,"name":"Acme"}]}',
     );
+    expect(talks.picker).toBe("Globex");
     expect((await open("tab=merch&company=99")).content).toBe(
       `merch {"scope":{"companies":${companies}}}`,
     );

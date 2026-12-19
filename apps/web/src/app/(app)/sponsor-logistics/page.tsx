@@ -4,10 +4,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { HeaderActions } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -67,13 +76,57 @@ function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
   if (data.length === 0) return <EmptyState title={t("noEnterpriseAssigned")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
-  if (tab === "schedule") return <SponsorScheduleTab companies={companies} companyId={companyId} />;
+  if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;
   return (
     <ScopedView
       tab={tab}
       scope={{ companies }}
       companyId={companies.length > 1 ? companyId : undefined}
     />
+  );
+}
+
+type Company = { id: number; name: string };
+
+/** Talks are booked for one company at a time, picked in the header when there are several (H44, H68). */
+function CompanyTalks({ companies, companyId }: { companies: Company[]; companyId?: number }) {
+  const { t } = useLocale();
+  const [chosen, setChosen] = usePersistedState<number | null>("sponsor-talks:company", null);
+  const [linked, setLinked] = useState(companyId);
+  useEffect(() => {
+    if (companyId !== undefined) setChosen(companyId);
+  }, [companyId, setChosen]);
+  const choose = (id: number) => {
+    setLinked(undefined);
+    setChosen(id);
+  };
+  const company =
+    companies.find((option) => option.id === (linked ?? chosen)) ?? (companies[0] as Company);
+  return (
+    <>
+      {companies.length > 1 && (
+        <HeaderActions>
+          <Select value={String(company.id)} onValueChange={(value) => choose(Number(value))}>
+            <SelectTrigger className="w-56 max-w-full" aria-label={t("colEnterprise")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {companies.map((option) => (
+                <SelectItem key={option.id} value={String(option.id)}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </HeaderActions>
+      )}
+      <SponsorScheduleTab
+        key={company.id}
+        company={company}
+        siblings={companies.filter((option) => option.id !== company.id)}
+        onCompany={choose}
+      />
+    </>
   );
 }
 
