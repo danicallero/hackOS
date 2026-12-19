@@ -52,6 +52,11 @@ export interface NavItem {
   hideWithoutGallery?: boolean;
   /** Hidden until the caller actually has a project of their own (issue #424). */
   hideIfNoProject?: boolean;
+  /**
+   * Hidden from a sponsor representative who is not also building a project:
+   * their company's projects and the gallery are in the Projects workspace (H55).
+   */
+  hideForSponsorRep?: boolean;
   /** Hidden until the caller actually has a queue entry of their own (issue #424). */
   hideIfNoQueueItems?: boolean;
   /** Dynamic Statistics ACL may expose the workspace without a global capability. */
@@ -146,6 +151,7 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
   if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
+  if (item.hideForSponsorRep && ctx.isSponsorRep && !ctx.hasProject) return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
   if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
@@ -413,12 +419,19 @@ export const PERSONAL_NAV: NavItem[] = [
     icon: FolderSimpleIcon,
     activePaths: ["/gallery"],
     hideWithoutGallery: true,
+    hideForSponsorRep: true,
   },
   // Event diary (#935): people saved by scanning their badge and sponsor
   // stands. Like the API, it needs current event access only.
   { title: "diary", href: "/people", icon: AddressBookIcon, hideForPureApplicant: true },
-  // Participant-facing: everyone can apply (H12-H15). No capability gate.
-  { title: "myApplications", href: "/my-applications", icon: FileTextIcon },
+  // Participant-facing: everyone can apply (H12-H15). No capability gate;
+  // a sponsor representative attends through their company instead.
+  {
+    title: "myApplications",
+    href: "/my-applications",
+    icon: FileTextIcon,
+    hideForSponsorRep: true,
+  },
   {
     title: "myProfile",
     href: "/settings/profile",

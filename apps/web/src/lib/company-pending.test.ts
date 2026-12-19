@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Challenge } from "./challenges";
-import { type CompanyPendingInput, companyPending, isOverdue } from "./company-pending";
+import {
+  type CompanyPendingInput,
+  companyPending,
+  isOverdue,
+  nextPending,
+} from "./company-pending";
 
 const challenge = (values: Partial<Challenge> = {}): Challenge => ({
   id: 3,
@@ -27,8 +32,18 @@ const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput =
   talks: null,
   merchCount: 0,
   team: null,
+  self: null,
+  helper: null,
   dueDate: { challenges: null, merch: null, schedule: null },
-  hrefs: { talks: "/talks", merch: "/merch", rsvp: "/rsvp" },
+  hrefs: {
+    talks: "/talks",
+    merch: "/merch",
+    rsvp: "/rsvp",
+    team: "/team",
+    dietary: "/dietary",
+    attendance: "/attendance",
+    helper: "/helper",
+  },
   ...values,
 });
 
@@ -82,9 +97,9 @@ describe("companyPending (H73)", () => {
   it("counts colleagues who still owe an answer, among those asked", () => {
     const team = {
       members: [
-        { items: [{ answer: "yes" }] },
-        { items: [{ answer: null }, { answer: "no" }] },
-        { items: [] },
+        { userId: 1, items: [{ answer: "yes" }] },
+        { userId: 2, items: [{ answer: null }, { answer: "no" }] },
+        { userId: 3, items: [] },
       ],
     };
     const rsvp = companyPending(input({ team })).find((item) => item.key === "rsvp");
@@ -95,7 +110,9 @@ describe("companyPending (H73)", () => {
       href: "/rsvp",
     });
     expect(
-      companyPending(input({ team: { members: [{ items: [] }] } })).some((i) => i.key === "rsvp"),
+      companyPending(input({ team: { members: [{ userId: 1, items: [] }] } })).some(
+        (i) => i.key === "rsvp",
+      ),
     ).toBe(false);
   });
 
@@ -114,6 +131,83 @@ describe("companyPending (H73)", () => {
       ["talk", false],
       ["merch", true],
     ]);
+  });
+});
+
+describe("a member's own steps (H43, H61, #933)", () => {
+  const team = (...answers: (string | null)[][]) => ({
+    members: answers.map((items, index) => ({
+      userId: index + 1,
+      items: items.map((answer) => ({ answer })),
+    })),
+  });
+  const find = (values: Partial<CompanyPendingInput>, key: string) =>
+    companyPending(input({ merchCount: 1, ...values })).find((item) => item.key === key);
+
+  it("asks a member alone in the company to invite colleagues, then counts them", () => {
+    const self = { userId: 1, dietaryMissing: false };
+    expect(find({ team: team([]), self }, "team")).toMatchObject({
+      done: false,
+      status: "companyTeamInvite",
+      href: "/team",
+    });
+    expect(find({ team: team([], []), self }, "team")).toMatchObject({
+      done: true,
+      status: "companyTeamMembers",
+      statusVars: { count: 2 },
+    });
+  });
+
+  it("leaves the team and personal steps out for staff", () => {
+    const keys = companyPending(input({ team: team([], []) })).map((item) => item.key);
+    expect(keys).not.toContain("team");
+    expect(keys).not.toContain("self");
+  });
+
+  it("asks for allergies first, then the member's own unanswered activities", () => {
+    expect(
+      find({ self: { userId: 1, dietaryMissing: true }, team: team([null]) }, "self"),
+    ).toMatchObject({
+      done: false,
+      status: "companySelfDietary",
+      href: "/dietary",
+    });
+    expect(
+      find({ self: { userId: 1, dietaryMissing: false }, team: team([null], ["yes"]) }, "self"),
+    ).toMatchObject({
+      done: false,
+      status: "companySelfRsvp",
+      href: "/attendance",
+    });
+    expect(
+      find({ self: { userId: 2, dietaryMissing: false }, team: team([null], ["yes"]) }, "self"),
+    ).toMatchObject({
+      done: true,
+      status: "companySelfDone",
+    });
+  });
+
+  it("asks a helper to publish their profile to get the teams' requests", () => {
+    expect(find({ helper: { published: false } }, "helper")).toMatchObject({
+      done: false,
+      status: "companyHelpOff",
+      href: "/helper",
+    });
+    expect(find({ helper: { published: true } }, "helper")).toMatchObject({ done: true });
+    expect(find({}, "helper")).toBeUndefined();
+  });
+
+  it("picks the nearest deadline as the next step, and nothing once all is done", () => {
+    const items = companyPending(
+      input({
+        self: { userId: 1, dietaryMissing: true },
+        talks: [],
+        dueDate: { challenges: null, merch: null, schedule: "2027-01-20" },
+      }),
+    );
+    expect(nextPending(items)?.key).toBe("talk");
+    expect(nextPending(companyPending(input({ merchCount: 1 })))).toBeNull();
+    expect(nextPending(null)).toBeNull();
   });
 });
 

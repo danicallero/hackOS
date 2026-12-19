@@ -149,20 +149,26 @@ describe("event diary (#934, #935)", () => {
 describe("personal projects (issue #424, #852)", () => {
   it("keeps My projects visible before either a project or queue exists", () => {
     const participant = contextFor([], { hasProject: false, hasQueueItems: false });
-    const sponsor = contextFor([], {
-      isSponsorRep: true,
-      hasProject: false,
-      hasQueueItems: false,
-    });
-    for (const ctx of [participant, sponsor]) {
-      const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, ctx)).map(
-        (item) => item.href,
-      );
-      // #852 planning happens before a project exists, so its shared entry
-      // must remain reachable for every admitted participant.
-      expect(visible).toContain("/my-project");
-      expect(visible).not.toContain("/my-queue");
-    }
+    const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, participant)).map(
+      (item) => item.href,
+    );
+    // #852 planning happens before a project exists, so its shared entry
+    // must remain reachable for every admitted participant.
+    expect(visible).toContain("/my-project");
+    expect(visible).not.toContain("/my-queue");
+  });
+
+  it("leaves a sponsor representative their company's places, not an attendee's (#424, H55)", () => {
+    const visibleFor = (hasProject: boolean) =>
+      PERSONAL_NAV.filter((item) =>
+        isNavItemVisible(
+          item,
+          contextFor([], { isSponsorRep: true, hasProject, hasQueueItems: false }),
+        ),
+      ).map((item) => item.href);
+    expect(visibleFor(false)).not.toContain("/my-project");
+    expect(visibleFor(false)).not.toContain("/my-applications");
+    expect(visibleFor(true)).toEqual(expect.arrayContaining(["/my-project", "/my-applications"]));
   });
 
   it("keeps My projects visible whether the caller has a project or queue data", () => {

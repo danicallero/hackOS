@@ -187,7 +187,10 @@ workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
 nearest deadline, linking to its page. A representative of several companies
 keeps **Enterprises**, which lists their companies; see
 [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
-Everyone else's navigation is unchanged.
+A representative who is not also building a project does not see the personal
+**Projects** and **My applications** entries: their company's projects and the
+gallery live in the Projects workspace, and they attend through their company
+(`hideForSponsorRep`). Everyone else's navigation is unchanged.
 
 `BackLink` names the previous in-app page by the `main h1` captured when it was
 left, except an immersive page (`data-immersive-page`, the onboarding intro):

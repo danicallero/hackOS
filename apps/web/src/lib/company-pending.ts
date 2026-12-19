@@ -40,7 +40,13 @@ const CHALLENGE_DONE: Record<ReturnType<typeof challengeState>, MessageKey> = {
 };
 
 export interface TeamAnswers {
-  members: { items: { answer: unknown }[] }[];
+  members: { userId: number; items: { answer: unknown }[] }[];
+}
+
+/** The viewer's own part as a member of the company: their answers and dietary data (H43, #933). */
+export interface CompanySelf {
+  userId: number;
+  dietaryMissing: boolean;
 }
 
 export interface CompanyPendingInput {
@@ -50,9 +56,22 @@ export interface CompanyPendingInput {
   /** Null while the company has no hour to book and no talk. */
   talks: { slot: SponsorSlot | null; activity: { id: number } | null }[] | null;
   merchCount: number;
+  /** Every member of the company with what they were asked; only its own members read it (H55). */
   team: TeamAnswers | null;
+  /** Null for staff, who are not a member, and for a member without event access. */
+  self: CompanySelf | null;
+  /** Null unless the viewer may offer help to teams (H61). */
+  helper: { published: boolean } | null;
   dueDate: { challenges: string | null; merch: string | null; schedule: string | null };
-  hrefs: { talks: string; merch: string; rsvp: string };
+  hrefs: {
+    talks: string;
+    merch: string;
+    rsvp: string;
+    team: string;
+    dietary: string;
+    attendance: string;
+    helper: string;
+  };
 }
 
 function challengeItem(
@@ -94,13 +113,57 @@ function talkItem(
   };
 }
 
+/** Colleagues fill in their own allergies and answers, so the first step is bringing them in. */
+function teamItem(team: TeamAnswers, href: string): PendingItem {
+  const count = team.members.length;
+  const done = count > 1;
+  return {
+    key: "team",
+    name: { key: "companyStepTeam" },
+    done,
+    status: done ? "companyTeamMembers" : "companyTeamInvite",
+    statusVars: done ? { count } : undefined,
+    href,
+    dueDate: null,
+  };
+}
+
+function selfItem(
+  self: CompanySelf,
+  team: TeamAnswers | null,
+  hrefs: CompanyPendingInput["hrefs"],
+): PendingItem {
+  const own = team?.members.find((member) => member.userId === self.userId);
+  const unanswered = own?.items.some((item) => item.answer === null) ?? false;
+  const step = self.dietaryMissing ? "dietary" : unanswered ? "attendance" : null;
+  return {
+    key: "self",
+    name: { key: "companyStepYou" },
+    done: step === null,
+    status:
+      step === "dietary" ? "companySelfDietary" : step ? "companySelfRsvp" : "companySelfDone",
+    href: step === "attendance" ? hrefs.attendance : hrefs.dietary,
+    dueDate: null,
+  };
+}
+
+/** The pending item to do first: the nearest deadline, then the list's own order (H73). */
+export function nextPending(items: PendingItem[] | null): PendingItem | null {
+  return items?.find((item) => !item.done) ?? null;
+}
+
 /**
  * Everything a company keeps for the event, what each still needs and where to
  * resolve it, pending first and the nearest deadline first (H71, H73).
  */
 export function companyPending(input: CompanyPendingInput): PendingItem[] {
-  const items: PendingItem[] = input.challenges.map((challenge) =>
-    challengeItem(challenge, input.canPublish, input.dueDate.challenges),
+  const items: PendingItem[] = [];
+  if (input.team && input.self) items.push(teamItem(input.team, input.hrefs.team));
+  if (input.self) items.push(selfItem(input.self, input.team, input.hrefs));
+  items.push(
+    ...input.challenges.map((challenge) =>
+      challengeItem(challenge, input.canPublish, input.dueDate.challenges),
+    ),
   );
   if (input.talks) items.push(talkItem(input.talks, input.hrefs.talks, input.dueDate.schedule));
   const hasMerch = input.merchCount > 0;
@@ -125,6 +188,17 @@ export function companyPending(input: CompanyPendingInput): PendingItem[] {
       status: silent === 0 ? "pendingTeamAnswered" : "pendingTeamSilent",
       statusVars: { count: silent, total: asked.length },
       href: input.hrefs.rsvp,
+      dueDate: null,
+    });
+  }
+  if (input.helper) {
+    const { published } = input.helper;
+    items.push({
+      key: "helper",
+      name: { key: "companyStepHelp" },
+      done: published,
+      status: published ? "companyHelpOn" : "companyHelpOff",
+      href: input.hrefs.helper,
       dueDate: null,
     });
   }

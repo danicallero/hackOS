@@ -167,7 +167,7 @@ export function ActivityName({ item }: { item: AskedActivity["item"] }) {
   );
 }
 
-/** A person's name, with the link to change the viewer's own answers. */
+/** A person's name, with the link to change the viewer's own answers when they were asked any. */
 export function PersonCell({ member, description }: { member: Member; description?: string }) {
   const { t } = useLocale();
   const me = useMe();
@@ -190,12 +190,14 @@ export function PersonCell({ member, description }: { member: Member; descriptio
         {member.userId === me?.id && (
           <span className="block font-normal text-muted-foreground text-xs">
             {t("sponsorRsvpYou")}
-            <Link
-              href="/settings/profile?tab=attendance"
-              className="block text-foreground underline underline-offset-2"
-            >
-              {t("sponsorRsvpChangeMine")}
-            </Link>
+            {member.items.length > 0 && (
+              <Link
+                href="/settings/profile?tab=attendance"
+                className="block text-foreground underline underline-offset-2"
+              >
+                {t("sponsorRsvpChangeMine")}
+              </Link>
+            )}
           </span>
         )}
       </span>

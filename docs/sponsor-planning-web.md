@@ -8,22 +8,38 @@ dialogs. The header holds the logo (opens its dialog), name, kind, website,
 description, a link for each of those still missing, the publication state (a
 button for staff, text for representatives) and **Edit**.
 
-Below, **Pending** lists what the company still has to do, nearest deadline
-first, each row linking to where it is resolved: a challenge's next step
-(description, public criteria, a prize, the judging questionnaire, and, for
-staff only, publishing; H45), a talk with no hour, no hour booked or no
-content, merchandising with no items, and, for representatives, how many
-colleagues have not answered the meals and activities offered to them. A row
-shows the deadline the organisation set for that page (Challenges,
-Merchandising or Talks), or since when it is overdue. With
-nothing left, the section says so in one line.
+Below, **Before the event** lists everything the company prepares, one row
+per step, each linking to where it is done: what is left first, nearest
+deadline first, then what is done. A circle marks a step still to do and a
+filled check a done one, so the list doubles as the company's progress. Steps:
 
-**Challenges** then lists each challenge with a description excerpt, its
-prizes and its state at the row's end; for a representative an unpublished
-challenge reads "Hidden". **Talks** shows the company's hours and talks and links to
-Logistics; it is omitted when there is nothing to show or book.
-**Merchandising** and **Members** sit beside them (below on narrow screens),
-then **Tags** for staff or the sponsor **FAQ** for representatives.
+- **Team** (representatives only): how many people the company has, or, while
+  the representative is alone, to invite colleagues; it opens Members, whose
+  invitation link brings them in, since each person gives their own allergies
+  and answers.
+- **Your details** (representatives with event access): their own allergies
+  (Preferences), then the meals and activities still unanswered
+  (Profile, RSVP).
+- Each challenge's next step (description, public criteria, a prize, the
+  judging questionnaire, and, for staff only, publishing; H45), or its state
+  once nothing is missing; for a representative an unpublished challenge reads
+  "Hidden".
+- **Talks**: no hour booked, a talk with no hour, or no content; omitted when
+  there is nothing to show or book.
+- **Merchandising**: no items, or how many there are.
+- **Team answers** (representatives only): how many colleagues have not
+  answered the meals and activities offered to them.
+- **Technical help** (representatives who may offer help, H61): whether their
+  helper profile is published, which is what makes the help desk send them the
+  teams' requests; it opens the profile's Mentoring tab.
+
+A row shows the deadline the organisation set for that page (Challenges,
+Merchandising or Talks), or since when it is overdue. **Members** sits beside
+the list (below on narrow screens), then **Tags** for staff or the sponsor
+**FAQ** for representatives.
+
+Home's **For you** shows a representative of one company the first row still
+to do, by name with what it needs and its deadline, and **Complete** opens it.
 
 The Details, Logo and Publication dialogs each save only their own fields. Each
 logo variant has its own preview with upload, removal (both immediate) and an
@@ -52,7 +68,7 @@ control as before.
 Each planning page's settings (the gear in Logistics) also hold a **Deadline**,
 a calendar day stored as `sponsor_page_instructions.due_on` and served as
 `dueDate` by `GET/PUT /api/sponsor-pages/:page` (H71, H73). It is shown beside
-the page's instructions and in each company's Pending section.
+the page's instructions and in each company's Before the event list.
 
 The Logistics Challenges sheet lists a representative's own companies before
 the others' when sharing is on.
@@ -62,7 +78,7 @@ load challenges through `GET /api/challenges/mine`, managers through
 `GET /api/challenges`; both read merch through `GET /api/sponsor-merch`. The API
 limits a representative to their own companies and the page scopes the result
 to the company being viewed. Accounts without sponsor access do not see the tab.
-The links under Challenges and Merchandising open that Logistics view
+The Talks and Merchandising rows open that Logistics view
 (`/sponsor-logistics`), filtered by the company for sponsor managers.
 
 Activities are not part of this summary until slots own activities (H68-H70).
