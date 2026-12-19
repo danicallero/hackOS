@@ -37,7 +37,7 @@ export function EnterpriseTalks({
       }
     >
       <SectionRecords query={query} failure={t("couldNotLoadSchedule")} empty={null}>
-        {([talks]) => <SponsorTalks talks={talks ?? []} plain />}
+        {([talks]) => <SponsorTalks talks={talks ?? []} />}
       </SectionRecords>
     </PageSection>
   );

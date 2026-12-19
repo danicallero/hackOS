@@ -20,7 +20,7 @@ nothing left, the section says so in one line.
 
 **Challenges** then lists each challenge with a description excerpt, its
 prizes and its state at the row's end; for a representative an unpublished
-challenge reads "Hidden". **Talks** shows the company's hours and talks, their facts as text without icons, and links to
+challenge reads "Hidden". **Talks** shows the company's hours and talks and links to
 Logistics; it is omitted when there is nothing to show or book.
 **Merchandising** and **Members** sit beside them (below on narrow screens),
 then **Tags** for staff or the sponsor **FAQ** for representatives.
