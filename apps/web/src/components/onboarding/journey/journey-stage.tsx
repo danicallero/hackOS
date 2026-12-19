@@ -2,10 +2,11 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Brand } from "@/components/common/brand";
+import { EventLockup } from "@/components/common/brand";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
 import {
+  type DockAction,
   DockRow,
   JourneyDockContext,
   type JourneyDockHost,
@@ -32,11 +33,11 @@ export interface JourneySegment<Id extends string = string> {
 }
 
 /**
- * The full-screen frame every onboarding screen shares: tint, symbol, title,
- * progress, content and the dock. Changing `screen` plays the transition and
- * moves focus to the new title; `order` decides which way it slides. Back and
- * "Remind me later" belong to the stage, so a step that is still loading or
- * failed to load can always be left.
+ * The full-screen frame every onboarding screen shares: the event lockup, tint,
+ * symbol, title, progress, content and the dock. Changing `screen` plays the
+ * transition and moves focus to the new title; `order` decides which way it
+ * slides. Back belongs to the stage, so a step that is still loading or failed to
+ * load can always be left the way it was entered.
  */
 export function JourneyStage<Id extends string>({
   screen,
@@ -49,7 +50,7 @@ export function JourneyStage<Id extends string>({
   current,
   onOpen,
   onBack,
-  onLater,
+  exits,
   pending = false,
   children,
 }: {
@@ -63,7 +64,8 @@ export function JourneyStage<Id extends string>({
   current?: Id;
   onOpen?: (id: Id) => void;
   onBack?: () => void;
-  onLater?: () => void;
+  /** The shown step's ways out, offered beside its forward action. */
+  exits?: readonly DockAction[];
   pending?: boolean;
   children: React.ReactNode;
 }) {
@@ -73,8 +75,8 @@ export function JourneyStage<Id extends string>({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [taken, setTaken] = useState(false);
   const dock = useMemo<JourneyDockHost>(
-    () => ({ slot, setTaken, onBack, onLater, pending }),
-    [slot, onBack, onLater, pending],
+    () => ({ slot, setTaken, onBack, exits, pending }),
+    [slot, onBack, exits, pending],
   );
   const [shown, setShown] = useState<{
     screen: string;
@@ -102,7 +104,7 @@ export function JourneyStage<Id extends string>({
       </div>
       <div className="journey-body">
         <header className="journey-header space-y-5">
-          <Brand className="mb-8 hidden lg:flex" />
+          <EventLockup className="h-6 lg:mb-8 lg:h-7" />
           <h1
             ref={heading}
             tabIndex={-1}
@@ -135,7 +137,7 @@ export function JourneyStage<Id extends string>({
           </JourneyDockContext.Provider>
           <div className="journey-dock">
             <div ref={setSlot} />
-            {!taken && <DockRow onBack={onBack} onLater={onLater} pending={pending} />}
+            {!taken && <DockRow onBack={onBack} exits={exits} pending={pending} />}
           </div>
         </div>
       </div>

@@ -605,32 +605,20 @@ describe("<SocialSharing />", () => {
     expect(button(/Reintentar/)).toBeDefined();
   });
 
-  it("offers Skip until the person acts, then Continue", async () => {
+  it("keeps Continue disabled until an image was downloaded", async () => {
     const onContinue = vi.fn();
-    await mount({ onContinue });
-    expect(button(/Omitir/)).toBeDefined();
-    expect(button(/Continuar/)).toBeUndefined();
+    await mount({ onContinue, guided: true });
+    expect(button(/Omitir/)).toBeUndefined();
+    expect(button(/Continuar/)?.disabled).toBe(true);
     await act(async () => button(/Descargar imagen/)?.click());
+    expect(button(/Continuar/)?.disabled).toBe(false);
     await act(async () => button(/Continuar/)?.click());
     expect(onContinue).toHaveBeenCalledTimes(1);
-  });
-
-  it("reports Skip through onSkip when given, and Continue through onContinue after acting", async () => {
-    const onContinue = vi.fn();
-    const onSkip = vi.fn();
-    await mount({ onContinue, onSkip });
-    await act(async () => button(/Omitir/)?.click());
-    expect(onSkip).toHaveBeenCalledTimes(1);
-    expect(onContinue).not.toHaveBeenCalled();
-    await act(async () => button(/Descargar imagen/)?.click());
-    await act(async () => button(/Continuar/)?.click());
-    expect(onContinue).toHaveBeenCalledTimes(1);
-    expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
   it("omits the footer action when there is no onContinue", async () => {
-    await mount();
-    expect(button(/Omitir|Continuar/)).toBeUndefined();
+    await mount({ guided: true });
+    expect(button(/Continuar/)).toBeUndefined();
   });
 
   it("uses the viewer's language", async () => {

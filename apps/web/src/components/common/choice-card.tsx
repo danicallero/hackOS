@@ -2,9 +2,57 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { useId } from "react";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { Spinner } from "@/components/common/spinner";
 import { cn } from "@/lib/utils";
+
+const NEXT_KEYS: Record<string, number> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
+};
+
+/**
+ * A question answered by picking one `ChoiceCard` with `checked`. The arrow keys move
+ * the answer like any radio group; the step's own primary acts on it.
+ */
+export function ChoiceGroup({
+  label,
+  labelledBy,
+  className,
+  children,
+}: {
+  label?: string;
+  labelledBy?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const step = NEXT_KEYS[event.key];
+    if (!step) return;
+    const radios = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+    ];
+    const at = radios.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    event.preventDefault();
+    const target = radios[(at + step + radios.length) % radios.length];
+    target.focus();
+    target.click();
+  }
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      className={className}
+      onKeyDown={move}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * One answer to a question that is a decision, with its consequence beside it.

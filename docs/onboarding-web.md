@@ -20,9 +20,11 @@ persists each answer. Nothing here gates event access.
   `/onboarding?next=/my-applications/:id` when steps are open
   (`onboardingAfterConfirm`), otherwise it stays on the application.
 - **Overview.** `/onboarding` without `?step=` opens "Welcome to {event}" (the
-  edition's name), the organizer's message when there is one, and every step with
-  its purpose and status. Start opens the first step that needs something; Remind me
-  later goes to the app. Coming back part-way it reads "pick up where you left off"
+  edition's name), who the person joins as (participant, mentor, organizing team,
+  or representative of their companies, from `attendanceKind` on `GET /api/me`
+  and `companies` on `GET /api/me/onboarding`), the organizer's message when there
+  is one, and every step with its purpose and status. Start opens the first step
+  that needs something; Finish later goes to the app. Coming back part-way it reads "pick up where you left off"
   with how many steps are done, and every finished step can be opened to edit it
   (or only viewed, once its data is locked). With nothing open and no `?step=`
   the route redirects to the app home.
@@ -36,16 +38,21 @@ only be read, with who to contact about a mistake. Otherwise food is a choice
 between two cards (no restrictions, or some), and an untouched question is never
 taken for an answer.
 
-RSVP needs every open activity answered to continue ("not sure" is an answer).
-**Mark the rest as "Not sure"** answers the ones still empty in one tap, leaves
-given answers and closed activities alone, and can be undone before saving.
-Continuing with gaps marks each empty activity and moves focus to the first.
+Meals and activities (the RSVP step) lists the offers by day, each with its time,
+place and when answers close. Continue stays unavailable until every open activity
+has an answer ("not sure" is one); there is no bulk "not sure" and no Skip. Leaving through a progress marker with gaps
+marks each empty activity and moves focus to the first.
 
 The public-profile and mentor steps ask first, with the reasons, as cards that
-each say what choosing them means: set it up or do not take part. Setting up then goes through public profile: what it shows, about you,
+each say what choosing them means: set it up or do not take part. Picking one
+enables Continue. Setting up then goes through public profile: what it shows, about you,
 Create profile; mentor: what you help with, then when you expect to be at the
 venue (now or any time before the event), Become a mentor. Reaching the end is
-the opt-in, and the earlier parts stay mounted so nothing typed is lost. Reopening
+the opt-in, and the earlier parts stay mounted so nothing typed is lost. People
+who do not attend as participants (sponsors, mentors, staff) read neutral public
+profile copy: being scanned rather than their wristband, no project switch, "What
+you do" instead of what they study, and no CV, which only reaches sponsors from
+applicants (H56); My profile › Public profile follows the same rule. Reopening
 a finished one starts on its fields. The share step lays the preview above three
 numbered actions (format, photo, post).
 
@@ -53,9 +60,33 @@ Every step shows one progress segment per step, named with its title and status;
 each is a button that opens that step, finished ones included. Back returns to the
 previous part or step, and from the first step to the overview.
 
-**Remind me later** is on every step and on the overview, with one label in one
-place. It records a deferral while the server allows one and otherwise only leaves.
-The completion step has none: finishing is already the way out.
+**One way forward, one way back, quiet ways out.** The dock holds the step's ways
+out at the leading edge, quiet (no fill), and Back plus a single primary at the
+trailing edge: Continue on every step (it saves the step), except the explicit
+opt-ins (Create profile, Become a mentor), Start on the overview and Finish on the
+completion step. The primary is disabled until the step's own completion
+condition holds, never a button that only fails. Nothing sits in the header beside
+the event lockup. **Remind me later** records `defer` and moves on to the next open
+step; **Skip** records `skip`. Each is offered only while the server lists that
+action for the step (`STEP_EXITS` in `onboarding-flow.tsx`):
+
+| Step | Continue is available when | Ways out |
+|---|---|---|
+| Your details | the form is valid (and food answered when asked there) | Remind me later |
+| Food | a card is chosen, or the recorded answer is shown | Remind me later |
+| Public profile | a card is chosen (set it up, or no profile) | Remind me later |
+| Mentor profile | a card is chosen (become a mentor, or not) | Remind me later |
+| Meals and activities | every open activity has an answer ("not sure" counts) | Remind me later |
+| Notifications | always: the defaults are an answer | Remind me later |
+| Share that you're coming | an image was downloaded or shared | Skip, Remind me later |
+
+The public-profile and mentor questions are single-choice cards (radios: a visible
+selected state, arrow keys move the answer); the "no" card then Continue records
+`decline`, which is why those steps have no Skip. Notifications has none because
+Continue with the defaults already finishes it. The overview's quiet **Finish
+later** beside Start leaves to `?next=` (or the app home) without recording a
+decision, so open steps keep the banner up; a failed load offers the same. The
+completion step has no way out: finishing is already the way out.
 
 `/onboarding` (`apps/web/src/app/(app)/onboarding/page.tsx` →
 `components/onboarding/onboarding-flow.tsx`):
@@ -63,14 +94,14 @@ The completion step has none: finishing is already the way out.
 | Step | Content | Persisted answers |
 |---|---|---|
 | `welcome` | Only when the organizer wrote a message (`welcomeMessage` in `GET /api/me/onboarding`): shown on the overview; starting the journey completes it | complete |
-| `profile` | Account photo and identity fields (`PersonalDetails part="identity"`) | complete, defer (skip when optional) |
+| `profile` | Account photo and identity fields (`PersonalDetails part="identity"`) | complete, defer |
 | `dietary` | The dietary answer (`PersonalDetails part="dietary"`) | same |
-| `networking` | The public-profile card: **create** (explicit opt-in), **decline**, **later** | complete / decline / defer, three distinct rows |
-| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may skip or decline it, and declining it ("I won't be a mentor", offered only in this step) drops the step in later editions too | complete, skip, decline, defer |
-| `rsvp` | Per-activity attendance (catering RSVP component); listed while any activity offered to their kind can still be answered or changed, done once all are answered | complete, skip, defer |
-| `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, skip, defer |
-| `share` | `SocialSharing` card | complete, skip |
-| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), the entrance ticket QR with its Wallet buttons beside the mobile app (official store badges and a direct APK download, `APP_STORE_LINKS`; the account menu's "Get the app" submenu keeps the same links after onboarding), one button per step still open, a pointer to My profile | complete |
+| `networking` | The public-profile card: **create** (explicit opt-in), **decline** (the "no profile" card), **Remind me later** | complete / decline / defer, three distinct rows |
+| `mentor_profile` | Publication and expertise (`MentorProfileEditor`); only listed when the server says the person holds `helpdesk:offer`; never required; `optOutKinds` (Event settings › Onboarding › Can opt out; default everyone but mentors) says who may decline it, and declining it ("I won't be a mentor", offered only in this step) drops the step in later editions too | complete, decline, defer |
+| `rsvp` | "Meals and activities": per-activity attendance (catering RSVP component) grouped by day; listed while any activity offered to their kind can still be answered or changed, done once all are answered | complete, defer |
+| `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, defer |
+| `share` | `SocialSharing` card; the role line is localized from the attendance kind, and a representative of one company shows its name | complete (Continue, after downloading or sharing), skip, defer |
+| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), the entrance ticket QR with its Wallet buttons beside the mobile app (official store badges and a direct APK download, `APP_STORE_LINKS`; the account menu's "Get the app" submenu keeps the same links after onboarding), one button per step still open, a pointer to My profile. A sponsor representative's primary action opens their company (`/enterprises/:id`, or the company list for several) instead of Finish, because their challenge, talk and merch live there | complete |
 
 - **Resumable.** The step shown is `?step=` when valid, otherwise the first
   pending step. After a decision the flow re-reads the server state and moves to
@@ -80,8 +111,8 @@ The completion step has none: finishing is already the way out.
   are offered once for review but never raise the banner or the entry. A step put
   off whose task is then done elsewhere reads as completed.
 - **Server facts only.** Which steps exist, which decisions are offered
-  (`actions`) and whether a step is required come from the response. A required
-  step shows Later but never Skip. No role or attendance-kind logic lives in the
+  (`actions`) and whether a step is required come from the response; the web
+  offers a subset of them per step (the table above). No role or attendance-kind logic lives in the
   client, so participants, mentors, sponsors and staff share one code path.
 - **Never blocking.** `OnboardingEntry` (in `AuthGuard`) offers the journey on
   the first page of each sign-in session (the flag is cleared on sign-in and
@@ -124,6 +155,11 @@ someone who is also a helper, the help desk profile (H61): saving writes
 `/api/me/mentor-profile` and `/api/me/helper-profile` together. The journey step and My profile ›
 Mentoring are the same form: the areas, the help desk's challenge alerts (only
 hear about some challenges, or, for a sponsor, only their company's) and the venue plan below it.
+The alerts are one choice, **Request alerts**: every challenge, only the company's
+challenges (sponsors), or only some challenges, which opens the challenge picker.
+It writes the same `ownChallengesOnly` / `challengeIds` pair as before.
+Someone who does not attend as a participant reads a lead that says requests
+arrive in the mobile app and that mentoring is not judging.
 
 `GET/PUT /api/me/mentor-profile` (see [`directory.md`](./directory.md)). The
 editor is the same component in onboarding and in My profile › Public profile
@@ -142,8 +178,8 @@ re-opens skipped steps for people who already answered.
 
 ## Look
 
-The journey fills the window: `JourneyStage` paints the step's tint, symbol, title,
-progress and dock, and each step renders its content and a `JourneyDock` with its
+The journey fills the window: `JourneyStage` paints the event lockup
+(`EventLockup`, from `BRAND_EVENT_LOCKUP` in `lib/brand-artwork.ts`), then the step's tint, symbol, title, progress and dock, and each step renders its content and a `JourneyDock` with its
 own actions (see [`DESIGN.md`](./DESIGN.md), onboarding). The route marks itself
 with `data-immersive-page`, which hides the sidebar and the page padding; the
 verification and other shell notices stay above it. Changing step moves focus to the

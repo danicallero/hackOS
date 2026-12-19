@@ -106,19 +106,22 @@ export function ProfileVisibilityFields({
   onChange,
   className,
   rows = false,
+  participant = true,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
   /** Own profile: a quiet list with the switches on the right, like the account rows. */
   rows?: boolean;
+  /** Only participants have a project and challenges to show. */
+  participant?: boolean;
 }) {
   const { t } = useLocale();
-  const items = [
+  const items: { key: "showSurname" | "showPhoto" | "showProject"; label: string }[] = [
     { key: "showSurname", label: t("publicProfileShowSurname") },
     { key: "showPhoto", label: t("publicProfileShowPhoto") },
-    { key: "showProject", label: t("publicProfileShowProject") },
-  ] as const;
+  ];
+  if (participant) items.push({ key: "showProject", label: t("publicProfileShowProject") });
   if (rows) {
     return (
       <ul className={cn("rounded-surface divide-y divide-border/60 border", className)}>
@@ -172,20 +175,27 @@ export function ProfileTextFields({
   onChange,
   className,
   github,
+  participant = true,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
   /** Own profile only: shows the member's linked GitHub account as their GitHub link. */
   github?: GithubLink;
+  /** Participants are asked what they study; everyone else what they do. */
+  participant?: boolean;
 }) {
   const { t } = useLocale();
   return (
     <>
       <div className={className}>
         <TextField
-          label={t("publicProfileHeadline")}
-          placeholder={t("publicProfileHeadlinePlaceholder")}
+          label={t(participant ? "publicProfileHeadline" : "publicProfileHeadlineWork")}
+          placeholder={t(
+            participant
+              ? "publicProfileHeadlinePlaceholder"
+              : "publicProfileHeadlineWorkPlaceholder",
+          )}
           max={HEADLINE_MAX}
           value={settings.headline}
           onChange={(headline) => onChange({ headline })}

@@ -11,7 +11,10 @@ vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key, language: "en" }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/datetime", () => ({ formatEventDate: () => "date" }));
+vi.mock("@/lib/datetime", () => ({
+  formatEventDate: (value: string, _language: string, preset: string) =>
+    preset === "weekdayDayMonthLong" ? value.slice(0, 10) : "date",
+}));
 vi.mock("@/components/common/contextual-error", () => ({
   ContextualError: ({ message }: { message: string }) => <div role="alert">{message}</div>,
 }));
@@ -136,56 +139,47 @@ describe("CateringRsvpForm", () => {
     const button = (label: string) =>
       [...container.querySelectorAll("button")].find((item) => item.textContent === label);
     const press = (label: string) => act(async () => button(label)?.click());
-    const checked = (name: string, answer: string) =>
-      radio(name, answer).getAttribute("aria-checked");
 
     beforeEach(() => {
       save.mockClear();
       onSaved.mockClear();
     });
 
-    it("points at the first open activity without an answer, then saves and moves on", async () => {
+    it("keeps Continue unavailable until every open activity has an answer, then saves", async () => {
       show([item({ activityId: 1 }), item({ activityId: 2, name: "Opening", locked: true })]);
-      await press("continue");
-      expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
-      expect(document.activeElement).toBe(radio("Lunch", "rsvpYes"));
-      expect(save).not.toHaveBeenCalled();
-      expect(onSaved).not.toHaveBeenCalled();
+      expect(button("continue")?.disabled).toBe(true);
+      expect(button("rsvpMarkRestUnsure")).toBeUndefined();
 
       click(radio("Lunch", "rsvpUnsure"));
-      expect(container.querySelector("[role=alert]")).toBeNull();
+      expect(button("continue")?.disabled).toBe(false);
       await press("continue");
       expect(save).toHaveBeenCalledOnce();
       expect(onSaved).toHaveBeenCalledOnce();
 
       // Reopened with every answer stored: nothing to write, just move on.
       show([item({ answer: "yes" })]);
-      expect(button("rsvpMarkRestUnsure")).toBeUndefined();
       await press("continue");
       expect(save).toHaveBeenCalledOnce();
       expect(onSaved).toHaveBeenCalledTimes(2);
     });
 
-    it("marks only the unanswered open activities as unsure, and takes it back", async () => {
-      show([
-        item({ activityId: 1 }),
-        item({ activityId: 2, name: "Dinner" }),
-        item({ activityId: 3, name: "Opening", locked: true }),
-      ]);
+    it("marks the first unanswered activity when the step is left through a marker", async () => {
+      show([item({ activityId: 1 }), item({ activityId: 2, name: "Dinner" })]);
       click(radio("Dinner", "rsvpNo"));
-      await press("rsvpMarkRestUnsure");
-      expect(checked("Lunch", "rsvpUnsure")).toBe("true");
-      expect(checked("Dinner", "rsvpNo")).toBe("true");
-      expect(checked("Opening", "rsvpUnsure")).toBe("false");
+      await act(async () => container.querySelector("form")?.requestSubmit());
+      expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
+      expect(document.activeElement).toBe(radio("Lunch", "rsvpYes"));
+      expect(save).not.toHaveBeenCalled();
+    });
 
-      await press("undo");
-      expect(checked("Lunch", "rsvpUnsure")).toBe("false");
-      expect(checked("Dinner", "rsvpNo")).toBe("true");
-
-      await press("rsvpMarkRestUnsure");
-      await press("continue");
-      const draft = save.mock.calls[0][1];
-      expect([draft[1].answer, draft[2].answer, draft[3].answer]).toEqual(["unsure", "no", null]);
+    it("shows where each activity is, when answers close, grouped by day", () => {
+      show([
+        item({ activityId: 1, location: "Dining hall" }),
+        item({ activityId: 2, name: "Dinner", date: "2027-02-27T19:00:00Z" }),
+      ]);
+      expect(container.querySelectorAll("section h3")).toHaveLength(2);
+      expect(container.textContent).toContain("Dining hall");
+      expect(container.textContent).toContain("rsvpAnswerBy");
     });
   });
 

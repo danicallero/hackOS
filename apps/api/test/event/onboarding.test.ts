@@ -38,6 +38,29 @@ describe("HackUDC 2027 onboarding", () => {
     ]);
   });
 
+  it("names the companies a sponsor representative comes with, and none for others (H73)", async () => {
+    const app = await getApp();
+    const rep = await attendee();
+    const other = await createUser();
+    const names = ["Zeta Labs", "Alfa Systems"];
+    for (const name of names) {
+      await pool.query(
+        `WITH created AS (INSERT INTO enterprises (name) VALUES ($1) RETURNING id)
+         INSERT INTO sponsors (enterprise_id, user_id) SELECT id, $2 FROM created`,
+        [name, rep],
+      );
+    }
+    const read = async (userId: number) =>
+      (
+        await app.inject({ method: "GET", url: "/api/me/onboarding", headers: asUser(userId) })
+      ).json().companies;
+    expect((await read(rep)).map((company: { name: string }) => company.name)).toEqual([
+      "Alfa Systems",
+      "Zeta Labs",
+    ]);
+    expect(await read(other)).toEqual([]);
+  });
+
   it("never asks again after somebody says they are not a technical profile (H61)", async () => {
     const app = await getApp();
     await pool.query("INSERT INTO event_config (id) VALUES (1)");

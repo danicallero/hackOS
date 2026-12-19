@@ -67,13 +67,8 @@ export interface SocialSharingAttendee {
 export interface SocialSharingProps {
   event: SocialSharingEvent;
   attendee: SocialSharingAttendee;
-  /** Renders Skip (before any action) / Continue (after one). */
+  /** Guided layout only: Continue, available once an image was downloaded or shared. */
   onContinue?: () => void;
-  /**
-   * Called instead of `onContinue` when Skip is pressed before any action, so the
-   * host can record "skipped" apart from "done". Falls back to `onContinue`.
-   */
-  onSkip?: () => void;
   className?: string;
   hideTitle?: boolean;
   /** The host's control for changing the photo shown on the card, beside the format choice. */
@@ -985,7 +980,6 @@ export function SocialSharing({
   event,
   attendee,
   onContinue,
-  onSkip,
   className,
   hideTitle = false,
   photoAction,
@@ -1230,21 +1224,9 @@ export function SocialSharing({
       {copy.download}
     </Button>
   );
+  // The step is done once an image left the page; skipping it is the stage's exit.
   const guidedDock = onContinue && (
-    <JourneyDock
-      alternatives={acted ? [] : [{ label: copy.skip, onClick: onSkip ?? onContinue }]}
-      primary={acted ? { label: copy.continue, onClick: onContinue } : undefined}
-    />
-  );
-  const continueRow = onContinue && (
-    <div className="flex justify-end border-t pt-4">
-      <Button
-        variant={acted ? "default" : "ghost"}
-        onClick={acted ? onContinue : (onSkip ?? onContinue)}
-      >
-        {acted ? copy.continue : copy.skip}
-      </Button>
-    </div>
+    <JourneyDock primary={{ label: copy.continue, disabled: !acted, onClick: onContinue }} />
   );
   const heading = (
     <h2 id={`${ids}-title`} className={hideTitle ? "sr-only" : "type-section-title"}>
@@ -1299,7 +1281,6 @@ export function SocialSharing({
         {shareMenu}
         {downloadButton}
       </div>
-      {continueRow}
     </section>
   );
 }

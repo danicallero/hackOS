@@ -23,11 +23,23 @@ export const BRAND_ARTWORK: BrandArtwork | null = {
 };
 
 /**
+ * The edition's lockup: the event's own mark where a screen speaks for the event
+ * rather than the product (the onboarding journey, the link share card). Drawn
+ * as a mask in the surrounding text colour, so it needs a single-colour file.
+ */
+export const BRAND_EVENT_LOCKUP = {
+  src: "/brand/hackudc-lockup.svg",
+  width: 2004.75,
+  height: 306.68,
+  label: "HackUDC 2027",
+} as const;
+
+/**
  * The link share card (app/og): the event lockup, the mark drawn oversized, and
  * TrueType copies of the display face because the image renderer cannot read woff2.
  */
 export const BRAND_SHARE = {
-  lockup: { src: "/brand/hackudc-lockup.svg", width: 2004.75, height: 306.68 },
+  lockup: BRAND_EVENT_LOCKUP,
   /** `towerAxis` is the lighthouse's centre as a fraction of the width: it sits on the card's edge. */
   mark: { src: "/icons/brand-mark.svg", width: 431.4, height: 378, towerAxis: 0.5 },
   fonts: [

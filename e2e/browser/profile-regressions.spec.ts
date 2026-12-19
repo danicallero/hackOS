@@ -82,8 +82,10 @@ for (const entry of [
     });
     await page.goto(entry);
     if (entry === "/onboarding?step=networking") {
-      await page.getByRole("button", { name: "Create my profile", exact: true }).click();
-      await page.getByRole("button", { name: "Next", exact: true }).click();
+      // The choice is a radio answered with Continue; the first Continue opens what it shows.
+      await page.getByRole("radio", { name: "Create my profile", exact: true }).click();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
     }
     if (!entry.endsWith("share")) {
       await expect(page.getByRole("link", { name: "@ana", exact: true })).toBeVisible();

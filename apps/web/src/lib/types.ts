@@ -47,6 +47,8 @@ export interface Me {
   isEnterpriseJudge: boolean;
   isSponsorRep: boolean;
   soleSponsorEnterpriseId: number | null;
+  /** How the person attends the viewed edition; participant confirmation wins over mentor, sponsor and staff. */
+  attendanceKind?: "participant" | "mentor" | "sponsor" | "staff" | null;
   /** Current role-derived event entitlement — drives ticket/wallet exposure and participant-only nav. */
   hasEventAccess: boolean;
   /** Has a project of their own — drives My project nav visibility (issue #424). */
