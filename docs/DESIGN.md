@@ -501,7 +501,7 @@ A deployment's look comes from these places; change nothing else:
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
-| Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour). |
+| Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |
 
 The mobile app's mark, in its icon and in the middle of the wallet code, is

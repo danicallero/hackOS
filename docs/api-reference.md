@@ -577,7 +577,9 @@ translation, en → es → gl, into `description`), `representatives` (the compa
 revealed `challenges` (`summary` = start of the description) and `activities` —
 the caller's own audience-filtered schedule feed narrowed to items linked to the
 company or spoken at by one of its members, once each, by start time. A hidden
-company answers 404 unless the caller holds `sponsors:manage` (hidden challenges also need
+company answers 404 unless the caller is one of its own representatives (their own company only,
+still with revealed challenges only; the end of a rep's onboarding hands off here, H59) or holds
+`sponsors:manage` (hidden challenges also need
 `challenges:manage`, draft schedule items `schedule:read`/`schedule:manage`; an unrelated
 capability reveals nothing extra). The page is addressed by the company's own id, whichever
 edition it belongs to; the by-id management routes (`/api/enterprises/:id` and its

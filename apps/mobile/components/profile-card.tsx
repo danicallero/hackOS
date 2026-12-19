@@ -65,6 +65,8 @@ export interface ProfileCardEdit {
   onProjectsShared: (shared: boolean) => void;
   /** Stands in for project names the card does not carry while they are hidden. */
   projectsPlaceholder: string;
+  /** Only participants have a project to show and are asked what they study. */
+  participant: boolean;
 }
 
 /**
@@ -206,7 +208,7 @@ export function ProfileCard({
     }
     eyeUsed = true;
   }
-  if (edit && !eyeUsed) {
+  if (edit?.participant && !eyeUsed) {
     rows.push(
       <DetailRow
         key="projects"
@@ -289,13 +291,19 @@ export function ProfileCard({
         {edit ? (
           <View style={{ alignItems: "center", gap: 2, paddingTop: space.xs }}>
             <Text style={{ ...type.footnote, color: ink.secondaryLabel, textAlign: "center" }}>
-              {t("networkingHeadline")}
+              {t(edit.participant ? "networkingHeadline" : "networkingHeadlineWork")}
             </Text>
             <TextInput
-              accessibilityLabel={t("networkingHeadline")}
+              accessibilityLabel={t(
+                edit.participant ? "networkingHeadline" : "networkingHeadlineWork",
+              )}
               maxLength={edit.headlineMax}
               onChangeText={edit.onHeadline}
-              placeholder={t("networkingHeadlinePlaceholder")}
+              placeholder={t(
+                edit.participant
+                  ? "networkingHeadlinePlaceholder"
+                  : "networkingHeadlineWorkPlaceholder",
+              )}
               keyboardAppearance={ink.scheme}
               placeholderTextColor={ink.tertiaryLabel}
               style={{

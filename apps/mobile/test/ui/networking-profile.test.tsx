@@ -154,9 +154,16 @@ jest.mock("@/components/native-ui", () => {
   };
 });
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+let mockAttendance: string | null = null;
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({
-    me: { name: "Ada", surname: "Lovelace", email: "ada@example.com", image: null },
+    me: {
+      name: "Ada",
+      surname: "Lovelace",
+      email: "ada@example.com",
+      image: null,
+      attendanceKind: mockAttendance,
+    },
   }),
 }));
 // The native menu: its actions render as menu items next to the trigger.
@@ -312,6 +319,17 @@ describe("NetworkingProfileScreen", () => {
     await renderMobile(<NetworkingProfileScreen />);
     expect(await screen.findByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
     expect(screen.getByLabelText("networkingHeadline")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: /^networkingShowProject/ })).toBeTruthy();
+  });
+
+  it("asks someone who is not competing what they do, with no project to show", async () => {
+    mockAttendance = "sponsor";
+    mockApiFetch.mockResolvedValueOnce(profile);
+    await renderMobile(<NetworkingProfileScreen />);
+    expect(await screen.findByLabelText("networkingHeadlineWork")).toBeTruthy();
+    expect(screen.queryByLabelText("networkingHeadline")).toBeNull();
+    expect(screen.queryByRole("switch", { name: /^networkingShowProject/ })).toBeNull();
+    mockAttendance = null;
   });
 
   it("edits in place, greys the CV when its eye is closed and saves shareCv false", async () => {

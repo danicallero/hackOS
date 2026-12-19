@@ -156,8 +156,11 @@ const SUMMARY_MAX = 240;
 
 /**
  * A company's page (H44, H45): what signed-in attendees see when they open it.
- * Sponsor administrators (SPONSORS_MANAGE) see any enterprise; everyone else only a visible one, 404 otherwise so a hidden company
- * cannot be probed. Holding some unrelated capability (a scanner volunteer) does
+ * Sponsor administrators (SPONSORS_MANAGE) see any enterprise, and a company's own
+ * representatives see their own one before its reveal (the hand-off at the end of
+ * their onboarding lands here, H59); everyone else only a visible one, 404 otherwise
+ * so a hidden company cannot be probed. Own representatives still see only revealed
+ * challenges. Holding some unrelated capability (a scanner volunteer) does
  * not reveal hidden companies, hidden challenges (those need SPONSORS_MANAGE or
  * CHALLENGES_MANAGE) or draft schedule items (those need SCHEDULE_READ or
  * SCHEDULE_MANAGE). Challenges count once revealed (H45), the
@@ -184,8 +187,10 @@ export async function getEnterpriseProfile(
             e.description_i18n
        FROM enterprises e
       WHERE e.id = $1
-        AND ($2::boolean OR (e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [enterpriseId, canManage],
+        AND ($2::boolean
+             OR (e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC})
+             OR EXISTS (SELECT 1 FROM sponsors own WHERE own.enterprise_id = e.id AND own.user_id = $3))`,
+    [enterpriseId, canManage, viewerId],
   );
   const enterprise = rows[0];
   if (!enterprise) throw new NotFoundError("Enterprise not found", { id: enterpriseId });

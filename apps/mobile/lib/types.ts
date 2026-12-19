@@ -50,6 +50,8 @@ export interface Me {
   /** H7: dietary data stays editable after acceptance only until a first answer exists. */
   dietaryLocked?: boolean;
   isSponsorRep?: boolean;
+  /** How the person attends the viewed edition; participant confirmation wins over mentor, sponsor and staff. */
+  attendanceKind?: "participant" | "mentor" | "sponsor" | "staff" | null;
   /** #933: profile data to ask for on next entry. */
   pendingProfileTasks?: ProfileTask[];
   pendingRsvps?: boolean;

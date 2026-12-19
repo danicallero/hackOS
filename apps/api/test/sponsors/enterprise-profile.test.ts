@@ -177,6 +177,25 @@ describe("GET /api/enterprises/:id/profile", () => {
     expect((await profile(staff, hidden)).statusCode).toBe(200);
   });
 
+  it("lets a company's own representatives read it before the reveal, and nobody else (H59)", async () => {
+    const stealth = await enterprise("Stealth", { visibility: "hidden" });
+    const other = await enterprise("Other", { visibility: "hidden" });
+    const own = await member(stealth, "Ada");
+    const outsiderRep = await member(other, "Bo");
+    await pool.query(
+      `INSERT INTO challenges (author, title, description, visibility)
+       VALUES ($1, 'Secret', 'Not yet', 'hidden')`,
+      [own.sponsorId],
+    );
+
+    const asOwn = await profile(own.userId, stealth);
+    expect(asOwn.statusCode).toBe(200);
+    expect(asOwn.json()).toMatchObject({ id: stealth, name: "Stealth", challenges: [] });
+    expect((await profile(outsiderRep.userId, stealth)).statusCode).toBe(404);
+    expect((await profile(await createUser(), stealth)).statusCode).toBe(404);
+    expect((await profile(own.userId, other)).statusCode).toBe(404);
+  });
+
   it("requires a session", async () => {
     const acme = await enterprise("Acme");
     const a = await getApp();

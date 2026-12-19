@@ -47,6 +47,7 @@ import {
   sameDraft,
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
+import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { colors, radius, space, type } from "@/theme";
@@ -443,6 +444,7 @@ export default function NetworkingProfileScreen() {
           projectsShared: form.showProject,
           onProjectsShared: (showProject) => update({ showProject }),
           projectsPlaceholder: t("networkingShowProject"),
+          participant: attendsAsParticipant(me),
         }}
       />
     );

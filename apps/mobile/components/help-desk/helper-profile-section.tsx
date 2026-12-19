@@ -2,9 +2,16 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
+import { MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
 import { DateTimeField } from "@/components/date-time-field";
-import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
+import {
+  FloatingGlassButton,
+  MenuRow,
+  Section,
+  Separator,
+  ToggleRow,
+} from "@/components/native-ui";
 import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
@@ -28,6 +35,9 @@ import { AvailabilityTimeline } from "./availability-timeline";
 import { TopicField } from "./primitives";
 
 const HOUR = 3_600_000;
+
+/** Which requests alert the helper: every one, their company's challenges, or a chosen list. */
+type AlertScope = "all" | "own" | "some";
 
 /** One stated stretch being added or changed in the sheet. */
 interface Draft {
@@ -131,19 +141,27 @@ export function HelperProfileSection({
           "PUT",
         ),
     );
-  const saveOwnChallengesOnly = (ownChallengesOnly: boolean) =>
-    save({ ownChallengesOnly }, () => {
-      const current = latest.current.profile;
-      return helpMutation<MyHelperProfile<DirectoryEntry>>(
-        "/api/me/helper-profile",
-        {
-          published: current?.published ?? false,
-          topicIds: (current?.topics ?? []).map((topic) => topic.id),
-          ownChallengesOnly,
-        },
-        "PUT",
-      );
-    });
+  /** H66: one choice over the stored pair; "some" keeps the stored list for the picker. */
+  const saveAlertScope = (scope: AlertScope) => {
+    const ownChallengesOnly = scope === "own";
+    const challengeIds = scope === "all" ? [] : undefined;
+    return save(
+      { ownChallengesOnly, ...(challengeIds ? { challengeIds, challenges: [] } : {}) },
+      () => {
+        const current = latest.current.profile;
+        return helpMutation<MyHelperProfile<DirectoryEntry>>(
+          "/api/me/helper-profile",
+          {
+            published: current?.published ?? false,
+            topicIds: (current?.topics ?? []).map((topic) => topic.id),
+            ownChallengesOnly,
+            ...(challengeIds ? { challengeIds } : {}),
+          },
+          "PUT",
+        );
+      },
+    );
+  };
   const saveAvailability = (intervals: AvailabilityInterval[]) =>
     save({ availability: intervals }, () =>
       helpMutation<MyHelperProfile<DirectoryEntry>>(
@@ -167,6 +185,25 @@ export function HelperProfileSection({
   if (!profile?.eligible) {
     return error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null;
   }
+  const scope: AlertScope = profile.ownChallengesOnly
+    ? "own"
+    : profile.challenges.length > 0
+      ? "some"
+      : "all";
+  const scopes: AlertScope[] = [
+    "all",
+    ...(profile.company ? (["own"] as const) : []),
+    ...(profile.challengeOptions.length > 0 ? (["some"] as const) : []),
+  ];
+  const scopeLabel = (option: AlertScope) =>
+    option === "own"
+      ? t("helpAlertOwn", { company: profile.company ?? "" })
+      : t(option === "some" ? "helpAlertSome" : "helpAlertsAll");
+  // The row has half its width for the value, so it names only what the full label adds.
+  const scopeValue = (option: AlertScope) =>
+    option === "own"
+      ? (profile.company ?? "")
+      : t(option === "some" ? "helpAlertSomeShort" : "helpAlertsAll");
   const intervals = profile.availability;
   const window = profile.suggestedInterval;
   const days = planDays(window, intervals, language);
@@ -242,27 +279,42 @@ export function HelperProfileSection({
           value={profile.published}
           onChange={(published) => void saveProfile(published, profile.topics)}
         />
-        {profile.company ? (
+        {scopes.length > 1 ? (
           <>
             <Separator inset={16} />
-            <ToggleRow
-              label={t("helpDeskOwnChallengesOnly", { company: profile.company })}
-              detail={t("helpDeskOwnChallengesOnlyHint")}
-              value={profile.ownChallengesOnly}
-              onChange={(own) => void saveOwnChallengesOnly(own)}
+            <MenuRow
+              label={t("helpAlertScope")}
+              value={scopeValue(scope)}
+              accessibilityLabel={`${t("helpAlertScope")}, ${scopeLabel(scope)}`}
+              menu={(trigger) => (
+                <MenuView
+                  style={{ maxWidth: "100%" }}
+                  actions={scopes.map((option) => ({
+                    id: option,
+                    title: scopeLabel(option),
+                    state: option === scope ? "on" : "off",
+                  }))}
+                  onPressAction={({ nativeEvent }) => {
+                    const chosen = scopes.find((option) => option === nativeEvent.event);
+                    if (!chosen || chosen === scope) return;
+                    if (chosen === "some") {
+                      if (profile.ownChallengesOnly) void saveAlertScope("some");
+                      router.push("/help-helper-challenges");
+                    } else void saveAlertScope(chosen);
+                  }}
+                >
+                  {trigger}
+                </MenuView>
+              )}
             />
           </>
         ) : null}
-        {!profile.ownChallengesOnly && profile.challengeOptions.length > 0 ? (
+        {scope === "some" ? (
           <>
             <Separator inset={16} />
             <NavRow
               title={t("helpChallengeAlerts")}
-              value={
-                profile.challenges.length === 0
-                  ? t("helpAlertsAll")
-                  : profile.challenges.map((challenge) => challenge.name).join(", ")
-              }
+              value={profile.challenges.map((challenge) => challenge.name).join(", ")}
               onPress={() => router.push("/help-helper-challenges")}
             />
           </>
