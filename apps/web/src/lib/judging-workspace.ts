@@ -95,6 +95,8 @@ export function workspaceAccess({
     canOperate: operate,
     canJudge,
     canAdmin: admin,
+    // Mirrors the pause/resume route guard (H35, #1675).
+    canPause: operate || canJudge || admin,
     canExport: exportData,
   };
 }

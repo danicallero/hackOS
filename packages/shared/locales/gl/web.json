@@ -369,6 +369,7 @@
   "queueAllRoomsPaused": "Todas as salas están en pausa",
   "queueTeamsInQueue": "Equipos na cola: {count}",
   "queueGoToRooms": "Ir ás salas",
+  "queuePausedRoomNames": "En pausa: {rooms}",
   "queuePosition": "Posición {position}",
   "projectPresentationEta": "Uns {minutes} min",
   "projectPresentations": "Presentacións",

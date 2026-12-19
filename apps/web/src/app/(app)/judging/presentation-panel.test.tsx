@@ -38,6 +38,7 @@ function renderPanel(props: Partial<PanelProps>) {
         canViewResults={false}
         canJudge
         canOperate={false}
+        canPause
         busy={null}
         presentationSeconds={null}
         preparationSeconds={120}
@@ -90,6 +91,11 @@ it("says the room is paused and resumes it instead of waiting for a team (H35)",
   expect(container.textContent).not.toContain("waitingForNextTeam");
   fireEvent.click(getByRole(container, "button", { name: "resume" }));
   expect(onResume).toHaveBeenCalledOnce();
+});
+
+it("offers no resume to someone the pause route would refuse (H35)", () => {
+  renderPanel({ isPaused: true, canPause: false });
+  expect(queryByRole(container, "button", { name: "resume" })).toBeNull();
 });
 
 it("keeps the team inside on screen while the room is paused (H35)", () => {
