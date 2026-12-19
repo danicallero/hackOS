@@ -40,10 +40,13 @@ export function SponsorTalks({
   talks,
   actions,
   detailed = false,
+  plain = false,
 }: {
   talks: SponsorTalk[];
   /** Also shows each talk's description, for reading another company's (H71). */
   detailed?: boolean;
+  /** Facts as text alone, where the page around already says what they are (H73). */
+  plain?: boolean;
   actions?: (talk: SponsorTalk) => React.ReactNode;
 }) {
   const { t, language } = useLocale();
@@ -77,19 +80,23 @@ export function SponsorTalks({
                   </StatusDot>
                 </h3>
               )}
-              {company && <Fact icon={BuildingsIcon}>{company}</Fact>}
+              {company && <Fact icon={plain ? undefined : BuildingsIcon}>{company}</Fact>}
               {slot ? (
                 <>
-                  <Fact icon={ClockIcon}>
+                  <Fact icon={plain ? undefined : ClockIcon}>
                     {formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")},{" "}
                     {hourRange(slot, language)}
                   </Fact>
-                  <Fact icon={MapPinIcon}>{slot.location ?? t("sponsorRoomPending")}</Fact>
+                  <Fact icon={plain ? undefined : MapPinIcon}>
+                    {slot.location ?? t("sponsorRoomPending")}
+                  </Fact>
                 </>
               ) : (
                 <StatusDot tone="warning">{t("sponsorNoHour")}</StatusDot>
               )}
-              {speakers.length > 0 && <Fact icon={MicrophoneStageIcon}>{speakers.join(", ")}</Fact>}
+              {speakers.length > 0 && (
+                <Fact icon={plain ? undefined : MicrophoneStageIcon}>{speakers.join(", ")}</Fact>
+              )}
               {detailed && activity && (
                 <Markdown className="text-sm">
                   {resolveScheduleText(activity, language).description ?? ""}
@@ -106,10 +113,10 @@ export function SponsorTalks({
   );
 }
 
-function Fact({ icon: Icon, children }: { icon: typeof ClockIcon; children: React.ReactNode }) {
+function Fact({ icon: Icon, children }: { icon?: typeof ClockIcon; children: React.ReactNode }) {
   return (
     <p className="flex items-start gap-2 text-sm">
-      <Icon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+      {Icon && <Icon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />}
       <span className="min-w-0 wrap-anywhere">{children}</span>
     </p>
   );
