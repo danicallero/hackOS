@@ -12,7 +12,7 @@ const slotsApi = vi.hoisted(() => ({
   createActivity: vi.fn(),
   release: vi.fn(),
   updateActivity: vi.fn(),
-  workspace: vi.fn(),
+  workspaceOf: vi.fn(),
 }));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
@@ -49,9 +49,10 @@ const workspace: SponsorWorkspace = {
   ],
 };
 
+const ACME = [{ id: 1, name: "Acme" }];
 const view = (
   <LocaleProvider>
-    <SponsorScheduleTab />
+    <SponsorScheduleTab companies={ACME} />
   </LocaleProvider>
 );
 
@@ -68,6 +69,8 @@ describe("SponsorScheduleTab (H68)", () => {
     query.data = workspace;
     query.instructions = null;
     query.others = null;
+    query.companies = null;
+    sessionStorage.clear();
   });
 
   it("shows other companies' talks only while the page is shared", async () => {
@@ -93,7 +96,7 @@ describe("SponsorScheduleTab (H68)", () => {
     await act(async () =>
       root.render(
         <LocaleProvider>
-          <SponsorScheduleTab />
+          <SponsorScheduleTab companies={ACME} />
         </LocaleProvider>,
       ),
     );
@@ -302,5 +305,58 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(slotsApi.release).not.toHaveBeenCalled();
     await act(async () => buttons("Anular reserva").at(-1)?.click());
     expect(slotsApi.release).toHaveBeenCalledWith(1, 12);
+  });
+
+  describe("for a person who represents several companies (H44)", () => {
+    const both = [
+      { id: 1, name: "Acme" },
+      { id: 2, name: "Globex" },
+    ];
+    const render = (companyId?: number) =>
+      act(async () =>
+        root.render(
+          <LocaleProvider>
+            <SponsorScheduleTab companies={both} companyId={companyId} />
+          </LocaleProvider>,
+        ),
+      );
+    const picker = () =>
+      document.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Empresa"]');
+
+    beforeEach(() => {
+      query.companies = { 1: workspace, 2: { ...workspace, enterpriseId: 2 } };
+    });
+
+    it("names the company being acted for and books for it", async () => {
+      await render();
+      expect(picker()?.textContent).toBe("Acme");
+      await pickHour();
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Acme");
+      typeTitle("Soldering");
+      await act(async () => buttons("Reservar").at(-1)?.click());
+      expect(slotsApi.createActivity).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ title: "Soldering" }),
+      );
+    });
+
+    it("shows an hour held by another of the person's companies as theirs, and opens it", async () => {
+      await render();
+      expect(hours("Ocupado")).toHaveLength(0);
+      const globex = hours("Globex");
+      expect(globex).toHaveLength(1);
+      await act(async () => globex[0]?.click());
+      expect(picker()?.textContent).toBe("Globex");
+    });
+
+    it("opens on the company a link names", async () => {
+      await render(2);
+      expect(picker()?.textContent).toBe("Globex");
+    });
+
+    it("has no picker for a single company", async () => {
+      act(() => root.render(view));
+      expect(picker()).toBeNull();
+    });
   });
 });

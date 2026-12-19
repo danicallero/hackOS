@@ -1192,7 +1192,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Accept an invite with the signed-in account",
         description:
-          "Redeem an invite token on the caller's existing account instead of creating a new one (H9/H10): sponsor enterprise link, pre-assigned roles and the entitlements they derive. An email-bound invite only links to the verified account holding that address; a reusable link links any signed-in account once. A shirt size is required when the invite kind demands one and the account has none.",
+          "Redeem an invite token on the caller's existing account instead of creating a new one (H9/H10): sponsor enterprise link, pre-assigned roles and the entitlements they derive. An email-bound invite only links to the verified account holding that address; a reusable link links any signed-in account once. A shirt size is required when the invite kind demands one and the account has none. `enterpriseId` is the company a sponsor invite linked the account to (null for other kinds), so the client can open that company's page (H44).",
         body: z.object({
           token: z.string().min(1),
           shirtSize: z.string().min(1).max(10).nullish(),
@@ -1202,6 +1202,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
             userId: z.number(),
             email: z.string(),
             kind: inviteKind,
+            enterpriseId: z.number().nullable(),
           }),
         },
       },
@@ -1241,7 +1242,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           },
           true,
         );
-        return { userId, email: user.email, kind };
+        const enterpriseId = kind === "sponsor" ? redeemableEnterpriseId(redeemable) : null;
+        return { userId, email: user.email, kind, enterpriseId };
       });
     },
   );

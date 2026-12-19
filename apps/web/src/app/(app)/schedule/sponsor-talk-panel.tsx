@@ -47,6 +47,7 @@ const NEW_TALK = "new";
 export function SponsorTalkPanel({
   talk,
   booked,
+  company,
   hours,
   withoutHour,
   representatives,
@@ -58,6 +59,8 @@ export function SponsorTalkPanel({
   talk: SponsorTalk;
   /** The company already holds the hour; otherwise saving books it. */
   booked: boolean;
+  /** Who it is for, named where the person acts for several companies (H44). */
+  company?: string;
   /** Hours the talk can take, its current one included. */
   hours: SponsorSlot[];
   /** Talks already written that the hour being booked can be for. */
@@ -119,6 +122,7 @@ export function SponsorTalkPanel({
             ? "sponsorTalkWrite"
             : "sponsorBookTitle",
       )}
+      description={company}
       onOpenChange={async (open) => {
         if (!open && (await confirmDiscardUnsavedChanges(dirty))) onClose();
       }}

@@ -257,23 +257,6 @@ export async function listEnterprises(actorId: number) {
   return rows;
 }
 
-/** The enterprise `userId` is a sponsor rep of (H44 "mi empresa"). */
-export async function myEnterprise(userId: number) {
-  const syntheticOperator = await isSyntheticOperator(pool, userId);
-  const { rows } = await pool.query(
-    `SELECT ${COLUMNS}
-       FROM enterprises e
-      WHERE id = (SELECT s.enterprise_id FROM sponsors s
-                    JOIN enterprises se ON se.id = s.enterprise_id AND se.event_key = current_edition()
-                   WHERE s.user_id = $1 ORDER BY s.id LIMIT 1)
-        AND (($2::boolean AND ${ENTERPRISE_HAS_SYNTHETIC} AND NOT ${ENTERPRISE_HAS_REAL})
-          OR (NOT $2::boolean AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [userId, syntheticOperator],
-  );
-  if (!rows[0]) throw new NotFoundError("You are not linked to an enterprise", { userId });
-  return rows[0];
-}
-
 export async function createEnterprise(body: CreateEnterpriseBody, actorId: number | null) {
   const input = withDescriptionMirror(body);
   if (actorId != null && (await isSyntheticOperator(pool, actorId))) {

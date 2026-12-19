@@ -4629,6 +4629,7 @@
   "inviteEmailMismatch": "Esta invitación enviouse a outro correo. Inicia sesión coa conta verificada que o usa.",
   "inviteOpenedAs": "Abriches esta ligazón como {name}",
   "inviteLinkAddsEnterprise": "Engádete a {enterprise}",
+  "inviteLinkedEnterprise": "Agora representas a {enterprise}.",
   "inviteLinkAddsRoles": "Outórgache o rol {roles}",
   "orSeparator": "ou",
   "inviteForOtherEmail": "Esta invitación é só para {email}.",

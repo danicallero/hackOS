@@ -7,6 +7,29 @@ representatives are identified by their `sponsors` membership rows. The
 staff and challenge judges do not gain sponsor portal access through this
 feature.
 
+## Representatives of several companies (H44, H68, H72)
+
+A person can hold `sponsors` rows for several companies in one edition and acts
+for each of them with the same rights as a single-company representative.
+`GET /api/enterprises/mine` returns `{ enterprises }`, every company the caller
+represents in the viewed edition by name (empty for nobody). On the web:
+
+- `/enterprises` opens the company directly for a representative of one, and
+  lists the companies for a representative of several (`my-enterprises.tsx`).
+  The sidebar entry is **My company** only for exactly one
+  (`soleSponsorEnterpriseId`).
+- In Logistics, Merchandising and Challenges show every company the person
+  represents as its own editable group, with the company column naming each
+  row's owner and a company picker on new rows. RSVP lists each company's
+  members under its name. Talks acts for one company at a time, chosen in the
+  page header; the booking panel names it, and an hour another of the person's
+  companies holds shows that company's name and switches to it when pressed.
+  `?company=<id>` preselects one of the person's companies (Talks) or filters by
+  it (the other views).
+- Accepting a sponsor invite on an existing account (`POST
+  /api/invites/link-account` returns `enterpriseId`) replaces the invite page
+  with that company's page and confirms it with a toast.
+
 ## H71 cross-company reads
 
 Each page has its own organization-managed sharing switch, stored with that
@@ -38,8 +61,8 @@ Challenges and merchandising are two instances of one sheet,
 company, with inline editors for short values, a labelled detail view per row and
 quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
-organisation or `{ enterpriseId }`, which makes only that company's rows
-editable. A host passes `header` to put the instructions, history, settings gear
+organisation or `{ companies }`, the companies the person represents, which
+makes only those companies' rows editable. A host passes `header` to put the instructions, history, settings gear
 and add button in its heading (without it they sit in the toolbar). Everyone
 uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
 (`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside

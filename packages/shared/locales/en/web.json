@@ -4629,6 +4629,7 @@
   "inviteEmailMismatch": "This invitation was sent to another email address. Sign in with the verified account that uses it.",
   "inviteOpenedAs": "You opened this link as {name}",
   "inviteLinkAddsEnterprise": "Adds you to {enterprise}",
+  "inviteLinkedEnterprise": "You now represent {enterprise}.",
   "inviteLinkAddsRoles": "Grants the role {roles}",
   "orSeparator": "or",
   "inviteForOtherEmail": "This invitation is only for {email}.",

@@ -60,7 +60,6 @@ import {
   listJudgeCandidates,
   listPublicSponsors,
   listUserEnterprises,
-  myEnterprise,
   removeEnterpriseJudge,
   removeEnterpriseMember,
   reorderEnterprises,
@@ -196,19 +195,19 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     async (req) => reorderEnterprises(req.body.ids, req.body.priority, req.userId),
   );
 
-  // Sponsor rep's own enterprise (H44).
+  // A representative may act for several companies (H44, H68, H72).
   r.get(
     "/api/enterprises/mine",
     {
       ...access({ kind: "authenticated" }),
       preHandler: requireAuth,
       schema: {
-        summary: "Get my enterprise",
+        summary: "List my enterprises",
         description:
-          "Returns the caller's sponsor enterprise affiliation in the viewed edition (H44).",
+          "Returns every enterprise the caller represents in the viewed edition, ordered by name; `enterprises` is empty when the caller represents none. A person can represent several companies and act for each of them (H44, H68, H72).",
       },
     },
-    async (req) => myEnterprise(actor(req.userId)),
+    async (req) => ({ enterprises: await listUserEnterprises(actor(req.userId), req.userId) }),
   );
 
   r.get(

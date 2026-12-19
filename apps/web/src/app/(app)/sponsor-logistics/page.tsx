@@ -1,17 +1,18 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError, api } from "@/lib/api";
+import { useMyEnterprises } from "@/hooks/use-my-enterprises";
+import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorLogisticsTab, sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { ChallengesSheet } from "../challenges/challenges-sheet";
-import type { Enterprise } from "../enterprises/shared";
 import { SponsorProgramme } from "../schedule/sponsor-programme";
 import { SponsorScheduleTab } from "../schedule/sponsor-slots-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
@@ -27,46 +28,53 @@ export default function SponsorLogisticsPage() {
   if (!current) return null;
   const { tab, scope } = current;
   if (scope === "all") return <OrganisationView key={tab} tab={tab} />;
-  return tab === "schedule" ? <SponsorScheduleTab /> : <CompanyView tab={tab} />;
+  return <CompanyView key={tab} tab={tab} />;
 }
 
-/** `?company=<enterpriseId>` opens the view filtered by that company. */
-function OrganisationView({ tab }: { tab: SponsorLogisticsTab }) {
+/** `?company=<enterpriseId>` opens the view on that company, once: the address must not keep reapplying it. */
+function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
   const router = useRouter();
   const requested = Number(useSearchParams().get("company")) || undefined;
   const [companyId] = useState(requested);
-  // The filter outlives the link, so the address must not keep reapplying it.
   useEffect(() => {
     if (requested) router.replace(sponsorLogisticsHref(tab), { scroll: false });
   }, [requested, router, tab]);
+  return companyId;
+}
+
+function OrganisationView({ tab }: { tab: SponsorLogisticsTab }) {
+  const companyId = useLinkedCompany(tab);
   if (tab === "schedule") return <SponsorProgramme />;
   return <ScopedView tab={tab} scope="all" companyId={companyId} />;
 }
 
-function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "schedule"> }) {
+/** The companies the person represents, each named once there are several (H44, H68, H72). */
+function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
   const { t } = useLocale();
-  const [enterpriseId, setEnterpriseId] = useState<number | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const load = useCallback(() => {
-    setError(null);
-    api
-      .get<Enterprise>("/api/enterprises/mine")
-      .then((enterprise) => setEnterpriseId(enterprise.id))
-      .catch(setError);
-  }, []);
-  useEffect(load, [load]);
+  const linked = useLinkedCompany(tab);
+  const { data, error, refetch } = useMyEnterprises();
 
-  if (error) {
+  if (!data) {
+    if (!error) return <Skeleton className="h-24 w-full" />;
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
       <ContextualError
         message={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
-        onRetry={transient ? load : undefined}
+        onRetry={transient ? () => void refetch() : undefined}
       />
     );
   }
-  if (enterpriseId === null) return <Skeleton className="h-24 w-full" />;
-  return <ScopedView tab={tab} scope={{ enterpriseId }} />;
+  if (data.length === 0) return <EmptyState title={t("noEnterpriseAssigned")} />;
+  const companies = data.map(({ id, name }) => ({ id, name }));
+  const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
+  if (tab === "schedule") return <SponsorScheduleTab companies={companies} companyId={companyId} />;
+  return (
+    <ScopedView
+      tab={tab}
+      scope={{ companies }}
+      companyId={companies.length > 1 ? companyId : undefined}
+    />
+  );
 }
 
 function ScopedView({

@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
+  toast: vi.fn(),
   signOut: vi.fn(async () => ({ error: null })),
   refresh: vi.fn(async () => {}),
   session: { status: "unauthenticated", me: null } as {
@@ -29,8 +31,9 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("token=invite-token"),
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
 }));
+vi.mock("@/lib/toast", () => ({ toast: { success: state.toast } }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string) => key,
@@ -103,6 +106,8 @@ beforeEach(() => {
   state.get.mockReset().mockResolvedValue(lookup);
   state.post.mockReset();
   state.push.mockReset();
+  state.replace.mockReset();
+  state.toast.mockReset();
   state.session = { status: "unauthenticated", me: null };
 });
 
@@ -121,12 +126,12 @@ describe("claim-account page with an existing account", () => {
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
   });
 
-  it("adds the invitation to the signed-in account and lands on its destination", async () => {
+  it("adds the company to the signed-in account and opens that company's page (H9, H44)", async () => {
     state.session = {
       status: "authenticated",
       me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
     };
-    state.post.mockResolvedValue({});
+    state.post.mockResolvedValue({ kind: "sponsor", enterpriseId: 14 });
     await render();
     expect(container.textContent).toContain("me@example.org");
     expect(container.textContent).toContain("inviteOpenedAs");
@@ -136,7 +141,23 @@ describe("claim-account page with an existing account", () => {
     await act(async () => button("addToThisAccount").click());
     expect(state.post).toHaveBeenCalledWith("/api/invites/link-account", { token: "invite-token" });
     expect(state.refresh).toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith("/enterprises");
+    expect(state.toast).toHaveBeenCalledWith("inviteLinkedEnterprise");
+    expect(state.replace).toHaveBeenCalledExactlyOnceWith("/enterprises/14");
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("lands on the invitation's destination when it names no company", async () => {
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    state.get.mockResolvedValue({ ...lookup, kind: "staff", enterpriseName: null });
+    state.post.mockResolvedValue({ kind: "staff", enterpriseId: null });
+    await render();
+
+    await act(async () => button("addToThisAccount").click());
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(state.replace).toHaveBeenCalledExactlyOnceWith("/event");
   });
 
   it("shows the mismatch reason and stays on the page when the API refuses", async () => {
