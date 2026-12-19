@@ -974,7 +974,6 @@ function OtpInput({
           alignItems: "center",
           flexDirection: "row",
           gap: space.sm,
-          height: "100%",
           justifyContent: "center",
           width: "100%",
         }}
@@ -986,6 +985,7 @@ function OtpInput({
               key={cellKey}
               style={{
                 alignItems: "center",
+                aspectRatio: 1,
                 backgroundColor: colors.onBackdropWell,
                 borderColor: error || active ? colors.onBackdrop : "transparent",
                 borderCurve: "continuous",
@@ -994,7 +994,6 @@ function OtpInput({
                 flex: 1,
                 justifyContent: "center",
                 maxWidth: 52,
-                minHeight: ROW_MIN_HEIGHT,
                 minWidth: 0,
               }}
             >

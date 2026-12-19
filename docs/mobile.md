@@ -204,8 +204,11 @@ below.
   history (`others/person/[id]` or `scan/person/[id]`), so Back returns to the
   filtered history instead of switching tabs.
 - `GET /api/me/logistics/stats` — the caller's own accreditation/presence/
-  activity scan counts plus total, distinct people, and most recent scan,
-  shown in the operator Statistics operations hub. That hub also links to the
+  activity scan counts plus total, distinct people, first and most recent
+  scan, UTC-hour buckets with the busiest hour, night scans (00:00-05:59 in
+  the event's time zone) and the caller's rank among scanning staff (a
+  position and a field size, no other staff identities), shown in the
+  operator Statistics operations hub. That hub also links to the
   full scan history. Local queue reconciliation has its own dedicated
   operations screen. `GET
   /api/logistics/stats/by-staff` is the `LOGISTICS_STATS`-gated cross-staff
