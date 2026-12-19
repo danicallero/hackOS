@@ -7,6 +7,12 @@ representatives are identified by their `sponsors` membership rows. The
 staff and challenge judges do not gain sponsor portal access through this
 feature.
 
+A representative can read their own company's page
+(`GET /api/enterprises/:id/profile`) before the reveal, because onboarding ends by
+handing them to it (H59). That page still lists only revealed challenges. Any other
+hidden company answers 404 to them, as it does to every attendee without
+`sponsors:manage`.
+
 ## H71 cross-company reads
 
 Each page has its own organization-managed sharing switch, stored with that
