@@ -1,5 +1,6 @@
 "use client";
 
+import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +18,6 @@ import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/s
 import { toast } from "@/lib/toast";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
-import { programmeTalks } from "./sponsor-programme";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
@@ -27,17 +27,32 @@ type Open =
   | { kind: "cancel"; slot: SponsorSlot }
   | { kind: "delete"; activity: SponsorActivity };
 
+interface Company {
+  id: number;
+  name: string;
+}
+
 /**
  * H68/H69: a company books an hour and says what it gives there. Content only,
- * so whatever hosts it supplies the page and the heading.
+ * so whatever hosts it supplies the page and the heading. `company` is the one
+ * being planned for; `siblings` are the other companies the same person
+ * represents, whose hours `onCompany` switches to (H44).
  */
-export function SponsorScheduleTab() {
+export function SponsorScheduleTab({
+  company,
+  siblings = [],
+  onCompany,
+}: {
+  company: Company;
+  siblings?: Company[];
+  onCompany?: (id: number) => void;
+}) {
   const { t, language } = useLocale();
   const { data, error, refetch } = useLiveQuery(
-    () => sponsorSlotsApi.workspace(),
+    () => sponsorSlotsApi.workspaceOf(company.id),
     REALTIME_SCOPES.PUBLIC_CONTENT,
     [EVENTS.DATA_CHANGED],
-    { resourceKey: ["sponsor-slots"] },
+    { resourceKey: ["sponsor-slots", company.id] },
   );
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,10 +60,10 @@ export function SponsorScheduleTab() {
   const instructions = useScheduleInstructions(true);
   const shared = instructions.settings?.shared === true;
   const others = useLiveQuery(
-    (signal) => sponsorSlotsApi.others(signal),
+    (signal) => sponsorSlotsApi.others(company.id, signal),
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["sponsor-activities"], enabled: shared },
+    { resourceKey: ["sponsor-activities", company.id], enabled: shared },
   );
   // Staff place talks through the schedule, which only reaches the workspace's stream.
   const refetchOthers = others.refetch;
@@ -56,7 +71,8 @@ export function SponsorScheduleTab() {
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
-  if (!data) {
+  // A switch shows the chosen company's hours only once they have arrived.
+  if (!data || data.enterpriseId !== company.id) {
     if (!error)
       return (
         <div className="max-w-3xl space-y-4">
@@ -78,11 +94,6 @@ export function SponsorScheduleTab() {
   const withoutHour = activities.filter((activity) => activity.scheduleId === null);
   const talks = companyTalks(data);
   const theirs = shared ? (others.data?.activities ?? []) : [];
-  const theirTalks = programmeTalks({
-    ...data,
-    slots: slots.filter((slot) => slot.claimedBy?.id !== enterpriseId),
-    activities: theirs,
-  }).filter((talk) => talk.activity);
 
   function done(booked: boolean) {
     setOpen(null);
@@ -118,19 +129,31 @@ export function SponsorScheduleTab() {
 
   function hourLook(slot: SponsorSlot): HourLook {
     if (!slot.claimedBy) {
-      if (claimsLeft === 0) return { state: "free", name: t("slotFree") };
+      const category = scheduleTypeLabel(slot.content?.type, t);
+      if (claimsLeft === 0) return { state: "closed", name: category, note: t("slotFree") };
       return {
         state: "free",
-        name: t("sponsorBook"),
-        add: true,
+        name: category,
+        action: t("sponsorBook"),
         onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
+      };
+    }
+    const sibling = siblings.find((option) => option.id === slot.claimedBy?.id);
+    if (sibling) {
+      const theirTalk = theirs.find((activity) => activity.scheduleId === slot.id);
+      return {
+        state: "other",
+        name: sibling.name,
+        detail: theirTalk && resolveScheduleText(theirTalk, language).title,
+        onPress: onCompany && (() => onCompany(sibling.id)),
       };
     }
     if (slot.claimedBy.id !== enterpriseId) {
       const theirTalk = theirs.find((activity) => activity.scheduleId === slot.id);
       return {
         state: "other",
-        name: `${t("slotTaken")}, ${slot.claimedBy.name}`,
+        name: slot.claimedBy.name,
+        note: t("slotTaken"),
         detail: theirTalk && resolveScheduleText(theirTalk, language).title,
       };
     }
@@ -210,11 +233,6 @@ export function SponsorScheduleTab() {
         </SectionCard>
       )}
 
-      {theirTalks.length > 0 && (
-        <SectionCard variant="plain" title={t("sponsorOtherTalks")}>
-          <SponsorTalks talks={theirTalks} detailed />
-        </SectionCard>
-      )}
       {shared && others.error && !others.data ? (
         <ContextualError message={apiErrorText(others.error, t, t("couldNotLoadSchedule"))} />
       ) : null}
@@ -226,6 +244,7 @@ export function SponsorScheduleTab() {
           booked={booked}
           hours={hoursFor(talk)}
           withoutHour={talk.slot && !booked ? withoutHour : []}
+          company={company.name}
           representatives={data.representatives}
           onTalk={(activity) => setOpen({ kind: "talk", talk: { ...talk, activity } })}
           onClose={() => setOpen(null)}

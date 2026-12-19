@@ -72,6 +72,7 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await get("/api/sponsor-pages/challenges", rep)).json()).toEqual({
       body: { en: "", es: "", gl: "" },
       shared: false,
+      dueDate: null,
     });
 
     expect((await put("merch", { shared: true })).statusCode).toBe(200);
@@ -155,7 +156,11 @@ describe("sponsor cross-company visibility (H71)", () => {
     };
     expect((await put("schedule", { body }, rep)).statusCode).toBe(403);
     expect((await put("schedule", { body })).statusCode).toBe(200);
-    expect((await get("/api/sponsor-pages/schedule", rep)).json()).toEqual({ body, shared: false });
+    expect((await get("/api/sponsor-pages/schedule", rep)).json()).toEqual({
+      body,
+      shared: false,
+      dueDate: null,
+    });
   });
 
   it("shows other companies' talks only while the schedule page is shared", async () => {
@@ -185,14 +190,39 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await get("/api/sponsor-activities")).statusCode).toBe(401);
   });
 
+  it("shows a representative of two companies the other one's talks while planning for one (H71)", async () => {
+    const { rep, theirs, mine, get, put } = await setup();
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      theirs.id,
+      rep,
+    ]);
+    await pool.query(
+      `INSERT INTO sponsor_activities (enterprise_id, title, primary_language)
+       VALUES ($1, 'Their talk', 'en'), ($2, 'My talk', 'en')`,
+      [theirs.id, mine.id],
+    );
+    await put("schedule", { shared: true });
+    const titles = async (url: string) =>
+      (await get(url, rep)).json().activities.map((a: { title: string }) => a.title);
+    expect(await titles("/api/sponsor-activities")).toEqual([]);
+    expect(await titles(`/api/sponsor-activities?enterpriseId=${mine.id}`)).toEqual(["Their talk"]);
+    expect(await titles(`/api/sponsor-activities?enterpriseId=${theirs.id}`)).toEqual(["My talk"]);
+    expect((await get("/api/sponsor-activities?enterpriseId=0", rep)).statusCode).toBe(400);
+  });
+
   it("keeps omitted fields and audits each change with before and after", async () => {
     const { admin, get, put } = await setup();
     const body = { en: "Do not repeat prizes", es: "No repitáis", gl: "Non repitades" };
     await put("challenges", { body });
-    expect((await put("challenges", { shared: true })).json()).toEqual({ body, shared: true });
+    expect((await put("challenges", { shared: true })).json()).toEqual({
+      body,
+      shared: true,
+      dueDate: null,
+    });
     expect((await get("/api/sponsor-pages/challenges", admin)).json()).toEqual({
       body,
       shared: true,
+      dueDate: null,
     });
     const { rows } = await pool.query(
       `SELECT actor_id, action, before, after, changed_fields FROM audit_log

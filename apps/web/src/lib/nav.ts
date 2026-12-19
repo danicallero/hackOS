@@ -161,6 +161,25 @@ export function ownCompanyNavItem(item: NavItem, ownCompanyId: number | null): N
   return { ...item, title: "myEnterprise", href: `/enterprises/${ownCompanyId}` };
 }
 
+/**
+ * H73: that company is the representative's own place, so it sits right after
+ * Home in the personal area instead of inside the Sponsors workspace.
+ */
+export function withOwnCompany(personal: NavItem[], ownCompanyId: number | null): NavItem[] {
+  const enterprises = WORKSPACES.flatMap((workspace) => workspace.items).find(
+    (item) => item.href === "/enterprises",
+  );
+  if (ownCompanyId === null || !enterprises) return personal;
+  const [home, ...rest] = personal;
+  const company = ownCompanyNavItem(enterprises, ownCompanyId);
+  return home ? [home, company, ...rest] : [company];
+}
+
+/** The workspace entry `withOwnCompany` moved to the personal area. */
+export function isOwnCompanyMoved(item: NavItem, ownCompanyId: number | null): boolean {
+  return ownCompanyId !== null && item.href === "/enterprises";
+}
+
 interface NavGroup {
   id: string;
   label: import("./i18n").MessageKey;

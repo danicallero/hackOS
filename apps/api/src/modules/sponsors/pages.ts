@@ -15,21 +15,28 @@ type SponsorPageKey = (typeof SPONSOR_PAGE_KEYS)[number];
 
 const params = z.object({ page: z.enum(SPONSOR_PAGE_KEYS) });
 const update = z
-  .object({ body: i18nTextSchema.optional(), shared: z.boolean().optional() })
+  .object({
+    body: i18nTextSchema.optional(),
+    shared: z.boolean().optional(),
+    dueDate: z.iso.date().nullable().optional(),
+  })
   .strict()
-  .refine((value) => value.body !== undefined || value.shared !== undefined, {
-    message: "no fields to update",
-  });
+  .refine(
+    (value) =>
+      value.body !== undefined || value.shared !== undefined || value.dueDate !== undefined,
+    { message: "no fields to update" },
+  );
 
 async function readPage(db: Queryable, page: SponsorPageKey, lock = false) {
   const { rows } = await db.query(
-    `SELECT body, shared FROM sponsor_page_instructions
+    `SELECT body, shared, to_char(due_on, 'YYYY-MM-DD') AS due_on FROM sponsor_page_instructions
       WHERE event_key = current_edition() AND page_key = $1${lock ? " FOR UPDATE" : ""}`,
     [page],
   );
   return {
     body: { en: "", es: "", gl: "", ...rows[0]?.body },
     shared: rows[0]?.shared === true,
+    dueDate: (rows[0]?.due_on as string | null | undefined) ?? null,
   };
 }
 
@@ -48,7 +55,7 @@ export function registerSponsorPageRoutes(app: FastifyInstance): void {
         params,
         summary: "Read a sponsor planning page",
         description:
-          "Returns the organisation's trilingual instructions for the page in the viewed edition, and whether sponsor representatives can read other companies' entries there (H71).",
+          "Returns the organisation's trilingual instructions for the page in the viewed edition, whether sponsor representatives can read other companies' entries there (H71), and the page's deadline as a calendar day (`dueDate`, `YYYY-MM-DD`, or null; H73).",
       },
     },
     async (req) => readPage(pool, req.params.page),
@@ -63,7 +70,7 @@ export function registerSponsorPageRoutes(app: FastifyInstance): void {
         body: update,
         summary: "Update a sponsor planning page",
         description:
-          "Sets the page's trilingual instructions, its sharing with other companies, or both, for the viewed edition; an omitted field keeps its value. Sponsor managers only (H71).",
+          "Sets the page's trilingual instructions, its sharing with other companies, its deadline (`dueDate`, a `YYYY-MM-DD` day, or null to clear it), or several at once, for the viewed edition; an omitted field keeps its value. Sponsor managers only (H71, H73).",
       },
     },
     async (req) => {
@@ -80,9 +87,9 @@ export function registerSponsorPageRoutes(app: FastifyInstance): void {
         const before = await readPage(client, page, true);
         const after = { ...before, ...req.body };
         await client.query(
-          `UPDATE sponsor_page_instructions SET body = $2::jsonb, shared = $3
+          `UPDATE sponsor_page_instructions SET body = $2::jsonb, shared = $3, due_on = $4::date
             WHERE event_key = current_edition() AND page_key = $1`,
-          [page, JSON.stringify(after.body), after.shared],
+          [page, JSON.stringify(after.body), after.shared, after.dueDate],
         );
         await audit(client, {
           actorId,

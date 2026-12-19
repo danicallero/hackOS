@@ -160,7 +160,8 @@ The views and their capabilities are declared once, in
 `apps/web/src/lib/sponsor-logistics.ts`. The sidebar entry needs
 `sponsors:manage`, `queue:admin` or the company association; holders of only
 another view's capability can still open the page by link. `?company=<id>` opens
-Merchandising, Challenges or RSVP filtered by that company. `/challenges` and
+Merchandising, Challenges or RSVP filtered by that company, and Talks on that
+company for a representative of several. `/challenges` and
 `/sponsor-merch` redirect to their view, keeping `company`; `/challenges/:id`
 is still the challenge editor.
 
@@ -179,7 +180,18 @@ The invitation list and its record inspector stay together on that route (#777).
 A representative of exactly one company, without `sponsors:manage`, sees the
 Enterprises destination as **My company**, linking straight to
 `/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
-`ownCompanyNavItem`); that page has no back link (H73).
+`ownCompanyNavItem`); that page has no back link (H73). The entry moves to the
+personal area, right after Home (`withOwnCompany`), and leaves the Sponsors
+workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
+**For you** adds a row for that company while it has pending items, with the
+nearest deadline, linking to its page. A representative of several companies
+keeps **Enterprises**, which lists their companies; see
+[Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
+Everyone else's navigation is unchanged.
+
+`BackLink` names the previous in-app page by the `main h1` captured when it was
+left, except an immersive page (`data-immersive-page`, the onboarding intro):
+that entry is never named, so Back falls back to the canonical parent.
 
 The enterprise detail page (`/enterprises/[id]`) has Summary (default for
 representatives), Profile (default for sponsor managers) and Members for

@@ -3,6 +3,7 @@
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
+import { DateTimeInput } from "@/components/common/datetime-input";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
@@ -19,10 +20,11 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-export type SponsorPage = { body: I18nText; shared: boolean };
+/** `dueDate` is the organisation's deadline for the page, `YYYY-MM-DD` (H71, H73). */
+export type SponsorPage = { body: I18nText; shared: boolean; dueDate: string | null };
 export type SponsorPageKey = "challenges" | "merch" | "schedule";
 
-/** H71: the header gear holding a planning page's sharing switch and instructions editor. */
+/** H71: the header gear holding a planning page's sharing switch, and its instructions and deadline editor. */
 export function SponsorPageSettings({
   page,
   settings,
@@ -38,6 +40,7 @@ export function SponsorPageSettings({
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(settings.body);
+  const [dueDate, setDueOn] = useState(settings.dueDate ?? "");
   const [error, setError] = useState<unknown>(null);
   const path = `/api/sponsor-pages/${page}`;
   if (!canManage) return null;
@@ -57,7 +60,7 @@ export function SponsorPageSettings({
     setPending(true);
     setError(null);
     try {
-      onChange(await api.put<SponsorPage>(path, { body: draft }));
+      onChange(await api.put<SponsorPage>(path, { body: draft, dueDate: dueDate || null }));
       setEditing(false);
     } catch (err) {
       setError(err);
@@ -88,6 +91,7 @@ export function SponsorPageSettings({
             className="pl-8"
             onSelect={() => {
               setDraft(settings.body);
+              setDueOn(settings.dueDate ?? "");
               setError(null);
               setEditing(true);
             }}
@@ -116,6 +120,18 @@ export function SponsorPageSettings({
             value={draft}
             onChange={setDraft}
           />
+          <div className="space-y-2 pt-3">
+            <label htmlFor={`${page}-due-on`} className="type-label">
+              {t("sponsorPageDueOn")}
+            </label>
+            <DateTimeInput
+              id={`${page}-due-on`}
+              type="date"
+              value={dueDate}
+              onChange={(value) => setDueOn(value.slice(0, 10))}
+              onClear={() => setDueOn("")}
+            />
+          </div>
           {error ? (
             <p role="alert" className="text-destructive text-sm">
               {apiErrorText(error, t, t("sponsorPageSaveError"))}

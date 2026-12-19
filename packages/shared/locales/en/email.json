@@ -175,6 +175,12 @@
         "subject": "Help request resolved",
         "body": "{{actorName}} marked this help request as resolved."
       }
+    },
+    "rsvp": {
+      "reminder": {
+        "subject": "RSVP reminder",
+        "body": "Please let us know if you are coming to these activities. Each response deadline is in parentheses.\n\n{{items}}\n\nRespond: {{url}}"
+      }
     }
   },
   "push": {
@@ -240,6 +246,12 @@
       "resolved": {
         "title": "Help request resolved",
         "body": "{{actorName}} marked this help request as resolved."
+      }
+    },
+    "rsvp": {
+      "reminder": {
+        "title": "RSVP reminder",
+        "body": "Respond to your activities"
       }
     }
   }

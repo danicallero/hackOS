@@ -20,7 +20,7 @@ export function useScheduleInstructions(enabled: boolean) {
   );
   const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
   const notice = data ? (
-    <PageInstructions page="schedule" body={data.body} />
+    <PageInstructions page="schedule" body={data.body} dueDate={data.dueDate} />
   ) : error ? (
     <ContextualError
       message={apiErrorText(error, t, t("couldNotLoadInstructions"))}

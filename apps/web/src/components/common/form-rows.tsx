@@ -6,7 +6,9 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
+import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -167,7 +169,10 @@ export function ChoiceRow({
 }: { label: string; hint?: string } & Omit<React.ComponentProps<"input">, "className"> & {
     className?: string;
   }) {
-  const Mark = input.checked ? CheckCircleIcon : CircleIcon;
+  // Round marks pick one, square marks pick any: the shape says which before trying.
+  const [Checked, Unchecked] =
+    input.type === "checkbox" ? [CheckSquareIcon, SquareIcon] : [CheckCircleIcon, CircleIcon];
+  const Mark = input.checked ? Checked : Unchecked;
   return (
     <div className={cn("group/row relative pl-4", className)}>
       <label className="flex cursor-pointer items-stretch gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50">

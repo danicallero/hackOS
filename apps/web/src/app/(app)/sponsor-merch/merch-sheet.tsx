@@ -162,7 +162,15 @@ export function MerchSheet({
         ) : undefined
       }
       header={header}
-      notice={data && <PageInstructions page="merch" body={data.settings.body} />}
+      notice={
+        data && (
+          <PageInstructions
+            page="merch"
+            body={data.settings.body}
+            dueDate={data.settings.dueDate}
+          />
+        )
+      }
       actions={
         <>
           <MerchVersionHistory onRestored={load} />

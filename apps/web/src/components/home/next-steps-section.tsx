@@ -13,7 +13,7 @@ import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { NextStep } from "./next-steps";
 
-interface StepRow {
+export interface StepRow {
   key: string;
   title: string;
   detail?: string;
@@ -119,9 +119,18 @@ function stepRow(
 }
 
 /** H12, H15, H20, H38: what this person has to do now; absent when nothing is pending. */
-export function NextStepsSection({ next }: { next: ReturnType<typeof useNextSteps> }) {
+export function NextStepsSection({
+  next,
+  company,
+}: {
+  next: ReturnType<typeof useNextSteps>;
+  /** What the representative's company still has to do (H73), after any call to a room. */
+  company?: StepRow | null;
+}) {
   const { t, language } = useLocale();
-  const rows = next.steps.map((step) => stepRow(step, next.confirmBy, t, language));
+  const steps = next.steps.map((step) => stepRow(step, next.confirmBy, t, language));
+  const urgent = steps.filter((row) => row.urgent);
+  const rows = [...urgent, ...(company ? [company] : []), ...steps.filter((row) => !row.urgent)];
   return (
     <>
       {next.error ? (

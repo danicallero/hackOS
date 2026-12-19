@@ -73,7 +73,8 @@ representatives; others are listed by name (`guestSpeakers`).
 
 A sponsor representative without that capability books from the Talks view of
 Logistics (`/sponsor-logistics?tab=schedule`); `/schedule` takes them there. Its
-content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with no page chrome.
+content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with no page chrome;
+its `company` prop names the company planned for, which Logistics picks.
 It covers only the company's part: slots, claims and activities. It is not the
 event programme; the reference items are the only other thing shown from it.
 
@@ -96,10 +97,14 @@ books first: pick an hour, describe the talk, book. Both are one save.
 - **Hours** (`sponsor-hours.tsx`): one section per day with hours
   running down (`calendar-day.tsx`). Hours at
   the same time sit side by side, a lone one takes the whole width and height is
-  duration. A free block says Book and opens the panel; the company's own opens
-  its talk; taken ones name the company and references have no action. An
-  undecided place says so.
-- **One panel** (`sponsor-talk-panel.tsx`) books, completes and edits. The hour
+  duration. A free block says Book and what the hour is for (talk, workshop…)
+  and opens the panel; once the company has no bookings left free blocks are
+  plain and inert, and the section says no bookings are left.
+  The company's own opens its talk; taken ones name the company (and its talk,
+  while talks are shared) and references have no action. An hour without a
+  place says so.
+- **One panel** (`sponsor-talk-panel.tsx`) books, completes and edits, under the
+  name of the company it books for. The hour
   is a field of the talk, so moving it is an edit and never risks losing the
   current one. "Book and fill in later" claims the hour alone. If another
   company books it first, the panel keeps what was typed and asks for another

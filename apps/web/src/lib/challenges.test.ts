@@ -83,6 +83,19 @@ describe("challengeNextAction", () => {
     const challenge = baseChallenge({ available_from: future });
     expect(challengeNextAction(challenge)).toBeNull();
   });
+
+  it("never asks a representative to publish (H45)", () => {
+    expect(challengeNextAction(baseChallenge(), false)).toBeNull();
+  });
+
+  it("asks a representative only for what a revealed challenge still lets them edit (H44)", () => {
+    const revealed = baseChallenge({ visibility: "visible", description: "", prizes: [] });
+    expect(challengeNextAction(revealed, false)).toBeNull();
+    expect(challengeNextAction({ ...revealed, judging_panel_criteria: [] }, false)).toBe(
+      "addJudgingCriterion",
+    );
+    expect(challengeNextAction(baseChallenge({ description: "" }), false)).toBe("addDescription");
+  });
 });
 
 describe("canAccessSponsorWorkspace", () => {

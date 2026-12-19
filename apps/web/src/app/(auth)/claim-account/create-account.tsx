@@ -159,8 +159,10 @@ export function CreateAccount({
         password: values.password,
         language,
         ...(values.shirtSize !== NO_SHIRT_SIZE ? { shirtSize: values.shirtSize } : {}),
-        foodIntolerances: values.hasRestrictions ? values.foodIntolerances.map(Number) : [],
-        ...(values.hasRestrictions && values.foodIntoleranceNotes.trim()
+        ...(lookup.requireDietary
+          ? { foodIntolerances: values.hasRestrictions ? values.foodIntolerances.map(Number) : [] }
+          : {}),
+        ...(lookup.requireDietary && values.hasRestrictions && values.foodIntoleranceNotes.trim()
           ? { foodIntoleranceNotes: values.foodIntoleranceNotes.trim() }
           : {}),
       });
