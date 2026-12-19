@@ -112,11 +112,17 @@ export function ChallengesSheet({
     const byId = new Map<number, string>();
     for (const company of enterprises.data?.enterprises ?? []) byId.set(company.id, company.name);
     for (const row of rows) byId.set(row.enterpriseId, row.enterpriseName ?? "");
+    // H71: with sharing on, a representative reads their own companies before the others'.
+    const own = new Set(readsOthers ? challenges.map((c) => c.enterprise_id) : []);
     return scopeFirst(
       scope,
-      [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+      [...byId]
+        .map(([id, name]) => ({ id, name }))
+        .sort(
+          (a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || a.name.localeCompare(b.name),
+        ),
     );
-  }, [enterprises.data, rows, scope]);
+  }, [enterprises.data, rows, scope, readsOthers, challenges]);
   const writable = (row: ChallengeRow) => ownIds.has(row.id) && inScope(scope, row.enterpriseId);
 
   const save = useCallback(
@@ -167,7 +173,13 @@ export function ChallengesSheet({
               onRetry={transient(sharingError) ? () => sharing.refetch() : undefined}
             />
           ) : null}
-          {sharing.data && <PageInstructions page="challenges" body={sharing.data.settings.body} />}
+          {sharing.data && (
+            <PageInstructions
+              page="challenges"
+              body={sharing.data.settings.body}
+              dueDate={sharing.data.settings.dueDate}
+            />
+          )}
         </>
       }
       failure={

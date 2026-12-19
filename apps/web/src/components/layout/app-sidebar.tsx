@@ -30,11 +30,12 @@ import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { warmRoute } from "@/lib/list-resources";
 import {
+  isOwnCompanyMoved,
   type NavItem,
-  ownCompanyNavItem,
   PERSONAL_NAV,
   readLastWorkspace,
   WORKSPACES,
+  withOwnCompany,
   workspaceForPath,
   writeLastWorkspace,
 } from "@/lib/nav";
@@ -299,9 +300,11 @@ export function AppSidebar() {
     writeLastWorkspace(activeWorkspaceId);
   }, [activeWorkspaceId]);
 
-  const personalItems = PERSONAL_NAV.filter(isVisible);
+  const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanyId);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
-    items: workspace.items.filter(isVisible).map((item) => ownCompanyNavItem(item, ownCompanyId)),
+    items: workspace.items.filter(
+      (item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanyId),
+    ),
     workspace,
   })).filter(({ items }) => items.length > 0);
 

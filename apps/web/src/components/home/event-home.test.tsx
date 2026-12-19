@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Read = { data?: unknown; error?: Error; loading?: boolean };
 const mocks = vi.hoisted(() => ({
   me: {} as Record<string, unknown>,
+  companyItems: null as unknown,
   live: {} as Record<string, unknown>,
   resources: {} as Record<string, unknown>,
   refetch: vi.fn(),
@@ -34,7 +35,12 @@ vi.mock("@/lib/i18n", async (original) => ({
       vars ? `${key}(${Object.values(vars).join("|")})` : key,
   }),
 }));
-vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ me: mocks.me }) }));
+vi.mock("@/lib/session", () => ({
+  useSessionContext: () => ({ me: mocks.me, can: () => false }),
+}));
+vi.mock("@/app/(app)/enterprises/[id]/company-data", () => ({
+  useCompanyPending: () => ({ items: mocks.companyItems }),
+}));
 vi.mock("@/hooks/use-now", () => ({ useNow: () => Date.parse("2027-02-20T12:00:00Z") }));
 vi.mock("@/hooks/use-live-query", () => ({
   useLiveQuery: (
@@ -106,6 +112,7 @@ beforeEach(() => {
     "viewer-schedule": { data: { items: [] } },
   };
   mocks.resources = {};
+  mocks.companyItems = null;
   mocks.refetch.mockClear();
   container = document.createElement("div");
   document.body.append(container);
@@ -194,5 +201,28 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     await render();
     expect(container.querySelector('[role="status"]')).not.toBeNull();
     expect(container.querySelector("[hidden]")?.textContent).toBe("event information");
+  });
+
+  it("points a company's representative to what it still has to do (H73)", async () => {
+    mocks.me = {
+      hasEventAccess: true,
+      hasProject: false,
+      capabilities: [],
+      soleSponsorEnterpriseId: 13,
+    };
+    mocks.resources = { enterprise: { data: { id: 13, name: "Orbital Labs" } } };
+    mocks.companyItems = [
+      { key: "merch", done: false, dueDate: "2027-02-15" },
+      { key: "challenge-4", done: false, dueDate: "2027-02-01" },
+      { key: "talk", done: true, dueDate: null },
+    ];
+    await render();
+    expect(container.textContent).toContain("homeCompanyPending(Orbital Labs|2)");
+    expect(container.textContent).toContain("dueDateLabel");
+    expect(links()).toContainEqual(["myEnterprise", "/enterprises/13"]);
+
+    mocks.companyItems = [{ key: "talk", done: true, dueDate: null }];
+    await render();
+    expect(container.textContent).not.toContain("homeCompanyPending");
   });
 });

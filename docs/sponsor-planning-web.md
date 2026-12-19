@@ -8,10 +8,19 @@ dialogs. The header holds the logo (opens its dialog), name, kind, website,
 description, a link for each of those still missing, the publication state (a
 button for staff, text for representatives) and **Edit**.
 
-Below, **Challenges** lists each challenge with a description excerpt, its
-prizes, its publication state and one next action (description, public
-criteria, a prize, the judging panel, then publishing), linking to the editor tab
-that resolves it. **Talks** shows the company's hours and talks and links to
+Below, **Pending** lists what the company still has to do, nearest deadline
+first, each row linking to where it is resolved: a challenge's next step
+(description, public criteria, a prize, the judging questionnaire, and, for
+staff only, publishing; H45), a talk with no hour, no hour booked or no
+content, merchandising with no items, and, for representatives, how many
+colleagues have not answered the meals and activities offered to them. A row
+shows the deadline the organisation set for that page (Challenges,
+Merchandising or Talks), or since when it is overdue. With
+nothing left, the section says so in one line.
+
+**Challenges** then lists each challenge with a description excerpt, its
+prizes and its state at the row's end; for a representative an unpublished
+challenge reads "Hidden". **Talks** shows the company's hours and talks and links to
 Logistics; it is omitted when there is nothing to show or book.
 **Merchandising** and **Members** sit beside them (below on narrow screens),
 then **Tags** for staff or the sponsor **FAQ** for representatives.
@@ -31,8 +40,22 @@ page from the **My company** menu entry, and the page has no back link.
 
 In the challenge editor, a representative reads a published challenge's title,
 texts and prizes as text in their language, with a notice to write to the
-organization for changes. Notes to the organisation, the judging panel and
-timing stay editable (H44, H71). Save is enabled only with unsaved changes.
+organization for changes. Notes to the organisation, the judging questionnaire
+and timing stay editable (H44, H71). Save is enabled only with unsaved changes.
+The tab holding the judging questionnaire and timing is **Judging**
+("Evaluación"). A representative's **Publication** tab says the organisation
+publishes the challenge at the reveal (or when it is scheduled) instead of
+showing disabled controls, and **Winners** appears for them only once the
+challenge has a winner or a submitted project (H46). Staff see every tab and
+control as before.
+
+Each planning page's settings (the gear in Logistics) also hold a **Deadline**,
+a calendar day stored as `sponsor_page_instructions.due_on` and served as
+`dueDate` by `GET/PUT /api/sponsor-pages/:page` (H71, H73). It is shown beside
+the page's instructions and in each company's Pending section.
+
+The Logistics Challenges sheet lists a representative's own companies before
+the others' when sharing is on.
 
 The summary appears for sponsor managers and representatives. Representatives
 load challenges through `GET /api/challenges/mine`, managers through

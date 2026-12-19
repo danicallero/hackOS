@@ -180,9 +180,14 @@ The invitation list and its record inspector stay together on that route (#777).
 A representative of exactly one company, without `sponsors:manage`, sees the
 Enterprises destination as **My company**, linking straight to
 `/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
-`ownCompanyNavItem`); that page has no back link (H73). A representative of
-several companies keeps **Enterprises**, which lists their companies; see
+`ownCompanyNavItem`); that page has no back link (H73). The entry moves to the
+personal area, right after Home (`withOwnCompany`), and leaves the Sponsors
+workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
+**For you** adds a row for that company while it has pending items, with the
+nearest deadline, linking to its page. A representative of several companies
+keeps **Enterprises**, which lists their companies; see
 [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
+Everyone else's navigation is unchanged.
 
 `BackLink` names the previous in-app page by the `main h1` captured when it was
 left, except an immersive page (`data-immersive-page`, the onboarding intro):
