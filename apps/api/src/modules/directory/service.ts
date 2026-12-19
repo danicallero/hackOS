@@ -682,6 +682,10 @@ const FIELD_COLUMNS = {
 
 const SETTINGS_FIELDS = Object.keys(FIELD_COLUMNS) as (keyof ProfileSettings)[];
 
+// H53: a person's own profile edit is audited only when it grants or withdraws
+// consent to share their data; the rest of their own content is not an audit event.
+const CONSENT_FIELDS: ReadonlySet<keyof ProfileSettings> = new Set(["directoryVisible", "shareCv"]);
+
 const SHARING_FIELDS = [
   "directoryVisible",
   "showSurname",
@@ -824,19 +828,21 @@ export async function updatePublicProfile(
       (field) => !sameValue(before[FIELD_COLUMNS[field]], after[FIELD_COLUMNS[field]]),
     );
     // Free text and links stay out of the audit log; only which fields changed.
-    await audit(db, {
-      actorId: actor.actorId,
-      entityType: "user_public_profile",
-      entityId: userId,
-      action: "public_profile.updated",
-      before: { directoryVisible: before.directory_visible },
-      after: {
-        directoryVisible: after.directory_visible,
-        changedFields,
-        ...(finishOnboarding ? { onboardingCompleted: true } : {}),
-      },
-      source: actor.source,
-    });
+    if (actor.actorId !== userId || changedFields.some((field) => CONSENT_FIELDS.has(field))) {
+      await audit(db, {
+        actorId: actor.actorId,
+        entityType: "user_public_profile",
+        entityId: userId,
+        action: "public_profile.updated",
+        before: { directoryVisible: before.directory_visible },
+        after: {
+          directoryVisible: after.directory_visible,
+          changedFields,
+          ...(finishOnboarding ? { onboardingCompleted: true } : {}),
+        },
+        source: actor.source,
+      });
+    }
     return {
       changed: true,
       profile: await presentProfile(db, userId, after, cvPathFor(userId, actor)),
@@ -869,15 +875,6 @@ export async function setMyCv(
        RETURNING ${PROFILE_COLUMNS}`,
       [userId, cv.key, cv.filename],
     );
-    await audit(db, {
-      actorId: userId,
-      entityType: "user_public_profile",
-      entityId: userId,
-      action: "public_profile.updated",
-      before: { directoryVisible: before.directory_visible },
-      after: { directoryVisible: before.directory_visible, changedFields: ["cv"] },
-      source: "participant",
-    });
     return {
       replacedKey: before.cv_key && before.cv_key !== cv.key ? before.cv_key : null,
       profile: await presentProfile(db, userId, rows[0] as ProfileRow),
@@ -899,15 +896,6 @@ export async function showPhotoOnMyProfile(db: Queryable, userId: number): Promi
      ON CONFLICT (user_id) DO UPDATE SET show_photo = true`,
     [userId],
   );
-  await audit(db, {
-    actorId: userId,
-    entityType: "user_public_profile",
-    entityId: userId,
-    action: "public_profile.updated",
-    before: { directoryVisible: before.directory_visible },
-    after: { directoryVisible: before.directory_visible, changedFields: ["showPhoto"] },
-    source: "participant",
-  });
 }
 
 /** While the application provides the CV, the profile cannot replace or remove it (#935). */
@@ -942,18 +930,20 @@ export async function removeCv(userId: number, actor: ProfileActor) {
         RETURNING ${PROFILE_COLUMNS}`,
       [userId],
     );
-    await audit(db, {
-      actorId: actor.actorId,
-      entityType: "user_public_profile",
-      entityId: userId,
-      action: "public_profile.updated",
-      before: { directoryVisible: before.directory_visible },
-      after: {
-        directoryVisible: before.directory_visible,
-        changedFields: before.share_cv ? ["cv", "shareCv"] : ["cv"],
-      },
-      source: actor.source,
-    });
+    if (actor.actorId !== userId || before.share_cv) {
+      await audit(db, {
+        actorId: actor.actorId,
+        entityType: "user_public_profile",
+        entityId: userId,
+        action: "public_profile.updated",
+        before: { directoryVisible: before.directory_visible },
+        after: {
+          directoryVisible: before.directory_visible,
+          changedFields: before.share_cv ? ["cv", "shareCv"] : ["cv"],
+        },
+        source: actor.source,
+      });
+    }
     return {
       changed: true,
       removedKey: before.cv_key,

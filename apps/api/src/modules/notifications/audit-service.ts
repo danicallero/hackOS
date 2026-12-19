@@ -36,6 +36,8 @@ export interface AuditFilters {
   entityType?: string;
   entityId?: string;
   actorId?: number;
+  subjectUserId?: number;
+  userId?: number;
   actorQuery?: string;
   action?: string;
   dateFrom?: string;
@@ -72,6 +74,16 @@ export async function queryAuditLog(
   if (filters.actorId !== undefined) {
     params.push(filters.actorId);
     conditions.push(`(al.actor_id = $${params.length} OR al.initiated_by = $${params.length})`);
+  }
+  if (filters.subjectUserId !== undefined) {
+    addCondition("al.subject_user_id = ?", filters.subjectUserId);
+  }
+  if (filters.userId !== undefined) {
+    params.push(filters.userId);
+    const ref = `$${params.length}`;
+    conditions.push(
+      `(al.subject_user_id = ${ref} OR al.actor_id = ${ref} OR al.initiated_by = ${ref})`,
+    );
   }
   if (filters.actorQuery) {
     const needle = likeContains(filters.actorQuery);

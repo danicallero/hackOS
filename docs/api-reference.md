@@ -83,7 +83,7 @@ The edition catalog and lifecycle: `GET /api/me/editions` (editions the caller m
 
 ### onboarding (HackUDC 2027 onboarding)
 
-Resolves current-edition participant steps from attendance and profile facts, and persists audited, idempotent decisions. See [onboarding](./onboarding.md).
+Resolves current-edition participant steps from attendance and profile facts, and persists idempotent decisions. See [onboarding](./onboarding.md).
 
 ### identity (H1–H10)
 Better Auth session lifecycle (`/api/auth/*`, pass-through, exempt from the
