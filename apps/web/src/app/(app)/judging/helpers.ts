@@ -11,6 +11,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
 import type { Translate } from "@/lib/i18n";
 import type { QueueEntry } from "@/lib/queue";
+import type { Language } from "@/lib/types";
 
 /**
  * Stable empty panel. Shared identity matters: this is read into `useEffect`
@@ -22,9 +23,10 @@ export function challengeName(
   t: Translate,
   challenge?: Challenge | null,
   fallback?: number,
+  language?: Language,
 ): string {
   return challenge
-    ? textForDisplay(challenge.title)
+    ? textForDisplay(challenge.title, language)
     : fallback
       ? t("challengeFallbackNumber", { id: fallback })
       : "—";

@@ -1,17 +1,21 @@
 "use client";
 
-// Audit trail for this person (H53).
+// H53: a person's audit trail, about them (their application, roles, badge,
+// passes, certificates, profile) and by them, in the global log's table.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
+import { useState } from "react";
+import { AuditTable } from "@/components/audit/audit-table";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
-import { useServerResource } from "@/hooks/use-server-resource";
-import { ApiError, api } from "@/lib/api";
+import type { FilterDefinition } from "@/components/common/filter-menu";
+import { ListToolbar } from "@/components/common/list-toolbar";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
+import { notificationsApi } from "@/lib/notifications";
 import { useCan } from "@/lib/session";
-import { formatUserDate } from "./shared";
 
 export interface ActivityPass {
   id: number;
@@ -23,101 +27,96 @@ export interface UserActivity {
   passes: ActivityPass[];
 }
 
+const LIMIT = 50;
+const SEARCH_DEBOUNCE_MS = 300;
+
+type Relation = "" | "about" | "by";
+
 export function LogsTab({ userId }: { userId: number }) {
-  return <AuditLogSection userId={userId} />;
-}
-
-interface AuditRow {
-  id: number;
-  actor_id: number | null;
-  entity_type: string;
-  entity_id: string;
-  action: string;
-  source: string | null;
-  created_at: string;
-}
-
-function AuditLogSection({ userId }: { userId: number }) {
-  const { language, t } = useLocale();
+  const { t } = useLocale();
   const canAudit = useCan(CAPABILITIES.AUDIT_READ);
-  const resource = useServerResource(
-    ["user", userId, "audit"],
-    (signal) =>
-      api.get<{ items: AuditRow[]; total: number }>("/api/audit", {
-        query: { entityType: "user", entityId: String(userId), limit: 100 },
-        signal,
-      }),
-    { enabled: canAudit },
-  );
-  const state =
-    !canAudit || (resource.error instanceof ApiError && resource.error.status === 403)
-      ? "forbidden"
-      : resource.loading
-        ? "loading"
-        : resource.error
-          ? "error"
-          : "ready";
-  const items = resource.data?.items ?? [];
+  const [relation, setRelation] = useState<Relation>("");
+  const [actorQuery, setActorQuery] = useState("");
+  const [offset, setOffset] = useState(0);
+  const debouncedActor = useDebouncedValue(actorQuery, SEARCH_DEBOUNCE_MS);
 
-  if (state === "forbidden") {
+  const query = {
+    userId: relation === "" ? userId : undefined,
+    subjectUserId: relation === "about" ? userId : undefined,
+    actorId: relation === "by" ? userId : undefined,
+    actorQuery: debouncedActor.trim() || undefined,
+    limit: LIMIT,
+    offset,
+  };
+  const { data, error, loading, refetch } = useLiveQuery(
+    () => notificationsApi.queryAudit(query),
+    domainScope(SSE_TOPICS.AUDIT),
+    [EVENTS.DOMAIN_CHANGED],
+    { enabled: canAudit, resourceKey: ["user", userId, "audit", query] },
+  );
+
+  if (!canAudit) {
     return <EmptyState title={t("auditLogUnavailableTitle")} description={t("needAuditReadCap")} />;
   }
-  if (state === "loading") {
-    return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
-    );
-  }
-  if (state === "error") {
-    return <EmptyState title={t("couldNotLoadAuditLog")} />;
-  }
 
-  const columns: Column<AuditRow>[] = [
+  const filtered = Boolean(relation || actorQuery.trim());
+  const filters: FilterDefinition[] = [
     {
-      id: "action",
-      header: t("colAction"),
-      cell: (r) => <span className="font-mono text-xs">{r.action}</span>,
-    },
-    {
-      id: "entity",
-      header: t("colEntity"),
-      cell: (r) => (
-        <span className="text-muted-foreground text-sm">
-          {r.entity_type} #{r.entity_id}
-        </span>
-      ),
-    },
-    {
-      id: "when",
-      header: t("colWhen"),
-      sortValue: (r) => r.created_at,
-      cell: (r) => <span className="text-sm">{formatUserDate(r.created_at, language)}</span>,
-    },
-    {
-      id: "source",
-      header: t("colSource"),
-      cell: (r) =>
-        r.source ? (
-          <span className="text-muted-foreground capitalize text-sm">{r.source}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      id: "relation",
+      label: t("auditRelation"),
+      icon: ArrowsLeftRightIcon,
+      type: "single",
+      value: relation,
+      resetValue: "",
+      onChange: (value) => {
+        setRelation(value as Relation);
+        setOffset(0);
+      },
+      options: [
+        { value: "about", label: t("auditAboutPerson") },
+        { value: "by", label: t("auditByPerson") },
+      ],
     },
   ];
 
   return (
-    <SectionCard title={t("auditLog")} bodyClassName="p-0">
-      <DataTable
-        columns={columns}
-        data={items}
-        getRowId={(r) => String(r.id)}
-        pageSize={15}
+    <div className="space-y-4">
+      <ListToolbar
+        search={{
+          id: "user-audit-actor",
+          label: t("auditSearchActor"),
+          placeholder: t("auditSearchActor"),
+          value: actorQuery,
+          onValueChange: (value) => {
+            setActorQuery(value);
+            setOffset(0);
+          },
+        }}
+        filters={filters}
+      />
+      <AuditTable
+        items={data?.items ?? []}
+        total={data?.total ?? 0}
+        offset={offset}
+        limit={LIMIT}
+        onOffsetChange={setOffset}
+        stateKey="user-audit"
+        loading={loading && data === null}
+        error={error}
+        onRetry={refetch}
         empty={{
           title: t("noAuditEntriesYet"),
-          description: t("auditEntriesAppearHere"),
+          description: filtered ? t("noEntriesMatchFilters") : undefined,
+        }}
+        filteredEmpty={{
+          active: filtered,
+          onClear: () => {
+            setRelation("");
+            setActorQuery("");
+            setOffset(0);
+          },
         }}
       />
-    </SectionCard>
+    </div>
   );
 }

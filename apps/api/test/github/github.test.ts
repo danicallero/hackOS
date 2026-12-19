@@ -347,7 +347,7 @@ describe("account link", () => {
     );
   });
 
-  it("shows the linked status and unlinks with audit", async () => {
+  it("shows the linked status and unlinks without an audit entry", async () => {
     const server = await getApp();
     const userId = await createUser();
     await pool.query(
@@ -369,7 +369,8 @@ describe("account link", () => {
     const { rows } = await pool.query(
       `SELECT action FROM audit_log WHERE entity_type = 'github_account'`,
     );
-    expect(rows).toEqual([{ action: "unlink" }]);
+    // H53: unlinking one's own account is not an audit event.
+    expect(rows).toEqual([]);
   });
 
   it("ranks a linked login under the member's name", async () => {

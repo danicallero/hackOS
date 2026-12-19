@@ -576,27 +576,30 @@ export async function updateMyHelperProfile(
         challengeIds,
       );
     }
-    // H53: field names, topic ids and challenge ids only.
-    await audit(client, {
-      actorId: actor.actorId,
-      source: actor.source,
-      entityType: "helper_profile",
-      entityId: userId,
-      action: "updated",
-      before: {
-        published: current.published,
-        topicIds: beforeTopics,
-        challengeIds: beforeChallenges,
-        ownChallengesOnly: current.own_challenges_only,
-      },
-      after: {
-        published: input.published,
-        topicIds,
-        challengeIds,
-        ownChallengesOnly,
-        changedFields,
-      },
-    });
+    // H53: field names, topic ids and challenge ids only. The helper's own
+    // edit is audited only when it publishes or withdraws them (consent).
+    if (actor.actorId !== userId || changedFields.includes("published")) {
+      await audit(client, {
+        actorId: actor.actorId,
+        source: actor.source,
+        entityType: "helper_profile",
+        entityId: userId,
+        action: "updated",
+        before: {
+          published: current.published,
+          topicIds: beforeTopics,
+          challengeIds: beforeChallenges,
+          ownChallengesOnly: current.own_challenges_only,
+        },
+        after: {
+          published: input.published,
+          topicIds,
+          challengeIds,
+          ownChallengesOnly,
+          changedFields,
+        },
+      });
+    }
     return true;
   });
   return { changed, profile: await getMyHelperProfile(userId) };
@@ -677,16 +680,18 @@ export async function replaceMyAvailability(
       "UPDATE helper_profiles SET updated_at = now() WHERE user_id = $1 AND event_key = current_edition()",
       [userId],
     );
-    await audit(client, {
-      actorId: actor.actorId,
-      source: actor.source,
-      entityType: "helper_profile",
-      entityId: userId,
-      action: "availability_updated",
-      changedFields: ["intervals"],
-      before: { intervals: before.length },
-      after: { intervals: intervals.length },
-    });
+    if (actor.actorId !== userId) {
+      await audit(client, {
+        actorId: actor.actorId,
+        source: actor.source,
+        entityType: "helper_profile",
+        entityId: userId,
+        action: "availability_updated",
+        changedFields: ["intervals"],
+        before: { intervals: before.length },
+        after: { intervals: intervals.length },
+      });
+    }
     return true;
   });
   return { changed, profile: await getMyHelperProfile(userId) };

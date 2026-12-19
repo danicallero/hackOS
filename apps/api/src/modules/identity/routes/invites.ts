@@ -560,7 +560,6 @@ async function applyInviteProfile(
     shirtSize?: string | null;
   },
   emailBound: boolean,
-  requireDietary: boolean,
 ): Promise<void> {
   // An email-bound link proves mailbox ownership. A reusable link does
   // not, so it gets the sign-up verification email.
@@ -576,8 +575,6 @@ async function applyInviteProfile(
            THEN 'present'
            ELSE 'not_provided'
          END,
-         -- #933: an answer counts only when this invite kind showed the
-         -- dietary fields (H10) and the claimant sent them.
          dietary_confirmed_at = CASE WHEN $7 THEN now() ELSE dietary_confirmed_at END,
          shirt_size = COALESCE($5, shirt_size)
      WHERE id = $1`,
@@ -588,8 +585,7 @@ async function applyInviteProfile(
       body.foodIntoleranceNotes ?? null,
       body.shirtSize ?? null,
       emailBound,
-      requireDietary &&
-        (body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined),
+      body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined,
     ],
   );
 }
@@ -1107,7 +1103,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Accept an invite",
         description:
-          "Redeem an invite token and create the invitee's account (H9/H10). Dietary confirmation requires an explicit answer when the invite asks for one. Public and rate limited to 20/hour per IP (#538).",
+          "Redeem an invite token and create the invitee's account (H9/H10). An explicitly supplied dietary answer records confirmation. Public and rate limited to 20/hour per IP (#538).",
         body: z.object({
           token: z.string().min(1),
           email: z.string().email().optional(),
@@ -1155,13 +1151,13 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         // event-configurable (H10). Dietary restrictions are collected
         // whenever the event asks for them but — like everywhere else in the
         // app (H12) — are never a hard block: an invitee may simply have none.
-        const { requireShirtSize, requireDietary } = await inviteRequirements(kind);
+        const { requireShirtSize } = await inviteRequirements(kind);
         if (requireShirtSize && !req.body.shirtSize) {
           throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
         }
 
         const userId = await createCredentialUser(client, { email, name, surname, password });
-        await applyInviteProfile(client, userId, req.body, Boolean(invite), requireDietary);
+        await applyInviteProfile(client, userId, req.body, Boolean(invite));
         if (!invite) {
           await enqueueAuthEmail(client, userId, "auth.verify", {
             name,

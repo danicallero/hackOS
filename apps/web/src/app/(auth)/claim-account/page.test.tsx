@@ -269,4 +269,22 @@ describe("claim-account page with an existing account", () => {
     expect(container.textContent).toContain("shirtSizeRequiredDesc");
     expect(state.post).not.toHaveBeenCalled();
   });
+  it("omits dietary answers when the sponsor claim did not ask (H7)", async () => {
+    state.post.mockResolvedValue({ email: "claim@example.com" });
+    await render();
+    const user = userEvent.setup();
+    const field = (selector: string, index = 0) =>
+      container.querySelectorAll<HTMLInputElement>(selector)[index] as HTMLInputElement;
+    await act(async () => user.type(field('input[autocomplete="given-name"]'), "Ada"));
+    await act(async () => user.type(field('input[autocomplete="family-name"]'), "Lovelace"));
+    await act(async () => button("continue").click());
+    await act(async () => user.type(field('input[type="email"]'), "claim@example.com"));
+    await act(async () => user.type(field('input[autocomplete="new-password"]'), "Secret123!"));
+    await act(async () => user.type(field('input[autocomplete="new-password"]', 1), "Secret123!"));
+    await act(async () => button("createAccount").click());
+    expect(state.post).toHaveBeenCalledWith(
+      "/api/invites/accept",
+      expect.not.objectContaining({ foodIntolerances: expect.anything() }),
+    );
+  });
 });

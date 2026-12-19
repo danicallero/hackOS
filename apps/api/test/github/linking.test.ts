@@ -299,7 +299,7 @@ describe("App uninstall (H18, H53)", () => {
 });
 
 describe("account link audit (H18, H53)", () => {
-  it("audits the link and the displaced member on the installation flow", async () => {
+  it("audits only the displaced member on the installation flow", async () => {
     const server = await getApp();
     const previous = await createUser();
     const member = await createUser();
@@ -328,9 +328,9 @@ describe("account link audit (H18, H53)", () => {
     const audits = await pool.query(
       `SELECT entity_id, action, actor_id FROM audit_log WHERE entity_type = 'github_account' ORDER BY id`,
     );
+    // H53: taking the account from someone else is audited; linking one's own is not.
     expect(audits.rows).toEqual([
       { entity_id: String(previous), action: "unlink", actor_id: member },
-      { entity_id: String(member), action: "link", actor_id: member },
     ]);
     const installs = await pool.query("SELECT user_id FROM github_user_installations");
     expect(installs.rows).toEqual([{ user_id: member }]);
