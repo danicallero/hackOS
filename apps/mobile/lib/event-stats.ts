@@ -11,7 +11,16 @@ export interface EventStats {
   accreditedCount: number;
   currentlyPresent: number;
   attendanceByRole: Array<{ role: string; eligible: number; accredited: number; inside: number }>;
-  projects: { total: number };
+  projects: {
+    total: number;
+    /** Optional challenges only; a mandatory one would hold every project. */
+    challenges: Array<{
+      challengeId: number;
+      title: string;
+      titleI18n: Record<string, string> | null;
+      projects: number;
+    }>;
+  };
   hourly: { accreditations: HourBucket[]; meals: HourBucket[]; activities: HourBucket[] };
   meals: Array<{
     activityId: number;

@@ -1051,7 +1051,8 @@ they are not device screenshots or proof of native toolbar behavior.
   accredited out of expected and submitted projects first; then arrivals by
   hour as a column chart over the event's local hours (quiet hours zero-filled,
   the busiest named above it); then one row per role with inside, accredited
-  out of expected and a share bar; then the five most attended meals and
+  out of expected and a share bar; projects by challenge (optional challenges, each
+  with its count and its share of submitted projects); then the five most attended meals and
   activities with the share of those inside who came. Scan operators without
   that capability never request it. It refreshes on focus and pull-to-refresh
   and retries on reconnect. The full sync-queue reconciliation screen

@@ -115,7 +115,7 @@ describe("statistics operations hub", () => {
       accreditedCount: 180,
       currentlyPresent: 120,
       attendanceByRole: [{ role: "Participant", eligible: 225, accredited: 180, inside: 120 }],
-      projects: { total: 42 },
+      projects: { total: 42, challenges: [] },
       hourly: { accreditations: [], meals: [], activities: [] },
       meals: [],
       activities: [],

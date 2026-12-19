@@ -1388,5 +1388,7 @@
   "eventStatsMeals": "Meals",
   "eventStatsActivities": "Activities",
   "eventStatsShareOfInside": "{share}% of those inside",
-  "eventStatsPeople": "People: {count}"
+  "eventStatsPeople": "People: {count}",
+  "eventStatsChallenges": "Projects by challenge",
+  "eventStatsChallengeSummary": "{challenge}: {projects} projects"
 }

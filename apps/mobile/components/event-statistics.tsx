@@ -19,7 +19,7 @@ const tabular: TextStyle = { fontVariant: ["tabular-nums"] };
 
 /** H27: the event as a whole, for staff who hold `logistics:stats`, read at a glance on a phone. */
 export function EventStatistics({ stats }: { stats: EventStats }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const roles = attendanceByRole(stats.attendanceByRole);
   const expected = roles.reduce((sum, row) => sum + row.eligible, 0);
   const inside = stats.currentlyPresent;
@@ -65,6 +65,28 @@ export function EventStatistics({ stats }: { stats: EventStats }) {
               />
             </Fragment>
           ))}
+        </Section>
+      ) : null}
+
+      {stats.projects.total > 0 && stats.projects.challenges.length > 0 ? (
+        <Section title={t("eventStatsChallenges")}>
+          {stats.projects.challenges.map((row, index) => {
+            const title = row.titleI18n?.[language] || row.title;
+            return (
+              <Fragment key={row.challengeId}>
+                {index > 0 ? <Separator /> : null}
+                <MetricRow
+                  label={title}
+                  value={row.projects}
+                  accessibilityLabel={t("eventStatsChallengeSummary", {
+                    challenge: title,
+                    projects: String(row.projects),
+                  })}
+                  bar={{ whole: stats.projects.total, parts: [row.projects] }}
+                />
+              </Fragment>
+            );
+          })}
         </Section>
       ) : null}
 

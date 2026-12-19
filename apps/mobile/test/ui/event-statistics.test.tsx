@@ -13,7 +13,13 @@ const stats: EventStats = {
     { role: "Participant", eligible: 200, accredited: 160, inside: 110 },
     { role: "Mentor", eligible: 25, accredited: 20, inside: 10 },
   ],
-  projects: { total: 42 },
+  projects: {
+    total: 42,
+    challenges: [
+      { challengeId: 1, title: "Best hardware", titleI18n: { es: "Mejor hardware" }, projects: 12 },
+      { challengeId: 2, title: "Open data", titleI18n: null, projects: 0 },
+    ],
+  },
   hourly: {
     accreditations: [
       { bucket: "2026-02-20T08:00:00.000Z", n: 30 },
@@ -70,5 +76,12 @@ describe("event statistics", () => {
     expect(screen.getByText("75% of those inside")).toBeTruthy();
     // An activity nobody has attended yet is not a leader.
     expect(screen.queryByText("Activities")).toBeNull();
+  });
+
+  it("counts the projects in each challenge", async () => {
+    await renderMobile(<EventStatistics stats={stats} />);
+    expect(screen.getByText("Projects by challenge")).toBeTruthy();
+    expect(screen.getByLabelText("Best hardware: 12 projects")).toBeTruthy();
+    expect(screen.getByLabelText("Open data: 0 projects")).toBeTruthy();
   });
 });

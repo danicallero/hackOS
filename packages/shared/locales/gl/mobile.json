@@ -1388,5 +1388,7 @@
   "eventStatsMeals": "Comidas",
   "eventStatsActivities": "Actividades",
   "eventStatsShareOfInside": "{share} % de quen está dentro",
-  "eventStatsPeople": "Persoas: {count}"
+  "eventStatsPeople": "Persoas: {count}",
+  "eventStatsChallenges": "Proxectos por reto",
+  "eventStatsChallengeSummary": "{challenge}: {projects} proxectos"
 }
