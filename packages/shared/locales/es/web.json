@@ -4702,7 +4702,7 @@
   "sponsorClaimsLeft": "Te quedan {count} reservas",
   "sponsorClaimsLeft_one": "Te queda {count} reserva",
   "sponsorClaimsLeft_other": "Te quedan {count} reservas",
-  "sponsorNoClaimsLeft": "No te quedan reservas",
+  "sponsorNoClaimsLeft": "No te quedan reservas; para otra, pídesela a la organización",
   "sponsorNoHours": "Aún no hay horas para charlas",
   "sponsorRoomPending": "Sala por confirmar",
   "sponsorBook": "Reservar",

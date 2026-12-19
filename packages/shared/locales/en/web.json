@@ -4702,7 +4702,7 @@
   "sponsorClaimsLeft": "You have {count} bookings left",
   "sponsorClaimsLeft_one": "You have {count} booking left",
   "sponsorClaimsLeft_other": "You have {count} bookings left",
-  "sponsorNoClaimsLeft": "You have no bookings left",
+  "sponsorNoClaimsLeft": "You have no bookings left; ask the organisers for another",
   "sponsorNoHours": "No times for talks yet",
   "sponsorRoomPending": "Room to be confirmed",
   "sponsorBook": "Book",

@@ -1,5 +1,6 @@
 "use client";
 
+import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useEffect, useRef, useState } from "react";
@@ -60,10 +61,10 @@ export function SponsorScheduleTab({
   const instructions = useScheduleInstructions(true);
   const shared = instructions.settings?.shared === true;
   const others = useLiveQuery(
-    (signal) => sponsorSlotsApi.others(signal),
+    (signal) => sponsorSlotsApi.others(company.id, signal),
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["sponsor-activities"], enabled: shared },
+    { resourceKey: ["sponsor-activities", company.id], enabled: shared },
   );
   // Staff place talks through the schedule, which only reaches the workspace's stream.
   const refetchOthers = others.refetch;
@@ -134,10 +135,12 @@ export function SponsorScheduleTab({
 
   function hourLook(slot: SponsorSlot): HourLook {
     if (!slot.claimedBy) {
-      if (claimsLeft === 0) return { state: "free", name: t("slotFree") };
+      const category = scheduleTypeLabel(slot.content?.type, t);
+      if (claimsLeft === 0) return { state: "closed", name: category, note: t("slotFree") };
       return {
         state: "free",
         name: t("sponsorBook"),
+        detail: category,
         add: true,
         onPress: () => setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } }),
       };

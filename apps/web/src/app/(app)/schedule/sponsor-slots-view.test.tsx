@@ -198,6 +198,26 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(document.querySelector("#talk-title")).toBeNull();
   });
 
+  it("says what a free hour is for and where, or that the place is undecided", () => {
+    query.data = {
+      ...workspace,
+      slots: [
+        workspace.slots[0],
+        {
+          ...workspace.slots[0],
+          id: 13,
+          location: null,
+          content: { ...text, title: "Lab", type: "workshop", activityId: null },
+        },
+      ],
+    };
+    act(() => root.render(view));
+    expect(hours("Reservar").map((block) => block.getAttribute("aria-label"))).toEqual([
+      expect.stringMatching(/, Reservar, Charla, Room 1$/),
+      expect.stringMatching(/, Reservar, Taller, Sala por confirmar$/),
+    ]);
+  });
+
   it("books the hour alone when the talk is not decided yet", async () => {
     act(() => root.render(view));
     await pickHour();
@@ -220,11 +240,18 @@ describe("SponsorScheduleTab (H68)", () => {
     expect(query.refetch).toHaveBeenCalled();
   });
 
-  it("stops offering hours at the cap and says why", () => {
+  it("stops offering hours at the cap and says how to get another", () => {
     query.data = held(true);
     act(() => root.render(view));
     expect(hours("Reservar")).toHaveLength(0);
-    expect(container.textContent).toContain("No te quedan reservas");
+    const closed = container.querySelector(
+      '[data-calendar-track] [role="img"][aria-label*="Libre"]',
+    );
+    expect(closed?.textContent).toContain("Charla");
+    expect(closed?.className).not.toContain("border-dashed");
+    expect(container.textContent).toContain(
+      "No te quedan reservas; para otra, pídesela a la organización",
+    );
     expect(container.textContent).toContain("Our talk");
     expect(container.textContent).toContain("Grace Guest");
   });

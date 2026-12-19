@@ -4702,7 +4702,7 @@
   "sponsorClaimsLeft": "Quédanche {count} reservas",
   "sponsorClaimsLeft_one": "Quédache {count} reserva",
   "sponsorClaimsLeft_other": "Quédanche {count} reservas",
-  "sponsorNoClaimsLeft": "Non che quedan reservas",
+  "sponsorNoClaimsLeft": "Non che quedan reservas; para outra, pídella á organización",
   "sponsorNoHours": "Aínda non hai horas para charlas",
   "sponsorRoomPending": "Sala por confirmar",
   "sponsorBook": "Reservar",

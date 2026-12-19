@@ -25,8 +25,8 @@ const isSlot = (entry: Entry): entry is SponsorSlot => "claimedBy" in entry;
 
 /** What an hour's block says to whoever is looking, and what pressing it does. */
 export interface HourLook {
-  /** `free` to take, `filled` by a company of interest, or somebody else's. */
-  state: "free" | "filled" | "other";
+  /** `free` to take, `closed` when free but out of reach, `filled` by a company of interest, or somebody else's. */
+  state: "free" | "closed" | "filled" | "other";
   name: string;
   detail?: string;
   /** Read out with the block, where only its colour says it. */
@@ -98,7 +98,7 @@ function HourBlock({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const time = hourRange(entry, language, zone);
-  const place = entry.location ?? (look?.state === "filled" ? t("sponsorRoomPending") : null);
+  const place = entry.location ?? (look ? t("sponsorRoomPending") : null);
   const name = look ? look.name : resolveScheduleText(entry as SponsorReference, language).title;
   const label = [time, look?.note, name, look?.detail, place].filter(Boolean).join(", ");
   const className = cn(
@@ -107,6 +107,7 @@ function HourBlock({
     !look && "border bg-muted text-muted-foreground",
     look?.state === "other" && "bg-border text-muted-foreground",
     look?.state === "free" && "border-2 border-dashed border-chart-1 bg-background",
+    look?.state === "closed" && "border bg-background text-muted-foreground",
     look?.state === "filled" && "bg-chart-1 text-background",
     look?.onPress &&
       "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
