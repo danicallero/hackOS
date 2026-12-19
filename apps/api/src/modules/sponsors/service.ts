@@ -30,7 +30,7 @@ import type {
 
 const COLUMNS = `id, name, website, logo_url,
   COALESCE(logo_negative_url, logo_url) AS logo_negative_url, description, description_i18n, priority, kind, position,
-  visibility, available_from, director_id, stand_scannable, created_at`;
+  visibility, available_from, director_id, stand_scannable, representative_limit, created_at`;
 
 const COLUMN_FOR: Record<string, string> = {
   name: "name",
@@ -43,6 +43,7 @@ const COLUMN_FOR: Record<string, string> = {
   kind: "kind",
   visibility: "visibility",
   availableFrom: "available_from",
+  representativeLimit: "representative_limit",
 };
 
 // Enterprises have no marker column of their own. A marker is inherited from
@@ -262,23 +263,6 @@ export async function listEnterprises(actorId: number) {
   return rows;
 }
 
-/** The enterprise `userId` is a sponsor rep of (H44 "mi empresa"). */
-export async function myEnterprise(userId: number) {
-  const syntheticOperator = await isSyntheticOperator(pool, userId);
-  const { rows } = await pool.query(
-    `SELECT ${COLUMNS}
-       FROM enterprises e
-      WHERE id = (SELECT s.enterprise_id FROM sponsors s
-                    JOIN enterprises se ON se.id = s.enterprise_id AND se.event_key = current_edition()
-                   WHERE s.user_id = $1 ORDER BY s.id LIMIT 1)
-        AND (($2::boolean AND ${ENTERPRISE_HAS_SYNTHETIC} AND NOT ${ENTERPRISE_HAS_REAL})
-          OR (NOT $2::boolean AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [userId, syntheticOperator],
-  );
-  if (!rows[0]) throw new NotFoundError("You are not linked to an enterprise", { userId });
-  return rows[0];
-}
-
 export async function createEnterprise(body: CreateEnterpriseBody, actorId: number | null) {
   const input = withDescriptionMirror(body);
   if (actorId != null && (await isSyntheticOperator(pool, actorId))) {
@@ -355,7 +339,12 @@ export async function updateEnterprise(
         entityType: "enterprise",
         entityId: id,
         action: "updated",
-        after: { fields: Object.keys(body) },
+        after: {
+          fields: Object.keys(body),
+          ...(body.representativeLimit !== undefined
+            ? { representativeLimit: body.representativeLimit }
+            : {}),
+        },
       });
       return rows[0];
     });

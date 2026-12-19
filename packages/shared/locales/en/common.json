@@ -68,6 +68,7 @@
   "apiError_badge_unknown": "Badge not recognized.",
   "apiError_badge_scan_before_assignment": "This scan predates the current badge assignment.",
   "apiError_team_member_busy": "A team member is already active in another room.",
+  "apiError_representative_limit_reached": "This company has reached its representative limit. Contact the organisation.",
   "apiError_github_repo_already_linked": "This repository is already linked to another project.",
   "apiError_certificate_not_available": "Certificates are not available yet.",
   "apiError_certificate_demo_required": "This certificate is only issued to people who presented a project.",

@@ -625,20 +625,6 @@ export async function createRequest(
         })),
       );
     }
-    await audit(client, {
-      actorId: userId,
-      entityType: "help_request",
-      entityId: id,
-      action: "created",
-      after: {
-        topicIds,
-        other: input.other,
-        challengeId,
-        preferSponsor: input.preferSponsor,
-        routing,
-        notified: userIds.length,
-      },
-    });
     return { id, side, userIds };
   });
   await announce(result.id, "open", [...result.side, ...result.userIds]);
@@ -667,25 +653,12 @@ async function assertVisibleChallenge(client: PoolClient, challengeId: number | 
   if (!rows[0]) throw new BadRequestError("Choose a visible challenge", { challengeId });
 }
 
-interface EditSnapshot {
-  description: string;
-  location: string;
-  other: boolean;
-  challenge_id: number | null;
-  prefer_sponsor: boolean;
-  routing: RoutingOutcome;
-  topic_ids: number[];
-}
-
-async function loadEditSnapshot(client: PoolClient, id: number): Promise<EditSnapshot> {
-  const { rows } = await client.query<EditSnapshot>(
-    `SELECT hr.description, hr.location, hr.other, hr.challenge_id, hr.prefer_sponsor, hr.routing,
-            COALESCE((SELECT array_agg(topic_id ORDER BY topic_id) FROM help_request_topics
-                       WHERE request_id = hr.id), '{}') AS topic_ids
-       FROM help_requests hr WHERE hr.id = $1`,
+async function currentRouting(client: PoolClient, id: number): Promise<RoutingOutcome> {
+  const { rows } = await client.query<{ routing: RoutingOutcome }>(
+    "SELECT routing FROM help_requests WHERE id = $1",
     [id],
   );
-  return rows[0] as EditSnapshot;
+  return (rows[0] as { routing: RoutingOutcome }).routing;
 }
 
 async function notifyNewRecipients(
@@ -721,22 +694,6 @@ async function notifyNewRecipients(
   );
 }
 
-function changedEditFields(
-  old: EditSnapshot,
-  input: EditRequestInput,
-  topicIds: number[],
-  challengeId: number | null,
-): string[] {
-  return [
-    old.description !== input.description && "description",
-    old.location !== input.location && "location",
-    old.other !== input.other && "other",
-    JSON.stringify(old.topic_ids.map(Number)) !== JSON.stringify(topicIds) && "topicIds",
-    (old.challenge_id == null ? null : Number(old.challenge_id)) !== challengeId && "challengeId",
-    old.prefer_sponsor !== input.preferSponsor && "preferSponsor",
-  ].filter((field): field is string => typeof field === "string");
-}
-
 /**
  * H64, H65: the requesting side edits an OPEN request. It takes the same
  * validation as creation, goes to the end of the queue (`queued_at = now()`)
@@ -759,7 +716,7 @@ export async function editRequest(
     await assertTopicsExist(client, topicIds);
     const challengeId = input.challengeId ?? null;
     await assertVisibleChallenge(client, challengeId);
-    const old = await loadEditSnapshot(client, id);
+    const previousRouting = await currentRouting(client, id);
     const existing = await recipientIds(client, id);
     const audience = await routeAudience(
       client,
@@ -772,7 +729,7 @@ export async function editRequest(
     const fresh = audience.userIds.filter((helperId) => !existing.includes(helperId));
     // Keep the original outcome when the edit finds nobody new but people were already told.
     const routing =
-      audience.routing === "none" && existing.length > 0 ? old.routing : audience.routing;
+      audience.routing === "none" && existing.length > 0 ? previousRouting : audience.routing;
     await client.query(
       `UPDATE help_requests
           SET description = $2, location = $3, other = $4, challenge_id = $5,
@@ -798,14 +755,6 @@ export async function editRequest(
     if (fresh.length > 0) {
       await notifyNewRecipients(client, id, fresh, topicIds, input.location);
     }
-    const changedFields = changedEditFields(old, input, topicIds, challengeId);
-    await audit(client, {
-      actorId: userId,
-      entityType: "help_request",
-      entityId: id,
-      action: "edited",
-      after: { changedFields, routing, notified: fresh.length },
-    });
     return { side, everyone: [...existing, ...fresh] };
   });
   await announce(id, "open", [...result.side, ...result.everyone]);
@@ -1029,14 +978,6 @@ export async function cancelRequest(userId: number, id: number): Promise<HelpReq
         throw err;
       });
     }
-    await audit(client, {
-      actorId: userId,
-      entityType: "help_request",
-      entityId: id,
-      action: "cancelled",
-      before: { status: req.status },
-      after: { status: "cancelled" },
-    });
     return {
       side,
       others: [

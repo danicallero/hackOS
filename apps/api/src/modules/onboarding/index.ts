@@ -48,12 +48,29 @@ function assertDecisionShape(action: Action, deferUntil: Date | undefined) {
     throw new BadRequestError("deferUntil must be future");
 }
 
-async function decidedSteps(client: Queryable, userId: number, eventKey: string) {
-  const { rows } = await client.query<{ step: string; status: string }>(
-    "SELECT step,status FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2 ORDER BY step",
-    [userId, eventKey],
+/**
+ * Declining networking withdraws directory consent (H53: audited as the
+ * consent change it is; the step decisions themselves are the person's own).
+ */
+async function withdrawDirectoryConsent(client: Queryable, userId: number) {
+  const { rows } = await client.query<{ was_visible: boolean }>(
+    `UPDATE user_public_profiles p SET directory_visible=false, consented_at=NULL
+       FROM user_public_profiles old
+      WHERE p.user_id=$1 AND old.user_id=p.user_id
+        AND (old.directory_visible OR old.consented_at IS NOT NULL)
+      RETURNING old.directory_visible AS was_visible`,
+    [userId],
   );
-  return rows;
+  if (!rows[0]) return;
+  await audit(client, {
+    actorId: userId,
+    entityType: "user_public_profile",
+    entityId: userId,
+    action: "public_profile.updated",
+    source: "participant",
+    before: { directoryVisible: rows[0].was_visible },
+    after: { directoryVisible: false, changedFields: ["directoryVisible"] },
+  });
 }
 
 interface DecisionContext {
@@ -164,7 +181,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Decide an onboarding step",
         description:
-          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. A skipped or declined step can later be completed; any other repeated decision is a 409. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent. A deferral needs no date: the step stays `deferred` and each client decides when to offer it again. `deferUntil` is optional and kept for released app versions; once it passes the step reads `pending`.",
+          "Persist one current-edition step decision with idempotency and row locking. Completion requires all applicable required steps to be finished, including deferred ones. A skipped or declined step can later be completed; any other repeated decision is a 409. Declining networking also withdraws directory visibility and consent in the same transaction, audited as a consent change; deferring never grants consent. A deferral needs no date: the step stays `deferred` and each client decides when to offer it again. `deferUntil` is optional and kept for released app versions; once it passes the step reads `pending`.",
         params: z.object({ step: z.enum(ONBOARDING_STEPS) }),
         body: actionBody,
       },
@@ -195,7 +212,6 @@ export function registerOnboardingModule(app: FastifyInstance): void {
           current,
           recordedComplete: previous[0]?.status === "completed",
         });
-        const before = await decidedSteps(client, userId, current.eventKey);
         await client.query(
           `INSERT INTO onboarding_step_states
           (user_id,event_key,step,status,deferred_until,config_revision)
@@ -212,27 +228,9 @@ export function registerOnboardingModule(app: FastifyInstance): void {
             current.revision,
           ],
         );
-        const declinesNetworking = step === "networking" && action === "decline";
-        if (declinesNetworking) {
-          await client.query(
-            "UPDATE user_public_profiles SET directory_visible=false,consented_at=NULL WHERE user_id=$1",
-            [userId],
-          );
+        if (step === "networking" && action === "decline") {
+          await withdrawDirectoryConsent(client, userId);
         }
-        // H53: one walkthrough is one entry. Decisions made in a row coalesce
-        // (lib/audit.ts) into a single before/after of every decided step.
-        await audit(client, {
-          actorId: userId,
-          entityType: "onboarding_step_state",
-          entityId: `${userId}:${current.eventKey}`,
-          action: "onboarding.step_decided",
-          changedFields: [
-            step,
-            ...(declinesNetworking ? ["directory_visible", "consented_at"] : []),
-          ],
-          before: { steps: before },
-          after: { steps: await decidedSteps(client, userId, current.eventKey) },
-        });
         return readOnboarding(client, userId);
       });
       await broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {});

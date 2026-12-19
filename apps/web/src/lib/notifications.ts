@@ -108,6 +108,8 @@ interface AuditFilters {
   entityType?: string;
   entityId?: string;
   actorId?: number;
+  subjectUserId?: number;
+  userId?: number;
   actorQuery?: string;
   action?: string;
   dateFrom?: string;

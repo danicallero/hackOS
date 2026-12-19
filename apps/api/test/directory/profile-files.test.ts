@@ -375,15 +375,20 @@ describe("profile CV (#935)", () => {
     expect(current).not.toBe(first);
     expect(await stored(first)).toBe(false);
     expect(await stored(current)).toBe(true);
-    const { rows } = await pool.query(
-      `SELECT after FROM audit_log WHERE action = 'public_profile.updated' ORDER BY id`,
-    );
-    expect(rows.map((row) => row.after.changedFields)).toEqual([["cv"], ["cv"]]);
+    const cvAudits = async () =>
+      (
+        await pool.query(
+          `SELECT after FROM audit_log WHERE action = 'public_profile.updated' ORDER BY id`,
+        )
+      ).rows.map((row) => row.after.changedFields);
+    // H53: replacing one's own CV is not an audit event; withdrawing a shared one is.
+    expect(await cvAudits()).toEqual([]);
 
     await putProfile(me, { ...VISIBLE, shareCv: true });
     const removed = await remove(url, me);
     expect(removed.statusCode).toBe(200);
     expect(removed.json()).toMatchObject({ cv: null, shareCv: false });
+    expect((await cvAudits()).at(-1)).toEqual(["cv", "shareCv"]);
     expect(await stored(current)).toBe(false);
     expect((await get("/api/me/public-profile/cv", me)).statusCode).toBe(404);
     expect((await remove(url, me)).statusCode).toBe(200);
@@ -619,12 +624,7 @@ describe("account photo (#934)", () => {
       consentedAt: null,
       showProject: true,
     });
-    expect(await profileAudits()).toEqual([
-      { directoryVisible: false, changedFields: ["showPhoto"] },
-    ]);
-
-    await upload(shown, me, PNG, "c.png", "image/png");
-    expect(await profileAudits()).toHaveLength(1);
+    expect(await profileAudits()).toEqual([]);
   });
 
   it("keeps the rest of the profile, and removing the photo never turns the switch on", async () => {
@@ -720,15 +720,12 @@ describe("account photo (#934)", () => {
     expect(removed.json()).toEqual({ image: null });
     expect(await stored(current)).toBe(false);
     expect((await get(second.json().image, me)).statusCode).toBe(404);
+    // H53: a person's own photo changes are not audit events (staff changes are).
     const { rows } = await pool.query(
       `SELECT action FROM audit_log WHERE entity_type = 'user' AND entity_id = $1 ORDER BY id`,
       [String(me)],
     );
-    expect(rows.map((row) => row.action)).toEqual([
-      "user.photo_updated",
-      "user.photo_updated",
-      "user.photo_removed",
-    ]);
+    expect(rows).toEqual([]);
   });
 });
 
@@ -763,7 +760,6 @@ describe("staff photo management (#934, H8)", () => {
       [String(subject)],
     );
     expect(rows).toEqual([
-      { action: "user.photo_updated", actor_id: subject, source: "participant" },
       { action: "user.photo_updated", actor_id: staff, source: "admin" },
       { action: "user.photo_removed", actor_id: staff, source: "admin" },
     ]);

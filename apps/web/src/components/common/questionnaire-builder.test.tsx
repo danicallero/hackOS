@@ -41,3 +41,22 @@ it("adds criteria as required and leaves the existing ones alone (H44)", async (
   act(() => root.unmount());
   container.remove();
 });
+
+it("opens multilingual content in a language containing text (H44)", async () => {
+  const { MultilingualInput } = await import("./questionnaire-builder");
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <MultilingualInput
+        label="Description"
+        value={{ en: "", es: "Texto español", gl: "" }}
+        onChange={() => {}}
+      />,
+    ),
+  );
+  expect((container.querySelector("input") as HTMLInputElement).value).toBe("Texto español");
+  act(() => root.unmount());
+  container.remove();
+});

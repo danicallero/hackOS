@@ -42,6 +42,19 @@ function ClaimInner() {
     );
   }
 
+  if (lookup.representativeLimitReached) {
+    return (
+      <AuthCard
+        title={t("inviteUnavailable")}
+        description={t("apiError_representative_limit_reached")}
+      >
+        <Link href="/login" className="text-sm underline underline-offset-4">
+          {t("signIn")}
+        </Link>
+      </AuthCard>
+    );
+  }
+
   const signedIn = status === "authenticated" && me !== null;
   const emailBound = !lookup.reusable;
   if (signedIn && (emailBound || !createInstead)) {

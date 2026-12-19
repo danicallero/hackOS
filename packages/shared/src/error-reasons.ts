@@ -145,6 +145,8 @@ export const ERROR_REASONS = {
   CHALLENGE_VISIBLE_LOCKED: "challenge_visible_locked",
   /** 413: an upload is over its limit, given in `details.maxMb` (H12, H16, H28, H44). */
   FILE_TOO_LARGE: "file_too_large",
+  /** 409: the company reached its representative limit; only the organisation can add more (H43). */
+  REPRESENTATIVE_LIMIT_REACHED: "representative_limit_reached",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

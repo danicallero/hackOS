@@ -14,7 +14,12 @@ import {
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { useLocale } from "@/lib/i18n";
-import { ownCompanyNavItem, visibleNavGroups, visibleSubDestinations } from "@/lib/nav";
+import {
+  isOwnCompanyMoved,
+  visibleNavGroups,
+  visibleSubDestinations,
+  withOwnCompany,
+} from "@/lib/nav";
 import { normalizeSearchText } from "@/lib/search-text";
 import {
   focusListSearch,
@@ -98,8 +103,10 @@ export function CommandPalette() {
         {open &&
           visibleNavGroups(isVisible).map((group) => (
             <CommandGroup key={group.id} heading={t(group.label)}>
-              {group.items.map((entry) => {
-                const item = ownCompanyNavItem(entry, ownCompanyId);
+              {(group.id === "personal"
+                ? withOwnCompany(group.items, ownCompanyId)
+                : group.items.filter((entry) => !isOwnCompanyMoved(entry, ownCompanyId))
+              ).map((item) => {
                 const Icon = item.icon;
                 return (
                   <CommandItem

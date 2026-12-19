@@ -45,6 +45,8 @@ export const updateEnterpriseBody = z
     kind: enterpriseKindEnum.optional(),
     visibility: visibilityEnum.optional(),
     availableFrom: z.coerce.date().nullish(),
+    // H43: the most representatives the company may have; null is unlimited.
+    representativeLimit: z.number().int().positive().nullish(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: "no fields to update" });

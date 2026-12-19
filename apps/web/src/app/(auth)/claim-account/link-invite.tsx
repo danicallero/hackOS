@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthCard, OrDivider } from "@/components/auth/auth-card";
@@ -8,14 +9,19 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { NO_SHIRT_SIZE, ShirtSizeSelect } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
+import { apiErrorReason } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
+import { toast } from "@/lib/toast";
 import type { InviteLookup, Me } from "@/lib/types";
 
 function linkErrorText(error: ApiError, t: Translate): string {
+  if (apiErrorReason(error) === ERROR_REASONS.REPRESENTATIVE_LIMIT_REACHED) {
+    return t("apiError_representative_limit_reached");
+  }
   if (error.status === 403) return t("inviteEmailMismatch");
   if (error.status === 404 || error.status === 409) return t("inviteUnavailable");
   const field = (error.details as { field?: unknown } | undefined)?.field;
@@ -76,12 +82,19 @@ export function LinkInvite({
   const linkAccount = () =>
     run(
       async () => {
-        await api.post("/api/invites/link-account", {
-          token,
-          ...(shirtSize !== NO_SHIRT_SIZE ? { shirtSize } : {}),
-        });
+        const { enterpriseId } = await api.post<{ enterpriseId: number | null }>(
+          "/api/invites/link-account",
+          { token, ...(shirtSize !== NO_SHIRT_SIZE ? { shirtSize } : {}) },
+        );
         await refresh();
-        router.push(destinationForKind(lookup.kind));
+        // H9, H44: the invite has done its job, so Back must not return to it.
+        if (enterpriseId === null) {
+          router.replace(destinationForKind(lookup.kind));
+          return;
+        }
+        if (lookup.enterpriseName)
+          toast.success(t("inviteLinkedEnterprise", { enterprise: lookup.enterpriseName }));
+        router.replace(`/enterprises/${enterpriseId}`);
       },
       (err) => (err instanceof ApiError ? linkErrorText(err, t) : t("couldNotLinkAccount")),
     );
