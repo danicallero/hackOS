@@ -1,4 +1,4 @@
-import { getByRole, queryByRole } from "@testing-library/dom";
+import { getAllByRole, getByRole, queryByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -140,5 +140,21 @@ describe("enterprises table (H43, H44, H45)", () => {
     expect(queryByRole(container, "link", { name: "Acme" })).toBeNull();
     await act(async () => user.click(getByRole(container, "button", { name: "clearFilters" })));
     expect(getByRole(container, "link", { name: "Acme" })).toBeTruthy();
+  });
+
+  it("creates an enterprise with only its name filled", async () => {
+    post.mockResolvedValue({ id: 4, name: "Acme" });
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(getAllByRole(container, "button", { name: "newEnterprise" })[0]),
+    );
+    await act(async () => user.type(getByRole(document.body, "textbox", { name: "name" }), "Acme"));
+    await act(async () =>
+      user.click(getByRole(document.body, "button", { name: "createEnterprise" })),
+    );
+    expect(post).toHaveBeenCalledWith(
+      "/api/enterprises",
+      expect.objectContaining({ name: "Acme", kind: "sponsor", visibility: "hidden" }),
+    );
   });
 });
