@@ -1,11 +1,6 @@
 "use client";
 
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneStage";
-import { Markdown } from "@/components/common/markdown";
 import { StatusDot } from "@/components/common/status-dot";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -39,11 +34,8 @@ export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspa
 export function SponsorTalks({
   talks,
   actions,
-  detailed = false,
 }: {
   talks: SponsorTalk[];
-  /** Also shows each talk's description, for reading another company's (H71). */
-  detailed?: boolean;
   actions?: (talk: SponsorTalk) => React.ReactNode;
 }) {
   const { t, language } = useLocale();
@@ -58,43 +50,46 @@ export function SponsorTalks({
         return (
           <li
             key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
-            className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
           >
-            <div className="min-w-0 space-y-1.5">
-              {title ? (
-                <h3
-                  className={cn(
-                    "wrap-anywhere",
-                    company ? "type-subheading" : "font-display text-xl leading-snug",
-                  )}
-                >
-                  {title}
-                </h3>
-              ) : (
-                <h3>
-                  <StatusDot tone="warning">
-                    {t(company ? "sponsorTalkMissing" : "sponsorTalkUntitled")}
-                  </StatusDot>
-                </h3>
-              )}
-              {company && <Fact icon={BuildingsIcon}>{company}</Fact>}
-              {slot ? (
-                <>
-                  <Fact icon={ClockIcon}>
-                    {formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")},{" "}
-                    {hourRange(slot, language)}
+            <div className="min-w-0 space-y-3">
+              <div className="space-y-0.5">
+                {title ? (
+                  <h3
+                    className={cn(
+                      "wrap-anywhere",
+                      company ? "type-subheading" : "font-display text-xl leading-snug",
+                    )}
+                  >
+                    {title}
+                  </h3>
+                ) : (
+                  <h3>
+                    <StatusDot tone="warning">
+                      {t(company ? "sponsorTalkMissing" : "sponsorTalkUntitled")}
+                    </StatusDot>
+                  </h3>
+                )}
+                {company && <p className="text-muted-foreground text-sm">{company}</p>}
+              </div>
+              <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+                {slot ? (
+                  <>
+                    <Fact label={t("sponsorHour")}>
+                      {formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")},{" "}
+                      {hourRange(slot, language)}
+                    </Fact>
+                    <Fact label={t("roomLabel")}>{slot.location ?? t("sponsorRoomPending")}</Fact>
+                  </>
+                ) : (
+                  <Fact label={t("sponsorHour")}>
+                    <StatusDot tone="warning">{t("sponsorNoHour")}</StatusDot>
                   </Fact>
-                  <Fact icon={MapPinIcon}>{slot.location ?? t("sponsorRoomPending")}</Fact>
-                </>
-              ) : (
-                <StatusDot tone="warning">{t("sponsorNoHour")}</StatusDot>
-              )}
-              {speakers.length > 0 && <Fact icon={MicrophoneStageIcon}>{speakers.join(", ")}</Fact>}
-              {detailed && activity && (
-                <Markdown className="text-sm">
-                  {resolveScheduleText(activity, language).description ?? ""}
-                </Markdown>
-              )}
+                )}
+                {speakers.length > 0 && (
+                  <Fact label={t("scheduleSpeakersLabel")}>{speakers.join(", ")}</Fact>
+                )}
+              </dl>
             </div>
             {actions && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">{actions(talk)}</div>
@@ -106,11 +101,11 @@ export function SponsorTalks({
   );
 }
 
-function Fact({ icon: Icon, children }: { icon: typeof ClockIcon; children: React.ReactNode }) {
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-2 text-sm">
-      <Icon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-      <span className="min-w-0 wrap-anywhere">{children}</span>
-    </p>
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 wrap-anywhere">{children}</dd>
+    </>
   );
 }

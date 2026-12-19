@@ -220,12 +220,13 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       ...routeAccess({ kind: "contextual", policy: "sponsor-portal-access" }),
       preHandler: [requireSponsorPortalAccess, requireSharedActivities],
       schema: {
+        querystring: z.object({ enterpriseId: id.optional() }).strict(),
         summary: "List other companies' activities",
         description:
-          "Other companies' activities of the viewed edition, placed or not, with title, description, type, speaker names and `enterprise`. Representatives need the talks page to be shared; sponsor managers always can (H71).",
+          "Other companies' activities of the viewed edition, placed or not, with title, description, type, speaker names and `enterprise`. Without `enterpriseId` every company the caller represents is left out; with it only that one, so a representative of several companies sees the others' talks while planning for one. Representatives need the talks page to be shared; sponsor managers always can (H71).",
       },
     },
-    async (req) => listOtherCompanyActivities(actor(req.userId)),
+    async (req) => listOtherCompanyActivities(actor(req.userId), req.query.enterpriseId),
   );
 
   typed.get(

@@ -190,6 +190,26 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await get("/api/sponsor-activities")).statusCode).toBe(401);
   });
 
+  it("shows a representative of two companies the other one's talks while planning for one (H71)", async () => {
+    const { rep, theirs, mine, get, put } = await setup();
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      theirs.id,
+      rep,
+    ]);
+    await pool.query(
+      `INSERT INTO sponsor_activities (enterprise_id, title, primary_language)
+       VALUES ($1, 'Their talk', 'en'), ($2, 'My talk', 'en')`,
+      [theirs.id, mine.id],
+    );
+    await put("schedule", { shared: true });
+    const titles = async (url: string) =>
+      (await get(url, rep)).json().activities.map((a: { title: string }) => a.title);
+    expect(await titles("/api/sponsor-activities")).toEqual([]);
+    expect(await titles(`/api/sponsor-activities?enterpriseId=${mine.id}`)).toEqual(["Their talk"]);
+    expect(await titles(`/api/sponsor-activities?enterpriseId=${theirs.id}`)).toEqual(["My talk"]);
+    expect((await get("/api/sponsor-activities?enterpriseId=0", rep)).statusCode).toBe(400);
+  });
+
   it("keeps omitted fields and audits each change with before and after", async () => {
     const { admin, get, put } = await setup();
     const body = { en: "Do not repeat prizes", es: "No repitáis", gl: "Non repitades" };

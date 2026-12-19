@@ -1,6 +1,7 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import Link from "next/link";
@@ -111,7 +112,14 @@ export function SponsorProgramme() {
 
   function hourLook(slot: SponsorSlot): HourLook {
     const onPress = canAssign ? () => setAssigning(slot) : undefined;
-    if (!slot.claimedBy) return { state: "free", name: t("slotFree"), add: canAssign, onPress };
+    if (!slot.claimedBy)
+      return {
+        state: "free",
+        name: t("slotFree"),
+        detail: scheduleTypeLabel(slot.content?.type, t),
+        add: canAssign,
+        onPress,
+      };
     return {
       state: "filled",
       name: slot.claimedBy.name,

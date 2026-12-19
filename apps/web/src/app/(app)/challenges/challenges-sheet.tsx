@@ -225,7 +225,7 @@ export function ChallengesSheet({
       loading={loading}
       emptyTitle={t("noChallengesYetTitle")}
       writable={writable}
-      rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title)}
+      rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title, language)}
       add={
         canAdmin && readsEnterprises
           ? {

@@ -158,9 +158,10 @@ function RoomOperatorCard({
   onAction: (entry: QueueEntry, action: OperatorAction, roomId?: number) => Promise<void>;
   t: Translate;
 }) {
+  const { language } = useLocale();
   const called = room.called.filter((entry) => matchingEntryIds.has(entry.id));
   const next = room.next.find((entry) => matchingEntryIds.has(entry.id));
-  const queueName = textForDisplay(room.challenge?.title ?? "") || t("challengeFallback");
+  const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
     <SectionCard
