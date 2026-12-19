@@ -617,7 +617,7 @@ export async function scrubRelationships(
     .map((value) => `%${value}%`);
   await client.query(
     `WITH removed AS (DELETE FROM audit_log
-      WHERE actor_id = $1 OR initiated_by = $1
+      WHERE actor_id = $1 OR initiated_by = $1 OR subject_user_id = $1
          OR (
            entity_type = 'application_response'
            AND entity_id = ANY($7::text[])

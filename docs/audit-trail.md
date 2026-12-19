@@ -6,6 +6,34 @@ projects, judging/queues, logistics/Wallet, sponsors/challenges, content,
 certificates, exports and settings. Domain histories remain their operational
 source of truth; this document describes the unified administrative trail.
 
+## What is audited
+
+The trail records actions someone takes on what is not theirs: decisions,
+permission and role changes, check-ins and presence corrections, credentials
+and passes, exports, deletions, configuration, and any staff edit of a
+person's data. A person's own content is not an audit event: their bio,
+links, CV, photo, helper topics and availability, project draft autosaves,
+help requests they open, edit or cancel, onboarding step decisions, linking
+their own GitHub account, and Wallet registering their devices. The current
+data is the record of those.
+
+Consent is the exception. A person's own change is audited when it grants or
+withdraws consent to share their data: directory visibility, sharing their CV,
+publishing as a helper or mentor, and declining networking in onboarding
+(recorded as the directory-consent change it makes). Taking a GitHub account
+from the member who held it is audited on that member.
+
+## Who an entry is about
+
+`subject_user_id` names the person an entry concerns, whatever entity it is
+stored under: their account, public/mentor/helper profile, badge,
+accreditation, presence, application response, late grant, Wallet pass,
+certificate, help request, data-subject request, or a role or project
+membership whose payload names them. `audit_subject_user_id()` (migration
+`0004`) derives it on insert, and the same function backfilled history.
+Intentionally identity-free events have none, and account erasure removes
+every entry about the person along with the ones they performed.
+
 ## What an entry means
 
 An entry identifies its action, affected entity, creation time, source and
@@ -76,8 +104,8 @@ response and session, autosaves update one entry for at most 30 minutes: the
 original score stays, the final score/changed-field union/last-edit time advance.
 Identical saves produce no event. A different session or reviewer stays separate.
 
-Project draft saves, administrative judging-review updates, onboarding step
-decisions, helper availability autosaves and Help desk opening-window edits coalesce for the
+Staff project draft saves, administrative judging-review updates, staff edits
+of a helper's availability and Help desk opening-window edits coalesce for the
 same actor, entity, action and source while pauses remain under two minutes,
 with a hard 30-minute limit. State transitions, submissions, decisions, permission
 changes and separate operational actions are never coalesced by this policy.
@@ -86,15 +114,14 @@ number of intervals stays the same. Identical availability saves create no event
 Opening-window edits group only while event-access policy, configured state
 and current open/closed state remain unchanged; those transitions stay separate.
 `last_edited_at` records updates; legacy missing edit times stay missing.
-An onboarding walkthrough is one `onboarding_step_state` entry per person and
-edition (`userId:eventKey`), however many days it spans (no merge window): its before/after list every decided step, and
-changed fields name the steps decided. The detail page lists one row per step
-that changed (step name, then its status before and after, "Later" for deferred, "Declined" for both skipped and declined).
+Onboarding walkthroughs are no longer audited. Entries recorded before that
+(`onboarding_step_state`, one per person and edition) still render on the
+detail page, one row per step that changed (step name, then its status before
+and after, "Later" for deferred, "Declined" for both skipped and declined).
 
 Side effects of an audited action get no row of their own: the short-lived
 Wallet view credential minted by an email-link confirmation is covered by the
-confirmation entry. Apple Wallet re-registering the same device with the same
-push token produces no entry; a new device or rotated push token does.
+confirmation entry.
 
 Queue history now also produces a unified audit event for operations that used
 to exist only in the queue history (calling, entering, completing, no-show,
@@ -107,6 +134,8 @@ event per action and preserving the existing single history/broadcast invariant.
 `GET /api/audit` and `GET /api/audit/:id` require `AUDIT_READ`. Responses include
 minimized snapshots, changed fields, executor/initiator context and correlation.
 `requestId` filters related events; actor filters match executor or initiator.
+`subjectUserId` filters entries about one person and `userId` everything
+about, by or initiated by them.
 Rows also carry `entity_label`, the current name of catalog subjects
 (university, degree, enterprise, challenge, role, room, application, activity,
 active user) resolved at read time, so the list reads "University · UDC" rather
@@ -126,6 +155,10 @@ modal on desktop (its file viewer and composer float beside it), so focus that
 lands behind it never dismisses it; only Escape, Close or a click outside do.
 Audit access alone never grants
 access to the affected domain record.
+
+A person's Logs tab (`/users/:id`) reads their whole trail (`userId`) in the
+same table as `/audit`, with an actor search and one Relation filter (About this
+person, Done by this person).
 
 ## Validation
 

@@ -2,104 +2,39 @@
 
 // H53 global audit log: searchable, paginated read view over audit_log,
 // filterable by actor search plus one Filters menu (action, entity type,
-// entity, period) whose chips each remove a single filter. The per-user audit tab
-// (users/[id]/page.tsx AuditLogSection) stays as a scoped drill-down; this
-// page is the full, unscoped query surface referenced there.
+// entity, period) whose chips each remove a single filter. A person's trail
+// (users/[id]/logs-tab.tsx) is the scoped drill-down; this page is the full,
+// unscoped query surface.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CubeIcon } from "@phosphor-icons/react/dist/csr/Cube";
 import { FingerprintIcon } from "@phosphor-icons/react/dist/csr/Fingerprint";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuditTable } from "@/components/audit/audit-table";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable } from "@/components/common/data-table";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
-import { auditChangedFields } from "@/lib/audit-diff";
-import {
-  entityRef,
-  getActionLabel,
-  getAuditActorLabel,
-  getAuditEntityHref,
-  getAuditEntityLabel,
-  getAuditFieldLabel,
-  getAuditSourceLabel,
-} from "@/lib/audit-labels";
-import { formatEventDate, fromDatetimeLocal } from "@/lib/datetime";
+import { getActionLabel, getAuditEntityLabel } from "@/lib/audit-labels";
+import { fromDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { type AuditRow, type AuditVocabularyEntry, notificationsApi } from "@/lib/notifications";
+import { type AuditVocabularyEntry, notificationsApi } from "@/lib/notifications";
 import { useCan } from "@/lib/session";
 
 const LIMIT = 50;
 const FILTER_DEBOUNCE_MS = 300;
-
-function AuditMobileRow({ row }: { row: AuditRow }) {
-  const { t, language } = useLocale();
-  const entityLabel = entityRef(row, t);
-  const actorLabel = getAuditActorLabel(row, t);
-  return (
-    <Link
-      href={`/audit/${row.id}`}
-      className="focus-visible:ring-ring block px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <time
-            className="text-muted-foreground block text-xs tabular-nums"
-            dateTime={row.created_at}
-          >
-            {formatEventDate(row.created_at, language, "dateTime")}
-          </time>
-          <span className="text-sm font-semibold">{getActionLabel(row.action, t)}</span>
-        </div>
-        <CaretRightIcon className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden="true" />
-      </div>
-      <dl className="mt-2 flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 text-xs">
-        <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-          <dt className="text-muted-foreground">{t("colEntity")}:</dt>
-          <dd className="min-w-0">{entityLabel}</dd>
-        </div>
-        <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-          <dt className="text-muted-foreground">{t("colActor")}:</dt>
-          <dd className="min-w-0">
-            {actorLabel}
-            {row.initiated_by && (
-              <span className="text-muted-foreground">
-                {" "}
-                ({t("auditInitiatedBy")}: {row.initiator_name || `#${row.initiated_by}`})
-              </span>
-            )}
-          </dd>
-        </div>
-        <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-          <dt className="text-muted-foreground">{t("colSource")}:</dt>
-          <dd className="min-w-0">
-            {row.source ? (
-              <span className="capitalize">{getAuditSourceLabel(row.source, t)}</span>
-            ) : (
-              <span className="text-muted-foreground">—</span>
-            )}
-          </dd>
-        </div>
-      </dl>
-    </Link>
-  );
-}
 
 type Period = "" | "1h" | "24h" | "7d" | "30d" | "custom";
 
@@ -314,100 +249,6 @@ export default function AuditPage() {
     },
   ];
 
-  const columns: Column<AuditRow>[] = [
-    {
-      id: "when",
-      width: "w-[15%]",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colWhen"),
-      cell: (r) => (
-        <span className="text-sm">{formatEventDate(r.created_at, language, "dateTime")}</span>
-      ),
-    },
-    {
-      id: "action",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colAction"),
-      cell: (r) => {
-        const fields = [...new Set([...(r.changed_fields ?? []), ...auditChangedFields(r.after)])]
-          .map((field) => getAuditFieldLabel(field, t))
-          .join(", ");
-        return (
-          <div className="min-w-0 space-y-1">
-            <span className="text-sm font-medium">{getActionLabel(r.action, t)}</span>
-            {fields && (
-              <p className="text-muted-foreground truncate text-xs" title={fields}>
-                {fields}
-              </p>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      id: "entity",
-      width: "w-[20%]",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colEntity"),
-      cell: (r) => {
-        const href = getAuditEntityHref(r.entity_type, r.entity_id);
-        return href ? (
-          <Link
-            href={href}
-            className="text-sm hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {entityRef(r, t)}
-          </Link>
-        ) : (
-          <span className="text-sm">{entityRef(r, t)}</span>
-        );
-      },
-    },
-    {
-      id: "actor",
-      width: "w-[20%]",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colActor"),
-      cell: (r) => (
-        <div className="space-y-1">
-          {r.actor_id ? (
-            <Link
-              href={`/users/${r.actor_id}`}
-              className="text-sm hover:underline"
-              onClick={(e) => e.stopPropagation()}
-              title={`#${r.actor_id}`}
-            >
-              {getAuditActorLabel(r, t)}
-            </Link>
-          ) : (
-            <span className="text-muted-foreground text-sm">{getAuditActorLabel(r, t)}</span>
-          )}
-          {r.initiated_by && (
-            <p className="text-muted-foreground text-xs">
-              {t("auditInitiatedBy")}: {r.initiator_name || `#${r.initiated_by}`}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "source",
-      width: "w-28",
-      className: "whitespace-normal wrap-anywhere",
-      header: t("colSource"),
-      cell: (r) =>
-        r.source ? (
-          <span className="capitalize">{getAuditSourceLabel(r.source, t)}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
-    },
-  ];
-
-  const rangeStart = total === 0 ? 0 : offset + 1;
-  const rangeEnd = Math.min(offset + LIMIT, total);
-
   return (
     <PageLayout>
       <PageHeader title={t("auditLog")} />
@@ -460,52 +301,22 @@ export default function AuditPage() {
         />
       )}
 
-      <DataTable
-        columns={columns}
-        data={items}
-        getRowId={(r) => String(r.id)}
+      <AuditTable
+        items={items}
+        total={total}
+        offset={offset}
+        limit={LIMIT}
+        onOffsetChange={setOffset}
         stateKey="audit-list"
         loading={loading && page === null}
-        error={
-          error
-            ? { message: apiErrorText(error, t, t("couldNotLoadAuditLog")), onRetry: refetch }
-            : undefined
-        }
-        getRowHref={(r) => `/audit/${r.id}`}
-        getRowLabel={(r) => `${getActionLabel(r.action, t)} ${entityRef(r, t)}`}
-        renderMobileRow={(r) => <AuditMobileRow row={r} />}
+        error={error}
+        onRetry={refetch}
         empty={{
           title: t("noAuditEntriesTitle"),
           description: hasFilters ? t("noEntriesMatchFilters") : t("sensitiveActionsAppearDesc"),
         }}
         filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
       />
-
-      {total > 0 && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={offset === 0}
-              onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((o) => o + LIMIT)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
     </PageLayout>
   );
 }

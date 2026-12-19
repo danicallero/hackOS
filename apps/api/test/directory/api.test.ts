@@ -108,8 +108,8 @@ describe("public profile owner routes (#934)", () => {
       `SELECT * FROM audit_log WHERE entity_type = 'user_public_profile' AND entity_id = $1`,
       [me],
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].after).toMatchObject({ onboardingCompleted: true, directoryVisible: false });
+    // H53: an own edit that neither grants nor withdraws consent is not an audit event.
+    expect(rows).toHaveLength(0);
     const read = await app.inject({
       method: "GET",
       url: "/api/me/public-profile",
