@@ -25,28 +25,42 @@ async function loadCompanies(scope: SheetScope, signal?: AbortSignal): Promise<R
     return (
       await api.get<{ enterprises: RsvpCompany[] }>("/api/logistics/rsvps/enterprises", { signal })
     ).enterprises;
-  const { members } = await api.get<{ members: Member[] }>(
-    `/api/enterprises/${scope.enterpriseId}/rsvps`,
-    { signal },
+  const many = scope.companies.length > 1;
+  return Promise.all(
+    scope.companies.map(async (company) => {
+      const { members } = await api.get<{ members: Member[] }>(
+        `/api/enterprises/${company.id}/rsvps`,
+        { signal },
+      );
+      return { id: company.id, name: many ? company.name : null, members };
+    }),
   );
-  return [{ id: scope.enterpriseId, name: null, members }];
 }
 
-/** Members by activity, read-only: one company's, or everybody's for the organisation (H43, H55). */
+/**
+ * Members by activity, read-only: the person's companies, each under its name
+ * when there are several, or everybody's for the organisation (H43, H44, H55).
+ */
 export function RsvpTab({ scope, companyId }: { scope: SheetScope; companyId?: number }) {
   const all = scope === "all";
   const { data, error, refetch } = useLiveQuery(
     (signal) => loadCompanies(scope, signal),
     domainScope(all ? SSE_TOPICS.LOGISTICS : SSE_TOPICS.SPONSORS),
     [all ? EVENTS.LOGISTICS_RSVP_UPDATED : EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["enterprise", all ? "all" : scope.enterpriseId, "rsvps"] },
+    {
+      resourceKey: [
+        "enterprise",
+        all ? "all" : scope.companies.map((company) => company.id),
+        "rsvps",
+      ],
+    },
   );
 
   if (!data)
     return (
       <PendingList error={error} fallback="couldNotLoadRsvps" onRetry={() => void refetch()} />
     );
-  return all ? (
+  return all || scope.companies.length > 1 ? (
     <FilteredMatrix companies={data} companyId={companyId} />
   ) : (
     <RsvpMatrix companies={data} />

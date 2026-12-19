@@ -115,7 +115,7 @@ export interface Column<T> {
   sortLabel?: string;
 }
 
-interface DataTableProps<T> {
+export interface DataTableProps<T> {
   columns: Column<T>[];
   /**
    * Editable table: open on the page under a tinted header, with spreadsheet

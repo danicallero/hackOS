@@ -436,6 +436,7 @@ Table audit_log {
   reason text
   request_id uuid [note: 'Server-generated request correlation; absent for intentionally identity-free events.']
   source text
+  subject_user_id integer [note: 'Person the entry is about; absent for intentionally identity-free events.']
   user_agent text
 }
 
@@ -1608,6 +1609,7 @@ Table sponsor_merch_versions {
 
 Table sponsor_page_instructions {
   body jsonb [not null, default: `'{}'::jsonb`]
+  due_on date
   event_key text [not null, default: `current_edition()`]
   page_key text [not null]
   shared boolean [not null, default: `false`]
@@ -2013,6 +2015,7 @@ Ref: attendance_certificates.type_id > certificate_types.id
 Ref: attendance_certificates.user_id > users.id
 Ref: audit_log.actor_id > users.id
 Ref: audit_log.initiated_by > users.id
+Ref: audit_log.subject_user_id > users.id
 Ref: badge_id_history.event_key > editions.event_key
 Ref: badge_id_history.user_id > users.id
 Ref: certificate_approvals.approved_by > users.id

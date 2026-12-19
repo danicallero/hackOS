@@ -147,15 +147,18 @@ export async function saveNativeDraft(
     );
     if (staff && before.submission_status === "submitted")
       await snapshotProjectSubmission(db, userId, id, form?.version ?? null, "admin");
-    await audit(db, {
-      actorId: userId,
-      entityType: "project",
-      entityId: id,
-      action: "save_draft",
-      source: staff ? "admin" : "participant",
-      before: { revision },
-      after: { revision: rows[0].revision },
-    });
+    // H53: the team's own autosaves are not audit events; submitting is.
+    if (staff) {
+      await audit(db, {
+        actorId: userId,
+        entityType: "project",
+        entityId: id,
+        action: "save_draft",
+        source: "admin",
+        before: { revision },
+        after: { revision: rows[0].revision },
+      });
+    }
     return rows[0];
   });
 }

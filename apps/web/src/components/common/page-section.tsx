@@ -95,7 +95,7 @@ export function PageRow({
   /** A line belonging to the row above it. */
   compact?: boolean;
   /** A short fact held at the row's end. */
-  trailing?: string;
+  trailing?: ReactNode;
   /** The row heads a record shown at length, so its title leads in the display face. */
   prominent?: boolean;
 }) {

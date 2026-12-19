@@ -130,14 +130,19 @@ type ChallengeNextAction =
   | "schedulePublish"
   | null;
 
-export function challengeNextAction(challenge: Challenge): ChallengeNextAction {
-  if (!textForDisplay(challenge.description).trim()) return "addDescription";
-  if (!textForDisplay(challenge.criteria).trim()) return "addCriteria";
-  if (!challenge.prizes || challenge.prizes.length === 0) return "addPrize";
+export function challengeNextAction(
+  challenge: Challenge,
+  /** The organisation publishes; a representative is never offered it, nor public content once revealed (H44, H45). */
+  canPublish = true,
+): ChallengeNextAction {
+  const contentOpen = canPublish || challenge.visibility !== "visible";
+  if (contentOpen && !textForDisplay(challenge.description).trim()) return "addDescription";
+  if (contentOpen && !textForDisplay(challenge.criteria).trim()) return "addCriteria";
+  if (contentOpen && (!challenge.prizes || challenge.prizes.length === 0)) return "addPrize";
   if (!challenge.judging_panel_criteria || challenge.judging_panel_criteria.length === 0) {
     return "addJudgingCriterion";
   }
-  if (challengeState(challenge) === "draft") return "schedulePublish";
+  if (canPublish && challengeState(challenge) === "draft") return "schedulePublish";
   return null;
 }
 

@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import type { Challenge } from "./challenges";
+import { type CompanyPendingInput, companyPending, isOverdue } from "./company-pending";
+
+const challenge = (values: Partial<Challenge> = {}): Challenge => ({
+  id: 3,
+  title: "Orbit",
+  title_i18n: null,
+  description: "Detect fires",
+  description_i18n: null,
+  criteria: "Impact",
+  criteria_i18n: null,
+  prizes: [{ name: "Drone" }],
+  judging_panel_criteria: [{ key: "impact", label: "Impact", kind: "scale" }] as never,
+  target_seconds_per_team: null,
+  max_in_waiting_area: null,
+  visibility: "hidden",
+  available_from: null,
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+  ...values,
+});
+
+const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput => ({
+  challenges: [],
+  canPublish: false,
+  talks: null,
+  merchCount: 0,
+  team: null,
+  dueDate: { challenges: null, merch: null, schedule: null },
+  hrefs: { talks: "/talks", merch: "/merch", rsvp: "/rsvp" },
+  ...values,
+});
+
+const slot = { id: 19 } as never;
+
+describe("companyPending (H73)", () => {
+  it("leaves a representative's finished hidden challenge done, waiting for the reveal (H45)", () => {
+    const item = companyPending(input({ challenges: [challenge()] })).find(
+      (entry) => entry.key === "challenge-3",
+    );
+    expect(item).toMatchObject({ done: true, status: "hiddenOption", href: "/challenges/3" });
+  });
+
+  it("asks staff to publish the same challenge", () => {
+    const [item] = companyPending(
+      input({ challenges: [challenge()], canPublish: true, merchCount: 1 }),
+    );
+    expect(item).toMatchObject({
+      done: false,
+      status: "nextActionChallengePublish",
+      href: "/challenges/3?tab=publish",
+    });
+  });
+
+  it("names the missing step with the challenges page deadline", () => {
+    const [item] = companyPending(
+      input({
+        challenges: [challenge({ judging_panel_criteria: [] })],
+        merchCount: 1,
+        dueDate: { challenges: "2027-02-01", merch: null, schedule: null },
+      }),
+    );
+    expect(item).toMatchObject({
+      done: false,
+      status: "nextActionChallengeJudging",
+      href: "/challenges/3?tab=judging",
+      dueDate: "2027-02-01",
+    });
+  });
+
+  it("tells a talk to book, to place and to fill apart", () => {
+    const talk = (talks: CompanyPendingInput["talks"]) =>
+      companyPending(input({ talks })).find((item) => item.key === "talk");
+    expect(talk(null)).toBeUndefined();
+    expect(talk([])?.status).toBe("sponsorBookHour");
+    expect(talk([{ slot: null, activity: { id: 1 } }])?.status).toBe("sponsorNoHour");
+    expect(talk([{ slot, activity: null }])?.status).toBe("sponsorTalkMissing");
+    expect(talk([{ slot, activity: { id: 1 } }])).toMatchObject({ done: true, dueDate: null });
+  });
+
+  it("counts colleagues who still owe an answer, among those asked", () => {
+    const team = {
+      members: [
+        { items: [{ answer: "yes" }] },
+        { items: [{ answer: null }, { answer: "no" }] },
+        { items: [] },
+      ],
+    };
+    const rsvp = companyPending(input({ team })).find((item) => item.key === "rsvp");
+    expect(rsvp).toMatchObject({
+      done: false,
+      status: "pendingTeamSilent",
+      statusVars: { count: 1, total: 2 },
+      href: "/rsvp",
+    });
+    expect(
+      companyPending(input({ team: { members: [{ items: [] }] } })).some((i) => i.key === "rsvp"),
+    ).toBe(false);
+  });
+
+  it("puts pending items first, nearest deadline first", () => {
+    const keys = companyPending(
+      input({
+        challenges: [challenge({ description: "" })],
+        talks: [],
+        merchCount: 0,
+        dueDate: { challenges: "2027-02-01", merch: "2027-01-15", schedule: null },
+      }),
+    ).map((item) => item.key);
+    expect(keys).toEqual(["merch", "challenge-3", "talk"]);
+    const done = companyPending(input({ merchCount: 2, talks: [] }));
+    expect(done.map((item) => [item.key, item.done])).toEqual([
+      ["talk", false],
+      ["merch", true],
+    ]);
+  });
+});
+
+describe("isOverdue", () => {
+  it("is past only after the due day", () => {
+    expect(isOverdue("2027-02-01", "2027-02-01")).toBe(false);
+    expect(isOverdue("2027-02-01", "2027-02-02")).toBe(true);
+    expect(isOverdue(null, "2027-02-02")).toBe(false);
+  });
+});

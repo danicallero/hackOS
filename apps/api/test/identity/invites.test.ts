@@ -546,7 +546,7 @@ describe("H9/H10 invite acceptance", () => {
     expect(history.rowCount).toBe(1);
   });
 
-  it("counts only an explicit dietary answer to an invite that asked for it (H7, H10, #933)", async () => {
+  it("counts an explicit dietary answer regardless of invite configuration (H7, H10, #933)", async () => {
     const a = await getApp();
     const actor = await inviter();
     const { pool } = await import("../../src/db/pool.js");
@@ -568,11 +568,39 @@ describe("H9/H10 invite acceptance", () => {
       `INSERT INTO event_config (id, require_staff_dietary) VALUES (1, false)
        ON CONFLICT (id) DO UPDATE SET require_staff_dietary = false`,
     );
-    expect(await accept("not-asked@example.com", { foodIntolerances: [] })).toBeNull();
+    expect(await accept("not-asked@example.com", { foodIntolerances: [] })).not.toBeNull();
 
     await pool.query(`UPDATE event_config SET require_staff_dietary = true WHERE id = 1`);
     expect(await accept("skipped@example.com", {})).toBeNull();
     expect(await accept("answered@example.com", { foodIntolerances: [] })).not.toBeNull();
+    const enterpriseId = await createEnterprise("Dietary sponsor");
+    const link = await createEnterpriseInviteLink(a, actor, {
+      enterpriseId,
+      maxRedeems: null,
+      expiresInMinutes: null,
+    });
+    const sponsor = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: {
+        ...ACCEPT_BASE,
+        token: link.token,
+        email: "dietary-sponsor@example.com",
+        foodIntolerances: [],
+      },
+    });
+    expect(sponsor.statusCode).toBe(201);
+    const verification = await pool.query(
+      `SELECT 1 FROM notification_outbox WHERE user_id = $1 AND payload->>'template' = 'auth.verify'`,
+      [sponsor.json().userId],
+    );
+    expect(verification.rowCount).toBe(1);
+    const me = await a.inject({
+      method: "GET",
+      url: "/api/me",
+      headers: asUser(sponsor.json().userId),
+    });
+    expect(me.json().pendingProfileTasks).not.toContain("dietary");
   });
 
   it("staff acceptance creates a verified Better Auth account the person can sign in with", async () => {
@@ -832,7 +860,7 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
       payload: { token: invite.token },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ userId: user, kind: "sponsor" });
+    expect(res.json()).toMatchObject({ userId: user, kind: "sponsor", enterpriseId: entId });
 
     const { rows: sponsors } = await pool.query(
       `SELECT 1 FROM sponsors WHERE user_id = $1 AND enterprise_id = $2`,

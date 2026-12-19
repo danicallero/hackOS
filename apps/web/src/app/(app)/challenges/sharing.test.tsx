@@ -148,6 +148,23 @@ describe("cross-company challenges (H71)", () => {
     expect(labelled("newChallenge")).toBeUndefined();
   });
 
+  it("lists the reader's own company before the others' (H71)", async () => {
+    respond(true);
+    vi.mocked(api.get).mockImplementation((async (path: string) => {
+      if (path === "/api/sponsor-pages/challenges")
+        return { body: { en: "", es: "", gl: "" }, shared: true };
+      if (path === "/api/sponsor-challenges")
+        return { challenges: [{ ...theirs, enterpriseName: "Aardvark Example" }] };
+      return { challenges: [mine] };
+    }) as typeof api.get);
+    await render(sheet);
+    const titles = [...container.querySelectorAll("tbody tr")].map((tr) => tr.textContent ?? "");
+    const own = titles.findIndex((text) => text.includes("Own challenge"));
+    const other = titles.findIndex((text) => text.includes("Rival challenge"));
+    expect(own).toBeGreaterThanOrEqual(0);
+    expect(own).toBeLessThan(other);
+  });
+
   it("opens another company's row as a labelled, read-only detail", async () => {
     respond(true);
     await render(sheet);

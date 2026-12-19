@@ -51,8 +51,8 @@ export async function linkStatus(repoId: number) {
 }
 
 /**
- * Binds a GitHub account to `userId`, taking it from whoever held it; both
- * changes are audited (H53).
+ * Binds a GitHub account to `userId`, taking it from whoever held it. Only
+ * taking it from someone else is audited (H53): linking one's own account is not.
  */
 async function linkAccountInTransaction(
   client: PoolClient,
@@ -80,13 +80,6 @@ async function linkAccountInTransaction(
      ON CONFLICT (user_id) DO UPDATE SET github_id = EXCLUDED.github_id, login = EXCLUDED.login`,
     [userId, account.githubId, account.login],
   );
-  await audit(client, {
-    actorId: userId,
-    entityType: "github_account",
-    entityId: userId,
-    action: "link",
-    after: { login: account.login },
-  });
 }
 
 export async function saveUserAuthorization(
@@ -139,13 +132,6 @@ export async function unlinkAccount(userId: number): Promise<void> {
     );
     if (!rows[0]) throw new NotFoundError("No GitHub account is linked");
     await client.query(`DELETE FROM github_user_installations WHERE user_id = $1`, [userId]);
-    await audit(client, {
-      actorId: userId,
-      entityType: "github_account",
-      entityId: userId,
-      action: "unlink",
-      before: { login: rows[0].login },
-    });
   });
 }
 

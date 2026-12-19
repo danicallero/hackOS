@@ -234,7 +234,7 @@ describe("sponsor merchandising (H72)", () => {
           headers: asUser(rep),
         })
       ).json(),
-    ).toEqual({ ...instructions, shared: false });
+    ).toEqual({ ...instructions, shared: false, dueDate: null });
     await pool.query(
       `UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = 'default'`,
     );

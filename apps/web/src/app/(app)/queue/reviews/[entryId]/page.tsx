@@ -160,7 +160,7 @@ export default function ReviewDetailPage() {
       <PageHeader
         context={reviewsBack}
         title={project.name}
-        description={textForDisplay(challenge.title)}
+        description={textForDisplay(challenge.title, language)}
         state={
           <div className="flex flex-wrap items-center gap-2">
             <QueueStatusBadge status={detail.status} />

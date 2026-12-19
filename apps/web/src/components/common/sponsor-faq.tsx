@@ -22,7 +22,7 @@ export interface SponsorFaqResponse {
 
 /** H58: the organisation's answers for sponsors, questions collapsed. */
 export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   if (items.length === 0) {
     return <p className="text-muted-foreground text-sm">{t("noSponsorFaqYet")}</p>;
   }
@@ -32,18 +32,18 @@ export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
         item.kind === "text" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
           <div key={index} className="space-y-1">
-            <h3 className="type-subheading">{textForDisplay(item.heading)}</h3>
+            <h3 className="type-subheading">{textForDisplay(item.heading, language)}</h3>
             <Markdown className="text-muted-foreground text-sm">
-              {textForDisplay(item.body)}
+              {textForDisplay(item.body, language)}
             </Markdown>
           </div>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
           <Accordion key={index} type="multiple">
             <AccordionItem value={String(index)}>
-              <AccordionTrigger>{textForDisplay(item.heading)}</AccordionTrigger>
+              <AccordionTrigger>{textForDisplay(item.heading, language)}</AccordionTrigger>
               <AccordionContent>
-                <Markdown>{textForDisplay(item.body)}</Markdown>
+                <Markdown>{textForDisplay(item.body, language)}</Markdown>
               </AccordionContent>
             </AccordionItem>
           </Accordion>
