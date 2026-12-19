@@ -403,7 +403,7 @@ function ProjectInfo({
         ? [
             {
               id: entry.challenge_id,
-              title: challengeName(t, challenge, entry.challenge_id),
+              title: challengeName(t, challenge, entry.challenge_id, language),
               queue_group_id: null,
               status: entry.status,
               room_id: null,

@@ -154,7 +154,7 @@ the device's; see [Event time](./DESIGN.md#event-time).
 `/api/me` also returns `pendingProfileTasks` (#933): `dietary` until an
 event-access account gives an explicit dietary answer (its own `PATCH /api/me`
 with `foodIntolerances`/`foodIntoleranceNotes`, an empty list included; an
-invite claim whose kind shows the dietary fields; or an application form that
+invite claim that explicitly supplies dietary fields (the web form sends them only when shown); or an application form that
 asks for dietary data — staff edits through `PATCH /api/users/:id` do not
 count; never once dietary data is locked, H7: after an accepted application
 it takes one first answer, then only staff change it, and `/api/me` reports

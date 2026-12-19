@@ -835,8 +835,12 @@ export function MultilingualInput({
   textarea?: boolean;
   optional?: boolean;
 }) {
-  const { t } = useLocale();
-  const [writingLanguage, setWritingLanguage] = useState<Language>("en");
+  const { t, language } = useLocale();
+  const [writingLanguage, setWritingLanguage] = useState<Language>(() =>
+    value[language].trim()
+      ? language
+      : (LOCALES.find((locale) => value[locale].trim()) ?? language),
+  );
   const Control = textarea ? Textarea : Input;
   const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
   return (
