@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ApiError, api } from "@/lib/api";
+import { apiErrorReason } from "@/lib/api-error-reason";
 import { signIn } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
@@ -77,6 +79,9 @@ type Values = z.infer<z.ZodObject<ReturnType<typeof claimShape>>>;
 
 /** Keep API details in diagnostics while preserving H9/H10 recovery copy. */
 function claimErrorText(error: ApiError, t: Translate): string {
+  if (apiErrorReason(error) === ERROR_REASONS.REPRESENTATIVE_LIMIT_REACHED) {
+    return t("apiError_representative_limit_reached");
+  }
   const code = error.code.toUpperCase();
   console.error("[auth:claim-account] request failed", { code, status: error.status, error });
   const field = (error.details as { field?: unknown } | undefined)?.field;

@@ -42,7 +42,8 @@ const click = async (text: string) => {
     await userEvent.setup().click(item!);
   });
 };
-const render = () => act(async () => root.render(<RepresentativeInvites enterpriseId={7} />));
+const render = (atLimit = false) =>
+  act(async () => root.render(<RepresentativeInvites enterpriseId={7} atLimit={atLimit} />));
 
 describe("representative invitations (H43)", () => {
   it("creates, copies and withdraws a company link", async () => {
@@ -68,5 +69,13 @@ describe("representative invitations (H43)", () => {
     await render();
     await click("inviteLink");
     expect(Boolean(button("retry"))).toBe(retry);
+  });
+  it("explains why a link cannot be created at the representative limit", async () => {
+    vi.mocked(api.get).mockResolvedValue([link]);
+    await render(true);
+    await click("inviteLink");
+    expect(button("createLink")?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("representativeLimitReached");
+    expect(button("withdrawLink")?.disabled).toBe(false);
   });
 });

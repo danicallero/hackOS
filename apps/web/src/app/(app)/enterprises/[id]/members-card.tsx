@@ -40,10 +40,13 @@ function fullName(person: Person): string {
 export function MembersCard({
   enterpriseId,
   canManage,
+  representativeLimit,
 }: {
   enterpriseId: number;
   /** `sponsors:manage`: without it, only outside people can be removed. */
   canManage: boolean;
+  /** H43: null is unlimited. */
+  representativeLimit: number | null;
 }) {
   const { t } = useLocale();
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -60,6 +63,8 @@ export function MembersCard({
   );
 
   const listed = useMemo(() => new Set((data ?? []).map((p) => p.userId)), [data]);
+  const representatives = data?.filter((person) => !person.external).length ?? 0;
+  const atLimit = representativeLimit !== null && representatives >= representativeLimit;
   const searchCandidates = useCallback(
     async (query: string) => {
       const { users } = await api.get<UserList>(`${base}/judge-candidates`, {
@@ -123,10 +128,15 @@ export function MembersCard({
             </Button>
           </>
         ) : (
-          <RepresentativeInvites enterpriseId={enterpriseId} />
+          <RepresentativeInvites enterpriseId={enterpriseId} atLimit={atLimit} />
         )
       }
     >
+      {data && representativeLimit !== null && (
+        <p className="type-meta text-muted-foreground tabular-nums">
+          {t("representativeCount", { count: representatives, limit: representativeLimit })}
+        </p>
+      )}
       <SectionRecords
         query={{ data, error, refetch }}
         failure={t("couldNotLoadMembers")}

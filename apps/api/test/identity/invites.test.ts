@@ -1300,6 +1300,7 @@ describe("H9 invite regeneration", () => {
       redeemedCount: 0,
       remainingRedeems: null,
       expired: false,
+      representativeLimitReached: false,
       roleNames: [],
       requireShirtSize: true,
       requireDietary: true,

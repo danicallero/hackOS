@@ -12,7 +12,14 @@ import { toast } from "@/lib/toast";
 
 type Invite = { id: number; token: string; expiresAt: string; remainingRedeems: number };
 
-export function RepresentativeInvites({ enterpriseId }: { enterpriseId: number }) {
+export function RepresentativeInvites({
+  enterpriseId,
+  atLimit,
+}: {
+  enterpriseId: number;
+  /** H43: the company is at the representative limit the organisation set. */
+  atLimit: boolean;
+}) {
   const { t, language } = useLocale();
   const copy = useCopyToClipboard();
   const [open, setOpen] = useState(false);
@@ -104,13 +111,21 @@ export function RepresentativeInvites({ enterpriseId }: { enterpriseId: number }
               </div>
             ))
           )}
-          <Button
-            type="button"
-            disabled={busy || links === null || !!error}
-            onClick={() => void create()}
-          >
-            {t("createLink")}
-          </Button>
+          <div className="space-y-2">
+            <Button
+              type="button"
+              disabled={busy || atLimit || links === null || !!error}
+              aria-describedby={atLimit ? "representative-limit-reason" : undefined}
+              onClick={() => void create()}
+            >
+              {t("createLink")}
+            </Button>
+            {atLimit && (
+              <p id="representative-limit-reason" className="text-muted-foreground text-sm">
+                {t("representativeLimitReached")}
+              </p>
+            )}
+          </div>
         </div>
       </Modal>
     </>

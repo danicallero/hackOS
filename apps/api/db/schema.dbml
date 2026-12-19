@@ -705,6 +705,7 @@ Table enterprises {
   name text [not null]
   position integer [note: 'H45: manual order within one priority; NULL sorts by creation order after positioned rows.']
   priority integer
+  representative_limit integer
   slot_claim_limit integer
   stand_scannable boolean [not null, default: `false`, note: '#935: attendees can collect this sponsor by scanning its stand tags. Staff-controlled.']
   visibility text [not null, default: `'hidden'::text`]
@@ -1744,6 +1745,7 @@ Table user_invite_links {
   application_id integer
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
+  created_by_representative boolean [not null, default: `false`]
   enterprise_id integer
   expires_at "timestamp with time zone"
   id integer [pk, increment, not null]

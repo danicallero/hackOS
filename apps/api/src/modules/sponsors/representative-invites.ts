@@ -7,7 +7,12 @@ import { audit } from "../../lib/audit.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
-import { requireEnterpriseAccess } from "./access.js";
+import { enterpriseAccessFor, requireEnterpriseAccess } from "./access.js";
+import {
+  atRepresentativeLimit,
+  representativeLimitError,
+  representativeSeats,
+} from "./representative-limit.js";
 
 const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
 const params = z.object({ enterpriseId: z.coerce.number().int().positive() });
@@ -66,16 +71,23 @@ export function registerRepresentativeInviteRoutes(app: FastifyInstance): void {
         response: { 201: linkResponse },
         summary: "Create enterprise invite link",
         description:
-          "Creates a role-free sponsor link for the authorized enterprise, valid for seven days and up to ten redemptions (H8, H43).",
+          "Creates a role-free sponsor link for the authorized enterprise, valid for seven days and up to ten redemptions (H8, H43). A link a representative creates is bounded by the company's representative limit: creating one at the limit fails with 409 `representative_limit_reached`, and so does redeeming one while the company is at it. Links a sponsor manager creates are not bounded.",
       },
     },
     async (req, reply) => {
       const token = randomBytes(32).toString("base64url");
+      const byRepresentative = enterpriseAccessFor(req) === "owner";
       const row = await withTransaction(async (client) => {
+        if (
+          byRepresentative &&
+          atRepresentativeLimit(await representativeSeats(client, req.params.enterpriseId))
+        ) {
+          throw representativeLimitError(req.params.enterpriseId);
+        }
         const { rows } = await client.query(
-          `INSERT INTO user_invite_links (token, kind, enterprise_id, created_by, role_ids, wildcard_authorized, max_redeems, expires_at)
-        VALUES ($1, 'sponsor', $2, $3, '{}', false, 10, now() + interval '7 days') RETURNING id, expires_at`,
-          [token, req.params.enterpriseId, req.userId],
+          `INSERT INTO user_invite_links (token, kind, enterprise_id, created_by, created_by_representative, role_ids, wildcard_authorized, max_redeems, expires_at)
+        VALUES ($1, 'sponsor', $2, $3, $4, '{}', false, 10, now() + interval '7 days') RETURNING id, expires_at`,
+          [token, req.params.enterpriseId, req.userId, byRepresentative],
         );
         await audit(client, {
           actorId: req.userId,
@@ -89,6 +101,7 @@ export function registerRepresentativeInviteRoutes(app: FastifyInstance): void {
             roleIds: [],
             maxRedeems: 10,
             expiresInMinutes: 10080,
+            createdByRepresentative: byRepresentative,
           },
         });
         return rows[0];

@@ -248,4 +248,25 @@ describe("claim-account page with an existing account", () => {
     expect(container.textContent).toContain("shirtSizeRequiredDesc");
     expect(state.post).not.toHaveBeenCalled();
   });
+
+  it("explains that the company reached its representative limit before asking for anything", async () => {
+    state.get.mockResolvedValue({ ...lookup, representativeLimitReached: true });
+    await render();
+    expect(container.textContent).toContain("apiError_representative_limit_reached");
+    expect(container.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("names the representative limit when redemption hits it", async () => {
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    const conflict = new state.MockApiError(409);
+    conflict.code = "CONFLICT";
+    conflict.details = { code: "representative_limit_reached" };
+    state.post.mockRejectedValue(conflict);
+    await render();
+    await act(async () => button("addToThisAccount").click());
+    expect(container.textContent).toContain("apiError_representative_limit_reached");
+  });
 });
