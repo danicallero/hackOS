@@ -613,8 +613,10 @@ nor traits. JavaScript subscribes to those events and reads the initial/resized 
 so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
-collapse uses the island region as its morph target (it sits in the side column on a foldable
-iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+collapse uses the island region as its morph target; when that sits in the side column, off the
+page's axis, it drains into the top edge instead (see the profile page). Schedule mounts its
+`ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
+view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
 Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
@@ -1711,8 +1713,20 @@ the mascot is drawn only when there is no photo.
   glass edit-photo menu (`ProfilePhotoMenu` with its own `trigger`).
 - **Camera target.** `resolveProfileCameraTarget` (`lib/profile-avatar-collapse.ts`)
   places the island (Dynamic Island, notch, Android hole punch, top-connected occlusion
-  regions); a lateral Duo island, Reduce Motion or no cutout keep the avatar riding the
-  page with no suction.
+  regions). Where the camera is not above the page (a Duo's island in its side column, or
+  an iPhone with no cutout, folded or open), the avatar drains straight up into the
+  display's top edge over the band's middle instead (`TOP_EDGE_SLIT`); Reduce Motion and
+  iPad keep it riding the page with no suction.
+- **Beside a side column (H55).** The open photo spans the whole page, under the column
+  too (`photoWidth`), and its titles stay in the band. The name's measured line count feeds
+  the layout, so a name the narrow band wraps pushes the status and content down, and on the
+  open photo it grows upwards. Bar rows the page draws (docked titles, the role pill, glass
+  keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's
+  rounded corner when the column takes the status bar and the top inset drops to 0. Docked
+  titles start at the band when the native back item stands in the column
+  (`barTitleInsets`); on Account the native bar's leading title is measured, reserved beside
+  the docked name, drops the avatar below it where they would touch, and hides while the
+  photo is open.
 - **Android.** Its scroll view never goes above the top, so a drag down there is the
   page's own pull (`pullGesture`, simultaneous with the native scroll), with the same
   resistance, thresholds and haptics. The status bar is hidden while the page is focused.

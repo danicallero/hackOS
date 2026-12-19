@@ -67,8 +67,27 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockSearchParams,
   useRouter: () => ({ push: mockPush, replace: mockReplace, setParams: mockSetParams }),
   useScrollToTop: jest.fn(),
+  Stack: (() => {
+    const Toolbar = ({ children }: { children: unknown }) => children;
+    Toolbar.View = ({ children }: { children: unknown }) => children;
+    Toolbar.Button = () => null;
+    return { Screen: () => null, Toolbar };
+  })(),
 }));
-jest.mock("expo-router/stack", () => ({ Stack: { Screen: () => null } }));
+let mockLiquidGlass = false;
+jest.mock("@/components/glass-view", () => ({
+  ...jest.requireActual("@/components/glass-view"),
+  isRealLiquidGlassAvailable: () => mockLiquidGlass,
+}));
+jest.mock("expo-router/stack", () => {
+  const Toolbar = ({ children }: { children: unknown }) => children;
+  Toolbar.Button = () => null;
+  return {
+    __esModule: true,
+    default: { Screen: () => null, Toolbar },
+    Stack: { Screen: () => null },
+  };
+});
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
@@ -334,6 +353,7 @@ import AccountScreen from "@/components/account-screen";
 import DeleteAccountScreen from "@/components/delete-account-screen";
 import { ApiError } from "@/lib/api";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
+import { SideRegionProvider } from "@/lib/side-region";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
@@ -662,6 +682,48 @@ describe("account removal UI flow", () => {
       });
     });
     expect(mockSetParams).not.toHaveBeenCalled();
+  });
+
+  it("moves the page down when a narrow band wraps the name (H55)", async () => {
+    await renderMobile(<AccountScreen />);
+    await layOutAccount();
+    const contentTop = () =>
+      StyleSheet.flatten(screen.getByTestId("account-scroll-content").props.style).paddingTop;
+    const oneLine = contentTop();
+    const name = screen
+      .getAllByText("Ada Lovelace", { includeHiddenElements: true })
+      .find((text) => text.props.numberOfLines === 2 && text.props.onLayout);
+    if (!name) throw new Error("no page name");
+    await act(async () => {
+      fireEvent(name, "layout", { nativeEvent: { layout: { width: 200, height: 68 } } });
+    });
+    expect(contentTop()).toBe(oneLine + 34);
+  });
+
+  it("starts the avatar below the native bar's title where they would touch (H28, H55)", async () => {
+    mockLiquidGlass = true;
+    try {
+      await renderMobile(
+        <SideRegionProvider value={{ edge: "right", size: 64 }}>
+          <AccountScreen />
+        </SideRegionProvider>,
+      );
+      await layOutAccount();
+      const contentTop = () =>
+        StyleSheet.flatten(screen.getByTestId("account-scroll-content").props.style).paddingTop;
+      const beside = contentTop();
+      const measure = screen
+        .getAllByText("tabAccount", { includeHiddenElements: true })
+        .find((text) => text.props.onLayout);
+      if (!measure) throw new Error("no measured bar title");
+      await act(async () => {
+        // Wider than the room beside the avatar in the 750 pt test window.
+        fireEvent(measure, "layout", { nativeEvent: { layout: { width: 400, height: 34 } } });
+      });
+      expect(contentTop()).toBe(beside + 36);
+    } finally {
+      mockLiquidGlass = false;
+    }
   });
 
   it("shows Statistics only with staff statistics access", async () => {

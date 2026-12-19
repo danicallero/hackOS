@@ -523,10 +523,13 @@ export default function NetworkingProfileScreen() {
           <View
             pointerEvents="box-none"
             style={{
+              ...readable.content,
               bottom: Math.max(space.lg, insets.bottom),
-              alignSelf: "center",
+              // H55: the content's own column: the window's width overruns a sheet beside the
+              // Duo's side column.
+              left: 0,
               position: "absolute",
-              width: readable.innerWidth,
+              right: 0,
               zIndex: 7,
             }}
           >

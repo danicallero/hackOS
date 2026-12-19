@@ -1,9 +1,6 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Text, type View } from "react-native";
 import Animated, {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -12,91 +9,34 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hasNativeScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { colors, motion, space, type } from "@/theme";
-
-/**
- * The bar of a page that draws its own: one soft blur edge (`docs/DESIGN.md` §12) as soon as
- * content passes under it, and, once the large name has gone, the name beside the back button,
- * placed and animated as on the activity page.
- */
-export function FloatingTitle({
-  title,
-  subtitle,
-  end,
-  backdrop,
-  opaque = false,
-  nativeEdge = false,
-}: {
-  /** A taller, more opaque band, so pictures scrolling under the bar never show beside the name. */
-  opaque?: boolean;
-  /** The screen marks its scroll view with `ScrollEdge` on iOS 26: the system draws the edge. */
-  nativeEdge?: boolean;
-  title: string | null;
-  /** A quiet second line under the name, for pages whose subject has an owner. */
-  subtitle?: string | null;
-  end: number;
-  backdrop: ReactNode;
-}) {
-  const insets = useSafeAreaInsets();
-  const height = insets.top + 44 + (opaque ? space.xxl + space.xl : space.xxl);
-  return (
-    <>
-      {/* Android's band is opaque, so it waits for the name to have left the page. */}
-      {process.env.EXPO_OS !== "android" ? (
-        nativeEdge ? null : (
-          <TopEdgeBlur firm height={height} />
-        )
-      ) : title ? (
-        <Animated.View
-          entering={FadeIn.duration(motion.duration.slow)}
-          exiting={FadeOut.duration(motion.duration.base)}
-          pointerEvents="none"
-          style={{ height, left: 0, position: "absolute", right: 0, top: 0, zIndex: 5 }}
-        >
-          <TopEdgeBlur height={height} backdrop={backdrop} />
-        </Animated.View>
-      ) : null}
-      {title ? (
-        <Animated.View
-          entering={FadeInDown.duration(motion.duration.base).withInitialValues({
-            transform: [{ translateY: space.sm }],
-          })}
-          exiting={FadeOut.duration(motion.duration.fast)}
-          pointerEvents="none"
-          style={{
-            height: 44,
-            justifyContent: "center",
-            left: 84,
-            position: "absolute",
-            right: end,
-            top: insets.top + (opaque ? space.xxs : 0),
-            zIndex: 6,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{
-              ...(subtitle ? type.subhead : type.body),
-              color: colors.label,
-              fontWeight: "600",
-            }}
-          >
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text numberOfLines={1} style={{ ...type.caption, color: colors.secondaryLabel }}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </Animated.View>
-      ) : null}
-    </>
-  );
-}
+import { useSideRegion } from "@/lib/side-region";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
+import { colors, space, type } from "@/theme";
 
 /** How far below its place the bar title starts: it rises this much over the scroll that hands over. */
 const RISE = 16;
+
+/** The bar's leading corner where a back circle stands: its inset, 44 pt and a gap. */
+const BACK_ROOM = 84;
+
+/**
+ * Where a bar title may run, from the window's edges. H55: beside an iOS side column the native
+ * back item stands in the column, so the title starts at the band; `end` is counted from the band.
+ * Android's rail column never hosts a back item.
+ */
+export function barTitleInsets(
+  end: number,
+  side: { left: number; right: number },
+  backInColumn: boolean,
+) {
+  return { left: backInColumn ? side.left + space.lg : BACK_ROOM, right: end + side.right };
+}
+
+function useBarTitleInsets(end: number, floatingBack: boolean) {
+  const side = useSideInsets();
+  const edge = useSideRegion().edge;
+  return barTitleInsets(end, side, process.env.EXPO_OS === "ios" && edge !== null && !floatingBack);
+}
 /** The soft shadow copy of the name that stands in for blur while it rises. */
 const DIFFUSE_BLUR = 8;
 const clamp01 = (value: number) => {
@@ -154,6 +94,7 @@ export function ScrollBarTitle({
   backdrop,
   progress,
   nativeEdge = hasNativeScrollEdge(),
+  floatingBack = false,
 }: {
   /** Absent where the page's own name docks in the bar (the profile's). */
   title?: string;
@@ -163,10 +104,13 @@ export function ScrollBarTitle({
   progress: SharedValue<number>;
   /** False for a screen without a native header region, which keeps the custom band. */
   nativeEdge?: boolean;
+  /** The screen draws its own back circle in the bar's leading corner. */
+  floatingBack?: boolean;
 }) {
-  const insets = useSafeAreaInsets();
+  const barTop = useBarTop();
+  const { left, right } = useBarTitleInsets(end, floatingBack);
   const reduceMotion = useReducedMotion();
-  const height = insets.top + 44 + space.xxl;
+  const height = barTop + 44 + space.xxl;
   const band = useAnimatedStyle(() => ({ opacity: progress.value }));
   const name = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -196,10 +140,10 @@ export function ScrollBarTitle({
             {
               height: 44,
               justifyContent: "center",
-              left: 84,
+              left,
               position: "absolute",
-              right: end,
-              top: insets.top,
+              right,
+              top: barTop,
               zIndex: 6,
             },
             name,
@@ -230,10 +174,10 @@ export function ScrollBarTitle({
             {
               height: 44,
               justifyContent: "center",
-              left: 84,
+              left,
               position: "absolute",
-              right: end,
-              top: insets.top,
+              right,
+              top: barTop,
               transform: [{ translateY: 0 }],
               zIndex: 6,
             },

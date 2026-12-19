@@ -52,7 +52,7 @@ import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -81,7 +81,8 @@ function BarStar({
   label: string;
   onPress: () => void;
 }) {
-  const insets = useSafeAreaInsets();
+  const barTop = useBarTop();
+  const side = useSideInsets();
   const glass = isRealLiquidGlassAvailable();
   const fade = useAnimatedStyle(
     () => ({ opacity: withTiming(shown ? 1 : 0, { duration: motion.duration.slow }) }),
@@ -93,7 +94,8 @@ function BarStar({
       importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
       pointerEvents={shown ? "box-none" : "none"}
       style={[
-        { position: "absolute", right: space.lg, top: insets.top, zIndex: 10 },
+        // H55: clear of a side column, where the camera and the system's items stand.
+        { position: "absolute", right: space.lg + side.right, top: barTop, zIndex: 10 },
         glass ? null : fade,
       ]}
     >
@@ -544,6 +546,7 @@ export function CompanyProfileScreen() {
       {scrolled && header ? (
         <ScrollBarTitle
           nativeEdge={nativeEdge}
+          floatingBack={floatingBack}
           progress={titleProgress}
           title={name}
           end={entry ? 72 : 16}

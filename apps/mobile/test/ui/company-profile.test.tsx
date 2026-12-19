@@ -1,9 +1,11 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { CompanyProfileScreen } from "@/components/company-profile-screen";
 import { resetStatusNoticeAttempts } from "@/components/status-notice";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { CompanyProfile } from "@/lib/company";
 import { clearProfileSeeds, companySeed, personSeed, seedCompanies } from "@/lib/profile-seed";
+import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
 const mockPush = jest.fn();
@@ -136,4 +138,44 @@ it("shows not available for a hidden company, even with a seed", async () => {
   await renderMobile(<CompanyProfileScreen />);
   expect(await screen.findByText("companyNotFound")).toBeTruthy();
   expect(screen.queryByText("Proba Labs")).toBeNull();
+});
+
+it("keeps the bar's star clear of a side column (H55)", async () => {
+  jest.mocked(apiFetch).mockImplementation(async (path: string) => {
+    if (path === "/api/enterprises/5/profile") return company;
+    if (path === "/api/me/diary/sponsors")
+      return {
+        total: 1,
+        collected: 1,
+        items: [
+          {
+            enterpriseId: 5,
+            name: "Proba Labs",
+            entry: { id: 3, starred: false, note: null, createdAt: "2026-02-01T10:00:00.000Z" },
+          },
+        ],
+      };
+    return undefined;
+  });
+  await renderMobile(
+    <SurfaceInsetsContext.Provider value={{ left: 0, right: 64 }}>
+      <CompanyProfileScreen />
+    </SurfaceInsetsContext.Provider>,
+  );
+  await screen.findAllByText("We build test rigs.");
+  await act(async () => {
+    fireEvent.scroll(screen.getByTestId("company-profile"), {
+      nativeEvent: { contentOffset: { x: 0, y: 200 } },
+    });
+  });
+  const stars = screen.getAllByLabelText("diaryFavourite", { includeHiddenElements: true });
+  const barCorner = stars
+    .map((star) => {
+      let node = star.parent;
+      while (node && StyleSheet.flatten(node.props.style)?.position !== "absolute")
+        node = node.parent;
+      return node ? StyleSheet.flatten(node.props.style) : null;
+    })
+    .find((style) => style?.zIndex === 10);
+  expect(barCorner?.right).toBe(16 + 64);
 });

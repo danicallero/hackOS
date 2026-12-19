@@ -25,6 +25,18 @@ export function useCardChromeTop(): number {
 
 const CORNER_ALLOWANCE = 12;
 
+/**
+ * The top of a bar row the page draws itself (titles, glass keys). Beside a side column the system
+ * moves the status bar into the column and the top inset drops to 0, which would put the row in
+ * the display's rounded corner, so it starts below it (H55).
+ */
+export function useBarTop(): number {
+  const insets = useSafeAreaInsets();
+  const side = useSideInsets();
+  const column = side.left > 0 || side.right > 0;
+  return insets.top + (column && insets.top < CORNER_ALLOWANCE ? CORNER_ALLOWANCE : 0);
+}
+
 /** Safe-area insets plus the vertical-bar column the insets do not report. Root-level use only. */
 export function useSideInsets(): { left: number; right: number } {
   const insets = useSafeAreaInsets();
