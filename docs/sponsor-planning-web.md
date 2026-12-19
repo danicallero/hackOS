@@ -5,8 +5,11 @@ logo wash, the same hero language as the public company page.
 
 The whole company is one page, without tabs: read on the page, short edits in
 dialogs. The header holds the logo (opens its dialog), name, kind, website,
-description, a link for each of those still missing, the publication state (a
-button for staff, text for representatives) and **Edit**.
+description and a link for each of those still missing. Staff get two equal
+buttons, the publication state (opens Publication) and **Edit**; a
+representative reads the state beside the kind and gets **Edit** only.
+Publication is one choice of Visible, Hidden or Scheduled, and Scheduled asks
+for the date (the same control in the challenge editor and company creation).
 
 Below, one section per thing the company prepares, each row linking to where
 it is done and saying what is still missing or, once nothing is, how it stands.

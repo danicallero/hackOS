@@ -95,6 +95,7 @@ export function EnterpriseHero({
                   : "enterpriseKindSponsor",
               )}
             </span>
+            {!canManage && <span className="inline-flex items-center gap-1.5">{publication}</span>}
             {canManage && enterprise.priority != null && (
               <span>
                 {t("priorityLabel")} {enterprise.priority}
@@ -155,12 +156,10 @@ export function EnterpriseHero({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canManage ? (
-            <Button type="button" variant="ghost" onClick={() => onEdit("publication")}>
+          {canManage && (
+            <Button type="button" variant="outline" onClick={() => onEdit("publication")}>
               {publication}
             </Button>
-          ) : (
-            <span className="inline-flex items-center gap-2 text-sm">{publication}</span>
           )}
           <Button type="button" variant="outline" onClick={() => onEdit("details")}>
             <PencilSimpleIcon aria-hidden="true" className="size-4" />
