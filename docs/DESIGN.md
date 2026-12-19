@@ -774,6 +774,23 @@ uses `SearchField` within `PageToolbar`. Event settings and profile share
 these same controls and alignment contracts. The playground uses the actual
 components and local synthetic operations, so examples can be interacted with.
 
+### Side-by-side columns share one baseline (hard rule)
+
+Whenever sections, cards or panels sit beside each other (a page's main and
+side columns, a two-column grid, a list next to its detail), their headings,
+heading rules (hairlines), box edges and first rows start at the same height in
+**every state**: with and without a heading action, loading, empty, failed
+(an error box replaces the rows, not the heading) and at every width where the
+columns are side by side. A heading's height never depends on what it holds:
+`PageSection` fixes it inside the rule, so an action button cannot push one
+column's hairline down. Form fields side by side follow the same rule: a
+field's error or hint grows only its own cell, and `FormItem` packs its label,
+control and message to the top (`content-start`) so a taller neighbour never
+pushes them apart. Check a new side-by-side composition by measuring the
+rules in a running browser, in each state, and keep a Playwright check
+(`e2e/browser/company-section-alignment.spec.ts` and the password fields in
+`e2e/browser/settings-layout.spec.ts` are the models).
+
 ### Form builders and selection groups
 
 A builder distinguishes ownership from presentation: a section bounds its

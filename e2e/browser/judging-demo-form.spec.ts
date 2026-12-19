@@ -22,6 +22,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
       });
     if (path === "/api/me")
       return route.fulfill({ json: { ...shellUser, capabilities: [], isSponsorRep: true } });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/projects/form")
       return route.fulfill({ json: { template: [], sections: [], version: 1 } });
     if (path === "/api/challenges/1")

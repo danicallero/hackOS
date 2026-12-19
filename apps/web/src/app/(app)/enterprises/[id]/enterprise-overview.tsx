@@ -10,12 +10,12 @@ import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { Enterprise } from "../shared";
 import { useCompanyPending } from "./company-data";
-import { PendingSection } from "./company-pending";
+import { PendingSections } from "./company-pending";
 
 type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => unknown };
 
 /**
- * Everything the company prepares for the event with where to do it, its
+ * Each thing the company prepares for the event with where to do it, its
  * people, and the FAQ for its reps or the tags for staff (H58, H73).
  */
 export function EnterpriseOverview({
@@ -48,11 +48,11 @@ export function EnterpriseOverview({
   // Source order is the narrow layout; `lg` moves the members to a side column.
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
-      <div className="min-w-0">
+      <div className="min-w-0 space-y-10">
         {items ? (
-          <PendingSection items={items} />
+          <PendingSections items={items} />
         ) : (
-          <PageSection prominent title={t("beforeEventTitle")}>
+          <PageSection prominent title={t("challenges")}>
             {failure ? (
               <SectionRecords query={failure.query} failure={failure.message} empty={null}>
                 {() => null}

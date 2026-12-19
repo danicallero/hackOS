@@ -97,6 +97,7 @@ async function setupApiMocks(page: import("@playwright/test").Page, user: object
       });
     if (path === "/api/me") return route.fulfill({ json: user });
     if (path === "/api/me/notifications") return route.fulfill({ json: { items: [], total: 0 } });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/me/ui-prefs") return route.fulfill({ json: {} });
     if (path === "/api/sponsor-merch/instructions")
       return route.fulfill({ json: { body: { en: "Demo instructions", es: "", gl: "" } } });

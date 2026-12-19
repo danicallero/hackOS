@@ -26,6 +26,7 @@ function contextFor(
     hasProject?: boolean;
     hasQueueItems?: boolean;
     hasGallery?: boolean;
+    hasApplications?: boolean;
   } = {},
 ): NavVisibilityContext {
   const caps = new Set<string>(capabilities);
@@ -39,6 +40,7 @@ function contextFor(
     hasProject: associations.hasProject ?? true,
     hasQueueItems: associations.hasQueueItems ?? true,
     hasGallery: associations.hasGallery ?? true,
+    hasApplications: associations.hasApplications ?? false,
   };
 }
 
@@ -121,12 +123,16 @@ describe("accounts without current role-derived event access", () => {
   it("a room judge or sponsor rep still keeps operational workspaces, but not event-only personal nav", () => {
     const judge = contextFor([], { isEnterpriseJudge: true, isPureApplicant: true });
     const sponsor = contextFor([], { isSponsorRep: true, isPureApplicant: true });
-    for (const ctx of [judge, sponsor]) {
-      const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, ctx)).map(
-        (item) => item.href,
-      );
-      expect(visible).toEqual(["/event", "/my-project", "/my-applications", "/settings/profile"]);
-    }
+    const visible = (ctx: NavVisibilityContext) =>
+      PERSONAL_NAV.filter((item) => isNavItemVisible(item, ctx)).map((item) => item.href);
+    expect(visible(judge)).toEqual([
+      "/event",
+      "/my-project",
+      "/my-applications",
+      "/settings/profile",
+    ]);
+    // A representative without an application of their own is not sent to apply (H55).
+    expect(visible(sponsor)).toEqual(["/event", "/my-project", "/settings/profile"]);
     expect(visibleWorkspaceIds(judge)).toContain("liveJudging");
     expect(visibleWorkspaceIds(sponsor)).toContain("sponsors");
   });
@@ -159,16 +165,24 @@ describe("personal projects (issue #424, #852)", () => {
   });
 
   it("leaves a sponsor representative their company's places, not an attendee's (#424, H55)", () => {
-    const visibleFor = (hasProject: boolean) =>
+    const visibleFor = (hasProject: boolean, hasApplications: boolean) =>
       PERSONAL_NAV.filter((item) =>
         isNavItemVisible(
           item,
-          contextFor([], { isSponsorRep: true, hasProject, hasQueueItems: false }),
+          contextFor([], { isSponsorRep: true, hasProject, hasApplications, hasQueueItems: false }),
         ),
       ).map((item) => item.href);
-    expect(visibleFor(false)).not.toContain("/my-project");
-    expect(visibleFor(false)).not.toContain("/my-applications");
-    expect(visibleFor(true)).toEqual(expect.arrayContaining(["/my-project", "/my-applications"]));
+    expect(visibleFor(false, false)).not.toContain("/my-project");
+    expect(visibleFor(false, false)).not.toContain("/my-applications");
+    expect(visibleFor(true, false)).toContain("/my-project");
+    expect(visibleFor(false, true)).toContain("/my-applications");
+  });
+
+  it("keeps My applications for everyone else, with or without one (H12)", () => {
+    const visible = PERSONAL_NAV.filter((item) =>
+      isNavItemVisible(item, contextFor([], { hasApplications: false })),
+    ).map((item) => item.href);
+    expect(visible).toContain("/my-applications");
   });
 
   it("keeps My projects visible whether the caller has a project or queue data", () => {

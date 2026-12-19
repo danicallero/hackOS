@@ -1,49 +1,47 @@
 "use client";
 
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { textForDisplay } from "@/lib/challenges";
-import { deadlineText, type PendingItem } from "@/lib/company-pending";
+import {
+  deadlineText,
+  PENDING_GROUP_TITLE,
+  type PendingGroup,
+  type PendingItem,
+} from "@/lib/company-pending";
 import { useLocale } from "@/lib/i18n";
-import { TONE_ICON } from "@/lib/tones";
-import { cn } from "@/lib/utils";
 
 /**
- * H73: everything the company prepares, each with where to do it: what is left
- * first, nearest deadline first, then what is done.
+ * H73: one section per thing the company prepares, each row saying what is
+ * left or how it stands and linking to where to do it.
  */
-export function PendingSection({ items }: { items: PendingItem[] | null }) {
+export function PendingSections({ items }: { items: PendingItem[] }) {
   const { t, language } = useLocale();
-  if (!items) return null;
-  return (
-    <PageSection prominent title={t("beforeEventTitle")}>
-      <RowList>
-        {items.map((item) => {
-          const Icon = item.done ? CheckCircleIcon : CircleIcon;
-          return (
-            <PageRow
-              key={item.key}
-              href={item.href}
-              leading={
-                <Icon
-                  role="img"
-                  aria-label={t(item.done ? "done" : "pendingTitle")}
-                  weight={item.done ? "fill" : "regular"}
-                  className={cn("size-5 shrink-0", TONE_ICON[item.done ? "success" : "neutral"])}
-                />
-              }
-              title={
-                "key" in item.name
-                  ? t(item.name.key)
-                  : textForDisplay(item.name.text, language) || t("untitledChallenge")
-              }
-              subtitle={t(item.status, item.statusVars)}
-              trailing={deadlineText(item.dueDate, t, language)}
-            />
-          );
-        })}
-      </RowList>
-    </PageSection>
-  );
+  const groups = Object.keys(PENDING_GROUP_TITLE) as PendingGroup[];
+  return groups.map((group) => {
+    const rows = items.filter((item) => item.group === group);
+    if (rows.length === 0) return null;
+    return (
+      <PageSection key={group} prominent title={t(PENDING_GROUP_TITLE[group])}>
+        <RowList>
+          {rows.map((item) => {
+            const status = t(item.status, item.statusVars);
+            // A row without its own name is already named by the section heading.
+            const name =
+              "text" in item.name
+                ? textForDisplay(item.name.text, language) || t("untitledChallenge")
+                : null;
+            return (
+              <PageRow
+                key={item.key}
+                href={item.href}
+                title={name ?? status}
+                subtitle={name ? status : undefined}
+                trailing={deadlineText(item.dueDate, t, language)}
+              />
+            );
+          })}
+        </RowList>
+      </PageSection>
+    );
+  });
 }

@@ -2,6 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { api } from "@/lib/api";
 import { isNavItemVisible, type NavItem } from "@/lib/nav";
 import { fetchPublicEvent, PUBLIC_EVENT_KEY } from "@/lib/public-content";
 import { useSessionContext } from "@/lib/session";
@@ -12,6 +13,12 @@ export function useNavVisibility() {
   const { data: event } = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent, {
     enabled: isPureApplicant,
   });
+  // A representative sees My applications only once they have one (H55).
+  const { data: applications } = useServerResource(
+    ["me-applications", "nav"],
+    (signal) => api.get<{ responses: unknown[] }>("/api/me/applications", { signal }),
+    { enabled: me?.isSponsorRep === true },
+  );
   // Project staff browse before the opening, and a past edition's gallery is public.
   const hasGallery =
     canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
@@ -29,6 +36,7 @@ export function useNavVisibility() {
       hasProject: me ? me.hasProject || me.canCreateProject : true,
       hasGallery,
       hasQueueItems: me ? me.hasQueueItems : true,
+      hasApplications: (applications?.responses.length ?? 0) > 0,
       hasStatisticsPanels: me ? me.hasStatisticsPanels : true,
     });
 }

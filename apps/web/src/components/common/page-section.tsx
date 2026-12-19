@@ -45,14 +45,13 @@ export function PageSection({
       className="min-w-0 scroll-mt-6 space-y-1 outline-none"
     >
       {action || prominent ? (
-        <div
-          className={cn(
-            "flex min-h-8 items-center justify-between gap-3",
-            prominent && "mb-2 border-b pb-2",
-          )}
-        >
-          {heading}
-          {action && <div className="flex items-center gap-1">{action}</div>}
+        // The height sits inside the rule, so headings with and without an
+        // action keep their hairlines level across side-by-side columns.
+        <div className={cn(prominent && "mb-2 border-b pb-2")}>
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            {heading}
+            {action && <div className="flex items-center gap-1">{action}</div>}
+          </div>
         </div>
       ) : (
         heading

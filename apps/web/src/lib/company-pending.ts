@@ -7,6 +7,8 @@ import type { Language } from "./types";
 /** H73: one thing a company keeps for the event and whether it still needs something. */
 export interface PendingItem {
   key: string;
+  /** The company page's section that holds it. */
+  group: PendingGroup;
   /** Message key of the item's name, or the challenge's own title. */
   name: { key: MessageKey } | { text: Challenge["title"] };
   done: boolean;
@@ -17,6 +19,15 @@ export interface PendingItem {
   /** The organisation's deadline for the item's page, `YYYY-MM-DD` (H71). */
   dueDate: string | null;
 }
+
+export type PendingGroup = "challenges" | "talk" | "merch" | "helper";
+
+export const PENDING_GROUP_TITLE: Record<PendingGroup, MessageKey> = {
+  challenges: "challenges",
+  talk: "sponsorScheduleTab",
+  merch: "sponsorMerch",
+  helper: "companyStepHelp",
+};
 
 export type ChallengeStep = NonNullable<ReturnType<typeof challengeNextAction>>;
 
@@ -33,21 +44,12 @@ const CHALLENGE_STEP_TAB: Partial<Record<ChallengeStep, string>> = {
   schedulePublish: "publish",
 };
 
+/** Staff see the publication state; for a representative a finished challenge is simply ready (H45). */
 const CHALLENGE_DONE: Record<ReturnType<typeof challengeState>, MessageKey> = {
   public: "challengeState_public",
   scheduled: "challengeState_scheduled",
   draft: "hiddenOption",
 };
-
-export interface TeamAnswers {
-  members: { userId: number; items: { answer: unknown }[] }[];
-}
-
-/** The viewer's own part as a member of the company: their answers and dietary data (H43, #933). */
-export interface CompanySelf {
-  userId: number;
-  dietaryMissing: boolean;
-}
 
 export interface CompanyPendingInput {
   challenges: Challenge[];
@@ -56,22 +58,10 @@ export interface CompanyPendingInput {
   /** Null while the company has no hour to book and no talk. */
   talks: { slot: SponsorSlot | null; activity: { id: number } | null }[] | null;
   merchCount: number;
-  /** Every member of the company with what they were asked; only its own members read it (H55). */
-  team: TeamAnswers | null;
-  /** Null for staff, who are not a member, and for a member without event access. */
-  self: CompanySelf | null;
   /** Null unless the viewer may offer help to teams (H61). */
   helper: { published: boolean } | null;
   dueDate: { challenges: string | null; merch: string | null; schedule: string | null };
-  hrefs: {
-    talks: string;
-    merch: string;
-    rsvp: string;
-    team: string;
-    dietary: string;
-    attendance: string;
-    helper: string;
-  };
+  hrefs: { talks: string; merch: string; helper: string };
 }
 
 function challengeItem(
@@ -84,9 +74,14 @@ function challengeItem(
   const tab = step && CHALLENGE_STEP_TAB[step];
   return {
     key: `challenge-${challenge.id}`,
+    group: "challenges",
     name: { text: challenge.title_i18n ?? challenge.title },
     done: step === null,
-    status: step ? CHALLENGE_STEP_COPY[step] : CHALLENGE_DONE[challengeState(challenge)],
+    status: step
+      ? CHALLENGE_STEP_COPY[step]
+      : !canPublish && challengeState(challenge) !== "public"
+        ? "companyChallengeReady"
+        : CHALLENGE_DONE[challengeState(challenge)],
     href: tab ? `${href}?tab=${tab}` : href,
     dueDate: step ? dueDate : null,
   };
@@ -101,49 +96,16 @@ function talkItem(
   const unplaced = talks.some((talk) => talk.slot === null);
   const untitled = talks.some((talk) => talk.activity === null);
   const status: MessageKey =
-    missing ?? (unplaced ? "sponsorNoHour" : untitled ? "sponsorTalkMissing" : "sponsorTalkReady");
+    missing ?? (unplaced ? "companyTalkPlace" : untitled ? "companyTalkFill" : "sponsorTalkReady");
   const done = status === "sponsorTalkReady";
   return {
     key: "talk",
+    group: "talk",
     name: { key: "sponsorScheduleTab" },
     done,
     status,
     href,
     dueDate: done ? null : dueDate,
-  };
-}
-
-/** Colleagues fill in their own allergies and answers, so the first step is bringing them in. */
-function teamItem(team: TeamAnswers, href: string): PendingItem {
-  const count = team.members.length;
-  const done = count > 1;
-  return {
-    key: "team",
-    name: { key: "companyStepTeam" },
-    done,
-    status: done ? "companyTeamMembers" : "companyTeamInvite",
-    statusVars: done ? { count } : undefined,
-    href,
-    dueDate: null,
-  };
-}
-
-function selfItem(
-  self: CompanySelf,
-  team: TeamAnswers | null,
-  hrefs: CompanyPendingInput["hrefs"],
-): PendingItem {
-  const own = team?.members.find((member) => member.userId === self.userId);
-  const unanswered = own?.items.some((item) => item.answer === null) ?? false;
-  const step = self.dietaryMissing ? "dietary" : unanswered ? "attendance" : null;
-  return {
-    key: "self",
-    name: { key: "companyStepYou" },
-    done: step === null,
-    status:
-      step === "dietary" ? "companySelfDietary" : step ? "companySelfRsvp" : "companySelfDone",
-    href: step === "attendance" ? hrefs.attendance : hrefs.dietary,
-    dueDate: null,
   };
 }
 
@@ -157,44 +119,26 @@ export function nextPending(items: PendingItem[] | null): PendingItem | null {
  * resolve it, pending first and the nearest deadline first (H71, H73).
  */
 export function companyPending(input: CompanyPendingInput): PendingItem[] {
-  const items: PendingItem[] = [];
-  if (input.team && input.self) items.push(teamItem(input.team, input.hrefs.team));
-  if (input.self) items.push(selfItem(input.self, input.team, input.hrefs));
-  items.push(
-    ...input.challenges.map((challenge) =>
-      challengeItem(challenge, input.canPublish, input.dueDate.challenges),
-    ),
+  const items: PendingItem[] = input.challenges.map((challenge) =>
+    challengeItem(challenge, input.canPublish, input.dueDate.challenges),
   );
   if (input.talks) items.push(talkItem(input.talks, input.hrefs.talks, input.dueDate.schedule));
   const hasMerch = input.merchCount > 0;
   items.push({
     key: "merch",
+    group: "merch",
     name: { key: "sponsorMerch" },
     done: hasMerch,
-    status: hasMerch ? "pendingMerchItems" : "merchEmpty",
+    status: hasMerch ? "pendingMerchItems" : "companyMerchAdd",
     statusVars: hasMerch ? { count: input.merchCount } : undefined,
     href: input.hrefs.merch,
     dueDate: hasMerch ? null : input.dueDate.merch,
   });
-  const asked = input.team?.members.filter((member) => member.items.length > 0) ?? [];
-  if (asked.length > 0) {
-    const silent = asked.filter((member) =>
-      member.items.some((item) => item.answer === null),
-    ).length;
-    items.push({
-      key: "rsvp",
-      name: { key: "pendingTeamAnswers" },
-      done: silent === 0,
-      status: silent === 0 ? "pendingTeamAnswered" : "pendingTeamSilent",
-      statusVars: { count: silent, total: asked.length },
-      href: input.hrefs.rsvp,
-      dueDate: null,
-    });
-  }
   if (input.helper) {
     const { published } = input.helper;
     items.push({
       key: "helper",
+      group: "helper",
       name: { key: "companyStepHelp" },
       done: published,
       status: published ? "companyHelpOn" : "companyHelpOff",

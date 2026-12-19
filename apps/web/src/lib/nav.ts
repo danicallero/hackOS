@@ -53,10 +53,11 @@ export interface NavItem {
   /** Hidden until the caller actually has a project of their own (issue #424). */
   hideIfNoProject?: boolean;
   /**
-   * Hidden from a sponsor representative who is not also building a project:
-   * their company's projects and the gallery are in the Projects workspace (H55).
+   * Hidden from a sponsor representative unless they also have one of their
+   * own: their company's projects and the gallery are in the Projects
+   * workspace, and they attend through their company, not an application (H55).
    */
-  hideForSponsorRep?: boolean;
+  hideForSponsorRepWithout?: "project" | "application";
   /** Hidden until the caller actually has a queue entry of their own (issue #424). */
   hideIfNoQueueItems?: boolean;
   /** Dynamic Statistics ACL may expose the workspace without a global capability. */
@@ -137,6 +138,8 @@ export interface NavVisibilityContext {
   hasProject: boolean;
   /** Has a queue entry of their own — see NavItem.hideIfNoQueueItems (issue #424). */
   hasQueueItems: boolean;
+  /** Has an application of their own — see NavItem.hideForSponsorRepWithout. */
+  hasApplications?: boolean;
   /** The project gallery is, or is scheduled to be, open to this account (H17/H18). */
   hasGallery: boolean;
   hasStatisticsPanels?: boolean;
@@ -151,7 +154,10 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
   if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
-  if (item.hideForSponsorRep && ctx.isSponsorRep && !ctx.hasProject) return false;
+  if (ctx.isSponsorRep && item.hideForSponsorRepWithout === "project" && !ctx.hasProject)
+    return false;
+  if (ctx.isSponsorRep && item.hideForSponsorRepWithout === "application" && !ctx.hasApplications)
+    return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
   if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
@@ -419,7 +425,7 @@ export const PERSONAL_NAV: NavItem[] = [
     icon: FolderSimpleIcon,
     activePaths: ["/gallery"],
     hideWithoutGallery: true,
-    hideForSponsorRep: true,
+    hideForSponsorRepWithout: "project",
   },
   // Event diary (#935): people saved by scanning their badge and sponsor
   // stands. Like the API, it needs current event access only.
@@ -430,7 +436,7 @@ export const PERSONAL_NAV: NavItem[] = [
     title: "myApplications",
     href: "/my-applications",
     icon: FileTextIcon,
-    hideForSponsorRep: true,
+    hideForSponsorRepWithout: "application",
   },
   {
     title: "myProfile",

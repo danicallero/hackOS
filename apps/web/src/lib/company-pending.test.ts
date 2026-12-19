@@ -31,19 +31,9 @@ const input = (values: Partial<CompanyPendingInput> = {}): CompanyPendingInput =
   canPublish: false,
   talks: null,
   merchCount: 0,
-  team: null,
-  self: null,
   helper: null,
   dueDate: { challenges: null, merch: null, schedule: null },
-  hrefs: {
-    talks: "/talks",
-    merch: "/merch",
-    rsvp: "/rsvp",
-    team: "/team",
-    dietary: "/dietary",
-    attendance: "/attendance",
-    helper: "/helper",
-  },
+  hrefs: { talks: "/talks", merch: "/merch", helper: "/helper" },
   ...values,
 });
 
@@ -54,7 +44,11 @@ describe("companyPending (H73)", () => {
     const item = companyPending(input({ challenges: [challenge()] })).find(
       (entry) => entry.key === "challenge-3",
     );
-    expect(item).toMatchObject({ done: true, status: "hiddenOption", href: "/challenges/3" });
+    expect(item).toMatchObject({
+      done: true,
+      status: "companyChallengeReady",
+      href: "/challenges/3",
+    });
   });
 
   it("asks staff to publish the same challenge", () => {
@@ -89,31 +83,9 @@ describe("companyPending (H73)", () => {
       companyPending(input({ talks })).find((item) => item.key === "talk");
     expect(talk(null)).toBeUndefined();
     expect(talk([])?.status).toBe("sponsorBookHour");
-    expect(talk([{ slot: null, activity: { id: 1 } }])?.status).toBe("sponsorNoHour");
-    expect(talk([{ slot, activity: null }])?.status).toBe("sponsorTalkMissing");
+    expect(talk([{ slot: null, activity: { id: 1 } }])?.status).toBe("companyTalkPlace");
+    expect(talk([{ slot, activity: null }])?.status).toBe("companyTalkFill");
     expect(talk([{ slot, activity: { id: 1 } }])).toMatchObject({ done: true, dueDate: null });
-  });
-
-  it("counts colleagues who still owe an answer, among those asked", () => {
-    const team = {
-      members: [
-        { userId: 1, items: [{ answer: "yes" }] },
-        { userId: 2, items: [{ answer: null }, { answer: "no" }] },
-        { userId: 3, items: [] },
-      ],
-    };
-    const rsvp = companyPending(input({ team })).find((item) => item.key === "rsvp");
-    expect(rsvp).toMatchObject({
-      done: false,
-      status: "pendingTeamSilent",
-      statusVars: { count: 1, total: 2 },
-      href: "/rsvp",
-    });
-    expect(
-      companyPending(input({ team: { members: [{ userId: 1, items: [] }] } })).some(
-        (i) => i.key === "rsvp",
-      ),
-    ).toBe(false);
   });
 
   it("puts pending items first, nearest deadline first", () => {
@@ -134,57 +106,26 @@ describe("companyPending (H73)", () => {
   });
 });
 
-describe("a member's own steps (H43, H61, #933)", () => {
-  const team = (...answers: (string | null)[][]) => ({
-    members: answers.map((items, index) => ({
-      userId: index + 1,
-      items: items.map((answer) => ({ answer })),
-    })),
-  });
+describe("only what the company itself fills in (H61, H73)", () => {
   const find = (values: Partial<CompanyPendingInput>, key: string) =>
     companyPending(input({ merchCount: 1, ...values })).find((item) => item.key === key);
 
-  it("asks a member alone in the company to invite colleagues, then counts them", () => {
-    const self = { userId: 1, dietaryMissing: false };
-    expect(find({ team: team([]), self }, "team")).toMatchObject({
-      done: false,
-      status: "companyTeamInvite",
-      href: "/team",
-    });
-    expect(find({ team: team([], []), self }, "team")).toMatchObject({
-      done: true,
-      status: "companyTeamMembers",
-      statusVars: { count: 2 },
-    });
+  it("says what to do next, in the imperative, for the talk and the merchandising", () => {
+    expect(find({ talks: [] }, "talk")?.status).toBe("sponsorBookHour");
+    expect(find({ talks: [{ slot: null, activity: { id: 1 } }] }, "talk")?.status).toBe(
+      "companyTalkPlace",
+    );
+    expect(find({ talks: [{ slot, activity: null }] }, "talk")?.status).toBe("companyTalkFill");
+    expect(find({ merchCount: 0 }, "merch")?.status).toBe("companyMerchAdd");
   });
 
-  it("leaves the team and personal steps out for staff", () => {
-    const keys = companyPending(input({ team: team([], []) })).map((item) => item.key);
-    expect(keys).not.toContain("team");
-    expect(keys).not.toContain("self");
-  });
-
-  it("asks for allergies first, then the member's own unanswered activities", () => {
+  it("calls a representative's finished challenge ready, and shows staff its state (H45)", () => {
+    expect(find({ challenges: [challenge()] }, "challenge-3")?.status).toBe(
+      "companyChallengeReady",
+    );
     expect(
-      find({ self: { userId: 1, dietaryMissing: true }, team: team([null]) }, "self"),
-    ).toMatchObject({
-      done: false,
-      status: "companySelfDietary",
-      href: "/dietary",
-    });
-    expect(
-      find({ self: { userId: 1, dietaryMissing: false }, team: team([null], ["yes"]) }, "self"),
-    ).toMatchObject({
-      done: false,
-      status: "companySelfRsvp",
-      href: "/attendance",
-    });
-    expect(
-      find({ self: { userId: 2, dietaryMissing: false }, team: team([null], ["yes"]) }, "self"),
-    ).toMatchObject({
-      done: true,
-      status: "companySelfDone",
-    });
+      find({ challenges: [challenge({ visibility: "visible" })] }, "challenge-3")?.status,
+    ).toBe("challengeState_public");
   });
 
   it("asks a helper to publish their profile to get the teams' requests", () => {
@@ -200,7 +141,7 @@ describe("a member's own steps (H43, H61, #933)", () => {
   it("picks the nearest deadline as the next step, and nothing once all is done", () => {
     const items = companyPending(
       input({
-        self: { userId: 1, dietaryMissing: true },
+        helper: { published: false },
         talks: [],
         dueDate: { challenges: null, merch: null, schedule: "2027-01-20" },
       }),

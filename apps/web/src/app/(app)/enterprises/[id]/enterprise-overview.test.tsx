@@ -33,14 +33,8 @@ vi.mock("@/hooks/use-live-query", () => ({
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 
-const session = vi.hoisted(() => ({
-  me: { id: 1, hasEventAccess: true, pendingProfileTasks: [] as string[] },
-  canOffer: false,
-}));
-vi.mock("@/lib/session", () => ({
-  useMe: () => session.me,
-  useCan: () => session.canOffer,
-}));
+const session = vi.hoisted(() => ({ canOffer: false }));
+vi.mock("@/lib/session", () => ({ useCan: () => session.canOffer }));
 const helper = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("@/hooks/use-own-helper-profile", () => ({ useHelperProfileOf: () => helper }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -65,7 +59,6 @@ let node: HTMLDivElement;
 beforeEach(() => {
   results.clear();
   results.set("talks", { data: [], error: null });
-  session.me = { id: 1, hasEventAccess: true, pendingProfileTasks: [] };
   session.canOffer = false;
   helper.data = null;
   results.set("deadlines", {
@@ -91,29 +84,22 @@ const render = (canManage = false) =>
   );
 const links = () => [...node.querySelectorAll("a")].map((a) => a.getAttribute("href"));
 
-describe("before the event (H73)", () => {
+describe("what the company prepares (H73)", () => {
   const rowTexts = () =>
     [...node.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
 
-  it("lists every step, what is left first with its deadline, and opens each where it is done", async () => {
+  it("gives each thing its own section, saying what is left with its deadline and where to do it", async () => {
     results.set("challenges", { data: [challenge()], error: null });
     results.set("merch", { data: [], error: null });
-    results.set("members", {
-      data: { members: [{ userId: 1, items: [] }] },
-      error: null,
-    });
     await render();
-    expect(node.textContent).toContain("beforeEventTitle");
-    expect(links()).toEqual([
-      "/challenges/3",
-      "/enterprises/7#enterprise-members",
-      "/sponsor-logistics?tab=merch",
-      "/settings/profile?tab=preferences",
+    expect([...node.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+      "challenges",
+      "sponsorMerch",
     ]);
+    expect(links()).toEqual(["/challenges/3", "/sponsor-logistics?tab=merch"]);
     expect(rowTexts()[0]).toContain("nextActionChallengeDescription");
     expect(rowTexts()[0]).toContain("dueDateLabel");
-    expect(node.querySelectorAll('[aria-label="pendingTitle"]')).toHaveLength(3);
-    expect(node.querySelectorAll('[aria-label="done"]')).toHaveLength(1);
+    expect(rowTexts()[1]).toBe("companyMerchAdd");
   });
 
   it("keeps a finished company's steps, each marked done, and never asks a representative to publish (H45)", async () => {
@@ -134,8 +120,8 @@ describe("before the event (H73)", () => {
     });
     await render();
     expect(node.textContent).not.toContain("nextActionChallengePublish");
-    expect(node.textContent).toContain("hiddenOption");
-    expect(node.querySelectorAll('[aria-label="pendingTitle"]')).toHaveLength(0);
+    expect(node.textContent).toContain("companyChallengeReady");
+    expect(node.textContent).toContain("pendingMerchItems");
   });
 
   it("asks a representative who may help teams to publish their profile (H61)", async () => {

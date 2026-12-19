@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
+import { mayNeedPlace } from "@/components/home/next-steps";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar, syncPublicHeaderHeight } from "@/components/layout/public-top-bar";
 import { AppStoreNotice } from "@/components/public/app-store-notice";
@@ -57,7 +58,10 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   // already (schedule, challenges, sponsors), so its entry point should never
   // read "Log in" to someone who already has a session — send them straight
   // into the app instead of back through the sign-in form.
-  const { status } = useSessionContext();
+  const { status, me } = useSessionContext();
+  // Someone signed in who already attends (a sponsor, staff, an admitted
+  // participant) is not invited to apply; their own forms stay in the app (H12, H55).
+  const offerApply = status !== "authenticated" || mayNeedPlace(me);
   const appHref = status === "authenticated" ? "/event" : "/login";
   const appLabel = status === "authenticated" ? t("goToApp") : t("logIn");
   const [content, setContent] = useState<Content | null>(null);
@@ -154,7 +158,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
             <HomeOverview {...content} />
           ) : (
             <PublicPageContent
-              content={content}
+              content={offerApply ? content : { ...content, openApplications: [] }}
               language={language}
               t={t}
               appHref={appHref}

@@ -1493,3 +1493,9 @@ A single-line chrome label inside a fixed-size control (listed in
 Status: promoted
 Date: 2026-12-14
 Promoted-To: `docs/DESIGN.md` § Lists that open (select, menu, combobox)
+
+## [R57] Side-by-side columns stay aligned in every state
+
+Status: promoted
+Date: 2026-12-20
+Promoted-To: `docs/DESIGN.md` § Side-by-side columns share one baseline (hard rule)

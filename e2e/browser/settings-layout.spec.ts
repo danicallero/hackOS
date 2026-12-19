@@ -159,6 +159,24 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("a field's error never shifts the field beside it (H3)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/settings/profile");
+  await page.getByRole("tab", { name: webEn.accountTitle, exact: true }).click();
+  await page.getByRole("button", { name: "Update password", exact: true }).click();
+  await page.getByLabel("New password", { exact: true }).fill("first-secret");
+  await page.getByLabel("Confirm password", { exact: true }).fill("other-secret");
+  await page.getByLabel("Confirm password", { exact: true }).blur();
+  await expect(page.getByText(webEn.passwordsDontMatch)).toBeVisible();
+  const tops = await Promise.all(
+    ["New password", "Confirm password"].map(async (label) => ({
+      label: (await page.getByText(label, { exact: true }).boundingBox())?.y,
+      input: (await page.getByLabel(label, { exact: true }).boundingBox())?.y,
+    })),
+  );
+  expect(tops[1]).toEqual(tops[0]);
+});
+
 test("opens password fields on demand and clears dismissed secrets", async ({ page }) => {
   await page.goto("/settings/profile");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
