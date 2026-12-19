@@ -8,20 +8,17 @@ import { useLocale } from "@/lib/i18n";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { SponsorTalks } from "../../schedule/sponsor-talks";
 import type { Enterprise } from "../shared";
-import type { RecordChange, useCompanyTalks } from "./company-data";
-import { LastChange } from "./company-pending";
+import type { useCompanyTalks } from "./company-data";
 
-/** The company's hours and talks, edited in Logistics, with who last changed each (H68, H73, H74). */
+/** The company's hours and talks, edited in Logistics (H68, H73). */
 export function EnterpriseTalks({
   enterprise,
   canManage,
   query,
-  changes,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   query: ReturnType<typeof useCompanyTalks>;
-  changes: (RecordChange & { id: number })[] | undefined;
 }) {
   const { t } = useLocale();
   if (query.data?.length === 0) return null;
@@ -40,14 +37,7 @@ export function EnterpriseTalks({
       }
     >
       <SectionRecords query={query} failure={t("couldNotLoadSchedule")} empty={null}>
-        {([talks]) => (
-          <SponsorTalks
-            talks={talks ?? []}
-            note={(talk) => (
-              <LastChange change={changes?.find((change) => change.id === talk.activity?.id)} />
-            )}
-          />
-        )}
+        {([talks]) => <SponsorTalks talks={talks ?? []} />}
       </SectionRecords>
     </PageSection>
   );

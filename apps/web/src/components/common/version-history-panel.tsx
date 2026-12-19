@@ -39,7 +39,6 @@ export function VersionHistoryPanel({
   trigger,
   onLoadMore,
   loadingMore = false,
-  defaultOpen = false,
 }: {
   entries: VersionHistoryEntry[] | null;
   loading: boolean;
@@ -52,11 +51,9 @@ export function VersionHistoryPanel({
   trigger: React.ReactNode;
   onLoadMore?: () => void;
   loadingMore?: boolean;
-  /** Opened by a link to the record's history (H74). */
-  defaultOpen?: boolean;
 }) {
   const { t, language } = useLocale();
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<VersionHistoryEntry | null>(null);
   const [pending, setPending] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);

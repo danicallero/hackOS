@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -126,9 +126,6 @@ export function EditCard({
     defaultValue: "content",
     aliases: CHALLENGE_TAB_ALIASES,
   });
-  // A link to the history (H74) opens it, not just its tab.
-  const searchTab = useSearchParams().get("tab");
-  const [historyRequested] = useState(searchTab === "history");
   const showWinners = useWinnersRelevant(challenge.id, canAdmin);
   const tab = requestedTab === "winners" && !showWinners ? "content" : requestedTab;
   const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
@@ -434,7 +431,6 @@ export function EditCard({
               title={t("historyTabLabel")}
               action={
                 <VersionHistory
-                  defaultOpen={historyRequested}
                   challengeId={challenge.id}
                   challengeName={textForDisplay(challenge.title)}
                   onRestored={onSaved}

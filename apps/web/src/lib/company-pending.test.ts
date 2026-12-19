@@ -39,7 +39,7 @@ describe("companyPending (H73)", () => {
     const item = companyPending(input({ challenges: [challenge()] })).find(
       (entry) => entry.key === "challenge-3",
     );
-    expect(item).toMatchObject({ done: true, status: "hiddenUntilReveal", href: "/challenges/3" });
+    expect(item).toMatchObject({ done: true, status: "hiddenOption", href: "/challenges/3" });
   });
 
   it("asks staff to publish the same challenge", () => {

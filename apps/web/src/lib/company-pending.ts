@@ -36,7 +36,7 @@ const CHALLENGE_STEP_TAB: Partial<Record<ChallengeStep, string>> = {
 const CHALLENGE_DONE: Record<ReturnType<typeof challengeState>, MessageKey> = {
   public: "challengeState_public",
   scheduled: "challengeState_scheduled",
-  draft: "hiddenUntilReveal",
+  draft: "hiddenOption",
 };
 
 export interface TeamAnswers {

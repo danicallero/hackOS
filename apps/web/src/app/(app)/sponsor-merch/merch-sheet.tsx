@@ -3,7 +3,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -40,8 +39,6 @@ export function MerchSheet({
   const me = useMe();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const canView = canManage || Boolean(me?.isSponsorRep);
-  const historyParam = useSearchParams().get("history") === "1";
-  const [openHistory] = useState(historyParam);
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [deleteError, setDeleteError] = useState<unknown>(null);
@@ -176,7 +173,7 @@ export function MerchSheet({
       }
       actions={
         <>
-          <MerchVersionHistory onRestored={load} defaultOpen={openHistory} />
+          <MerchVersionHistory onRestored={load} />
           {data && (
             <SponsorPageSettings
               page="merch"

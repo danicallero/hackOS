@@ -1,7 +1,7 @@
 "use client";
 
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import {
   type VersionHistoryEntry,
@@ -27,14 +27,7 @@ interface MerchVersion {
 type HistoryData = { versions: MerchVersion[]; total: number };
 const PAGE_SIZE = 50;
 
-export function MerchVersionHistory({
-  onRestored,
-  defaultOpen = false,
-}: {
-  onRestored: () => Promise<void>;
-  /** Opened by a link to the company's merchandising history (H74). */
-  defaultOpen?: boolean;
-}) {
+export function MerchVersionHistory({ onRestored }: { onRestored: () => Promise<void> }) {
   const { t } = useLocale();
   const [versions, setVersions] = useState<MerchVersion[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -60,11 +53,6 @@ export function MerchVersionHistory({
       setPending(false);
       setLoadingMore(false);
     }
-  }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only the opening link loads it unasked.
-  useEffect(() => {
-    if (defaultOpen) void load();
   }, []);
 
   const entries = useMemo<VersionHistoryEntry[] | null>(() => {
@@ -134,7 +122,6 @@ export function MerchVersionHistory({
       loadingMore={loadingMore}
       description={t("restoreMerchVersionDesc")}
       recordName={t("sponsorMerch")}
-      defaultOpen={defaultOpen}
       trigger={
         <IconButton label={t("versionHistory")} variant="outline" onClick={() => void load()}>
           <ClockCounterClockwiseIcon aria-hidden="true" />

@@ -15,21 +15,15 @@ staff only, publishing; H45), a talk with no hour, no hour booked or no
 content, merchandising with no items, and, for representatives, how many
 colleagues have not answered the meals and activities offered to them. A row
 shows the deadline the organisation set for that page (Challenges,
-Merchandising or Talks) and turns into a warning once the day has passed. With
+Merchandising or Talks), or since when it is overdue. With
 nothing left, the section says so in one line.
 
 **Challenges** then lists each challenge with a description excerpt, its
-prizes and its state; for a representative a hidden challenge reads "Hidden
-until the reveal". **Talks** shows the company's hours and talks and links to
+prizes and its state at the row's end; for a representative an unpublished
+challenge reads "Hidden". **Talks** shows the company's hours and talks and links to
 Logistics; it is omitted when there is nothing to show or book.
 **Merchandising** and **Members** sit beside them (below on narrow screens),
 then **Tags** for staff or the sponsor **FAQ** for representatives.
-
-Each challenge, talk and the merchandising show who changed them last and when
-(`GET /api/enterprises/:id/changes`, H74). For a challenge the line opens its
-version history (`/challenges/:id?tab=history`), for the merchandising the
-Logistics history (`?tab=merch&history=1`). Talks have no history view yet, so
-their line is text.
 
 The Details, Logo and Publication dialogs each save only their own fields. Each
 logo variant has its own preview with upload, removal (both immediate) and an

@@ -12,12 +12,9 @@ import { useLocale } from "@/lib/i18n";
 export function VisibilityBadge({
   visibility,
   availableFrom,
-  hiddenLabel,
 }: {
   visibility: Visibility;
   availableFrom?: string | null;
-  /** Says why it is hidden to a reader who cannot publish it (H45). */
-  hiddenLabel?: string;
 }) {
   const { t } = useLocale();
   if (visibility === "hidden" && isScheduled(availableFrom ?? null)) {
@@ -25,7 +22,7 @@ export function VisibilityBadge({
   }
   return (
     <StatusBadge tone={visibilityTone(visibility)}>
-      {visibility === "visible" ? t("visibleLabel") : (hiddenLabel ?? t("hiddenOption"))}
+      {visibility === "visible" ? t("visibleLabel") : t("hiddenOption")}
     </StatusBadge>
   );
 }

@@ -12,18 +12,6 @@ import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { companyTalks } from "../../schedule/sponsor-talks";
 
-/** Who last changed a record and when (H74); `editor` is null once the account is gone. */
-export interface RecordChange {
-  at: string;
-  editor: { id: number; name: string } | null;
-}
-
-export interface CompanyChanges {
-  challenges: (RecordChange & { id: number })[];
-  activities: (RecordChange & { id: number })[];
-  merch: RecordChange | null;
-}
-
 export interface MerchRow {
   id: number;
   enterpriseId: number;
@@ -75,15 +63,6 @@ export function useCompanyTalks(enterpriseId: number) {
   );
 }
 
-export function useCompanyChanges(enterpriseId: number) {
-  return useLiveQuery(
-    (signal) => api.get<CompanyChanges>(`/api/enterprises/${enterpriseId}/changes`, { signal }),
-    sponsorsScope,
-    [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["enterprise", enterpriseId, "changes"] },
-  );
-}
-
 /** The organisation's deadline for each planning page (H71, H73). */
 export function useSponsorPageDeadlines() {
   return useLiveQuery(
@@ -121,7 +100,6 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
   const challenges = useCompanyChallenges(enterpriseId, canManage);
   const merch = useCompanyMerch(enterpriseId);
   const talks = useCompanyTalks(enterpriseId);
-  const changes = useCompanyChanges(enterpriseId);
   const deadlines = useSponsorPageDeadlines();
   // Only the company's own members may read their colleagues' answers (H55).
   const team = useCompanyTeamAnswers(enterpriseId, !canManage);
@@ -142,5 +120,5 @@ export function useCompanyPending(enterpriseId: number, canManage: boolean) {
       },
     });
   }, [challenges.data, merch.data, talks.data, deadlines.data, team.data, canManage, enterpriseId]);
-  return { challenges, merch, talks, changes, items };
+  return { challenges, merch, talks, items };
 }
