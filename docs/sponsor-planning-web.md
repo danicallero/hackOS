@@ -7,7 +7,7 @@ The whole company is one page, without tabs: read on the page, short edits in
 dialogs. The header holds the logo (opens its dialog), name, kind, website,
 description and a link for each of those still missing. Staff get two equal
 buttons, the publication state (opens Publication) and **Edit**; a
-representative reads the state beside the kind and gets **Edit** only.
+representative, who never publishes (H45), gets **Edit** only.
 Publication is one choice of Visible, Hidden or Scheduled, and Scheduled asks
 for the date (the same control in the challenge editor and company creation).
 

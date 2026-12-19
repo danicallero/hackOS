@@ -95,7 +95,6 @@ export function EnterpriseHero({
                   : "enterpriseKindSponsor",
               )}
             </span>
-            {!canManage && <span className="inline-flex items-center gap-1.5">{publication}</span>}
             {canManage && enterprise.priority != null && (
               <span>
                 {t("priorityLabel")} {enterprise.priority}
