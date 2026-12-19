@@ -1,5 +1,6 @@
 import { pool } from "../../db/pool.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
+import { getEventTimezone } from "../event/service.js";
 
 /**
  * Team-wide scan history and per-staff counts (extends H22-H27): every scan
@@ -122,35 +123,98 @@ export interface StaffScanCounts {
   activityCount: number;
 }
 
+export interface ScanHourBucket {
+  hour: string;
+  count: number;
+}
+
 export interface MyStaffScanStats extends StaffScanCounts {
   totalCount: number;
   uniquePeopleCount: number;
   lastScanAt: string | null;
+  firstScanAt: string | null;
+  hourly: ScanHourBucket[];
+  busiestHour: ScanHourBucket | null;
+  nightScans: number;
+  rank: number | null;
+  staffCount: number;
 }
 
-/** Counts of scans a single staff member performed, by domain. */
+const isoOrNull = (value: unknown): string | null =>
+  value ? new Date(String(value)).toISOString() : null;
+
+/** A tie keeps the earliest hour: `hourly` is ascending and only a strictly larger count wins. */
+function busiest(hourly: ScanHourBucket[]): ScanHourBucket | null {
+  return hourly.reduce<ScanHourBucket | null>(
+    (best, bucket) => (best == null || bucket.count > best.count ? bucket : best),
+    null,
+  );
+}
+
+/**
+ * Competition rank by total among staff with at least one counted scan. Only
+ * the position and the field size leave this function, never another staff
+ * member's identity or counts.
+ */
+async function rankAmongStaff(
+  staffId: number,
+): Promise<{ rank: number | null; staffCount: number }> {
+  const scanning = (await staffScanRanking()).filter((row) => row.total > 0);
+  const mine = scanning.find((row) => row.staffId === staffId);
+  return {
+    rank: mine ? 1 + scanning.filter((row) => row.total > mine.total).length : null,
+    staffCount: scanning.length,
+  };
+}
+
+/**
+ * Counts of scans a single staff member performed, by domain, plus facts about
+ * their own scanning for the mobile Statistics page (H27). Night scans use the
+ * event's own time zone so "night" means the venue's night, not UTC's.
+ */
 export async function staffScanCounts(staffId: number): Promise<MyStaffScanStats> {
   const subjectFilter = await fixtureReadFilter(pool, staffId, "u");
   const union = scanLogUnion(subjectFilter);
-  const { rows } = await pool.query(
-    `SELECT
-       count(*) FILTER (WHERE source = 'accreditation')::int AS accreditation_count,
-       count(*) FILTER (WHERE source = 'door')::int AS presence_count,
-       count(*) FILTER (WHERE source = 'activity')::int AS activity_count,
-       count(*)::int AS total_count,
-       count(DISTINCT subject_user_id)::int AS unique_people_count,
-       max(occurred_at) AS last_scan_at
-       FROM (${union}) scans`,
-    [staffId],
-  );
-  const lastScanAt = rows[0].last_scan_at;
+  const timeZone = await getEventTimezone(pool);
+  const [{ rows }, { rows: hourRows }, ranking] = await Promise.all([
+    pool.query(
+      `SELECT
+         count(*) FILTER (WHERE source = 'accreditation')::int AS accreditation_count,
+         count(*) FILTER (WHERE source = 'door')::int AS presence_count,
+         count(*) FILTER (WHERE source = 'activity')::int AS activity_count,
+         count(*)::int AS total_count,
+         count(DISTINCT subject_user_id)::int AS unique_people_count,
+         max(occurred_at) AS last_scan_at,
+         min(occurred_at) AS first_scan_at,
+         count(*) FILTER (WHERE extract(hour FROM occurred_at AT TIME ZONE $2) < 6)::int AS night_scans
+         FROM (${union}) scans`,
+      [staffId, timeZone],
+    ),
+    pool.query(
+      `SELECT date_trunc('hour', occurred_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS hour,
+              count(*)::int AS count
+         FROM (${union}) scans
+        GROUP BY 1 ORDER BY 1`,
+      [staffId],
+    ),
+    rankAmongStaff(staffId),
+  ]);
+  const hourly = hourRows.map((r) => ({
+    hour: (r.hour as Date).toISOString(),
+    count: r.count as number,
+  }));
   return {
     accreditationCount: rows[0].accreditation_count as number,
     presenceCount: rows[0].presence_count as number,
     activityCount: rows[0].activity_count as number,
     totalCount: rows[0].total_count as number,
     uniquePeopleCount: rows[0].unique_people_count as number,
-    lastScanAt: lastScanAt ? new Date(String(lastScanAt)).toISOString() : null,
+    lastScanAt: isoOrNull(rows[0].last_scan_at),
+    firstScanAt: isoOrNull(rows[0].first_scan_at),
+    hourly,
+    busiestHour: busiest(hourly),
+    nightScans: rows[0].night_scans as number,
+    ...ranking,
   };
 }
 
