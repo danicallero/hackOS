@@ -1879,6 +1879,13 @@ architecture: [`mobile.md`](./mobile.md).**
   category wash, faint drifting symbol and white large title on the page, with Back alone in a
   clear bar. RSVPs and Notifications (with its subpages) do; a choice among a type's channels is
   a native multi-select menu at the row's end, labelled with what is on.
+- **Mobile charts are ink, not a palette** (`components/stat-charts.tsx`, H27). `ColumnChart`
+  draws one column per time bucket in the tertiary ink, the busiest in the full label ink, over
+  a separator baseline, with the first and last bucket named under it and no axis. `ShareBar`
+  draws parts of a whole as nested capsules on a separator track, the last part solid. Both read
+  `useInk()`, so they work on a wash and on the plain page alike. A chart is one image to
+  VoiceOver/TalkBack whose label states its exact values; a share bar is hidden because its row
+  already says the numbers. Headline numbers come before any chart.
 - **The web onboarding takes that composition and keeps the web's look**
   (`components/onboarding/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come

@@ -1041,7 +1041,17 @@ they are not device screenshots or proof of native toolbar behavior.
   look). If the stats fetch fails, the totals/breakdown sections are hidden
   entirely (rather than showing "—" placeholders) behind a "couldn't load"
   message, and pull-to-refresh — not a retry button — is how the screen
-  recovers. The full sync-queue reconciliation screen
+  recovers. Holders of `LOGISTICS_STATS` (`canViewEventStatistics` in
+  `lib/tabs.ts`, the same gate as the route) also get the event as a whole
+  below their own figures (H27, `components/event-statistics.tsx`, reading
+  `GET /api/logistics/stats` through `lib/event-stats.ts`): inside now,
+  accredited out of expected and submitted projects first; then arrivals by
+  hour as a column chart over the event's local hours (quiet hours zero-filled,
+  the busiest named above it); then one row per role with inside, accredited
+  out of expected and a share bar; then the five most attended meals and
+  activities with the share of those inside who came. Scan operators without
+  that capability never request it. It refreshes on focus and pull-to-refresh
+  and retries on reconnect. The full sync-queue reconciliation screen
   (`app/(tabs)/others/sync-queue.tsx`) is kept separate from Statistics. The
   Storage screen carries the
   "App storage" section (`lib/storage-usage.ts`) showing the size of the offline API

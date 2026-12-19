@@ -2,6 +2,8 @@ import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
 const mockPush = jest.fn();
 const mockFetchMyScanStats = jest.fn();
+const mockFetchEventStats = jest.fn();
+let mockCapabilities = ["logistics:stats"];
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -64,7 +66,7 @@ jest.mock("@/lib/i18n", () => ({
 }));
 jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({
-    me: { capabilities: ["logistics:stats"] },
+    me: { capabilities: mockCapabilities },
     loading: false,
     error: null,
     refetch: jest.fn(),
@@ -73,6 +75,11 @@ jest.mock("@/lib/me-context", () => ({
 jest.mock("@/lib/scan-log", () => ({
   fetchMyScanStats: (...args: unknown[]) => mockFetchMyScanStats(...args),
 }));
+jest.mock("@/lib/event-stats", () => ({
+  ...jest.requireActual("@/lib/event-stats"),
+  fetchEventStats: (...args: unknown[]) => mockFetchEventStats(...args),
+}));
+jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
 jest.mock("@/lib/scan-log-navigation", () => ({
   SCAN_LOG_ROUTES: { account: "/(tabs)/others/scan-log" },
 }));
@@ -103,6 +110,16 @@ import { renderMobile } from "./render";
 describe("statistics operations hub", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCapabilities = ["logistics:stats"];
+    mockFetchEventStats.mockResolvedValue({
+      accreditedCount: 180,
+      currentlyPresent: 120,
+      attendanceByRole: [{ role: "Participant", eligible: 225, accredited: 180, inside: 120 }],
+      projects: { total: 42 },
+      hourly: { accreditations: [], meals: [], activities: [] },
+      meals: [],
+      activities: [],
+    });
     mockFetchMyScanStats.mockResolvedValue({
       accreditationCount: 4,
       activityCount: 12,
@@ -129,5 +146,24 @@ describe("statistics operations hub", () => {
       params: { from: "statistics" },
     });
     expect(screen.queryByText("Sync queue")).toBeNull();
+  });
+
+  it("adds the event's figures below the operator's own for holders of logistics statistics", async () => {
+    await renderMobile(<StatisticsScreen />);
+
+    await waitFor(() => expect(screen.getByText("eventStatsInside")).toBeTruthy());
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(screen.getByText("180")).toBeTruthy();
+    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.getByText("eventStatsByRole")).toBeTruthy();
+  });
+
+  it("keeps the event's figures from scan operators without logistics statistics", async () => {
+    mockCapabilities = ["accredit:scan"];
+    await renderMobile(<StatisticsScreen />);
+
+    await waitFor(() => expect(screen.getByText("24")).toBeTruthy());
+    expect(mockFetchEventStats).not.toHaveBeenCalled();
+    expect(screen.queryByText("eventStatsTitle")).toBeNull();
   });
 });

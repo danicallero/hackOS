@@ -2,17 +2,19 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
 import type { TextStyle } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { EventStatistics } from "@/components/event-statistics";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { WashPage } from "@/components/wash-page";
 import { formatDeviceClock } from "@/lib/clock-options";
+import { type EventStats, fetchEventStats } from "@/lib/event-stats";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { fetchMyScanStats, type MyScanStats } from "@/lib/scan-log";
 import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
-import { canViewStaffStatistics } from "@/lib/tabs";
+import { canViewEventStatistics, canViewStaffStatistics } from "@/lib/tabs";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { colors } from "@/theme/colors";
 
@@ -24,9 +26,26 @@ export default function StatisticsScreen() {
   const [myStats, setMyStats] = useState<MyScanStats | null>(null);
   const [statsError, setStatsError] = useState<Error | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [eventStats, setEventStats] = useState<EventStats | null>(null);
+  const [eventError, setEventError] = useState<Error | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const canViewStats = canViewStaffStatistics(me?.capabilities ?? []);
+  const canViewEvent = canViewEventStatistics(me?.capabilities ?? []);
+
+  const loadEventStats = useCallback(async () => {
+    if (!canViewEvent) {
+      setEventStats(null);
+      setEventError(null);
+      return;
+    }
+    setEventError(null);
+    try {
+      setEventStats(await fetchEventStats());
+    } catch (cause) {
+      setEventError(cause instanceof Error ? cause : new Error());
+    }
+  }, [canViewEvent]);
 
   const loadStats = useCallback(async () => {
     if (!canViewStats) {
@@ -48,16 +67,18 @@ export default function StatisticsScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadStats();
-    }, [loadStats]),
+      void loadEventStats();
+    }, [loadStats, loadEventStats]),
   );
 
   // No connection yet when this screen first loaded — keep checking instead
   // of leaving the error on screen until the user manually retries.
   useRetryOnReconnect(statsError !== null, loadStats);
+  useRetryOnReconnect(eventError !== null, loadEventStats);
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([refetch(), loadStats()]);
+    await Promise.all([refetch(), loadStats(), loadEventStats()]);
     setRefreshing(false);
   }
 
@@ -168,6 +189,15 @@ export default function StatisticsScreen() {
           <InfoRow label={t("statisticsOpenHistory")} value="" accessoryIcon="chevron.right" />
         </PressableFeedback>
       </Section>
+
+      {eventError && !eventStats ? (
+        <RequestFeedback
+          error={eventError}
+          message={t("statisticsCouldNotLoad")}
+          onRetry={() => void loadEventStats()}
+        />
+      ) : null}
+      {eventStats ? <EventStatistics stats={eventStats} /> : null}
     </>,
   );
 }
