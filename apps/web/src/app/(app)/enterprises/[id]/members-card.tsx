@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { UserList } from "@/lib/types";
 import { mutateMembership } from "./membership-mutation";
+import { RepresentativeInvites } from "./representative-invites";
 
 interface Person {
   userId: number;
@@ -104,7 +105,7 @@ export function MembersCard({
       title={t("membersTitle")}
       anchor="enterprise-members"
       action={
-        canManage && (
+        canManage ? (
           <>
             <IconButton variant="ghost" size="icon-sm" label={t("invitationManagement")} asChild>
               <Link href="/users/invites" aria-label={t("invitationManagement")}>
@@ -121,6 +122,8 @@ export function MembersCard({
               {addLabel}
             </Button>
           </>
+        ) : (
+          <RepresentativeInvites enterpriseId={enterpriseId} />
         )
       }
     >

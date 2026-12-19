@@ -67,3 +67,7 @@ or not sharing is enabled.
 
 Activities sharing is outside this release. Adding it later should use a
 separate page key and independent switch; H73 is also deferred.
+
+## Representative invitations (H8, H43)
+
+Representatives can invite colleagues from their company’s Members section. Each new role-free sponsor link expires after seven days or ten redemptions; representatives can copy or withdraw any listed active link. Creating another link does not invalidate existing links, so each can be withdrawn independently. Redemption links the claimant to that company using the existing user-invite flow. The enterprise-access policy permits a representative to manage only their own companies and sponsor managers within their existing scope; creation and withdrawal are audited transactionally, and creation supports idempotent retries. The list excludes links with assigned roles, unlimited expiry or unlimited redemptions. Staff invitation management remains unchanged.
