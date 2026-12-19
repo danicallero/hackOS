@@ -102,7 +102,7 @@ export function DockRow({
           ))}
         </div>
       )}
-      <div className="ml-auto flex min-w-0 flex-1 justify-end gap-2 lg:flex-none">
+      <div className="ml-auto flex min-w-48 flex-1 justify-end gap-2 lg:flex-none">
         {onBack && (
           <Button
             type="button"
