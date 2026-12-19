@@ -314,35 +314,18 @@ describe("OnboardingJourneyScreen", () => {
     expect(disabled("Continue")).toBe(true);
   });
 
-  it("says who a representative joins as and hands them to their company at the end (H73)", async () => {
+  it("names no role or company and closes on the last step, without a hand-off (H73)", async () => {
     mockMe = { foodIntolerances: [], attendanceKind: "sponsor", isSponsorRep: true };
     openWith(["mentor_profile"], [{ id: 13, name: "Orbital Labs" }]);
     await render(<OnboardingJourneyScreen />);
-    expect(
-      await screen.findByText("You're joining as a representative of Orbital Labs."),
-    ).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(screen.queryByText(/joining/)).toBeNull();
     expect(await screen.findByText("Mentoring is not judging")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("I won't be a mentor"));
     await fireEvent.press(screen.getByLabelText("Continue"));
-    await fireEvent.press(await screen.findByLabelText("Go to Orbital Labs"));
-    expect(mockBack).toHaveBeenCalledTimes(1);
-    expect(mockPush).toHaveBeenCalledWith("/companies/13");
-  });
-
-  it("names every company a representative of several joins with", async () => {
-    mockMe = { foodIntolerances: [], attendanceKind: "sponsor", isSponsorRep: true };
-    openWith(
-      ["mentor_profile"],
-      [
-        { id: 14, name: "Faro Data" },
-        { id: 13, name: "Orbital Labs" },
-      ],
-    );
-    await render(<OnboardingJourneyScreen />);
-    expect(
-      await screen.findByText("You're joining as a representative of Faro Data and Orbital Labs."),
-    ).toBeTruthy();
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText("Go to Orbital Labs")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("asks what this phone shows before the email choices when the app is registered", async () => {

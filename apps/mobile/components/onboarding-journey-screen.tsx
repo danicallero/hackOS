@@ -1,7 +1,7 @@
 import type { OnboardingStatus, OnboardingStep } from "@hackos/shared/onboarding";
 import { Image } from "expo-image";
 import * as Notifications from "expo-notifications";
-import { type Href, useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   createContext,
@@ -41,7 +41,6 @@ import { SortableScrollLock } from "@/components/sortable-list";
 import { StepNavigationRow } from "@/components/step-navigation-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { BRAND_EVENT_LOCKUP } from "@/lib/brand-artwork";
 import { haptic } from "@/lib/haptics";
@@ -69,7 +68,6 @@ import {
   type JourneyStep,
   journeySteps,
   markOnboardingHandled,
-  type OnboardingCompany,
   readLocalOnboarding,
   readOnboarding,
 } from "@/lib/onboarding-journey";
@@ -81,7 +79,6 @@ import {
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
 import { unansweredRsvps, useRsvps } from "@/lib/rsvps";
-import type { Me } from "@/lib/types";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, radius, space, type } from "@/theme";
@@ -138,7 +135,6 @@ export default function OnboardingJourneyScreen() {
   const [mentorOptOut, setMentorOptOut] = useState(false);
   // Only what the server still lets the person put off offers "Remind me later".
   const [deferrable, setDeferrable] = useState<ReadonlySet<OnboardingStep>>(new Set());
-  const [companies, setCompanies] = useState<OnboardingCompany[]>([]);
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
   const [index, setIndex] = useState(-1);
   const [dragging, setDragging] = useState(false);
@@ -161,7 +157,6 @@ export default function OnboardingJourneyScreen() {
           (item) => item.step === "mentor_profile" && item.actions.includes("decline"),
         ),
       );
-      setCompanies(journey.companies ?? []);
       setDeferrable(
         new Set(
           journey.steps.filter((item) => item.actions.includes("defer")).map((item) => item.step),
@@ -192,9 +187,6 @@ export default function OnboardingJourneyScreen() {
   }, [me, load]);
 
   const step = queue && index >= 0 ? (queue[index] ?? null) : null;
-  // H73: a sponsor representative ends at their company; everyone else just closes the journey.
-  const handoff = me?.isSponsorRep ? companies : [];
-  const completion = queue !== null && queue.length > 0 && index === queue.length;
   const data = useStepData(queue, step);
   // A step with phases of its own reports how far through them the person is.
   const [phaseFraction, setPhaseFraction] = useState<number | null>(null);
@@ -202,9 +194,8 @@ export default function OnboardingJourneyScreen() {
   useEffect(() => setPhaseFraction(null), [step]);
   const [forward, setForward] = useState(true);
 
-  function finish(then?: string) {
+  function finish() {
     router.back();
-    if (then) router.push(then as Href);
     // After the dismissal: a new profile mid-slide re-renders the screen being dismissed.
     setTimeout(() => void refetch(), 600);
   }
@@ -212,7 +203,7 @@ export default function OnboardingJourneyScreen() {
   function next() {
     if (!queue) return;
     void haptic("light");
-    if (index + 1 >= queue.length && handoff.length === 0) finish();
+    if (index + 1 >= queue.length) finish();
     else {
       setForward(true);
       setIndex(index + 1);
@@ -227,19 +218,14 @@ export default function OnboardingJourneyScreen() {
     mentorOptOut,
     data,
     forward,
-    back:
-      step || completion
-        ? () => {
-            setForward(false);
-            setIndex(index - 1);
-          }
-        : undefined,
-    symbol: step ? ICONS[step] : completion ? ("checkmark.seal" as const) : ("sparkles" as const),
-    title: step
-      ? t(TITLES[step])
-      : completion
-        ? t("onboardingStepCompletion")
-        : t("onboardingTitle"),
+    back: step
+      ? () => {
+          setForward(false);
+          setIndex(index - 1);
+        }
+      : undefined,
+    symbol: step ? ICONS[step] : ("sparkles" as const),
+    title: step ? t(TITLES[step]) : t("onboardingTitle"),
     progress:
       step && queue ? (
         <Progress count={queue.length} index={index} fraction={phaseFraction ?? 1} />
@@ -275,15 +261,9 @@ export default function OnboardingJourneyScreen() {
                 </StepPage>
               ) : step ? (
                 <StepBody key={step} step={step} onDone={next} onLeave={() => router.back()} />
-              ) : completion ? (
-                <Completion
-                  companies={handoff}
-                  onOpen={(company) => finish(`/companies/${company.id}`)}
-                />
               ) : (
                 <Intro
                   steps={queue}
-                  companies={companies}
                   onStart={() => (queue.length ? setIndex(0) : router.back())}
                   onLater={() => router.back()}
                 />
@@ -614,42 +594,16 @@ function Progress({ count, index, fraction }: { count: number; index: number; fr
   );
 }
 
-const JOINING_AS: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {
-  participant: "onboardingJoiningAsParticipant",
-  mentor: "onboardingJoiningAsMentor",
-  sponsor: "onboardingJoiningAsSponsor",
-  staff: "onboardingJoiningAsStaff",
-};
-
-/** Who the person joins as, and for a sponsor representative with which companies. */
-function joiningLine(
-  me: Me | null,
-  companies: readonly OnboardingCompany[],
-  t: ReturnType<typeof useLocale>["t"],
-): string {
-  const kind = me?.attendanceKind ?? null;
-  const names = companies.map((company) => company.name);
-  const last = names.pop();
-  if (kind === "sponsor" && last) {
-    const list = names.length ? `${names.join(", ")} ${t("onboardingListAnd")} ${last}` : last;
-    return t("onboardingJoiningAsRep", { companies: list });
-  }
-  return kind ? t(JOINING_AS[kind]) : t("onboardingIntroSub");
-}
-
 function Intro({
   steps,
-  companies = [],
   onStart,
   onLater,
 }: {
   steps: JourneyStep[];
-  companies?: readonly OnboardingCompany[];
   onStart: () => void;
   onLater: () => void;
 }) {
   const { t } = useLocale();
-  const { me } = useMeContext();
   return (
     <StepPage
       actions={
@@ -659,9 +613,6 @@ function Intro({
         />
       }
     >
-      <Text style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
-        {joiningLine(me, companies, t)}
-      </Text>
       <Points>
         {steps.map((item) => (
           <PointRow key={item} icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
@@ -669,33 +620,6 @@ function Intro({
       </Points>
     </StepPage>
   );
-}
-
-/** H73: the journey hands a representative over to their company, or lets them pick one. */
-function Completion({
-  companies,
-  onOpen,
-}: {
-  companies: readonly OnboardingCompany[];
-  onOpen: (company: OnboardingCompany) => void;
-}) {
-  const { t } = useLocale();
-  const [only] = companies;
-  const primary =
-    companies.length === 1 && only
-      ? { label: t("onboardingOpenCompany", { company: only.name }), onPress: () => onOpen(only) }
-      : {
-          label: t("onboardingOpenCompanies"),
-          onPress: () =>
-            alert(t("onboardingOpenCompanies"), undefined, [
-              ...companies.map((company) => ({
-                text: company.name,
-                onPress: () => onOpen(company),
-              })),
-              { text: t("cancel"), style: "cancel" as const },
-            ]),
-        };
-  return <StepPage actions={<Dock primary={primary} />}>{null}</StepPage>;
 }
 
 function PointRow({

@@ -384,3 +384,24 @@ export function profileTitlePose(
     onPhoto,
   };
 }
+
+/**
+ * H55: the band the header centres on. Only the part of the system's side column the page covers
+ * narrows it: a page laid out beside the column (Account, next to the tab column) already ends
+ * before it, while a full-bleed page (a person's profile) runs under it.
+ */
+export function profileBand({
+  originX,
+  pageWidth,
+  side,
+  windowWidth,
+}: {
+  originX: number;
+  pageWidth: number;
+  side: { left: number; right: number };
+  windowWidth: number;
+}): { bandLeft: number; bandWidth: number } {
+  const coveredLeft = Math.max(0, side.left - originX);
+  const coveredRight = Math.max(0, originX + pageWidth - (windowWidth - side.right));
+  return { bandLeft: coveredLeft, bandWidth: Math.max(0, pageWidth - coveredLeft - coveredRight) };
+}

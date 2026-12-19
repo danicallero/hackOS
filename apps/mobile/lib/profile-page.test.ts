@@ -1,5 +1,6 @@
 import {
   PROFILE_NAME_LINE,
+  profileBand,
   profileOpenPhotoRect,
   profilePageLayout,
   profileTitlePose,
@@ -38,5 +39,26 @@ describe("profile page beside a side column (H55)", () => {
       nameLines: 2,
     });
     expect(wrapped.contentTop - layout.contentTop).toBe(PROFILE_NAME_LINE);
+  });
+});
+
+describe("profileBand (H55)", () => {
+  const side = { left: 0, right: 80 };
+  it("narrows a full-bleed page by the side column it runs under", () => {
+    expect(profileBand({ originX: 0, pageWidth: 440, side, windowWidth: 440 })).toEqual({
+      bandLeft: 0,
+      bandWidth: 360,
+    });
+  });
+  it("keeps the whole width of a page that already ends before the column", () => {
+    expect(profileBand({ originX: 0, pageWidth: 360, side, windowWidth: 440 })).toEqual({
+      bandLeft: 0,
+      bandWidth: 360,
+    });
+  });
+  it("clears a leading column the page covers", () => {
+    expect(
+      profileBand({ originX: 0, pageWidth: 440, side: { left: 80, right: 0 }, windowWidth: 440 }),
+    ).toEqual({ bandLeft: 80, bandWidth: 360 });
   });
 });

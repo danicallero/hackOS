@@ -953,9 +953,8 @@ they are not device screenshots or proof of native toolbar behavior.
   be swiped or backed away; their own actions leave them. Only `pending` and `deferred` steps are offered, so anything
   completed on any device, skipped or declined never returns. Every page carries the
   edition's lockup (`BRAND_EVENT_LOCKUP` in `lib/brand-artwork.ts`, tinted to the
-  backdrop ink). The welcome says who the person joins as, from `me.attendanceKind`
-  ("You're joining as a representative of Faro Data and Orbital Labs" from the
-  journey's `companies`), then "Start" with a quiet "Remind me later" above it.
+  backdrop ink). The welcome lists the steps, then "Start" with a quiet "Remind me
+  later" above it; it does not restate the person's role or companies.
   Every step has the same dock (H59, H61, H73): Back at the leading edge and one primary,
   "Continue", which stays disabled (`accessibilityState.disabled`) until the step's
   completion condition holds; the only other exit is the same quiet "Remind me later",
@@ -972,7 +971,6 @@ they are not device screenshots or proof of native toolbar behavior.
   | Mentor profile | one of the two answers is chosen (preselected when turning down is not allowed) | Remind me later |
   | Meals and activities | every open item has an answer ("Not sure" counts) | Remind me later |
   | Notifications | always, in every phase | Remind me later |
-  | Completion (sponsor representatives only) | always: "Go to {company}", or "Go to my companies" with a choice of company | none |
 
   The choice steps open with why, then the two answers as single-choice cards (the way
   out says what it means under its label; not being a mentor is only offered when the
@@ -993,9 +991,8 @@ they are not device screenshots or proof of native toolbar behavior.
   (queue email stays on), and the same when the permission is refused here even if
   another phone is registered; the step then says so and offers the system settings (or
   Retry when registering failed), and coming back allowed opens the phone's choices. The choices are read again after registering, so
-  email is never judged on an earlier state. After the last step a sponsor
-  representative gets a completion page that hands them to their company (`/companies/:id`);
-  everyone else simply leaves. Identity and the share card stay on the web.
+  email is never judged on an earlier state. The last step's Continue closes the
+  journey for everyone. Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per app process and sign-in while
   steps are open, only in the foreground, and not when a link, widget, shortcut or
   notification opened the app (`lib/launch-destination.ts`); the two older sheets below wait until the journey has nothing left.
@@ -1751,9 +1748,11 @@ the mascot is drawn only when there is no photo.
   keys, `ScrollBarTitle`, `FloatingBackButton`) start at `useBarTop`: below the display's
   rounded corner when the column takes the status bar and the top inset drops to 0. Docked
   titles start at the band when the native back item stands in the column
-  (`barTitleInsets`); on Account the native bar's leading title is measured, reserved beside
-  the docked name, drops the avatar below it where they would touch, and hides while the
-  photo is open.
+  (`barTitleInsets`). Account's native bar has no title (only the Ticket item), and on iOS
+  its page runs under the side column like a person's profile, padding its rows itself, so
+  the open photo reaches under the column too. The header centres on `profileBand`: only the
+  part of the side column the page actually covers narrows it. On a folded Duo the wallet's
+  close control stands in the side column, where the Ticket button that opened it was.
 - **Android.** Its scroll view never goes above the top, so a drag down there is the
   page's own pull (`pullGesture`, simultaneous with the native scroll), with the same
   resistance, thresholds and haptics. The status bar is hidden while the page is focused.
@@ -3344,7 +3343,7 @@ catalog deletion. See [question-owned libraries](./form-libraries.md).
 
 ### Responsive Account and Wallet (H28, H55)
 
-Account uses the Contacts native toolbar pattern beside a rail or on iPad: leading title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
+Account uses the Contacts native toolbar pattern beside a rail or on iPad: no title, trailing Ticket action, matching canvas and no root back action. Its form remains a centered 720 pt reading column. Wallet uses two stable panes when its measured viewport reaches 720 pt: compact Ticket/Badge selector and QR on the left, holder and pass actions on the right; narrower windows stack those groups. Resizing preserves the selected credential. The personal queue keeps its back action without a redundant My queue title.
 
 Android navigation responds to the current window. Compact passport proportions use a rail; tall covers keep the phone bottom bar. Opened windows at least 640 × 600 dp use list/detail panes, including portrait folds; narrower or short landscape windows keep one pane. This is window geometry, not physical hinge occlusion detection. The overflow hub uses the same visible-tab budget as the bar, lists only hidden destinations, and redirects to Account when none remain.
 

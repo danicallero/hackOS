@@ -60,6 +60,7 @@ import {
   PROFILE_TITLE_NAME_SIZE,
   type ProfileRect,
   type ProfileTitleRoom,
+  profileBand,
   profileOpenPhotoRect,
   profilePageContentHeight,
   profilePageLayout,
@@ -211,8 +212,12 @@ export function useProfilePage({
   const [contentBottom, setContentBottom] = useState(0);
   // A narrow band (a folded Duo beside its column) wraps the name: the header grows for it (H55).
   const [nameLines, setNameLines] = useState(1);
-  const bandLeft = side.left;
-  const bandWidth = Math.max(0, viewport.width - side.left - side.right);
+  const { bandLeft, bandWidth } = profileBand({
+    originX: origin.x,
+    pageWidth: viewport.width,
+    side,
+    windowWidth: window.width,
+  });
   const barTop = useBarTop();
   const rowCentreY = (barCentreY ?? barTop + 22) - origin.y;
   const layout = useMemo(
