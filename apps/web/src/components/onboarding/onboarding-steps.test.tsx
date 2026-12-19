@@ -114,12 +114,13 @@ afterEach(() => {
 describe("DietaryStep (#933, H7)", () => {
   it("never takes an untouched question for an answer", async () => {
     await act(async () => root.render(<DietaryStep {...props()} />));
-    await click("onboardingSaveAndContinue");
+    expect(button("onboardingContinue")?.disabled).toBe(true);
+    await click("onboardingContinue");
     expect(mocks.patch).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("onboardingDietaryChoose");
 
     await click("onboardingDietaryNone");
-    await click("onboardingSaveAndContinue");
+    expect(button("onboardingContinue")?.disabled).toBe(false);
+    await click("onboardingContinue");
     expect(mocks.patch).toHaveBeenCalledWith(
       "/api/me",
       expect.objectContaining({ foodIntolerances: [], foodIntoleranceNotes: null }),
@@ -139,7 +140,7 @@ describe("DietaryStep (#933, H7)", () => {
     await click("change");
     expect(button("onboardingDietarySome")?.getAttribute("aria-checked")).toBe("true");
     await click("cancel");
-    await click("onboardingDietaryCorrect");
+    await click("onboardingContinue");
     expect(mocks.patch).not.toHaveBeenCalled();
     expect(decide).toHaveBeenCalledWith("complete");
   });
@@ -186,7 +187,7 @@ describe("MentorStep (H61, H62)", () => {
     expect(mocks.saved).toHaveBeenLastCalledWith(false);
     expect(decide).not.toHaveBeenCalled();
 
-    await click("onboardingNext");
+    await click("onboardingContinue");
     await click("onboardingMentorPublish");
     expect(mocks.saved).toHaveBeenLastCalledWith(true);
     expect(decide).toHaveBeenCalledWith("complete");
@@ -195,8 +196,8 @@ describe("MentorStep (H61, H62)", () => {
   it("reopens a finished profile on its fields and keeps it published", async () => {
     await act(async () => root.render(<Host {...props({ status: "completed", allowed: [] })} />));
     expect(container.textContent).not.toContain("onboardingMentorQuestion");
-    await click("onboardingNext");
-    await click("onboardingSaveAndContinue");
+    await click("onboardingContinue");
+    await click("onboardingContinue");
     expect(mocks.saved).toHaveBeenLastCalledWith(true);
   });
 });

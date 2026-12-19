@@ -229,7 +229,7 @@ Header and content share the theme's card surface without a decorative top rule.
 The email header uses the centered horizontal HackUDC 2027 marketing wordmark
 in red for light mail and cream for supported dark-mode clients, using PNG
 exports of the supplied edition SVGs (`public/email/hackudc-2027{,-dark}.*`);
-the app keeps its hackOS product wordmark. Arvo headings, sans body
+the app keeps its hackOS product wordmark (the onboarding journey, which speaks for the event, shows the edition lockup). Arvo headings, sans body
 text, pill actions and 8px surfaces retain the edition geometry. The acceptance
 heading names confirmation, the primary button confirms, and declining is a
 secondary outlined button. Copy leads with the outcome, shows the exact localized
@@ -501,6 +501,7 @@ A deployment's look comes from these places; change nothing else:
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
+| Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |
 
 The mobile app's mark, in its icon and in the middle of the wallet code, is
@@ -1890,13 +1891,17 @@ architecture: [`mobile.md`](./mobile.md).**
   (`components/onboarding/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come
   from mobile; canvas, cards, fields and buttons are the web's own in both themes.
+  It speaks for the event, so its header carries the edition lockup
+  (`EventLockup`, `BRAND_EVENT_LOCKUP`) instead of the hackOS wordmark, with the
+  journey's only way out, "Finish later", beside it. The dock is Back at the
+  leading edge and one primary at the trailing edge, disabled until the step can
+  be finished; declines are choice cards, never extra footer links.
   Each step tints the canvas flat with its `--schedule-*` category, which also
   colours the symbol, the progress and the icons that explain a step; no gradient,
-  white-on-colour text or control variants. From 64rem the wordmark, title,
+  white-on-colour text or control variants. From 64rem the lockup, title,
   progress and lead take a left column and the step the right one; below that it is
-  one column. The dock belongs to the stage: a step supplies its own actions, never
-  Back or "Remind me later", so both sit in the same place even while a step loads
-  or fails. In a window under 30rem high the dock scrolls with the content.
+  one column. The stage owns Back and "Finish later", so both sit in the same place
+  even while a step loads or fails; a step supplies only its primary. In a window under 30rem high the dock scrolls with the content.
 - **The networking profile is a full screen like the activity editor**, on the
   same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
   a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,

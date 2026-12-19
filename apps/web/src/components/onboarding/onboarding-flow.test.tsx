@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
   role: "Participant" as string | null,
   locks: { profileLocked: false, dietaryLocked: false },
+  attendance: {} as Record<string, unknown>,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -37,6 +38,7 @@ vi.mock("@/lib/session", () => ({
       visibleRoleName: mocks.role,
       hasEventAccess: true,
       ...mocks.locks,
+      ...mocks.attendance,
     },
     refresh: mocks.refresh,
   }),
@@ -356,9 +358,25 @@ describe("OnboardingFlow", () => {
     expect(mocks.decide).toHaveBeenCalledWith("networking", "complete");
   });
 
+  it("says who a first visit joins as, naming a representative's companies", async () => {
+    mocks.attendance = { attendanceKind: "sponsor" };
+    mocks.read.mockResolvedValue({
+      ...journey({ profile: { ...step("profile", "completed"), decided: false } }),
+      companies: [
+        { id: 1, name: "Faro Data" },
+        { id: 2, name: "Orbital Labs" },
+      ],
+    });
+    await mountIntro();
+    expect(container.textContent).toContain(
+      'onboardingJoiningAsRep:{"companies":"Faro Data y Orbital Labs"}',
+    );
+    mocks.attendance = {};
+  });
+
   it("lets the person leave the intro for the app", async () => {
     await mountIntro();
-    await click("onboardingLater");
+    await click("onboardingFinishLater");
     expect(mocks.push).toHaveBeenCalledWith("/event");
   });
 
@@ -376,20 +394,21 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("title:networking");
   });
 
-  it("puts every step off with the same Later, recorded only while the server allows it", async () => {
+  it("leaves from every step the same way, putting it off only while the server allows it", async () => {
     mocks.read.mockResolvedValue(
       journey({ mentor_profile: step("mentor_profile", "completed", []) }),
     );
     await mount();
-    await click("onboardingLater");
+    await click("onboardingFinishLater");
     expect(mocks.decide).toHaveBeenCalledWith("networking", "defer");
+    expect(mocks.push).toHaveBeenCalledWith("/event");
 
     mocks.decide.mockClear();
     act(() => root.unmount());
     root = createRoot(container);
     window.history.replaceState(null, "", "/onboarding?step=mentor_profile&next=/event/7");
     await mountIntro();
-    await click("onboardingLater");
+    await click("onboardingFinishLater");
     expect(mocks.decide).not.toHaveBeenCalled();
     expect(mocks.push).toHaveBeenCalledWith("/event/7");
   });

@@ -485,6 +485,19 @@ describe("PublicProfileCard", () => {
     expect(submit()?.disabled).toBe(false);
   });
 
+  it("keeps participant wording to participants: no project, no CV and a neutral prompt (H56)", async () => {
+    Object.assign(me, { attendanceKind: "sponsor" });
+    try {
+      vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
+      await render(<PublicProfileCard />);
+      expect(container.querySelector("input[type=file]")).toBeNull();
+      expect(container.textContent).not.toContain("publicProfileShowProject");
+      expect(container.textContent).toContain("publicProfileHeadlineWork");
+    } finally {
+      Object.assign(me, { attendanceKind: undefined });
+    }
+  });
+
   it("uploads a CV on its own and only then offers to share it", async () => {
     vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
     const withCv = profile({
@@ -512,7 +525,7 @@ describe("PublicProfileCard", () => {
     vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
     await render(<PublicProfileCard onboarding={{ onFinished: vi.fn() }} />);
     await press("networkingOnboardingSetUp");
-    await press("onboardingNext");
+    await press("onboardingContinue");
     expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
     await press("networkingOnboardingCreate");
     expect(vi.mocked(api.put).mock.calls[0]?.[1]).toMatchObject({ socials: [] });
@@ -545,7 +558,7 @@ describe("PublicProfileCard", () => {
     const onFinished = vi.fn();
     await render(<PublicProfileCard onboarding={{ onFinished }} />);
     await press("networkingOnboardingSetUp");
-    await press("onboardingNext");
+    await press("onboardingContinue");
     expect(api.put).not.toHaveBeenCalled();
     expect(onFinished).not.toHaveBeenCalled();
     expect(container.textContent).toContain("networkingOnboardingCreate");
@@ -560,7 +573,7 @@ describe("PublicProfileCard", () => {
     await render(<PublicProfileCard onboarding={{ onFinished }} />);
     const user = userEvent.setup();
     await press("networkingOnboardingSetUp");
-    await press("onboardingNext");
+    await press("onboardingContinue");
 
     const addLink = [...container.querySelectorAll("button")].find(
       (b) => b.textContent === "publicProfileAddLink",
@@ -648,9 +661,9 @@ describe("PublicProfileCard", () => {
     await render(<PublicProfileCard onboarding={{ onFinished, published: true }} />);
     expect(container.textContent).not.toContain("networkingOnboardingQuestion");
     expect(backButton()).toBeNull();
-    await press("onboardingNext");
+    await press("onboardingContinue");
     vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
-    await press("onboardingSaveAndContinue");
+    await press("onboardingContinue");
     expect(onFinished).toHaveBeenCalledWith("create");
   });
 

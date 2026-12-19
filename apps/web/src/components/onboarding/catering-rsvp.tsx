@@ -5,11 +5,12 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
-import { JourneyDock, type JourneyDockActions } from "@/components/onboarding/journey/journey-dock";
+import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rsvpSaveErrorKey, useRsvps } from "@/hooks/use-rsvps";
+import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import {
   draftFromItems,
@@ -17,15 +18,14 @@ import {
   type RsvpAnswer,
   type RsvpDraft,
   type RsvpItem,
-  rsvpWhen,
 } from "@/lib/rsvp";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
 
-/** The onboarding step: its actions sit in the journey's dock and every open activity needs an answer. */
+/** The onboarding step: its one action sits in the journey's dock and waits for every open answer. */
 interface GuidedRsvp {
   submitLabel: string;
-  alternatives?: JourneyDockActions["alternatives"];
 }
 
 /**
@@ -139,10 +139,9 @@ export function CateringRsvpForm({
   actions?: React.ReactNode;
   guided?: GuidedRsvp;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const ownId = useId();
   const id = formId ?? ownId;
-  const list = useRef<HTMLUListElement>(null);
   const [draft, setDraft] = useState<RsvpDraft>(() => draftFromItems(items));
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -155,27 +154,11 @@ export function CateringRsvpForm({
     return () => onDirtyChange?.(false);
   }, [changed, onDirtyChange]);
 
+  // The guided step finishes only once every open activity has an answer ("not sure" is one).
+  const complete = items.every((item) => item.locked || draft[item.activityId].answer !== null);
+  // Leaving through a progress marker submits too: an incomplete answer set stays, marked.
   const [missing, setMissing] = useState(false);
-  // What "mark the rest" filled in, so one tap takes it back.
-  const [marked, setMarked] = useState<readonly number[]>([]);
-  const unanswered = items.filter((item) => !item.locked && draft[item.activityId].answer === null);
-  const undoable = marked.filter((activity) => draft[activity]?.answer === "unsure");
-
-  function answerAll(activities: readonly number[], answer: RsvpAnswer | null) {
-    setDraft((current) => ({
-      ...current,
-      ...Object.fromEntries(activities.map((activity) => [activity, { answer }])),
-    }));
-  }
-  function markRest() {
-    const rest = unanswered.map((item) => item.activityId);
-    answerAll(rest, "unsure");
-    setMarked(rest);
-  }
-  function undoMarked() {
-    answerAll(undoable, null);
-    setMarked([]);
-  }
+  const list = useRef<HTMLDivElement>(null);
 
   function setAnswer(item: RsvpItem, answer: RsvpAnswer) {
     setDraft((current) => ({ ...current, [item.activityId]: { answer } }));
@@ -186,12 +169,11 @@ export function CateringRsvpForm({
     if (pending) return;
     setSaveError(null);
     if (guided) {
-      if (unanswered.length > 0) {
+      if (!complete) {
         setMissing(true);
+        const first = items.find((item) => !item.locked && draft[item.activityId].answer === null);
         list.current
-          ?.querySelector<HTMLElement>(
-            `[data-activity="${unanswered[0].activityId}"] [role="radio"]`,
-          )
+          ?.querySelector<HTMLElement>(`[data-activity="${first?.activityId}"] [role="radio"]`)
           ?.focus();
         return;
       }
@@ -213,38 +195,34 @@ export function CateringRsvpForm({
   }
 
   const rows = (
-    <ul ref={list} className="divide-y divide-border/60">
-      {items.map((item) => (
-        <RsvpRow
-          key={item.activityId}
-          item={item}
-          draft={draft[item.activityId]}
-          disabled={pending}
-          missing={missing && !item.locked && draft[item.activityId].answer === null}
-          onAnswer={(answer) => setAnswer(item, answer)}
-        />
+    <div ref={list} className="divide-y divide-border/60">
+      {byDay(items, language).map(({ day, label, items: dayItems }) => (
+        <section key={day} className="py-3 first:pt-1 last:pb-1">
+          <h3 className="type-label text-muted-foreground first-letter:uppercase">{label}</h3>
+          <ul className="divide-y divide-border/60">
+            {dayItems.map((item) => (
+              <RsvpRow
+                key={item.activityId}
+                item={item}
+                draft={draft[item.activityId]}
+                disabled={pending}
+                missing={missing && !item.locked && draft[item.activityId].answer === null}
+                onAnswer={(answer) => setAnswer(item, answer)}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
   if (guided)
     return (
       <form id={id} className="min-w-0 space-y-3" onSubmit={onSubmit} noValidate>
         {saveError && <ContextualError message={saveError} />}
         <JourneyCard className="py-2">{rows}</JourneyCard>
-        {(unanswered.length > 0 || undoable.length > 0) && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={unanswered.length > 0 ? markRest : undoMarked}
-          >
-            {t(unanswered.length > 0 ? "rsvpMarkRestUnsure" : "undo")}
-          </Button>
-        )}
         <JourneyDock
           pending={pending}
-          alternatives={guided.alternatives}
-          primary={{ label: guided.submitLabel, form: id }}
+          primary={{ label: guided.submitLabel, form: id, disabled: !complete }}
         />
       </form>
     );
@@ -272,6 +250,18 @@ export function CateringRsvpForm({
   );
 }
 
+/** Activities grouped by their day in the event's timezone, in the order given. */
+function byDay(items: readonly RsvpItem[], language: Language) {
+  const days: { day: string; label: string; items: RsvpItem[] }[] = [];
+  for (const item of items) {
+    const label = formatEventDate(item.date, language, "weekdayDayMonthLong");
+    const last = days.at(-1);
+    if (last?.label === label) last.items.push(item);
+    else days.push({ day: `${item.activityId}`, label, items: [item] });
+  }
+  return days;
+}
+
 function RsvpRow({
   item,
   draft,
@@ -282,7 +272,7 @@ function RsvpRow({
   item: RsvpItem;
   draft: RsvpDraft[number];
   disabled: boolean;
-  /** Continue was pressed while this one had no answer. */
+  /** The step was left through a progress marker while this one had no answer. */
   missing: boolean;
   onAnswer: (answer: RsvpAnswer) => void;
 }) {
@@ -295,12 +285,15 @@ function RsvpRow({
   };
   return (
     <li data-activity={item.activityId} className="space-y-2 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex items-baseline justify-between gap-x-3">
         <span className="min-w-0 font-medium text-sm wrap-anywhere">{item.name}</span>
-        <span className="text-muted-foreground text-sm tabular-nums">
-          {rsvpWhen(item, language)}
+        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+          {formatEventDate(item.date, language, "clock")}
         </span>
       </div>
+      {item.location && (
+        <p className="text-muted-foreground -mt-1.5 text-sm wrap-anywhere">{item.location}</p>
+      )}
       {item.description && (
         <p className="text-muted-foreground text-sm wrap-anywhere">{item.description}</p>
       )}
@@ -326,7 +319,11 @@ function RsvpRow({
           {t("rsvpUnanswered")}
         </p>
       )}
-      {item.locked && <p className="text-muted-foreground text-xs">{t("rsvpClosed")}</p>}
+      <p className="text-muted-foreground text-xs">
+        {item.locked
+          ? t("rsvpClosed")
+          : t("rsvpAnswerBy", { when: formatEventDate(item.closesAt, language, "dayMonthTime") })}
+      </p>
     </li>
   );
 }

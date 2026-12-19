@@ -42,9 +42,10 @@ import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useGithubReturn } from "@/lib/github-link";
-import { type MessageKey, pickText, useLocale } from "@/lib/i18n";
+import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import {
   APP_HOME_PATH,
+  attendsAsParticipant,
   currentStep,
   decideStep,
   forPerson,
@@ -60,7 +61,7 @@ import {
 import { safeReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type { Language } from "@/lib/types";
+import type { Language, Me } from "@/lib/types";
 
 type ListedStep = OnboardingState["steps"][number];
 
@@ -127,8 +128,9 @@ export function OnboardingFlow() {
     [router],
   );
 
+  /** Records a decision, then moves on: to `leaveFor` when given, else to the next open step. */
   const decide = useCallback(
-    async (from: OnboardingStep, action: OnboardingAction) => {
+    async (from: OnboardingStep, action: OnboardingAction, leaveFor?: string) => {
       setBusy(true);
       try {
         const decided = state.data?.steps.find((item) => item.step === from);
@@ -137,6 +139,7 @@ export function OnboardingFlow() {
         const fresh = await readOnboarding();
         state.mutate(fresh);
         void refresh();
+        if (leaveFor) return router.push(leaveFor);
         const next = nextStep(me ? forPerson(fresh, me) : fresh, from);
         // Leaving through a marker saved the step first: continue to where they pointed.
         const target = heading.current;
@@ -180,7 +183,7 @@ export function OnboardingFlow() {
         wash="talk"
         symbol={SparkleIcon}
         title={t("onboardingIntroTitle")}
-        onLater={away}
+        onLeave={away}
       >
         <ContextualError
           message={apiErrorText(state.error, t, t("onboardingCouldNotLoad"))}
@@ -213,6 +216,7 @@ export function OnboardingFlow() {
     // An edition nobody has named yet carries its key as the name.
     const event = me?.edition?.name === me?.edition?.eventKey ? undefined : me?.edition?.name;
     const message = welcomeText(data, language);
+    const joiningAs = joiningLine(me, data.companies ?? [], language, t);
     return (
       <JourneyStage
         key="journey"
@@ -229,17 +233,13 @@ export function OnboardingFlow() {
         }
         lead={
           <>
-            <p>
-              {resuming
-                ? t("onboardingResumeSub", { done, total: steps.length })
-                : t("onboardingIntroSub")}
-            </p>
+            <p>{resuming ? t("onboardingResumeSub", { done, total: steps.length }) : joiningAs}</p>
             {message && <p className="text-foreground mt-4 whitespace-pre-line">{message}</p>}
           </>
         }
         segments={resuming ? segments : undefined}
         onOpen={show}
-        onLater={away}
+        onLeave={away}
         pending={busy}
       >
         <Overview steps={steps} onOpen={show} />
@@ -261,9 +261,13 @@ export function OnboardingFlow() {
     allowed: step.actions,
     status: step.status,
     pending: busy,
-    decide: (action) => void decide(step.step, action),
+    decide: (action, leaveFor) => void decide(step.step, action, leaveFor),
   };
-  const lead = STEP_LEADS[step.step];
+  // Someone who is not competing hears where requests arrive and that helping is not judging.
+  const lead =
+    step.step === "mentor_profile" && !attendsAsParticipant(me)
+      ? "onboardingLeadMentorGuest"
+      : STEP_LEADS[step.step];
   const position = steps.findIndex((item) => item.step === step.step);
   const previous = position > 0 ? steps[position - 1].step : null;
   return (
@@ -283,11 +287,12 @@ export function OnboardingFlow() {
           ? undefined
           : () => (previous ? void goTo(previous) : setOverview("reopened"))
       }
-      // Putting a step off is recorded while the server allows it; leaving is always possible.
-      onLater={
+      // Leaving puts the shown step off while the server allows it; leaving is always possible.
+      onLeave={
         step.step === "completion"
           ? undefined
-          : () => (step.actions.includes("defer") ? void decide(step.step, "defer") : away())
+          : () =>
+              step.actions.includes("defer") ? void decide(step.step, "defer", leaveTo) : away()
       }
       pending={busy}
     >
@@ -330,6 +335,30 @@ function StepBody({
       return <CompletionStep {...props} state={state} onOpenStep={onOpenStep} />;
   }
 }
+
+/** Who the person joins as, and for a sponsor representative with which company. */
+function joiningLine(
+  me: Me | null,
+  companies: readonly { name: string }[],
+  language: Language,
+  t: Translate,
+): string {
+  const kind = me?.attendanceKind ?? null;
+  if (kind === "sponsor" && companies.length > 0) {
+    const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
+      companies.map((company) => company.name),
+    );
+    return t("onboardingJoiningAsRep", { companies: names });
+  }
+  return kind ? t(JOINING_AS[kind]) : t("onboardingIntroSub");
+}
+
+const JOINING_AS: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {
+  participant: "onboardingJoiningAsParticipant",
+  mentor: "onboardingJoiningAsMentor",
+  sponsor: "onboardingJoiningAsSponsor",
+  staff: "onboardingJoiningAsStaff",
+};
 
 function welcomeText(state: OnboardingState, language: Language): string {
   const message = state.welcomeMessage;

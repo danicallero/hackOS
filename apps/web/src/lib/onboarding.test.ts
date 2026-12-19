@@ -1,6 +1,8 @@
 import type { ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import { describe, expect, it, vi } from "vitest";
 import {
+  attendsAsParticipant,
+  companyHome,
   currentStep,
   hasPendingOnboarding,
   type OnboardingState,
@@ -83,5 +85,28 @@ describe("onboarding after confirming a place (H15)", () => {
     await expect(onboardingAfterConfirm(me, "/my-applications/4")).resolves.toBeNull();
     apiGet.mockRejectedValueOnce(new Error("offline"));
     await expect(onboardingAfterConfirm(me, "/my-applications/4")).resolves.toBeNull();
+  });
+});
+
+describe("attendsAsParticipant / companyHome", () => {
+  it("keeps participant wording for participants and unknown attendance only", () => {
+    expect(attendsAsParticipant({ attendanceKind: "participant" })).toBe(true);
+    expect(attendsAsParticipant({ attendanceKind: null })).toBe(true);
+    expect(attendsAsParticipant({ attendanceKind: "sponsor" })).toBe(false);
+    expect(attendsAsParticipant({ attendanceKind: "staff" })).toBe(false);
+  });
+
+  it("sends a representative to their company, or to the list when they have several (H73)", () => {
+    const companies = [{ id: 4, name: "Orbital Labs" }];
+    expect(
+      companyHome({ isSponsorRep: false, soleSponsorEnterpriseId: null }, companies),
+    ).toBeNull();
+    expect(companyHome({ isSponsorRep: true, soleSponsorEnterpriseId: 4 }, companies)).toEqual({
+      href: "/enterprises/4",
+      name: "Orbital Labs",
+    });
+    expect(companyHome({ isSponsorRep: true, soleSponsorEnterpriseId: null }, companies)).toEqual({
+      href: "/enterprises",
+    });
   });
 });

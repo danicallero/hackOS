@@ -44,11 +44,12 @@ import { Button } from "@/components/ui/button";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
-import type { OnboardingState } from "@/lib/onboarding";
+import { companyHome, type OnboardingState, readOnboarding } from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
+import type { Me } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** What every step receives: the decision callback and which decisions the server allows. */
@@ -57,8 +58,8 @@ export interface StepProps {
   /** The stored answer: a finished step reopens as an edit, not as the first-time question. */
   status: ResolvedOnboardingStep["status"];
   pending: boolean;
-  /** Persist a decision for this step and move on. */
-  decide: (action: OnboardingAction) => void;
+  /** Persist a decision for this step and move on: to `leaveFor` when given, else to the next step. */
+  decide: (action: OnboardingAction, leaveFor?: string) => void;
 }
 
 /**
@@ -85,16 +86,6 @@ export function useLeaveHandle(handle: LeaveHandle) {
       ref.current = null;
     };
   }, [ref, dirty, submit, draft]);
-}
-
-/** Skip, when the server offers it. "Remind me later" is the journey's, on every step. */
-export function skipActions(
-  { allowed, decide }: Pick<StepProps, "allowed" | "decide">,
-  t: Translate,
-) {
-  return allowed.includes("skip")
-    ? [{ label: t("onboardingSkip"), onClick: () => decide("skip") }]
-    : [];
 }
 
 export const STEP_TITLES: Record<OnboardingStep, MessageKey> = {
@@ -167,7 +158,7 @@ export function ProfileStep(props: StepProps) {
         part="identity"
         onDirtyChange={setDirty}
         onSaved={() => props.decide("complete")}
-        submitLabel={t(dirty ? "onboardingSaveAndContinue" : "onboardingContinue")}
+        submitLabel={t("onboardingContinue")}
       />
     </JourneyCard>
   );
@@ -282,14 +273,14 @@ export function MentorStep(props: StepProps) {
       {phase === "what" && (
         <JourneyDock
           onBack={published ? undefined : () => setPhase("ask")}
-          primary={{ label: t("onboardingNext"), onClick: () => setPhase("when") }}
+          primary={{ label: t("onboardingContinue"), onClick: () => setPhase("when") }}
         />
       )}
       {phase === "when" && (
         <JourneyDock
           onBack={() => setPhase("what")}
           primary={{
-            label: t(published ? "onboardingSaveAndContinue" : "onboardingMentorPublish"),
+            label: t(published ? "onboardingContinue" : "onboardingMentorPublish"),
             onClick: () => save(true),
           }}
         />
@@ -367,7 +358,6 @@ export function NotificationsStep(props: StepProps) {
       <ChangeLaterNote tab="preferences" />
       <JourneyDock
         pending={busy}
-        alternatives={skipActions(props, t)}
         primary={{ label: t("onboardingContinue"), onClick: () => void save() }}
       />
     </div>
@@ -388,6 +378,7 @@ export function ShareCard({
 }) {
   const { me } = useSessionContext();
   const event = useShareEvent();
+  const roleLabel = useShareRoleLabel();
   if (!me || !event) return <Spinner className="size-5" />;
   return (
     <div className="space-y-4">
@@ -402,7 +393,7 @@ export function ShareCard({
         attendee={{
           userId: me.id,
           displayName: [me.name, me.surname].filter(Boolean).join(" "),
-          roleLabel: me.visibleRoleName ?? undefined,
+          roleLabel: roleLabel ?? undefined,
           photoUrl: me.image,
         }}
         onContinue={onContinue}
@@ -411,6 +402,28 @@ export function ShareCard({
     </div>
   );
 }
+
+/**
+ * The card's role line in the reader's language: the company a sponsor representative
+ * comes with, otherwise how the person attends. The stored role name is an
+ * organizer's label and stays the fallback for unknown attendance.
+ */
+function useShareRoleLabel(): string | null {
+  const { t } = useLocale();
+  const { me } = useSessionContext();
+  const journey = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal));
+  const kind = me?.attendanceKind ?? null;
+  const companies = journey.data?.companies ?? [];
+  if (kind === "sponsor" && companies.length === 1) return companies[0].name;
+  return kind ? t(SHARE_ROLE[kind]) : (me?.visibleRoleName ?? null);
+}
+
+const SHARE_ROLE: Record<NonNullable<Me["attendanceKind"]>, MessageKey> = {
+  participant: "shareRoleParticipant",
+  mentor: "shareRoleMentor",
+  sponsor: "shareRoleSponsor",
+  staff: "shareRoleStaff",
+};
 
 export function ShareStep({ decide }: StepProps) {
   return (
@@ -493,6 +506,8 @@ export function CompletionStep({
   // The ticket appears only when there is one to add.
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
   const showPass = me?.hasEventAccess && !isPureApplicant && Boolean(ticket.data?.ticketToken);
+  // A representative's own work (challenge, talk, merch) is on their company's page (H73).
+  const company = companyHome(me, state.companies);
   const open = state.steps.filter(
     (step) =>
       step.step !== "completion" &&
@@ -563,7 +578,16 @@ export function CompletionStep({
       </p>
       <JourneyDock
         pending={pending}
-        primary={{ label: t("onboardingDone"), onClick: () => decide("complete") }}
+        primary={
+          company
+            ? {
+                label: company.name
+                  ? t("onboardingOpenCompany", { company: company.name })
+                  : t("onboardingOpenCompanies"),
+                onClick: () => decide("complete", company.href),
+              }
+            : { label: t("onboardingDone"), onClick: () => decide("complete") }
+        }
       />
     </div>
   );

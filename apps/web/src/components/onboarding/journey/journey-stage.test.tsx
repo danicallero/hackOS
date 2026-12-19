@@ -89,31 +89,51 @@ describe("JourneyDock", () => {
   ];
   const names = () =>
     dockButtons().map((button) => button.getAttribute("aria-label") ?? button.textContent);
+  const leave = () =>
+    [...container.querySelectorAll<HTMLButtonElement>("header button")].find(
+      (button) => button.textContent === "onboardingFinishLater",
+    );
 
-  it("docks after the content, with Later last among the links and the primary at the end", () => {
-    const onLater = vi.fn();
+  it("docks Back and the one way forward after the content, and leaves from the header", () => {
+    const onLeave = vi.fn();
     show(
-      { ...food, onBack: vi.fn(), onLater },
+      { ...food, onBack: vi.fn(), onLeave },
       <>
         <input />
-        <JourneyDock
-          primary={{ label: "Continue", onClick: vi.fn() }}
-          alternatives={[{ label: "Skip", onClick: vi.fn() }]}
-        />
+        <JourneyDock primary={{ label: "Continue", onClick: vi.fn() }} />
       </>,
     );
-    expect(names()).toEqual(["Skip", "onboardingLater", "onboardingBack", "Continue"]);
+    expect(names()).toEqual(["onboardingBack", "Continue"]);
     const dock = container.querySelector(".journey-dock") as Element;
     expect(container.querySelector("input")?.compareDocumentPosition(dock)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    act(() => dockButtons()[1].click());
-    expect(onLater).toHaveBeenCalledOnce();
+    act(() => leave()?.click());
+    expect(onLeave).toHaveBeenCalledOnce();
   });
 
-  it("keeps Back and Later when a step has no actions yet, so it can always be left", () => {
-    show({ ...food, onBack: vi.fn(), onLater: vi.fn() }, <p>loading</p>);
-    expect(names()).toEqual(["onboardingLater", "onboardingBack"]);
+  it("keeps Back and the header's way out when a step has no actions yet", () => {
+    show({ ...food, onBack: vi.fn(), onLeave: vi.fn() }, <p>loading</p>);
+    expect(names()).toEqual(["onboardingBack"]);
+    expect(leave()).toBeDefined();
+  });
+
+  it("has no way out in the header where finishing is the way out", () => {
+    show({ ...food }, <JourneyDock primary={{ label: "Finish", onClick: vi.fn() }} />);
+    expect(leave()).toBeUndefined();
+    expect(names()).toEqual(["Finish"]);
+  });
+
+  it("shows a forward action that cannot be used yet as disabled", () => {
+    const onClick = vi.fn();
+    show(
+      { ...food, onBack: vi.fn() },
+      <JourneyDock primary={{ label: "Continue", onClick, disabled: true }} />,
+    );
+    const forward = dockButtons().at(-1) as HTMLButtonElement;
+    expect(forward.disabled).toBe(true);
+    act(() => forward.click());
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it("goes back inside a step before leaving it", () => {
@@ -133,11 +153,11 @@ describe("JourneyDock", () => {
         <JourneyDock primary={{ label: "Continue", form: "food" }} />
       </>
     );
-    show({ ...food, onLater: vi.fn() }, step);
+    show({ ...food, onBack: vi.fn() }, step);
     act(() => container.querySelector<HTMLButtonElement>("button[form=food]")?.click());
     expect(onSubmit).toHaveBeenCalledOnce();
 
-    show({ ...food, onLater: vi.fn(), pending: true }, step);
+    show({ ...food, onBack: vi.fn(), pending: true }, step);
     expect(dockButtons()).toHaveLength(2);
     expect(dockButtons().every((button) => button.disabled)).toBe(true);
   });

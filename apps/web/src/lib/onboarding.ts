@@ -15,6 +15,8 @@ export interface OnboardingState {
   steps: ResolvedOnboardingStep[];
   /** The organizer's localized welcome text, when the API serves it to attendees. */
   welcomeMessage?: Partial<Record<"es" | "gl" | "en", string>> | null;
+  /** The companies the person represents in this edition, by name (H73). */
+  companies?: { id: number; name: string }[];
 }
 
 export const ONBOARDING_PATH = "/onboarding";
@@ -175,4 +177,29 @@ export async function onboardingAfterConfirm(
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether the person reads the journey's participant wording (wristband scans,
+ * project, studies). Unknown attendance keeps it: applicants are participants-to-be.
+ */
+export function attendsAsParticipant(me: Pick<Me, "attendanceKind"> | null): boolean {
+  const kind = me?.attendanceKind ?? null;
+  return kind === null || kind === "participant";
+}
+
+/**
+ * Where a sponsor representative's own work continues after the journey (H73):
+ * their company's page, or the company list when they represent several.
+ */
+export function companyHome(
+  me: Pick<Me, "isSponsorRep" | "soleSponsorEnterpriseId"> | null,
+  companies: readonly { id: number; name: string }[] = [],
+): { href: string; name?: string } | null {
+  if (!me?.isSponsorRep) return null;
+  if (me.soleSponsorEnterpriseId !== null) {
+    const name = companies.find((company) => company.id === me.soleSponsorEnterpriseId)?.name;
+    return { href: `/enterprises/${me.soleSponsorEnterpriseId}`, name };
+  }
+  return { href: "/enterprises" };
 }

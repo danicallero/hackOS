@@ -9,7 +9,9 @@ the current key. The `default` key cannot be reused after adoption.
 
 `GET /api/me/onboarding` resolves the fixed sequence: welcome, profile,
 dietary, networking, mentor profile, RSVP, notifications, share and completion.
-The organizer edits step enablement, requirement, applicable attendance kinds,
+The read also lists `companies`, the current-edition companies a sponsor
+representative comes with (H73), so the journey can name them and hand off to
+their company page. The organizer edits step enablement, requirement, applicable attendance kinds,
 revision policy, trilingual welcome text, a logo/accent brand pair and a fixed list of profile fields through
 `GET/PUT /api/event/onboarding`. It is a single settings save and audit event.
 A change to enablement, requirement or applicable kinds increments the revision.

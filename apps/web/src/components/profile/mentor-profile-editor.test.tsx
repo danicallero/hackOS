@@ -20,6 +20,32 @@ vi.mock("@/lib/server-state", () => ({ expireServerStatePrefix: mocks.expire }))
 vi.mock("@/lib/api", () => ({ api: { put: mocks.putHelper } }));
 vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ canAny: () => false }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
+// A native select stands in for the shared one, whose list opens in a portal.
+vi.mock("@/components/ui/select", () => ({
+  Select: ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value: string;
+    onValueChange: (value: string) => void;
+    children: React.ReactNode;
+  }) => (
+    <select
+      aria-label="alerts"
+      value={value}
+      onChange={(event) => onValueChange(event.target.value)}
+    >
+      {children}
+    </select>
+  ),
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SelectItem: ({ value, children }: { value: string; children: React.ReactNode }) => (
+    <option value={value}>{children}</option>
+  ),
+}));
 vi.mock("@/hooks/use-unsaved-changes-guard", () => ({ useUnsavedChangesGuard: () => undefined }));
 vi.mock("@/hooks/use-own-helper-profile", () => ({
   useHelperProfileOf: () => ({ data: mocks.helper, loading: false, mutate: vi.fn() }),
@@ -177,16 +203,24 @@ describe("MentorProfileEditor", () => {
     expect(container.textContent).toContain("mentorPublishOwnConsent");
   });
 
+  const alerts = () => container.querySelector<HTMLSelectElement>("select[aria-label=alerts]");
+  const choose = (value: string) =>
+    act(async () => {
+      const select = alerts();
+      if (!select) throw new Error("no alert choice");
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  const choices = () => [...(alerts()?.options ?? [])].map((option) => option.value);
+
   it("lets a sponsor take only their company's requests, even before it has challenges (H65)", async () => {
     mocks.read.mockResolvedValue(profile());
     mocks.helper = helperProfile({ company: "Acme", challengeIds: [] });
     mocks.save.mockResolvedValue(profile());
     mocks.putHelper.mockResolvedValue(helperProfile());
     await mount();
-    const own = [...container.querySelectorAll("label")].find(
-      (label) => label.textContent === "helpDeskOwnChallengesOnly",
-    );
-    await act(async () => document.getElementById(own?.htmlFor ?? "")?.click());
+    expect(choices()).toEqual(["all", "own"]);
+    await choose("own");
     await submit();
     expect(mocks.putHelper).toHaveBeenCalledWith(
       "/api/me/helper-profile",
@@ -194,15 +228,31 @@ describe("MentorProfileEditor", () => {
     );
   });
 
-  it("replaces the challenge picker with the company rule, and offers it to sponsors only", async () => {
+  it("asks one question about alerts and opens the picker only for some challenges (H66)", async () => {
     mocks.read.mockResolvedValue(profile());
     const options = { challengeOptions: [{ id: 3, name: "Maps" }] };
     mocks.helper = helperProfile({ ...options, company: "Acme", ownChallengesOnly: true });
     await mount();
-    expect(container.textContent).not.toContain("helpDeskChallengeAlerts");
-    mocks.helper = helperProfile(options);
+    expect(alerts()?.value).toBe("own");
+    expect(container.textContent).not.toContain("helpDeskChallengesVisibleNote");
+
+    mocks.helper = helperProfile({ ...options, challengeIds: [] });
     await mount();
-    expect(container.textContent).toContain("helpDeskChallengeAlerts");
-    expect(container.textContent).not.toContain("helpDeskOwnChallengesOnly");
+    expect(choices()).toEqual(["all", "some"]);
+    expect(alerts()?.value).toBe("all");
+    await choose("some");
+    expect(container.textContent).toContain("helpDeskChallengesVisibleNote");
+    await choose("all");
+    expect(container.textContent).not.toContain("helpDeskChallengesVisibleNote");
+  });
+
+  it("reads stored challenge alerts back as some challenges", async () => {
+    mocks.read.mockResolvedValue(profile());
+    mocks.helper = helperProfile({
+      challengeOptions: [{ id: 3, name: "Maps" }],
+      challengeIds: [3],
+    });
+    await mount();
+    expect(alerts()?.value).toBe("some");
   });
 });

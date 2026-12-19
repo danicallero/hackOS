@@ -2,7 +2,7 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Brand } from "@/components/common/brand";
+import { EventLockup } from "@/components/common/brand";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
 import {
@@ -10,6 +10,7 @@ import {
   JourneyDockContext,
   type JourneyDockHost,
 } from "@/components/onboarding/journey/journey-dock";
+import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +36,9 @@ export interface JourneySegment<Id extends string = string> {
  * The full-screen frame every onboarding screen shares: tint, symbol, title,
  * progress, content and the dock. Changing `screen` plays the transition and
  * moves focus to the new title; `order` decides which way it slides. Back and
- * "Remind me later" belong to the stage, so a step that is still loading or
- * failed to load can always be left.
+ * "Finish later" belong to the stage, so a step that is still loading or failed
+ * to load can always be left: "Finish later" sits in the header, once, beside
+ * the event's lockup, and the dock keeps only Back and the way forward.
  */
 export function JourneyStage<Id extends string>({
   screen,
@@ -49,7 +51,7 @@ export function JourneyStage<Id extends string>({
   current,
   onOpen,
   onBack,
-  onLater,
+  onLeave,
   pending = false,
   children,
 }: {
@@ -63,7 +65,8 @@ export function JourneyStage<Id extends string>({
   current?: Id;
   onOpen?: (id: Id) => void;
   onBack?: () => void;
-  onLater?: () => void;
+  /** Leaves the journey to pick it up again later; absent where finishing is the way out. */
+  onLeave?: () => void;
   pending?: boolean;
   children: React.ReactNode;
 }) {
@@ -73,8 +76,8 @@ export function JourneyStage<Id extends string>({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [taken, setTaken] = useState(false);
   const dock = useMemo<JourneyDockHost>(
-    () => ({ slot, setTaken, onBack, onLater, pending }),
-    [slot, onBack, onLater, pending],
+    () => ({ slot, setTaken, onBack, pending }),
+    [slot, onBack, pending],
   );
   const [shown, setShown] = useState<{
     screen: string;
@@ -102,7 +105,20 @@ export function JourneyStage<Id extends string>({
       </div>
       <div className="journey-body">
         <header className="journey-header space-y-5">
-          <Brand className="mb-8 hidden lg:flex" />
+          <div className="flex min-h-(--target-min) items-center lg:mb-8 justify-between gap-4 pointer-coarse:min-h-(--target-touch)">
+            <EventLockup className="h-6 lg:h-7" />
+            {onLeave && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={onLeave}
+                className="-mr-3 shrink-0 pointer-coarse:h-(--target-touch)"
+              >
+                {t("onboardingFinishLater")}
+              </Button>
+            )}
+          </div>
           <h1
             ref={heading}
             tabIndex={-1}
@@ -135,7 +151,7 @@ export function JourneyStage<Id extends string>({
           </JourneyDockContext.Provider>
           <div className="journey-dock">
             <div ref={setSlot} />
-            {!taken && <DockRow onBack={onBack} onLater={onLater} pending={pending} />}
+            {!taken && <DockRow onBack={onBack} pending={pending} />}
           </div>
         </div>
       </div>

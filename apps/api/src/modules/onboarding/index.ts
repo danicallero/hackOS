@@ -117,6 +117,19 @@ function assertDecisionAllowed(context: DecisionContext) {
     });
 }
 
+/** H73: the companies a sponsor representative comes with in the current edition. */
+async function representedCompanies(userId: number): Promise<{ id: number; name: string }[]> {
+  const { rows } = await pool.query<{ id: number; name: string }>(
+    `SELECT DISTINCT e.id, e.name
+       FROM sponsors s
+       JOIN enterprises e ON e.id = s.enterprise_id
+      WHERE s.user_id = $1 AND e.event_key = current_edition()
+      ORDER BY e.name, e.id`,
+    [userId],
+  );
+  return rows;
+}
+
 export function registerOnboardingModule(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const access = routeAccess({ kind: "authenticated" });
@@ -128,15 +141,19 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Read my onboarding",
         description:
-          "Resumable current-edition onboarding steps, re-evaluated against current attendance, capability, RSVP and profile facts on every request. Every applicable step is listed, finished ones included, so it can be reopened: the RSVP step stays while any answer can still change, and `decided` is false when a step is complete only because of data given elsewhere (the invite form). A step put off or turned down reads `completed` once its task is done. `welcomeMessage` is the organizer's localized welcome text ({es, gl, en}) or null.",
+          "Resumable current-edition onboarding steps, re-evaluated against current attendance, capability, RSVP and profile facts on every request. Every applicable step is listed, finished ones included, so it can be reopened: the RSVP step stays while any answer can still change, and `decided` is false when a step is complete only because of data given elsewhere (the invite form). A step put off or turned down reads `completed` once its task is done. `welcomeMessage` is the organizer's localized welcome text ({es, gl, en}) or null. `companies` lists the current-edition companies the caller represents (id and name, by name), so the journey can say who they come with and where their company work continues; empty for everyone else.",
       },
     },
     async (req) => {
-      const { eventKey, revision, steps, welcomeMessage } = await readOnboarding(
-        pool,
-        req.userId as number,
-      );
-      return { eventKey, revision, steps, welcomeMessage };
+      const userId = req.userId as number;
+      const { eventKey, revision, steps, welcomeMessage } = await readOnboarding(pool, userId);
+      return {
+        eventKey,
+        revision,
+        steps,
+        welcomeMessage,
+        companies: await representedCompanies(userId),
+      };
     },
   );
   api.put(

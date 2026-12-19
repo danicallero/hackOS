@@ -1230,10 +1230,10 @@ export function SocialSharing({
       {copy.download}
     </Button>
   );
+  // One way forward: having downloaded or shared completes the step, otherwise it is skipped.
   const guidedDock = onContinue && (
     <JourneyDock
-      alternatives={acted ? [] : [{ label: copy.skip, onClick: onSkip ?? onContinue }]}
-      primary={acted ? { label: copy.continue, onClick: onContinue } : undefined}
+      primary={{ label: copy.continue, onClick: acted ? onContinue : (onSkip ?? onContinue) }}
     />
   );
   const continueRow = onContinue && (

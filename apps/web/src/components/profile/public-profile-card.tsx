@@ -41,6 +41,7 @@ import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
+import { attendsAsParticipant } from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Me } from "@/lib/types";
@@ -114,6 +115,7 @@ export function PublicProfileCard({
   onSaved?: () => void;
 } = {}) {
   const { me } = useSessionContext();
+  const participant = attendsAsParticipant(me);
   const { t } = useLocale();
   // Bumped by every successful save; a GET that started earlier is stale.
   const generation = useRef(0);
@@ -386,13 +388,13 @@ export function PublicProfileCard({
                       id: "scan",
                       icon: ScanIcon,
                       title: t("publicProfileWhy1Title"),
-                      body: t("publicProfileWhy1Body"),
+                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
                     },
                     {
                       id: "choose",
                       icon: ToggleRightIcon,
                       title: t("publicProfileWhy2Title"),
-                      body: t("publicProfileWhy2Body"),
+                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
                     },
                     {
                       id: "screens",
@@ -460,7 +462,13 @@ export function PublicProfileCard({
                     {t("publicProfileShowsHeading")}
                   </h2>
                 )}
-                <ProfileVisibilityFields settings={settings} onChange={update} className="" rows />
+                <ProfileVisibilityFields
+                  settings={settings}
+                  onChange={update}
+                  className=""
+                  rows
+                  participant={participant}
+                />
               </div>
               <div
                 hidden={onboarding && phase === "shows"}
@@ -476,6 +484,7 @@ export function PublicProfileCard({
                   </h2>
                 )}
                 <ProfileTextFields
+                  participant={participant}
                   settings={settings}
                   onChange={update}
                   github={{
@@ -489,7 +498,8 @@ export function PublicProfileCard({
                       : "grid items-start gap-4 @xl:grid-cols-2"
                   }
                 />
-                {(!onboarding || profile.cv?.source === "application") && (
+                {/* H56: only applicants' CVs reach sponsors. */}
+                {participant && (!onboarding || profile.cv?.source === "application") && (
                   <CvField
                     cv={profile.cv}
                     ownerName={displayName(me, true)}
@@ -514,7 +524,7 @@ export function PublicProfileCard({
       {onboarding && phase === "shows" && (
         <JourneyDock
           onBack={onboarding.published ? undefined : () => setPhase("why")}
-          primary={{ label: t("onboardingNext"), onClick: () => setPhase("about") }}
+          primary={{ label: t("onboardingContinue"), onClick: () => setPhase("about") }}
         />
       )}
       {onboarding && phase === "about" && (
@@ -522,9 +532,7 @@ export function PublicProfileCard({
           pending={pending}
           onBack={() => setPhase("shows")}
           primary={{
-            label: t(
-              onboarding.published ? "onboardingSaveAndContinue" : "networkingOnboardingCreate",
-            ),
+            label: t(onboarding.published ? "onboardingContinue" : "networkingOnboardingCreate"),
             form: formId,
             loading: photoBusy || savingChoice === "create",
           }}

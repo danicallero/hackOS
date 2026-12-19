@@ -157,6 +157,16 @@ function PersonalDetailsForm({
     me.dietaryConfirmedAt !== null || valuesFromMe(me).hasRestrictions,
   );
   const isDirty = form.formState.isDirty;
+  const [hasRestrictions, intolerances, notes] = form.watch([
+    "hasRestrictions",
+    "foodIntolerances",
+    "foodIntoleranceNotes",
+  ]);
+  // The onboarding step's Continue waits until the answer can be saved.
+  const dietaryReady =
+    !asksDietary ||
+    (dietaryChosen && (!hasRestrictions || intolerances.length > 0 || notes.trim() !== ""));
+  const ready = form.formState.isValid && dietaryReady;
   useUnsavedChangesGuard(isDirty);
   useEffect(() => onDirtyChange(isDirty), [onDirtyChange, isDirty]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
@@ -345,7 +355,7 @@ function PersonalDetailsForm({
           <JourneyDock
             pending={form.formState.isSubmitting}
             secondary={onCancel && { label: t("cancel"), onClick: onCancel }}
-            primary={{ label: submitLabel, form: formId }}
+            primary={{ label: submitLabel, form: formId, disabled: !ready }}
           />
         ) : (
           <div className="mt-6">

@@ -12,7 +12,12 @@ interface DockAction {
   onClick: () => void;
 }
 
-type DockPrimary = { label: string; loading?: boolean } & (
+type DockPrimary = {
+  label: string;
+  loading?: boolean;
+  /** The step cannot be finished yet: the action stays visible but unavailable. */
+  disabled?: boolean;
+} & (
   | { onClick: () => void; form?: undefined }
   /** Submits the step's own form, which lives outside the dock. */
   | { form: string; onClick?: undefined }
@@ -24,17 +29,14 @@ export interface JourneyDockActions {
   secondary?: DockAction;
   /** Overrides the journey's Back while a step is inside one of its own parts. */
   onBack?: () => void;
-  /** Ways out that only this step has, above "Remind me later". */
-  alternatives?: readonly DockAction[];
   pending?: boolean;
 }
 
-/** What the stage gives its dock, so Back and "Remind me later" are the same on every step. */
+/** What the stage gives its dock, so Back is the same on every step. */
 export interface JourneyDockHost {
   slot: HTMLElement | null;
   setTaken: (taken: boolean) => void;
   onBack?: () => void;
-  onLater?: () => void;
   pending: boolean;
 }
 
@@ -56,54 +58,35 @@ export function JourneyDock(actions: JourneyDockActions) {
     <DockRow
       {...actions}
       onBack={actions.onBack ?? host.onBack}
-      onLater={host.onLater}
       pending={actions.pending || host.pending}
     />,
     host.slot,
   );
 }
 
-export function DockRow({
-  primary,
-  secondary,
-  onBack,
-  onLater,
-  alternatives = [],
-  pending = false,
-}: JourneyDockActions & { onLater?: () => void }) {
+/**
+ * Back at the leading edge, the one way forward at the trailing edge, so Back never
+ * stands where Continue is expected. Leaving for later lives in the stage's header.
+ */
+export function DockRow({ primary, secondary, onBack, pending = false }: JourneyDockActions) {
   const { t } = useLocale();
-  const links = onLater
-    ? [...alternatives, { label: t("onboardingLater"), onClick: onLater }]
-    : alternatives;
+  if (!primary && !secondary && !onBack) return null;
   return (
-    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex flex-col items-center lg:-ml-5 lg:flex-row">
-        {links.map((link) => (
-          <Button
-            key={link.label}
-            type="button"
-            variant="ghost"
-            disabled={pending}
-            onClick={link.onClick}
-            className="pointer-coarse:h-(--target-touch)"
-          >
-            {link.label}
-          </Button>
-        ))}
-      </div>
-      <div className="flex gap-2">
-        {onBack && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            aria-label={t("onboardingBack")}
-            disabled={pending}
-            onClick={onBack}
-          >
-            <CaretLeftIcon aria-hidden="true" weight="bold" />
-          </Button>
-        )}
+    <div className="flex items-center gap-2">
+      {onBack && (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-lg"
+          aria-label={t("onboardingBack")}
+          disabled={pending}
+          onClick={onBack}
+          className="shrink-0"
+        >
+          <CaretLeftIcon aria-hidden="true" weight="bold" />
+        </Button>
+      )}
+      <div className="ml-auto flex min-w-0 flex-1 justify-end gap-2 lg:flex-none">
         {secondary && (
           <Button
             type="button"
@@ -122,6 +105,7 @@ export function DockRow({
             form={primary.form}
             size="lg"
             loading={primary.loading || pending}
+            disabled={primary.disabled}
             onClick={primary.onClick}
             {...(primary.form ? { [SAVE_SHORTCUT_ATTR]: pending ? "saving" : "unsaved" } : {})}
             className="min-w-0 flex-1 text-base lg:min-w-48 lg:flex-none"
