@@ -309,7 +309,8 @@ export function AuthHeader({
 }
 
 /** The card the fields of one form share, ruled between rows. */
-function useRejectionShake(rejections: number) {
+/** Each new rejection shakes what it is applied to, like a wrong passcode, with an error haptic. */
+export function useRejectionShake(rejections: number) {
   const reducedMotion = useReducedMotion();
   const offset = useSharedValue(0);
   useEffect(() => {

@@ -1027,9 +1027,12 @@ they are not device screenshots or proof of native toolbar behavior.
   as its footer under `integrityWarning`. The second step ("Enter the code") drops the drifting
   symbol so nothing sits behind the field: six digit boxes sunk into the wash (`onBackdropWell`,
   white digits and focus ring) over one hidden field with one-time-code autofill, or sign-in's
-  secure `AuthField` when `reauthenticationRequired`; a plain resend link with its cooldown; and
+  secure `AuthField` when `reauthenticationRequired`; a plain resend link with its cooldown under
+  the boxes; and
   "Delete my account permanently", which rides just above the keyboard while it is open and asks
-  once more in a native destructive alert before sending.
+  once more in a native destructive alert before sending. Failures show as sign-in's error toast
+  at the top; a wrong code or password also shakes the field (with an error haptic) and reddens
+  the boxes, as a wrong sign-in password does.
   Each new visit starts at the consequence screen, even when a previous visit
   sent a code. The action remains available while the participant is inside;
   the API returns a pending-exit state, revokes access, and allows only the

@@ -10,11 +10,19 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Reanimated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { AppRefreshControl } from "@/components/app-refresh-control";
-import { AuthButton, AuthField, AuthFieldGroup, AuthLink } from "@/components/auth-ui";
+import {
+  AuthButton,
+  AuthField,
+  AuthFieldGroup,
+  AuthLink,
+  useRejectionShake,
+} from "@/components/auth-ui";
 import { DriftingSymbol } from "@/components/drifting-symbol";
+import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -103,6 +111,16 @@ export default function DeleteAccountScreen() {
     useState<AccountRemovalCredentialMode>("pin");
   const [credential, setCredential] = useState("");
   const [removalPinError, setRemovalPinError] = useState<string | null>(null);
+  // A wrong code or password shakes the field, as sign-in's does.
+  const [rejections, setRejections] = useState(0);
+  // Failures read as sign-in's do: a toast at the top, not a line lost among the content.
+  const [toast, setToast] = useState<FormError | null>(null);
+  const failure = removalPinError ?? (removalErrorKind === "load" ? null : removalError?.message);
+  // Only a new failure shows it; clearing the error behind it does not pull it away early.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the same wrong code twice shows it again.
+  useEffect(() => {
+    if (failure) setToast({ message: failure });
+  }, [failure, rejections]);
   const [codeFocused, setCodeFocused] = useState(false);
   const [removalPinChallenge, setRemovalPinChallenge] = useState<RemovalPinChallenge | null>(null);
   const [removalPinClock, setRemovalPinClock] = useState(() => Date.now());
@@ -294,6 +312,7 @@ export default function DeleteAccountScreen() {
       setScreen("verification");
       setCredential("");
       setRemovalPinError(t("accountRemovalPasswordInvalid"));
+      setRejections((count) => count + 1);
       return true;
     }
 
@@ -302,6 +321,7 @@ export default function DeleteAccountScreen() {
       setScreen("verification");
       setCredential("");
       setRemovalPinError(t("accountRemovalPinInvalid"));
+      setRejections((count) => count + 1);
       return true;
     }
 
@@ -583,6 +603,8 @@ export default function DeleteAccountScreen() {
               )} ${t("accountDeleteIrreversible")}`
             : undefined
         }
+        error={toast}
+        onDismissError={() => setToast(null)}
         keyboardVisible={keyboardVisible}
         refreshControl={
           <AppRefreshControl
@@ -604,9 +626,6 @@ export default function DeleteAccountScreen() {
         {banner}
         {removalLoading ? <RequestFeedback loading compact /> : null}
         {eligibilityError ? <RequestFeedback error={eligibilityError} /> : null}
-        {removalErrorKind === "action" && removalError ? (
-          <Notice message={removalError.message} />
-        ) : null}
         {removalEligibility ? (
           <RemovalOutcome
             eligibility={removalEligibility}
@@ -625,24 +644,23 @@ export default function DeleteAccountScreen() {
       title={screenTitle}
       lead={verificationDescription}
       keyboardVisible={keyboardVisible}
+      error={toast}
+      onDismissError={() => setToast(null)}
       testID="account-deletion-verification"
       symbol={false}
       footer={
-        <>
-          {removalError ? <Notice message={removalError.message} /> : null}
-          <AuthButton
-            destructive
-            busy={deletingAccount}
-            disabled={deletingAccount || !canSubmitCredential}
-            label={t("accountDeleteAction")}
-            onPress={confirmRemoval}
-          />
-        </>
+        <AuthButton
+          destructive
+          busy={deletingAccount}
+          disabled={deletingAccount || !canSubmitCredential}
+          label={t("accountDeleteAction")}
+          onPress={confirmRemoval}
+        />
       }
     >
       {banner}
       {passwordMode ? (
-        <AuthFieldGroup>
+        <AuthFieldGroup rejections={rejections}>
           <AuthField
             autoFocus
             icon="key.fill"
@@ -664,6 +682,7 @@ export default function DeleteAccountScreen() {
       ) : hasChallenge ? (
         <View style={{ gap: space.sm }}>
           <OtpInput
+            rejections={rejections}
             accessibilityHint={removalPinError ?? undefined}
             accessibilityLabel={credentialLabel}
             disabled={deletingAccount || requestingRemovalPin}
@@ -675,7 +694,6 @@ export default function DeleteAccountScreen() {
             onSubmitEditing={confirmRemoval}
             value={credential}
           />
-          {removalPinError ? <Notice message={removalPinError} /> : null}
           {/* Under the boxes it resends, not floating between them and the action. */}
           <AuthLink
             role="button"
@@ -698,6 +716,8 @@ export default function DeleteAccountScreen() {
  * the one action pinned under the content, where it stays above the keyboard.
  */
 function RemovalPage({
+  error,
+  onDismissError,
   title,
   lead,
   refreshControl,
@@ -709,6 +729,8 @@ function RemovalPage({
 }: {
   /** Off over a field, which the symbol would sit behind. */
   symbol?: boolean;
+  error?: FormError | null;
+  onDismissError?: () => void;
   title: string;
   lead?: string;
   refreshControl?: ReactElement<RefreshControlProps>;
@@ -809,6 +831,13 @@ function RemovalPage({
           backdrop={<ActivityBackdrop dark type={WASH} vivid />}
         />
       )}
+      {error ? (
+        <ErrorToast
+          error={error}
+          onDismiss={onDismissError ?? (() => undefined)}
+          top={insets.top + space.sm}
+        />
+      ) : null}
     </View>
   );
 }
@@ -928,22 +957,9 @@ function PlainRow({ text, secondary = false }: { text: string; secondary?: boole
   );
 }
 
-/** An error on the wash: white, since red text would not read on red. */
-function Notice({ message }: { message: string }) {
-  return (
-    <Text
-      selectable
-      accessibilityLiveRegion="assertive"
-      accessibilityRole="alert"
-      style={{ ...type.subhead, color: colors.onBackdrop }}
-    >
-      {message}
-    </Text>
-  );
-}
-
 /** Six boxes over one hidden field, so one-time-code autofill fills them all at once. */
 function OtpInput({
+  rejections,
   accessibilityHint,
   accessibilityLabel,
   disabled,
@@ -955,6 +971,7 @@ function OtpInput({
   onSubmitEditing,
   value,
 }: {
+  rejections: number;
   accessibilityHint?: string;
   accessibilityLabel: string;
   disabled: boolean;
@@ -966,8 +983,11 @@ function OtpInput({
   onSubmitEditing: () => void;
   value: string;
 }) {
+  const shake = useRejectionShake(rejections);
   return (
-    <View style={{ minHeight: ROW_MIN_HEIGHT, position: "relative", width: "100%" }}>
+    <Reanimated.View
+      style={[{ minHeight: ROW_MIN_HEIGHT, position: "relative", width: "100%" }, shake]}
+    >
       <View
         pointerEvents="none"
         style={{
@@ -987,7 +1007,11 @@ function OtpInput({
                 alignItems: "center",
                 aspectRatio: 1,
                 backgroundColor: colors.onBackdropWell,
-                borderColor: error || active ? colors.onBackdrop : "transparent",
+                borderColor: error
+                  ? colors.onBackdropDestructive
+                  : active
+                    ? colors.onBackdrop
+                    : "transparent",
                 borderCurve: "continuous",
                 borderRadius: radius.control,
                 borderWidth: 2,
@@ -1042,6 +1066,6 @@ function OtpInput({
         textContentType="oneTimeCode"
         value={value}
       />
-    </View>
+    </Reanimated.View>
   );
 }

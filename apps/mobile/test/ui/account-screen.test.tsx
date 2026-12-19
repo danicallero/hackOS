@@ -383,7 +383,7 @@ describe("account removal UI flow", () => {
     });
   });
 
-  it("keeps deletion to two screens and shows verification errors inline", async () => {
+  it("keeps deletion to two screens and shows verification errors as a toast", async () => {
     const user = userEvent.setup();
     await renderMobile(<DeleteAccountScreen />);
 
