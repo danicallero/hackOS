@@ -47,6 +47,7 @@ export function CreateEnterpriseModal({
       kind: "sponsor",
       visibility: "hidden",
       availableFrom: "",
+      representativeLimit: "",
     },
   });
   const { reset } = form;
