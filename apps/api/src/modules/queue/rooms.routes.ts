@@ -718,7 +718,11 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     "/api/queue/rooms/:roomId/pause",
     {
       preHandler: [
-        requireRoomJudgeOrCapability(CAPABILITIES.QUEUE_OPERATE, CAPABILITIES.JUDGE_PANEL),
+        requireRoomJudgeOrCapability(
+          CAPABILITIES.QUEUE_OPERATE,
+          CAPABILITIES.JUDGE_PANEL,
+          CAPABILITIES.QUEUE_ADMIN,
+        ),
         idempotencyGuard,
       ],
       config: {
@@ -731,7 +735,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Pause a room",
         description:
-          "Called teams go back to the top of their challenge queue in arrival order without a no-show penalty; teams already in the room or presenting finish normally, and call-next skips the room until it resumes. Repeating it on a paused room is a no-op (H35).",
+          "Called teams go back to the top of their challenge queue in arrival order without a no-show penalty; teams already in the room or presenting finish normally, and call-next skips the room until it resumes. Repeating it on a paused room is a no-op. Allowed for queue operators, queue administrators, panel judges and judges of the room's enterprise (H35).",
         params: roomIdParam,
       },
     },
@@ -746,7 +750,11 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     "/api/queue/rooms/:roomId/resume",
     {
       preHandler: [
-        requireRoomJudgeOrCapability(CAPABILITIES.QUEUE_OPERATE, CAPABILITIES.JUDGE_PANEL),
+        requireRoomJudgeOrCapability(
+          CAPABILITIES.QUEUE_OPERATE,
+          CAPABILITIES.JUDGE_PANEL,
+          CAPABILITIES.QUEUE_ADMIN,
+        ),
         idempotencyGuard,
       ],
       config: {
@@ -759,7 +767,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Resume a room",
         description:
-          "Reopens a paused room and refills its waiting area immediately instead of waiting for the next pump tick (H35).",
+          "Reopens a paused room and refills its waiting area immediately instead of waiting for the next pump tick. Allowed for the same callers as pause (H35).",
         params: roomIdParam,
       },
     },

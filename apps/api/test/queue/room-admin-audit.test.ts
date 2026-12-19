@@ -51,4 +51,17 @@ describe("room administration audit (H53)", () => {
     expect((await send("POST", `/api/queue/rooms/${roomId}/resume`)).statusCode).toBe(200);
     expect(await auditActions(roomId)).toEqual(["pause", "resume"]);
   });
+
+  it("lets queue:admin alone pause and resume a room (H35, #1675)", async () => {
+    const roomId = await createRoom();
+    const roomAdmin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const post = (action: "pause" | "resume") =>
+      app.inject({
+        method: "POST",
+        url: `/api/queue/rooms/${roomId}/${action}`,
+        headers: asUser(roomAdmin),
+      });
+    expect((await post("pause")).json()).toEqual({ roomId, isPaused: true });
+    expect((await post("resume")).json()).toEqual({ roomId, isPaused: false });
+  });
 });
