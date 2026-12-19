@@ -30,7 +30,7 @@ import type {
 
 const COLUMNS = `id, name, website, logo_url,
   COALESCE(logo_negative_url, logo_url) AS logo_negative_url, description, description_i18n, priority, kind, position,
-  visibility, available_from, director_id, stand_scannable, created_at`;
+  visibility, available_from, director_id, stand_scannable, representative_limit, created_at`;
 
 const COLUMN_FOR: Record<string, string> = {
   name: "name",
@@ -43,6 +43,7 @@ const COLUMN_FOR: Record<string, string> = {
   kind: "kind",
   visibility: "visibility",
   availableFrom: "available_from",
+  representativeLimit: "representative_limit",
 };
 
 // Enterprises have no marker column of their own. A marker is inherited from
@@ -333,7 +334,12 @@ export async function updateEnterprise(
         entityType: "enterprise",
         entityId: id,
         action: "updated",
-        after: { fields: Object.keys(body) },
+        after: {
+          fields: Object.keys(body),
+          ...(body.representativeLimit !== undefined
+            ? { representativeLimit: body.representativeLimit }
+            : {}),
+        },
       });
       return rows[0];
     });

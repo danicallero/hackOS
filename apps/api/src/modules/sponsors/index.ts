@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { registerMerchRoutes } from "./merch.js";
 import { registerMerchHistoryRoutes } from "./merch-history.js";
 import { registerSponsorPageRoutes } from "./pages.js";
+import { registerRepresentativeInviteRoutes } from "./representative-invites.js";
 import { registerSponsorRoutes } from "./routes.js";
 import { registerSharedChallengeRoutes } from "./shared-challenges.js";
 
@@ -12,6 +13,7 @@ import { registerSharedChallengeRoutes } from "./shared-challenges.js";
  */
 export async function registerSponsorsModule(app: FastifyInstance): Promise<void> {
   registerSponsorRoutes(app);
+  registerRepresentativeInviteRoutes(app);
   registerMerchRoutes(app);
   registerSponsorPageRoutes(app);
   registerSharedChallengeRoutes(app);

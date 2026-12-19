@@ -22,6 +22,8 @@ export interface Enterprise {
   director_id: number | null;
   /** #935: attendees can collect this stand by scanning it (staff-controlled). */
   stand_scannable: boolean;
+  /** H43: most representatives the company may have; null is unlimited. */
+  representative_limit: number | null;
   created_at: string;
 }
 

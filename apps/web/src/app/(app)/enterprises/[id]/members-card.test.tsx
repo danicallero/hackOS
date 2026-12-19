@@ -11,7 +11,12 @@ vi.mock("@/hooks/use-live-query", () => ({
     return { data: people, error: null, refetch: vi.fn() };
   },
 }));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    language: "en",
+  }),
+}));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
@@ -37,8 +42,16 @@ afterEach(() => {
   node.remove();
 });
 
-const render = (canManage: boolean) =>
-  act(async () => root.render(<MembersCard enterpriseId={7} canManage={canManage} />));
+const render = (canManage: boolean, representativeLimit: number | null = null) =>
+  act(async () =>
+    root.render(
+      <MembersCard
+        enterpriseId={7}
+        canManage={canManage}
+        representativeLimit={representativeLimit}
+      />,
+    ),
+  );
 const removeButtons = () =>
   [...node.querySelectorAll("li button")] as unknown as HTMLButtonElement[];
 const removed = () => vi.mocked(api.delete).mock.calls.map(([path]) => path);
@@ -59,5 +72,25 @@ describe("company members (H43, H46)", () => {
     expect(node.textContent).not.toContain("addMemberLabel");
     await click(removeButtons()[0]!);
     expect(removed()).toEqual(["/api/enterprises/7/judges/2"]);
+  });
+
+  it("counts representatives against the limit, leaving outside people out", async () => {
+    await render(true, 3);
+    expect(node.textContent).toContain('representativeCount {"count":1,"limit":3}');
+  });
+
+  it("shows no count when the company is unlimited", async () => {
+    await render(true);
+    expect(node.textContent).not.toContain("representativeCount");
+  });
+
+  it("stops a representative creating links at the limit", async () => {
+    await render(false, 1);
+    await click([...node.querySelectorAll("button")].find((b) => b.textContent === "inviteLink")!);
+    const create = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "createLink",
+    );
+    expect(create?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("representativeLimitReached");
   });
 });

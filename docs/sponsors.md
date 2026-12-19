@@ -96,3 +96,11 @@ or not sharing is enabled.
 
 Activities sharing is outside this release. Adding it later should use a
 separate page key and independent switch; H73 is also deferred.
+
+## Representative invitations (H8, H43)
+
+Representatives can invite colleagues from their company’s Members section. Each new role-free sponsor link expires after seven days or ten redemptions; representatives can copy or withdraw any listed active link. Creating another link does not invalidate existing links, so each can be withdrawn independently. Redemption links the claimant to that company using the existing user-invite flow. The enterprise-access policy permits a representative to manage only their own companies and sponsor managers within their existing scope; creation and withdrawal are audited transactionally, and creation supports idempotent retries. The list excludes links with assigned roles, unlimited expiry or unlimited redemptions. Staff invitation management remains unchanged.
+
+### Representative limit (H43, H46)
+
+Sponsor managers can cap how many representatives a company has from the company's details dialog (`enterprises.representative_limit`, empty means unlimited); the change is audited with the update. With a cap set, the Members section shows how many representatives the company has against it. The cap only bounds links a representative created (`user_invite_links.created_by_representative`): while the company is at or over it, representatives cannot create links (the action is disabled with the reason, and the API answers 409 `representative_limit_reached`), and their existing links cannot be redeemed. The claim page says the company reached its limit and to contact the organisation. Links the organisation creates, including through the same company route, and members staff add by hand always seat the person. Redemption locks the company row before counting, so concurrent claims for the last seat have exactly one winner; someone already representing the company takes no new seat. Lowering the cap keeps every existing member.

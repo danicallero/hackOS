@@ -260,7 +260,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         body: updateEnterpriseBody,
         summary: "Update a scoped enterprise",
         description:
-          "Sponsor representatives may update their profile fields; global administrators may update all enterprise fields (H44). `descriptionI18n` ({en, es, gl}) sets the per-language description and overwrites `description` with its first non-empty translation (en, es, gl); all-empty clears both.",
+          "Sponsor representatives may update their profile fields; global administrators may update all enterprise fields (H44), including `representativeLimit`, the most representatives the company may have (null is unlimited; H43). The limit bounds only links its representatives create; lowering it keeps existing members. `descriptionI18n` ({en, es, gl}) sets the per-language description and overwrites `description` with its first non-empty translation (en, es, gl); all-empty clears both.",
       },
     },
     async (req) => {

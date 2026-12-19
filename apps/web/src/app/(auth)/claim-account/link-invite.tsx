@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthCard, OrDivider } from "@/components/auth/auth-card";
@@ -8,6 +9,7 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { NO_SHIRT_SIZE, ShirtSizeSelect } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
+import { apiErrorReason } from "@/lib/api-error-reason";
 import { signOut } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
@@ -17,6 +19,9 @@ import { toast } from "@/lib/toast";
 import type { InviteLookup, Me } from "@/lib/types";
 
 function linkErrorText(error: ApiError, t: Translate): string {
+  if (apiErrorReason(error) === ERROR_REASONS.REPRESENTATIVE_LIMIT_REACHED) {
+    return t("apiError_representative_limit_reached");
+  }
   if (error.status === 403) return t("inviteEmailMismatch");
   if (error.status === 404 || error.status === 409) return t("inviteUnavailable");
   const field = (error.details as { field?: unknown } | undefined)?.field;
