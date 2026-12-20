@@ -92,10 +92,12 @@ export function useSlotAssignment(
 
 /** Taking a slot from the company that holds it asks first. */
 export function ConfirmSlotTakeaway({
+  open,
   assignment,
   onCancel,
   onConfirm,
 }: {
+  open: boolean;
   assignment: Pick<ReturnType<typeof useSlotAssignment>, "enterpriseId" | "claim">;
   onCancel: () => void;
   onConfirm: () => void;
@@ -104,7 +106,7 @@ export function ConfirmSlotTakeaway({
   const releasing = assignment.enterpriseId === null;
   return (
     <AlertModal
-      open
+      open={open}
       title={t(releasing ? "slotReleaseTitle" : "slotReassignTitle")}
       description={
         releasing

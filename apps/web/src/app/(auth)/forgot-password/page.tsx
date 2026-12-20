@@ -59,7 +59,6 @@ function ForgotPasswordForm() {
   if (sent) {
     return (
       <AuthCard
-        centered
         title={t("checkEmail")}
         headingRef={confirmationHeading}
         description={t("resetEmailSent")}

@@ -12,8 +12,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -351,21 +350,7 @@ export function PublicProfileCard({
   const _hasCv = profile.cv !== null;
   return (
     <form id={formId} className="@container min-w-0" onSubmit={onSubmit}>
-      <SectionCard
-        footerClassName="justify-start"
-        stickyFooter={!onboarding}
-        bodyClassName={onboarding && "pt-0"}
-        variant="plain"
-        footer={
-          onboarding ? undefined : (
-            <FormActions
-              pending={pending}
-              disabled={!dirty || photoBusy}
-              state={saveError ? "error" : dirty ? "unsaved" : "saved"}
-            />
-          )
-        }
-      >
+      <div className="space-y-(--space-within-section)">
         {saveError && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
@@ -382,30 +367,9 @@ export function PublicProfileCard({
           )}
           {onboarding ? (
             !editing && (
-              <div className="space-y-5">
-                <JourneyPoints
-                  points={[
-                    {
-                      id: "scan",
-                      icon: ScanIcon,
-                      title: t("publicProfileWhy1Title"),
-                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
-                    },
-                    {
-                      id: "choose",
-                      icon: ToggleRightIcon,
-                      title: t("publicProfileWhy2Title"),
-                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
-                    },
-                    {
-                      id: "screens",
-                      icon: MonitorIcon,
-                      title: t("publicProfileWhy3Title"),
-                      body: t("publicProfileWhy3Body"),
-                    },
-                  ]}
-                />
-                <section aria-labelledby="networking-question" className="space-y-3 pt-2">
+              // The question leads the column, as on every question step; why follows the answers.
+              <div className="space-y-6">
+                <section aria-labelledby="networking-question" className="space-y-3">
                   <h2
                     ref={partHeading}
                     tabIndex={-1}
@@ -442,6 +406,28 @@ export function PublicProfileCard({
                     }}
                   />
                 </section>
+                <JourneyPoints
+                  points={[
+                    {
+                      id: "scan",
+                      icon: ScanIcon,
+                      title: t("publicProfileWhy1Title"),
+                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
+                    },
+                    {
+                      id: "choose",
+                      icon: ToggleRightIcon,
+                      title: t("publicProfileWhy2Title"),
+                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
+                    },
+                    {
+                      id: "screens",
+                      icon: MonitorIcon,
+                      title: t("publicProfileWhy3Title"),
+                      body: t("publicProfileWhy3Body"),
+                    },
+                  ]}
+                />
               </div>
             )
           ) : (
@@ -535,7 +521,19 @@ export function PublicProfileCard({
             </fieldset>
           )}
         </fieldset>
-      </SectionCard>
+      </div>
+      {!onboarding && (
+        <ContextualSaveBar
+          dirty={dirty}
+          pending={pending}
+          disabled={photoBusy}
+          onDiscard={() => {
+            idempotencyKey.current = null;
+            setSaveError(null);
+            setEdits(null);
+          }}
+        />
+      )}
       {onboarding && phase === "shows" && (
         <JourneyDock
           onBack={onboarding.published ? undefined : () => setPhase("why")}
@@ -660,7 +658,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   loading={busy === "upload"}
                   disabled={busy !== null}
                   aria-describedby={hintId}
@@ -672,7 +669,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   loading={busy === "remove"}
                   disabled={busy !== null}
                   onClick={remove}
@@ -687,7 +683,6 @@ function CvField({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             loading={busy === "upload"}
             disabled={busy !== null}
             aria-describedby={hintId}

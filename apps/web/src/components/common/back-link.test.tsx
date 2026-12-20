@@ -63,7 +63,7 @@ describe("BackLink (record back navigation)", () => {
     window.history.pushState(null, "", "/users?search=ana&page=2");
     window.history.pushState(null, "", "/users/7");
     const anchor = render();
-    expect(anchor.textContent).toBe("Users");
+    expect(anchor.getAttribute("title")).toBe("Users");
     expect(anchor.getAttribute("aria-label")).toBe("backToParent:Users");
     const event = click(anchor);
     expect(event.defaultPrevented).toBe(true);
@@ -97,13 +97,13 @@ describe("BackLink (record back navigation)", () => {
     window.history.pushState(null, "", "/companies/7");
     const companyBack = render("/event");
     expect(companyBack.getAttribute("href")).toBe("/people/42");
-    expect(companyBack.textContent).toBe("Ana Pérez");
+    expect(companyBack.getAttribute("title")).toBe("Ana Pérez");
     expect(click(companyBack).defaultPrevented).toBe(true);
     main.querySelector("h1")!.textContent = "GPUL";
     act(() => window.history.pushState(null, "", "/people/43"));
     const personBack = render("/people");
     expect(personBack.getAttribute("href")).toBe("/companies/7");
-    expect(personBack.textContent).toBe("GPUL");
+    expect(personBack.getAttribute("title")).toBe("GPUL");
     expect(click(personBack).defaultPrevented).toBe(true);
     expect(back).toHaveBeenCalledTimes(2);
     main.remove();
@@ -118,7 +118,7 @@ describe("BackLink (record back navigation)", () => {
     window.history.pushState(null, "", "/enterprises/14");
     const anchor = render("/enterprises");
     expect(anchor.getAttribute("href")).toBe("/enterprises");
-    expect(anchor.textContent).toBe("Users");
+    expect(anchor.getAttribute("title")).toBe("Users");
   });
 
   it("does not trust an entry that a replace navigation overwrote", () => {

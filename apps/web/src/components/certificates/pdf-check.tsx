@@ -46,7 +46,7 @@ export function PdfCheck({ code }: { code?: string }) {
 
   return (
     <>
-      <Button asChild variant="outline" size="sm" loading={result?.kind === "checking"}>
+      <Button asChild variant="outline" loading={result?.kind === "checking"}>
         <label>
           {t("certificateCheckFile")}
           <input

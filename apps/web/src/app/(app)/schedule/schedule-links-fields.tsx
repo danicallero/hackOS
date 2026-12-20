@@ -216,7 +216,6 @@ function SortableRows({
                       <span className="min-w-0 flex-1 truncate px-1 text-sm">{name}</span>
                       <IconButton
                         label={`${t("moveUp")}: ${name}`}
-                        size="icon-sm"
                         variant="ghost"
                         disabled={index === 0}
                         onClick={() => move(index, index - 1)}
@@ -225,7 +224,6 @@ function SortableRows({
                       </IconButton>
                       <IconButton
                         label={`${t("moveDown")}: ${name}`}
-                        size="icon-sm"
                         variant="ghost"
                         disabled={index === ids.length - 1}
                         onClick={() => move(index, index + 1)}
@@ -234,7 +232,6 @@ function SortableRows({
                       </IconButton>
                       <IconButton
                         label={`${removeLabel}: ${name}`}
-                        size="icon-sm"
                         variant="ghost"
                         onClick={() => onChange(ids.filter((x) => x !== id))}
                       >

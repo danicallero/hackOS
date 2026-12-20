@@ -112,7 +112,7 @@ for (const editable of [true, false]) {
       await expect(page.getByRole("button", { name: "Edit project", exact: true })).toHaveCount(0);
       return;
     }
-    // #1484: the destructive label starts at the content edge shared with the heading.
+    // #1484: the destructive label starts at the content edge, where the title row's way back starts.
     const edge = async (locator: ReturnType<typeof page.locator>) =>
       locator.evaluate((node) => {
         const range = document.createRange();
@@ -120,7 +120,7 @@ for (const editable of [true, false]) {
         return Math.round(range.getBoundingClientRect().left);
       });
     expect(await edge(page.getByRole("button", { name: "Delete project", exact: true }))).toBe(
-      await edge(page.getByRole("heading", { name: "Neural Beans", exact: true })),
+      Math.round((await page.locator("[data-back-link]").boundingBox())?.x ?? -1),
     );
     await page.getByRole("button", { name: "Edit project", exact: true }).click();
     const name = page.getByRole("textbox", { name: "What did you build?" });
@@ -282,7 +282,8 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   await expect(submit).toBeVisible();
   await expect(edit).toBeVisible();
   const [submitBox, editBox] = [await submit.boundingBox(), await edit.boundingBox()];
-  expect(submitBox?.x).toBeLessThan(editBox?.x ?? 0);
+  // docs/ui-standard.md §3: the one primary action sits at the header's trailing edge.
+  expect(submitBox?.x).toBeGreaterThan(editBox?.x ?? Number.POSITIVE_INFINITY);
   await mkdir("artifacts/project-workspace", { recursive: true });
   await page.screenshot({
     path: `artifacts/project-workspace/draft-actions-${info.project.name}.png`,

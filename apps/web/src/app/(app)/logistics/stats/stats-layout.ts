@@ -1,4 +1,4 @@
-import type { StatTone } from "@/components/common/stat-card";
+import type { PanelTone as StatTone } from "@/components/common/chart-panel";
 import type { StatsChartType } from "./stats-chart";
 
 const CHART_TYPES: StatsChartType[] = ["bar", "pie", "line", "globe"];

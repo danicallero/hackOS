@@ -43,7 +43,7 @@ function OptionLoadError({
   return (
     <div id={id} className="flex items-center justify-between gap-3" role="alert">
       <p className="text-destructive text-sm">{message}</p>
-      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+      <Button type="button" variant="outline" onClick={onRetry}>
         {t("retry")}
       </Button>
     </div>
@@ -53,14 +53,22 @@ function OptionLoadError({
 export function InviteUserDialog({
   onChanged,
   sponsorOnly = false,
+  open: openedElsewhere,
+  onOpenChange,
 }: {
   onChanged?: (method: Method) => void;
   /** Sponsor managers without invites:manage create sponsor links only (#929). */
   sponsorOnly?: boolean;
+  /** Opened from another control (a phone's header menu); the panel then has no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useLocale();
   const copy = useCopyToClipboard();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = openedElsewhere !== undefined;
+  const open = controlled ? openedElsewhere : ownOpen;
+  const setOpen = (next: boolean) => (controlled ? onOpenChange?.(next) : setOwnOpen(next));
   const initialMethod: Method = sponsorOnly ? "link" : "email";
   const [method, setMethod] = useState<Method>(initialMethod);
   const [email, setEmail] = useState("");
@@ -217,10 +225,12 @@ export function InviteUserDialog({
         if (!next) reset();
       }}
       trigger={
-        <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
-          <UserPlusIcon className="size-4" aria-hidden="true" />
-          <span className="max-sm:sr-only">{t("inviteUser")}</span>
-        </Button>
+        controlled ? undefined : (
+          <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
+            <UserPlusIcon className="size-4" aria-hidden="true" />
+            <span className="max-sm:sr-only">{t("inviteUser")}</span>
+          </Button>
+        )
       }
       className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
       icon={method === "email" ? EnvelopeSimpleIcon : LinkIcon}

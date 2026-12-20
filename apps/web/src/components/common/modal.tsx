@@ -10,6 +10,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+
+export { dialogIconButtonClass } from "@/components/ui/dialog";
+
 import { cn } from "@/lib/utils";
 
 const SIZES = {
@@ -29,6 +32,7 @@ export function Modal({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  onKeyDown,
   trigger,
   title,
   description,
@@ -45,6 +49,7 @@ export function Modal({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
+  onKeyDown?: React.ComponentProps<typeof DialogContent>["onKeyDown"];
   trigger?: React.ReactNode;
   title: string;
   description?: string;
@@ -70,6 +75,7 @@ export function Modal({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         onCloseAutoFocus={onCloseAutoFocus}
+        onKeyDown={onKeyDown}
         className={cn(SIZES[size], className)}
         floatingContent={floatingContent}
         floatingFocus={floatingFocus}

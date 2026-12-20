@@ -63,7 +63,6 @@ export function OptionsEditor({
               <IconButton
                 type="button"
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground hover:text-destructive shrink-0"
                 onClick={() => remove(i)}
                 label={t("removeOption")}
@@ -99,13 +98,7 @@ export function OptionsEditor({
           </div>
         );
       })}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={add}
-        className="text-muted-foreground"
-      >
+      <Button type="button" variant="ghost" onClick={add} className="text-muted-foreground">
         <PlusIcon aria-hidden="true" className="size-4" />
         {t("addOption")}
       </Button>

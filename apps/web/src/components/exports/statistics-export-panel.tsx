@@ -18,7 +18,16 @@ interface StatisticsScope {
   name: string;
 }
 
-export function StatisticsExportPanel({ trigger }: { trigger?: ReactNode }) {
+export function StatisticsExportPanel({
+  trigger,
+  open,
+  onOpenChange,
+}: {
+  /** `null` when the page opens the panel itself through `open`. */
+  trigger?: ReactNode | null;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { t } = useLocale();
   const [scopes, setScopes] = useState<StatisticsScope[]>([]);
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
@@ -73,13 +82,17 @@ export function StatisticsExportPanel({ trigger }: { trigger?: ReactNode }) {
 
   return (
     <SidePanelEditor
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
-        trigger ?? (
-          <Button variant="outline">
-            <DownloadSimpleIcon aria-hidden="true" />
-            {t("export")}
-          </Button>
-        )
+        trigger === null
+          ? undefined
+          : (trigger ?? (
+              <Button variant="outline">
+                <DownloadSimpleIcon aria-hidden="true" />
+                {t("export")}
+              </Button>
+            ))
       }
       title={t("statisticsExportTitle")}
       footer={

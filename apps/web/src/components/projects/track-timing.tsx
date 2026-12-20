@@ -3,7 +3,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,19 +80,12 @@ export function TrackTiming({
           label={t("judgingTrackTiming")}
           title={t("judgingTrackTiming")}
           variant="ghost"
-          size="icon-sm"
           onClick={() => setOpen(true)}
         >
           <PencilSimpleIcon aria-hidden="true" className="size-4" />
         </IconButton>
       ) : (
-        <Button
-          type="button"
-          ref={triggerRef}
-          variant="outline"
-          size="sm"
-          onClick={() => setOpen(true)}
-        >
+        <Button type="button" ref={triggerRef} variant="outline" onClick={() => setOpen(true)}>
           {t("judgingTrackTiming")}
         </Button>
       )}
@@ -132,7 +125,7 @@ export function TrackTiming({
       >
         <div className="space-y-6">
           <p className="text-sm text-pretty">{t("judgingTimingShared")}</p>
-          <SectionCard title={t("judgingTimingGoal")}>
+          <PageSection title={t("judgingTimingGoal")}>
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="row-span-2 grid grid-rows-subgrid gap-2">
                 <label className="type-label" htmlFor="track-target">
@@ -163,9 +156,9 @@ export function TrackTiming({
                 />
               </div>
             </div>
-          </SectionCard>
+          </PageSection>
           {timing && (
-            <SectionCard title={t("judgingTimingObserved")}>
+            <PageSection title={t("judgingTimingObserved")}>
               <dl className="grid items-start gap-4 sm:grid-cols-2 tabular-nums">
                 <div className="space-y-1">
                   <dt className="type-meta">{t("judgingPresentationAverage")}</dt>
@@ -200,10 +193,10 @@ export function TrackTiming({
                   <dd className="text-sm font-medium">{Number(timing.sample_count)}</dd>
                 </div>
               </dl>
-              <p className="text-sm text-muted-foreground text-pretty">
+              <p className="pt-3 text-sm text-muted-foreground text-pretty">
                 {t("judgingPreparationMeasured")}
               </p>
-            </SectionCard>
+            </PageSection>
           )}
           {error && <ContextualError message={error} onRetry={load} />}
         </div>

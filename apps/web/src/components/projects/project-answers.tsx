@@ -61,7 +61,7 @@ export function ProjectAnswers({
           }
         >
           {group.section && (
-            <h2 className="font-display text-xl">
+            <h2 className="type-section-title">
               {group.section.title[language] || group.section.title.en}
             </h2>
           )}
@@ -108,7 +108,7 @@ export function ProjectAnswers({
                           {files
                             .filter((file) => !file.mimeType.startsWith("image/"))
                             .map((file) => (
-                              <Button key={file.objectKey} asChild variant="outline" size="sm">
+                              <Button key={file.objectKey} asChild variant="outline">
                                 <a
                                   href={projectAssetUrl(file.url)}
                                   target="_blank"
@@ -129,7 +129,7 @@ export function ProjectAnswers({
                         </ReactMarkdown>
                       </div>
                     ) : url ? (
-                      <Button asChild variant="outline" size="sm">
+                      <Button asChild variant="outline">
                         <a href={url} target="_blank" rel="noreferrer">
                           {label}
                           <ArrowSquareOutIcon aria-hidden="true" />

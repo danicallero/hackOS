@@ -469,7 +469,6 @@ export function ApplicationExportPanel({
                 >
                   <Button
                     type="button"
-                    size="sm"
                     role="radio"
                     aria-checked={byList}
                     variant={byList ? "secondary" : "outline"}
@@ -479,7 +478,6 @@ export function ApplicationExportPanel({
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
                     role="radio"
                     aria-checked={!byList}
                     variant={byList ? "outline" : "secondary"}
@@ -503,17 +501,11 @@ export function ApplicationExportPanel({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
                         onClick={() => setSelectedStatuses([...EXPORT_STATUSES])}
                       >
                         {t("allStatuses")}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSelectedStatuses([])}
-                      >
+                      <Button type="button" variant="ghost" onClick={() => setSelectedStatuses([])}>
                         {t("clear")}
                       </Button>
                     </div>
@@ -601,7 +593,6 @@ export function ApplicationExportPanel({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     onClick={() =>
                       setSelectedFields(
                         fieldOptions.map((option) => option.id).filter((id) => !isLocked(id)),
@@ -610,12 +601,7 @@ export function ApplicationExportPanel({
                   >
                     {t("selectAll")}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedFields([])}
-                  >
+                  <Button type="button" variant="ghost" onClick={() => setSelectedFields([])}>
                     {t("clear")}
                   </Button>
                 </div>
@@ -692,11 +678,9 @@ export function ApplicationExportPanel({
                           <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
-                            className="min-h-11 shrink-0"
+                            className="shrink-0"
                             aria-expanded={expanded}
                             aria-controls={groupId}
-                            aria-label={`${t("applicationExportChooseFields")}: ${group.label}`}
                             disabled={fieldSearch.trim().length > 0}
                             onClick={(event) => {
                               const button = event.currentTarget;
@@ -715,7 +699,10 @@ export function ApplicationExportPanel({
                               });
                             }}
                           >
-                            {t("applicationExportChooseFields")}
+                            <span className="sr-only">
+                              {`${t("applicationExportChooseFields")}: ${group.label}`}
+                            </span>
+                            <span aria-hidden="true">{t("applicationExportChooseFields")}</span>
                             <CaretDownIcon
                               aria-hidden="true"
                               className={expanded ? "rotate-180" : ""}

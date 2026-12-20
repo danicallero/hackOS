@@ -1,27 +1,31 @@
 "use client";
 
-// The room's right column (H36-H39): who is presenting, their project, and
-// the presentation clock.
+import { useState } from "react";
+
+// The stage while a team is in the room (H32, H33, H36-H39): who it is, their
+// project and team at a glance, and the presentation clock.
 
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
-import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import Link from "next/link";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { QueueStatusDot } from "@/components/common/queue-status-badge";
+import { IconButton } from "@/components/common/icon-button";
+import { LaneSection } from "@/components/common/live-bar";
+import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -37,7 +41,6 @@ import type { QueueEntry } from "@/lib/queue";
 import { cn } from "@/lib/utils";
 import { challengeName, entryLabel, secondsLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
-import { JudgingEmptyState } from "./judging-empty-state";
 import { useJudgingSource } from "./judging-source";
 
 /** Opens the link in a new tab, then lets the evaluation window follow so it ends up in front. */
@@ -55,114 +58,80 @@ function openProjectLink(
 export function PresentationPanel({
   entry,
   challenge,
-  waitingRoomCount,
-  firstCalledEntry,
-  isPaused,
-  isFinished,
-  canViewResults,
   canJudge,
-  canOperate,
-  canPause,
   busy,
   preparationSeconds,
-  presentationSeconds,
   detailsOpen,
   onExternalOpen,
-  onResume,
   onEntryAction,
 }: {
-  entry: QueueEntry | null;
+  entry: QueueEntry;
   challenge: Challenge | null;
-  waitingRoomCount: number;
-  /** Front of the waiting room (status `called`) — powers the "bring in next" shortcut. */
-  firstCalledEntry: QueueEntry | null;
-  isPaused: boolean;
-  /** The queue had teams and none is left to evaluate (H40). */
-  isFinished: boolean;
-  canViewResults: boolean;
   canJudge: boolean;
-  canOperate: boolean;
-  canPause: boolean;
   busy: string | null;
   /** Track's configured preparation allowance; null until loaded. */
   preparationSeconds: number | null;
-  /** Track's maximum presentation time; null until loaded. */
-  presentationSeconds: number | null;
   detailsOpen?: boolean;
   /** Fired when a link leaves for another tab, so the evaluation can follow in its own window. */
   onExternalOpen?: () => void;
-  onResume: () => void;
   onEntryAction: (
     entry: QueueEntry,
-    action:
-      | "pause-timer"
-      | "resume-timer"
-      | "start"
-      | "complete"
-      | "send-back"
-      | "bring-in"
-      | "notify-enter",
+    action: "pause-timer" | "resume-timer" | "start" | "send-back",
     body: Record<string, unknown> | undefined,
     label: string,
   ) => void;
 }) {
   const { t } = useLocale();
-  const { projectHref } = useJudgingSource();
-  const isPresenting = entry?.status === "presenting";
-  const isReady = entry?.status === "in_room";
+  const isPresenting = entry.status === "presenting";
+  const isReady = entry.status === "in_room";
   // H33 (#59): a team that already reached the room or the stage can be sent
   // back to the top of the waiting room. This is a judging decision, so it only
   // lives here in the Judging Panel — never in the Queue Operations view.
   const canSendBack = isPresenting || isReady;
   // #926: one derivation of the clock action, gated by the shared state machine.
-  const nextTimerAction = entry?.presentation_paused_at ? "resume-timer" : "pause-timer";
-  const timerAction =
-    entry && canTransition(entry.status, nextTimerAction) ? nextTimerAction : null;
+  const nextTimerAction = entry.presentation_paused_at ? "resume-timer" : "pause-timer";
+  const timerAction = canTransition(entry.status, nextTimerAction) ? nextTimerAction : null;
   const timerLabel =
     timerAction === "resume-timer" ? "resumePresentationTimer" : "pausePresentationTimer";
 
+  const [confirmSendBack, setConfirmSendBack] = useState(false);
   return (
-    <Surface
-      padding="none"
-      {...judgingAnchor(JUDGING_ANCHORS.project, entry?.id)}
-      className={cn(
-        "flex min-h-0 flex-col overflow-hidden xl:h-full",
-        entry && "border-primary/30",
-      )}
+    <LaneSection
+      {...judgingAnchor(JUDGING_ANCHORS.project, entry.id)}
+      title={t("judgingInRoom")}
+      action={
+        <div className="flex items-center gap-3">
+          <StatusBadge tone={isPresenting ? "success" : "info"}>
+            {t(isPresenting ? "judgingStepPresenting" : "judgingStepInRoom")}
+          </StatusBadge>
+          {canSendBack && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
+                  variant="ghost"
+                  size="icon-xs"
+                  label={t("moreActions")}
+                  disabled={!canJudge || busy != null}
+                >
+                  <DotsThreeIcon aria-hidden="true" weight="bold" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setConfirmSendBack(true)}>
+                  {t("requeueWaitingRoom")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      }
     >
-      {entry ? (
-        <div className="shrink-0 space-y-3 border-b px-4 py-4">
-          <div className="flex min-h-8 items-center justify-between gap-3">
-            <h2 className="type-section-title truncate">{entryLabel(entry, t)}</h2>
-            <Button variant="outline" size="xs" asChild>
-              <a
-                {...judgingAnchor(JUDGING_ANCHORS.openProject, entry.id)}
-                href={projectHref(entry.repo_id)}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(event) =>
-                  openProjectLink(event, projectHref(entry.repo_id), onExternalOpen)
-                }
-              >
-                <ArrowSquareOutIcon aria-hidden="true" />
-                {t("openProject")}
-              </a>
-            </Button>
-          </div>
-          <div className="space-y-1" {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)}>
-            {(isReady || isPresenting) && (
-              <PreparationTimer
-                enteredAt={entry.room_entered_at ?? null}
-                startedAt={entry.presentation_started_at}
-                scheduledSeconds={preparationSeconds}
-              />
-            )}
-
-            {isReady && presentationSeconds != null && (
-              <PresentationTimer startedAt={null} totalMinutes={presentationSeconds / 60} />
-            )}
-
-            {isPresenting && (
+      <div data-enter key={entry.status} className="flex flex-col gap-4 pt-4">
+        <h2 className="text-2xl leading-8 font-semibold text-balance">{entryLabel(entry, t)}</h2>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)} className="min-w-0 flex-1">
+            {isPresenting ? (
               <PresentationTimer
                 startedAt={entry.presentation_started_at}
                 totalMinutes={
@@ -173,9 +142,15 @@ export function PresentationPanel({
                 pausedAt={entry.presentation_paused_at ?? null}
                 pausedSeconds={entry.presentation_paused_seconds ?? 0}
               />
+            ) : (
+              <PreparationTimer
+                enteredAt={entry.room_entered_at ?? null}
+                startedAt={entry.presentation_started_at}
+                scheduledSeconds={preparationSeconds}
+              />
             )}
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {timerAction ? (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
@@ -199,139 +174,36 @@ export function PresentationPanel({
                 onClick={() => onEntryAction(entry, "start", undefined, t("presentationStarted"))}
               >
                 <PlayIcon aria-hidden="true" className="size-4" />
-                {t("start")}
+                {t("startPresentation")}
               </Button>
-            )}
-            {canSendBack && (
-              <AlertModal
-                title={t("confirmSendBackTitle")}
-                description={t("confirmSendBackDescription")}
-                cancelLabel={t("cancel")}
-                confirmLabel={t("requeueWaitingRoom")}
-                autoClose
-                onConfirm={() =>
-                  onEntryAction(
-                    entry,
-                    "send-back",
-                    { reason: "Re-queued to waiting room" },
-                    t("teamSentBackWaiting"),
-                  )
-                }
-                trigger={
-                  <Button
-                    {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
-                    variant="outline"
-                    disabled={!canJudge || busy != null}
-                    loading={busy === `send-back-${entry.id}`}
-                  >
-                    <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
-                    {t("requeueWaitingRoom")}
-                  </Button>
-                }
-              />
             )}
           </div>
         </div>
-      ) : isFinished || isPaused ? null : (
-        <>
-          <div className="flex min-h-14 shrink-0 items-center justify-between gap-4 px-4 py-3">
-            <div className="min-w-0">
-              <h2 className="type-section-title truncate">{t("waitingForNextTeam")}</h2>
-              <p className="text-muted-foreground text-sm">{t("bringTeamPrompt")}</p>
-            </div>
-          </div>
-          <Separator />
-        </>
-      )}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {entry ? (
-          <ProjectInfo
-            entry={entry}
-            challenge={challenge}
-            detailsOpen={detailsOpen}
-            onExternalOpen={onExternalOpen}
-          />
-        ) : isFinished ? (
-          <JudgingEmptyState
-            icon={SealCheckIcon}
-            title={t("noTeamsLeftToEvaluate")}
-            action={
-              canViewResults && (
-                <Button size="sm" asChild>
-                  <Link href="/queue/reviews">{t("reviewsOverview")}</Link>
-                </Button>
-              )
-            }
-          />
-        ) : isPaused ? (
-          <JudgingEmptyState
-            icon={PauseIcon}
-            title={t("roomIsPaused")}
-            description={t("roomIsPausedDescription")}
-            action={
-              canPause && (
-                <Button
-                  size="sm"
-                  disabled={busy != null}
-                  loading={busy === "pause"}
-                  onClick={onResume}
-                >
-                  <PlayIcon aria-hidden="true" className="size-4" />
-                  {t("resume")}
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <JudgingEmptyState
-            icon={DoorOpenIcon}
-            title={t("noPresentationInProgress")}
-            description={waitingRoomCount > 0 ? t("teamsWaitingDoor") : t("callNextTeamPrompt")}
-            action={
-              <>
-                {firstCalledEntry && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={(!canOperate && !canJudge) || busy != null}
-                    loading={busy === `notify-enter-${firstCalledEntry.id}`}
-                    onClick={() =>
-                      onEntryAction(
-                        firstCalledEntry,
-                        "notify-enter",
-                        undefined,
-                        t("entranceNoticeSent"),
-                      )
-                    }
-                  >
-                    <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
-                    {t("callNextTeam")}
-                  </Button>
-                )}
-                {waitingRoomCount > 0 && firstCalledEntry && (
-                  <Button
-                    size="sm"
-                    disabled={!canJudge || busy != null}
-                    loading={busy === `bring-in-${firstCalledEntry.id}`}
-                    onClick={() =>
-                      onEntryAction(
-                        firstCalledEntry,
-                        "bring-in",
-                        undefined,
-                        t("teamBroughtInShort"),
-                      )
-                    }
-                  >
-                    <DoorOpenIcon aria-hidden="true" className="size-4" />
-                    {t("bringInNextTeam")}
-                  </Button>
-                )}
-              </>
-            }
-          />
-        )}
+        <AlertModal
+          open={confirmSendBack}
+          onOpenChange={setConfirmSendBack}
+          title={t("confirmSendBackTitle")}
+          description={t("confirmSendBackDescription")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("requeueWaitingRoom")}
+          autoClose
+          onConfirm={() =>
+            onEntryAction(
+              entry,
+              "send-back",
+              { reason: "Re-queued to waiting room" },
+              t("teamSentBackWaiting"),
+            )
+          }
+        />
+        <ProjectInfo
+          entry={entry}
+          challenge={challenge}
+          detailsOpen={detailsOpen}
+          onExternalOpen={onExternalOpen}
+        />
       </div>
-    </Surface>
+    </LaneSection>
   );
 }
 
@@ -348,7 +220,7 @@ function ProjectInfo({
   onExternalOpen?: () => void;
 }) {
   const { t, language } = useLocale();
-  const { api, cacheScope, useProjectActivity } = useJudgingSource();
+  const { api, cacheScope, projectHref, useProjectActivity } = useJudgingSource();
   const members = entry.repo_members ?? [];
   const resource = useServerResource(
     [`${cacheScope}-project`, entry.repo_id],
@@ -414,135 +286,86 @@ function ProjectInfo({
           ]
         : [];
 
+  const memberNames = members
+    .map((member) => `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email)
+    .filter(Boolean)
+    .join(", ");
+  const projectLink = { label: t("openProject"), href: projectHref(entry.repo_id) };
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {Boolean(resource.error) && (
         <ContextualError
           message={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
           onRetry={resource.reload}
         />
       )}
-      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
-        <Fact quiet label={t("membersLabel")}>
-          {members.length > 0 ? (
-            <ul>
-              {members.map((member, index) => (
-                <li key={member.email ?? index}>
-                  {`${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            "—"
-          )}
-        </Fact>
+      <nav
+        aria-label={t("projectLinks")}
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 pt-4 text-sm"
+      >
+        {[projectLink, ...links].map((link) => (
+          <a
+            key={link.href}
+            {...(link === projectLink ? judgingAnchor(JUDGING_ANCHORS.openProject, entry.id) : {})}
+            href={link.href}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+            onClick={(event) => openProjectLink(event, link.href, onExternalOpen)}
+          >
+            {link.label}
+            <ArrowSquareOutIcon aria-hidden="true" className="size-3.5" />
+          </a>
+        ))}
+        {activity && (
+          <span className="text-muted-foreground ml-auto inline-flex items-center gap-4 tabular-nums">
+            <span
+              className="inline-flex items-center gap-1.5"
+              title={t("githubCommits")}
+              role="img"
+              aria-label={`${t("githubCommits")}: ${activity.commits}`}
+            >
+              <GitCommitIcon aria-hidden="true" className="size-4" />
+              {activity.commits}
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5"
+              title={t("githubPullRequests")}
+              role="img"
+              aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
+            >
+              <GitPullRequestIcon aria-hidden="true" className="size-4" />
+              {activity.pullRequests}
+              {activity.merged > 0 && (
+                <span className="text-xs">
+                  ({activity.merged} {t("githubMerged")})
+                </span>
+              )}
+            </span>
+          </span>
+        )}
+      </nav>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">{t("membersLabel")}</dt>
+        <dd className="text-pretty">{memberNames}</dd>
         {queues.length > 0 && (
-          // A project can be in several challenges, in the same shared queue or not.
-          // The ones being judged now lead.
-          <Fact label={t("presentingFor")} className="sm:col-span-2">
-            <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          <>
+            <dt className="text-muted-foreground">{t("judgingChallenges")}</dt>
+            <dd className="text-pretty">
               {[...queues]
                 .sort((a, b) => Number(isNow(b)) - Number(isNow(a)))
-                .map((queue) => (
-                  <li key={queue.id} className="flex min-w-0 items-baseline justify-between gap-3">
-                    <span
-                      className={cn(
-                        "min-w-0 truncate",
-                        isNow(queue) ? "font-semibold" : "text-muted-foreground font-normal",
-                      )}
-                    >
-                      {queue.title}
-                    </span>
-                    {isNow(queue) ? (
-                      <QueueStatusDot label={t("now")} tone="success" />
-                    ) : (
-                      <QueueStatusDot status={queue.status} />
-                    )}
-                  </li>
-                ))}
-            </ul>
-          </Fact>
+                .map((queue) => queue.title)
+                .join(", ")}
+            </dd>
+          </>
         )}
-        {(links.length > 0 || activity) && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:col-span-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {links.map((link) => (
-                <Button key={link.href} variant="outline" size="sm" asChild>
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(event) => openProjectLink(event, link.href, onExternalOpen)}
-                  >
-                    <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
-                    {link.label}
-                  </a>
-                </Button>
-              ))}
-            </div>
-            {activity && (
-              <div className="text-muted-foreground ml-auto flex items-center gap-4 text-sm tabular-nums">
-                <span
-                  className="inline-flex items-center gap-1.5"
-                  title={t("githubCommits")}
-                  role="img"
-                  aria-label={`${t("githubCommits")}: ${activity.commits}`}
-                >
-                  <GitCommitIcon aria-hidden="true" className="size-4" />
-                  {activity.commits}
-                </span>
-                <span
-                  className="inline-flex items-center gap-1.5"
-                  title={t("githubPullRequests")}
-                  role="img"
-                  aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
-                >
-                  <GitPullRequestIcon aria-hidden="true" className="size-4" />
-                  {activity.pullRequests}
-                  {activity.merged > 0 && (
-                    <span className="text-xs">
-                      ({activity.merged} {t("githubMerged")})
-                    </span>
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      </dl>
 
       {/* The project's own information only shows in View project; the card stays about the team. */}
       {detailsOpen && project && (
         <div className="space-y-4 border-t border-border/60 pt-4">{projectAnswers}</div>
       )}
     </div>
-  );
-}
-
-function Fact({
-  label,
-  quiet = false,
-  className,
-  children,
-}: {
-  label: string;
-  /** Context a judge rarely needs: regular weight, softer color. */
-  quiet?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <dl className={cn("min-w-0", className)}>
-      <dt className="text-muted-foreground text-xs font-medium">{label}</dt>
-      <dd
-        className={cn(
-          "text-sm leading-6 tabular-nums text-pretty",
-          quiet ? "text-muted-foreground font-normal" : "font-medium",
-        )}
-      >
-        {children}
-      </dd>
-    </dl>
   );
 }
 
@@ -578,20 +401,34 @@ function PresentationTimer({
         : null;
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <span
-        className={cn(
-          "font-mono text-xs font-semibold tabular-nums whitespace-nowrap",
-          timerTone === "warning" && "text-warning",
-          timerTone === "danger" && "text-destructive",
-        )}
-      >
-        {secondsLabel(elapsedSeconds)}
+    <div className="flex flex-col gap-2">
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span
+          className={cn(
+            "text-4xl leading-10 font-semibold tabular-nums whitespace-nowrap",
+            timerTone === "warning" && "text-warning",
+            timerTone === "danger" && "text-destructive",
+          )}
+        >
+          {secondsLabel(elapsedSeconds)}
+        </span>
         {totalSeconds != null && (
-          <span className="text-muted-foreground font-normal"> / {secondsLabel(totalSeconds)}</span>
+          <span className="text-muted-foreground text-lg tabular-nums">
+            / {secondsLabel(totalSeconds)}
+          </span>
         )}
-        {cueText && <span className="font-sans font-medium"> · {cueText}</span>}
-      </span>
+        {cueText && (
+          <span
+            className={cn(
+              "text-sm font-medium",
+              timerTone === "warning" && "text-warning",
+              timerTone === "danger" && "text-destructive",
+            )}
+          >
+            {cueText}
+          </span>
+        )}
+      </p>
       <Progress
         value={progressValue}
         className={cn(
@@ -617,20 +454,20 @@ function PreparationTimer({
   const now = useNow(startedAt ? null : 1000);
   const seconds = preparationElapsedSeconds(enteredAt, startedAt, now);
   if (seconds == null) return null;
+  const over = scheduledSeconds != null && seconds > scheduledSeconds;
   return (
-    <p className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-      <span>{t("presentationPreparationTime")}</span>
+    <p className="flex flex-wrap items-baseline gap-x-3">
       <span
-        className={cn(
-          "font-mono tabular-nums",
-          scheduledSeconds != null && seconds > scheduledSeconds && "text-destructive",
-        )}
+        className={cn("text-4xl leading-10 font-semibold tabular-nums", over && "text-destructive")}
       >
         {secondsLabel(seconds)}
-        {scheduledSeconds != null && (
-          <span className="text-muted-foreground"> / {secondsLabel(scheduledSeconds)}</span>
-        )}
       </span>
+      {scheduledSeconds != null && (
+        <span className="text-muted-foreground text-lg tabular-nums">
+          / {secondsLabel(scheduledSeconds)}
+        </span>
+      )}
+      <span className="text-muted-foreground text-sm">{t("presentationPreparationTime")}</span>
     </p>
   );
 }

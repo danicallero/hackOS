@@ -16,25 +16,23 @@
 
 import type { Question } from "@hackos/shared/questions";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -126,7 +124,7 @@ export function QueuesPanel() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
@@ -238,28 +236,13 @@ function EnterpriseQueuesCard({
   };
 
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={enterprise.enterpriseName}
-      leading={
-        enterprise.logoUrl ? (
-          <span className="bg-muted outline-border flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md p-0.5 outline -outline-offset-1">
-            <SponsorLogo
-              logoUrl={enterprise.logoUrl}
-              logoNegativeUrl={enterprise.logoNegativeUrl}
-              alt={enterprise.enterpriseName}
-              className="size-full rounded object-contain"
-            />
-          </span>
-        ) : (
-          <StackIcon className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        )
-      }
-      bodyClassName="space-y-4"
       action={
         canAddSharedQueue ? (
           <Button
             variant="outline"
-            size="sm"
             onClick={startConfiguring}
             disabled={busy || queueActionBusyId !== null}
           >
@@ -270,33 +253,32 @@ function EnterpriseQueuesCard({
       }
     >
       {stage === "idle" && (
-        <ul className="space-y-2">
+        // docs/ui-standard.md §1, T1s grouped: hairline rows under each company, no box
+        // inside a box; the whole row opens the queue and "⋯" appears on hover.
+        <ul className="divide-border/60 divide-y">
           {enterprise.queues.map((queue) => (
             <li
               key={queue.id}
-              className="border-border/70 hover:bg-muted/30 flex items-center gap-3 rounded-lg border px-3 py-3 transition-colors"
+              className="group/row hover:bg-muted/50 flex min-h-14 items-center gap-3 px-2 transition-colors"
             >
               <Link
                 href={`/queue/queues/${queue.id}`}
-                className="group flex min-w-0 flex-1 items-center gap-3"
+                className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-sm py-2 outline-none focus-visible:ring-2"
               >
-                <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
-                  {queue.shared ? (
-                    <StackIcon className="size-4" aria-hidden="true" />
-                  ) : (
-                    <TrophyIcon className="size-4" aria-hidden="true" />
-                  )}
-                </span>
+                {queue.shared && (
+                  <StackIcon
+                    className="text-muted-foreground size-4 shrink-0"
+                    aria-label={t("sharedQueueLabel")}
+                  />
+                )}
                 <div className="min-w-0 flex-1">
-                  <p className="group-hover:underline truncate text-sm font-medium">
-                    {queue.displayName}
-                  </p>
+                  <p className="truncate text-sm font-medium">{queue.displayName}</p>
                   {queue.challenges.length > 1 && (
-                    <p className="text-muted-foreground truncate text-xs">
-                      {queue.challenges.map((challenge) => challenge.title).join(" · ")}
+                    <p className="text-muted-foreground truncate text-[13px]">
+                      {queue.challenges.map((challenge) => challenge.title).join(", ")}
                     </p>
                   )}
-                  <p className="text-muted-foreground truncate text-xs tabular-nums">
+                  <p className="text-muted-foreground truncate text-[13px] tabular-nums">
                     {t(
                       queue.challenges.length > 1
                         ? "queueSummary"
@@ -309,16 +291,11 @@ function EnterpriseQueuesCard({
                     )}
                   </p>
                 </div>
-                <ArrowUpRightIcon
-                  className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-                  aria-hidden="true"
-                />
               </Link>
               <div className="flex shrink-0 items-center gap-1">
                 {queue.shared && (
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={busy || queueActionBusyId !== null || queue.evaluationStarted}
                     onClick={() => setSplitQueueId(queue.id)}
                   >
@@ -327,14 +304,15 @@ function EnterpriseQueuesCard({
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
+                    <IconButton
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon-xs"
                       disabled={busy || queueActionBusyId !== null}
-                      aria-label={t("queueActions")}
+                      label={t("queueActions")}
+                      className="opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
                     >
                       <DotsThreeIcon className="size-4" aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
@@ -495,6 +473,6 @@ function EnterpriseQueuesCard({
         pending={queueActionBusyId === clearQueueId}
         onConfirm={() => void clearOneQueue()}
       />
-    </SectionCard>
+    </PageSection>
   );
 }

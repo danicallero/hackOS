@@ -162,7 +162,10 @@ test.beforeEach(async ({ page }) => {
 test("a field's error never shifts the field beside it (H3)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/settings/profile");
-  await page.getByRole("tab", { name: webEn.accountTitle, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: webEn.sections, exact: true })
+    .getByRole("link", { name: webEn.accountTitle, exact: true })
+    .click();
   await page.getByRole("button", { name: "Update password", exact: true }).click();
   await page.getByLabel("New password", { exact: true }).fill("first-secret");
   await page.getByLabel("Confirm password", { exact: true }).fill("other-secret");
@@ -174,7 +177,9 @@ test("a field's error never shifts the field beside it (H3)", async ({ page }) =
       input: (await page.getByLabel(label, { exact: true }).boundingBox())?.y,
     })),
   );
-  expect(tops[1]).toEqual(tops[0]);
+  // The dialog's entry zoom can leave sub-pixel differences between the two columns.
+  for (const edge of ["label", "input"] as const)
+    expect(Math.abs((tops[1][edge] ?? Number.NaN) - (tops[0][edge] ?? Number.NaN))).toBeLessThan(1);
 });
 
 test("opens password fields on demand and clears dismissed secrets", async ({ page }) => {
@@ -184,7 +189,10 @@ test("opens password fields on demand and clears dismissed secrets", async ({ pa
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
   await expect(cookies).toBeHidden();
-  await page.getByRole("tab", { name: webEn.accountTitle, exact: true }).click();
+  await page
+    .getByRole("navigation", { name: webEn.sections, exact: true })
+    .getByRole("link", { name: webEn.accountTitle, exact: true })
+    .click();
   await expect(page.getByLabel("Current password", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Update password", exact: true }).click();
   await page.getByLabel("Current password", { exact: true }).fill("discard-this-secret");
@@ -240,7 +248,10 @@ test("event settings fit the viewport", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await page.getByRole("link", { name: "Event", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: webEn.sections, exact: true })
+    .getByRole("link", { name: "Event", exact: true })
+    .click();
   await expect(page).toHaveURL(/[?&]tab=event\b/);
   await expect(page.getByRole("textbox").first()).toHaveValue("HackUDC");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -253,6 +264,11 @@ test("event settings fit the viewport", async ({ page }) => {
 });
 
 // H19/H24/H28/H42: every settings category, including the expanded Wallet editor.
+// Projects and presence settings moved to their object's gear; old links land there.
+const MOVED_SECTIONS = {
+  projects: /\/projects\/settings$/,
+  presence: /\/certificates\/settings\?tab=presence$/,
+} as const;
 for (const tab of [
   "dates",
   "projects",
@@ -270,11 +286,11 @@ for (const tab of [
     await expect(cookies).toBeVisible();
     await cookies.locator("button").first().click();
     const panel = page.getByRole("main").last();
-    if (tab === "danger") await expect(panel.getByRole("heading").first()).toBeVisible();
-    else
-      await expect(
-        panel.getByRole("button", { name: "Save changes", exact: true }).first(),
-      ).toBeVisible();
+    if (tab in MOVED_SECTIONS)
+      await expect(page).toHaveURL(MOVED_SECTIONS[tab as keyof typeof MOVED_SECTIONS]);
+    await expect(panel.getByRole("heading").first()).toBeVisible();
+    // A settings section saves from one contextual bar that appears only once edited.
+    await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
     // Only sections with their own views (e.g. Wallet) still show a tab bar.
     const selectedTab = page.getByRole("tab", { selected: true });
     if ((await selectedTab.count()) > 0)
@@ -287,9 +303,6 @@ for (const tab of [
           }),
         )
         .toBe(true);
-    if (tab !== "danger") {
-      await expect(panel.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(1);
-    }
     if (tab === "venue") {
       const ssid = await panel.getByLabel("Network name", { exact: true }).boundingBox();
       const password = await panel.getByLabel("Password", { exact: true }).boundingBox();
@@ -304,9 +317,13 @@ for (const tab of [
           );
         expect(Math.abs(labels[0] - labels[1])).toBeLessThanOrEqual(1);
       }
+      await panel.getByLabel("Network name", { exact: true }).fill("HackUDC guests");
+      await expect(page.getByRole("button", { name: webEn.saveChanges, exact: true })).toHaveCount(
+        1,
+      );
     }
     if (tab === "wallet") {
-      await panel.getByRole("button", { name: "Edit back fields" }).click();
+      await panel.getByRole("button", { name: webEn.walletAdvancedFieldsToggle }).click();
       await expect(panel.getByLabel("Organizer", { exact: true })).toBeVisible();
       await expect(panel.getByLabel("Label", { exact: true })).toHaveValue("Schedule");
       await expect(panel.getByLabel("Value", { exact: true })).toHaveValue(
@@ -353,7 +370,8 @@ for (const [tab, inputLabel] of [
     const input = panel.getByLabel(inputLabel, { exact: true }).first();
     await expect(input).toBeVisible();
     await input.fill("Edited caption");
-    await expect(panel.getByRole("status").filter({ hasText: "Unsaved" })).toBeVisible();
+    const saveBar = page.locator("[data-contextual-save-bar]");
+    await expect(saveBar.getByRole("status")).toHaveText(webEn.unsavedChanges);
     const walletRequest =
       tab === "wallet"
         ? page.waitForRequest(
@@ -371,8 +389,10 @@ for (const [tab, inputLabel] of [
     if (tab === "event") expect(body.name).toBe("Edited caption");
     if (tab === "venue") expect(body.venueName).toBe("Edited caption");
     if (tab === "wallet") expect(body.passFieldLabels.participant).toBe("Edited caption");
-    await expect(panel.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-    await expect(page.locator("[data-sileo-toast]")).toContainText("Saved");
+    await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(
+      webEn.saved,
+    );
+    await expect(saveBar).toHaveCount(0);
   });
 }
 
@@ -384,6 +404,7 @@ test("Wallet appearance saves both resources on Enter through its category owner
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   const input = page.getByLabel("Website link", { exact: true });
   await input.fill("https://example.com/new");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(1);
   const runtime = page.waitForRequest(
     (request) =>
       request.method() === "PUT" && new URL(request.url()).pathname === "/api/event/wallet",
@@ -394,7 +415,7 @@ test("Wallet appearance saves both resources on Enter through its category owner
   await input.press("Enter");
   expect((await runtime).postDataJSON().websiteUrl).toBe("https://example.com/new");
   expect((await fields).postDataJSON()).toHaveProperty("passFieldLabels");
-  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(1);
+  await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
 });
 
 test("searches activities and subscribes from the reminder dialog", async ({ page }) => {
@@ -541,8 +562,9 @@ test("queue administrator edits judging timings without reading private event se
   );
   await page.goto("/settings/event?tab=judging");
   await page.locator('aside[aria-labelledby="cookie-notice-title"] button').first().click();
+  await expect(page).toHaveURL(/[?&]tab=judging\b/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Notifications", exact: true }),
+    page.getByRole("heading", { name: webEn.notificationsAutomationTitle, exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Judging alerts", exact: true })).toBeVisible();
   await page.getByLabel(webEn.judgingPreCallMinutes, { exact: true }).fill("20");
@@ -584,5 +606,6 @@ test("Wallet keeps edits and shows a retry after a partial save failure", async 
   fail = false;
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByRole("main").last().getByRole("alert")).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(page.locator('[data-sileo-toast][data-state="success"]')).toContainText(webEn.saved);
+  await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
 });

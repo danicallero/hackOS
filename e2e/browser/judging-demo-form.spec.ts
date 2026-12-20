@@ -54,7 +54,11 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
 
   const tryInDemo = page.getByRole("button", { name: "Try in the demo" });
   await page.goto("/challenges/1");
-  await expect(page.getByRole("tab", { name: "Judging" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Challenge sections" })
+      .getByRole("link", { name: "Judging" }),
+  ).toBeVisible();
   await expect(tryInDemo).toHaveCount(0);
   await page.goto("/challenges/1?tab=judging");
   await expect(tryInDemo).toBeInViewport({ ratio: 1 });

@@ -6,15 +6,16 @@
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { PdfCheck } from "@/components/certificates/pdf-check";
 import { IconButton } from "@/components/common/icon-button";
-import { Spinner } from "@/components/common/spinner";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
-import { api, isNotFoundError } from "@/lib/api";
+import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
@@ -33,10 +34,13 @@ export default function VerifyCertificatePage() {
   const [superseded, setSuperseded] = useState(false);
   const [editionName, setEditionName] = useState<string | null>(null);
   const [showHash, setShowHash] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const endpoint = `/api/public/certificates/${encodeURIComponent(code)}`;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the lookup on Retry.
   useEffect(() => {
     let cancelled = false;
+    setState({ kind: "loading" });
     setEditionName(null);
     api
       .get<{
@@ -53,13 +57,53 @@ export default function VerifyCertificatePage() {
         setState({ kind: data.status });
       })
       .catch((err) => {
-        // Only a definitive 404 means the code is unknown; an outage must not read as a forgery.
-        if (!cancelled) setState({ kind: isNotFoundError(err) ? "missing" : "error" });
+        // A malformed code (400) is as unknown as a missing one (404); an outage must
+        // not read as a forgery, so anything else offers Retry.
+        const unknown = isNotFoundError(err) || (err instanceof ApiError && err.status === 400);
+        if (!cancelled) setState({ kind: unknown ? "missing" : "error" });
       });
     return () => {
       cancelled = true;
     };
-  }, [endpoint]);
+  }, [endpoint, attempt]);
+
+  if (state.kind !== "valid") {
+    return (
+      <AuthFrame access>
+        {state.kind === "loading" ? (
+          <AuthLoading />
+        ) : (
+          <AuthCard
+            title={t("certificateVerifyTitle")}
+            description={
+              <span role={state.kind === "error" ? "alert" : "status"}>
+                {state.kind === "revoked"
+                  ? t("certificateStatusRevoked")
+                  : state.kind === "error"
+                    ? t("couldNotLoadCertificates")
+                    : t("certificateNotFound")}
+              </span>
+            }
+          >
+            {state.kind === "error" ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {t("retry")}
+              </Button>
+            ) : (
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/verify">{t("certificateTryAnother")}</Link>
+              </Button>
+            )}
+          </AuthCard>
+        )}
+      </AuthFrame>
+    );
+  }
 
   return (
     <div className="flex h-dvh flex-col">
@@ -69,58 +113,39 @@ export default function VerifyCertificatePage() {
         tabIndex={-1}
         className="outline-none bg-muted/40 relative min-h-0 flex-1"
       >
-        {state.kind === "valid" ? (
-          <div className="flex size-full flex-col">
-            <iframe
-              title={t("certificateVerifyTitle")}
-              src={`${API_URL}${endpoint}/pdf`}
-              className="min-h-0 flex-1 border-0"
-            />
-            {sha256 && (
-              <div className="bg-background shrink-0 border-t px-4 py-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={showHash}
-                    onClick={() => setShowHash((open) => !open)}
-                  >
-                    SHA-256
-                    <CaretDownIcon className={showHash ? "rotate-180" : undefined} />
-                  </Button>
-                  {editionName && <span className="font-medium">{editionName}</span>}
-                  {superseded && <span role="status">{t("certificateNewerVersion")}</span>}
-                  <div className="ml-auto flex flex-wrap items-center gap-2">
-                    <IconButton asChild variant="outline" label={t("certificateDownload")}>
-                      <a href={`${API_URL}${endpoint}/pdf?download=1`}>
-                        <DownloadSimpleIcon />
-                      </a>
-                    </IconButton>
-                    <PdfCheck code={code} />
-                  </div>
+        <h1 className="sr-only">{t("certificateVerifyTitle")}</h1>
+        <div className="flex size-full flex-col">
+          <iframe
+            title={t("certificateVerifyTitle")}
+            src={`${API_URL}${endpoint}/pdf`}
+            className="min-h-0 flex-1 border-0"
+          />
+          {sha256 && (
+            <div className="bg-background shrink-0 border-t px-4 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="ghost"
+                  aria-expanded={showHash}
+                  onClick={() => setShowHash((open) => !open)}
+                >
+                  SHA-256
+                  <CaretDownIcon className={showHash ? "rotate-180" : undefined} />
+                </Button>
+                {editionName && <span className="font-medium">{editionName}</span>}
+                {superseded && <span role="status">{t("certificateNewerVersion")}</span>}
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <IconButton asChild variant="outline" label={t("certificateDownload")}>
+                    <a href={`${API_URL}${endpoint}/pdf?download=1`}>
+                      <DownloadSimpleIcon />
+                    </a>
+                  </IconButton>
+                  <PdfCheck code={code} />
                 </div>
-                {showHash && (
-                  <code className="mt-2 block font-mono text-xs break-all">{sha256}</code>
-                )}
               </div>
-            )}
-          </div>
-        ) : (
-          <div className="grid h-full place-items-center px-6" role="status" aria-live="polite">
-            {state.kind === "loading" ? (
-              <Spinner className="size-7" />
-            ) : (
-              <p className="text-muted-foreground flex items-center gap-2">
-                <XCircleIcon className="size-5" weight="fill" aria-hidden="true" />
-                {state.kind === "revoked"
-                  ? t("certificateStatusRevoked")
-                  : state.kind === "error"
-                    ? t("couldNotLoadCertificates")
-                    : t("certificateNotFound")}
-              </p>
-            )}
-          </div>
-        )}
+              {showHash && <code className="mt-2 block font-mono text-xs break-all">{sha256}</code>}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

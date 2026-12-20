@@ -4,7 +4,7 @@ import { toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { currentAndNext } from "@/components/public/schedule-now";
 import { PUBLIC_REFRESH_JITTER_MS } from "@/hooks/refresh-jitter";
@@ -15,6 +15,7 @@ import { eventDateFormat } from "@/lib/datetime";
 import { getEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
+import { cn } from "@/lib/utils";
 
 /** H47: the viewer's own program feed, kept live for Home. */
 export function useViewerSchedule() {
@@ -74,20 +75,25 @@ export function ScheduleNowSection({
       ? eventDateFormat(language, "weekdayDayMonthLong").format(new Date(next[0].startsAt))
       : null;
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-2">
+    <div
+      className={cn(
+        "grid items-start gap-8",
+        live.length > 0 && next.length > 0 && "lg:grid-cols-2",
+      )}
+    >
       {live.length > 0 && (
-        <SectionCard variant="plain" title={t("scheduleNow")}>
+        <PageSection prominent title={t("scheduleNow")}>
           <ScheduleRows items={live} live />
-        </SectionCard>
+        </PageSection>
       )}
       {next.length > 0 && (
-        <SectionCard
-          variant="plain"
+        <PageSection
+          prominent
           title={t("homeLater")}
-          state={nextDay && <span className="type-meta text-muted-foreground">{nextDay}</span>}
+          action={nextDay && <span className="type-meta text-muted-foreground">{nextDay}</span>}
         >
           <ScheduleRows items={next} />
-        </SectionCard>
+        </PageSection>
       )}
     </div>
   );

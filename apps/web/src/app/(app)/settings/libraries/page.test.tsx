@@ -10,11 +10,10 @@ vi.mock("@/lib/session", () => ({
     name === "helpdesk:manage" ? capability.categories : capability.allowed,
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-vi.mock("@/lib/url-tab", () => ({
-  useUrlTab: ({ defaultValue }: { defaultValue: string }) => ({
-    tab: defaultValue,
-    setTab: vi.fn(),
-  }),
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/settings/libraries",
 }));
 vi.mock("@/components/common/access-denied", () => ({
   AccessDenied: ({ ask }: { ask: string }) => <div data-testid="access-denied">{ask}</div>,
@@ -73,6 +72,11 @@ describe("LibrariesSettingsPage capability guard", () => {
     await render();
 
     expect(container.querySelector("[data-testid=intolerances-manager]")).not.toBeNull();
+    expect(
+      container.querySelector(
+        'nav a[aria-current="page"], [role="navigation"] a[aria-current="page"]',
+      )?.textContent,
+    ).toBe("foodIntolerances");
   });
 
   it("gives the categories to helpdesk:manage alone, without the catalogues", async () => {

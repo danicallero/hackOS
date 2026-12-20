@@ -9,6 +9,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
+import { createContext, useContext } from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,32 @@ import { cn } from "@/lib/utils";
 export const BARE_FIELD =
   "border-0 bg-transparent px-0 shadow-none hover:border-0 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent";
 
+type Variant = "grouped" | "settings";
+const VariantContext = createContext<Variant>("grouped");
+
+/**
+ * Settings pages (docs/ui-standard.md §1 T4) draw the same rows open, with
+ * each label above its field; elsewhere rows are grouped in a card.
+ */
+export function FormRowsVariant({
+  value,
+  children,
+}: {
+  value: Variant;
+  children: React.ReactNode;
+}) {
+  return <VariantContext.Provider value={value}>{children}</VariantContext.Provider>;
+}
+
 export function RowGroup({ title, children }: { title?: string; children: React.ReactNode }) {
+  const variant = useContext(VariantContext);
+  if (variant === "settings")
+    return (
+      <div className="min-w-0 space-y-1">
+        {title && <h4 className="pt-2 text-sm font-semibold text-muted-foreground">{title}</h4>}
+        <div className="min-w-0">{children}</div>
+      </div>
+    );
   return (
     <section className="space-y-2">
       {title && <h3 className="px-4 text-sm font-semibold text-muted-foreground">{title}</h3>}
@@ -42,16 +68,19 @@ export function Row({
   className?: string;
   children: React.ReactNode;
 }) {
+  const open = useContext(VariantContext) === "settings";
   return (
-    <div className="group/row flex items-stretch gap-3 pl-4">
+    <div className={cn("group/row flex items-stretch gap-3", !open && "pl-4")}>
       {marker ??
         (Icon && (
           <span className="flex h-13 w-5 shrink-0 items-center justify-center">
             <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
           </span>
         ))}
-      <div className="min-w-0 flex-1 border-b pr-4 group-last/row:border-b-0">
-        <div className={cn("flex min-h-13 items-center gap-3", className)}>{children}</div>
+      <div className={cn("min-w-0 flex-1 border-b group-last/row:border-b-0", !open && "pr-4")}>
+        <div className={cn("flex items-center gap-3", open ? "min-h-10" : "min-h-12", className)}>
+          {children}
+        </div>
         {error && <FieldError id={errorId}>{error}</FieldError>}
       </div>
     </div>
@@ -74,6 +103,19 @@ export function FieldRow({
   error?: string;
   children: React.ReactNode;
 }) {
+  if (useContext(VariantContext) === "settings")
+    return (
+      <div className="min-w-0 space-y-1.5 py-2">
+        <Label htmlFor={id}>{label}</Label>
+        <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
+        {hint && (
+          <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
+            {hint}
+          </p>
+        )}
+        {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+      </div>
+    );
   return (
     <Row
       error={error}
@@ -123,7 +165,7 @@ export function SummaryRow({
         id={id}
         onClick={onOpen}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="flex min-h-13 w-full min-w-0 items-center gap-3 rounded-control text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <span className={cn("shrink-0 text-sm", muted && "text-muted-foreground")}>{label}</span>
         <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
@@ -177,7 +219,7 @@ export function ChoiceRow({
     <div className={cn("group/row relative pl-4", className)}>
       <label className="flex cursor-pointer items-stretch gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50">
         <input {...input} className="peer sr-only" />
-        <span className="flex min-h-13 w-6 shrink-0 items-center justify-center rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+        <span className="flex min-h-12 w-6 shrink-0 items-center justify-center rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
           <Mark
             aria-hidden="true"
             weight={input.checked ? "fill" : "regular"}

@@ -8,7 +8,6 @@ import { EVENTS } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -436,32 +435,48 @@ export function ReviewForm({
           : fill
             ? "h-dvh"
             : column
-              ? "h-full rounded-surface border border-border/60 bg-card"
+              ? "h-full"
               : "rounded-surface border border-border/60",
         !floating && "relative",
         "flex min-h-0 flex-col overflow-hidden",
       )}
     >
-      <header className="@container flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3">
-        <CheckCircleIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
-        <h2 className="type-section-title mr-auto truncate">
+      <header
+        className={cn(
+          "flex shrink-0 items-center gap-3 border-b",
+          column ? "h-10 px-0" : "min-h-12 px-4 py-2",
+        )}
+      >
+        <h2
+          className={cn(
+            "mr-auto truncate font-semibold",
+            column ? "text-sm leading-5" : "text-base leading-6",
+          )}
+        >
           {fill ? entryLabel(entry, t) : t("scoring")}
         </h2>
-        <span role="status" aria-live="polite" className="text-muted-foreground text-sm">
-          {syncState === "offline" && (
-            <WifiSlashIcon aria-hidden="true" className="mr-1 inline size-4" />
-          )}
-          {(syncState !== "saved" || saveMade) && syncLabel}
-        </span>
-        {/* H36: a fixed second row, so the save state appearing never moves the scores being tapped. */}
-        <div className="flex @max-lg:order-last @max-lg:basis-full">
-          <ReviewStatusBadge status={status === "submitted" ? "submitted" : "draft"} />
-        </div>
+        {/* H36: who else is scoring this card right now. */}
+        {sessions.length > 0 && (
+          <ul aria-label={t("activeJudges")} className="flex -space-x-1.5">
+            {sessions.map((session) => {
+              const name = `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim();
+              return (
+                <li
+                  key={session.id}
+                  title={name}
+                  className="bg-muted text-muted-foreground ring-background flex size-7 items-center justify-center rounded-full text-xs font-medium ring-2"
+                >
+                  <span aria-hidden="true">{initials(name)}</span>
+                  <span className="sr-only">{name}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         {column && onClose && (
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             className="text-muted-foreground"
             onClick={onClose}
             label={t("close")}
@@ -472,7 +487,7 @@ export function ReviewForm({
       </header>
       <div
         className={cn(
-          "p-4 pb-20",
+          column ? "py-4" : "p-4 pb-20",
           (floating || fill || column) && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
         )}
       >
@@ -492,7 +507,6 @@ export function ReviewForm({
                   <span>{saveError}</span>
                   {dirty && canJudge && (
                     <Button
-                      size="sm"
                       variant="outline"
                       disabled={!online || saving}
                       onClick={() => void save(false)}
@@ -513,12 +527,10 @@ export function ReviewForm({
                 <AlertDescription className="text-foreground">
                   <p>{t("evaluationConflictDescription")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void loadRemote(false)}>
+                    <Button variant="outline" onClick={() => void loadRemote(false)}>
                       {t("loadLatestEvaluation")}
                     </Button>
-                    <Button size="sm" onClick={() => void save(false)}>
-                      {t("keepMyEvaluation")}
-                    </Button>
+                    <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
                   </div>
                 </AlertDescription>
               </Alert>
@@ -528,29 +540,11 @@ export function ReviewForm({
                 {t("criterionUpdatedElsewhere", { fields: externalUpdate })}
               </p>
             )}
-            {requiredUnansweredCount > 0 && (
-              <Alert variant="warning" role="none">
-                <WarningIcon aria-hidden="true" />
-                <AlertDescription>
-                  {requiredUnansweredCount === 1
-                    ? t("requiredFieldUnansweredOne", { count: requiredUnansweredCount })
-                    : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
-                </AlertDescription>
-              </Alert>
-            )}
-            {sessions.length > 0 && (
-              <div className="rounded-md border px-3 py-2">
-                <p className="text-sm font-medium">{t("activeJudges")}</p>
-                <p className="text-muted-foreground text-sm">
-                  {sessions
-                    .map((session) =>
-                      `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim(),
-                    )
-                    .join(", ")}
-                </p>
-              </div>
-            )}
-            <div className="space-y-5" {...judgingAnchor(JUDGING_ANCHORS.criteria)}>
+            <div
+              {...judgingAnchor(JUDGING_ANCHORS.criteria)}
+              // Criteria read as rows of one form, not a box per question.
+              className="divide-border/60 divide-y *:rounded-none *:border-0 *:px-0 *:py-4"
+            >
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
@@ -625,7 +619,31 @@ export function ReviewForm({
           </div>
         )}
       </div>
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end gap-2 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto">
+      <footer
+        className={cn(
+          "flex flex-wrap items-center justify-end gap-x-3 gap-y-2",
+          column
+            ? "bg-background sticky bottom-0 border-t py-3"
+            : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
+        )}
+      >
+        {/* H36: the save state and what is left sit by the buttons they concern. */}
+        <span
+          role="status"
+          aria-live="polite"
+          className="text-muted-foreground mr-auto inline-flex items-center gap-1.5 text-sm"
+        >
+          {syncState === "offline" && <WifiSlashIcon aria-hidden="true" className="size-4" />}
+          {(syncState !== "saved" || saveMade) && syncLabel}
+          {status === "submitted" && <ReviewStatusBadge status="submitted" />}
+        </span>
+        {requiredUnansweredCount > 0 && status !== "submitted" && (
+          <span className="text-muted-foreground text-sm">
+            {requiredUnansweredCount === 1
+              ? t("requiredFieldUnansweredOne", { count: requiredUnansweredCount })
+              : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
+          </span>
+        )}
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.saveDraft, entryId)}
           variant="outline"
@@ -684,4 +702,13 @@ export function ReviewForm({
   if (standalone) return renderPanel(false, true);
 
   return renderPanel(false, false, true);
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // Companion window for the judging panel's evaluation: only the scoring form,
 // never the room shell, so it can sit beside another tab (see use-judging-layout.ts).
 
@@ -35,7 +37,7 @@ function JudgingPopupInner() {
   if (!view.data || !entry)
     return (
       <div className="flex min-h-dvh items-center justify-center p-4 text-center">
-        <p className="text-muted-foreground text-sm">{t("noActiveEvaluation")}</p>
+        <EmptyState inline title={t("noActiveEvaluation")} />
       </div>
     );
   return (

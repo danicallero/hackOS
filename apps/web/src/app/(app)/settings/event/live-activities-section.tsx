@@ -27,6 +27,7 @@ import { useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
+import { AnnotatedSection } from "@/components/common/settings-layout";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -45,7 +46,6 @@ import { capabilityTitle } from "@/lib/capability-presentation";
 import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { SettingsLoadState } from "./settings-load-state";
-import { SettingsSection } from "./settings-section";
 import { TimingField } from "./timing-field";
 import { useSettingsDraft } from "./use-settings-draft";
 
@@ -162,13 +162,13 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
 
   if (!draft || !data) {
     return (
-      <SettingsSection title={t("liveActivitiesTitle")}>
+      <AnnotatedSection title={t("liveActivitiesTitle")}>
         <SettingsLoadState
           error={state.error}
           errorKey="couldNotLoadLiveActivities"
           onRetry={state.reload}
         />
-      </SettingsSection>
+      </AnnotatedSection>
     );
   }
 
@@ -201,7 +201,7 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
     });
 
   return (
-    <SettingsSection title={t("liveActivitiesTitle")}>
+    <AnnotatedSection title={t("liveActivitiesTitle")}>
       <div className="min-w-0 space-y-4">
         <RowGroup>
           <FieldRow id="live-activities-max" label={t("liveActivitiesMaxConcurrent")}>
@@ -270,7 +270,7 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
           </ul>
         </RowGroup>
       </div>
-    </SettingsSection>
+    </AnnotatedSection>
   );
 }
 
@@ -427,7 +427,6 @@ function KindRow({
               <div className="flex justify-end gap-1 px-4">
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("moveUp")}
                   disabled={index <= 0}
                   onClick={() => onMove(index - 1)}
@@ -436,7 +435,6 @@ function KindRow({
                 </IconButton>
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("moveDown")}
                   disabled={index >= count - 1}
                   onClick={() => onMove(index + 1)}

@@ -2,8 +2,8 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// #1083: guests stay manageable in Event settings after the issuance dialog closes.
-test("issues a guest talk certificate and searches, downloads and revokes it in settings", async ({
+// #1083: guests stay manageable in the issued register after the issuance dialog closes.
+test("issues a guest talk certificate and searches, downloads and revokes it in the register", async ({
   page,
 }) => {
   const tr = (text: string) => ({ en: text, es: text, gl: text });
@@ -83,7 +83,8 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     }
     await route.fulfill({ json: body });
   });
-  await page.goto("/settings/event?tab=certificates");
+  await page.goto("/settings/event?tab=certificates&view=issued");
+  await expect(page).toHaveURL(/\/certificates$/);
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
@@ -124,18 +125,16 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  // A table row shows revoke as an icon; a narrow list keeps it in the row menu.
-  const menu = page.getByRole("button", { name: "Actions for Grace Hopper", exact: true });
-  if (await menu.isVisible()) {
-    await menu.click();
-    await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
-  } else {
-    await page
-      .getByRole("row")
-      .filter({ hasText: "Grace Hopper" })
-      .getByRole("button", { name: webEn.certificateRevoke, exact: true })
-      .click();
-  }
+  // Revoke is destructive, so it lives in the row menu (docs/ui-standard.md §3).
+  const narrowMenu = page.getByRole("button", { name: "Actions for Grace Hopper", exact: true });
+  const menu = (await narrowMenu.isVisible())
+    ? narrowMenu
+    : page
+        .getByRole("row")
+        .filter({ hasText: "Grace Hopper" })
+        .getByRole("button", { name: webEn.moreActions, exact: true });
+  await menu.click();
+  await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: webEn.reasonLabel })
@@ -203,11 +202,11 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
     }
     await route.fulfill({ json: body });
   });
-  await page.goto("/settings/event?tab=certificates");
+  await page.goto("/settings/event?tab=certificates&view=types");
+  await expect(page).toHaveURL(/\/certificates\/settings\?tab=types$/);
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  await page.getByRole("tab", { name: webEn.certificateTypes, exact: true }).click();
   await page.getByRole("button", { name: "Edit Speaker", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog

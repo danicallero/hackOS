@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // The answers, staff notes and all-reviews panels shown inside the review modal.
 
 import { sponsorShareKey } from "@hackos/shared/applications";
@@ -147,15 +149,10 @@ export function AnswersSection({
             ))}
           {editing && (
             <div className="flex justify-end gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={savingEdit}
-                onClick={() => setEditing(false)}
-              >
+              <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(false)}>
                 {t("cancel")}
               </Button>
-              <Button size="sm" disabled={savingEdit} onClick={saveEdit} loading={savingEdit}>
+              <Button disabled={savingEdit} onClick={saveEdit} loading={savingEdit}>
                 {t("saveAnswers")}
               </Button>
             </div>
@@ -173,7 +170,7 @@ export function AnswersSection({
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("noAnswersRecorded")}</p>
+        <EmptyState inline title={t("noAnswersRecorded")} />
       )}
     </div>
   );
@@ -253,7 +250,6 @@ export function RejectionReasonCard({
       />
       <div className="flex justify-end">
         <Button
-          size="sm"
           variant="outline"
           disabled={saving || value.trim() === reason.trim()}
           onClick={() => onSave(value)}
@@ -292,7 +288,6 @@ export function StaffNotesCard({
       />
       <div className="flex justify-end">
         <Button
-          size="sm"
           variant="outline"
           disabled={savingNotes}
           onClick={saveStaffNotes}
@@ -321,7 +316,7 @@ export function ReviewsPage({
     <section aria-labelledby="all-reviews-title" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Button type="button" size="sm" variant="ghost" onClick={onBack}>
+          <Button type="button" variant="ghost" onClick={onBack}>
             <ArrowLeftIcon aria-hidden="true" />
             {t("backToApplication")}
           </Button>
@@ -341,7 +336,7 @@ export function ReviewsPage({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("noReviewsYet")}</p>
+        <EmptyState inline title={t("noReviewsYet")} />
       )}
     </section>
   );

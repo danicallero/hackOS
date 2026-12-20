@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -12,6 +11,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
+import { EditorSection } from "../editor-section";
 
 type Publication = { publishAt: string | null; publishedAt: string | null };
 /** H60: private editor data stays in this authorized challenge view only. */
@@ -54,43 +54,36 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
     }
   }
   return (
-    <div className="py-8">
-      <SectionCard
-        variant="plain"
-        title={t("projectWinnersPublishAt")}
-        footer={
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <SaveStatus state={state} showIcon={state !== "saving"} />
-            <Button
-              type="button"
-              onClick={() => void save()}
-              loading={state === "saving"}
-              disabled={!publication || state === "saved"}
-            >
-              {t("saveChanges")}
-            </Button>
-          </div>
-        }
-      >
-        {error && <ContextualError message={error} onRetry={load} />}
-        {publication?.publishedAt ? (
-          <p className="text-sm">{t("projectWinnersPublished")}</p>
-        ) : (
-          <p className="mb-4 text-sm text-muted-foreground">{t("projectWinnersPrivate")}</p>
-        )}
-        <Label className="sr-only" htmlFor="winner-publication-date">
-          {t("projectWinnersPublishAt")}
-        </Label>
-        <DateTimeInput
-          id="winner-publication-date"
-          value={value}
-          disabled={!publication || state === "saving"}
-          onChange={(next) => {
-            setValue(next);
-            setState("unsaved");
-          }}
-        />
-      </SectionCard>
-    </div>
+    <EditorSection title={t("projectWinnersPublishAt")}>
+      {error && <ContextualError message={error} onRetry={load} />}
+      {publication?.publishedAt ? (
+        <p className="text-sm">{t("projectWinnersPublished")}</p>
+      ) : (
+        <p className="mb-4 text-sm text-muted-foreground">{t("projectWinnersPrivate")}</p>
+      )}
+      <Label className="sr-only" htmlFor="winner-publication-date">
+        {t("projectWinnersPublishAt")}
+      </Label>
+      <DateTimeInput
+        id="winner-publication-date"
+        value={value}
+        disabled={!publication || state === "saving"}
+        onChange={(next) => {
+          setValue(next);
+          setState("unsaved");
+        }}
+      />
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-4">
+        <SaveStatus state={state} showIcon={state !== "saving"} />
+        <Button
+          type="button"
+          onClick={() => void save()}
+          loading={state === "saving"}
+          disabled={!publication || state === "saved"}
+        >
+          {t("saveChanges")}
+        </Button>
+      </div>
+    </EditorSection>
   );
 }

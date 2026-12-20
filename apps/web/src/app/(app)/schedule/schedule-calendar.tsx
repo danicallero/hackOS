@@ -5,7 +5,14 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { DayColumns, DayHeading, HOUR_HEIGHT } from "@/components/public/day-columns";
+import { EmptyState } from "@/components/common/empty-state";
+import {
+  DayHeading,
+  type TimeAxis,
+  TimeGrid,
+  timeAxis,
+  timeWindows,
+} from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -21,6 +28,7 @@ import {
 } from "@/lib/timeline-geometry";
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { dayInstant } from "../help-desk/schedule";
 import { CalendarItem } from "./calendar-item";
@@ -84,10 +92,13 @@ function usePublicEvent() {
   return event;
 }
 
-const blockBox = (start: number, end: number) => ({
-  top: (start / 60) * HOUR_HEIGHT,
-  height: Math.max(24, ((end - start) / 60) * HOUR_HEIGHT - 4),
-});
+/** An hour fits a block's title, time and place. */
+const HOUR_PX = 96;
+
+const blockBox = (axis: TimeAxis, start: number, end: number) => {
+  const { top, height } = axis.place(start, end) as { top: number; height: number };
+  return { top, height: Math.max(24, height - 4) };
+};
 
 export function ScheduleCalendar({
   items,
@@ -108,6 +119,7 @@ export function ScheduleCalendar({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [confirm, setConfirm] = useState<{ item: PublicScheduleItem; range: Range } | null>(null);
   const [refocus, setRefocus] = useState<{ id: number } | null>(null);
+  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirm);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
@@ -116,9 +128,12 @@ export function ScheduleCalendar({
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
   const starts = rows.flat().map((piece) => piece.start);
-  // An hour of air above the first block keeps room to create or drag upwards.
-  const scrollHour =
-    starts.length > 0 ? Math.max(0, Math.floor(Math.min(...starts) / 60) - 1) : MORNING;
+  // T7: hours with nothing on any day fold away; the hour either side stays to create or drag into.
+  const axis = timeAxis(
+    timeWindows(rows.flat(), { fallback: { from: MORNING * 60, to: 20 * 60 } }),
+    HOUR_PX,
+  );
+  const scrollMinute = starts.length > 0 ? Math.max(0, Math.min(...starts) - 60) : MORNING * 60;
   const now = useNow();
   const nowWall = now === null ? "" : instantToWallClock(new Date(now).toISOString(), zone);
   const today = nowWall.slice(0, 10);
@@ -169,7 +184,7 @@ export function ScheduleCalendar({
     });
     const rect = tracks.current[row]?.getBoundingClientRect();
     if (!rect) return row * DAY_MINUTES;
-    const minute = ((event.clientY - rect.top) / HOUR_HEIGHT) * 60;
+    const minute = axis.minuteAt(event.clientY - rect.top);
     const snapped = Math.round(minute / SNAP_MINUTES) * SNAP_MINUTES;
     return row * DAY_MINUTES + Math.min(DAY_MINUTES, Math.max(0, snapped));
   }
@@ -237,7 +252,7 @@ export function ScheduleCalendar({
       <span
         data-calendar-preview=""
         className="pointer-events-none absolute inset-x-1 z-20 rounded-sm bg-chart-1/40 px-2 text-xs font-medium"
-        style={blockBox(start, end)}
+        style={blockBox(axis, start, end)}
       >
         {drag.item?.title}
       </span>
@@ -276,7 +291,7 @@ export function ScheduleCalendar({
         </p>
       )}
       {rowDays.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("noScheduleItemsYet")}</p>
+        <EmptyState inline title={t("noScheduleItemsYet")} />
       ) : (
         <fieldset
           aria-label={t("scheduleCalendar")}
@@ -291,28 +306,35 @@ export function ScheduleCalendar({
           onPointerUp={finish}
           onPointerCancel={() => setDrag(null)}
         >
-          <DayColumns
-            days={rowDays}
-            today={today}
-            nowHour={Number(nowWall.slice(11, 13)) + Number(nowWall.slice(14, 16)) / 60}
-            nowLabel={now === null ? undefined : nowWall.slice(11, 16)}
-            nowIso={now === null ? undefined : new Date(now).toISOString()}
+          <TimeGrid
+            resources={rowDays.map((day) => ({ key: day, label: day }))}
+            axis={axis}
+            now={
+              now === null
+                ? null
+                : {
+                    resource: today,
+                    minute: Number(nowWall.slice(11, 13)) * 60 + Number(nowWall.slice(14, 16)),
+                    label: nowWall.slice(11, 16),
+                    iso: new Date(now).toISOString(),
+                  }
+            }
             scrollKey={rowDays[0]}
-            scrollHour={scrollHour}
-            renderHeader={(day) => (
+            scrollTo={scrollMinute}
+            renderHeader={({ key: day }) => (
               <DayHeading
                 label={scheduleDayLabel(dayInstant(day, zone), language, zone)}
                 isToday={day === today}
               />
             )}
-            columnProps={(_, row) => ({
+            resourceProps={(_, row) => ({
               ref: (node) => {
                 tracks.current[row] = node;
               },
               "data-calendar-track": "",
               className: cn(canEdit && "cursor-crosshair touch-pan-x touch-pan-y"),
             })}
-            renderColumn={(_, row) => {
+            renderResource={(_, row) => {
               const widths = clusterWidths(rows[row]);
               return (
                 <>
@@ -325,7 +347,7 @@ export function ScheduleCalendar({
                         row={row}
                         zone={zone}
                         style={{
-                          ...blockBox(piece.start, piece.end),
+                          ...blockBox(axis, piece.start, piece.end),
                           left: `calc(${(piece.lane / width) * 100}% + 2px)`,
                           width: `calc(${100 / width}% - 4px)`,
                         }}
@@ -347,9 +369,10 @@ export function ScheduleCalendar({
           />
         </fieldset>
       )}
-      {confirm && (
+      {confirmed && (
         <AlertModal
-          open
+          key={confirmKey}
+          open={confirmOpen}
           title={t("scheduleCalendarConfirmTitle")}
           description={t("scheduleCalendarConfirmDescription")}
           cancelLabel={t("cancel")}
@@ -357,10 +380,10 @@ export function ScheduleCalendar({
           onOpenChange={(open) => {
             if (open) return;
             setConfirm(null);
-            setRefocus({ id: confirm.item.id });
+            setRefocus({ id: confirmed.item.id });
           }}
           onConfirm={() => {
-            const { item, range } = confirm;
+            const { item, range } = confirmed;
             setConfirm(null);
             setRefocus({ id: item.id });
             void save(item, range);

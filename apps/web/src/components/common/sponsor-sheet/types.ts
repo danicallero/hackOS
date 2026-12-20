@@ -35,10 +35,13 @@ export interface SheetColumn<R, D> {
   label: string;
   /** Desktop column width utility; omitted columns share the rest. */
   width?: string;
-  /** Sets the column apart from the ones before it with a hairline. */
-  divided?: boolean;
-  cell: (row: R, context: SheetCellContext) => ReactNode;
-  /** The row's detail view, where the table shows a shortened value. */
+  /** The record's own name, which leads its row. */
+  name?: boolean;
+  /** As `Column.attribute`: the value that hides the column when every row shares it. */
+  attribute?: (row: R) => unknown;
+  /** The list's read-only value. */
+  cell: (row: R) => ReactNode;
+  /** The value in the record's detail, editable there when the record is writable. */
   detail?: (row: R, context: SheetCellContext) => ReactNode;
   draft?: (context: SheetDraftContext<D>) => ReactNode;
 }
@@ -54,5 +57,4 @@ export interface SheetAdd<D> {
   create: (draft: D) => Promise<void>;
   errorMessage: string;
   errorTitle: (draft: D) => string;
-  insertLabel: (company: string) => string;
 }

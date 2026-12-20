@@ -4,6 +4,7 @@ import { MAX_INTERVAL_MS } from "@hackos/shared/help-desk";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRef, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { TimeGridRows, timeAxis } from "@/components/common/time-grid";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -11,10 +12,12 @@ import { dragged, minuteAt, piecesOf, SNAP_MINUTES, type Span } from "@/lib/time
 import { cn } from "@/lib/utils";
 
 import type { AvailabilityInterval } from "./model";
-import { DAY_MINUTES, daysFrom, nextDayOf } from "./schedule";
-import { HourAxis, NowLine, useDayLabel, useIntervalLabel } from "./schedule-view";
+import { DAY_MINUTES, daysFrom, eventDay, minuteOfDay, nextDayOf } from "./schedule";
+import { useDayLabel, useIntervalLabel } from "./schedule-view";
 
 const EDGE_PX = 8;
+/** Personal hours can fall at any time, so the whole day stays drawn. */
+const FULL_DAY = timeAxis([{ from: 0, to: DAY_MINUTES }], 60, "horizontal");
 
 type DragMode = "create" | "move" | "start" | "end";
 interface Drag {
@@ -77,6 +80,7 @@ export function AvailabilityTimeline({
   const interactive = !readOnly && !disabled;
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const nowIso = new Date().toISOString();
 
   const wall = (iso: string) => instantToWallClock(iso, zone);
   const spanDays = [
@@ -221,7 +225,7 @@ export function AvailabilityTimeline({
       <fieldset
         aria-label={label ?? t("helpDeskPlanTitle")}
         className={cn(
-          "divide-y divide-border/60 border-y border-border/60 m-0 min-w-0 select-none p-0",
+          "divide-y divide-border/60 border-y border-border/60 m-0 min-w-0 select-none p-0 [&>[data-time-grid]]:border-0",
           disabled && !readOnly && "opacity-60",
         )}
         onPointerDown={(event) => {
@@ -239,20 +243,15 @@ export function AvailabilityTimeline({
         onPointerUp={finish}
         onPointerCancel={() => setDrag(null)}
       >
-        {rowDays.map((day, row) => {
-          const hatched = Math.min(DAY_MINUTES, Math.max(0, lo - row * DAY_MINUTES));
-          return (
-            <section
-              key={day}
-              aria-label={dayLabel(day)}
-              className="grid min-w-0 items-center gap-x-6 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
-            >
-              <div className="flex items-center justify-between gap-2">
+        <TimeGridRows
+          resources={rowDays.map((day) => ({
+            key: day,
+            label: (
+              <>
                 <h4 className="type-subheading tabular-nums">{dayLabel(day)}</h4>
                 {!readOnly && onAddDay ? (
                   <IconButton
                     variant="ghost"
-                    size="icon-sm"
                     disabled={disabled}
                     label={t("helpDeskAddIntervalOn", { day: dayLabel(day) })}
                     onClick={() => onAddDay(day)}
@@ -260,139 +259,133 @@ export function AvailabilityTimeline({
                     <PlusIcon aria-hidden="true" />
                   </IconButton>
                 ) : null}
-              </div>
-              <div className="min-w-0 space-y-1">
-                <div
-                  ref={(node) => {
-                    tracks.current[row] = node;
-                  }}
-                  data-track=""
-                  className={cn(
-                    "bg-muted relative h-10 w-full min-w-0 touch-pan-y overflow-hidden rounded-control",
-                    interactive && "cursor-crosshair",
-                  )}
-                >
-                  {[6, 12, 18].map((hour) => (
-                    <span
-                      key={hour}
-                      aria-hidden="true"
-                      className="bg-background pointer-events-none absolute inset-y-0 w-px"
-                      style={{ left: `${(hour / 24) * 100}%` }}
-                    />
-                  ))}
-                  <NowLine day={day} zone={zone} />
-                  {hatched > 0 ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 left-0 bg-muted-foreground/15 [background-image:repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_5px_6px)]"
-                      style={{ width: `${(hatched / DAY_MINUTES) * 100}%` }}
-                    />
-                  ) : null}
-                  {shown.flatMap(({ iv, span, live }) =>
-                    piecesOf(span, rowDays.length)
-                      .filter((piece) => piece.row === row)
-                      .map((piece) => {
-                        const key = `${iv.startsAt}-${row}`;
-                        const style = {
-                          left: `${(piece.start / DAY_MINUTES) * 100}%`,
-                          width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,
-                        };
-                        const body = live ? liveText(span) : labelOf(iv);
-                        const shape = cn(
-                          !piece.fromPrev && "rounded-l-[4px]",
-                          !piece.toNext && "rounded-r-[4px]",
-                        );
-                        const shared = cn(
-                          "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-[0.6875rem] leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
-                          shape,
-                        );
-                        // The same tree while dragging (the tip stays closed), so the pressed element is never remounted.
-                        const tip = (trigger: React.ReactNode) => (
-                          <Tooltip key={key} open={live ? false : undefined}>
-                            <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-                            <TooltipContent side="top" sideOffset={6}>
-                              {labelOf(iv)}
-                            </TooltipContent>
-                          </Tooltip>
-                        );
-                        if (!interactive) {
-                          return tip(
-                            <span className={shared} style={style}>
-                              {body}
-                            </span>,
-                          );
-                        }
+              </>
+            ),
+          }))}
+          axis={FULL_DAY}
+          now={{ resource: eventDay(nowIso, zone), minute: minuteOfDay(nowIso, zone) }}
+          className="border-0 divide-y-0"
+          resourceProps={(_, row) => ({
+            ref: (node: HTMLDivElement | null) => {
+              tracks.current[row] = node;
+            },
+            "data-track": "",
+            className: cn("touch-pan-y", interactive && "cursor-crosshair"),
+          })}
+          renderResource={({ key: day }, row) => {
+            const hatched = Math.min(DAY_MINUTES, Math.max(0, lo - row * DAY_MINUTES));
+            return (
+              <>
+                {hatched > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-muted-foreground/15 [background-image:repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_5px_6px)]"
+                    style={{ width: `${(hatched / DAY_MINUTES) * 100}%` }}
+                  />
+                ) : null}
+                {shown.flatMap(({ iv, span, live }) =>
+                  piecesOf(span, rowDays.length)
+                    .filter((piece) => piece.row === row)
+                    .map((piece) => {
+                      const key = `${iv.startsAt}-${row}`;
+                      const style = {
+                        left: `${(piece.start / DAY_MINUTES) * 100}%`,
+                        width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,
+                      };
+                      const body = live ? liveText(span) : labelOf(iv);
+                      const shape = cn(
+                        !piece.fromPrev && "rounded-l-[4px]",
+                        !piece.toNext && "rounded-r-[4px]",
+                      );
+                      const shared = cn(
+                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-[0.6875rem] leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
+                        shape,
+                      );
+                      // The same tree while dragging (the tip stays closed), so the pressed element is never remounted.
+                      const tip = (trigger: React.ReactNode) => (
+                        <Tooltip key={key} open={live ? false : undefined}>
+                          <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+                          <TooltipContent side="top" sideOffset={6}>
+                            {labelOf(iv)}
+                          </TooltipContent>
+                        </Tooltip>
+                      );
+                      if (!interactive) {
                         return tip(
-                          <button
-                            type="button"
-                            aria-label={t("helpDeskEditInterval", {
-                              interval: `${dayLabel(day)} ${labelOf(iv)}`,
-                            })}
-                            className={cn(
-                              shared,
-                              "hover:bg-chart-1/85 focus-visible:ring-ring cursor-grab touch-none outline-none focus-visible:ring-2",
-                              live && "cursor-grabbing",
-                            )}
-                            style={style}
-                            onPointerDown={(event) => {
-                              if (event.button !== 0) return;
-                              event.stopPropagation();
-                              const box = event.currentTarget.getBoundingClientRect();
-                              const x = event.clientX - box.left;
-                              const wide = box.width >= EDGE_PX * 3.5;
-                              const mode: DragMode =
-                                wide && !piece.fromPrev && x <= EDGE_PX
-                                  ? "start"
-                                  : wide && !piece.toNext && x >= box.width - EDGE_PX
-                                    ? "end"
-                                    : "move";
-                              begin(event, mode, iv);
-                            }}
-                            onClick={(event) => {
-                              // Keyboard activation; a pointer press is resolved when the pointer is released.
-                              if (event.detail === 0) onEdit?.(iv);
-                            }}
-                          >
-                            {!live && !piece.fromPrev ? (
-                              <span
-                                aria-hidden="true"
-                                className="bg-background/60 absolute inset-y-1.5 left-1 w-0.5 cursor-ew-resize rounded-full"
-                              />
-                            ) : null}
-                            {!live && !piece.toNext ? (
-                              <span
-                                aria-hidden="true"
-                                className="bg-background/60 absolute inset-y-1.5 right-1 w-0.5 cursor-ew-resize rounded-full"
-                              />
-                            ) : null}
+                          <span className={shared} style={style}>
                             {body}
-                          </button>,
+                          </span>,
                         );
-                      }),
-                  )}
-                  {creating
-                    ? piecesOf(creating, rowDays.length)
-                        .filter((piece) => piece.row === row)
-                        .map((piece, index) => (
-                          <span
-                            key="new"
-                            aria-hidden="true"
-                            className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-[4px] text-xs font-medium tabular-nums whitespace-nowrap"
-                            style={{
-                              left: `${(piece.start / DAY_MINUTES) * 100}%`,
-                              width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,
-                            }}
-                          >
-                            {index === 0 ? liveText(creating) : null}
-                          </span>
-                        ))
-                    : null}
-                </div>
-                {row === rowDays.length - 1 ? <HourAxis /> : null}
-              </div>
-            </section>
-          );
-        })}
+                      }
+                      return tip(
+                        <button
+                          type="button"
+                          aria-label={t("helpDeskEditInterval", {
+                            interval: `${dayLabel(day)} ${labelOf(iv)}`,
+                          })}
+                          className={cn(
+                            shared,
+                            "hover:bg-chart-1/85 focus-visible:ring-ring cursor-grab touch-none outline-none focus-visible:ring-2",
+                            live && "cursor-grabbing",
+                          )}
+                          style={style}
+                          onPointerDown={(event) => {
+                            if (event.button !== 0) return;
+                            event.stopPropagation();
+                            const box = event.currentTarget.getBoundingClientRect();
+                            const x = event.clientX - box.left;
+                            const wide = box.width >= EDGE_PX * 3.5;
+                            const mode: DragMode =
+                              wide && !piece.fromPrev && x <= EDGE_PX
+                                ? "start"
+                                : wide && !piece.toNext && x >= box.width - EDGE_PX
+                                  ? "end"
+                                  : "move";
+                            begin(event, mode, iv);
+                          }}
+                          onClick={(event) => {
+                            // Keyboard activation; a pointer press is resolved when the pointer is released.
+                            if (event.detail === 0) onEdit?.(iv);
+                          }}
+                        >
+                          {!live && !piece.fromPrev ? (
+                            <span
+                              aria-hidden="true"
+                              className="bg-background/60 absolute inset-y-1.5 left-1 w-0.5 cursor-ew-resize rounded-full"
+                            />
+                          ) : null}
+                          {!live && !piece.toNext ? (
+                            <span
+                              aria-hidden="true"
+                              className="bg-background/60 absolute inset-y-1.5 right-1 w-0.5 cursor-ew-resize rounded-full"
+                            />
+                          ) : null}
+                          {body}
+                        </button>,
+                      );
+                    }),
+                )}
+                {creating
+                  ? piecesOf(creating, rowDays.length)
+                      .filter((piece) => piece.row === row)
+                      .map((piece, index) => (
+                        <span
+                          key="new"
+                          aria-hidden="true"
+                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-[4px] text-xs font-medium tabular-nums whitespace-nowrap"
+                          style={{
+                            left: `${(piece.start / DAY_MINUTES) * 100}%`,
+                            width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,
+                          }}
+                        >
+                          {index === 0 ? liveText(creating) : null}
+                        </span>
+                      ))
+                  : null}
+              </>
+            );
+          }}
+        />
       </fieldset>
     </TooltipProvider>
   );

@@ -5,8 +5,8 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useId, useState } from "react";
+import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Command,
@@ -175,7 +175,11 @@ export function MultiSelect({
           {value.length > 0 && (
             <span className="pointer-events-none relative z-10 flex min-w-0 flex-wrap gap-1 pr-9">
               {visibleValues.map((v) => (
-                <Badge key={v} variant="secondary" className="gap-1">
+                <span
+                  key={v}
+                  data-slot="multi-select-value"
+                  className="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                >
                   {labelOf(v)}
                   <IconButton
                     disabled={disabled}
@@ -187,9 +191,9 @@ export function MultiSelect({
                   >
                     <XIcon aria-hidden="true" className="size-3" />
                   </IconButton>
-                </Badge>
+                </span>
               ))}
-              {hiddenValueCount > 0 && <Badge variant="secondary">+{hiddenValueCount}</Badge>}
+              {hiddenValueCount > 0 && <CountChip>+{hiddenValueCount}</CountChip>}
             </span>
           )}
           <PopoverPrimitive.Trigger asChild>

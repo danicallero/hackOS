@@ -4,18 +4,16 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
-import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
-import { type RoomPatch, RoomsTable } from "@/components/queue/rooms-table";
+import { RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -34,30 +32,18 @@ import {
   removeRoomEnterprise,
   updateRoom,
 } from "@/lib/queue";
-import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
-
-export function filterRoomsBySearch(rooms: Room[], query: string, statusFilter: string): Room[] {
-  const normalizedQuery = normalizeSearchText(query);
-  return rooms.filter((room) => {
-    const matchesStatus = statusFilter === "all" || room.status === statusFilter;
-    const matchesQuery =
-      !normalizedQuery ||
-      normalizeSearchText(
-        `${room.name} ${room.location ?? ""} ${room.enterprise_name ?? ""} ${room.id}`,
-      ).includes(normalizedQuery);
-    return matchesStatus && matchesQuery;
-  });
-}
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 export function RoomManagement({
   embedded = false,
-  mobileActionHost,
+  actionHost,
 }: {
   embedded?: boolean;
-  mobileActionHost?: HTMLDivElement | null;
+  /** Where an embedding page's header holds the create action. */
+  actionHost?: HTMLDivElement | null;
 }) {
   const isMobile = useIsMobile();
   const { t } = useLocale();
@@ -73,11 +59,10 @@ export function RoomManagement({
   const [roomDetailsError, setRoomDetailsError] = useState<string | null>(null);
   const panelTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [panelMode, setPanelMode] = useState<"create" | "edit" | null>(null);
+  const panel = useOverlayPresence(panelMode);
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
 
   const selectedRoom = useMemo(
     () => rooms.find((room) => room.id === selectedRoomId) ?? null,
@@ -156,8 +141,9 @@ export function RoomManagement({
     setPanelMode("create");
   };
 
-  const openEditPanel = (roomId: number, trigger?: HTMLButtonElement) => {
-    panelTriggerRef.current = trigger ?? null;
+  const openEditPanel = (roomId: number) => {
+    panelTriggerRef.current =
+      document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     setSelectedRoomId(roomId);
     setRoomDetailsError(null);
     setPanelMode("edit");
@@ -168,28 +154,6 @@ export function RoomManagement({
     setSelectedRoomId(null);
     setRoomDetailsError(null);
   };
-
-  const saveInlineRoom = useCallback(
-    async (room: Room, patch: RoomPatch): Promise<boolean> => {
-      if (patch.name !== undefined && !patch.name.trim()) {
-        toast.error(t("roomNameRequired"), t("saveRoom"));
-        return false;
-      }
-      try {
-        const updated = await updateRoom(room.id, patch);
-        setRooms((current) =>
-          current.map((currentRoom) =>
-            currentRoom.id === room.id ? { ...currentRoom, ...updated } : currentRoom,
-          ),
-        );
-        return true;
-      } catch (err) {
-        toast.error(apiErrorText(err, t, t("couldNotUpdateRoom")), t("saveRoom"));
-        return false;
-      }
-    },
-    [t],
-  );
 
   const submitRoomPanel = async (values: RoomFormValues) => {
     if (panelMode === "create") {
@@ -265,92 +229,40 @@ export function RoomManagement({
     }
   };
 
-  const filteredRooms = useMemo(
-    () => filterRoomsBySearch(rooms, query, statusFilter),
-    [query, rooms, statusFilter],
-  );
-
-  const hasFilters = Boolean(query.trim()) || statusFilter !== "all";
-  const emptyAction = hasFilters ? (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={() => {
-        setQuery("");
-        setStatusFilter("all");
-      }}
-    >
-      {t("clearFilters")}
-    </Button>
-  ) : null;
-
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
-  const mobileCreateAction = (
+  const createAction = isMobile ? (
     <IconButton label={t("createRoom")} onClick={(event) => openCreatePanel(event.currentTarget)}>
       <PlusIcon aria-hidden="true" />
     </IconButton>
+  ) : (
+    <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
+      <PlusIcon className="size-4" aria-hidden="true" />
+      {t("createRoom")}
+    </Button>
   );
 
   return (
-    <PageLayout width="workspace">
+    // docs/ui-standard.md §1, T1s: a few rooms read as a short list, with no search.
+    <PageLayout width="reading">
       {embedded ? (
-        mobileActionHost && createPortal(mobileCreateAction, mobileActionHost)
+        actionHost && createPortal(createAction, actionHost)
       ) : (
-        <PageHeader title={t("roomConfigurationTitle")} mobileAction={mobileCreateAction} />
+        <PageHeader
+          title={t("roomConfigurationTitle")}
+          mobileAction={isMobile && createAction}
+          primaryAction={!isMobile && createAction}
+        />
       )}
 
       <div className="space-y-4">
-        <ListToolbar
-          stackActionsWhenNarrow
-          feedback={
-            <p role="status" className="sr-only">
-              {!loading && !loadError && t("tableResultCount", { count: filteredRooms.length })}
-            </p>
-          }
-          actions={
-            !isMobile && (
-              <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
-                <PlusIcon className="size-4" aria-hidden="true" />
-                {t("createRoom")}
-              </Button>
-            )
-          }
-          search={{
-            id: "room-search",
-            label: t("filterRooms"),
-            placeholder: t(isMobile ? "searchRoomsPlaceholder" : "filterRoomsPlaceholder"),
-            value: query,
-            onValueChange: setQuery,
-          }}
-          filters={[
-            {
-              id: "status",
-              label: t("statusColumn"),
-              icon: PauseIcon,
-              type: "single",
-              value: statusFilter,
-              resetValue: "all",
-              onChange: setStatusFilter,
-              options: [
-                { value: "all", label: t("allRoomStatuses") },
-                { value: "active", label: t("roomStatusActive") },
-                { value: "paused", label: t("roomStatusPaused") },
-              ],
-            },
-          ]}
-        />
-
         <RoomsTable
-          rooms={filteredRooms}
-          enterprises={enterprises}
-          onAssignEnterprise={assignEnterprise}
+          rooms={rooms}
           loading={loading && !hasLoadedRef.current}
           error={loadError}
           onRetry={() => void load()}
-          emptyTitle={hasFilters ? t("noMatchingRooms") : t("noRoomsConfigured")}
-          emptyAction={emptyAction}
-          onSave={saveInlineRoom}
+          emptyTitle={t("noRoomsConfigured")}
+          emptyAction={null}
           onOpenEdit={openEditPanel}
           onOpenDelete={(room) => {
             setDeleteError(null);
@@ -379,10 +291,11 @@ export function RoomManagement({
         )}
       </AlertModal>
 
-      {panelMode && (
+      {panel.value && (
         <RoomFormPanel
-          open
-          mode={panelMode}
+          key={panel.key}
+          open={panel.open}
+          mode={panel.value}
           room={selectedRoom}
           assignments={selectedRoomAssignments}
           enterprises={enterprises}

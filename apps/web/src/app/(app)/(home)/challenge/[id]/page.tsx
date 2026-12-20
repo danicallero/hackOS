@@ -1,30 +1,30 @@
 "use client";
 
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageTitle } from "@/components/common/page-title";
-import { Spinner } from "@/components/common/spinner";
-import { StatusBadge } from "@/components/common/status-badge";
-import { ProjectAsideBlock } from "@/components/projects/project-aside-block";
-import { asPrizes, ChallengeContent, ChallengeHeading } from "@/components/public/challenge-view";
+import { PageState } from "@/components/common/page-state";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { RecordLayout } from "@/components/common/record-layout";
+import {
+  asPrizes,
+  ChallengeContent,
+  ChallengeRecordHeader,
+  PrizeList,
+} from "@/components/public/challenge-view";
 import {
   displayText,
   type PublicApplicationForm,
   type PublicChallenge,
 } from "@/components/public/public-types";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePublishedWinners } from "@/hooks/use-published-winners";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
-import { companyAmbient } from "@/lib/company";
 import { useLocale } from "@/lib/i18n";
 import {
   fetchPublicApplications,
@@ -55,147 +55,113 @@ export default function PublicChallengePage() {
   const {
     data: applicationForms,
     error: applicationsError,
-    loading: applicationsLoading,
     reload: reloadApplications,
   } = useServerResource(PUBLIC_APPLICATIONS_KEY, fetchPublicApplications<PublicApplicationForm>, {
     enabled: status === "unauthenticated",
   });
   const hasOpenApplications = applicationForms ? applicationForms.applications.length > 0 : null;
   const applicationsFailed = applicationsError != null;
+  const back = {
+    href: authenticated ? "/event" : "/",
+    label: t(authenticated ? "eventInformation" : "home"),
+  };
 
-  return (
-    <>
-      {challenge && <PageTitle title={displayText(challenge.title, language)} />}
-      {challenge ? (
-        // Same blurred-logo backdrop as the company's own page (H44, H48).
-        <HeroBleed
-          color={null}
-          ambient={companyAmbient(challenge.enterprise)}
-          contentClassName="max-w-6xl"
-        >
-          <BackLink
-            href={authenticated ? "/event" : "/"}
-            label={t(authenticated ? "eventInformation" : "home")}
-          />
-          <ChallengeHeading
-            title={displayText(challenge.title, language)}
-            enterprise={challenge.enterprise}
-            href={authenticated ? `/companies/${challenge.enterprise.id}` : null}
-          />
-        </HeroBleed>
-      ) : (
-        <PageLayout width="reading">
-          <PageHeader
-            headingLevel={authenticated ? 2 : 1}
-            title={t("challenges")}
-            context={
-              <BackLink
-                href={authenticated ? "/event" : "/"}
-                label={t(authenticated ? "eventInformation" : "home")}
-              />
-            }
-          />
-        </PageLayout>
-      )}
+  if (challenge === null && !challengeError)
+    return (
+      <PageState
+        title={t("challengeNotFoundTitle")}
+        description={t("challengeUnpublishedDesc")}
+        back={back}
+      />
+    );
 
-      <Body>
+  const context = <BackLink href={back.href} label={back.label} />;
+  if (!challenge)
+    return (
+      <PageLayout width="reading">
+        <PageHeader
+          headingLevel={authenticated ? 2 : 1}
+          title={t("challenges")}
+          context={context}
+        />
         {challengeError ? (
           <ContextualError
             message={apiErrorText(challengeError, t, t("couldNotLoadChallenge"))}
             onRetry={reloadChallenge}
           />
-        ) : null}
-
-        {challenge === undefined && !challengeError && (
-          <div className="grid place-items-center py-24" role="status" aria-busy="true">
-            <Spinner className="size-7" />
+        ) : (
+          <div className="space-y-3" role="status" aria-busy="true">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
             <span className="sr-only">{t("loadingChallenge")}</span>
           </div>
         )}
+      </PageLayout>
+    );
 
-        {challenge === null && !challengeError && (
-          // The persistent back link above is the page's stable
-          // escape hatch; a second one here said it twice (#299).
-          <EmptyState
-            title={t("challengeNotFoundTitle")}
-            description={t("challengeUnpublishedDesc")}
-          />
-        )}
-
-        {challenge && winnersError != null && winners.length === 0 && (
-          <ContextualError
-            className="mb-6"
-            message={apiErrorText(winnersError, t, t("couldNotLoadWinners"))}
-            onRetry={refetchWinners}
-          />
-        )}
-
-        {challenge && (
-          <article className="space-y-6">
-            <ChallengeContent
-              description={displayText(challenge.description, language)}
-              criteria={displayText(challenge.criteria, language)}
-              prizes={asPrizes(challenge.prizes)}
-              winners={
-                winners.length > 0 && (
-                  <ProjectAsideBlock title={t("winnersTabLabel")}>
-                    <ol className="divide-y divide-border/60">
-                      {winners.map((winner) => (
-                        <li key={winner.rank} className="space-y-3 py-3 first:pt-0 last:pb-0">
-                          <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" />}>
-                            {t("rankLabel", { rank: winner.rank })}
-                          </StatusBadge>
-                          <p className="type-section-title text-balance">{winner.repoName}</p>
-                          <Button asChild variant="outline" size="sm">
-                            <Link href={`/gallery/${winner.repoId}`}>
-                              {t("openProject")}
-                              <ArrowRightIcon aria-hidden="true" />
-                            </Link>
-                          </Button>
-                        </li>
-                      ))}
-                    </ol>
-                  </ProjectAsideBlock>
-                )
-              }
-            />
-
-            {!authenticated &&
-              (applicationsLoading || applicationsFailed || hasOpenApplications) && (
-                <div className="mt-10 border-t pt-6">
-                  {applicationsLoading && (
-                    <div className="text-muted-foreground flex items-center gap-2" role="status">
-                      <Spinner />
-                      <span className="sr-only">{t("loading")}</span>
-                    </div>
-                  )}
-                  {applicationsFailed && (
-                    <ContextualError
-                      message={apiErrorText(
-                        applicationsError,
-                        t,
-                        t("couldNotLoadApplicationForms"),
-                      )}
-                      onRetry={reloadApplications}
-                    />
-                  )}
-                  {(applicationsFailed || hasOpenApplications) && (
-                    <Button size="lg" asChild className={applicationsFailed ? "mt-4" : undefined}>
-                      <Link href={withReturnPath("/signup", "/my-applications")}>
-                        {t("applyNow")}
+  const prizes = asPrizes(challenge.prizes);
+  return (
+    <RecordLayout
+      header={
+        <ChallengeRecordHeader
+          context={context}
+          title={displayText(challenge.title, language)}
+          enterprise={challenge.enterprise}
+          href={authenticated ? `/companies/${challenge.enterprise.id}` : null}
+          primaryAction={
+            !authenticated && (applicationsFailed || hasOpenApplications) ? (
+              <Button asChild>
+                <Link href={withReturnPath("/signup", "/my-applications")}>{t("applyNow")}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      }
+      aside={
+        prizes.length > 0 || winners.length > 0 ? (
+          <PropertyList title={t("challenge")}>
+            {winners.length > 0 && (
+              <Property label={t("winnersTabLabel")}>
+                <ol className="min-w-0 flex-1 space-y-1">
+                  {winners.map((winner) => (
+                    <li key={winner.rank} className="flex min-w-0 items-baseline gap-2">
+                      <span className="text-muted-foreground tabular-nums">{winner.rank}.</span>
+                      <Link
+                        href={`/gallery/${winner.repoId}`}
+                        className="min-w-0 wrap-anywhere hover:underline"
+                      >
+                        {winner.repoName}
                       </Link>
-                    </Button>
-                  )}
-                </div>
-              )}
-          </article>
-        )}
-      </Body>
-    </>
+                    </li>
+                  ))}
+                </ol>
+              </Property>
+            )}
+            {prizes.length > 0 && (
+              <Property label={t("prizesLabel")}>
+                <PrizeList prizes={prizes} compact />
+              </Property>
+            )}
+          </PropertyList>
+        ) : undefined
+      }
+    >
+      {winnersError != null && winners.length === 0 && (
+        <ContextualError
+          message={apiErrorText(winnersError, t, t("couldNotLoadWinners"))}
+          onRetry={refetchWinners}
+        />
+      )}
+      {applicationsError != null && (
+        <ContextualError
+          message={apiErrorText(applicationsError, t, t("couldNotLoadApplicationForms"))}
+          onRetry={reloadApplications}
+        />
+      )}
+      <ChallengeContent
+        description={displayText(challenge.description, language)}
+        criteria={displayText(challenge.criteria, language)}
+      />
+    </RecordLayout>
   );
-}
-
-/** The hero is full-bleed, so the body sets its own reading width. */
-function Body({ children }: { children: React.ReactNode }) {
-  return <PageLayout width="reading">{children}</PageLayout>;
 }

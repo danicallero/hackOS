@@ -1,22 +1,21 @@
 "use client";
 
-// The room's left column (H29-H35): stats, the door queue, the waiting list,
-// and the per-entry actions. Split out of page.tsx; page.tsx still owns the
-// data and passes it down.
+// The room's live figures and its queue lane (H29-H35): the waiting room, the
+// challenge queue and the per-entry actions. The workspace owns the data.
 
-import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { SkipForwardIcon } from "@phosphor-icons/react/dist/csr/SkipForward";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
+import { Lane, LaneSection } from "@/components/common/live-bar";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,134 +27,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
-import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { hasWaitedTooLong } from "@/lib/judging-workspace";
-import type {
-  ChallengeProgress,
-  QueueEntry,
-  QueueSearchResult,
-  RoomPace,
-  RoomView,
-} from "@/lib/queue";
+import type { QueueEntry, QueueSearchResult, RoomPace, RoomView } from "@/lib/queue";
 import { cn } from "@/lib/utils";
 import { entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
-import { JudgingEmptyState } from "./judging-empty-state";
 import { TeamSearch } from "./team-search";
 
-/** Room and queue numbers for the judging top bar: always visible, even in View project. */
-export function JudgingStats({
-  progress,
-  pace,
-  timingAction,
-}: {
-  progress: ChallengeProgress | null;
-  pace: RoomPace | null;
-  timingAction?: ReactNode;
-}) {
-  const { t } = useLocale();
-  // H29: refresh only the legacy ETA fallback; authoritative projections come from pace.
-  const now = useNow(30_000);
-  const total = progress
-    ? progress.waiting +
-      progress.called +
-      progress.inProgress +
-      progress.evaluated +
-      progress.disqualified +
-      progress.other
-    : 0;
-  const estFinishLabel = pace?.estimatedFinishAt
-    ? formatEventClock(pace.estimatedFinishAt)
-    : pace && pace.pendingCount > 0
-      ? formatEventClock(
-          now +
-            (pace.pendingCount / pace.roomCount) *
-              (pace.estimatedCycleMinutes ?? pace.desiredMinutesPerTeam) *
-              60_000,
-        )
-      : "—";
-  return (
-    <div
-      {...judgingAnchor(JUDGING_ANCHORS.stats)}
-      className="order-3 col-span-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-4 gap-y-3 xl:order-none xl:col-span-1"
-    >
-      <Stat primary label={t("queueStatsEvaluated")}>
-        {progress ? `${progress.evaluated} / ${total}` : "—"}
-      </Stat>
-      <Stat label={t("queueStatsAvgTime")}>
-        {progress?.avgEvaluationMinutes != null
-          ? t("queueStatsMinutes", { count: Math.round(progress.avgEvaluationMinutes) })
-          : "—"}
-      </Stat>
-      <Stat
-        primary
-        label={t("queueStatsEstFinish")}
-        className={pace?.exceedsJudgingClose ? "text-destructive" : undefined}
-        title={pace?.exceedsJudgingClose ? t("judgingEstimatedOverrun") : undefined}
-      >
-        {pace?.exceedsJudgingClose && (
-          <WarningIcon aria-hidden="true" className="mr-1.5 inline size-5 align-text-bottom" />
-        )}
-        {estFinishLabel}
-      </Stat>
-      <Stat label={t("judgingCloseLabel")}>
-        {pace?.judgingClosesAt ? formatEventClock(pace.judgingClosesAt) : "—"}
-      </Stat>
-      <Stat
-        label={t("queueStatsPacingTarget")}
-        className={pace?.autoAdjusted ? "text-warning" : undefined}
-        title={pace?.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
-        action={timingAction}
-      >
-        {pace ? t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) }) : "—"}
-      </Stat>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  primary = false,
-  className,
-  title,
-  action,
-  children,
-}: {
-  label: string;
-  /** The numbers a judge watches; the rest sit quietly beside them. */
-  primary?: boolean;
-  className?: string;
-  title?: string;
-  /** A control for the value itself, such as an edit pencil. */
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <dl title={title}>
-      <dt className="text-muted-foreground text-xs font-medium whitespace-nowrap">{label}</dt>
-      <dd className="flex items-center gap-1">
-        <span
-          className={cn(
-            "tabular-nums whitespace-nowrap",
-            primary ? "text-lg font-semibold" : "text-muted-foreground text-sm font-medium",
-            className,
-          )}
-        >
-          {children}
-        </span>
-        {action}
-      </dd>
-    </dl>
-  );
-}
-
+/**
+ * The desk's rail (H29-H34, H37): search, the teams at the door and the
+ * challenge queue, each row with its own actions. No box around it.
+ */
 export function QueuePanel({
   view,
   pace,
+  isPaused,
+  roomOccupied,
   canOperate,
   canJudge,
   canAdmin,
@@ -175,6 +64,10 @@ export function QueuePanel({
 }: {
   view: RoomView;
   pace: RoomPace | null;
+  /** H35: nobody is called while the room is paused. */
+  isPaused: boolean;
+  /** A team is in the room, so bringing in the next one is not the step at hand. */
+  roomOccupied: boolean;
   canOperate: boolean;
   canJudge: boolean;
   canAdmin: boolean;
@@ -185,12 +78,7 @@ export function QueuePanel({
   searchDisabled: boolean;
   onQuery: (value: string) => void;
   onManualCall: (entry: QueueEntry, targetStatus: "called" | "in_room") => void;
-  onEntryAction: (
-    entry: QueueEntry,
-    action: "notify-enter" | "bring-in" | "requeue" | "no-show" | "skip" | "disqualify",
-    body: Record<string, unknown> | undefined,
-    label: string,
-  ) => void;
+  onEntryAction: EntryActionHandler;
   onMoveToPosition: (entry: QueueEntry, position: number) => void;
   onAddTop: (entry: QueueSearchResult) => void;
   onAddWaiting: (entry: QueueSearchResult) => void;
@@ -198,65 +86,74 @@ export function QueuePanel({
   onOpenReview: (entry: QueueSearchResult) => void;
 }) {
   const { t } = useLocale();
-  const [searchOpen, setSearchOpen] = useState(false);
+  const now = useNow(30_000);
   const waitingEntries = view.next;
   const calledEntries = view.called;
   const blockedByEntry = new Map((view.crossRoomSkips ?? []).map((skip) => [skip.entryId, skip]));
   const trimmed = query.trim();
+  const [searchOpen, setSearchOpen] = useState(trimmed !== "");
+  const quota = view.state?.max_in_waiting_area;
 
   return (
-    <Surface padding="none" className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 scrollbar-none [&::-webkit-scrollbar]:hidden">
-        <QueueList
-          {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
-          title={t("waitingRoomCount", { count: calledEntries.length })}
-          entries={calledEntries}
-          empty={t("noTeamsWaitingDoor")}
-          emptyIcon={DoorOpenIcon}
-          compact
-          desiredMinutesPerTeam={pace?.desiredMinutesPerTeam ?? null}
-          calledTooLongThresholdMinutes={pace?.calledTooLongThresholdMinutes ?? null}
-          renderActions={(entry) => (
-            <CalledEntryActions
-              entry={entry}
-              busy={busy}
-              canJudge={canJudge}
-              canOperate={canOperate}
-              canAdmin={canAdmin}
-              onEntryAction={onEntryAction}
-              onMoveToPosition={onMoveToPosition}
-            />
-          )}
-        />
+    <Lane>
+      <QueueList
+        {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
+        title={t("judgingAtDoor")}
+        count={quota ? `${calledEntries.length}/${quota}` : calledEntries.length}
+        entries={calledEntries}
+        renderMeta={(entry) => {
+          if (!entry.called_at) return null;
+          const late = hasWaitedTooLong(
+            entry.called_at,
+            pace?.desiredMinutesPerTeam ?? null,
+            pace?.calledTooLongThresholdMinutes ?? null,
+          );
+          const minutes = Math.max(0, Math.floor((now - Date.parse(entry.called_at)) / 60_000));
+          return (
+            <span className={cn(late && "text-warning")}>
+              {t("judgingCalledAgo", { count: minutes })}
+            </span>
+          );
+        }}
+        renderTrailing={(entry) => (
+          <CalledEntryActions
+            inline
+            // One primary on screen: the team first at the door.
+            primary={!roomOccupied && entry.id === calledEntries[0]?.id}
+            entry={entry}
+            busy={busy}
+            canJudge={canJudge}
+            canOperate={canOperate}
+            canAdmin={canAdmin}
+            onEntryAction={onEntryAction}
+            onMoveToPosition={onMoveToPosition}
+          />
+        )}
+      />
 
-        <Separator />
-
-        <div
-          {...judgingAnchor(JUDGING_ANCHORS.queue)}
-          className="flex min-h-0 flex-1 flex-col gap-3"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="type-subheading">
-                {t("challengeQueueCount", { count: waitingEntries.length })}
-              </h2>
-            </div>
-            <Button
+      <QueueList
+        {...judgingAnchor(JUDGING_ANCHORS.queue)}
+        numbered
+        title={t("judgingQueue")}
+        count={waitingEntries.length}
+        action={
+          searchDisabled ? undefined : (
+            <IconButton
               {...judgingAnchor(JUDGING_ANCHORS.search)}
-              size="icon"
               variant={searchOpen ? "secondary" : "ghost"}
-              aria-label={t("searchTeamsAria")}
+              size="icon-xs"
+              label={t("searchTeamsAria")}
               aria-expanded={searchOpen}
               aria-controls="judging-team-search-panel"
-              disabled={searchDisabled}
               onClick={() => setSearchOpen((open) => !open)}
             >
-              <MagnifyingGlassIcon aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
-
-          {searchOpen && (
-            <div id="judging-team-search-panel">
+              <MagnifyingGlassIcon aria-hidden="true" />
+            </IconButton>
+          )
+        }
+        above={
+          searchOpen && (
+            <div id="judging-team-search-panel" className="pt-3">
               <TeamSearch
                 query={query}
                 results={results}
@@ -273,79 +170,65 @@ export function QueuePanel({
                 onBringIn={(entry) => onManualCall(entry, "in_room")}
               />
             </div>
-          )}
-
-          <QueueList
-            title=""
-            entries={waitingEntries}
-            empty={t("noTeamsChallengeQueue")}
-            emptyIcon={ListNumbersIcon}
-            className="min-h-0 flex-1"
-            emptyClassName="min-h-0 flex-1"
-            desiredMinutesPerTeam={pace?.desiredMinutesPerTeam ?? null}
-            calledTooLongThresholdMinutes={pace?.calledTooLongThresholdMinutes ?? null}
-            renderActions={(entry) => {
-              const blocked = blockedByEntry.get(entry.id);
-              return (
-                <div className="flex w-full flex-col gap-2">
-                  {blocked ? (
-                    <p className="text-warning text-pretty text-xs" role="status">
-                      {blocked.reason === "ineligible"
-                        ? t("projectIneligible")
-                        : t("teamBusyInOtherRoom", { room: blocked.blockingRoomName })}
-                    </p>
-                  ) : null}
-                  <div className="flex gap-2">
-                    <Button
-                      {...judgingAnchor(JUDGING_ANCHORS.call, entry.id)}
-                      size="sm"
-                      variant="outline"
-                      disabled={busy != null || (!canOperate && !canJudge) || Boolean(blocked)}
-                      onClick={() => onManualCall(entry, "called")}
-                      loading={busy === `manual-${entry.id}`}
-                      className="flex-1"
-                    >
-                      {t("call")}
-                    </Button>
-                    <Button
-                      {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
-                      size="sm"
-                      variant="outline"
-                      disabled={busy != null || (!canOperate && !canJudge)}
-                      loading={busy === `skip-${entry.id}`}
-                      onClick={() =>
-                        onEntryAction(
-                          entry,
-                          "skip",
-                          { reason: "Skipped by operator" },
-                          t("teamSkipped"),
-                        )
-                      }
-                    >
-                      <SkipForwardIcon aria-hidden="true" className="size-4" />
-                      {t("skip")}
-                    </Button>
-                  </div>
-                </div>
-              );
-            }}
-          />
-        </div>
-      </div>
-    </Surface>
+          )
+        }
+        entries={waitingEntries}
+        renderMeta={(entry) => {
+          const blocked = blockedByEntry.get(entry.id);
+          if (!blocked) return null;
+          return blocked.reason === "ineligible" ? t("projectIneligible") : t("judgingInOtherRoom");
+        }}
+        renderTrailing={(entry) => {
+          const blocked = blockedByEntry.has(entry.id);
+          const cannotAct = busy != null || (!canOperate && !canJudge);
+          return (
+            <>
+              <Button
+                {...judgingAnchor(JUDGING_ANCHORS.call, entry.id)}
+                variant="outline"
+                size="xs"
+                // H35: a paused room calls nobody until it resumes.
+                disabled={cannotAct || blocked || isPaused}
+                title={isPaused ? t("roomIsPaused") : undefined}
+                onClick={() => onManualCall(entry, "called")}
+                loading={busy === `manual-${entry.id}`}
+              >
+                {t("call")}
+              </Button>
+              <WaitingEntryMenu
+                entry={entry}
+                busy={busy}
+                disabled={cannotAct}
+                onEntryAction={onEntryAction}
+                onMoveToPosition={onMoveToPosition}
+              />
+            </>
+          );
+        }}
+      />
+    </Lane>
   );
 }
+
+export type EntryActionHandler = (
+  entry: QueueEntry,
+  action: "notify-enter" | "bring-in" | "requeue" | "no-show" | "skip" | "disqualify",
+  body: Record<string, unknown> | undefined,
+  label: string,
+) => void;
 
 /**
  * Actions for a team at the door: Notify / Bring in / a round "More" menu for the
  * rarer moves (requeue, no-show, disqualify), all in one row of buttons.
  */
-function CalledEntryActions({
+export function CalledEntryActions({
   entry,
   busy,
   canJudge,
   canOperate,
   canAdmin,
+  inline = false,
+  primary = false,
   onEntryAction,
   onMoveToPosition,
 }: {
@@ -354,62 +237,72 @@ function CalledEntryActions({
   canJudge: boolean;
   canOperate: boolean;
   canAdmin: boolean;
-  onEntryAction: (
-    entry: QueueEntry,
-    action: "notify-enter" | "bring-in" | "requeue" | "no-show" | "skip" | "disqualify",
-    body: Record<string, unknown> | undefined,
-    label: string,
-  ) => void;
+  /** Bring in and Notify as buttons; otherwise every action sits in the menu. */
+  inline?: boolean;
+  /** Bring in as the screen's one primary action. */
+  primary?: boolean;
+  onEntryAction: EntryActionHandler;
   onMoveToPosition: (entry: QueueEntry, position: number) => void;
 }) {
   const { t } = useLocale();
   const [confirming, setConfirming] = useState<"no-show" | "disqualify" | null>(null);
   const [positionOpen, setPositionOpen] = useState(false);
-  const [position, setPosition] = useState(String(entry.position ?? 1));
   const canModerate = !canJudge && !canOperate;
-  const requestedPosition = Number(position);
-  const validPosition = Number.isInteger(requestedPosition) && requestedPosition >= 1;
 
+  const notify = () => onEntryAction(entry, "notify-enter", undefined, t("entranceNoticeSent"));
+  const bringIn = () => onEntryAction(entry, "bring-in", undefined, t("teamBroughtInShort"));
   return (
-    <div className="flex w-full items-center gap-2">
-      <Button
-        {...judgingAnchor(JUDGING_ANCHORS.notify, entry.id)}
-        size="sm"
-        variant="outline"
-        className="min-w-0 flex-1"
-        disabled={busy != null || canModerate}
-        onClick={() => onEntryAction(entry, "notify-enter", undefined, t("entranceNoticeSent"))}
-        loading={busy === `notify-enter-${entry.id}`}
-      >
-        <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
-        {t("callIn")}
-      </Button>
-      <Button
-        {...judgingAnchor(JUDGING_ANCHORS.bringIn, entry.id)}
-        size="sm"
-        className="min-w-0 flex-1"
-        disabled={busy != null || !canJudge}
-        onClick={() => onEntryAction(entry, "bring-in", undefined, t("teamBroughtInShort"))}
-        loading={busy === `bring-in-${entry.id}`}
-      >
-        <DoorOpenIcon aria-hidden="true" className="size-4" />
-        {t("bringIn")}
-      </Button>
+    <div className="flex items-center gap-1">
+      {inline && (
+        <>
+          <Button
+            {...judgingAnchor(JUDGING_ANCHORS.bringIn, entry.id)}
+            size="xs"
+            variant={primary ? "default" : "outline"}
+            disabled={busy != null || !canJudge}
+            onClick={bringIn}
+            loading={busy === `bring-in-${entry.id}`}
+          >
+            {t("bringIn")}
+          </Button>
+          <Button
+            {...judgingAnchor(JUDGING_ANCHORS.notify, entry.id)}
+            size="xs"
+            variant="ghost"
+            disabled={busy != null || canModerate}
+            onClick={notify}
+            loading={busy === `notify-enter-${entry.id}`}
+          >
+            {t("callIn")}
+          </Button>
+        </>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton
-            {...judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id)}
+            {...(inline ? judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id) : {})}
             label={t("moreActions")}
-            title={t("moreActions")}
-            size="icon-sm"
-            variant="outline"
-            className="shrink-0 rounded-full"
+            variant="ghost"
+            size="icon-xs"
             disabled={busy != null || canModerate}
           >
-            <DotsThreeIcon aria-hidden="true" className="size-4" />
+            <DotsThreeIcon aria-hidden="true" weight="bold" />
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {!inline && (
+            <>
+              <DropdownMenuItem disabled={!canJudge} onSelect={bringIn}>
+                <DoorOpenIcon aria-hidden="true" className="size-4" />
+                {t("bringIn")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={notify}>
+                <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
+                {t("callIn")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem
             onClick={() =>
               onEntryAction(
@@ -436,12 +329,7 @@ function CalledEntryActions({
             <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
             {t("requeueBottom")}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => {
-              setPosition(String(entry.position ?? 1));
-              setPositionOpen(true);
-            }}
-          >
+          <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
             <ListNumbersIcon aria-hidden="true" className="size-4" />
             {t("queueMoveToPosition")}
           </DropdownMenuItem>
@@ -457,42 +345,14 @@ function CalledEntryActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Modal
+      <MoveToPositionDialog
+        entry={entry}
         open={positionOpen}
         onOpenChange={setPositionOpen}
-        title={t("queueMoveToPosition")}
-        description={t("queueMoveToPositionDescription")}
-        icon={ListNumbersIcon}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setPositionOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              disabled={busy != null || canModerate || !validPosition}
-              loading={busy === `move-position-${entry.id}`}
-              onClick={() => {
-                onMoveToPosition(entry, requestedPosition);
-                setPositionOpen(false);
-              }}
-            >
-              {t("queueMoveToPosition")}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-2 py-1">
-          <Label htmlFor={`queue-position-${entry.id}`}>{t("position")}</Label>
-          <Input
-            id={`queue-position-${entry.id}`}
-            type="number"
-            min={1}
-            step={1}
-            value={position}
-            onChange={(event) => setPosition(event.target.value)}
-          />
-        </div>
-      </Modal>
+        busy={busy}
+        disabled={canModerate}
+        onMove={onMoveToPosition}
+      />
       <AlertModal
         open={confirming === "no-show"}
         onOpenChange={(open) => !open && setConfirming(null)}
@@ -532,84 +392,183 @@ function CalledEntryActions({
 
 function QueueList({
   title,
+  count,
+  action,
+  above,
   entries,
-  empty,
-  emptyIcon: EmptyIcon,
-  emptyClassName,
-  className,
-  compact,
-  desiredMinutesPerTeam,
-  calledTooLongThresholdMinutes,
-  renderActions,
+  numbered = false,
+  renderMeta,
+  renderTrailing,
   ...anchor
 }: {
   title: string;
+  count: React.ReactNode;
+  /** One control at the heading's end, such as the search toggle. */
+  action?: React.ReactNode;
+  /** Rendered between the heading and the rows, such as an open search. */
+  above?: React.ReactNode;
   entries: QueueEntry[];
-  empty: string;
-  emptyIcon?: PhosphorIcon;
-  emptyClassName?: string;
-  className?: string;
-  compact?: boolean;
-  desiredMinutesPerTeam?: number | null;
-  calledTooLongThresholdMinutes?: number | null;
-  renderActions: (entry: QueueEntry) => React.ReactNode;
+  /** Prefix each team with its place in the queue. */
+  numbered?: boolean;
+  /** One muted line under the team. */
+  renderMeta?: (entry: QueueEntry) => React.ReactNode;
+  /** Actions at the row's end. */
+  renderTrailing?: (entry: QueueEntry) => React.ReactNode;
   "data-judging-anchor"?: string;
 }) {
   const { t } = useLocale();
   return (
-    <div {...anchor} className={cn("flex flex-col gap-3", className)}>
-      {title && <h2 className="type-subheading">{title}</h2>}
+    <LaneSection {...anchor} title={title} count={count} action={action}>
+      {above}
       {entries.length === 0 ? (
-        <JudgingEmptyState
-          className={emptyClassName}
-          icon={EmptyIcon ?? ListNumbersIcon}
-          title={empty}
-        />
+        <p className="text-muted-foreground py-3 text-sm">{t("judgingNoTeams")}</p>
       ) : (
-        <ul className="space-y-2">
-          {entries.map((entry, index) => (
-            <li key={entry.id} className="rounded-md border p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className={cn("truncate font-medium", compact ? "text-sm" : "text-xs")}>
-                    {!compact && `#${entry.position ?? index + 1} `}
-                    {entryLabel(entry, t)}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    {entry.call_count > 0 && (
-                      <span className="text-muted-foreground text-xs tabular-nums">
-                        {t("pastCalls")} {entry.call_count}
-                      </span>
-                    )}
-                    {entry.called_at && (
-                      <span
-                        className={cn(
-                          "text-muted-foreground text-xs tabular-nums",
-                          hasWaitedTooLong(
-                            entry.called_at,
-                            desiredMinutesPerTeam ?? null,
-                            calledTooLongThresholdMinutes ?? null,
-                          ) && "text-warning",
-                        )}
-                      >
-                        {t("calledAt", {
-                          time: formatEventClock(entry.called_at),
-                        })}
-                        {hasWaitedTooLong(
-                          entry.called_at,
-                          desiredMinutesPerTeam ?? null,
-                          calledTooLongThresholdMinutes ?? null,
-                        ) && ` · ${t("calledTooLong")}`}
-                      </span>
-                    )}
+        <ul className="divide-y divide-border/60">
+          {entries.map((entry, index) => {
+            const meta = renderMeta?.(entry);
+            return (
+              <li key={entry.id} className="py-2.5">
+                <div className="flex min-h-8 items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {numbered && (
+                        <span className="text-muted-foreground mr-2 tabular-nums">
+                          {entry.position ?? index + 1}
+                        </span>
+                      )}
+                      {entryLabel(entry, t)}
+                    </p>
+                    {meta && <p className="text-muted-foreground text-xs tabular-nums">{meta}</p>}
                   </div>
+                  {renderTrailing && (
+                    <div className="flex shrink-0 items-center gap-1">{renderTrailing(entry)}</div>
+                  )}
                 </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">{renderActions(entry)}</div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
-    </div>
+    </LaneSection>
+  );
+}
+
+/** H30: a team's next place in the queue, typed as a number. */
+function MoveToPositionDialog({
+  entry,
+  open,
+  onOpenChange,
+  busy,
+  disabled,
+  onMove,
+}: {
+  entry: QueueEntry;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  busy: string | null;
+  disabled: boolean;
+  onMove: (entry: QueueEntry, position: number) => void;
+}) {
+  const { t } = useLocale();
+  const [position, setPosition] = useState(String(entry.position ?? 1));
+  const requested = Number(position);
+  const valid = Number.isInteger(requested) && requested >= 1;
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setPosition(String(entry.position ?? 1));
+        onOpenChange(next);
+      }}
+      title={t("queueMoveToPosition")}
+      description={t("queueMoveToPositionDescription")}
+      icon={ListNumbersIcon}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t("cancel")}
+          </Button>
+          <Button
+            disabled={busy != null || disabled || !valid}
+            loading={busy === `move-position-${entry.id}`}
+            onClick={() => {
+              onMove(entry, requested);
+              onOpenChange(false);
+            }}
+          >
+            {t("queueMoveToPosition")}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-2 py-1">
+        <Label htmlFor={`queue-position-${entry.id}`}>{t("position")}</Label>
+        <Input
+          id={`queue-position-${entry.id}`}
+          type="number"
+          min={1}
+          step={1}
+          value={position}
+          onChange={(event) => setPosition(event.target.value)}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+/** H30: a waiting team's one action is Call; reordering it sits in the menu. */
+function WaitingEntryMenu({
+  entry,
+  busy,
+  disabled,
+  onEntryAction,
+  onMoveToPosition,
+}: {
+  entry: QueueEntry;
+  busy: string | null;
+  disabled: boolean;
+  onEntryAction: EntryActionHandler;
+  onMoveToPosition: (entry: QueueEntry, position: number) => void;
+}) {
+  const { t } = useLocale();
+  const [positionOpen, setPositionOpen] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
+            label={t("moreActions")}
+            variant="ghost"
+            size="icon-xs"
+            disabled={disabled}
+          >
+            <DotsThreeIcon aria-hidden="true" weight="bold" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() =>
+              onEntryAction(entry, "skip", { reason: "Skipped by operator" }, t("teamSkipped"))
+            }
+          >
+            <ArrowLineDownIcon aria-hidden="true" className="size-4" />
+            {t("queueMoveToEnd")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
+            <ListNumbersIcon aria-hidden="true" className="size-4" />
+            {t("queueMoveToPosition")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <MoveToPositionDialog
+        entry={entry}
+        open={positionOpen}
+        onOpenChange={setPositionOpen}
+        busy={busy}
+        disabled={disabled}
+        onMove={onMoveToPosition}
+      />
+    </>
   );
 }

@@ -1,6 +1,5 @@
 import { logoTouchesEdge } from "@hackos/shared/image-color";
 import { useEffect, useState } from "react";
-import type { Ambient } from "@/components/common/ambient-backdrop";
 import { api } from "@/lib/api";
 import type { PublicScheduleItem } from "@/lib/logistics";
 
@@ -40,17 +39,6 @@ export function fetchCompanyProfile(id: number, signal?: AbortSignal): Promise<C
     challenges: profile.challenges ?? [],
     activities: profile.activities ?? [],
   }));
-}
-
-const HEX = /^#[0-9a-f]{6}$/i;
-
-/**
- * Hero wash from the logo color, fading to transparent over the page
- * background. Strength comes from `--hero-mix` so dark mode can soften it.
- */
-export function heroGradient(logoColor: string | null | undefined): string {
-  const base = logoColor && HEX.test(logoColor) ? logoColor : "#007aff";
-  return `linear-gradient(to bottom, color-mix(in srgb, ${base} var(--hero-mix, 40%), transparent) 0%, transparent 100%)`;
 }
 
 /** What a logo's pixels say (H44): whether its artwork reaches its edges. */
@@ -133,19 +121,4 @@ function useLogoAnalysis(url: string | null | undefined) {
 /** True once a logo is known to run into its own edges, so its tile adds the margin (H44). */
 export function useLogoBleed(url: string | null | undefined): boolean {
   return useLogoAnalysis(url)?.bleed ?? false;
-}
-
-/**
- * The blurred-logo backdrop of a company's hero (H44, H48): the logo the tile
- * shows, the negative in dark mode. Same URLs as `SponsorLogo`, so the
- * backdrop reuses its requests. Shared by the company and challenge pages.
- */
-export function companyAmbient(logo: {
-  logoUrl: string | null | undefined;
-  logoNegativeUrl?: string | null;
-}): Ambient | undefined {
-  const light = logo.logoUrl;
-  if (!light) return undefined;
-  const dark = logo.logoNegativeUrl ?? light;
-  return { urls: [...new Set([light, dark])], active: light, activeDark: dark };
 }

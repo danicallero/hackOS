@@ -205,31 +205,28 @@ export function PersonCell({ member, description }: { member: Member; descriptio
   );
 }
 
+/** Only a given answer is drawn: blank cells stay blank (docs/ui-standard.md §3), named for screen readers. */
 export function AnswerCell({ member, activityId }: { member: Member; activityId: number }) {
   const { t } = useLocale();
   const item = member.items.find((candidate) => candidate.activityId === activityId);
-  if (item) return <Answer state={item.answer ?? "unanswered"} />;
-  return (
-    <span className="text-muted-foreground">
-      <span aria-hidden="true">—</span>
-      <span className="sr-only">{t("sponsorRsvpNotAsked")}</span>
-    </span>
-  );
+  if (item?.answer) return <Answer state={item.answer} />;
+  return <span className="sr-only">{t(item ? "rsvpUnanswered" : "sponsorRsvpNotAsked")}</span>;
 }
 
 function AnswerBadge({
   state,
-  muted,
+  className,
   children,
 }: {
   state: AnswerState;
-  muted?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   const { tone, icon: Icon } = ANSWER_STATES[state];
   return (
     <StatusBadge
-      tone={muted ? "neutral" : tone}
+      tone={tone}
+      className={className}
       icon={<Icon aria-hidden="true" weight={state === "unanswered" ? "regular" : "fill"} />}
     >
       {children}
@@ -242,26 +239,16 @@ function Answer({ state }: { state: AnswerState }) {
   return <AnswerBadge state={state}>{t(ANSWER_STATES[state].label)}</AnswerBadge>;
 }
 
-/** Glyphs alone, which the cells above spell out; named for screen readers and on hover. */
+/** The answers an activity has, each with its count and name; a state nobody is in takes no line. */
 export function CompactTotals({ totals }: { totals: AskedActivity["totals"] }) {
+  const { t } = useLocale();
   return (
-    <span className="grid w-fit grid-cols-2 gap-x-4 gap-y-1">
-      {ANSWER_ORDER.map((state) => (
-        <CompactTotal key={state} state={state} count={totals[state]} />
+    <span className="flex flex-col gap-1">
+      {ANSWER_ORDER.filter((state) => totals[state] > 0).map((state) => (
+        <AnswerBadge key={state} state={state} className="whitespace-nowrap">
+          <span className="tabular-nums">{totals[state]}</span> {t(ANSWER_STATES[state].label)}
+        </AnswerBadge>
       ))}
     </span>
-  );
-}
-
-function CompactTotal({ state, count }: { state: AnswerState; count: number }) {
-  const { t } = useLocale();
-  const label = t(ANSWER_STATES[state].label);
-  return (
-    <AnswerBadge state={state} muted={count === 0}>
-      <span title={label} className="tabular-nums">
-        <span className="sr-only">{label} </span>
-        {count}
-      </span>
-    </AnswerBadge>
   );
 }

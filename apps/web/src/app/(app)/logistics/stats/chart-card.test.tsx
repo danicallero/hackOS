@@ -1,7 +1,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ChartCard } from "./chart-card";
+import { ChartCard, chartEmptyReason } from "./chart-card";
 import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 
 const drawn = vi.hoisted(() => ({ chart: [] as string[], globe: [] as string[] }));
@@ -71,5 +71,18 @@ describe("ChartCard city answers (H27)", () => {
     mount("bar", false);
     expect(drawn.chart).toEqual(["Vigo", "Lugo", "Xove", "Foz"]);
     expect(container.textContent).not.toContain("cityChartSingles");
+  });
+});
+
+describe("chartEmptyReason (H27)", () => {
+  const one: StatsChartDatum[] = [{ label: "M", n: 10 }];
+
+  it("draws one category as a bar or a pie", () => {
+    expect(chartEmptyReason(one, "bar")).toBeNull();
+    expect(chartEmptyReason(one, "pie")).toBeNull();
+  });
+
+  it("asks for a second point before drawing a line", () => {
+    expect(chartEmptyReason(one, "line")).toBe("notEnoughChartData");
   });
 });

@@ -41,36 +41,18 @@ afterEach(async () => {
 
 const render = (value: CompanyProfile) =>
   act(async () => root.render(<CompanyView company={value} context={null} />));
-const layers = () => [...node.querySelectorAll<HTMLImageElement>("[data-hero-ambient] img")];
-
-describe("company hero ambient backdrop (H44, H48)", () => {
-  it("blurs the logo the tile shows, the negative one in dark mode", async () => {
-    await render(
-      company({
-        logoUrl: "https://cdn.test/acme.png",
-        logoNegativeUrl: "https://cdn.test/acme-neg.png",
-      }),
-    );
-    const light = node.querySelector("[data-hero-ambient] img[data-active]");
-    const dark = node.querySelector("[data-hero-ambient] img[data-active-dark]");
-    expect(light?.getAttribute("src")).toBe("https://cdn.test/acme.png");
-    expect(light?.className).toContain("dark:opacity-0");
-    expect(dark?.getAttribute("src")).toBe("https://cdn.test/acme-neg.png");
-    expect(dark?.className).toContain("dark:opacity-100");
-    // Same plain request as the logo tile.
-    expect(layers().every((img) => !img.hasAttribute("crossorigin"))).toBe(true);
-  });
-
-  it("uses the one logo in both themes when there is no negative", async () => {
+describe("company record header (H44, H55)", () => {
+  it("shows the 40 px logo", async () => {
     await render(company({ logoUrl: "https://cdn.test/acme.png" }));
-    expect(layers().map((img) => img.getAttribute("src"))).toEqual(["https://cdn.test/acme.png"]);
-    expect(layers()[0]?.dataset).toMatchObject({ active: "true", activeDark: "true" });
+    expect(node.querySelector("h1")?.textContent).toBe("Acme Example Labs");
+    expect(node.querySelector(".size-10 img")?.getAttribute("src")).toBe(
+      "https://cdn.test/acme.png",
+    );
   });
 
-  it("keeps the single-color wash without a logo", async () => {
+  it("falls back to the company's initials without a logo", async () => {
     await render(company());
-    expect(node.querySelector("[data-hero-bleed]")).not.toBeNull();
-    expect(node.querySelector("[data-hero-ambient]")).toBeNull();
+    expect(node.querySelector(".size-10")?.textContent).toBe("AL");
   });
 });
 

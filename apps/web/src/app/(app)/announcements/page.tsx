@@ -16,12 +16,9 @@ import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
-import {
-  EDITABLE_ROW_ACTIONS_WIDTH,
-  EditableRowActions,
-} from "@/components/common/editable-row-actions";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -30,6 +27,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { UserOption } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -38,13 +36,13 @@ import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { Announcement, AnnouncementInput } from "@/lib/notifications";
 import { notificationsApi } from "@/lib/notifications";
+import { matchesSearch } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
 import { TestEmailModal } from "./test-email-modal";
-
-const GRID = "announcement";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -78,12 +76,11 @@ function deliveryState(a: Announcement): DeliveryState {
   return announcementStatus(a) === "scheduled" ? "notSent" : "sending";
 }
 
-function deliveryLabel(state: DeliveryState, t: Translate): string {
-  const map: Record<DeliveryState, string> = {
+function deliveryLabel(state: Exclude<DeliveryState, "none">, t: Translate): string {
+  const map: Record<Exclude<DeliveryState, "none">, string> = {
     delivered: t("deliveryDelivered"),
     sending: t("deliverySending"),
     notSent: t("deliveryNotSent"),
-    none: t("deliveryNone"),
   };
   return map[state];
 }
@@ -101,11 +98,13 @@ function AnnouncementStatusBadge({ announcement }: { announcement: Announcement 
 function Delivery({ announcement }: { announcement: Announcement }) {
   const { t } = useLocale();
   const state = deliveryState(announcement);
+  // docs/ui-standard.md §3: no notification leaves the cell blank.
+  if (state === "none") return null;
   return (
     <span className="inline-flex items-center gap-1.5">
       {state === "delivered" ? (
         <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
-      ) : state === "none" ? null : (
+      ) : (
         <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
       )}
       {deliveryLabel(state, t)}
@@ -118,11 +117,14 @@ export default function AnnouncementsPage() {
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
   const isMobile = useIsMobile();
+  const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
+  const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Announcement | null>(null);
+  const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
 
   // Soft, in-place refresh when another admin publishes/edits/deletes an
   // announcement elsewhere (H50). A failed background refetch keeps the list (#1012).
@@ -179,11 +181,10 @@ export default function AnnouncementsPage() {
       id: "title",
       header: t("colAnnouncement"),
       sortValue: (a) => a.title.toLowerCase(),
-      className: "whitespace-normal",
       cell: (a) => (
-        <div>
-          <p className="font-medium">{a.title}</p>
-          <p className="text-muted-foreground line-clamp-2">{a.body}</p>
+        <div className="min-w-0">
+          <p className="truncate font-medium">{a.title}</p>
+          <p {...ROW_META}>{a.body}</p>
         </div>
       ),
     },
@@ -206,14 +207,10 @@ export default function AnnouncementsPage() {
       id: "ends",
       header: t("endsLabel"),
       sortValue: (a) => a.expires_at ?? "~",
+      attribute: (a) => a.expires_at,
       width: "w-44",
       className: "tabular-nums",
-      cell: (a) =>
-        a.expires_at ? (
-          formatEventDate(a.expires_at, language, "dateTime")
-        ) : (
-          <span className="text-muted-foreground">{t("noEnd")}</span>
-        ),
+      cell: (a) => a.expires_at && formatEventDate(a.expires_at, language, "dateTime"),
     },
     {
       id: "delivery",
@@ -239,12 +236,21 @@ export default function AnnouncementsPage() {
     },
   });
   const openCreate = () => setCreateOpen(true);
+  const visible = items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query));
 
   return (
     <PageLayout>
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("announcements")}
+        primaryAction={
+          !isMobile && (
+            <Button onClick={openCreate}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              {t("newAnnouncement")}
+            </Button>
+          )
+        }
         secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
         mobileAction={
           <IconButton label={t("newAnnouncement")} onClick={openCreate}>
@@ -253,80 +259,82 @@ export default function AnnouncementsPage() {
         }
       />
 
-      <DataTable
-        grid={GRID}
-        tableClassName="min-w-[48rem]"
-        columns={columns}
-        data={items}
-        getRowId={(a) => String(a.id)}
-        loading={loading}
-        error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
-        searchable={(a) => `${a.title} ${a.body}`}
-        searchPlaceholder={t("searchAnnouncementsPlaceholder")}
-        pageSize={15}
-        toolbar={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newAnnouncement")}
-            </Button>
-          )
-        }
-        rowControl={{
-          width: EDITABLE_ROW_ACTIONS_WIDTH,
-          cell: (a) => (
-            <EditableRowActions
-              icons
-              grid={GRID}
-              name={a.title}
-              onEdit={editAction(a)}
-              actions={[deleteAction(a)]}
-            />
-          ),
-        }}
-        renderMobileRow={(a) => {
-          const edit = editAction(a);
-          return (
-            <MobileRow
-              title={a.title}
-              name={a.title}
-              actions={[
-                ...(edit
-                  ? [
-                      {
-                        id: "edit",
-                        label: t("editAnnouncement"),
-                        icon: <PencilIcon aria-hidden="true" />,
-                        onSelect: edit,
-                      },
-                    ]
-                  : []),
-                deleteAction(a),
-              ]}
-            >
-              <p className="line-clamp-2 w-full text-sm">{a.body}</p>
-              <AnnouncementStatusBadge announcement={a} />
-              <span className="tabular-nums">
-                {formatEventDate(publishedAt(a), language, "dateTime")}
-              </span>
-              {a.expires_at && (
+      <div className="space-y-4">
+        <ListToolbar
+          search={{
+            label: t("searchAnnouncementsPlaceholder"),
+            value: search.value,
+            onValueChange: search.setValue,
+          }}
+        />
+        <DataTable
+          tableClassName="min-w-[40rem]"
+          columns={columns}
+          data={visible}
+          getRowId={(a) => String(a.id)}
+          loading={loading}
+          error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+          filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
+          pageSize={15}
+          rowName={(a) => a.title}
+          rowActions={(a) => {
+            const edit = editAction(a);
+            return [
+              ...(edit
+                ? [
+                    {
+                      id: "edit",
+                      label: t("editAnnouncement"),
+                      icon: <PencilIcon aria-hidden="true" />,
+                      onSelect: edit,
+                    },
+                  ]
+                : []),
+              deleteAction(a),
+            ];
+          }}
+          renderMobileRow={(a) => {
+            const edit = editAction(a);
+            return (
+              <MobileRow
+                title={a.title}
+                name={a.title}
+                actions={[
+                  ...(edit
+                    ? [
+                        {
+                          id: "edit",
+                          label: t("editAnnouncement"),
+                          icon: <PencilIcon aria-hidden="true" />,
+                          onSelect: edit,
+                        },
+                      ]
+                    : []),
+                  deleteAction(a),
+                ]}
+              >
+                <p className="line-clamp-2 w-full text-sm">{a.body}</p>
+                <AnnouncementStatusBadge announcement={a} />
                 <span className="tabular-nums">
-                  {t("endsLabel")}: {formatEventDate(a.expires_at, language, "dateTime")}
+                  {formatEventDate(publishedAt(a), language, "dateTime")}
                 </span>
-              )}
-              <Delivery announcement={a} />
-            </MobileRow>
-          );
-        }}
-        empty={{
-          title: t("noAnnouncementsYet"),
-          description: t("publishFirstOne"),
-        }}
-      />
+                {a.expires_at && (
+                  <span className="tabular-nums">
+                    {t("endsLabel")}: {formatEventDate(a.expires_at, language, "dateTime")}
+                  </span>
+                )}
+                <Delivery announcement={a} />
+              </MobileRow>
+            );
+          }}
+          empty={{ title: t("noAnnouncementsYet") }}
+        />
+      </div>
 
-      {deleting && (
+      {deleted && (
         <AlertModal
-          open={Boolean(deleting)}
+          key={deleteKey}
+          open={deleteOpen}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteError(null);
@@ -334,12 +342,12 @@ export default function AnnouncementsPage() {
             }
           }}
           title={t("deleteThisAnnouncement")}
-          description={t("willStopAppearing", { title: deleting.title })}
+          description={t("willStopAppearing", { title: deleted.title })}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive
           pending={busy}
-          onConfirm={() => remove(deleting)}
+          onConfirm={() => remove(deleted)}
         >
           <div className="space-y-4">
             {deleteError && <ContextualError message={deleteError} />}
@@ -363,19 +371,19 @@ export default function AnnouncementsPage() {
         }}
       />
 
-      {editingItem && (
+      {edited && (
         <AnnouncementFormModal
-          key={editingItem.id}
-          open={Boolean(editingItem)}
+          key={editKey}
+          open={editOpen}
           onOpenChange={(open) => {
             if (!open) setEditingItem(null);
           }}
           title={t("editAnnouncement")}
-          initial={announcementToForm(editingItem)}
-          initialRecipients={(editingItem.recipients ?? []) as UserOption[]}
+          initial={announcementToForm(edited)}
+          initialRecipients={(edited.recipients ?? []) as UserOption[]}
           submitLabel={t("saveChanges")}
           onSubmit={async (values: AnnouncementInput) => {
-            await notificationsApi.updateAnnouncement(editingItem.id, values);
+            await notificationsApi.updateAnnouncement(edited.id, values);
             toast.success(t("announcementUpdated"), { compactTitle: t("publishAnnouncement") });
             setEditingItem(null);
             load();

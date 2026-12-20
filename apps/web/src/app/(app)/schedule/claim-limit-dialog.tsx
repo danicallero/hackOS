@@ -13,7 +13,7 @@ import { toast } from "@/lib/toast";
 type Company = { id: number; name: string; claimLimit: number | null };
 
 /** H68: how many slots each company may claim, with an optional cap per company. */
-export function ClaimLimitDialog({ onClose }: { onClose: () => void }) {
+export function ClaimLimitDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useLocale();
   const [value, setValue] = useState("");
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -66,7 +66,7 @@ export function ClaimLimitDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -86,7 +86,6 @@ export function ClaimLimitDialog({ onClose }: { onClose: () => void }) {
               onChange={(e) => setValue(e.target.value)}
             />
             <Button
-              size="sm"
               loading={saving}
               disabled={!(Number(value) >= 1 && Number(value) <= 50)}
               onClick={() => void save()}

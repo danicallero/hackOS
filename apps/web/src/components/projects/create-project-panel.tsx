@@ -267,8 +267,7 @@ export function CreateProjectPanel({
                           key={project.id}
                           asChild
                           variant="link"
-                          size="sm"
-                          className="block h-auto px-0 text-left"
+                          className="block px-0 text-left"
                         >
                           <Link href={`/projects/${project.id}`}>{project.name}</Link>
                         </Button>
@@ -277,7 +276,6 @@ export function CreateProjectPanel({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     disabled={busy}
                     onClick={() =>
                       setMembers((current) => current.filter((item) => item.id !== member.id))

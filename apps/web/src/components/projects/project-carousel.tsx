@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useState } from "react";
+import { Modal } from "@/components/common/modal";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl as assetUrl } from "@/lib/project-assets";
 import { cn } from "@/lib/utils";
-import { useAmbientReporter } from "./project-ambient";
 
 type ProjectFile = NonNullable<NativeProject["files"]>[number];
 
@@ -40,13 +39,6 @@ export function ProjectCarousel({
   // image fills it edge to edge instead of sitting between flat bands (H18).
   const [ratio, setRatio] = useState<number | null>(null);
   const current = images[open ? index : 0];
-  const report = useAmbientReporter();
-  const fieldKey = images[index]?.fieldKey;
-  const objectKey = images[index]?.objectKey;
-  // The record hero's ambient backdrop follows the visible photo (H48).
-  useEffect(() => {
-    if (report && fieldKey && objectKey) report({ fieldKey, objectKey });
-  }, [report, fieldKey, objectKey]);
   return (
     <div
       className={cn(
@@ -129,20 +121,17 @@ export function ProjectCarousel({
           </span>
         </div>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-[min(90vw,72rem)] items-center gap-3 p-3">
-          <DialogTitle className="sr-only">{current?.fileName}</DialogTitle>
-          {current && (
-            // biome-ignore lint/performance/noImgElement: authenticated project assets.
-            <img
-              src={assetUrl(current.url)}
-              alt=""
-              crossOrigin="use-credentials"
-              className="max-h-[80vh] w-auto max-w-full object-contain"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <Modal open={open} onOpenChange={setOpen} title={current?.fileName ?? ""}>
+        {current && (
+          // biome-ignore lint/performance/noImgElement: authenticated project assets.
+          <img
+            src={assetUrl(current.url)}
+            alt=""
+            crossOrigin="use-credentials"
+            className="max-h-[80vh] w-auto max-w-full object-contain"
+          />
+        )}
+      </Modal>
     </div>
   );
 }

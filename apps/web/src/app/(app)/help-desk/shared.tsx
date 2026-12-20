@@ -4,7 +4,6 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -81,6 +80,12 @@ export function HelpdeskError({
   return <ContextualError message={apiErrorText(error, t, t(fallback))} onRetry={retry} />;
 }
 export function HelpdeskLoading() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
   return (
     <div className="space-y-4" aria-busy="true">
       {[1, 2, 3].map((n) => (
@@ -178,8 +183,4 @@ export function TopicsPicker({
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.reload} /> : null}
     </div>
   );
-}
-/** H61: who the person is on the support team, as a capsule; the company stays in the text. */
-export function RolePill({ role }: { role: string | null }) {
-  return role ? <Badge variant="secondary">{role}</Badge> : null;
 }

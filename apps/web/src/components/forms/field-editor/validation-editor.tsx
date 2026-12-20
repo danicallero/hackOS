@@ -51,7 +51,6 @@ export function ValidationEditor({
         onChange={(e) =>
           onChange({ [key]: e.target.value ? Number(e.target.value) : undefined, ...extra })
         }
-        size="sm"
       />
     </div>
   );
@@ -69,7 +68,6 @@ export function ValidationEditor({
             error_message: { ...(v.error_message ?? EMPTY_I18N), [primaryLocale]: e.target.value },
           })
         }
-        size="sm"
       />
     </div>
   );
@@ -113,7 +111,7 @@ export function ValidationEditor({
             value={category}
             onValueChange={(val) => setCategory(val as TextValidationCategory)}
           >
-            <SelectTrigger id={`validation-${uid}-category`} size="sm" className="w-full">
+            <SelectTrigger id={`validation-${uid}-category`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -142,7 +140,7 @@ export function ValidationEditor({
                   })
                 }
               >
-                <SelectTrigger id={`validation-${uid}-condition`} size="sm" className="w-full">
+                <SelectTrigger id={`validation-${uid}-condition`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -162,7 +160,6 @@ export function ValidationEditor({
                   id={`validation-${uid}-text-value`}
                   value={v.text_value ?? ""}
                   onChange={(e) => onChange({ text_value: e.target.value })}
-                  size="sm"
                 />
               </div>
             )}
@@ -185,7 +182,6 @@ export function ValidationEditor({
               id={`validation-${uid}-pattern`}
               value={v.pattern ?? ""}
               onChange={(e) => onChange({ pattern: e.target.value })}
-              size="sm"
             />
           </div>
         )}
@@ -220,7 +216,7 @@ export function ValidationEditor({
               value={condition}
               onValueChange={(c) => setCondition(c as SelectCountCondition, count)}
             >
-              <SelectTrigger id={`validation-${uid}-select-condition`} size="sm" className="w-full">
+              <SelectTrigger id={`validation-${uid}-select-condition`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -237,7 +233,6 @@ export function ValidationEditor({
             <Input
               id={`validation-${uid}-count`}
               type="number"
-              size="sm"
               value={count ?? ""}
               onChange={(e) =>
                 setCondition(condition, e.target.value ? Number(e.target.value) : undefined)

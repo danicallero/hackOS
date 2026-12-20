@@ -32,7 +32,7 @@ export function OnboardingBanner() {
       tone="info"
       icon={<ListChecksIcon aria-hidden="true" className="text-primary size-4 shrink-0" />}
       action={
-        <Button asChild size="sm" variant="outline">
+        <Button asChild variant="outline">
           <Link href={withReturnPath(ONBOARDING_PATH, pathname)}>{t("onboardingContinue")}</Link>
         </Button>
       }

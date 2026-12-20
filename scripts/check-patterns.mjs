@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import ts from "typescript";
+
+const roots = ["apps/web/src/app", "apps/web/src/components"];
+const primitives = new Set([
+  "page-header.tsx",
+  "list-toolbar.tsx",
+  "data-table.tsx",
+  "page-section.tsx",
+  "form-rows.tsx",
+  "status-badge.tsx",
+  "empty-state.tsx",
+  "icon-button.tsx",
+  "search-field.tsx",
+  "segmented-control.tsx",
+  "underline-nav.tsx",
+  "modal.tsx",
+  "side-panel-editor.tsx",
+]);
+const tableGrids = [
+  "apps/web/src/app/(app)/schedule/",
+  "apps/web/src/components/logistics/rsvp-matrix.tsx",
+];
+// docs/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
+const editableGrids = [
+  ...tableGrids,
+  "apps/web/src/app/(app)/settings/libraries/library-table.tsx",
+];
+const cellControl =
+  /^(?:Select|SelectTrigger|Switch|Input|Textarea|Checkbox|InlineSelectCell|InlineTextCell|input|select|textarea)$/;
+const violations = [];
+function walk(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (path !== "apps/web/src/components/ui") walk(path);
+    } else if (
+      /\.[jt]sx?$/.test(path) &&
+      !/\.(?:test|spec)\.[jt]sx?$/.test(path) &&
+      !(path.startsWith("apps/web/src/components/common/") && primitives.has(entry.name))
+    )
+      scan(path);
+  }
+}
+function scan(file) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const report = (node, rule) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+    violations.push(`${file}:${line}: ${rule}`);
+  };
+  const editable = editableGrids.some((path) => file.startsWith(path));
+  /** The `cell` renderer of a column definition the node sits in, if any. */
+  const inCell = (node) => {
+    for (let parent = node.parent; parent; parent = parent.parent)
+      if (
+        ts.isPropertyAssignment(parent) &&
+        parent.name.getText(source) === "cell" &&
+        ts.isObjectLiteralExpression(parent.parent)
+      )
+        return true;
+    return false;
+  };
+  function visit(node) {
+    if (
+      !editable &&
+      ts.isPropertyAssignment(node) &&
+      node.name.getText(source) === "editable" &&
+      node.initializer.kind === ts.SyntaxKind.TrueKeyword
+    )
+      report(node, "editable table column");
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const name = node.moduleSpecifier.text;
+      if (/\/(?:section-card|ui\/card|ui\/badge|ui\/dialog)$/.test(name))
+        report(node, "banned component import");
+      if (/\/ui\/table$/.test(name) && !tableGrids.some((path) => file.startsWith(path)))
+        report(node, "raw table import");
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      const attrs = node.attributes.properties;
+      const has = (name) =>
+        attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+      if (tag === "table" && !tableGrids.some((path) => file.startsWith(path)))
+        report(node, "raw table");
+      if (/^CaretRight(?:Icon)?$/.test(tag) && inCell(node)) report(node, "chevron in table cell");
+      if (!editable && cellControl.test(tag) && inCell(node))
+        report(node, "form control in table cell");
+      if (tag === "DataTable" && has("searchable")) report(node, "DataTable searchable");
+      if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
+      // docs/ui-standard.md §3: UnderlineNav is the only view switcher.
+      if (tag === "SectionNavigation") report(node, "SectionNavigation pills");
+      if (tag === "TabsList") report(node, "bare TabsList (use UnderlineNav or SegmentedControl)");
+      if (
+        tag === "ActionGroup" &&
+        attrs.some((a) => ts.isJsxAttribute(a) && a.getText(source) === 'role="navigation"')
+      )
+        report(node, "pill navigation (use UnderlineNav)");
+      if (tag === "SegmentedControl" && ts.isJsxElement(node.parent)) {
+        const options = node.parent.children.filter(
+          (child) =>
+            (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) &&
+            (ts.isJsxElement(child) ? child.openingElement : child).tagName.getText(source) ===
+              "TabsTrigger",
+        );
+        const mapped = node.parent.children.some(
+          (child) => ts.isJsxExpression(child) && /\.map\(/.test(child.getText(source)),
+        );
+        if (
+          options.length > 4 ||
+          /<Link\b|href=/.test(node.parent.getText(source)) ||
+          (mapped && /href/.test(node.parent.getText(source)))
+        )
+          report(node, "SegmentedControl used as navigation");
+      }
+      const children = ts.isJsxElement(node.parent)
+        ? node.parent.children.filter((child) => !ts.isJsxText(child) || child.text.trim())
+        : [];
+      // `asChild` renders its one child as the control: a link with a text label is not icon-only.
+      const labelledSlot =
+        has("asChild") &&
+        children.length === 1 &&
+        ts.isJsxElement(children[0]) &&
+        children[0].children.some(
+          (child) => (ts.isJsxText(child) && child.text.trim()) || ts.isJsxExpression(child),
+        );
+      const iconOnly =
+        !labelledSlot &&
+        children.length === 1 &&
+        (ts.isJsxSelfClosingElement(children[0]) || ts.isJsxElement(children[0])) &&
+        /^[A-Z]/.test(
+          (ts.isJsxElement(children[0]) ? children[0].openingElement : children[0]).tagName.getText(
+            source,
+          ),
+        );
+      if (
+        tag === "Button" &&
+        (iconOnly ||
+          has("aria-label") ||
+          attrs.some(
+            (a) =>
+              ts.isJsxAttribute(a) &&
+              a.name.getText(source) === "size" &&
+              /icon/.test(a.getText(source)),
+          ))
+      )
+        report(node, "icon-only Button");
+      if (
+        /^(?:Button|IconButton|Input|SelectTrigger|SearchField|button|input|select)$/.test(tag) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "className" &&
+            /(?:^|[\s"'`:(])(?:h-(?:7|8|9|10)|size-(?:7|8))(?![\w-])/.test(a.getText(source)),
+        )
+      )
+        report(node, "control height utility");
+    }
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "nav" &&
+      /<(?:SegmentedControl|TabsList)\b/.test(node.getText(source))
+    )
+      report(node, "segmented control as page views (use UnderlineNav)");
+    if (
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
+      /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
+    )
+      report(node, "motion utility");
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+}
+for (const root of roots) walk(root);
+const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
+for (const entry of current) console.error(entry);
+if (current.length) process.exitCode = 1;
+else console.log("Pattern guard passed.");

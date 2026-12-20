@@ -15,12 +15,7 @@ export function JudgingEmptyState({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center rounded-md border border-dashed p-6 text-center",
-        className,
-      )}
-    >
+    <div className={cn("flex flex-col items-center justify-center p-6 text-center", className)}>
       <Icon aria-hidden="true" className="text-muted-foreground mb-3 size-8" />
       <p className="text-sm font-medium">{title}</p>
       {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}

@@ -139,10 +139,10 @@ describe("My projects reads through the shared cache (#1495)", () => {
 describe("the empty list (H19, H20)", () => {
   const from = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
-  it("explains what the page is for, without asking for dates it does not need", async () => {
+  it("states the empty fact alone, without asking for dates it does not need", async () => {
     projects = [];
     await mount();
-    expect(container.textContent).toContain("myProjectsEmptyDescription");
+    expect(container.textContent).toContain("myProjectsEmptyTitle");
     expect(container.textContent).not.toContain("projectCreation");
     expect(calls("/api/public/event")).toBe(0);
   });

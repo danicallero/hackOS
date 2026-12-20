@@ -5,8 +5,8 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EmptyState } from "@/components/common/empty-state";
+import { PageSection } from "@/components/common/page-section";
 import { QrCode } from "@/components/common/qr-code";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -53,13 +53,11 @@ export function QrTab({ user }: { user: UserDetail }) {
   }
 
   return (
-    <SectionCard
-      title={t("ticketAndBadgeQr")}
-      description={t("ticketAndBadgeQrDesc")}
-      bodyClassName="grid gap-4 md:grid-cols-2"
-    >
-      <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
-      <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
-    </SectionCard>
+    <PageSection prominent title={t("ticketAndBadgeQr")}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
+        <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
+      </div>
+    </PageSection>
   );
 }

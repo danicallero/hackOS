@@ -1,9 +1,8 @@
 import { getByRole } from "@testing-library/dom";
-import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StatsChart, type StatsChartDatum } from "./stats-chart";
+import { type ChartLegend, StatsChart, type StatsChartDatum } from "./stats-chart";
 
 const chart = vi.hoisted(() => {
   let disposed = false;
@@ -49,6 +48,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+let legend: ChartLegend | null = null;
+const onLegendChange = (next: ChartLegend) => {
+  legend = next;
+};
+
 function mount(type: "pie" | "line" | "bar" = "pie", data = initialData) {
   vi.stubGlobal(
     "ResizeObserver",
@@ -65,13 +69,21 @@ function mount(type: "pie" | "line" | "bar" = "pie", data = initialData) {
   document.body.append(container);
   root = createRoot(container);
   const mountedRoot = root;
-  act(() => mountedRoot.render(<StatsChart title="Attendance" type={type} data={data} />));
+  act(() =>
+    mountedRoot.render(
+      <StatsChart title="Attendance" type={type} data={data} onLegendChange={onLegendChange} />,
+    ),
+  );
 }
 
 function rerender(type: "pie" | "line" | "bar", data: StatsChartDatum[]) {
   const mountedRoot = root;
   if (!mountedRoot) throw new Error("Chart is not mounted");
-  act(() => mountedRoot.render(<StatsChart title="Attendance" type={type} data={data} />));
+  act(() =>
+    mountedRoot.render(
+      <StatsChart title="Attendance" type={type} data={data} onLegendChange={onLegendChange} />,
+    ),
+  );
 }
 
 function unmount() {
@@ -82,25 +94,13 @@ function unmount() {
 }
 
 describe("statistics chart keyboard data alternative (H27)", () => {
-  it("exposes exact values and every pie category through a native disclosure", async () => {
+  it("exposes exact values to assistive technology and every pie category as a toggle", () => {
     mount();
-    const disclosure = container.querySelector("details");
-    expect(disclosure?.open).toBe(false);
-    const summary = container.querySelector("summary")!;
-    const user = userEvent.setup();
-    // jsdom does not implement the browser summary keyboard default action.
-    await act(async () => {
-      await user.click(summary);
-    });
-    expect(disclosure?.open).toBe(true);
     expect(getByRole(container, "list", { name: "Attendance" }).textContent).toContain(
       "Attended: Morning: 5",
     );
-    const checkbox = getByRole(container, "checkbox", { name: "Attended: Morning" });
-    checkbox.focus();
-    await act(async () => {
-      await user.keyboard(" ");
-    });
+    expect(legend?.names).toContain("Attended: Morning");
+    act(() => legend?.toggle("Attended: Morning"));
     expect(chart.dispatchAction).toHaveBeenCalledWith({
       type: "legendToggleSelect",
       name: "Attended: Morning",
@@ -109,16 +109,10 @@ describe("statistics chart keyboard data alternative (H27)", () => {
 
   it("groups line filters by series and mirrors pointer legend changes", () => {
     mount("line");
-    container.querySelector("details")!.open = true;
-    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+    expect(legend?.names).toEqual(["Attended", "Absent"]);
     const listener = chart.on.mock.calls.find(([event]) => event === "legendselectchanged")?.[1];
     act(() => listener({ selected: { Attended: false, Absent: true } }));
-    expect(
-      (getByRole(container, "checkbox", { name: "Attended" }) as HTMLInputElement).checked,
-    ).toBe(false);
-    expect((getByRole(container, "checkbox", { name: "Absent" }) as HTMLInputElement).checked).toBe(
-      true,
-    );
+    expect(legend?.selected).toEqual({ Attended: false, Absent: true });
   });
 
   it("drops selected legend names that are no longer present after data changes", () => {

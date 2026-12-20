@@ -2,7 +2,14 @@ import type { MessageKey } from "@/lib/i18n";
 import { canOfferHelp } from "@/lib/mentor-profile";
 import type { Me } from "@/lib/types";
 
-type ProfileTabId = "attendance" | "preferences" | "public" | "mentoring" | "wallet" | "account";
+export type ProfileTabId =
+  | "attendance"
+  | "preferences"
+  | "public"
+  | "mentoring"
+  | "wallet"
+  | "account"
+  | "danger";
 
 export type ProfileSectionId =
   | "personal"
@@ -16,18 +23,16 @@ export type ProfileSectionId =
   | "security"
   | "devices"
   | "roles"
+  | "legal"
   | "danger";
-
-/** Sections with their own Save; their tab is marked while one holds unsaved edits. */
-export type EditableSection = "personal" | "prefs" | "public" | "mentor" | "rsvp";
 
 export interface SectionDef {
   id: ProfileSectionId;
-  /** Omitted when the tab label already names the section. */
+  /** Omitted when the page's section heading already names it. */
   title?: MessageKey;
 }
 
-interface TabDef {
+export interface TabDef {
   id: ProfileTabId;
   title: MessageKey;
   sections: SectionDef[];
@@ -42,7 +47,7 @@ const TABS: TabDef[] = [
   {
     id: "mentoring",
     title: "profileMentoringTitle",
-    sections: [{ id: "mentor", title: "mentorProfileTitle" }],
+    sections: [{ id: "mentor" }],
   },
   {
     id: "attendance",
@@ -68,19 +73,24 @@ const TABS: TabDef[] = [
     title: "accountTitle",
     sections: [
       { id: "personal" },
-      { id: "security", title: "profileAccountSecurity" },
+      { id: "security", title: "profileSecurityTitle" },
       { id: "devices", title: "activeDevicesTitle" },
       { id: "roles", title: "rolesTitle" },
-      { id: "danger", title: "dangerZone" },
+      { id: "legal", title: "legalTitle" },
     ],
+  },
+  {
+    id: "danger",
+    title: "dangerZone",
+    sections: [{ id: "danger" }],
   },
 ];
 
 /**
- * The tabs and sections this account has. Passes follow the personal nav's
+ * The settings sections (`?tab=`) and the parts each holds for this account. Passes follow the personal nav's
  * rule (hidden for pure applicants); certificates and the public profile need
- * current event access, as their APIs do (#934, #1083). A tab with no
- * section left is dropped. The help desk section follows the API's helper
+ * current event access, as their APIs do (#934, #1083). A section with no
+ * part left is dropped. The help desk section follows the API's helper
  * eligibility, so an accepted mentor can prepare it before confirmation,
  * without event access (H61).
  */

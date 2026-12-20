@@ -10,7 +10,9 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
@@ -93,7 +95,8 @@ export default function SponsorFaqPage() {
   return (
     <PageLayout>
       <PageHeader
-        title={t("sponsorFaq")}
+        context={<BackLink href="/enterprises" label={t("enterprises")} />}
+        title={t("sponsorPortalSettings")}
         secondaryActions={
           <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
             {preview ? t("editFaq") : t("viewAsSponsor")}
@@ -151,11 +154,10 @@ function FaqItemBuilder({
               </SelectContent>
             </Select>
             <div className="flex items-center">
-              <Button
+              <IconButton
                 type="button"
                 variant="ghost"
-                size="icon"
-                aria-label={t("moveUp")}
+                label={t("moveUp")}
                 disabled={index === 0}
                 onClick={() => {
                   const next = [...items];
@@ -164,12 +166,11 @@ function FaqItemBuilder({
                 }}
               >
                 <ArrowUpIcon aria-hidden="true" className="size-4" />
-              </Button>
-              <Button
+              </IconButton>
+              <IconButton
                 type="button"
                 variant="ghost"
-                size="icon"
-                aria-label={t("moveDown")}
+                label={t("moveDown")}
                 disabled={index === items.length - 1}
                 onClick={() => {
                   const next = [...items];
@@ -178,16 +179,15 @@ function FaqItemBuilder({
                 }}
               >
                 <ArrowDownIcon aria-hidden="true" className="size-4" />
-              </Button>
-              <Button
+              </IconButton>
+              <IconButton
                 type="button"
                 variant="ghost"
-                size="icon"
-                aria-label={t("remove")}
+                label={t("remove")}
                 onClick={() => onChange(items.filter((_, i) => i !== index))}
               >
                 <XIcon aria-hidden="true" className="size-4" />
-              </Button>
+              </IconButton>
             </div>
           </div>
           <MultilingualInput

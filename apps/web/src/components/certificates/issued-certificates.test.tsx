@@ -20,8 +20,8 @@ vi.mock("@/lib/certificates", () => ({
 }));
 vi.mock("./issue-certificate-dialog", () => ({ IssueCertificateDialog: () => null }));
 vi.mock("@/components/common/modal", () => ({ Modal: () => null }));
-vi.mock("@/components/common/section-card", () => ({
-  SectionCard: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
+vi.mock("@/components/common/page-section", () => ({
+  PageSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
 }));
 vi.mock("@/components/common/list-toolbar", () => ({
   ListToolbar: ({
@@ -101,6 +101,7 @@ describe("IssuedCertificates server paging", () => {
     await settle();
     expect(issued.mock.calls.length).toBeGreaterThan(before);
     expect(issued.mock.calls.at(-1)?.[0]).toMatchObject({ q: "souto", offset: 0 });
-    expect(container.textContent).toContain("1-1 of 1");
+    // One page of results has nothing to page through (docs/ui-standard.md §3).
+    expect(container.textContent).not.toContain("of 1");
   });
 });

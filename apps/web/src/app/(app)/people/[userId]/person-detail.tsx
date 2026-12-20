@@ -1,26 +1,22 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
-import { PageTitle } from "@/components/common/page-title";
-import { ROUND_ACTION } from "@/components/common/round-action";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
-import { SOCIAL_ICON } from "@/components/profile/social-links";
 import { ChallengeRow, useChallengeCatalogue } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -30,7 +26,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { precomputeLogoColor } from "@/lib/company";
 import { DIARY_KEY, fetchDiary, invalidateDiary } from "@/lib/diary";
 import {
-  apiAssetUrl,
   type DirectoryEntry,
   personCompanies,
   SOCIAL_LABEL,
@@ -219,9 +214,6 @@ export function PersonProfile({
   const { t, language } = useLocale();
   const { catalogue, error: catalogueError, reload: reloadCatalogue } = useChallengeCatalogue();
   const [allTopics, setAllTopics] = useState(false);
-  // The avatar's own URL and request (no CORS), so the private photo is fetched
-  // and cached only as the avatar already is (H48, #934).
-  const photo = entry.photoUrl ? apiAssetUrl(entry.photoUrl) : null;
   const companies = useMemo(() => personCompanies(entry), [entry]);
   useEffect(() => {
     for (const c of companies) precomputeLogoColor(c.logoUrl);
@@ -249,169 +241,154 @@ export function PersonProfile({
   const unplaced = [...own, ...mentored];
 
   return (
-    <>
-      <HeroBleed
-        color={entry.photoColor ?? mascotAvatarChoice(entry.userId).background}
-        ambient={photo ? { urls: [photo], active: photo } : undefined}
-      >
-        <div className="flex items-center justify-between gap-3">
-          {context}
-          <div className="flex items-center gap-2">
-            {visibleRole && <Badge variant="secondary">{visibleRole}</Badge>}
-            {actions}
-          </div>
-        </div>
-        <header className="flex flex-col items-center gap-3 pt-6 text-center">
-          <UserAvatar
-            userId={entry.userId}
-            name={entry.displayName}
-            image={entry.photoUrl}
-            className="size-28 shrink-0 shadow-md ring-4 ring-background/70 sm:size-32"
-            decorative
-            presenceLabel={present ? t("helpDeskPresent") : undefined}
-          />
-          <div className="min-w-0 space-y-1">
-            <PageTitle title={entry.displayName} />
-            <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-4xl">
-              {entry.displayName}
-            </h1>
-            {entry.headline && <p className="text-sm wrap-anywhere">{entry.headline}</p>}
-            {entry.locationNote && (
-              <p className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
-                <MapPinIcon aria-label={t("colLocation")} className="size-4 shrink-0" />
-                <span className="wrap-anywhere">{entry.locationNote}</span>
-              </p>
-            )}
-          </div>
-          {(entry.cvUrl || entry.socials.length > 0) && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {entry.cvUrl && (
+    <RecordLayout
+      header={
+        <PageHeader
+          context={context}
+          leading={
+            <UserAvatar
+              userId={entry.userId}
+              name={entry.displayName}
+              image={entry.photoUrl}
+              className="size-10"
+              decorative
+            />
+          }
+          title={entry.displayName}
+          state={
+            present ? <StatusBadge tone="success">{t("helpDeskPresent")}</StatusBadge> : undefined
+          }
+          meta={
+            <KeyFacts>
+              {entry.headline && <span key="headline">{entry.headline}</span>}
+              {entry.locationNote && (
+                <span key="location" className="inline-flex min-w-0 items-center gap-1">
+                  <MapPinIcon aria-label={t("colLocation")} />
+                  {entry.locationNote}
+                </span>
+              )}
+            </KeyFacts>
+          }
+          secondaryActions={actions}
+        />
+      }
+      aside={
+        visibleRole || entry.cvUrl || entry.socials.length > 0 ? (
+          <PropertyList title={entry.displayName}>
+            {visibleRole && <Property label={t("colRole")}>{visibleRole}</Property>}
+            {entry.socials.map((link) => (
+              <Property key={link.url} label={t(SOCIAL_LABEL[link.kind])}>
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow ugc"
+                  className="min-w-0 wrap-anywhere hover:underline"
+                >
+                  {socialLinkText(link.url)}
+                </a>
+              </Property>
+            ))}
+            {entry.cvUrl && (
+              <Property label={t("publicProfileCv")}>
                 <CvViewer
                   path={entry.cvUrl}
                   name={entry.displayName}
                   trigger={
-                    <button type="button" className={ROUND_ACTION} title={t("viewCv")}>
-                      <FilePdfIcon aria-hidden="true" className="size-5" />
-                      <span className="sr-only">{t("viewCv")}</span>
+                    <button type="button" className="text-left hover:underline">
+                      {t("viewCv")}
                     </button>
                   }
                 />
-              )}
-              {entry.socials.map((link) => {
-                const Icon = SOCIAL_ICON[link.kind];
-                return (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                    title={socialLinkText(link.url)}
-                    className={ROUND_ACTION}
-                  >
-                    <Icon aria-hidden="true" className="size-5" />
-                    <span className="sr-only">
-                      {t(SOCIAL_LABEL[link.kind])}: {socialLinkText(link.url)}
-                    </span>
-                  </a>
-                );
-              })}
-            </div>
+              </Property>
+            )}
+          </PropertyList>
+        ) : undefined
+      }
+    >
+      {entry.bio && (
+        <p className="max-w-prose whitespace-pre-line wrap-anywhere text-pretty">{entry.bio}</p>
+      )}
+      {companies.length > 0 && (
+        <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
+          <RowList>
+            {companies.map((c) => (
+              <PageRow
+                key={c.id}
+                href={`/companies/${c.id}`}
+                title={c.name}
+                leading={<CompanyMark {...c} />}
+              />
+            ))}
+          </RowList>
+        </PageSection>
+      )}
+      <ActivitySection title={t(talks.length === 1 ? "talk" : "profileTalks")} activities={talks} />
+      {helper && (
+        <PageSection title={t("helpDeskSchedule")}>
+          {helper.availability.length ? (
+            <AvailabilityTimeline intervals={helper.availability} readOnly />
+          ) : (
+            <EmptyState inline title={t("helpScheduleEmpty")} />
           )}
-        </header>
-      </HeroBleed>
-      <PageLayout width="reading">
-        {entry.bio && (
-          <p className="mx-auto max-w-prose text-center whitespace-pre-line wrap-anywhere text-pretty">
-            {entry.bio}
+        </PageSection>
+      )}
+      {topics.length > 0 && (
+        <PageSection title={t("helpDeskCategory")}>
+          <p className="text-sm wrap-anywhere">
+            {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN))
+              .map((topic) => topic.name)
+              .join(", ")}
+            {!allTopics && topics.length > TOPICS_SHOWN && (
+              <>
+                {" "}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="p-0"
+                  onClick={() => setAllTopics(true)}
+                >
+                  {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
+                </Button>
+              </>
+            )}
           </p>
-        )}
-        {companies.length > 0 && (
-          <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
+        </PageSection>
+      )}
+      {/* Every project and work group the person is in, one section per kind (#935). */}
+      {(["project", "workGroup"] as const).map((kind) => {
+        const projects = entry.projects.filter((project) => project.kind === kind);
+        if (projects.length === 0) return null;
+        const [one, many] = PROJECT_KIND[kind];
+        return (
+          <PageSection key={kind} title={t(projects.length === 1 ? one : many)}>
             <RowList>
-              {companies.map((c) => (
-                <PageRow
-                  key={c.id}
-                  href={`/companies/${c.id}`}
-                  title={c.name}
-                  leading={<CompanyMark {...c} />}
-                />
+              {projects.map((project) => (
+                <div key={project.id} className="py-1">
+                  <PageRow
+                    href={kind === "project" ? `/gallery/${project.id}` : null}
+                    title={project.name}
+                  />
+                  {entry.challenges
+                    .filter((challenge) => project.challengeIds?.includes(challenge.id))
+                    .map((challenge) => challengeRow(challenge, true))}
+                </div>
               ))}
             </RowList>
           </PageSection>
-        )}
-        <ActivitySection
-          title={t(talks.length === 1 ? "talk" : "profileTalks")}
-          activities={talks}
+        );
+      })}
+      {unplaced.length > 0 && (
+        <PageSection title={challengeTitle(unplaced.length)}>
+          <RowList>{unplaced.map((challenge) => challengeRow(challenge, false))}</RowList>
+        </PageSection>
+      )}
+      {catalogueError && entry.challenges.length > 0 ? (
+        <ContextualError
+          message={apiErrorText(catalogueError, t, t("couldNotLoadPerson"))}
+          onRetry={reloadCatalogue}
         />
-        {helper && (
-          <PageSection title={t("helpDeskSchedule")}>
-            {helper.availability.length ? (
-              <AvailabilityTimeline intervals={helper.availability} readOnly />
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("helpScheduleEmpty")}</p>
-            )}
-          </PageSection>
-        )}
-        {topics.length > 0 && (
-          <PageSection title={t("helpDeskCategory")}>
-            <ul className="flex flex-wrap items-center gap-2">
-              {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN)).map((topic) => (
-                <li key={topic.id}>
-                  <Badge variant="secondary">{topic.name}</Badge>
-                </li>
-              ))}
-              {!allTopics && topics.length > TOPICS_SHOWN && (
-                <li>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    onClick={() => setAllTopics(true)}
-                  >
-                    {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
-                  </Button>
-                </li>
-              )}
-            </ul>
-          </PageSection>
-        )}
-        {/* Every project and work group the person is in, one section per kind (#935). */}
-        {(["project", "workGroup"] as const).map((kind) => {
-          const projects = entry.projects.filter((project) => project.kind === kind);
-          if (projects.length === 0) return null;
-          const [one, many] = PROJECT_KIND[kind];
-          return (
-            <PageSection key={kind} title={t(projects.length === 1 ? one : many)}>
-              <RowList>
-                {projects.map((project) => (
-                  <div key={project.id} className="py-1">
-                    <PageRow
-                      href={kind === "project" ? `/gallery/${project.id}` : null}
-                      title={project.name}
-                    />
-                    {entry.challenges
-                      .filter((challenge) => project.challengeIds?.includes(challenge.id))
-                      .map((challenge) => challengeRow(challenge, true))}
-                  </div>
-                ))}
-              </RowList>
-            </PageSection>
-          );
-        })}
-        {unplaced.length > 0 && (
-          <PageSection title={challengeTitle(unplaced.length)}>
-            <RowList>{unplaced.map((challenge) => challengeRow(challenge, false))}</RowList>
-          </PageSection>
-        )}
-        {catalogueError && entry.challenges.length > 0 ? (
-          <ContextualError
-            message={apiErrorText(catalogueError, t, t("couldNotLoadPerson"))}
-            onRetry={reloadCatalogue}
-          />
-        ) : null}
-        {children}
-      </PageLayout>
-    </>
+      ) : null}
+      {children}
+    </RecordLayout>
   );
 }

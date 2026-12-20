@@ -138,7 +138,7 @@ export function BareAction({
     <PressableFeedback
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={{ busy, disabled: busy }}
+      accessibilityState={{ busy, disabled: busy, selected }}
       disabled={busy}
       feedback="opacity"
       onPress={onPress}

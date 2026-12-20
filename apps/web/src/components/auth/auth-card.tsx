@@ -2,15 +2,16 @@ import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface AuthCardProps {
   title: string;
   description?: ReactNode;
-  /** Confirmation states center the heading and take focus when they appear. */
-  centered?: boolean;
+  /** For a card that holds a reading or a ticket beside its QR; every other card is 448 px. */
+  wide?: boolean;
+  /** Confirmation states take focus when they appear. */
   headingRef?: Ref<HTMLHeadingElement>;
   /** Extra header content under the title (identity, grants). */
   header?: ReactNode;
@@ -23,7 +24,7 @@ interface AuthCardProps {
 export function AuthCard({
   title,
   description,
-  centered,
+  wide,
   headingRef,
   header,
   footer,
@@ -31,8 +32,14 @@ export function AuthCard({
   children,
 }: AuthCardProps) {
   return (
-    <Card className="shadow-floating">
-      <CardHeader className={cn(centered && "items-center justify-items-center text-center")}>
+    <Surface
+      padding="none"
+      className={cn(
+        "shadow-floating flex w-full flex-col gap-6 py-6",
+        wide ? "max-w-3xl" : "max-w-md",
+      )}
+    >
+      <div className="grid auto-rows-min items-start gap-2 px-6">
         <PageTitle title={title} />
         <h1
           ref={headingRef}
@@ -41,16 +48,14 @@ export function AuthCard({
         >
           {title}
         </h1>
-        {description ? <CardDescription>{description}</CardDescription> : null}
+        {description ? (
+          <div className="text-muted-foreground text-pretty text-sm">{description}</div>
+        ) : null}
         {header}
-      </CardHeader>
-      {children ? (
-        <CardContent className={cn(centered && "text-center", contentClassName)}>
-          {children}
-        </CardContent>
-      ) : null}
+      </div>
+      {children ? <div className={cn("px-6", contentClassName)}>{children}</div> : null}
       {footer}
-    </Card>
+    </Surface>
   );
 }
 
@@ -64,6 +69,11 @@ export function OrDivider({ className }: { className?: string }) {
       <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
     </div>
   );
+}
+
+/** Foot of an `AuthCard`: stacked alternatives under the form. */
+export function AuthFooter({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("flex flex-col px-6", className)}>{children}</div>;
 }
 
 /**
@@ -82,33 +92,33 @@ export function AuthCardFooter({
   children: ReactNode;
 }) {
   return (
-    <CardFooter
+    <AuthFooter
       className={cn(
-        "text-muted-foreground flex-col items-stretch gap-3 text-center text-sm",
+        "text-muted-foreground items-stretch gap-3 text-center text-sm",
         // The divider is the separator; a card border above it would double the rule.
-        !divided && "border-t",
+        !divided && "border-t pt-6",
       )}
     >
       {divided ? <OrDivider /> : lead}
       <Link href={href} className="text-foreground underline underline-offset-4">
         {children}
       </Link>
-    </CardFooter>
+    </AuthFooter>
   );
 }
 
 /** Placeholder card while the session, an invite lookup or an email link loads. */
 export function AuthLoading({ label }: { label?: string }) {
   return (
-    <Card aria-busy="true">
-      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+    <Surface padding="none" aria-busy="true" className="w-full max-w-md py-6">
+      <div className="flex flex-col items-start gap-3 px-6 py-10">
         <Spinner className="size-6" />
         {label && (
           <p role="status" className="text-muted-foreground text-sm">
             {label}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Surface>
   );
 }

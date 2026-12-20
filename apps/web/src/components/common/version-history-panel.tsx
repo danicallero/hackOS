@@ -141,12 +141,7 @@ export function VersionHistoryPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   disabled={!entry.restorable}
-                  aria-label={t("restoreVersionNamed", {
-                    record: recordName,
-                    date: formatEventDate(entry.createdAt, language, "dateTime"),
-                  })}
                   onClick={() => {
                     setRestoreError(null);
                     idempotencyKey.current = null;
@@ -154,6 +149,10 @@ export function VersionHistoryPanel({
                   }}
                 >
                   {t("restore")}
+                  <span className="sr-only">
+                    {" "}
+                    {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}
+                  </span>
                 </Button>
               </li>
             ))}

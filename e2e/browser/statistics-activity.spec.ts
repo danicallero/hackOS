@@ -59,7 +59,13 @@ test("application charts stay in Before while During shows live meal coverage", 
               ],
             }
           : path === "/api/statistics/query"
-            ? { panel_keys: ["shirt-sizes"], shirt_sizes_confirmed: [{ value: "M", n: 10 }] }
+            ? {
+                panel_keys: ["shirt-sizes"],
+                shirt_sizes_confirmed: [
+                  { value: "M", n: 10 },
+                  { value: "L", n: 2 },
+                ],
+              }
             : path === "/api/logistics/stats"
               ? {
                   accreditedCount: 120,
@@ -92,7 +98,8 @@ test("application charts stay in Before while During shows live meal coverage", 
     await page.goto("/logistics/stats?tab=during");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
-    await page.getByRole("tab", { name: "Meals", exact: true }).click();
+    await page.getByRole("link", { name: "Meals served", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Meals", level: 2, exact: true })).toBeVisible();
     await expect(
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),
     ).toHaveCount(0);
@@ -125,9 +132,7 @@ test("application charts stay in Before while During shows live meal coverage", 
     });
     await detail.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("link", { name: "After", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Participation funnel", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("term").filter({ hasText: /^Attended$/ })).toBeVisible();
     await expect(
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),
     ).toHaveCount(0);

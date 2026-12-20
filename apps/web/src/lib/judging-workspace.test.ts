@@ -87,6 +87,7 @@ describe("judging workspace H29-H40", () => {
       canAdmin: false,
       canPause: true,
       canExport: false,
+      canListChallenges: false,
     });
     expect(workspaceAccess({ operate: true, judge: true, admin: true, exportData: true })).toEqual({
       canUse: true,
@@ -95,7 +96,16 @@ describe("judging workspace H29-H40", () => {
       canAdmin: true,
       canPause: true,
       canExport: true,
+      canListChallenges: true,
     });
+  });
+
+  it("H44 lists challenges only for who the challenge directory serves", () => {
+    const judge = { operate: false, judge: true, admin: false, exportData: false };
+    expect(workspaceAccess(judge).canListChallenges).toBe(false);
+    expect(workspaceAccess({ ...judge, manageChallenges: true }).canListChallenges).toBe(true);
+    expect(workspaceAccess({ ...judge, isEnterpriseJudge: true }).canListChallenges).toBe(true);
+    expect(workspaceAccess({ ...judge, admin: true }).canListChallenges).toBe(true);
   });
 
   it("H35 lets queue:admin alone pause and resume a room, like the route (#1675)", () => {
@@ -120,6 +130,7 @@ describe("judging workspace H29-H40", () => {
       canAdmin: false,
       canPause: true,
       canExport: false,
+      canListChallenges: true,
     });
     expect(
       workspaceAccess({ operate: false, judge: false, admin: false, exportData: false }),
@@ -130,6 +141,7 @@ describe("judging workspace H29-H40", () => {
       canAdmin: false,
       canPause: false,
       canExport: false,
+      canListChallenges: false,
     });
   });
 

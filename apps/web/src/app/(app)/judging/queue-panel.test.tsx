@@ -25,7 +25,11 @@ afterEach(() => {
 
 const entry = { id: 4, repo_name: "Team", status: "waiting", position: 1 } as QueueEntry;
 
-function render(access: { canOperate: boolean; canJudge: boolean }, blocked = false) {
+function render(
+  access: { canOperate: boolean; canJudge: boolean },
+  blocked = false,
+  isPaused = false,
+) {
   const onManualCall = vi.fn();
   act(() =>
     root.render(
@@ -40,6 +44,8 @@ function render(access: { canOperate: boolean; canJudge: boolean }, blocked = fa
           } as unknown as RoomView
         }
         pace={null}
+        isPaused={isPaused}
+        roomOccupied={false}
         {...access}
         canAdmin={false}
         busy={null}
@@ -70,8 +76,16 @@ it("lets a judge call a waiting team", () => {
   expect(onManualCall).toHaveBeenCalledWith(entry, "called");
 });
 
+// H30: the busy team keeps its place and says why it cannot be called.
 it("says why a team cannot be called", () => {
   const { call } = render({ canOperate: true, canJudge: true }, true);
   expect(call?.disabled).toBe(true);
-  expect(container.querySelector('[role="status"]')?.textContent).toBe("teamBusyInOtherRoom");
+  expect(container.textContent).toContain("judgingInOtherRoom");
+});
+
+// H35: nobody is called while the room is paused.
+it("offers no call while the room is paused", () => {
+  const { call } = render({ canOperate: true, canJudge: true }, false, true);
+  expect(call?.disabled).toBe(true);
+  expect(call?.title).toBe("roomIsPaused");
 });

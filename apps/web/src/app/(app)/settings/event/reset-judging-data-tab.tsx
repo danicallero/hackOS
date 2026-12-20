@@ -1,11 +1,10 @@
 "use client";
 
-import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,7 +19,7 @@ const SERVER_CONFIRMATION_PHRASE = "WIPE_Q_DATA";
 type ResetStage = 0 | 1 | 2 | 3;
 
 /** H16-H40/H53: the event-wide project/queue/judging recovery control. */
-export function ResetJudgingDataTab({ icon: Icon }: { icon: PhosphorIcon }) {
+export function ResetJudgingDataTab() {
   const { t } = useLocale();
   const [stage, setStage] = useState<ResetStage>(0);
   const [phrase, setPhrase] = useState("");
@@ -79,15 +78,11 @@ export function ResetJudgingDataTab({ icon: Icon }: { icon: PhosphorIcon }) {
 
   return (
     <>
-      <SectionCard
-        variant="plain"
-        footerClassName="justify-start"
-        icon={Icon}
-        title={t("resetJudgingDataTitle")}
-        description={t("resetJudgingDataDescription")}
-        className="border-destructive/40"
-      >
+      <PageSection prominent title={t("resetJudgingDataTitle")}>
         <div className="space-y-4">
+          <p className="text-sm text-muted-foreground text-pretty">
+            {t("resetJudgingDataDescription")}
+          </p>
           <Alert variant="destructive" role="none">
             <AlertDescription>
               <p className="text-destructive text-sm font-medium">{t("resetJudgingDataWarning")}</p>
@@ -106,7 +101,7 @@ export function ResetJudgingDataTab({ icon: Icon }: { icon: PhosphorIcon }) {
             {t("reviewJudgingDataReset")}
           </Button>
         </div>
-      </SectionCard>
+      </PageSection>
 
       <AlertModal
         open={stage === 1}

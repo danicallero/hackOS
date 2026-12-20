@@ -13,6 +13,7 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
@@ -77,10 +78,12 @@ export function useScheduleFilters({
 }
 
 export function MoveToDateModal({
+  open,
   item,
   onOpenChange,
   onConfirm,
 }: {
+  open: boolean;
   item: PublicScheduleItem;
   onOpenChange: (open: boolean) => void;
   onConfirm: (targetDate: string) => Promise<void>;
@@ -101,7 +104,7 @@ export function MoveToDateModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={onOpenChange}
       title={t("moveToDateTitle")}
       icon={CalendarPlusIcon}
@@ -140,17 +143,16 @@ export function BulkSchedulePopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" disabled={disabled}>
+        <Button variant="outline" disabled={disabled}>
           <CalendarDotsIcon aria-hidden="true" className="size-4" />
           {t("bulkScheduleAction")}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3">
-        <p className="text-muted-foreground text-sm text-pretty">{t("bulkScheduleHint")}</p>
+        <Label htmlFor="bulk-schedule-publish-at">{t("publishAtLabel")}</Label>
         <DateTimeInput id="bulk-schedule-publish-at" value={value} onChange={setValue} />
         <div className="flex justify-end gap-2">
           <Button
-            size="sm"
             variant="outline"
             disabled={!value}
             onClick={async () => {

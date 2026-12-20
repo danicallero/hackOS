@@ -15,6 +15,21 @@ for (const layout of ["on", "off"]) {
     });
     await page.route("**/api/queue/repos/91/challenges", async (route) => {
       const body = [
+        {
+          entry_id: 504,
+          repo_id: 91,
+          id: 44,
+          title: "Sustainability",
+          queue_group_id: null,
+          queue_name: null,
+          status: "waiting",
+          position: 3,
+          called_at: null,
+          eta_minutes: 24,
+          room_id: null,
+          room_name: null,
+          judging_rooms: [],
+        },
         ...[
           { entry_id: 501, id: 41, title: "FOSS" },
           { entry_id: 502, id: 42, title: "Rookie" },
@@ -32,21 +47,6 @@ for (const layout of ["on", "off"]) {
           room_name: "Room Alpha",
           judging_rooms: [],
         })),
-        {
-          entry_id: 504,
-          repo_id: 91,
-          id: 44,
-          title: "Sustainability",
-          queue_group_id: null,
-          queue_name: null,
-          status: "waiting",
-          position: 3,
-          called_at: null,
-          eta_minutes: 24,
-          room_id: null,
-          room_name: null,
-          judging_rooms: [],
-        },
       ];
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
@@ -59,30 +59,36 @@ for (const layout of ["on", "off"]) {
     await page.getByRole("button", { name: "6", exact: true }).click();
     const edges = await page.evaluate(() => {
       const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();
-      const card = [...document.querySelectorAll("h2")]
-        .find((h) => h.textContent === "Deterministic Team" && !h.closest("aside"))
-        ?.closest(".rounded-surface") as HTMLElement;
+      const team = [...document.querySelectorAll("h2")].find(
+        (h) => h.textContent === "Deterministic Team" && !h.closest("aside"),
+      );
+      const card = team?.closest("section") as HTMLElement;
       const review = document.querySelector("aside[aria-label='Scoring']") as HTMLElement;
       const text = (root: Element, value: string) =>
         [...root.querySelectorAll("*")].find(
           (el) => el.children.length === 0 && el.textContent === value,
         );
       return {
-        title: rect(card.querySelector("h2"))?.left,
-        prep: rect(text(card, "Preparation time"))?.left,
+        title: rect(team)?.left,
+        clock: rect(card.querySelector("[data-judging-anchor='timers']"))?.left,
         fact: rect(text(card, "Members"))?.left,
         link: rect(card.querySelector("a[href='https://github.com/team/repo']"))?.left,
         reviewFooterRight: rect(review.querySelector("footer button:last-child"))?.right,
-        reviewHeaderRight: rect(review.querySelector("header [role='status'] ~ *"))?.right,
+        reviewHeaderRight: (() => {
+          const header = review.querySelector("header") as HTMLElement;
+          return (
+            header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight)
+          );
+        })(),
       };
     });
-    // Challenges that share the room's queue are all being judged now (H29).
-    await expect(page.getByText("Now", { exact: true })).toHaveCount(3);
-    // The challenges are named, never the shared queue that groups them.
+    // Challenges that share the room's queue are all being judged now, so they lead (H29).
+    // They are named, never the shared queue that groups them.
+    await expect(page.getByRole("definition").filter({ hasText: "FOSS" })).toHaveText(
+      "FOSS, Rookie, Best use of AI, Sustainability",
+    );
     await expect(page.getByText("Open", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("FOSS")).toBeVisible();
-    await expect(page.getByText("Best use of AI")).toBeVisible();
-    const lefts = [edges.title, edges.prep, edges.fact] as number[];
+    const lefts = [edges.title, edges.clock, edges.fact] as number[];
     expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
     expect(
       Math.abs((edges.reviewFooterRight ?? 0) - (edges.reviewHeaderRight ?? 0)),

@@ -348,12 +348,13 @@ through `resolveActivityText` (`lib/scanner-types.ts`, mirroring
 
 ## Web participant UI
 
-The inbox renders each message as its own bordered row surface (unread rows get
-a faint primary tint). Subjects lead each row, timestamps sit beside them on desktop
-and below on narrow screens, and previews stay muted. Unread dots and subject
-weight distinguish unread messages. Opening a row
-marks it read and reveals selectable body text, optional payload details and a
-delete action with confirmation. Preferences use one row per category with
+The inbox has two views, All (`/inbox`) and Unread (`/inbox?view=unread`), and
+renders messages as open rows separated by hairlines. Subjects lead each row,
+timestamps sit beside them on desktop and below on narrow screens, and previews
+stay muted. A dot after the subject and its weight distinguish unread messages.
+Opening a row marks it read and reveals selectable body text, optional payload
+details and a delete action with confirmation. Preferences live on
+`/inbox/preferences`, behind the inbox's gear; they use one row per category with
 a checkbox menu for the existing in-app, email and push channels. Queue calls
 remain read-only and always enabled (H51): their row shows "always on" beside
 the label and a lock in the same trailing gutter the menu rows use for their
