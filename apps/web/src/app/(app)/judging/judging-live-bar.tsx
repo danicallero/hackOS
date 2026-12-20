@@ -42,6 +42,9 @@ import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 
+const roomLabel = (room: Room) =>
+  room.queue_name ? `${room.name}, ${room.queue_name}` : room.name;
+
 /** The room on screen, as a quiet select beside the title. */
 export function JudgingRoomSelect({
   rooms,
@@ -55,8 +58,10 @@ export function JudgingRoomSelect({
   onSelectRoom: (roomId: number) => void;
 }) {
   const { t } = useLocale();
+  const active = rooms.find((room) => room.id === activeRoomId);
+  const activeLabel = active && roomLabel(active);
   return (
-    <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0">
+    <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 max-w-full">
       <Select
         value={activeRoomId ? String(activeRoomId) : ""}
         onValueChange={(value) => onSelectRoom(Number(value))}
@@ -65,14 +70,15 @@ export function JudgingRoomSelect({
         <SelectTrigger
           id="queue-room"
           aria-label={t("roomLabel")}
-          className="text-muted-foreground hover:text-foreground max-w-80 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+          title={activeLabel}
+          className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
         >
           <SelectValue placeholder={t("selectRoomPlaceholder")} />
         </SelectTrigger>
         <SelectContent>
           {rooms.map((room) => (
             <SelectItem key={room.id} value={String(room.id)}>
-              {room.queue_name ? `${room.name}, ${room.queue_name}` : room.name}
+              {roomLabel(room)}
             </SelectItem>
           ))}
         </SelectContent>

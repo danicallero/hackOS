@@ -461,9 +461,10 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     <div className="flex min-h-0 flex-col gap-4 xl:flex-1" data-wide data-judging-page>
       <PageHeader
         title={t(demo ? "judgingDemoTitle" : "judging")}
-        // Phones keep the room, its state and its menu on one row under the title.
+        // Phones keep the room, its state and its menu under the title; a long room
+        // name takes its own line rather than running under the room state.
         nav={
-          <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <JudgingRoomSelect
               rooms={rooms}
               activeRoomId={activeRoomId}
@@ -472,7 +473,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                 if (await selectReviewEntry(null)) setRoomId(id);
               }}
             />
-            {isMobile && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
+            {isMobile && (
+              <div className="ml-auto flex shrink-0 items-center gap-2">{headerActions}</div>
+            )}
           </div>
         }
         secondaryActions={isMobile ? undefined : headerActions}
