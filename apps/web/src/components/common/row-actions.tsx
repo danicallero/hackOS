@@ -30,8 +30,8 @@ export interface RowAction {
   loading?: boolean;
 }
 
-/** Controls a row can show side by side; beyond it the last slot is the overflow menu. */
-export const MAX_ROW_ACTION_SLOTS = 3;
+/** docs/ui-standard.md §3: one inline action at most, then "⋯". */
+export const MAX_ROW_ACTION_SLOTS = 2;
 
 export function rowActionSlots(count: number): number {
   return Math.min(count, MAX_ROW_ACTION_SLOTS);
@@ -51,9 +51,11 @@ export function RowActions({
   slots?: number;
 }) {
   const { t } = useLocale();
-  const overflows = actions.length > slots;
-  const inline = menuOnly ? [] : overflows ? actions.slice(0, slots - 1) : actions;
-  const menu = menuOnly ? actions : overflows ? actions.slice(slots - 1) : [];
+  // A destructive action never sits one click away in a row; it lives in the menu.
+  const safe = menuOnly ? [] : actions.filter((action) => !action.destructive);
+  const overflows = safe.length > slots || safe.length < actions.length;
+  const inline = overflows ? safe.slice(0, slots - 1) : safe;
+  const menu = actions.filter((action) => !inline.includes(action));
   const menuBusy = menu.some((action) => action.loading);
 
   return (

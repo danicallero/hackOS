@@ -234,7 +234,7 @@ describe("EventSettingsPage", () => {
     search = "tab=wallet";
     await render();
     const back = container.querySelector("a[data-back-link]");
-    expect(back?.textContent).toBe("eventSettings");
+    expect(back?.getAttribute("title")).toBe("eventSettings");
     expect(back?.getAttribute("href")).toBe("/settings/event");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });

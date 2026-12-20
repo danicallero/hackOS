@@ -596,7 +596,7 @@ export function DataTable<T>({
                           <button
                             type="button"
                             onClick={(event) => toggleSort(col.id, event.shiftKey)}
-                            className="button-interaction touch-target text-muted-foreground hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
+                            className="group/sort button-interaction touch-target text-muted-foreground hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
                             aria-label={
                               key && sort.length > 1
                                 ? t("sortByLevel", {
@@ -617,9 +617,10 @@ export function DataTable<T>({
                                 <ArrowDownIcon aria-hidden="true" className="size-3.5" />
                               )
                             ) : (
+                              // docs/ui-standard.md §3: only the active column shows its arrow; others hint on hover.
                               <ArrowsDownUpIcon
                                 aria-hidden="true"
-                                className="size-3.5 opacity-50"
+                                className="size-3.5 opacity-0 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50"
                               />
                             )}
                             {key && sort.length > 1 && (

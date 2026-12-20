@@ -243,8 +243,13 @@ describe("Stands page (#935)", () => {
     );
     await render();
     const user = userEvent.setup();
-    const [, beta] = document.querySelectorAll<HTMLElement>('[aria-label="standTagLinkNfc"]');
-    await act(async () => user.click(beta!));
+    const betaRow = [...document.querySelectorAll<HTMLElement>("tr")].find((row) =>
+      row.textContent?.includes("Beta"),
+    );
+    await act(async () =>
+      user.click(betaRow!.querySelector<HTMLElement>('[aria-label="moreActions"]')!),
+    );
+    await act(async () => user.click(menuItem("standTagLinkNfc")));
     const input = document.querySelector('[role="dialog"] input') as HTMLInputElement;
     await act(async () => user.type(input, "04a1"));
     await act(async () => user.click(button("standTagLinkNfc")));

@@ -80,27 +80,16 @@ describe("screen tab titles", () => {
 });
 
 describe("title position", () => {
-  const contextRow = () => container.querySelector("h1")?.closest(".space-y-1")?.firstElementChild;
-
-  it("reserves an empty context row so the title sits where a back link would put it", () => {
-    act(() => root.render(<PageHeader title="Rooms" />));
-    const row = contextRow();
-    expect(row?.getAttribute("aria-hidden")).toBe("true");
-    expect(row?.textContent).toBe("");
-    expect(row?.className).toContain("min-h-(--line-height-meta)");
-  });
-
-  it("puts the back link in that same row", () => {
+  it("draws the way back at the start of the title row, not on a row of its own", () => {
     act(() => root.render(<PageHeader title="Room 1" context={<a href="/rooms">Rooms</a>} />));
-    const row = contextRow();
-    expect(row?.hasAttribute("aria-hidden")).toBe(false);
-    expect(row?.textContent).toBe("Rooms");
-    expect(row?.className).toContain("min-h-(--line-height-meta)");
+    const row = container.querySelector("h1")?.parentElement;
+    expect(row?.firstElementChild?.textContent).toBe("Rooms");
+    expect(container.querySelector("[aria-hidden='true']")).toBeNull();
   });
 
-  it("keeps embedded specimens free of the reserved row", () => {
-    act(() => root.render(<PageHeader title="Example" headingLevel={2} />));
-    expect(container.querySelector("[aria-hidden='true']")).toBeNull();
+  it("spends no row on a page without a way back", () => {
+    act(() => root.render(<PageHeader title="Rooms" />));
+    expect(container.querySelector("h1")?.parentElement?.firstElementChild?.tagName).toBe("H1");
   });
 });
 

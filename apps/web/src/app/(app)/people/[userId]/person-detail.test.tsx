@@ -136,7 +136,7 @@ describe("PersonDetail (#934, #935)", () => {
     );
     expect(document.querySelector("[role=dialog]")?.textContent).toContain("cvViewerTitle");
     vi.unstubAllGlobals();
-    expect(container.querySelector("a[href='/people']")?.textContent).toBe("diary");
+    expect(container.querySelector("a[href='/people']")?.getAttribute("title")).toBe("diary");
     expect(env.eventSource).toHaveBeenCalledWith(
       "domain:directory",
       expect.objectContaining({ events: ["domain.changed"] }),
@@ -170,7 +170,7 @@ describe("PersonDetail (#934, #935)", () => {
   it("returns to the originating company, including missing profiles", async () => {
     person = entry({ enterprises: [{ id: 7, name: "GPUL", logoUrl: null }] });
     await render(42, 7);
-    expect(container.querySelector("a[href='/companies/7']")?.textContent).toBe("GPUL");
+    expect(container.querySelector("a[href='/companies/7']")?.getAttribute("title")).toBe("GPUL");
     expect(container.querySelector("a[href='/people']")).toBeNull();
     person = new ApiError(404, "not_found", "Person not found");
     await render(43, 7);

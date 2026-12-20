@@ -167,7 +167,14 @@ describe("StandTagsCard (#935)", () => {
       "STAND-ABCDEFGHJKMNPQRS.svg",
     );
 
-    await act(async () => user.click(button("remove")));
+    await act(async () => user.click(button("moreActions")));
+    await act(async () =>
+      user.click(
+        [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
+          item.textContent?.includes("remove"),
+        )!,
+      ),
+    );
     expect(document.body.textContent).toContain("standTagRemoveQrDesc");
     const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
       (b) => b.textContent === "remove",
