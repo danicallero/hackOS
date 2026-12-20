@@ -661,19 +661,34 @@ Page types and widths, sizes, `PageHeader`, `ListToolbar`, `DataTable`,
 intention and motion are defined there and enforced by `pnpm check:patterns`.
 This section keeps only what the standard does not cover. The runnable
 specimens are `/design-system`: a documentation site with a left sidebar
-(Foundations, Components, Patterns), `?view=<id>` deep links and an "On this
+(Foundations, then components grouped as Actions, Inputs, Navigation, Feedback, Overlays, Data and Layout, then Patterns), `?view=<id>` deep links and an "On this
 page" list. Patterns holds one view per template (T1 Index to T6 Live console);
 geometry lives in `styles/surfaces.css`.
 
 `/design-system` is the single reference for tokens and components. Foundations
 list every token with its swatch, name, utility class and the value the browser
 resolves, light and dark side by side, so a token changed in CSS needs no edit
-here. Each component page has the same anatomy: preview, variants and sizes,
-states (disabled, invalid, loading), props table, Do and Don't pairs, and an
-accessibility note. Variant and size lists are typed constants checked against
-the component's own props (`doc-props.ts`); a new variant fails the type check
-until the page documents it. A new component or token gets its entry there in
-the same change.
+here. Foundations opens with Principles: the product rules from this document
+in short form, which components encode. Each component page has the same
+anatomy, written in the Primer style: a one-line purpose ("X is used to …"), a
+short usage paragraph that names its alternatives inline, variants as a bullet
+list above the live preview, states, a props table (name, type, default,
+description, Required), Do and Don't pairs with a live example and a caption of
+under ten words (Do captions are imperative, Don't captions say why), an
+accessibility note with the reason for each rule, and Related links. Every
+sentence carries a rule or a consequence. Variant and size lists are typed
+constants checked against the component's own props (`doc-props.ts`); a new
+variant fails the type check until the page documents it.
+
+Every shared component in `components/ui|common|layout` needs an entry, enforced
+by `design-system/coverage.test.ts`: it is rendered by a docs page or listed in
+that test's `INTERNAL` allowlist with a one-line reason (session- or API-bound,
+brand artwork, shell infrastructure, or a part of a documented component).
+Changing a component's look or API means fixing every caller in the same change,
+and the docs render the real component, so the page cannot drift. Every view is
+checked for text contrast in both themes by
+`e2e/browser/design-system-contrast.spec.ts`. A new component or token gets its
+entry there in the same change.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
 clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between

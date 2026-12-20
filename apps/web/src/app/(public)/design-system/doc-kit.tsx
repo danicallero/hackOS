@@ -40,7 +40,7 @@ function useThemeKey() {
  * is put on: a CSS property name in camelCase, or a custom property (`--x`).
  * Reading the rendered element keeps the page true to the stylesheet.
  */
-const COLOUR_FUNCTION = /^(color|oklch|oklab|lab|lch|hsl|hwb)\(/;
+const COLOUR_FUNCTION = /^(color|oklch|oklab|lab|lch|hsl|hwb|rgba?)\(/;
 
 /** The browser reports modern colour spaces verbatim; a rendered pixel gives the sRGB hex people read. */
 function toHex(value: string): string {
