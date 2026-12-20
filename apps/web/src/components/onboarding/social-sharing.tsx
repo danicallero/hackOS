@@ -7,7 +7,7 @@ import { LinkedinLogoIcon } from "@phosphor-icons/react/dist/csr/LinkedinLogo";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { XLogoIcon } from "@phosphor-icons/react/dist/csr/XLogo";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { TabBar } from "@/components/common/tab-bar";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { Button } from "@/components/ui/button";
 import {
@@ -1140,16 +1140,15 @@ export function SocialSharing({
       )}
     </>
   );
-  // The same segmented control as every other representation choice (ui-standard §3).
   const formatPicker = (
     <Tabs value={format} onValueChange={(value) => setFormat(value as ShareFormat)}>
-      <TabBar aria-label={copy.format}>
+      <SegmentedControl aria-label={copy.format}>
         {formats.map(({ value, label }) => (
           <TabsTrigger key={value} value={value}>
             {label}
           </TabsTrigger>
         ))}
-      </TabBar>
+      </SegmentedControl>
     </Tabs>
   );
   const shareMenu = (
