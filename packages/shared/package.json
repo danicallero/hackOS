@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
+    "./campaign-render": "./src/campaign-render.ts",
     "./capabilities": "./src/capabilities.ts",
     "./editions": "./src/editions.ts",
     "./error-reasons": "./src/error-reasons.ts",
