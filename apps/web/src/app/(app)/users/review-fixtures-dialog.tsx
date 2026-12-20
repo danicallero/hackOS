@@ -142,7 +142,7 @@ export function ReviewFixturesDialog({
               {t("reviewFixturesWhatChangesDescription")}
             </p>
           </div>
-          <div className="space-y-2 rounded-control border p-3 text-sm">
+          <div className="space-y-2 text-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-medium">{t("reviewFixturesUsage")}</p>
@@ -159,11 +159,11 @@ export function ReviewFixturesDialog({
             {statusLoading ? (
               <p className="text-muted-foreground">{t("reviewFixturesUsageLoading")}</p>
             ) : status ? (
-              <ul className="divide-y rounded-control border">
+              <ul className="divide-y border-y">
                 {status.accounts.map((account) => {
                   const available = account.active && account.email !== null;
                   return (
-                    <li key={account.fixtureKey} className="space-y-3 p-3">
+                    <li key={account.fixtureKey} className="space-y-3 py-3">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-medium text-pretty">{account.fixtureKey}</p>

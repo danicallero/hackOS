@@ -574,7 +574,8 @@ elevated layer; a box inside a box is rarely needed.**
 
 Choose layout and spacing first; a box needs a bounded unit to justify it.
 Never put a bordered box around every member or challenge inside another
-section. Public marketing surfaces may use more whitespace but keep the same
+section; rows inside a `Surface` are divided by `divide-y`, and
+`pnpm check:patterns` rejects a `rounded-control border` element nested in one. Public marketing surfaces may use more whitespace but keep the same
 radius and color tokens. The auth screens use `AuthCard`.
 
 **Counts beside titles.** A number earns its place only when it changes what
