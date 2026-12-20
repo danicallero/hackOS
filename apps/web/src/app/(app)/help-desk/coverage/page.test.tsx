@@ -28,7 +28,6 @@ vi.mock("@/components/common/section-navigation", () => ({ HelpDeskSectionHeader
 vi.mock("../schedule-view", () => ({ useDayLabel: () => () => "" }));
 vi.mock("../shared", () => ({
   useHelpdesk: () => resource,
-  HelpdeskLoading: () => null,
   HelpdeskError: ({ retry }: { retry?: () => void }) => (
     <p data-retry={retry ? "yes" : "no"}>load error</p>
   ),

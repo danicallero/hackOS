@@ -148,7 +148,7 @@ Motion, contrast and transparency follow the system preferences, in
 - **No flash between pages.** A list the user has already seen paints at once
   and revalidates in the background (stale-while-revalidate, see
   `apps/web/README.md` § Browser server state); the loading skeleton appears
-  only for a first, uncached read. Skeletons reuse `components/ui/skeleton.tsx`
+  only for a first, uncached read. Skeletons come from `components/common/skeletons.tsx` (§4b)
   with the real content's geometry (DataTable `loading` keeps the real header
   and column count; `(app)/loading.tsx` mirrors title row, toolbar and rows) so
   data landing moves nothing. Sections with a shared title or tab bar (Home) render it in a route-group
@@ -732,15 +732,25 @@ change its height.
   flow. Never mount it in normal flow above content that is already visible.
 - **Skeletons match what they replace**: same row height (including two-line
   rows), same count of rows and sections, same toolbar and pager. A bare
-  `Spinner` stands in for content only inside a control or a region that has
-  its own fixed height. Placeholders come from `components/common/skeletons.tsx`
-  (`SkeletonRegion`, `SkeletonRows`, `SkeletonProperties`, `SkeletonForm`,
-  `SkeletonPageHeader`, `SkeletonRecord`): each box takes its height from a
-  constant exported by the real component (`ROW_CLASS`, `PROPERTY_ROW`,
-  `ROW_CELL`), so they cannot drift, and `SkeletonRegion` owns the single
-  "loading" announcement and the 300 ms fade-in. `DataTable` takes
-  `skeletonMeta` when its rows have a `ROW_META` line, and `SectionRecords`
-  takes `skeletonRows` and `skeletonMeta`.
+  `Spinner` stands in for content only inside a control, a `SaveStatus` or an
+  auth/shell screen before the shell exists; never for a page, a tab, a panel
+  or a list. Placeholders come from `components/common/skeletons.tsx`:
+  `SkeletonRegion` (the one "loading" announcement and the 300 ms fade-in),
+  `SkeletonSection`, `SkeletonRows` (`meta`, `compact`, `trailing`, `framed`),
+  `SkeletonProperties`, `SkeletonForm`, `SkeletonToolbar`, `SkeletonKpiStrip`,
+  `SkeletonChartPanel`, `SkeletonCardGrid`, `SkeletonIdentity`, `SkeletonTile`,
+  `SkeletonCell`, `SkeletonInline`, and the whole-page `SkeletonPageHeader`,
+  `SkeletonPage` and `SkeletonRecord` (`SkeletonQrCode` lives in `qr-code.tsx`).
+  Each box takes its height from a constant the real component exports
+  (`ROW_CLASS`, `PROPERTY_ROW`, `ROW_CELL`, `KPI_*`, `CHART_TITLE_ROW`,
+  `CHART_PLOT_HEIGHT`, `TOOLBAR_SEARCH`, `GALLERY_GRID`, `QR_SIZE`), so they
+  cannot drift; a new primitive exports its constant the same way and gets a
+  parity test. `check:patterns` rejects `<Skeleton className="h-<n>">` outside
+  `skeletons.tsx`. A page that knows its title renders the real `PageHeader`
+  and skeletons only the body; `SkeletonPage` is for routes that do not know
+  it yet. A workspace screen keeps its header and chrome and skeletons the
+  body. `DataTable` takes `skeletonMeta` when its rows have a `ROW_META` line,
+  and `SectionRecords` takes `skeletonRows` and `skeletonMeta`.
 - **One frame, fixed shape.** Media keeps one aspect ratio (`aspect-video`,
   `aspect-[4/3]`); never resize a frame to the loaded image. Reloading after a
   save keeps the form and scroll in place (`load(false)`); only the first

@@ -10,7 +10,7 @@ import { CertificateTypesManager } from "@/components/certificates/certificate-t
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SettingsLayout } from "@/components/common/settings-layout";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -83,9 +83,9 @@ function CertificatePolicySection({ onDirtyChange }: { onDirtyChange: (dirty: bo
     );
   if (!resource.data)
     return (
-      <div role="status" aria-busy="true" aria-label={t("loading")}>
-        <Skeleton className="h-64 w-full max-w-132" />
-      </div>
+      <SkeletonRegion className="max-w-132">
+        <SkeletonForm fields={4} />
+      </SkeletonRegion>
     );
   return (
     <CertificatePolicyForm

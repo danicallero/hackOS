@@ -33,6 +33,10 @@ export interface ChartPanelType {
   label: string;
 }
 
+/** Shared with `SkeletonChartPanel`; the plot height is the chart's default. */
+export const CHART_TITLE_ROW = "flex h-12 items-center justify-between gap-3 px-4";
+export const CHART_PLOT_HEIGHT = 280;
+
 /**
  * T5 chart pane: a 14 px title, an optional state beside it, and one `⋯` menu
  * holding the chart type and the export. With `empty` the pane shrinks to one
@@ -79,7 +83,7 @@ export function ChartPanel({
       data-slot="chart-panel"
       className={cn("flex h-full min-w-0 flex-col", TONE_BORDER[tone], className)}
     >
-      <div className="flex h-12 items-center justify-between gap-3 px-4">
+      <div className={CHART_TITLE_ROW}>
         <div className="flex min-w-0 items-center gap-2">
           <h3 id={titleId} className="truncate text-sm leading-5 font-semibold">
             {title}

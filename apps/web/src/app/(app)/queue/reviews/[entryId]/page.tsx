@@ -21,7 +21,7 @@ import { PageSection } from "@/components/common/page-section";
 import { QuestionField } from "@/components/common/question-field";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -139,11 +139,7 @@ export default function ReviewDetailPage() {
   const reviewsBack = <BackLink href="/projects" label={t("projects")} />;
 
   if (loading) {
-    return (
-      <div className="flex min-h-80 items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!detail) {

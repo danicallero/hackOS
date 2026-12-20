@@ -1,26 +1,25 @@
 "use client";
 
 import { ContextualError } from "@/components/common/contextual-error";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonRegion } from "@/components/common/skeletons";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
+/** The section's error, or `children` (placeholder rows in the section's own geometry) while it loads. */
 export function SettingsLoadState({
   error,
   errorKey,
   onRetry,
+  children,
 }: {
   error: unknown;
   errorKey: MessageKey;
   onRetry: () => void;
+  children: React.ReactNode;
 }) {
   const { t } = useLocale();
   if (error) {
     return <ContextualError message={apiErrorText(error, t, t(errorKey))} onRetry={onRetry} />;
   }
-  return (
-    <div role="status" aria-busy="true" aria-label={t("loading")}>
-      <Skeleton className="h-26 w-full" />
-    </div>
-  );
+  return <SkeletonRegion>{children}</SkeletonRegion>;
 }

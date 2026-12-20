@@ -13,7 +13,7 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { RangePager } from "@/components/common/range-pager";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ActivityExportPanel } from "@/components/exports/activity-export-panel";
 import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
@@ -321,9 +321,9 @@ function CertificateEvidence({ userId }: { userId: number }) {
     );
   if (!evidence.data)
     return (
-      <div role="status">
-        <Spinner className="size-6" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={3} compact />
+      </SkeletonRegion>
     );
   return <PresenceTimeline compact data={evidence.data} />;
 }

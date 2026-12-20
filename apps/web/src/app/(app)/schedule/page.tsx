@@ -19,10 +19,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { ObjectViewsNav } from "@/components/common/object-views-nav";
 import { PageLayout } from "@/components/common/page-layout";
+import { SkeletonCell } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -515,7 +515,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                         {Array.from({ length: visibleColumns.length + 2 }, (_, j) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder cells.
                           <TableCell key={j}>
-                            <Skeleton className="h-4 w-full max-w-24" />
+                            <SkeletonCell />
                           </TableCell>
                         ))}
                       </TableRow>

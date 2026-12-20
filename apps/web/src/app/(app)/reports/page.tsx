@@ -15,7 +15,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts } from "@/components/common/record-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/common/skeletons";
 import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -142,7 +142,10 @@ export default function ReportsPage() {
       {loadError ? (
         <ContextualError message={loadError} onRetry={reports.reload} />
       ) : reports.loading && !reports.data ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonToolbar filters={0} />
+          <SkeletonRows rows={5} meta />
+        </SkeletonRegion>
       ) : (
         <SplitView
           label={t("contentReports")}

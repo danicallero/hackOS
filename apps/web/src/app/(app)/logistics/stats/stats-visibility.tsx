@@ -9,7 +9,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   Select,
@@ -224,10 +224,9 @@ export function StatsVisibility({
         {t("statisticsVisibilityHint")}
       </p>
       {loading ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
-          <Spinner />
-          {t("loading")}
-        </div>
+        <SkeletonRegion>
+          <SkeletonRows rows={3} compact />
+        </SkeletonRegion>
       ) : error && roles.length === 0 ? (
         <FieldError className="pb-0">{error}</FieldError>
       ) : (
