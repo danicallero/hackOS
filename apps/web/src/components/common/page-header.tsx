@@ -19,6 +19,7 @@ export function PageHeader({
   narrowTitle,
   count,
   state,
+  titleState,
   aside,
   meta,
   description,
@@ -48,8 +49,10 @@ export function PageHeader({
   reserveNavigation?: boolean;
   /** How many records the page lists, as a `CountChip` beside the title (docs/ui-standard.md §3). */
   count?: number;
-  /** Record state; leads the line under the title, ahead of `meta`, never beside the title. */
+  /** Record state; leads the line under the title, ahead of `meta`. */
   state?: React.ReactNode;
+  /** State displayed immediately after the title. */
+  titleState?: React.ReactNode;
   /**
    * A status capsule anchored to the header's trailing edge, level with the title.
    * Only a capsule: bare text beside a title reads as stray, so use `state` for that.
@@ -127,6 +130,7 @@ export function PageHeader({
                 title
               )}
             </Heading>
+            {titleState}
             {count !== undefined && <CountChip>{count}</CountChip>}
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>

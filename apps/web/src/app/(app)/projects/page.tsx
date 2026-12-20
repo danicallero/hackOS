@@ -123,8 +123,6 @@ export default function ProjectsPage() {
     challengeId: challengeId || undefined,
     q: debouncedSearch,
   });
-  const reviewHref = (project: NativeProject) =>
-    project.evaluation?.entryId ? `/queue/reviews/${project.evaluation.entryId}` : null;
   const columns: Column<NativeProject>[] = [
     {
       id: "name",
@@ -157,17 +155,9 @@ export default function ProjectsPage() {
             header: t("evaluationColumn"),
             sortable: true,
             cell: (project: NativeProject) => {
-              const href = reviewHref(project);
-              const badge = <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />;
               return (
                 <div className="min-w-0">
-                  {href ? (
-                    <Link href={href} className="inline-block rounded-control">
-                      {badge}
-                    </Link>
-                  ) : (
-                    badge
-                  )}
+                  <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />
                   {project.evaluation && project.evaluation.judges.length > 0 && (
                     <p {...ROW_META}>{project.evaluation.judges.join(", ")}</p>
                   )}
@@ -361,13 +351,7 @@ export default function ProjectsPage() {
             <ProjectListRow project={project} href={`/projects/${project.id}`} variant="plain" />
             {canReviews && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                {reviewHref(project) ? (
-                  <Link href={reviewHref(project) as string}>
-                    <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />
-                  </Link>
-                ) : (
-                  <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />
-                )}
+                <ReviewStatusBadge status={evaluationStatus(project.evaluation)} />
                 {project.evaluation?.nota != null && (
                   <span className="tabular-nums">
                     {t("scoreColumn")}: {project.evaluation.nota}

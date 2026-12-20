@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DESIGN_SYSTEM_ENTRIES } from "./registry";
 
+vi.mock("@/app/(app)/logistics/stats/stats-chart", () => ({ StatsChart: () => null }));
+
 vi.mock("@/lib/i18n", async (importOriginal) => {
   const locale = { t: (key: string) => key, language: "en" };
   return { ...(await importOriginal<typeof import("@/lib/i18n")>()), useLocale: () => locale };

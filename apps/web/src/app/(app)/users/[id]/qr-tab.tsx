@@ -55,7 +55,7 @@ export function QrTab({ user }: { user: UserDetail }) {
 
   return (
     <PageSection prominent title={t("ticketAndBadgeQr")}>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid max-w-3xl gap-8 sm:grid-cols-2 sm:items-start">
         <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
         <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
       </div>

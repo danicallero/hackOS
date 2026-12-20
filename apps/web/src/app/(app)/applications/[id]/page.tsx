@@ -22,10 +22,12 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { FormRowsVariant } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
+import { SettingsNav } from "@/components/common/settings-layout";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -105,7 +107,27 @@ export default function ApplicationDetailPage() {
   );
   // Access to this page already requires one of manage/review/decide (nav.ts),
   // so applicationTabs is never empty — the first gated tab is a safe default.
-  const responseRequested = useSearchParams().has("response");
+  const searchParams = useSearchParams();
+  const responseRequested = searchParams.has("response");
+  const settingsSections = [
+    ...(canManage
+      ? [
+          { id: "basics", label: t("builderBasics") },
+          { id: "dates", label: t("datesSettingsTitle") },
+          { id: "admission", label: t("applicationAdmissionSettings") },
+          { id: "logistics", label: t("builderLogistics") },
+        ]
+      : []),
+    ...(canDecide ? [{ id: "late", label: t("lateGrantsTab") }] : []),
+    ...(canManage ? [{ id: "danger", label: t("dangerZone") }] : []),
+  ];
+  const requestedSettings =
+    searchParams.get("section") ?? (searchParams.get("tab") === "late" ? "late" : null);
+  const selectedSettings =
+    settingsSections.find(
+      (section) => section.id === (requestedSettings === "form" ? "basics" : requestedSettings),
+    )?.id ?? settingsSections[0]?.id;
+
   const defaultTab =
     responseRequested && canReview
       ? "review"
@@ -280,15 +302,10 @@ export default function ApplicationDetailPage() {
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
           title={form ? form.name : t("applicationNumber", { id })}
+          titleState={w && <StatusBadge tone={w.tone}>{w.label}</StatusBadge>}
           state={
-            w ? (
-              <>
-                <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
-                {/* Questions and settings save on their own; this keeps an unsaved edit visible elsewhere. */}
-                {builderDirty && tab !== "questions" && tab !== "settings" && (
-                  <SaveStatus state="unsaved" />
-                )}
-              </>
+            builderDirty && tab !== "questions" && tab !== "settings" ? (
+              <SaveStatus state="unsaved" />
             ) : undefined
           }
           secondaryActions={
@@ -376,23 +393,59 @@ export default function ApplicationDetailPage() {
             )}
             {(canManage || canDecide) && (
               <TabsContent value="settings" className="pt-2">
-                <div className="space-y-(--page-section-gap)">
-                  {canManage &&
-                    (form ? (
-                      <MetadataCard
-                        form={form}
-                        onSaved={loadForm}
-                        onDirtyChange={setMetadataDirty}
-                      />
-                    ) : (
-                      <EmptyState
-                        art="stop"
-                        title={t("metadataUnavailable")}
-                        description={t("metadataUnavailableDesc")}
-                      />
-                    ))}
-                  {canDecide && <LateGrantsTab id={id} />}
-                  {canManage && <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />}
+                <div className="grid min-w-0 gap-8 lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+                  <SettingsNav
+                    label={t("formSettingsView")}
+                    current={selectedSettings ?? null}
+                    groups={[
+                      {
+                        id: "settings",
+                        items: settingsSections.map((section) => ({
+                          ...section,
+                          href: `?tab=settings&section=${section.id}`,
+                        })),
+                      },
+                    ]}
+                  />
+                  <div className="@container/settings min-w-0 max-w-200">
+                    <FormRowsVariant value="settings">
+                      {canManage && (
+                        <div
+                          hidden={
+                            !["basics", "dates", "admission", "logistics"].includes(
+                              selectedSettings ?? "",
+                            )
+                          }
+                        >
+                          {form ? (
+                            <MetadataCard
+                              key={selectedSettings}
+                              form={form}
+                              section={
+                                selectedSettings === "dates" ||
+                                selectedSettings === "admission" ||
+                                selectedSettings === "logistics"
+                                  ? selectedSettings
+                                  : "basics"
+                              }
+                              onSaved={loadForm}
+                              onDirtyChange={setMetadataDirty}
+                            />
+                          ) : (
+                            <EmptyState
+                              art="stop"
+                              title={t("metadataUnavailable")}
+                              description={t("metadataUnavailableDesc")}
+                            />
+                          )}
+                        </div>
+                      )}
+                      {canDecide && selectedSettings === "late" && <LateGrantsTab id={id} />}
+                      {canManage && selectedSettings === "danger" && (
+                        <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
+                      )}
+                    </FormRowsVariant>
+                  </div>
                 </div>
               </TabsContent>
             )}

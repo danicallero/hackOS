@@ -51,7 +51,7 @@ import { ApplicationTab } from "./application-tab";
 import { useBadgeActions, usePersonAccreditation } from "./badge-actions";
 import { useChangeEmail } from "./change-email";
 import { LogsTab } from "./logs-tab";
-import { OverviewTab } from "./overview-tab";
+import { MealPlanSection } from "./meal-plan-section";
 import { PermissionsTab } from "./permissions-tab";
 import { PhysicalActivity } from "./physical-activity";
 import { PresenceSection } from "./presence-tab";
@@ -61,7 +61,6 @@ import { PublicProfileTab } from "./public-profile-tab";
 import { QrTab } from "./qr-tab";
 
 const USER_TABS = [
-  "overview",
   "attendance",
   "application",
   "projects",
@@ -107,9 +106,6 @@ function PresenceState({ inside }: { inside: boolean | null }) {
 /** H22: what the desk checks before handing over a badge, as separate panel rows. */
 function accreditationProperties(card: AccreditationLookup, t: Translate) {
   return [
-    <Property key="badge" label={t("badge")}>
-      {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
-    </Property>,
     <Property key="access" label={t("eventAccessProperty")}>
       {card.hasEventAccess ? (
         t("booleanYes")
@@ -117,12 +113,8 @@ function accreditationProperties(card: AccreditationLookup, t: Translate) {
         <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
       )}
     </Property>,
-    <Property key="confirmed" label={t("confirmedSpotProperty")}>
-      {card.confirmed ? (
-        t("booleanYes")
-      ) : (
-        <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
-      )}
+    <Property key="badge" label={t("badge")}>
+      {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
     </Property>,
   ];
 }
@@ -142,6 +134,7 @@ function AttendanceView({ userId, user }: { userId: number; user?: UserDetail })
   return (
     <>
       {user && <QrTab user={user} />}
+      {user?.isSponsorRep && <MealPlanSection userId={userId} />}
       <PresenceSection userId={userId} />
       {user && (
         <PageSection prominent title={t("activityPasses")}>
@@ -158,8 +151,13 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);
   const { tab, hrefFor } = useUrlTab({
     values: USER_TABS,
-    defaultValue: "overview",
-    aliases: { qr: "attendance", permissions: "access", presence: "attendance" },
+    defaultValue: "attendance",
+    aliases: {
+      overview: "attendance",
+      qr: "attendance",
+      permissions: "access",
+      presence: "attendance",
+    },
   });
   const validId = Number.isFinite(userId);
   const {
@@ -261,7 +259,6 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
           label={t("profileSections")}
           items={(
             [
-              ["overview", t("tabOverview")],
               ["attendance", t("attendanceTab")],
               ["application", t("tabApplication")],
               ["projects", t("projects")],
@@ -274,7 +271,28 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       }
       aside={
         <PropertyList title={t("profileDetails")}>
-          {card && accreditationProperties(card, t)}
+          <TextProperty
+            label={t("firstName")}
+            value={user.name}
+            maxLength={200}
+            disabled={!canWrite}
+            onSave={(name) => (name ? patch({ name }) : Promise.resolve())}
+          />
+          <TextProperty
+            label={t("lastName")}
+            value={user.surname}
+            maxLength={200}
+            disabled={!canWrite}
+            onSave={(surname) => (surname ? patch({ surname }) : Promise.resolve())}
+          />
+          <TextProperty
+            label={t("dniLabel")}
+            value={user.dni}
+            maxLength={50}
+            disabled={!canWrite}
+            onSave={(dni) => patch({ dni })}
+          />
+          <div className="col-span-full border-t my-2" />
           <SelectProperty
             label={t("shirtSize")}
             value={user.shirtSize}
@@ -289,6 +307,9 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             disabled={!canWrite}
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
+          <div className="col-span-full border-t my-2" />
+          {card && accreditationProperties(card, t)}
+          <div className="col-span-full border-t my-2" />
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}
@@ -307,30 +328,16 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(foodIntoleranceNotes) => patch({ foodIntoleranceNotes })}
           />
           <TextProperty
-            label={t("dniLabel")}
-            value={user.dni}
-            maxLength={50}
+            label={t("staffNotesLabel")}
+            value={user.notes}
+            maxLength={4000}
+            multiline
             disabled={!canWrite}
-            onSave={(dni) => patch({ dni })}
-          />
-          <TextProperty
-            label={t("firstName")}
-            value={user.name}
-            maxLength={200}
-            disabled={!canWrite}
-            onSave={(name) => (name ? patch({ name }) : Promise.resolve())}
-          />
-          <TextProperty
-            label={t("lastName")}
-            value={user.surname}
-            maxLength={200}
-            disabled={!canWrite}
-            onSave={(surname) => (surname ? patch({ surname }) : Promise.resolve())}
+            onSave={(notes) => patch({ notes })}
           />
         </PropertyList>
       }
     >
-      {tab === "overview" && <OverviewTab user={user} onUpdated={load} />}
       {tab === "public-profile" && <PublicProfileTab key={user.id} user={user} onUpdated={load} />}
       {tab === "access" && <PermissionsTab user={user} onChanged={load} />}
       {tab === "attendance" && <AttendanceView userId={user.id} user={user} />}
@@ -387,13 +394,6 @@ function DeskRecord({
           : desk.data && [
               <Property key="badge" label={t("badge")}>
                 {desk.data.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
-              </Property>,
-              <Property key="confirmed" label={t("confirmedSpotProperty")}>
-                {desk.data.confirmedSpot ? (
-                  t("booleanYes")
-                ) : (
-                  <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
-                )}
               </Property>,
             ]}
         {lookup.data && (

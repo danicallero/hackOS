@@ -149,6 +149,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         )}
       </PageSection>
 
+      <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
       <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
           <EmptyState art="shield" inline title={t("noCapabilities")} />
@@ -160,7 +161,6 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
           </ul>
         )}
       </PageSection>
-      <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
     </div>
   );
 }
@@ -211,6 +211,20 @@ function EnterpriseMemberships({
     }
   }
 
+  async function removeEnterprise(enterpriseId: number) {
+    setBusy(true);
+    try {
+      await api.delete(`/api/enterprises/${enterpriseId}/members/${userId}`);
+      toast.success(t("enterpriseUnlinked"), { compactTitle: t("toastUnassignCompany") });
+      loadMemberships();
+      await onChanged();
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotUnlinkEnterprise")), t("toastUnassignCompany"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <PageSection
       prominent
@@ -249,12 +263,27 @@ function EnterpriseMemberships({
       ) : enterprises.length === 0 ? (
         <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
       ) : (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="divide-y divide-border/60">
           {enterprises.map((e) => (
-            <li key={e.id}>
-              <Button asChild variant="outline">
-                <Link href={`/enterprises/${e.id}`}>{e.name}</Link>
-              </Button>
+            <li key={e.id} className="flex items-center justify-between gap-3 py-2">
+              <Link
+                href={`/enterprises/${e.id}`}
+                className="inline-flex min-h-(--target-min) items-center text-sm hover:underline"
+              >
+                {e.name}
+              </Link>
+              {canManage && (
+                <IconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  loading={busy}
+                  onClick={() => void removeEnterprise(e.id)}
+                  className="text-muted-foreground"
+                  label={t("unlinkEnterpriseAria", { name: e.name })}
+                >
+                  <XIcon aria-hidden="true" className="size-3" />
+                </IconButton>
+              )}
             </li>
           ))}
         </ul>

@@ -1,15 +1,25 @@
 "use client";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Spinner } from "@/components/common/spinner";
 import { ProjectEditor } from "@/components/projects/project-editor";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import type { NativeProject } from "@/lib/native-projects";
+import { queueReviewsApi } from "@/lib/queue-reviews";
 import { useSessionContext } from "@/lib/session";
 export default function StaffProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,6 +34,16 @@ export default function StaffProjectPage() {
     { enabled: allowed },
   );
   const project = resource.data;
+  const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
+  const reviews = useServerResource(
+    ["project-reviews", id, project?.name],
+    (signal) =>
+      loadAllPages(async (page) => {
+        const result = await queueReviewsApi.list({ q: project?.name ?? "" }, page, signal);
+        return { items: result.reviews, total: result.total };
+      }),
+    { enabled: canReviews && Boolean(project) },
+  );
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   if (resource.error)
     return (
@@ -33,11 +53,40 @@ export default function StaffProjectPage() {
       />
     );
   if (!project) return <Spinner />;
+  const matchingReviews = (reviews.data ?? []).filter((row) => row.repoId === project.id);
+  const reviewAction =
+    matchingReviews.length === 1 ? (
+      <Button asChild variant="outline">
+        <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>{t("review")}</Link>
+      </Button>
+    ) : matchingReviews.length > 1 ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">{t("review")}</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {matchingReviews.map((row) => (
+            <DropdownMenuItem key={row.entryId} asChild>
+              <Link href={`/queue/reviews/${row.entryId}`}>{row.challengeTitle}</Link>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : undefined;
   return (
-    <ProjectEditor
-      key={project.id}
-      project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
-      staff
-    />
+    <>
+      {reviews.error && (
+        <ContextualError
+          message={apiErrorText(reviews.error, t, t("couldNotLoadReviews"))}
+          onRetry={reviews.reload}
+        />
+      )}
+      <ProjectEditor
+        key={project.id}
+        project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
+        reviewAction={reviewAction}
+        staff
+      />
+    </>
   );
 }

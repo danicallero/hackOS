@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import type { PanelTone } from "@/components/common/chart-panel";
 import type { Modal } from "@/components/common/modal";
 import type { SidePanelEditor } from "@/components/common/side-panel-editor";
 import type { Alert } from "@/components/ui/alert";
@@ -84,5 +85,14 @@ export const SURFACE_PADDINGS = [
   "spacious",
 ] as const satisfies readonly SurfacePadding[];
 export type SurfacePaddingsListed = Assert<Listed<SurfacePadding, typeof SURFACE_PADDINGS>>;
+
+export const PANEL_TONES = [
+  "neutral",
+  "success",
+  "danger",
+  "warning",
+  "info",
+] as const satisfies readonly PanelTone[];
+export type PanelTonesListed = Assert<Listed<PanelTone, typeof PANEL_TONES>>;
 
 export const union = (values: readonly string[]) => values.join(" | ");

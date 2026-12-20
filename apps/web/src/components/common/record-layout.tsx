@@ -33,7 +33,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
 
 /**
  * T2 Record (docs/ui-standard.md §1): header, views, then a main column
- * (max 760) beside a sticky 300 px properties panel. Below `lg` the panel
+ * (max 760) beside a sticky 360 px properties panel. Below `lg` the panel
  * goes on top, where `PropertyList` folds to three pairs.
  */
 export function RecordLayout({
@@ -74,15 +74,17 @@ export function RecordLayout({
           "relative z-raised grid min-w-0 items-start gap-(--page-section-gap)",
           aside &&
             (wide
-              ? "lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10"
-              : "lg:grid-cols-[minmax(0,760px)_300px] lg:gap-10"),
+              ? "lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10"
+              : "lg:grid-cols-[minmax(0,760px)_360px] lg:gap-10"),
         )}
       >
         {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/DESIGN.md, side-by-side columns). */}
         {aside && (
           <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
         )}
-        <div className={cn("min-w-0 space-y-(--page-section-gap)", !aside && "max-w-[760px]")}>
+        <div
+          className={cn("min-w-0 space-y-(--page-section-gap)", !aside && !wide && "max-w-[760px]")}
+        >
           {children}
         </div>
       </div>

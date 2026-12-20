@@ -40,6 +40,7 @@ export function RecordSpecimen() {
   const [view, setView] = useState<RecordView>("overview");
   const [status, setStatus] = useState<string | null>("confirmed");
   const [team, setTeam] = useState<string | null>("Open Campus");
+  const [notes, setNotes] = useState<string | null>(null);
   const joined = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
   return (
     <Tabs value={view} onValueChange={(value) => setView(value as RecordView)}>
@@ -52,7 +53,7 @@ export function RecordSpecimen() {
               <BackLink href={designSystemHref("index")} label={t("designSystemSamplePeople")} />
             }
             title={person.name}
-            state={
+            titleState={
               <StatusBadge tone={status === "confirmed" ? "success" : "warning"}>
                 {t(status === "confirmed" ? "confirmed" : "waiting")}
               </StatusBadge>
@@ -91,6 +92,12 @@ export function RecordSpecimen() {
               label={t("designSystemSampleTeam")}
               value={team}
               onSave={async (next) => setTeam(next)}
+            />
+            <TextProperty
+              label={t("staffNotesLabel")}
+              value={notes}
+              multiline
+              onSave={async (next) => setNotes(next)}
             />
             <Property label={t("email")}>{person.email}</Property>
             <Property label={t("colRole")}>{person.role}</Property>

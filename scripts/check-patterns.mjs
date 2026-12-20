@@ -61,6 +61,15 @@ const tokenRules = [
     "opacity outside 5/10…90",
   ],
 ];
+// Native elements that have a shared component. Only the shared component itself (components/ui,
+// the primitives above, these files) and the design-system docs may render them directly.
+const nativeAllowed = new Set([
+  "apps/web/src/components/common/spinner.tsx",
+  "apps/web/src/components/common/shortcut-hint.tsx",
+  "apps/web/src/components/common/plain-button.tsx",
+]);
+// Input types without a shared text control: choices, files and the hidden carrier.
+const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 const violations = [];
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -119,6 +128,30 @@ function scan(file) {
       const attrs = node.attributes.properties;
       const has = (name) =>
         attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+      if (!tokenExempt.some((path) => file.startsWith(path)) && !nativeAllowed.has(file)) {
+        const attr = (name) =>
+          attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+        const literal = (name) => {
+          const initializer = attr(name)?.initializer;
+          return initializer && ts.isStringLiteral(initializer) ? initializer.text : undefined;
+        };
+        if (tag === "input") {
+          // A spread (dropzone props) carries its own type.
+          const spread = attrs.some(ts.isJsxSpreadAttribute);
+          if (!spread && !nativeInputTypes.test(literal("type") ?? ""))
+            report(node, "raw text input (Input, SearchField, PasswordInput, DateTimeInput)");
+        }
+        if (tag === "textarea") report(node, "raw textarea (Textarea)");
+        if (tag === "select") report(node, "raw select (Select)");
+        if (tag === "kbd") report(node, "raw kbd (ShortcutKbd)");
+        if (tag === "button" && !has("hidden")) report(node, "raw button (Button, IconButton)");
+        if (
+          tag === "p" &&
+          literal("role") === "alert" &&
+          /text-destructive/.test(literal("className") ?? "")
+        )
+          report(node, "inline error text (FieldError)");
+      }
       if (tag === "table" && !tableGrids.some((path) => file.startsWith(path)))
         report(node, "raw table");
       if (/^CaretRight(?:Icon)?$/.test(tag) && inCell(node)) report(node, "chevron in table cell");
@@ -199,6 +232,17 @@ function scan(file) {
       /<SegmentedControl\b/.test(node.getText(source))
     )
       report(node, "segmented control as page views (use UnderlineNav)");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      !nativeAllowed.has(file) &&
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
+      /(?:^|[\s:])animate-spin\b/.test(node.text)
+    )
+      report(node, "hand-rolled spinner (Spinner)");
     if (
       (ts.isStringLiteral(node) ||
         ts.isNoSubstitutionTemplateLiteral(node) ||

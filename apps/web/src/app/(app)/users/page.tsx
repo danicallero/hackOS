@@ -34,7 +34,7 @@ export default function PeoplePage() {
   const { canAny } = useSessionContext();
   const requested = useSearchParams().get("view");
   const views = allowedViews(PEOPLE_VIEWS, canAny);
-  const current = resolveView(views, requested);
+  const current = resolveView(views, requested === "accreditation" ? "all" : requested);
   if (!current) return <AccessDenied ask={t("workspacePeople")} />;
   const nav = <ObjectViewsNav views={PEOPLE_VIEWS} current={current.id} label={t("peopleViews")} />;
   return <PeopleView key={current.id} view={current.id} nav={nav} />;
@@ -42,17 +42,21 @@ export default function PeoplePage() {
 
 function PeopleView({ view, nav }: { view: PeopleViewId; nav: React.ReactNode }) {
   const canReadUsers = useCan(CAPABILITIES.USERS_READ);
+  const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
+  const canPresence = useCan(CAPABILITIES.PRESENCE_SCAN);
+  const canStatistics = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canInvite = useCan(CAPABILITIES.INVITES_MANAGE);
   const canManageSponsors = useCan(CAPABILITIES.SPONSORS_MANAGE);
   switch (view) {
     case "all":
-      return canReadUsers ? <AllPeopleView nav={nav} /> : <ScanPeopleView nav={nav} />;
-    case "accreditation":
-      return (
-        <ViewFrame nav={nav}>
-          <PeopleTab />
-        </ViewFrame>
-      );
+      if (canReadUsers) return <AllPeopleView nav={nav} />;
+      if (canAccredit || canPresence || canStatistics)
+        return (
+          <ViewFrame nav={nav}>
+            <PeopleTab />
+          </ViewFrame>
+        );
+      return <ScanPeopleView nav={nav} />;
     case "presence":
       return <PresenceView nav={nav} />;
     case "hours":

@@ -8,6 +8,7 @@ import { TopicsPicker } from "@/app/(app)/help-desk/shared";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
+import { FieldError } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
@@ -268,11 +269,7 @@ export function MentorProfileEditor({
         )}
       </div>
       <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="pb-0">{error}</FieldError>}
       {!guidedPhase &&
         (saveBar ? (
           <ContextualSaveBar

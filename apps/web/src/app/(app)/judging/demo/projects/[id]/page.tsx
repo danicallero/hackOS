@@ -14,6 +14,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { nativeProjects } from "@/lib/native-projects";
+import { projectCoverUrl } from "@/lib/project-assets";
 import { buildDemoProject } from "../../content";
 import { useCanUseJudgingDemo } from "../../use-demo-access";
 
@@ -45,6 +46,7 @@ export default function DemoProjectPage() {
       header={
         <ProjectRecordHeader
           name={project.name}
+          image={projectCoverUrl(project.files)}
           back={{ href: "/judging/demo", label: t("judgingDemoTitle") }}
           state={<StatusBadge tone="warning">{t("judgingDemoTitle")}</StatusBadge>}
         />

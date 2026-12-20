@@ -14,6 +14,7 @@ import {
   timeWindows,
 } from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import { Input } from "@/components/ui/input";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -124,6 +125,7 @@ export function ScheduleCalendar({
   const root = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
   const hintId = useId();
+  const extraDayId = useId();
   const publicEvent = usePublicEvent();
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
@@ -274,11 +276,12 @@ export function ScheduleCalendar({
           ))}
         </ul>
         {canEdit && (
-          <label className="flex items-center gap-2 text-sm">
+          <label htmlFor={extraDayId} className="flex items-center gap-2 text-sm">
             {t("scheduleCalendarAddDay")}
-            <input
+            <Input
+              id={extraDayId}
               type="date"
-              className="rounded-control border bg-background px-2 py-1 text-sm"
+              className="w-auto"
               value={extraDay}
               onChange={(event) => setExtraDay(event.target.value)}
             />
