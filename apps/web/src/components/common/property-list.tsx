@@ -284,7 +284,7 @@ export function TextProperty({
             {multiline ? (
               <Textarea {...control} rows={3} />
             ) : (
-              <Input {...control} className="h-8 py-0 text-sm" />
+              <Input {...control} className="h-control-xs py-0 text-sm" />
             )}
             <IconButton
               type="submit"
