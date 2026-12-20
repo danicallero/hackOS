@@ -26,6 +26,7 @@ import {
   WRITING_LANGUAGE_DOC,
 } from "./docs-controls";
 import {
+  CHART_PANEL_DOC,
   COMPANY_MARK_DOC,
   MARKDOWN_DOC,
   QR_CODE_DOC,
@@ -34,6 +35,12 @@ import {
   TABLE_ADD_ROW_DOC,
   USER_AVATAR_DOC,
 } from "./docs-data";
+import {
+  EDITABLE_ROW_ACTIONS_DOC,
+  INLINE_SELECT_CELL_DOC,
+  INLINE_TEXT_CELL_DOC,
+  SORTABLE_ITEM_DOC,
+} from "./docs-editing";
 import {
   CONNECTION_DOC,
   PROGRESS_DOC,
@@ -176,6 +183,11 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   spinner: SPINNER_DOC,
   progress: PROGRESS_DOC,
   "connection-indicator": CONNECTION_DOC,
+  "chart-panel": CHART_PANEL_DOC,
+  "inline-text-cell": INLINE_TEXT_CELL_DOC,
+  "inline-select-cell": INLINE_SELECT_CELL_DOC,
+  "editable-row-actions": EDITABLE_ROW_ACTIONS_DOC,
+  "sortable-item": SORTABLE_ITEM_DOC,
 };
 
 import { PRINCIPLE_ANCHORS, PrinciplesPage } from "./foundation-principles";
