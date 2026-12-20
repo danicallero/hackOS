@@ -8,7 +8,6 @@ import { editableTableControlProps } from "@/components/common/editable-table-gr
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
-import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
@@ -124,16 +123,8 @@ export function CertificateTypesManager() {
   ];
   return (
     <>
-      <PageSection
-        prominent
-        title={t("certificateTypes")}
-        action={
-          <Button onClick={() => setEditing(null)}>
-            <PlusIcon />
-            {t("certificateCreateType")}
-          </Button>
-        }
-      >
+      {/* Shown as a settings section (H24): the row opens its editor; the list grows from its end. */}
+      <div className="space-y-2">
         <DataTable
           grid={GRID}
           columns={columns}
@@ -148,7 +139,7 @@ export function CertificateTypesManager() {
                 }
               : undefined
           }
-          rowControl={{ width: "w-24", cell: editButton }}
+          onRowClick={(type) => setEditing(type)}
           renderMobileRow={(type) => (
             <MobileRow
               title={type.name[language]}
@@ -160,7 +151,11 @@ export function CertificateTypesManager() {
             </MobileRow>
           )}
         />
-      </PageSection>
+        <Button variant="ghost" className="-ml-3" onClick={() => setEditing(null)}>
+          <PlusIcon aria-hidden="true" />
+          {t("certificateCreateType")}
+        </Button>
+      </div>
       <Modal
         open={editorOpen}
         onOpenChange={(open) => !open && setEditing(undefined)}
