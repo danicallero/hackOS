@@ -114,7 +114,7 @@ export function QueuePanel({
             </span>
           );
         }}
-        renderActions={(entry) => (
+        renderTrailing={(entry) => (
           <CalledEntryActions
             inline
             // One primary on screen: the team first at the door.
@@ -259,27 +259,27 @@ export function CalledEntryActions({
   const notify = () => onEntryAction(entry, "notify-enter", undefined, t("entranceNoticeSent"));
   const bringIn = () => onEntryAction(entry, "bring-in", undefined, t("teamBroughtInShort"));
   return (
-    <div className={cn("flex items-center", inline ? "gap-2" : "gap-1")}>
+    <div className="flex items-center gap-1">
       {inline && (
         <>
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.bringIn, entry.id)}
+            size="xs"
             variant={primary ? "default" : "outline"}
             disabled={busy != null || !canJudge}
             onClick={bringIn}
             loading={busy === `bring-in-${entry.id}`}
           >
-            <DoorOpenIcon aria-hidden="true" className="size-4" />
             {t("bringIn")}
           </Button>
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.notify, entry.id)}
-            variant="outline"
+            size="xs"
+            variant="ghost"
             disabled={busy != null || canModerate}
             onClick={notify}
             loading={busy === `notify-enter-${entry.id}`}
           >
-            <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
             {t("callIn")}
           </Button>
         </>
@@ -289,8 +289,8 @@ export function CalledEntryActions({
           <IconButton
             {...(inline ? judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id) : {})}
             label={t("moreActions")}
-            variant={inline ? "outline" : "ghost"}
-            size={inline ? "icon" : "icon-xs"}
+            variant="ghost"
+            size="icon-xs"
             disabled={busy != null || canModerate}
           >
             <DotsThreeIcon aria-hidden="true" weight="bold" />
@@ -439,7 +439,6 @@ function QueueList({
   numbered = false,
   renderMeta,
   renderTrailing,
-  renderActions,
   ...anchor
 }: {
   title: string;
@@ -455,8 +454,6 @@ function QueueList({
   renderMeta?: (entry: QueueEntry) => React.ReactNode;
   /** Actions at the row's end. */
   renderTrailing?: (entry: QueueEntry) => React.ReactNode;
-  /** Actions under the team, for rows whose step needs more than one button. */
-  renderActions?: (entry: QueueEntry) => React.ReactNode;
   "data-judging-anchor"?: string;
 }) {
   const { t } = useLocale();
@@ -470,7 +467,7 @@ function QueueList({
           {entries.map((entry, index) => {
             const meta = renderMeta?.(entry);
             return (
-              <li key={entry.id} className="space-y-2 py-2.5">
+              <li key={entry.id} className="py-2.5">
                 <div className="flex min-h-8 items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
@@ -487,7 +484,6 @@ function QueueList({
                     <div className="flex shrink-0 items-center gap-1">{renderTrailing(entry)}</div>
                   )}
                 </div>
-                {renderActions?.(entry)}
               </li>
             );
           })}
