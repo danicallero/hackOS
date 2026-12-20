@@ -657,8 +657,8 @@ Page types and widths, sizes, `PageHeader`, `ListToolbar`, `DataTable`,
 `PageSection`/`Surface`, status, overlays, empty/loading states, action
 intention and motion are defined there and enforced by `pnpm check:patterns`.
 This section keeps only what the standard does not cover. The runnable
-specimens are `/design-system` → Page patterns; geometry lives in
-`styles/surfaces.css`.
+specimens are `/design-system`: one view per template (T1 Index to T6 Live
+console) plus Components; geometry lives in `styles/surfaces.css`.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
 clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between

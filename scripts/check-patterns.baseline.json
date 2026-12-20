@@ -103,8 +103,6 @@
   "apps/web/src/app/(auth)/delete-account/page.tsx: banned component import": 1,
   "apps/web/src/app/(auth)/delete-account/page.tsx: icon-only Button": 1,
   "apps/web/src/app/(auth)/verify-email/page.tsx: banned component import": 1,
-  "apps/web/src/app/(public)/design-system/page.tsx: banned component import": 2,
-  "apps/web/src/app/(public)/design-system/surfaces-preview.tsx: banned component import": 2,
   "apps/web/src/app/(public)/public-page.tsx: icon-only Button": 3,
   "apps/web/src/app/(public)/s/[code]/page.tsx: icon-only Button": 3,
   "apps/web/src/app/(public)/tv/marquee-text.tsx: motion utility": 1,
