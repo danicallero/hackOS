@@ -16,6 +16,7 @@ import { SkipForwardIcon } from "@phosphor-icons/react/dist/csr/SkipForward";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type ReactNode, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
@@ -209,7 +210,8 @@ export function QueuePanel({
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 scrollbar-none [&::-webkit-scrollbar]:hidden">
         <QueueList
           {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
-          title={t("waitingRoomCount", { count: calledEntries.length })}
+          title={t("waitingRoomTitle")}
+          count={calledEntries.length}
           entries={calledEntries}
           empty={t("noTeamsWaitingDoor")}
           emptyIcon={DoorOpenIcon}
@@ -236,11 +238,10 @@ export function QueuePanel({
           className="flex min-h-0 flex-1 flex-col gap-3"
         >
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="type-subheading">
-                {t("challengeQueueCount", { count: waitingEntries.length })}
-              </h2>
-            </div>
+            <h2 className="type-subheading flex items-center gap-2">
+              {t("challengeQueueTitle")}
+              <CountChip>{waitingEntries.length}</CountChip>
+            </h2>
             <IconButton
               {...judgingAnchor(JUDGING_ANCHORS.search)}
               variant={searchOpen ? "secondary" : "ghost"}
@@ -526,6 +527,7 @@ function CalledEntryActions({
 
 function QueueList({
   title,
+  count,
   entries,
   empty,
   emptyIcon: EmptyIcon,
@@ -538,6 +540,7 @@ function QueueList({
   ...anchor
 }: {
   title: string;
+  count?: number;
   entries: QueueEntry[];
   empty: string;
   emptyIcon?: PhosphorIcon;
@@ -552,7 +555,12 @@ function QueueList({
   const { t } = useLocale();
   return (
     <div {...anchor} className={cn("flex flex-col gap-3", className)}>
-      {title && <h2 className="type-subheading">{title}</h2>}
+      {title && (
+        <h2 className="type-subheading flex items-center gap-2">
+          {title}
+          {count !== undefined && <CountChip>{count}</CountChip>}
+        </h2>
+      )}
       {entries.length === 0 ? (
         <JudgingEmptyState
           className={emptyClassName}
