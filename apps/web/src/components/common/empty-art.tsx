@@ -358,14 +358,19 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   filters: (
     <>
       <path
-        d="M20 46c0-15 14-26 36-26s40 9 39 26-17 30-38 30-37-12-37-30z"
+        d="M14 48c0-16 15-28 38-28s42 10 41 28-17 30-40 30-39-12-39-30z"
         fill="var(--secondary)"
         stroke="none"
       />
-      <path d="M24 32h26M24 46h18M24 60h22" />
-      <path d="M72 30c12-1 23 7 23 19s-10 21-22 21-21-8-21-20 8-19 20-20z" />
-      <path d="M66 42l12 12M78 42l-12 12" />
-      <path d="M88 64l18 18" />
+      <path d="M28 14h30l16 16v50c0 3-2 5-5 5H28c-3 0-5-2-5-5V19c0-3 2-5 5-5z" />
+      <path d="M58 14v16h16" />
+      <path d="M33 46h22M33 58h14" />
+      <path
+        d="M80 48c11-1 20 7 20 18s-8 20-19 20-20-8-20-19 8-18 19-19z"
+        fill="var(--background)"
+      />
+      <path d="M74 60l12 12M86 60l-12 12" />
+      <path d="M94 80l14 14" />
     </>
   ),
   folder: (
