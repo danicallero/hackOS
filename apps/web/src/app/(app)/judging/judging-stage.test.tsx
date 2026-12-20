@@ -31,13 +31,13 @@ function render(props: Partial<React.ComponentProps<typeof IdleStage>>) {
 
 it("says the room is paused, with no second resume beside the header's (H35)", () => {
   render({ isPaused: true });
-  expect(container.textContent).toBe("roomIsPaused");
+  expect(container.textContent).toContain("roomIsPaused");
   expect(queryByRole(container, "button")).toBeNull();
 });
 
 it("says nobody is in the room while it is active", () => {
   render({});
-  expect(container.textContent).toBe("judgingNobodyInRoom");
+  expect(container.textContent).toContain("judgingNobodyInRoom");
 });
 
 it("ends the queue with the results, only for who can open them (H40)", () => {

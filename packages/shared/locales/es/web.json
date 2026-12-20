@@ -4892,5 +4892,5 @@
   "judgingChallenges": "Retos",
   "judgingNobodyInRoom": "Nadie en la sala",
   "projectLinks": "Enlaces del proyecto",
-  "projectActivitySummary": "{commits} commits, {pullRequests} PR"
+  "judgingInRoom": "En la sala"
 }

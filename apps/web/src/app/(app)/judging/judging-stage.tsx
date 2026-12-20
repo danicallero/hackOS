@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LaneSection } from "@/components/common/live-bar";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
@@ -21,18 +22,22 @@ export function IdleStage({
   const { t } = useLocale();
   if (isFinished)
     return (
-      <div data-enter className="space-y-3">
-        <p className="text-base leading-6 font-semibold">{t("noTeamsLeftToEvaluate")}</p>
-        {canViewResults && (
-          <Button asChild variant="outline">
-            <Link href="/queue/reviews">{t("reviewsOverview")}</Link>
-          </Button>
-        )}
-      </div>
+      <LaneSection title={t("judgingInRoom")}>
+        <div data-enter className="space-y-3 py-3">
+          <p className="text-sm">{t("noTeamsLeftToEvaluate")}</p>
+          {canViewResults && (
+            <Button asChild variant="outline">
+              <Link href="/queue/reviews">{t("reviewsOverview")}</Link>
+            </Button>
+          )}
+        </div>
+      </LaneSection>
     );
   return (
-    <p data-enter className="text-muted-foreground text-base leading-6">
-      {t(isPaused ? "roomIsPaused" : "judgingNobodyInRoom")}
-    </p>
+    <LaneSection title={t("judgingInRoom")}>
+      <p data-enter className="text-muted-foreground py-3 text-sm">
+        {t(isPaused ? "roomIsPaused" : "judgingNobodyInRoom")}
+      </p>
+    </LaneSection>
   );
 }

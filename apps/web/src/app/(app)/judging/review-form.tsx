@@ -443,11 +443,16 @@ export function ReviewForm({
     >
       <header
         className={cn(
-          "flex min-h-12 shrink-0 items-center gap-3 border-b py-2",
-          column ? "px-0" : "px-4",
+          "flex shrink-0 items-center gap-3 border-b",
+          column ? "h-10 px-0" : "min-h-12 px-4 py-2",
         )}
       >
-        <h2 className="mr-auto truncate text-base leading-6 font-semibold">
+        <h2
+          className={cn(
+            "mr-auto truncate font-semibold",
+            column ? "text-sm leading-5" : "text-base leading-6",
+          )}
+        >
           {fill ? entryLabel(entry, t) : t("scoring")}
         </h2>
         {/* H36: who else is scoring this card right now. */}

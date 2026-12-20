@@ -8,6 +8,7 @@ import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
@@ -89,29 +90,11 @@ export function QueuePanel({
   const calledEntries = view.called;
   const blockedByEntry = new Map((view.crossRoomSkips ?? []).map((skip) => [skip.entryId, skip]));
   const trimmed = query.trim();
+  const [searchOpen, setSearchOpen] = useState(trimmed !== "");
   const quota = view.state?.max_in_waiting_area;
 
   return (
-    <Lane className="gap-5">
-      <div {...judgingAnchor(JUDGING_ANCHORS.search)}>
-        {searchDisabled ? null : (
-          <TeamSearch
-            query={query}
-            results={results}
-            searching={searching}
-            trimmed={trimmed}
-            busy={busy}
-            canOperate={canOperate}
-            canJudge={canJudge}
-            onOpenReview={onOpenReview}
-            onQuery={onQuery}
-            onAddTop={onAddTop}
-            onAddWaiting={onAddWaiting}
-            onReEnter={onReEnter}
-            onBringIn={(entry) => onManualCall(entry, "in_room")}
-          />
-        )}
-      </div>
+    <Lane>
       <QueueList
         {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
         title={t("judgingAtDoor")}
@@ -152,6 +135,42 @@ export function QueuePanel({
         numbered
         title={t("judgingQueue")}
         count={waitingEntries.length}
+        action={
+          searchDisabled ? undefined : (
+            <IconButton
+              {...judgingAnchor(JUDGING_ANCHORS.search)}
+              variant={searchOpen ? "secondary" : "ghost"}
+              size="icon-xs"
+              label={t("searchTeamsAria")}
+              aria-expanded={searchOpen}
+              aria-controls="judging-team-search-panel"
+              onClick={() => setSearchOpen((open) => !open)}
+            >
+              <MagnifyingGlassIcon aria-hidden="true" />
+            </IconButton>
+          )
+        }
+        above={
+          searchOpen && (
+            <div id="judging-team-search-panel" className="pt-3">
+              <TeamSearch
+                query={query}
+                results={results}
+                searching={searching}
+                trimmed={trimmed}
+                busy={busy}
+                canOperate={canOperate}
+                canJudge={canJudge}
+                onOpenReview={onOpenReview}
+                onQuery={onQuery}
+                onAddTop={onAddTop}
+                onAddWaiting={onAddWaiting}
+                onReEnter={onReEnter}
+                onBringIn={(entry) => onManualCall(entry, "in_room")}
+              />
+            </div>
+          )
+        }
         entries={waitingEntries}
         renderMeta={(entry) => {
           const blocked = blockedByEntry.get(entry.id);
@@ -414,6 +433,8 @@ export function CalledEntryActions({
 function QueueList({
   title,
   count,
+  action,
+  above,
   entries,
   numbered = false,
   renderMeta,
@@ -423,6 +444,10 @@ function QueueList({
 }: {
   title: string;
   count: React.ReactNode;
+  /** One control at the heading's end, such as the search toggle. */
+  action?: React.ReactNode;
+  /** Rendered between the heading and the rows, such as an open search. */
+  above?: React.ReactNode;
   entries: QueueEntry[];
   /** Prefix each team with its place in the queue. */
   numbered?: boolean;
@@ -436,7 +461,8 @@ function QueueList({
 }) {
   const { t } = useLocale();
   return (
-    <LaneSection {...anchor} title={title} count={count}>
+    <LaneSection {...anchor} title={title} count={count} action={action}>
+      {above}
       {entries.length === 0 ? (
         <p className="text-muted-foreground py-3 text-sm">{t("judgingNoTeams")}</p>
       ) : (

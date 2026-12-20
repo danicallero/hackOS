@@ -8,11 +8,15 @@ import { useState } from "react";
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
+import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
+import { LaneSection } from "@/components/common/live-bar";
+import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
 import {
@@ -92,111 +96,114 @@ export function PresentationPanel({
 
   const [confirmSendBack, setConfirmSendBack] = useState(false);
   return (
-    <section
+    <LaneSection
       {...judgingAnchor(JUDGING_ANCHORS.project, entry.id)}
-      data-enter
-      key={entry.status}
-      className="flex min-h-0 flex-col gap-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-muted-foreground text-sm">
+      title={t("judgingInRoom")}
+      action={
+        <div className="flex items-center gap-3">
+          <StatusBadge tone={isPresenting ? "success" : "info"}>
             {t(isPresenting ? "judgingStepPresenting" : "judgingStepInRoom")}
-          </p>
-          <h2 className="truncate text-base leading-6 font-semibold">{entryLabel(entry, t)}</h2>
+          </StatusBadge>
+          {canSendBack && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
+                  variant="ghost"
+                  size="icon-xs"
+                  label={t("moreActions")}
+                  disabled={!canJudge || busy != null}
+                >
+                  <DotsThreeIcon aria-hidden="true" weight="bold" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setConfirmSendBack(true)}>
+                  {t("requeueWaitingRoom")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
-        {canSendBack && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
-                variant="outline"
-                label={t("moreActions")}
-                disabled={!canJudge || busy != null}
-              >
-                <DotsThreeIcon aria-hidden="true" weight="bold" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setConfirmSendBack(true)}>
-                {t("requeueWaitingRoom")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
-      <div {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)}>
-        {isPresenting ? (
-          <PresentationTimer
-            startedAt={entry.presentation_started_at}
-            totalMinutes={
-              entry.presentation_total_seconds != null
-                ? entry.presentation_total_seconds / 60
-                : null
-            }
-            pausedAt={entry.presentation_paused_at ?? null}
-            pausedSeconds={entry.presentation_paused_seconds ?? 0}
-          />
-        ) : (
-          <PreparationTimer
-            enteredAt={entry.room_entered_at ?? null}
-            startedAt={entry.presentation_started_at}
-            scheduledSeconds={preparationSeconds}
-          />
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {timerAction ? (
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
-            variant="outline"
-            disabled={!canJudge || busy != null}
-            loading={busy === `${timerAction}-${entry.id}`}
-            onClick={() => onEntryAction(entry, timerAction, undefined, t(timerLabel))}
-          >
-            {timerAction === "resume-timer" ? (
-              <PlayIcon aria-hidden="true" className="size-4" />
+      }
+    >
+      <div data-enter key={entry.status} className="flex flex-col gap-4 pt-4">
+        <h2 className="text-2xl leading-8 font-semibold text-balance">{entryLabel(entry, t)}</h2>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)} className="min-w-0 flex-1">
+            {isPresenting ? (
+              <PresentationTimer
+                startedAt={entry.presentation_started_at}
+                totalMinutes={
+                  entry.presentation_total_seconds != null
+                    ? entry.presentation_total_seconds / 60
+                    : null
+                }
+                pausedAt={entry.presentation_paused_at ?? null}
+                pausedSeconds={entry.presentation_paused_seconds ?? 0}
+              />
             ) : (
-              <PauseIcon aria-hidden="true" className="size-4" />
+              <PreparationTimer
+                enteredAt={entry.room_entered_at ?? null}
+                startedAt={entry.presentation_started_at}
+                scheduledSeconds={preparationSeconds}
+              />
             )}
-            {t(timerLabel)}
-          </Button>
-        ) : (
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.start, entry.id)}
-            disabled={!canJudge || !isReady || busy != null}
-            loading={busy === `start-${entry.id}`}
-            onClick={() => onEntryAction(entry, "start", undefined, t("presentationStarted"))}
-          >
-            <PlayIcon aria-hidden="true" className="size-4" />
-            {t("startPresentation")}
-          </Button>
-        )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {timerAction ? (
+              <Button
+                {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
+                variant="outline"
+                disabled={!canJudge || busy != null}
+                loading={busy === `${timerAction}-${entry.id}`}
+                onClick={() => onEntryAction(entry, timerAction, undefined, t(timerLabel))}
+              >
+                {timerAction === "resume-timer" ? (
+                  <PlayIcon aria-hidden="true" className="size-4" />
+                ) : (
+                  <PauseIcon aria-hidden="true" className="size-4" />
+                )}
+                {t(timerLabel)}
+              </Button>
+            ) : (
+              <Button
+                {...judgingAnchor(JUDGING_ANCHORS.start, entry.id)}
+                disabled={!canJudge || !isReady || busy != null}
+                loading={busy === `start-${entry.id}`}
+                onClick={() => onEntryAction(entry, "start", undefined, t("presentationStarted"))}
+              >
+                <PlayIcon aria-hidden="true" className="size-4" />
+                {t("startPresentation")}
+              </Button>
+            )}
+          </div>
+        </div>
+        <AlertModal
+          open={confirmSendBack}
+          onOpenChange={setConfirmSendBack}
+          title={t("confirmSendBackTitle")}
+          description={t("confirmSendBackDescription")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("requeueWaitingRoom")}
+          autoClose
+          onConfirm={() =>
+            onEntryAction(
+              entry,
+              "send-back",
+              { reason: "Re-queued to waiting room" },
+              t("teamSentBackWaiting"),
+            )
+          }
+        />
+        <ProjectInfo
+          entry={entry}
+          challenge={challenge}
+          detailsOpen={detailsOpen}
+          onExternalOpen={onExternalOpen}
+        />
       </div>
-      <AlertModal
-        open={confirmSendBack}
-        onOpenChange={setConfirmSendBack}
-        title={t("confirmSendBackTitle")}
-        description={t("confirmSendBackDescription")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("requeueWaitingRoom")}
-        autoClose
-        onConfirm={() =>
-          onEntryAction(
-            entry,
-            "send-back",
-            { reason: "Re-queued to waiting room" },
-            t("teamSentBackWaiting"),
-          )
-        }
-      />
-      <ProjectInfo
-        entry={entry}
-        challenge={challenge}
-        detailsOpen={detailsOpen}
-        onExternalOpen={onExternalOpen}
-      />
-    </section>
+    </LaneSection>
   );
 }
 
@@ -292,7 +299,10 @@ function ProjectInfo({
           onRetry={resource.reload}
         />
       )}
-      <nav aria-label={t("projectLinks")} className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <nav
+        aria-label={t("projectLinks")}
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 pt-4 text-sm"
+      >
         {[projectLink, ...links].map((link) => (
           <a
             key={link.href}
@@ -308,11 +318,30 @@ function ProjectInfo({
           </a>
         ))}
         {activity && (
-          <span className="text-muted-foreground tabular-nums">
-            {t("projectActivitySummary", {
-              commits: activity.commits,
-              pullRequests: activity.pullRequests,
-            })}
+          <span className="text-muted-foreground ml-auto inline-flex items-center gap-4 tabular-nums">
+            <span
+              className="inline-flex items-center gap-1.5"
+              title={t("githubCommits")}
+              role="img"
+              aria-label={`${t("githubCommits")}: ${activity.commits}`}
+            >
+              <GitCommitIcon aria-hidden="true" className="size-4" />
+              {activity.commits}
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5"
+              title={t("githubPullRequests")}
+              role="img"
+              aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
+            >
+              <GitPullRequestIcon aria-hidden="true" className="size-4" />
+              {activity.pullRequests}
+              {activity.merged > 0 && (
+                <span className="text-xs">
+                  ({activity.merged} {t("githubMerged")})
+                </span>
+              )}
+            </span>
           </span>
         )}
       </nav>
