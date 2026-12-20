@@ -11,7 +11,7 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureQueueScope,
   assertFixtureRoomEnterpriseScope,

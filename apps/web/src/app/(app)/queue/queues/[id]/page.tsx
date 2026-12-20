@@ -10,7 +10,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";

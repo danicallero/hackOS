@@ -7,7 +7,6 @@ import { IconButton } from "@/components/common/icon-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import type { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 
 /** `rowControl` width that fits the edit action and its menu, or three icons. */
 export const EDITABLE_ROW_ACTIONS_WIDTH = "w-28";

@@ -18,7 +18,6 @@ import {
   type RsvpDraft,
   type RsvpItem,
 } from "@/lib/rsvp";
-import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 

@@ -33,7 +33,6 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { enrichTemplate, withLogisticsSection } from "@/lib/application-form";
 import { fieldErrorsFromApi, validationErrorSummary } from "@/lib/application-validation";
-import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { onboardingAfterConfirm } from "@/lib/onboarding";
 import type { SaveState } from "@/lib/save-state";
