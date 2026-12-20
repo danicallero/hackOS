@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
-import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
+import { SkeletonCell, SkeletonInline, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -946,7 +946,14 @@ export function DataTable<T>({
                 <ContextualError message={error.message} onRetry={error.onRetry} />
               </div>
             ) : loading ? (
-              <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
+              <>
+                {sortableColumns.length > 0 && (
+                  <div className="border-b pb-2">
+                    <SkeletonInline className="h-control w-40 max-w-full align-top" />
+                  </div>
+                )}
+                <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
+              </>
             ) : rows.length === 0 ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
@@ -1014,7 +1021,8 @@ export function DataTable<T>({
             </Table>
           </div>
         )}
-        {pageSize && (sorted.length > pageSize || pageSizeOptions) && (
+        {/* While loading, the footer is held so rows arriving never push the page down (H72). */}
+        {pageSize && (sorted.length > pageSize || pageSizeOptions || loading) && (
           <nav
             className={cn(
               "flex flex-wrap items-center justify-between gap-3 border-t p-3",
@@ -1053,7 +1061,7 @@ export function DataTable<T>({
             <span
               role="status"
               aria-live="polite"
-              className="text-muted-foreground text-xs tabular-nums"
+              className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
             >
               {t("paginationSummary", {
                 start: sorted.length ? current * pageSize + 1 : 0,
@@ -1066,14 +1074,14 @@ export function DataTable<T>({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                disabled={current === 0}
+                disabled={loading || current === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
               >
                 {t("previous")}
               </Button>
               <Button
                 variant="outline"
-                disabled={current >= pageCount - 1}
+                disabled={loading || current >= pageCount - 1}
                 onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               >
                 {t("next")}

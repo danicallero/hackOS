@@ -204,7 +204,11 @@ export function RequestForm({
         </div>
       </fieldset>
       {error ? <HelpdeskError error={error} fallback="helpDeskSaveError" /> : null}
-      {closed ? <HelpdeskClosedNotice schedule={hours.data} /> : null}
+      {request ? null : (
+        <div className="min-h-5">
+          <HelpdeskClosedNotice schedule={hours.data} />
+        </div>
+      )}
       <div className="flex justify-end">
         <Button
           type="submit"

@@ -2,13 +2,18 @@
 
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { ShellBanner } from "@/components/layout/shell-banner";
-import { useViewedEdition } from "@/hooks/use-editions";
+import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLocale } from "@/lib/i18n";
+import { useMe } from "@/lib/session";
 
 /** A closed edition is read-only; the notice stays for as long as it is viewed. */
 export function EditionNotice() {
-  const edition = useViewedEdition();
+  const me = useMe();
+  const viewed = useViewedEditionKey();
   const { t } = useLocale();
+  // The session already carries the edition: reading the editions list here would mount the notice after a second fetch (H72).
+  const edition =
+    me?.edition && (viewed === null || me.edition.eventKey === viewed) ? me.edition : null;
   if (edition?.status !== "closed") return null;
 
   return (

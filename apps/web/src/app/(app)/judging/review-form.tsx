@@ -503,45 +503,6 @@ export function ReviewForm({
           />
         ) : (
           <div className="space-y-5">
-            {saveError && (
-              <Alert variant="destructive">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{saveError}</span>
-                  {dirty && canJudge && (
-                    <Button
-                      variant="outline"
-                      disabled={!online || saving}
-                      onClick={() => void save(false)}
-                    >
-                      {t("retry")}
-                    </Button>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
-            {syncState === "offline" && (
-              <Alert variant="warning" role="status">
-                <AlertDescription>{t("offlineEvaluationPending")}</AlertDescription>
-              </Alert>
-            )}
-            {syncState === "conflict" && (
-              <Alert variant="destructive">
-                <AlertDescription className="text-foreground">
-                  <p>{t("evaluationConflictDescription")}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => void loadRemote(false)}>
-                      {t("loadLatestEvaluation")}
-                    </Button>
-                    <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            )}
-            {externalUpdate && !conflict && (
-              <p role="status" className="text-muted-foreground text-sm">
-                {t("criterionUpdatedElsewhere", { fields: externalUpdate })}
-              </p>
-            )}
             <div
               {...judgingAnchor(JUDGING_ANCHORS.criteria)}
               // Criteria read as rows of one form, not a box per question.
@@ -629,6 +590,48 @@ export function ReviewForm({
             : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
         )}
       >
+        {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
+        <div className="bg-background rounded-control w-full space-y-2 empty:hidden">
+          {saveError && (
+            <Alert variant="destructive">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{saveError}</span>
+                {dirty && canJudge && (
+                  <Button
+                    variant="outline"
+                    disabled={!online || saving}
+                    onClick={() => void save(false)}
+                  >
+                    {t("retry")}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          {syncState === "offline" && (
+            <Alert variant="warning" role="status">
+              <AlertDescription>{t("offlineEvaluationPending")}</AlertDescription>
+            </Alert>
+          )}
+          {syncState === "conflict" && (
+            <Alert variant="destructive">
+              <AlertDescription className="text-foreground">
+                <p>{t("evaluationConflictDescription")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => void loadRemote(false)}>
+                    {t("loadLatestEvaluation")}
+                  </Button>
+                  <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+          {externalUpdate && !conflict && (
+            <p role="status" className="text-muted-foreground text-sm">
+              {t("criterionUpdatedElsewhere", { fields: externalUpdate })}
+            </p>
+          )}
+        </div>
         {/* H36: the save state and what is left sit by the buttons they concern. */}
         <span
           role="status"

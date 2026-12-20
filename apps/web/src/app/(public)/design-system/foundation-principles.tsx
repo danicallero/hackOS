@@ -108,7 +108,7 @@ function FeedbackExamples() {
         {
           do: {
             text: "dsPrincipleFeedbackDo",
-            demo: <StaleDataNotice onRetry={() => {}} />,
+            demo: <StaleDataNotice inline onRetry={() => {}} />,
           },
           dont: {
             text: "dsPrincipleFeedbackDont",

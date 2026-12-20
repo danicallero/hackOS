@@ -28,7 +28,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { SettingsNav } from "@/components/common/settings-layout";
-import { SkeletonRecord } from "@/components/common/skeletons";
+import { SkeletonInline, SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
@@ -364,6 +364,9 @@ export default function ApplicationDetailPage() {
             onRetry={() => refetchStats()}
           />
         )}
+        {canStats && responseView && !stats?.counts_by_status && !statsError && (
+          <StatsStripSkeleton />
+        )}
         {canStats && responseView && stats?.counts_by_status && <StatsStrip stats={stats} />}
 
         {applicationTabs.length > 0 && (
@@ -526,4 +529,22 @@ export default function ApplicationDetailPage() {
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
   return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
+}
+
+// Same frame as the funnel summary so the tabs below do not move when statistics arrive (H72).
+function StatsStripSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-5 rounded-surface border p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <SkeletonInline className="block h-14 w-40" />
+        <SkeletonInline className="block h-14 w-32" />
+      </div>
+      <SkeletonInline className="block h-3 w-full rounded-full" />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+        {["review", "waitlist", "accepted", "confirmed", "rejected", "dropped"].map((key) => (
+          <SkeletonInline key={key} className="block h-14 w-full" />
+        ))}
+      </div>
+    </div>
+  );
 }

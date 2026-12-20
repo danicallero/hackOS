@@ -2,6 +2,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SkeletonRecord } from "@/components/common/skeletons";
@@ -21,6 +22,7 @@ import { loadAllPages } from "@/lib/load-all-pages";
 import type { NativeProject } from "@/lib/native-projects";
 import { queueReviewsApi } from "@/lib/queue-reviews";
 import { useSessionContext } from "@/lib/session";
+import { showErrorToast } from "@/lib/toast";
 export default function StaffProjectPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLocale();
@@ -44,6 +46,15 @@ export default function StaffProjectPage() {
       }),
     { enabled: canReviews && Boolean(project) },
   );
+  const reviewsError = reviews.error;
+  const reloadReviews = reviews.reload;
+  // A toast, not an inline block: the error arrives after first paint and must not push the editor down (H72).
+  useEffect(() => {
+    if (!reviewsError) return;
+    showErrorToast(reviewsError, t("couldNotLoadReviews"), {
+      action: { label: t("retry"), onClick: reloadReviews },
+    });
+  }, [reviewsError, reloadReviews, t]);
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   if (resource.error)
     return (
@@ -54,39 +65,35 @@ export default function StaffProjectPage() {
     );
   if (!project) return <SkeletonRecord />;
   const matchingReviews = (reviews.data ?? []).filter((row) => row.repoId === project.id);
-  const reviewAction =
-    matchingReviews.length === 1 ? (
-      <Button asChild variant="outline">
-        <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>{t("review")}</Link>
-      </Button>
-    ) : matchingReviews.length > 1 ? (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline">{t("review")}</Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {matchingReviews.map((row) => (
-            <DropdownMenuItem key={row.entryId} asChild>
-              <Link href={`/queue/reviews/${row.entryId}`}>{row.challengeTitle}</Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    ) : undefined;
+  const reviewsPending = canReviews && !reviews.data && !reviews.error;
+  const reviewAction = reviewsPending ? (
+    <Button variant="outline" disabled>
+      {t("review")}
+    </Button>
+  ) : matchingReviews.length === 1 ? (
+    <Button asChild variant="outline">
+      <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>{t("review")}</Link>
+    </Button>
+  ) : matchingReviews.length > 1 ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline">{t("review")}</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {matchingReviews.map((row) => (
+          <DropdownMenuItem key={row.entryId} asChild>
+            <Link href={`/queue/reviews/${row.entryId}`}>{row.challengeTitle}</Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : undefined;
   return (
-    <>
-      {reviews.error && (
-        <ContextualError
-          message={apiErrorText(reviews.error, t, t("couldNotLoadReviews"))}
-          onRetry={reviews.reload}
-        />
-      )}
-      <ProjectEditor
-        key={project.id}
-        project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
-        reviewAction={reviewAction}
-        staff
-      />
-    </>
+    <ProjectEditor
+      key={project.id}
+      project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
+      reviewAction={reviewAction}
+      staff
+    />
   );
 }

@@ -147,7 +147,8 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
   is the only titled section.
 - `Surface` is the only bordered box, for an independent object (a judging
-  pane, a ticket, a scanner, a chart). No box inside a box.
+  pane, a ticket, a scanner, a chart). Prefer not to nest a box in a box; it is
+  advice, not a hard rule, and sometimes nesting helps.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 
