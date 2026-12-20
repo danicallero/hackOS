@@ -4904,5 +4904,8 @@
   "challengeNoQueue": "Sin cola",
   "challengeNoQueueDesc": "La cola aparece cuando la empresa genera las colas de sus retos.",
   "openAllReviews": "Abrir en Evaluaciones",
-  "navActivities": "Actividades"
+  "navActivities": "Actividades",
+  "discardAction": "Descartar",
+  "projectSettingsTitle": "Configuración de proyectos",
+  "certificateSettingsTitle": "Configuración de certificados"
 }

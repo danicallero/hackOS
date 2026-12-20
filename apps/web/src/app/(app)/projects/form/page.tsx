@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// The project form editor lives in Event settings.
+// The project form editor lives behind the Projects gear.
 export default function ProjectFormPage() {
-  redirect("/settings/event?tab=projects&view=form");
+  redirect("/projects/settings?tab=form");
 }

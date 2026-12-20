@@ -17,6 +17,7 @@ import { HelpersDirectory } from "../help-desk/helpers/helpers-directory";
 import { invitationScope } from "./invitation-scope";
 import { InvitationsScreen } from "./invitations-tab";
 import { AllPeopleView } from "./views/all-people";
+import { CertificatesGear } from "./views/certificates-gear";
 import { AttendanceCertificatesTab } from "./views/certificates-tab";
 import { HoursTab } from "./views/hours-tab";
 import { OverviewTab } from "./views/overview-tab";
@@ -56,7 +57,7 @@ function PeopleView({ view, nav }: { view: PeopleViewId; nav: React.ReactNode })
       return <PresenceView nav={nav} />;
     case "certificates":
       return (
-        <ViewFrame nav={nav}>
+        <ViewFrame nav={nav} actions={<CertificatesGear />}>
           <AttendanceCertificatesTab />
         </ViewFrame>
       );

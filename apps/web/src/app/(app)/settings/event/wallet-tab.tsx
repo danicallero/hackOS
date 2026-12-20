@@ -22,7 +22,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -392,7 +392,9 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
   const registerSave = useCallback((save: (() => Promise<void>) | null) => {
     runtimeSave.current = save;
   }, []);
-  const [saveState, setSaveState] = useCategorySaveState(dirty || runtimeDirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty || runtimeDirty, onDirtyChange);
+  // Discarding remounts the runtime editor, which reads its stored settings again.
+  const [runtimeKey, setRuntimeKey] = useState(0);
 
   const applyFromConfig = useCallback((cfg: EventConfig) => {
     setPassFrontFields(cfg.passFrontFields);
@@ -549,6 +551,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         </form>
       </TabsContent>
       <WalletRuntimeEditor
+        key={runtimeKey}
         onSave={() => void handleSave()}
         registerSave={registerSave}
         onDirtyChange={setRuntimeDirty}
@@ -556,16 +559,22 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         view={view}
       />
       {saveError && <ContextualError message={saveError} onRetry={() => void handleSave()} />}
-      {(view === "fields" || view === "appearance") && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSave();
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSave();
+        }}
+      >
+        <ContextualSaveBar
+          dirty={dirty || runtimeDirty}
+          pending={submitting}
+          onDiscard={() => {
+            applyFromConfig(config);
+            setRuntimeDirty(false);
+            setRuntimeKey((key) => key + 1);
           }}
-        >
-          <FormActions pending={submitting} state={saveState} />
-        </form>
-      )}
+        />
+      </form>
     </Tabs>
   );
 }

@@ -4904,5 +4904,8 @@
   "challengeNoQueue": "No queue",
   "challengeNoQueueDesc": "The queue appears once the company's challenge queues are generated.",
   "openAllReviews": "Open in Reviews",
-  "navActivities": "Activities"
+  "navActivities": "Activities",
+  "discardAction": "Discard",
+  "projectSettingsTitle": "Project settings",
+  "certificateSettingsTitle": "Certificate settings"
 }

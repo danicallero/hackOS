@@ -69,7 +69,7 @@ export function DateRow({
     <Row
       marker={
         dated ? (
-          <span className="flex h-13 w-11 shrink-0 items-center text-sm tabular-nums">{time}</span>
+          <span className="flex h-10 w-11 shrink-0 items-center text-sm tabular-nums">{time}</span>
         ) : undefined
       }
       error={error}
@@ -83,7 +83,7 @@ export function DateRow({
         aria-controls={open ? `${id}-editor` : undefined}
         aria-describedby={note}
         onClick={onToggle}
-        className="flex min-h-13 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <span className="min-w-0 flex-1 text-sm">
           <span className="flex flex-wrap items-baseline gap-x-2">

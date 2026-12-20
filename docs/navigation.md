@@ -10,8 +10,9 @@ Web: `apps/web/src/lib/nav.ts` (data) + `apps/web/src/components/layout/app-side
 (rendering). Mobile: `apps/mobile/lib/tabs.ts` (data) +
 `apps/mobile/app/(tabs)/_layout.tsx` (rendering).
 
-Certificate policy (#1083) is available at **Event settings → Certificates**
-(`/settings/event?tab=certificates`) to organizers with `presence:manage`.
+Certificate types, policy (#1083) and presence live in **Certificate settings**
+(`/certificates/settings`), behind the gear on the certificates view, for
+organizers with `presence:manage`; the issued register is `/certificates`.
 The section owns one Save for automatic/review thresholds, presentation
 requirement and issuer name. **People → Certificates**
 (`/users?view=certificates`, `presence:manage`) provides the review
@@ -532,27 +533,23 @@ despite a working API.
   `GET /api/queue/groups` returns every queue for `queue:admin`/
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 
-Event settings (`/settings/event`) is a list of the sections the caller's
-capabilities allow, grouped as General (event, dates and times, venue,
-notifications, editions), Participation (onboarding, projects, presence and
-certificates), Access (invites, wallet) and the danger zone, never a second
-sidebar (#932):
-`?tab=event|dates|venue|notifications|editions|onboarding|projects|certificates|invites|wallet|danger`.
-Three sections merge related settings, each part behind its own capability
-(H8):
-
-| Section | Parts |
-| --- | --- |
-| `notifications` | activity reminders and Live Activities (`event:manage`), judging alerts (`queue:admin`), one Save |
-| `projects` | `&view=participation` (`event:manage`), `&view=form` (`projects:edit`) |
-| `certificates` | `&view=issued\|types\|policy\|presence` (`presence:manage`) |
+Event settings (`/settings/event`) is the settings template
+(`docs/ui-standard.md` T4): a section nav grouped as General (event, dates and
+times, venue, notifications, editions), Participation (onboarding), Access
+(invites, wallet) and the danger zone, beside the open section on desktop; on
+mobile the nav is the index and a section opens with a back link to it (#932):
+`?tab=event|dates|venue|notifications|editions|onboarding|invites|wallet|danger`.
+`notifications` merges activity reminders and Live Activities
+(`event:manage`) with judging alerts (`queue:admin`) under one save bar (H8).
+Object settings live with their object: project rules and form at
+`/projects/settings` (gear on Projects), certificate types, policy and
+presence at `/certificates/settings`.
 
 Saved links keep working: `?tab=schedule` opens `dates`, `judging` and
-`liveActivities` open `notifications`, `projectForm` opens the form view and
-`presence` the presence view. Each
-opens one section with a back link (page header context slot) to the list. A
-lone visible section opens directly only when no `?tab=` is requested; a
-`?tab=` the caller cannot manage shows the list. The URL is the only state, so
+`liveActivities` open `notifications`; `projects`/`projectForm` redirect to
+`/projects/settings`, `certificates`/`presence` to the certificates pages.
+With no `?tab=`, or one the caller cannot manage, the first section opens on
+desktop and the index shows on mobile. The URL is the only state, so
 selecting writes nothing back. Dirtiness is tracked for the open section only;
 leaving it with unsaved edits — back link, sidebar, browser Back/swipe-back or
 unload — asks for confirmation (`useUnsavedChangesGuard`; browser Back is
