@@ -71,7 +71,7 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
-It prints the result as JSON and exits non-zero with the reason when the request is
+It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.
