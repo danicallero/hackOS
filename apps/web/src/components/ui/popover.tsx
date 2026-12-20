@@ -110,7 +110,4 @@ export {
   PopoverTrigger,
   PopoverContent,
   PopoverAnchor,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverDescription,
 }
