@@ -153,6 +153,7 @@ export function SettingsLayout({
     <PageLayout width="content">
       <PageHeader
         title={title}
+        narrowTitle={withNav && active !== null ? section?.label : undefined}
         context={
           indexBack || pageBack ? (
             <>
@@ -178,7 +179,12 @@ export function SettingsLayout({
         >
           <FormRowsVariant value="settings">
             {section && withNav && (
-              <h2 className="mb-6 flex min-h-8 items-center font-semibold text-base">
+              <h2
+                className={cn(
+                  "mb-6 flex min-h-8 items-center font-semibold text-base",
+                  active !== null && "max-lg:sr-only",
+                )}
+              >
                 {section.label}
               </h2>
             )}
