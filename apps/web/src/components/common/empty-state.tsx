@@ -22,7 +22,7 @@ export function EmptyState({
   /** The one thing to do next, e.g. a "Create" button. */
   action?: React.ReactNode;
   className?: string;
-  /** Empty section under a heading: left-aligned quiet text, no vertical padding. */
+  /** Empty section under a heading: left-aligned quiet text, no vertical padding; its `art` is small. */
   inline?: boolean;
   /** `center` only when the whole page is empty. */
   align?: "start" | "center";
@@ -32,6 +32,7 @@ export function EmptyState({
   if (inline)
     return (
       <div className={cn("min-w-0 space-y-2", className)}>
+        {art && <EmptyArt kind={art} className="h-20 w-28" />}
         <p className="text-muted-foreground text-sm text-pretty">{description ?? title}</p>
         {action}
       </div>

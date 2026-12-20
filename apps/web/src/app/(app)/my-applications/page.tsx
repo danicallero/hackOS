@@ -176,7 +176,7 @@ export default function MyApplicationsPage() {
         {formsError ? (
           <ContextualError message={formsError} onRetry={() => open.refetch()} />
         ) : formCount === 0 ? (
-          <EmptyState inline className="py-3" title={t("noOpenFormsTitle")} />
+          <EmptyState inline art="list" className="py-3" title={t("noOpenFormsTitle")} />
         ) : (
           <RowList>
             {openToApply.map((f) => (

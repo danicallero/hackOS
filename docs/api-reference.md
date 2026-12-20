@@ -383,7 +383,7 @@ responses with multiple matching fields (#846).
 A "project" is a `repos` row; "team" is the set of `submissions (repo_id,
 user_id)` rows (`invited`/`active`/`declined`) — there is no `teams` table.
 Challenge intent is stored in `project_challenges`; submitted answers are
-immutable snapshots tied to a `project_form_versions` row. `GET /api/repos` accepts optional paging, `q`, `submission`, `challengeId`, `memberIds` and `sort`/`dir`; see `docs/projects.md`. Public gallery,
+immutable snapshots tied to a `project_form_versions` row. `GET /api/repos` accepts optional paging, `q`, `submission`, `challengeId`, `memberIds`, `evaluation` and `sort`/`dir`, and returns a per-project `evaluation` to callers with review access; see `docs/projects.md`. Public gallery,
 uploads and winner publication are under `/api/public/projects` and
 `/api/challenges/:id/winners/*`. Full
 detail: [`projects.md`](./projects.md).

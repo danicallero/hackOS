@@ -5,6 +5,7 @@ import { invalidateServerState } from "./server-state";
 /** H16–H21: one native project and the applications form contract. */
 export interface NativeProject {
   id: number;
+  evaluation?: ProjectEvaluation;
   /** The edition the project belongs to (links to past editions stay valid). */
   edition?: { eventKey: string; name: string };
   canEdit: boolean;
@@ -108,12 +109,27 @@ export const nativeProjects = {
   },
 };
 
-export type StaffProjectSort = "id" | "name" | "commits" | "pullRequests";
+export type StaffProjectSort = "id" | "name" | "commits" | "pullRequests" | "evaluation" | "score";
+
+export type StaffProjectEvaluationFilter = "evaluated" | "in_progress" | "none";
+
+/** Review aggregate of a project; only sent to viewers who may see reviews (H46, H55). */
+export interface ProjectEvaluation {
+  reviews: number;
+  submitted: number;
+  draft: number;
+  /** Best submitted nota. */
+  nota: number | null;
+  judges: string[];
+  /** The review to open; null while nothing has been reviewed. */
+  entryId: number | null;
+}
 
 export interface StaffProjectQuery {
   q?: string;
   submission?: "draft" | "submitted";
   challengeId?: number;
+  evaluation?: StaffProjectEvaluationFilter;
   memberIds?: number[];
   sort?: StaffProjectSort;
   dir?: "asc" | "desc";

@@ -64,9 +64,12 @@ sit in one control row above the messages.
 Schedule opens on today, else the next day with activities, else the event's
 first day; a day stepper in the grid header moves between days, and phones
 show the day as a list.
-Projects groups My projects (`/my-project`), Gallery (`/gallery`), the project list (`/projects`) and Results (`/queue/reviews`, `queue:admin` or a sponsor-rep association): Manage projects for staff with
+Projects groups My projects (`/my-project`), Gallery (`/gallery`) and the project list (`/projects`): Manage projects for staff with
 `projects:read` or `projects:edit`, plain Projects for representatives and room
-judges who only read it (`projectsTitle` in `lib/nav.ts`, H55). All record routes share the reading presentation and expose editing explicitly. The sidebar
+judges who only read it (`projectsTitle` in `lib/nav.ts`, H55). Reviews have no
+tab of their own: `queue:admin` and sponsor representatives get the Evaluation
+and Score columns, the evaluation filter and the reviews export in the project
+list, and `/queue/reviews` redirects there. All record routes share the reading presentation and expose editing explicitly. The sidebar
 keeps the parent selected on every grouped route, including records, and Home
 retains the unread indicator. Existing URLs and bookmarks remain valid. Sibling views share the same
 PageLayout content width and parent header/navigation tracks, including loading
@@ -198,8 +201,8 @@ the challenge record, `/challenges/:id`, where it is edited (H44). The record
 gathers what used to be spread across pages: besides Content, Judging, Winners
 and Publication, holders of `queue:admin` and the company's representatives see
 its **Queue** (the judging queues that hold it, each opening `/queue/queues/:id`)
-and its **Reviews** (opening `/queue/reviews?challenge=:id` for the full list).
-The global Results list lives in the Projects workspace. A representative opening `/challenges`
+and its **Reviews** (opening `/projects?challenge=:id` for the full list).
+The global evaluation list lives in the Projects workspace. A representative opening `/challenges`
 lands on their portal's Challenges view.
 
 #### Sponsor logistics
@@ -708,7 +711,7 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/projects/:id` | `/projects` |
 | `/people/:userId` | `/people` |
 | `/queue/queues/:id` | `/queue?tab=queues` |
-| `/queue/reviews/:entryId` | `/queue/reviews` |
+| `/queue/reviews/:entryId` | `/projects` |
 | `/users/:id` | `/users` |
 | `/permissions/:roleId` | `/permissions` |
 | `/help-desk/requests/:id`, `…/requester`, `/help-desk/helpers/:userId` | the originating list or request (`?from=`) |

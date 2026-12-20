@@ -17,20 +17,48 @@ export type EmptyArtKind =
  * strokes in the text color over one soft accent blob. They carry no meaning
  * of their own, so they are hidden from assistive technology.
  */
+const GRIT = (
+  <filter
+    id="empty-art-grit"
+    filterUnits="userSpaceOnUse"
+    x="-10"
+    y="-10"
+    width="140"
+    height="110"
+    colorInterpolationFilters="sRGB"
+  >
+    <feTurbulence type="fractalNoise" baseFrequency="0.25" numOctaves="2" seed="3" result="grain" />
+    <feDisplacementMap
+      in="SourceGraphic"
+      in2="grain"
+      scale="1.2"
+      xChannelSelector="R"
+      yChannelSelector="G"
+    />
+  </filter>
+);
+
 const PHONE_IN_HAND = (
-  <g transform="rotate(-5 68 50)">
-    <path
-      d="M56 8h24c4 0 6 2 6 6v38c0 4-2 6-6 6H56c-4 0-6-2-6-6V14c0-4 2-6 6-6z"
-      fill="var(--secondary)"
-    />
-    <path d="M62 15h12" />
-    <path d="M86 28c6-2 11 0 11 4s-4 6-11 5M86 40c6-2 11 0 11 4s-4 6-11 5M86 52c5-1 8 1 8 4s-3 4-8 4" />
-    <path d="M49 54c-2 8-1 14 2 20 3 6 6 9 8 16M88 62c1 9-2 16-8 22" />
-    <path
-      d="M49 82c-5-9-2-17 4-21 4-3 8-6 11-10 3-4 9-1 7 4-2 6-7 12-12 17-3 4-6 7-10 10z"
-      fill="var(--secondary)"
-    />
-  </g>
+  <>
+    <g transform="translate(8 0) rotate(-6 66 30)">
+      <path
+        d="M52 8h24c4 0 6 2 6 6v36c0 4-2 6-6 6H52c-4 0-6-2-6-6V14c0-4 2-6 6-6z"
+        fill="var(--secondary)"
+        stroke="none"
+      />
+      <path
+        d="M52 8h24c4 0 6 2 6 6v36c0 4-2 6-6 6H52c-4 0-6-2-6-6V14c0-4 2-6 6-6z"
+        transform="translate(3 3)"
+        strokeWidth="2"
+      />
+      <path d="M58 18h10" />
+    </g>
+    <path d="M96 40c-8 0-16 1-16 3s8 3 16 3c-8 0-16 1-16 3s8 3 16 3c-8 0-14 1-14 3s7 3 14 3" />
+    <path d="M96 40c5 0 9 4 9 10 0 6-3 10-4 16s-1 14-1 20" />
+    <path d="M70 86c-3-10 0-17 6-22 3-3 4-6 4-10" />
+    <path d="M96 40c3-5 7-6 11-5" />
+    <path d="M96 6l3 4M103 12l4 1" />
+  </>
 );
 
 const ART: Record<EmptyArtKind, React.ReactNode> = {
@@ -88,60 +116,53 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
     </>
   ),
   hand: (
-    <g strokeWidth="2.2" transform="rotate(-6 60 50)">
+    <>
+      <circle cx="62" cy="52" r="26" fill="var(--secondary)" stroke="none" />
       <path
-        d="M38 60c2-8 10-12 20-12s22 2 24 10c1 10-4 20-6 28H44c-4-6-6-16-6-26z"
-        fill="var(--secondary)"
-        stroke="none"
+        transform="rotate(-6 60 50)"
+        d="M42 84c0-10-4-16-10-22-5-5-8-10-5-13 3-3 8 1 16 8-1-12-1-24 1-32 1-6 9-6 10 0 0 7 1 15 1 21 0-10 0-21 2-28 1-6 8-6 9 0 0 10 0 20 0 28 1-8 2-16 4-21 2-5 8-4 8 2 0 7-1 13-1 21 2-6 4-10 6-12 3-3 7 0 6 5-1 9-3 17-4 25-1 6-3 12-3 18"
       />
-      <path d="M40 87c8-8 11-17 7-26-3-7-10-10-14-16-3-3 0-6 4-4 4 2 8 6 12 11" />
-      <path d="M46 52c-2-10-3-20-1-28 1-5 8-4 8 1 0 8 0 18 1 26" />
-      <path d="M55 50c0-14 0-26 2-36 1-5 9-4 9 1 0 12 0 24-1 35" />
-      <path d="M67 50c1-10 3-20 6-27 2-4 8-2 7 3-1 8-3 16-5 25" />
-      <path d="M78 54c3-6 6-11 10-14 4-3 7 0 5 4-3 6-6 12-8 18-1 6-3 14-3 24" />
-    </g>
+    </>
   ),
   stop: (
-    <g strokeWidth="2.2">
-      <path
-        d="M40 58c1-6 8-9 20-9s20 3 21 9c1 10-2 18-3 28H44c-4-8-5-18-4-28z"
-        fill="var(--secondary)"
-        stroke="none"
-      />
-      <path d="M42 87c6-8 8-14 4-22-3-6-10-10-14-15-3-3 0-6 4-4 5 3 9 8 12 13" />
-      <path d="M47 55c-1-10-1-20 0-28 1-5 8-5 9 0 0 9 0 19 0 28" />
-      <path d="M57 53c0-14 0-28 1-39 1-5 9-5 9 0 0 12 0 26 0 39" />
-      <path d="M68 54c0-10 0-20 2-28 1-5 8-4 8 1 0 9 0 18-1 28" />
-      <path d="M79 58c1-6 2-12 4-16 2-4 7-2 6 2-1 8-3 14-5 22-1 8-2 14-2 22" />
-      <path d="M20 22l-7-4M20 38l-9 1M100 22l7-4M100 38l9 1" />
-    </g>
+    <>
+      <circle cx="60" cy="54" r="26" fill="var(--secondary)" stroke="none" />
+      <path d="M40 84c0-9-2-15-7-20-4-4-7-8-5-12 3-3 7 1 15 8-1-12-1-24 0-32 1-6 9-6 10 0 0 8 0 17 0 24 0-10 0-22 1-30 1-6 9-6 10 0 0 12 0 22 0 30 0-8 1-16 3-22 1-5 9-4 9 1 0 8-1 16-1 24 2-5 3-8 6-10 3-2 6 1 5 5-1 9-3 17-4 25-1 6-2 12-2 17" />
+      <path d="M18 22l-6-4M16 38l-9 1M102 22l6-4M104 38l9 1" />
+    </>
   ),
   scanQr: (
-    <g strokeWidth="2.2">
-      <path
-        d="M6 26c0-3 2-5 5-5h20c3 0 5 2 5 5v20c0 3-2 5-5 5H11c-3 0-5-2-5-5z"
-        fill="var(--secondary)"
-      />
-      <path
-        d="M12 27h7v7h-7zM25 27h7v7h-7zM12 40h7v7h-7zM25 40h4v4h-4z"
-        fill="currentColor"
-        strokeWidth="1.5"
-      />
-      <path d="M42 31l5-3M42 39h5M42 47l5 3" />
+    <>
+      <g transform="translate(0 0)">
+        <path
+          d="M8 24c0-3 2-5 5-5h20c3 0 5 2 5 5v22c0 3-2 5-5 5H13c-3 0-5-2-5-5z"
+          fill="var(--secondary)"
+          stroke="none"
+        />
+        <path
+          d="M14 26h8v8h-8zM28 26h8v8h-8zM14 39h8v8h-8z"
+          fill="currentColor"
+          strokeWidth="1.5"
+        />
+        <path d="M38 29l4-3M38 37h4M38 45l4 3" />
+      </g>
       {PHONE_IN_HAND}
-    </g>
+    </>
   ),
   scanNfc: (
-    <g strokeWidth="2.2">
-      <path d="M4 34c8-2 14-2 22 0M4 68c8 2 14 2 22 0" />
-      <path
-        d="M16 28c4-2 8-2 12 0 2 12 2 28 0 42-4 2-8 2-12 0-2-14-2-30 0-42z"
-        fill="var(--secondary)"
-      />
-      <path d="M19 44h6v10h-6z" strokeWidth="2" />
-      <path d="M36 42c3 4 3 10 0 14M43 36c5 7 5 19 0 26" />
+    <>
+      <g transform="translate(0 -10)">
+        <path d="M4 37c8-1 16-1 24 0M4 65c8 1 16 1 24 0" />
+        <path
+          d="M16 28c4-2 9-2 13 0 2 12 2 28 0 40-4 2-9 2-13 0-2-12-2-28 0-40z"
+          fill="var(--secondary)"
+          stroke="none"
+        />
+        <path d="M20 44h5v10h-5z" strokeWidth="2" />
+        <path d="M30 40c3 3 3 7 0 10M35 36c4 5 4 12 0 17" />
+      </g>
       {PHONE_IN_HAND}
-    </g>
+    </>
   ),
   folder: (
     <>
@@ -196,7 +217,10 @@ export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: 
           yChannelSelector="G"
         />
       </filter>
-      <g filter="url(#empty-art-rough)">{ART[kind]}</g>
+      {GRIT}
+      <g filter="url(#empty-art-rough)">
+        <g filter="url(#empty-art-grit)">{ART[kind]}</g>
+      </g>
     </svg>
   );
 }

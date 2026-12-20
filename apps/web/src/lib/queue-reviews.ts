@@ -23,13 +23,6 @@ export interface ReviewStatusCounts {
   none: number;
 }
 
-export interface ReviewFacets {
-  queues: Array<{ id: number; title: string }>;
-  challenges: Array<{ id: number; title: string }>;
-  rooms: Array<{ id: number; name: string }>;
-  judges: Array<{ id: number; name: string }>;
-}
-
 export interface ReviewFilters {
   queueGroupId?: string;
   challengeId?: string;
@@ -61,7 +54,6 @@ export const queueReviewsApi = {
       "/api/queue/reviews",
       { query: { ...reviewFilterParams(filters), ...page }, signal },
     ),
-  facets: (signal?: AbortSignal) => api.get<ReviewFacets>("/api/queue/reviews/facets", { signal }),
   exportHref: (filters: ReviewFilters) => {
     const qs = new URLSearchParams(reviewFilterParams(filters)).toString();
     return `${API_URL}/api/queue/reviews/export.csv${qs ? `?${qs}` : ""}`;

@@ -132,7 +132,7 @@ export default function ReviewDetailPage() {
     }
   }, [detail, message, t]);
 
-  const reviewsBack = <BackLink href="/queue/reviews" label={t("reviewsOverview")} />;
+  const reviewsBack = <BackLink href="/projects" label={t("projects")} />;
 
   if (loading) {
     return (

@@ -45,5 +45,5 @@ it("ends the queue with the results, only for who can open them (H40)", () => {
   expect(container.textContent).toContain("noTeamsLeftToEvaluate");
   expect(queryByRole(container, "link")).toBeNull();
   render({ isFinished: true, canViewResults: true });
-  expect(getByRole(container, "link").getAttribute("href")).toBe("/queue/reviews");
+  expect(getByRole(container, "link").getAttribute("href")).toBe("/projects");
 });

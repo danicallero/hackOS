@@ -86,7 +86,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
       title={t("navReviews")}
       action={
         <Link
-          href={`/queue/reviews?challenge=${challengeId}`}
+          href={`/projects?challenge=${challengeId}`}
           className={buttonVariants({ variant: "outline" })}
         >
           {t("openAllReviews")}
