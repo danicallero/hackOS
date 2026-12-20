@@ -66,10 +66,13 @@ New visitors follow the system appearance; saved light/dark/system preferences s
 For the next edition, update the theme and font assets/loaders rather than
 restyling pages. The source landing, token mapping and step-by-step edition
 workflow are in [`docs/DESIGN.md` §2](../../docs/DESIGN.md#edition-standard-hackudc-2027).
-`/design-system` builds each v2 template (index, record, inbox, settings,
-dashboard, live console) from the shared primitives with synthetic data, plus a
-Components view of controls, status tones, states and overlays, without
-requiring a signed-in account.
+`/design-system` is the reference site: Foundations (colour, spacing, radius,
+shadow, layers, type, opacity, motion, empty-state art) read live from the
+stylesheet, one page per component with a fixed anatomy, and Patterns that
+build each v2 template (index, record, inbox, settings, dashboard, live
+console) from the shared primitives with synthetic data, without requiring a
+signed-in account. Entries are registered in `registry.ts`; deep-link with
+`?view=<id>`.
 Use its language/theme controls to check both schemes and all three locales.
 The shadcn CLI's zinc scaffolding preset in `components.json` does not own the
 active edition; preserve the shared token contract when installing primitives.
@@ -587,8 +590,9 @@ keep blocking confirmations in `Modal` and deep, bookmarkable workflows on a rou
 All six `Button` variants (`default`, `secondary`, `outline`, `ghost`,
 `destructive`, `link`) consume the interaction tokens in `styles/theme.css`
 through `styles/buttons.css`. The same styles cover `IconButton`,
-`SubmitButton`, and dialog header actions. `/design-system` includes the six
-states for each variant and icon-only actions, all sizes and live loading demos.
+`SubmitButton`, and dialog header actions. The `/design-system` Button page
+includes the six states for each variant and icon-only actions, all sizes and
+live loading demos.
 
 Use `loading={pending}` for requests: the primitive keeps the action label,
 shows a Phosphor spinner, exposes `aria-busy`, and blocks repeated activation.

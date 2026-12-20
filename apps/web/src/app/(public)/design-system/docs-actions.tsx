@@ -1,0 +1,242 @@
+"use client";
+
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { CountChip } from "@/components/common/count-chip";
+import { IconButton } from "@/components/common/icon-button";
+import { StatusBadge } from "@/components/common/status-badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { ButtonStateMatrix, VARIANT_LABEL } from "./button-states";
+import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { ALERT_VARIANTS, BUTTON_SIZES, BUTTON_VARIANTS, TONES, union } from "./doc-props";
+
+const TONE_LABEL = {
+  neutral: "waiting",
+  brand: "saveDraft",
+  success: "confirmed",
+  warning: "pendingVerification",
+  danger: "rejected",
+  info: "emailInvitation",
+} as const satisfies Record<(typeof TONES)[number], MessageKey>;
+
+const TEXT_SIZES = BUTTON_SIZES.filter((size) => !size.startsWith("icon"));
+
+function ButtonMatrix() {
+  const { t } = useLocale();
+  return (
+    <div className="space-y-3 overflow-x-auto">
+      {BUTTON_VARIANTS.map((variant) => (
+        <MatrixRow key={variant} label={variant}>
+          {TEXT_SIZES.map((size) => (
+            <Button key={size} variant={variant} size={size}>
+              {t(VARIANT_LABEL[variant])}
+            </Button>
+          ))}
+        </MatrixRow>
+      ))}
+    </div>
+  );
+}
+
+function ButtonGuideline({ twoPrimaries }: { twoPrimaries?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <>
+      <Button>{t("designSystemSampleInvite")}</Button>
+      {twoPrimaries && <Button>{t("confirmed")}</Button>}
+      <Button variant="outline">{t("cancel")}</Button>
+    </>
+  );
+}
+
+export const BUTTON_DOC: ComponentDoc = {
+  purpose: "dsDocButtonPurpose",
+  accessibility: "dsDocButtonA11y",
+  preview: (
+    <Preview>
+      <ButtonMatrixPreview />
+    </Preview>
+  ),
+  variants: <ButtonMatrix />,
+  states: <ButtonStateMatrix />,
+  props: [
+    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"' },
+    { name: "size", type: union(BUTTON_SIZES), default: '"default"' },
+    { name: "loading", type: "boolean", default: "false" },
+    { name: "disabled", type: "boolean", default: "false" },
+    { name: "asChild", type: "boolean", default: "false" },
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocButtonDo1", demo: <ButtonGuideline /> },
+      dont: { text: "dsDocButtonDont1", demo: <ButtonGuideline twoPrimaries /> },
+    },
+  ],
+};
+
+function ButtonMatrixPreview() {
+  const { t } = useLocale();
+  return (
+    <>
+      <Button>{t("designSystemPrimary")}</Button>
+      <Button variant="outline">{t("designSystemOutline")}</Button>
+      <Button variant="ghost">{t("designSystemGhost")}</Button>
+    </>
+  );
+}
+
+function IconButtons({ variant }: { variant: "ghost" | "outline" | "secondary" }) {
+  const { t } = useLocale();
+  return (
+    <>
+      <IconButton label={t("addAction")} variant={variant}>
+        <PlusIcon aria-hidden="true" />
+      </IconButton>
+      <IconButton label={t("addAction")} variant={variant} size="icon-xs">
+        <PlusIcon aria-hidden="true" />
+      </IconButton>
+    </>
+  );
+}
+
+function IconButtonMatrix() {
+  return (
+    <div className="space-y-3">
+      {(["ghost", "outline", "secondary"] as const).map((variant) => (
+        <MatrixRow key={variant} label={variant}>
+          <IconButtons variant={variant} />
+        </MatrixRow>
+      ))}
+    </div>
+  );
+}
+
+function IconButtonStates() {
+  const { t } = useLocale();
+  return (
+    <MatrixRow label="outline">
+      <IconButton label={t("addAction")} variant="outline">
+        <PlusIcon aria-hidden="true" />
+      </IconButton>
+      <IconButton label={t("addAction")} variant="outline" loading>
+        <PlusIcon aria-hidden="true" />
+      </IconButton>
+      <IconButton label={t("addAction")} variant="outline" disabled>
+        <PlusIcon aria-hidden="true" />
+      </IconButton>
+    </MatrixRow>
+  );
+}
+
+export const ICON_BUTTON_DOC: ComponentDoc = {
+  purpose: "dsDocIconButtonPurpose",
+  accessibility: "dsDocIconButtonA11y",
+  preview: (
+    <Preview>
+      <IconButtons variant="outline" />
+    </Preview>
+  ),
+  variants: <IconButtonMatrix />,
+  states: <IconButtonStates />,
+  props: [
+    { name: "label", type: "string (required)" },
+    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"' },
+    { name: "size", type: '"icon" | "icon-xs"', default: '"icon"' },
+    { name: "loading", type: "boolean", default: "false" },
+    { name: "asChild", type: "boolean", default: "false" },
+  ],
+  guidelines: [{ do: { text: "dsDocIconButtonDo1" }, dont: { text: "dsDocIconButtonDont1" } }],
+};
+
+function BadgeRow() {
+  const { t } = useLocale();
+  return (
+    <>
+      {TONES.map((tone) => (
+        <StatusBadge key={tone} tone={tone}>
+          {t(TONE_LABEL[tone])}
+        </StatusBadge>
+      ))}
+    </>
+  );
+}
+
+export const STATUS_BADGE_DOC: ComponentDoc = {
+  purpose: "dsDocStatusBadgePurpose",
+  accessibility: "dsDocStatusBadgeA11y",
+  preview: (
+    <Preview>
+      <StatusBadge tone="success">{"Confirmed"}</StatusBadge>
+    </Preview>
+  ),
+  variants: (
+    <Preview className="gap-x-6">
+      <BadgeRow />
+    </Preview>
+  ),
+  props: [
+    { name: "tone", type: union(TONES), default: '"neutral"' },
+    { name: "icon", type: "ReactNode" },
+    { name: "children", type: "ReactNode (required)" },
+  ],
+  guidelines: [
+    {
+      do: {
+        text: "dsDocStatusBadgeDo1",
+        demo: <StatusBadge tone="warning">{"Pending"}</StatusBadge>,
+      },
+      dont: {
+        text: "dsDocStatusBadgeDont1",
+        demo: <StatusBadge tone="danger">{"New"}</StatusBadge>,
+      },
+    },
+  ],
+};
+
+export const COUNT_CHIP_DOC: ComponentDoc = {
+  purpose: "dsDocCountChipPurpose",
+  accessibility: "dsDocCountChipA11y",
+  preview: (
+    <Preview>
+      <CountChip>12</CountChip>
+    </Preview>
+  ),
+  variants: (
+    <Preview>
+      {[1, 12, 128].map((count) => (
+        <CountChip key={count}>{count}</CountChip>
+      ))}
+    </Preview>
+  ),
+  props: [
+    { name: "children", type: "ReactNode (required)" },
+    { name: "className", type: "string" },
+  ],
+};
+
+function AlertSamples() {
+  const { t } = useLocale();
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {ALERT_VARIANTS.map((variant) => (
+        <Alert key={variant} variant={variant}>
+          <AlertTitle>{variant}</AlertTitle>
+          <AlertDescription>{t("surfaceDecisionHelp")}</AlertDescription>
+        </Alert>
+      ))}
+    </div>
+  );
+}
+
+export const ALERT_DOC: ComponentDoc = {
+  purpose: "dsDocAlertPurpose",
+  accessibility: "dsDocAlertA11y",
+  preview: <AlertSamples />,
+  props: [
+    { name: "variant", type: union(ALERT_VARIANTS), default: '"default"' },
+    { name: "AlertTitle", type: "component" },
+    { name: "AlertDescription", type: "component" },
+  ],
+  guidelines: [{ do: { text: "dsDocAlertDo1" }, dont: { text: "dsDocAlertDont1" } }],
+};

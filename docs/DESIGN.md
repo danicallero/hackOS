@@ -252,7 +252,7 @@ operational interface with semantic danger colors and explicit loading states.
 interaction. `styles/theme.css` owns `--button-*` state tokens, derived from the
 edition's semantic colors. `Button`, `IconButton`, `SubmitButton`, dialog header
 actions and `buttonVariants()` share this contract. The public `/design-system`
-shows every variant, all six states, every size, icon-only actions,
+Button page shows every variant, all six states, every size, icon-only actions,
 link navigation, and working loading demonstrations in es/gl/en and both themes.
 Hover/focus/pressed specimens use `data-preview-state` only to display CSS;
 this attribute must not be used on product controls or to fake keyboard focus.
@@ -657,8 +657,20 @@ Page types and widths, sizes, `PageHeader`, `ListToolbar`, `DataTable`,
 `PageSection`/`Surface`, status, overlays, empty/loading states, action
 intention and motion are defined there and enforced by `pnpm check:patterns`.
 This section keeps only what the standard does not cover. The runnable
-specimens are `/design-system`: one view per template (T1 Index to T6 Live
-console) plus Components; geometry lives in `styles/surfaces.css`.
+specimens are `/design-system`: a documentation site with a left sidebar
+(Foundations, Components, Patterns), `?view=<id>` deep links and an "On this
+page" list. Patterns holds one view per template (T1 Index to T6 Live console);
+geometry lives in `styles/surfaces.css`.
+
+`/design-system` is the single reference for tokens and components. Foundations
+list every token with its swatch, name, utility class and the value the browser
+resolves, light and dark side by side, so a token changed in CSS needs no edit
+here. Each component page has the same anatomy: preview, variants and sizes,
+states (disabled, invalid, loading), props table, Do and Don't pairs, and an
+accessibility note. Variant and size lists are typed constants checked against
+the component's own props (`doc-props.ts`); a new variant fails the type check
+until the page documents it. A new component or token gets its entry there in
+the same change.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
 clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between
@@ -1097,7 +1109,7 @@ Loading / empty / error:
   hand-drawn line art, never brand artwork) and is then centred in the room
   left; inline and in-section empties show the same doodle at a smaller size. Every
   kind lives in `empty-art.tsx`, is drawn with two stroke weights only (2.8 main, 2.2
-  detail) and is listed live in the design-system page's States section. Pick the
+  detail) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; the generic no-results kind is
   `none`, and `filters` is for a list emptied by active filters. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
@@ -1373,8 +1385,8 @@ workspaces with per-device persistence; conventions in
   behavior/structure vendored; token-backed visual defaults may be maintained
   there as part of the shared control contract. Wrap project variants in
   `components/common/`.
-- The `/design-system` route previews the shared theme on representative
-  primitives and widgets — check it before building UI.
+- The `/design-system` route documents the tokens and every shared component
+  with live values — check it before building UI.
 - Errors from the API surface `ApiError.message` verbatim (already
   human-readable and localized server-side).
 - Multilingual text fields show one writing locale at a time with the shared
@@ -1920,7 +1932,7 @@ Every UI change, web or mobile:
 | --- | --- |
 | Edition color/radius/type tokens | `apps/web/src/styles/theme.css` |
 | Tailwind token mapping and type classes | `apps/web/src/app/globals.css` |
-| Interactive component preview | `apps/web/src/app/(public)/design-system/page.tsx` |
+| Design-system reference (sidebar, foundations, component docs) | `apps/web/src/app/(public)/design-system/{page.tsx,registry.ts,doc-views.tsx}` |
 | Tones | `apps/web/src/lib/tones.ts` |
 | Page hierarchy | `apps/web/src/components/common/page-header.tsx` |
 | Sections/surfaces | `apps/web/src/components/common/{page-section,form-rows}.tsx`, `apps/web/src/components/ui/surface.tsx` |

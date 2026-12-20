@@ -1,0 +1,37 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { DESIGN_SYSTEM_ENTRIES } from "./registry";
+
+vi.mock("@/lib/i18n", async (importOriginal) => {
+  const locale = { t: (key: string) => key, language: "en" };
+  return { ...(await importOriginal<typeof import("@/lib/i18n")>()), useLocale: () => locale };
+});
+
+const { viewOf } = await import("./doc-views");
+
+// H72: every foundation and component page renders and offers its anchors.
+describe("design-system reference", () => {
+  const documented = DESIGN_SYSTEM_ENTRIES.filter((entry) => entry.group !== "patterns");
+
+  it("has unique entry ids", () => {
+    const ids = DESIGN_SYSTEM_ENTRIES.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it.each(
+    documented.map((entry) => entry.id),
+  )("renders %s with an anchor per section", async (id) => {
+    const view = viewOf(id);
+    expect(view).not.toBeNull();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<TooltipProvider>{view?.body}</TooltipProvider>));
+    for (const anchor of view?.anchors ?? [])
+      expect(host.querySelector(`#${anchor.id}`), anchor.id).not.toBeNull();
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});

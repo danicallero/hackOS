@@ -20,7 +20,11 @@ const primitives = new Set([
   "side-panel-editor.tsx",
   "table-add-row.tsx",
 ]);
+// The design-system reference documents primitives themselves: its token and props tables are
+// reference tables, and the Tabs page shows a bare TabsList.
+const docSite = "apps/web/src/app/(public)/design-system/";
 const tableGrids = [
+  docSite,
   "apps/web/src/app/(app)/schedule/",
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
 ];
@@ -98,7 +102,8 @@ function scan(file) {
       if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
       // docs/ui-standard.md §3: UnderlineNav is the only view switcher.
       if (tag === "SectionNavigation") report(node, "SectionNavigation pills");
-      if (tag === "TabsList") report(node, "bare TabsList (use UnderlineNav or SegmentedControl)");
+      if (tag === "TabsList" && !file.startsWith(docSite))
+        report(node, "bare TabsList (use UnderlineNav or SegmentedControl)");
       if (
         tag === "ActionGroup" &&
         attrs.some((a) => ts.isJsxAttribute(a) && a.getText(source) === 'role="navigation"')
