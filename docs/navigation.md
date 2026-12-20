@@ -195,7 +195,7 @@ Enterprises header: an object's settings live with the object (owner decision 3)
 
 #### Challenges
 
-`/challenges` lists every company's challenges for staff and provides a Logistics view for the coordination sheet; the whole row opens
+`/challenges` lists every company's challenges for staff; coordination lives in the company portal's Challenges view. The whole row opens
 the challenge record, `/challenges/:id`, where it is edited (H44). The record
 gathers what used to be spread across pages: besides Content, Judging, Winners
 and Publication, holders of `queue:admin` and the company's representatives see
