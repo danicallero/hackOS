@@ -64,6 +64,20 @@ function columnsForWidth(width: number) {
   return Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP)));
 }
 
+/**
+ * Outer columns for the rooms that are actually on air: as many as the screen
+ * holds, but never more than the groups can fill, so three rooms on a wide
+ * screen get three equal columns instead of one card stretched over the spare
+ * track (H41).
+ */
+export function roomGridColumns(width: number, roomCounts: number[]) {
+  const wanted = roomCounts.reduce(
+    (sum, count) => sum + Math.min(Math.max(1, Math.floor(count)), MAX_JOINT_ROOM_COLUMNS),
+    0,
+  );
+  return Math.max(1, Math.min(columnsForWidth(width), wanted));
+}
+
 type PackedGroupSegment = {
   span: number;
   roomOffset: number;
@@ -275,8 +289,9 @@ function RoomStatus({ paused, t }: { paused: boolean; t: Translate }) {
 
 /** Topmost text level on any card: the sponsoring enterprise in bold (the
  * strongest weight on the card), then the challenge it authored underneath —
- * present but not competing with it, never as thin as a muted label. Long
- * challenge titles marquee-scroll rather than wrap and push the card taller. */
+ * present but not competing with it, never as thin as a muted label. A long
+ * title wraps to two lines and then ends in an ellipsis: a scrolling title was
+ * caught half-way through by anyone glancing at the wall. */
 function ChallengeHeading({ challenge }: { challenge: RoomView["challenge"] }) {
   if (!challenge) return null;
   return (
@@ -284,9 +299,7 @@ function ChallengeHeading({ challenge }: { challenge: RoomView["challenge"] }) {
       <p className="text-base font-bold">
         <MarqueeText text={challenge.enterprise_name} />
       </p>
-      <h2 className="text-2xl font-medium">
-        <MarqueeText text={challenge.title} />
-      </h2>
+      <h2 className="line-clamp-2 text-2xl font-medium">{challenge.title}</h2>
     </div>
   );
 }
@@ -300,13 +313,9 @@ function RoomHeader({ room }: { room: RoomView }) {
   return (
     <div className="min-w-0">
       {room.room.location && (
-        <p className="text-muted-foreground text-sm font-medium">
-          <MarqueeText text={room.room.location} />
-        </p>
+        <p className="text-muted-foreground truncate text-sm font-medium">{room.room.location}</p>
       )}
-      <h3 className="text-xl font-bold">
-        <MarqueeText text={room.room.name} />
-      </h3>
+      <h3 className="line-clamp-2 text-xl font-bold">{room.room.name}</h3>
     </div>
   );
 }
@@ -321,9 +330,9 @@ function PresentingBlock({ active, t }: { active: QueueEntry | null; t: Translat
         ? t("inTheRoom")
         : t("roomEmptyLabel");
   return (
-    <div className="bg-muted/60 mt-4 rounded-xl p-4">
+    <div className="bg-muted/60 mt-4 flex flex-1 flex-col justify-center rounded-xl p-4">
       <p className="text-muted-foreground text-xs font-medium">{label}</p>
-      <p className="mt-1 text-3xl font-semibold">
+      <p className="mt-1 text-4xl font-semibold">
         <MarqueeText text={active?.repo_name ?? "—"} />
       </p>
     </div>
@@ -554,10 +563,7 @@ function JointGroupSegments({
                 <div
                   key={room.room.id}
                   data-group-room
-                  className={cn(
-                    "bg-card min-w-0 rounded-xl border p-4",
-                    segment.inlineSummary && "h-full",
-                  )}
+                  className="bg-card flex min-w-0 flex-col rounded-xl border p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <RoomHeader room={room} />
@@ -643,7 +649,10 @@ function RoomsView({
   const groups = useMemo(() => groupRoomsByChallenge(rooms), [rooms]);
   const { containerRef, contentRef, scale, containerWidth, contentWidthPercent } =
     useFitToViewport();
-  const columns = columnsForWidth(containerWidth);
+  const columns = roomGridColumns(
+    containerWidth,
+    groups.map((group) => group.rooms.length),
+  );
   const groupLayout = useMemo(
     () =>
       packedGroupLayout(
@@ -667,12 +676,14 @@ function RoomsView({
         className="flex min-h-full flex-col"
       >
         <TvHeader compact title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name} />
-        <div className="min-h-0 flex-1 p-8">
+        <div className="flex min-h-0 flex-1 flex-col p-8">
           {groups.length ? (
+            // The rows share the screen's height: a wall shows no blank lower half.
             <div
-              className="relative grid gap-6"
+              className="relative grid flex-1 gap-6"
               style={{
-                gridTemplateColumns: `repeat(${columns}, 1fr)`,
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gridAutoRows: "1fr",
                 gridAutoFlow: "dense",
               }}
             >

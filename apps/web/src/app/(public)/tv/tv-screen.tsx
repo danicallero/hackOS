@@ -5,7 +5,6 @@ import { Brand } from "@/components/common/brand";
 import { useNow } from "@/hooks/use-now";
 import { useTvScale } from "@/hooks/use-tv-scale";
 import { cn } from "@/lib/utils";
-import { MarqueeText } from "./marquee-text";
 
 /**
  * The frame every TV view renders inside (H41: adapt to whatever screen is on
@@ -92,13 +91,14 @@ export function TvHeader({
   return (
     <header
       className={cn(
-        "flex shrink-0 items-center justify-between gap-[1.5em] border-b",
+        // A narrow screen puts the title and clock on their own line rather than cut the event name.
+        "flex shrink-0 flex-wrap items-center justify-between gap-x-[1.5em] gap-y-[0.5em] border-b",
         compact ? "px-[1.5em] py-[0.8em]" : "px-[2.5em] py-[1.5em]",
       )}
     >
       {eventName ? (
-        <span className="min-w-0 flex-1 text-[1.5em] font-semibold">
-          <MarqueeText text={eventName} />
+        <span className="line-clamp-2 min-w-[10em] flex-1 text-[1.5em] font-semibold">
+          {eventName}
         </span>
       ) : (
         <Brand className="text-[1.25em]" />
