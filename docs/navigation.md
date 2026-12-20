@@ -13,8 +13,8 @@ Web: `apps/web/src/lib/nav.ts` (data) + `apps/web/src/components/layout/app-side
 Certificate policy (#1083) is available at **Event settings → Certificates**
 (`/settings/event?tab=certificates`) to organizers with `presence:manage`.
 The section owns one Save for automatic/review thresholds, presentation
-requirement and issuer name. **Attendance → Certificates**
-(`/logistics/presence?tab=certificates`, `presence:manage`) provides the review
+requirement and issuer name. **People → Certificates**
+(`/users?view=certificates`, `presence:manage`) provides the review
 queue, full evidence timeline, explicit certified-hour awards and university
 filters. CSV exports require `logistics:stats`.
 
@@ -124,64 +124,103 @@ return to the public landing.
 
 ### Work workspaces (`WORKSPACES`)
 
-Six capability-gated groups, ordered by when organisers need them: people,
-the live event, programme, sponsors, oversight and, last, configuration. Each
-nav item and its page `h1` share one name. A workspace renders only when at least one of
-its items is visible; each visible item still checks its own capability so a
-workspace never over-grants access.
+Seven capability-gated groups, object first: Overview, People, Companies and
+challenges, Judging, Programme, Control and, last, Configuration. Every role
+gets the same tree, trimmed by capability (H8). Each nav item and its page `h1`
+share one name; the first item of a group names what it lists, never the
+group again. A workspace renders only when at least one of its items is
+visible; each visible item still checks its own capability so a workspace
+never over-grants access.
 
 | Workspace | Items | Visible when |
 | --- | --- | --- |
-| People | Users, Applications, Manage projects | Users: `users:read`; Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `judge:panel`, or an assigned-judge/sponsor-rep association (the project form lives in Event settings, `projects:edit`) |
-| During the event | Accreditations (tabs: Overview, People, Attendance hours, Certificates), Activities, RSVP and diets, Queue operations (tabs: All rooms overview, Judging queues, Room configuration), Judging desk, Results | Accreditations: `accredit:scan`, `presence:scan`, `presence:manage` or `logistics:stats`; Activities: `activity:scan` or `logistics:stats`; RSVP and diets: `logistics:stats` or `meal-plans:export`; Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only; a sponsor rep routes their queues to their pooled rooms from the Queues tab); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Results: `queue:admin` or a sponsor-rep association. Scanning lives in the mobile app ([logistics-web.md](./logistics-web.md)) |
-| Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage`. Representatives without the staff view book their hours from Logistics; `/schedule` takes them there (H68) |
-| Sponsors | Enterprises, Logistics (`/sponsor-logistics`), Company tags (`/company-tags`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Logistics: any of the three; see [Sponsor logistics](#sponsor-logistics); Company tags: `sponsors:manage` only — reps see their company's tags in its Tags section, #935; Sponsor FAQ: the `sponsors:manage` editor; reps read it on their company's page, H58, and `/sponsor-faq` sends them there) |
-| Oversight | Stats, Reports, Audit log | Stats: `logistics:stats`, `statistics:manage` or a shared Statistics panel; Reports: `users:write` or `projects:edit`; Audit log: `audit:read` |
-| Event setup (`Configuración` in es/gl) | Event settings, Libraries, Roles | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles (`/permissions`): `permissions:manage` |
+| Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
+| People | People (`/users`, with its views), Applications, Projects | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Projects: `projects:read`, `judge:panel`, or an assigned-judge/sponsor-rep association (the project form lives in Event settings, `projects:edit`) |
+| Companies and challenges | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
+| Judging | Rooms and queues (`/queue`), Judging desk, Reviews (`/queue/reviews`) | Rooms and queues: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Reviews: `queue:admin` or a sponsor-rep association |
+| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Help coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Help coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
+| Control | Reports, Audit log | Reports: `users:write` or `projects:edit`; Audit log: `audit:read` |
+| Configuration | Event settings, Libraries, Roles and permissions (`/permissions`) | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles and permissions: `permissions:manage` |
+
+#### Object views (`?view=`)
+
+People, Activities and Enterprises are objects with views, declared once in
+`apps/web/src/lib/object-views.ts` and rendered with `ObjectViewsNav` beside the
+title. A view the caller may not open, or none named, opens their first one;
+with no view at all the page denies access.
+
+| Object | View (`?view=`) | Opens with |
+| --- | --- | --- |
+| People `/users` | All (none) | `users:read`; `accredit:scan` and `activity:scan` read a trimmed list (name, role, badge) from `GET /api/users` (owner decision 1, H22, H25) |
+| | Accreditation (`accreditation`) | `accredit:scan`, `presence:scan` or `logistics:stats` |
+| | Presence and hours (`presence`) | `presence:scan` or `logistics:stats` |
+| | Certificates (`certificates`) | `presence:manage` |
+| | Helpers (`helpers`) | `helpdesk:manage` or `helpdesk:coverage` |
+| | Invitations (`invites`) | `invites:manage`; `sponsors:manage` sees sponsor links only (#929) |
+| Activities `/schedule` | All (none) | `schedule:read` (view only) or `schedule:manage` |
+| | Attendance (`attendance`) | `activity:scan`, `logistics:stats` or `exports:run` |
+| | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
+| | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
+| Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | `sponsors:manage`; others see the plain list, a representative their companies |
+
+Old addresses redirect to their view: `/logistics/presence?tab=` overview and
+hours to `presence`, people to `accreditation`, certificates to `certificates`;
+`/logistics/accreditation` to `accreditation`; `/logistics/activities` and
+`/logistics/meals` to `attendance`; `/logistics/rsvps` to `rsvp` (keeping
+`tab=diets`); `/users/invites` to `invites`; `/company-tags` to `stands`;
+`/logistics/presence/:userId` to the person's record, `/users/:id?tab=attendance`.
+The helpers directory also stays in the help desk at `/help-desk/helpers`.
+
+The company portal's settings (`/sponsor-faq`) open from the gear in the
+Enterprises header: an object's settings live with the object (owner decision 3).
+
+#### Challenges
+
+`/challenges` lists every company's challenges for staff; the whole row opens
+the challenge record, `/challenges/:id`, where it is edited (H44). The record
+gathers what used to be spread across pages: besides Content, Judging, Winners
+and Publication, holders of `queue:admin` and the company's representatives see
+its **Queue** (the judging queues that hold it, each opening `/queue/queues/:id`)
+and its **Reviews** (opening `/queue/reviews?challenge=:id` for the full list).
+The global Reviews list stays in Judging. A representative opening `/challenges`
+lands on their portal's Challenges view.
 
 #### Sponsor logistics
 
-`/sponsor-logistics` is one page for company members and for the organisation
-(H55, H71, H72). Its views sit beside the title, as on Home, with the open
-view's actions on the same row. Each view decides whose data it shows: every
-company's with one of its capabilities, otherwise the viewer's own company's
-for a member, otherwise the view is hidden. Staff who also belong to a company
-therefore see every company wherever they hold the capability, and keep their
-company's side of the rest.
+`/sponsor-logistics` is the company portal: a representative's view of their
+own company (H55, H71, H72). Its views sit beside the title, with the open
+view's actions on the same row.
 
-| View (`?tab=`) | Every company with |
+| View (`?tab=`) | Shows |
 | --- | --- |
-| Merchandising (`merch`) | `sponsors:manage` |
-| Challenges (`challenges`) | `sponsors:manage`, `queue:admin` or `challenges:manage` |
-| RSVP (`rsvp`) | `logistics:stats` |
-| Talks (`schedule`) | `schedule:manage` or `sponsors:manage` |
+| Merchandising (`merch`) | The representative's companies' merchandise |
+| Challenges (`challenges`) | Their challenges |
+| RSVP (`rsvp`) | Their people's RSVPs |
+| Talks (`schedule`) | Their talk slots |
 
-The views and their capabilities are declared once, in
-`apps/web/src/lib/sponsor-logistics.ts`. The sidebar entry needs
-`sponsors:manage`, `queue:admin` or the company association; holders of only
-another view's capability can still open the page by link. `?company=<id>` opens
-Merchandising, Challenges or RSVP filtered by that company, and Talks on that
-company for a representative of several. `/challenges` and
-`/sponsor-merch` redirect to their view, keeping `company`; `/challenges/:id`
-is still the challenge editor.
+Staff no longer read every company here (owner decision 2): a view that would
+show every company redirects to that object's home, keeping `company`:
+Merchandising to `/enterprises?view=merch`, Challenges to `/challenges`, RSVP to
+`/schedule?view=rsvp` and Talks to `/schedule?view=talks`
+(`staffHomeHref` in `apps/web/src/lib/sponsor-logistics.ts`). `/sponsor-merch`
+redirects into the portal and from there on the same rule.
 
-The web navigation uses Phosphor concept icons: `Package` for the Logistics
-workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the Audit log.
+The web navigation uses Phosphor concept icons: `Trophy` for Challenges,
+`Lifebuoy` for Help coverage, `Flag` for Reports and `Log` for the Audit log.
 
 Users shows **Invite user** as its header action to holders of `invites:manage`
 (H10).
 
-`/users/invites` is a focused child workspace reached from Users for holders of
-`invites:manage`, and from an enterprise's header for holders of
-`sponsors:manage`, who see and create only sponsor links (#929); it
-deliberately does not add a second sidebar destination.
-The invitation list and its record inspector stay together on that route (#777).
+Invitations are a People view (`/users?view=invites`), reached from Users for
+holders of `invites:manage`, and from an enterprise's header for holders of
+`sponsors:manage`, who see and create only sponsor links (#929).
+The invitation list and its record inspector stay together in that view (#777).
 
 A representative of exactly one company, without `sponsors:manage`, sees the
 Enterprises destination as **My company**, linking straight to
 `/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
 `ownCompanyNavItem`); that page has no back link (H73). The entry moves to the
-personal area, right after Home (`withOwnCompany`), and leaves the Sponsors
+personal area, right after Home (`withOwnCompany`), and leaves the Companies
 workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
 **For you** adds a row for that company while it has pending items, with the
 nearest deadline, linking to its page. A representative of several companies
@@ -204,7 +243,7 @@ representatives), Profile (default for sponsor managers) and Members for
 `sponsors:manage` only (#935). Overview, Invitations, Challenges and Judges are
 not tabs: `?tab=overview` renders Profile, `?tab=challenges` Summary,
 `?tab=judges` Members, and `?tab=invitations` sends sponsor managers to
-`/users/invites` (others see Profile). A link to a tab the caller may not see
+`/users?view=invites` (others see Profile). A link to a tab the caller may not see
 renders their default tab.
 
 The admin wildcard (`*`) passes every capability check and therefore sees

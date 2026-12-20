@@ -62,7 +62,8 @@ subtitle unless it states a policy or consequence.
 
 **Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never more. Saved
 subsets of one list ("All / Open / Mine") are `UnderlineNav` views of that
-list, not filters and not separate pages.
+list, not filters and not separate pages. An object's `?view=` set is
+`ObjectViewsNav`.
 
 **Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
 all on one row. `SearchField` debounces 250 ms, writes `?q=`, clears with ✕ or

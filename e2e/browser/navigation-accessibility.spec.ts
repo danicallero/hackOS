@@ -109,12 +109,12 @@ test("public sections have keyboard jump links and unobscured focus targets", as
   await page.screenshot({ path: `/tmp/tetra-navigation-public-${info.project.name}.png` });
 });
 
-test("expanded and icon sidebar reach every Oversight child with Tab", async ({ page }, info) => {
+test("expanded and icon sidebar reach every Control child with Tab", async ({ page }, info) => {
   test.skip(info.project.name === "mobile-chromium", "Desktop rail coverage");
   await page.setViewportSize({ width: 1280, height: 600 });
   await fixture(page);
   await page.goto("/inbox");
-  const disclosure = page.getByRole("button", { name: "Oversight", exact: true });
+  const disclosure = page.getByRole("button", { name: "Control", exact: true });
   await tabTo(page, disclosure);
   await page.keyboard.press("Enter");
   await expect(disclosure).toHaveAttribute("aria-expanded", "true");
@@ -147,7 +147,7 @@ test("shell has one main, a skip link, route focus and a collapsible active work
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  const disclosure = page.getByRole("button", { name: "Oversight", exact: true });
+  const disclosure = page.getByRole("button", { name: "Control", exact: true });
   await tabTo(page, disclosure);
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("link", { name: "Audit log", exact: true }));
@@ -182,7 +182,7 @@ test("320px sidebar sheet exposes all destinations and closes on keyboard naviga
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Oversight", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Control", exact: true })).toHaveCount(0);
   for (const name of ["Reports", "Audit log"]) {
     const link = dialog.getByRole("link", { name, exact: true });
     await tabTo(page, link);
