@@ -89,7 +89,7 @@ export default function HelpdeskPage() {
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
       {resource.loading ? (
-        <HelpdeskLoading />
+        <HelpdeskLoading rows />
       ) : resource.data && view ? (
         <RequestTable
           key={view}
@@ -107,7 +107,7 @@ export default function HelpdeskPage() {
     <PageLayout>
       <HelpDeskSectionHeader actions={view === "help" ? <PublishProfileNotice compact /> : null} />
       {profile.error ? <HelpdeskError error={profile.error} retry={profile.reload} /> : null}
-      {view ? content : profile.loading ? <HelpdeskLoading /> : null}
+      {view ? content : profile.loading ? <HelpdeskLoading rows /> : null}
     </PageLayout>
   );
 }

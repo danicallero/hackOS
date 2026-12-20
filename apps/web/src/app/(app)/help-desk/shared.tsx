@@ -79,17 +79,12 @@ export function HelpdeskError({
   const { t } = useLocale();
   return <ContextualError message={apiErrorText(error, t, t(fallback))} onRetry={retry} />;
 }
-export function HelpdeskLoading() {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), 300);
-    return () => window.clearTimeout(timer);
-  }, []);
-  if (!visible) return null;
+/** Mounts at once: a delayed skeleton would be replaced by content in a second height change (H72). */
+export function HelpdeskLoading({ rows = false }: { rows?: boolean }) {
   return (
     <div className="space-y-4" aria-busy="true">
-      {[1, 2, 3].map((n) => (
-        <Skeleton key={n} className="h-24 w-full" />
+      {Array.from({ length: rows ? 8 : 3 }, (_, n) => `loading-${n}`).map((key) => (
+        <Skeleton key={key} className={rows ? "h-12 w-full" : "h-24 w-full"} />
       ))}
     </div>
   );

@@ -89,13 +89,11 @@ export default function StaffProjectPage() {
     </DropdownMenu>
   ) : undefined;
   return (
-    <>
-      <ProjectEditor
-        key={project.id}
-        project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
-        reviewAction={reviewAction}
-        staff
-      />
-    </>
+    <ProjectEditor
+      key={project.id}
+      project={{ ...project, canEdit: project.canEdit && can(CAPABILITIES.PROJECTS_EDIT) }}
+      reviewAction={reviewAction}
+      staff
+    />
   );
 }

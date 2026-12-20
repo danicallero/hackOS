@@ -39,6 +39,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
@@ -368,6 +369,9 @@ export default function ApplicationDetailPage() {
             onRetry={() => refetchStats()}
           />
         )}
+        {canStats && responseView && !stats?.counts_by_status && !statsError && (
+          <StatsStripSkeleton />
+        )}
         {canStats && responseView && stats?.counts_by_status && <StatsStrip stats={stats} />}
 
         {applicationTabs.length > 0 && (
@@ -530,4 +534,22 @@ export default function ApplicationDetailPage() {
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
   return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
+}
+
+// Same frame as the funnel summary so the tabs below do not move when statistics arrive (H72).
+function StatsStripSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-5 rounded-surface border p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <Skeleton className="h-14 w-40" />
+        <Skeleton className="h-14 w-32" />
+      </div>
+      <Skeleton className="h-3 w-full rounded-full" />
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+        {["review", "waitlist", "accepted", "confirmed", "rejected", "dropped"].map((key) => (
+          <Skeleton key={key} className="h-14" />
+        ))}
+      </div>
+    </div>
+  );
 }

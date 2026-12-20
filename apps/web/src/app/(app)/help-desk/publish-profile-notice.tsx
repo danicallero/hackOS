@@ -13,9 +13,14 @@ import { useCan } from "@/lib/session";
 export function PublishProfileNotice({ compact = false }: { compact?: boolean }) {
   const { t } = useLocale();
   const canOffer = useCan(CAPABILITIES.HELPDESK_OFFER);
-  const profile = useOwnHelperProfile().data;
+  const own = useOwnHelperProfile();
+  const profile = own.data;
   const pathname = usePathname();
   const search = useSearchParams().toString();
+  // Holds the notice's row until the profile settles so a late notice does not push the request down (H72).
+  if (!compact && canOffer && !profile && !own.error) {
+    return <div aria-hidden="true" className="min-h-control" />;
+  }
   if (!canOffer || !profile?.eligible || profile.published !== false) return null;
   const href = withReturnPath(
     "/settings/profile?tab=mentoring",
