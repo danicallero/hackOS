@@ -58,7 +58,7 @@ export function SponsorTalks({
                   <h3
                     className={cn(
                       "wrap-anywhere",
-                      company ? "type-subheading" : "font-display text-xl leading-snug",
+                      company ? "type-subheading" : "type-section-title",
                     )}
                   >
                     {title}

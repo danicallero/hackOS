@@ -245,7 +245,6 @@
   "mobileSidebarTitle": "Navegación",
   "mobileSidebarDescription": "Ligazóns persoais e espazos de traballo.",
   "navigationPersonal": "Persoal",
-  "navigationWorkspaces": "Áreas de traballo",
   "navigationPrimary": "Principal",
   "selectAll": "Seleccionar todo",
   "selectRow": "Seleccionar fila",
@@ -4883,5 +4882,15 @@
   "helpDeskAlertOwn": "Só dos retos de {company}",
   "helpDeskAlertSome": "Só dalgúns retos",
   "helpDeskPickChallenges": "Escolle os retos",
-  "helpDeskChallengesVisibleNote": "Só aparecen os retos xa publicados e os agochados da túa empresa."
+  "helpDeskChallengesVisibleNote": "Só aparecen os retos xa publicados e os agochados da túa empresa.",
+  "navHelpDesk": "Axuda",
+  "navProfile": "Perfil",
+  "navRsvp": "RSVP",
+  "navQueues": "Colas",
+  "navJudging": "Avaliación",
+  "navTv": "Pantallas",
+  "navCompanyTags": "Etiquetas",
+  "navAudit": "Auditoría",
+  "navEventSettings": "Evento",
+  "navMyApplications": "Miñas solicitudes"
 }

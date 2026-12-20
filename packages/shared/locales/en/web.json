@@ -245,7 +245,6 @@
   "mobileSidebarTitle": "Navigation",
   "mobileSidebarDescription": "Personal links and workspaces.",
   "navigationPersonal": "Personal",
-  "navigationWorkspaces": "Workspaces",
   "navigationPrimary": "Primary",
   "selectAll": "Select all",
   "selectRow": "Select row",
@@ -4883,5 +4882,15 @@
   "helpDeskAlertOwn": "Only from {company}'s challenges",
   "helpDeskAlertSome": "Only from some challenges",
   "helpDeskPickChallenges": "Choose challenges",
-  "helpDeskChallengesVisibleNote": "Only published challenges and your company's hidden ones appear here."
+  "helpDeskChallengesVisibleNote": "Only published challenges and your company's hidden ones appear here.",
+  "navHelpDesk": "Help desk",
+  "navProfile": "Profile",
+  "navRsvp": "RSVP",
+  "navQueues": "Queues",
+  "navJudging": "Judging",
+  "navTv": "Screens",
+  "navCompanyTags": "Tags",
+  "navAudit": "Audit log",
+  "navEventSettings": "Event",
+  "navMyApplications": "My applications"
 }

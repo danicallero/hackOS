@@ -61,7 +61,7 @@ export default function LogisticsPersonPage() {
         state={
           (lastPass || card.data) && (
             <>
-              {lastPass && (
+              {lastPass && (lastPass.kind === "in" || card.data?.hasEventAccess !== false) && (
                 <StatusBadge tone={lastPass.kind === "in" ? "success" : "neutral"}>
                   {lastPass.kind === "in" ? t("presenceInside") : t("presenceOutside")}
                 </StatusBadge>

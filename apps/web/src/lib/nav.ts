@@ -15,7 +15,6 @@ import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
-import { LightningIcon } from "@phosphor-icons/react/dist/ssr/Lightning";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
@@ -36,6 +35,8 @@ import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logisti
 
 export interface NavItem {
   title: import("./i18n").MessageKey;
+  /** One or two words for the sidebar when `title` is longer; the page and quick search keep `title`. */
+  navTitle?: import("./i18n").MessageKey;
   href: string;
   icon: PhosphorIcon;
   activePaths?: readonly string[];
@@ -82,48 +83,7 @@ export interface NavItem {
 interface Workspace {
   id: string;
   label: import("./i18n").MessageKey;
-  icon: PhosphorIcon;
   items: NavItem[];
-}
-
-/**
- * Workspace containing the route, resolved by longest matching item href so a
- * child route (`/projects/123`) lands in its parent's workspace (issue
- * #297). Personal-area routes belong to no workspace and resolve to null.
- */
-export function workspaceForPath(pathname: string): Workspace | null {
-  let best: { workspace: Workspace; length: number } | null = null;
-  for (const workspace of WORKSPACES) {
-    for (const path of workspace.items.flatMap((item) => [
-      item.href,
-      ...(item.activePaths ?? []),
-    ])) {
-      if (pathname !== path && !pathname.startsWith(`${path}/`)) continue;
-      if (!best || path.length > best.length) best = { workspace, length: path.length };
-    }
-  }
-  return best?.workspace ?? null;
-}
-
-const LAST_WORKSPACE_KEY = "hackos-last-workspace";
-
-/** Per-device last-open workspace (audit §3.3: "keep the last workspace ... per device"). */
-export function readLastWorkspace(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(LAST_WORKSPACE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function writeLastWorkspace(id: string) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LAST_WORKSPACE_KEY, id);
-  } catch {
-    // Private browsing or storage disabled — expansion just won't persist.
-  }
 }
 
 export interface NavVisibilityContext {
@@ -411,6 +371,7 @@ export const PERSONAL_NAV: NavItem[] = [
   },
   {
     title: "helpDeskTitle",
+    navTitle: "navHelpDesk",
     href: "/help-desk",
     icon: QuestionIcon,
     anyCapability: [
@@ -435,12 +396,14 @@ export const PERSONAL_NAV: NavItem[] = [
   // a sponsor representative attends through their company instead.
   {
     title: "myApplications",
+    navTitle: "navMyApplications",
     href: "/my-applications",
     icon: FileTextIcon,
     hideForSponsorRepWithout: "application",
   },
   {
     title: "myProfile",
+    navTitle: "navProfile",
     href: "/settings/profile",
     icon: UserIcon,
     subItems: PROFILE_SUBITEMS,
@@ -456,7 +419,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "people",
     label: "workspacePeople",
-    icon: UsersIcon,
     items: [
       {
         title: "users",
@@ -491,7 +453,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "duringEvent",
     label: "workspaceDuringEvent",
-    icon: LightningIcon,
     items: [
       // Each entry shows only for operators who hold its capability (H55);
       // scanning itself lives in the mobile app (H22-H26).
@@ -526,6 +487,7 @@ export const WORKSPACES: Workspace[] = [
 
       {
         title: "rsvpAndDiets",
+        navTitle: "navRsvp",
         href: "/logistics/rsvps",
         icon: UserCheckIcon,
         anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
@@ -533,6 +495,7 @@ export const WORKSPACES: Workspace[] = [
 
       {
         title: "queueOperations",
+        navTitle: "navQueues",
         href: "/queue",
         icon: ListNumbersIcon,
         subItems: [
@@ -553,6 +516,7 @@ export const WORKSPACES: Workspace[] = [
 
       {
         title: "judging",
+        navTitle: "navJudging",
         href: "/judging",
         icon: GavelIcon,
         anyCapability: [
@@ -575,7 +539,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "programme",
     label: "workspaceProgramme",
-    icon: CalendarDotsIcon,
     items: [
       {
         title: "manageSchedule",
@@ -593,6 +556,7 @@ export const WORKSPACES: Workspace[] = [
 
       {
         title: "tvControl",
+        navTitle: "navTv",
         href: "/tv/control",
         icon: TelevisionSimpleIcon,
         capability: CAPABILITIES.TV_CONTROL,
@@ -602,7 +566,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "sponsors",
     label: "workspaceSponsors",
-    icon: HandshakeIcon,
     items: [
       {
         title: "enterprises",
@@ -634,6 +597,7 @@ export const WORKSPACES: Workspace[] = [
         // company tags (NFC tags or wristbands, QR codes) staff define for
         // them. Staff only (#935).
         title: "companyTags",
+        navTitle: "navCompanyTags",
         href: "/company-tags",
         icon: StorefrontIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
@@ -650,7 +614,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "oversight",
     label: "workspaceOversight",
-    icon: ChartBarIcon,
     items: [
       {
         title: "logisticsStats",
@@ -669,6 +632,7 @@ export const WORKSPACES: Workspace[] = [
 
       {
         title: "auditLog",
+        navTitle: "navAudit",
         href: "/audit",
         icon: LogIcon,
         capability: CAPABILITIES.AUDIT_READ,
@@ -678,10 +642,10 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "eventSetup",
     label: "workspaceEventSetup",
-    icon: GearIcon,
     items: [
       {
         title: "eventSettings",
+        navTitle: "navEventSettings",
         href: "/settings/event",
         icon: GearIcon,
         subItems: EVENT_SETTINGS_SUBITEMS,

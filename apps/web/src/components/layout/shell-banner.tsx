@@ -2,8 +2,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * A notice that opens the content canvas (verify email, finish onboarding).
- * It is an inline, bordered notice on the page's gutters, level with the
- * floating sidebar's top edge, and the page continues below it, instead of a
+ * It is an inline, bordered notice on the page's gutters, aligned with the
+ * content's left edge, and the page continues below it, instead of a
  * full-bleed strip glued to the viewport edge. The action sits at the trailing
  * edge; on narrow screens the notice is one compact row that leaves room for the
  * fixed sidebar control. While it is shown, `PageHeader` stops reserving that
@@ -24,11 +24,11 @@ export function ShellBanner({
   children: React.ReactNode;
 }) {
   return (
-    <div data-shell-notice className="relative z-10 px-4 pt-2 sm:px-6 max-md:pl-14">
+    <div data-shell-notice className="relative z-10 px-4 pt-2 md:px-8 max-md:pl-14">
       <div
         role="status"
         className={cn(
-          "mx-auto flex w-full max-w-7xl items-center gap-2 rounded-frame border px-3 py-1.5 text-xs md:gap-3 md:px-4 md:py-2 md:text-sm",
+          "flex w-full max-w-7xl items-center gap-2 rounded-frame border px-3 py-1.5 text-xs md:gap-3 md:px-4 md:py-2 md:text-sm",
           tone === "warning" ? "border-warning/40 bg-warning/10" : "border-border bg-card",
           className,
         )}
