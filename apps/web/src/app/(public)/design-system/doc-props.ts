@@ -5,7 +5,7 @@ import type { SidePanelEditor } from "@/components/common/side-panel-editor";
 import type { Alert } from "@/components/ui/alert";
 import type { Button } from "@/components/ui/button";
 import type { Input } from "@/components/ui/input";
-import type { Section } from "@/components/ui/surface";
+import type { Surface } from "@/components/ui/surface";
 import type { Tone } from "@/lib/tones";
 
 /**
@@ -77,7 +77,7 @@ export const EDITOR_SIZES = [
 ] as const satisfies readonly EditorSize[];
 export type EditorSizesListed = Assert<Listed<EditorSize, typeof EDITOR_SIZES>>;
 
-type SurfacePadding = NonNullable<ComponentProps<typeof Section>["padding"]>;
+type SurfacePadding = NonNullable<ComponentProps<typeof Surface>["padding"]>;
 export const SURFACE_PADDINGS = [
   "none",
   "compact",

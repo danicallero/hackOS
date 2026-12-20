@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
+import { DateTimeInput } from "@/components/common/datetime-input";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,13 +102,14 @@ export function NewDayDropzoneRow({
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={colSpan} className="border-t border-dashed py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Input
+            <DateTimeInput
               autoFocus
               type="date"
+              clearable={false}
               value={date}
               aria-label={t("newDayDateLabel")}
               className="w-auto"
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && date) {
                   e.preventDefault();

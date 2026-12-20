@@ -84,7 +84,9 @@ const saveBar = () => container.querySelector("[data-contextual-save-bar]");
 describe("a company's published challenge (H44)", () => {
   it("reads as text in the active language, with how to change it", async () => {
     await render("visible");
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("publicContentFrozenDesc");
+    expect(container.querySelector('[data-slot="alert"]')?.textContent).toBe(
+      "publicContentFrozenDesc",
+    );
     expect(container.textContent).toContain("Construye un robot");
     expect(container.textContent).toContain("Kit");
     expect(container.querySelector("fieldset")).toBeNull();

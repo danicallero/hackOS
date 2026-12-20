@@ -29,6 +29,9 @@ describe("PropertyList (H55 T2)", () => {
   let root: Root;
 
   beforeEach(() => {
+    HTMLElement.prototype.hasPointerCapture ??= () => false;
+    HTMLElement.prototype.releasePointerCapture ??= () => undefined;
+    HTMLElement.prototype.scrollIntoView ??= () => undefined;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -58,6 +61,42 @@ describe("PropertyList (H55 T2)", () => {
     const [, options] = vi.mocked(toast.success).mock.calls[0];
     (options as { action: { onClick: () => void } }).action.onClick();
     expect(onSave).toHaveBeenLastCalledWith("S");
+  });
+
+  it("clears a clearable value through the Not set choice", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await act(async () =>
+      root.render(
+        <PropertyList title="Details">
+          <SelectProperty label="Shirt" value="S" options={sizes} onSave={onSave} clearable />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () => user.click(container.querySelector("button[aria-label='Shirt: S']")!));
+    const clear = [...document.querySelectorAll('[role="option"]')].find(
+      (option) => option.textContent === "notSet",
+    ) as HTMLElement;
+    await act(async () => user.click(clear));
+    expect(onSave).toHaveBeenCalledWith(null);
+  });
+
+  it("closes an open text editor when a select opens in the same list", async () => {
+    await act(async () =>
+      root.render(
+        <PropertyList title="Details">
+          <TextProperty label="Notes" value="first" onSave={vi.fn()} />
+          <SelectProperty label="Shirt" value="S" options={sizes} onSave={vi.fn()} />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(container.querySelector("button[aria-label='Notes: first']")!),
+    );
+    expect(container.querySelector("input")).not.toBeNull();
+    await act(async () => user.click(container.querySelector("button[aria-label='Shirt: S']")!));
+    expect(container.querySelector("form")).toBeNull();
   });
 
   it("reports a failed save and keeps the value", async () => {

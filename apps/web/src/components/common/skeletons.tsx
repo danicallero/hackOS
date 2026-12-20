@@ -11,7 +11,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { ROW_CLASS, SECTION_TITLE_ROW } from "@/components/common/page-section";
 import { PROPERTY_ROW } from "@/components/common/property-list";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -276,7 +276,8 @@ export function SkeletonKpiStrip({ items = 5 }: { items?: number }) {
  */
 export function SkeletonChartPanel({ className }: { className?: string }) {
   return (
-    <Section
+    <Surface
+      as="section"
       padding="none"
       aria-hidden="true"
       className={cn("flex h-full min-w-0 flex-col", className)}
@@ -287,7 +288,7 @@ export function SkeletonChartPanel({ className }: { className?: string }) {
       <div className="px-4 pb-4">
         <Skeleton style={{ height: CHART_PLOT_HEIGHT }} className="w-full" />
       </div>
-    </Section>
+    </Surface>
   );
 }
 
@@ -296,7 +297,7 @@ export function SkeletonCardGrid({ cards = 6, className }: { cards?: number; cla
   return (
     <div className={className}>
       {keys("card", cards).map((key) => (
-        <Section key={key} padding="none" className="flex min-w-0 flex-col">
+        <Surface as="section" key={key} padding="none" className="flex min-w-0 flex-col">
           <div className="type-section-title px-4 pt-4 sm:px-5 sm:pt-5">
             <Skeleton className="h-[1lh] w-3/5" />
           </div>
@@ -314,7 +315,7 @@ export function SkeletonCardGrid({ cards = 6, className }: { cards?: number; cla
             </div>
             <Skeleton className="h-control w-28" />
           </div>
-        </Section>
+        </Surface>
       ))}
     </div>
   );

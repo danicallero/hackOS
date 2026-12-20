@@ -8,6 +8,7 @@ import {
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { DateTimeInput } from "@/components/common/datetime-input";
 import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -258,21 +259,23 @@ function CreateEditionModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-starts`}>{t("editionStartsAt")}</Label>
-            <Input
+            <DateTimeInput
               id={`${formId}-starts`}
               type="date"
+              clearable={false}
               value={startsAt}
-              onChange={(event) => setStartsAt(event.target.value)}
+              onChange={setStartsAt}
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-ends`}>{t("editionEndsAt")}</Label>
-            <Input
+            <DateTimeInput
               id={`${formId}-ends`}
               type="date"
+              clearable={false}
               value={endsAt}
               min={startsAt || undefined}
-              onChange={(event) => setEndsAt(event.target.value)}
+              onChange={setEndsAt}
             />
           </div>
         </div>

@@ -70,10 +70,18 @@ export function KpiStrip({
           )}
           <dd className={cn("text-muted-foreground truncate text-xs leading-4", KPI_CONTEXT)}>
             {item.meter !== undefined ? (
-              <span className="bg-border mt-1.5 block h-1 w-full overflow-hidden rounded-full">
+              // biome-ignore lint/a11y/useSemanticElements: a native <meter> cannot take the hairline bar's rounded track and fill
+              <span
+                role="meter"
+                aria-label={item.label}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(meterPercent(item.meter))}
+                className="bg-border mt-1.5 block h-1 w-full overflow-hidden rounded-full"
+              >
                 <span
                   className="bg-primary block h-full rounded-full"
-                  style={{ width: `${Math.min(100, Math.max(0, item.meter * 100))}%` }}
+                  style={{ width: `${meterPercent(item.meter)}%` }}
                 />
               </span>
             ) : (
@@ -85,6 +93,8 @@ export function KpiStrip({
     </dl>
   );
 }
+
+const meterPercent = (share: number) => Math.min(100, Math.max(0, share * 100));
 
 function NoData() {
   const { t } = useLocale();

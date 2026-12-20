@@ -13,7 +13,6 @@ export function EmptyState({
   action,
   className,
   inline,
-  align = "start",
   art,
 }: {
   title: string;
@@ -24,9 +23,10 @@ export function EmptyState({
   className?: string;
   /** Empty section under a heading: left-aligned quiet text, no vertical padding; with `art` it is centred in its section. */
   inline?: boolean;
-  /** `center` only when the whole page is empty. */
-  align?: "start" | "center";
-  /** A loose line doodle above the title, for an empty page or panel rather than an empty section. */
+  /**
+   * A loose line doodle above the title, for an empty page or panel rather than
+   * an empty section. Without it the state is left-aligned; with it, centred.
+   */
   art?: EmptyArtKind;
 }) {
   if (inline)
@@ -44,7 +44,7 @@ export function EmptyState({
       </div>
     );
   // An illustrated empty state is the whole content of its page or panel: centred in the room left.
-  const centered = align === "center" || art !== undefined;
+  const centered = art !== undefined;
   return (
     <div
       data-enter=""

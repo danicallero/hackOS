@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +77,8 @@ export function ChartPanel({
   const canExport = Boolean(onExport && !empty);
   const canFilter = Boolean(series && series.length > 1 && !empty);
   return (
-    <Section
+    <Surface
+      as="section"
       padding="none"
       aria-labelledby={titleId}
       data-slot="chart-panel"
@@ -144,7 +145,7 @@ export function ChartPanel({
       ) : (
         <div className="min-w-0 flex-1 px-4 pb-4">{children}</div>
       )}
-    </Section>
+    </Surface>
   );
 }
 

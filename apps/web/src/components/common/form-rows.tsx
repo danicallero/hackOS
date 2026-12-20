@@ -9,8 +9,9 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { PlainButton } from "@/components/common/plain-button";
+import { FieldControlContext } from "@/components/ui/field-context";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -104,39 +105,52 @@ export function FieldRow({
   error?: string;
   children: React.ReactNode;
 }) {
-  if (useContext(VariantContext) === "settings")
-    return (
-      <div className="min-w-0 space-y-1.5 py-2">
-        <Label htmlFor={id}>{label}</Label>
-        <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
-        {hint && (
-          <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
-            {hint}
-          </p>
-        )}
-        {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
-      </div>
-    );
+  const settings = useContext(VariantContext) === "settings";
+  const field = useMemo(
+    () => ({
+      id,
+      describedBy: [hint && `${id}-hint`, error && `${id}-error`].filter((token): token is string =>
+        Boolean(token),
+      ),
+      invalid: Boolean(error),
+    }),
+    [id, hint, error],
+  );
   return (
-    <Row
-      error={error}
-      errorId={`${id}-error`}
-      className="flex-col items-stretch gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-    >
-      <span className="min-w-0">
-        <Label htmlFor={id} className="font-normal">
-          {label}
-        </Label>
-        {hint && (
-          <span id={`${id}-hint`} className="block text-muted-foreground text-xs text-pretty">
-            {hint}
+    <FieldControlContext.Provider value={field}>
+      {settings ? (
+        <div className="min-w-0 space-y-1.5 py-2">
+          <Label htmlFor={id}>{label}</Label>
+          <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
+          {hint && (
+            <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
+              {hint}
+            </p>
+          )}
+          {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+        </div>
+      ) : (
+        <Row
+          error={error}
+          errorId={`${id}-error`}
+          className="flex-col items-stretch gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+        >
+          <span className="min-w-0">
+            <Label htmlFor={id} className="font-normal">
+              {label}
+            </Label>
+            {hint && (
+              <span id={`${id}-hint`} className="block text-muted-foreground text-xs text-pretty">
+                {hint}
+              </span>
+            )}
           </span>
-        )}
-      </span>
-      <div className="flex shrink-0 items-center gap-2 *:min-w-0 sm:w-72 sm:justify-end">
-        {children}
-      </div>
-    </Row>
+          <div className="flex shrink-0 items-center gap-2 *:min-w-0 sm:w-72 sm:justify-end">
+            {children}
+          </div>
+        </Row>
+      )}
+    </FieldControlContext.Provider>
   );
 }
 

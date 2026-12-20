@@ -1581,7 +1581,7 @@ architecture: [`mobile.md`](./mobile.md).**
   - Controls float on glass; the title joins them once it scrolls away.
   - Web mirrors them with `components/common/page-section.tsx` (`PageSection`,
     `RowList`, `PageRow`, `LimitedSection`), `ChallengeRow` and
-    `ActivitySection`; round controls use `ROUND_ACTION`. Below `sm` the
+    `ActivitySection`. Below `sm` the
     timetable is the same clock, category timeline and card
     (`schedule-agenda-row.tsx`); wider screens keep the hour grid.
   A person's page (`ProminentSectionsProvider`) titles its sections in `title2` over a
