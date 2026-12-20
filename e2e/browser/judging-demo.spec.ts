@@ -61,6 +61,7 @@ for (const fields of [template, []]) {
     await at(JUDGING_ANCHORS.bringIn, 1).click();
     await next("start");
     await at(JUDGING_ANCHORS.start, 1).click();
+    await next("sendBack");
     await next("viewProject");
     await at(JUDGING_ANCHORS.viewProject).click();
     await page.getByRole("menuitemcheckbox", { name: "View project", exact: true }).click();
