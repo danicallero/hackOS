@@ -67,7 +67,7 @@ export function merchColumns(
             onSave={(next) => saved(row, { location: next as Location })}
           />
         ) : (
-          <span className="block py-1">{tag(row.location)}</span>
+          tag(row.location)
         ),
       draft: ({ draft, patch }) => (
         <Select
@@ -90,6 +90,7 @@ export function merchColumns(
     {
       id: "item",
       label: t("merchItem"),
+      name: true,
       width: "w-[24%]",
       cell: (row, { writable, grid }) =>
         writable ? (
@@ -107,7 +108,7 @@ export function merchColumns(
             }}
           />
         ) : (
-          <span className="block py-1">{row.item}</span>
+          <span className="block truncate font-medium">{row.item}</span>
         ),
       draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
         <Input
@@ -139,7 +140,7 @@ export function merchColumns(
             }
           />
         ) : (
-          <span className="block py-1 whitespace-pre-wrap">{row.observations}</span>
+          <span className="block truncate">{row.observations}</span>
         ),
       draft: ({ draft, patch, onKeyDown }) => (
         <Textarea

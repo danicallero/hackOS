@@ -1,11 +1,10 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import Link from "next/link";
-import { InlineTextCell } from "@/components/common/editable-cells";
+import { ROW_META } from "@/components/common/data-table";
 import type { SheetColumn, SheetRow } from "@/components/common/sponsor-sheet/types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
-import type { MessageKey, Translate } from "@/lib/i18n";
+import type { Translate } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
 export type ChallengeRow = SheetRow &
@@ -24,74 +23,33 @@ export type ChallengeDraft = {
   observations: string;
 };
 
-export type ChallengePatch = { observations: string };
-
 export const challengeTitle = (row: ChallengeRow, language: Language) =>
   textForDisplay(row.title_i18n ?? row.title, language);
 
 export function challengeColumns({
   t,
   language,
-  save,
 }: {
   t: Translate;
   language: Language;
-  save: (row: ChallengeRow, patch: ChallengePatch) => Promise<void>;
 }): SheetColumn<ChallengeRow, ChallengeDraft>[] {
-  const saved = async (row: ChallengeRow, patch: ChallengePatch) => {
-    await save(row, patch);
-    return true;
-  };
-  const editor = (grid: string, row: ChallengeRow) => ({
-    grid,
-    errorMessage: t("sponsorPageSaveError"),
-    errorTitle: challengeTitle(row, language),
-  });
-
   const description = (row: ChallengeRow) => textForDisplay(row.description, language);
   const title = (row: ChallengeRow) => (
-    <span className="block font-medium">{challengeTitle(row, language)}</span>
+    <span className="block truncate font-medium">{challengeTitle(row, language)}</span>
   );
-
-  /** Long or translated values are edited in the full editor. */
-  const inEditor = (
-    row: ChallengeRow,
-    writable: boolean,
-    field: MessageKey,
-    content: React.ReactNode,
-  ) =>
-    writable ? (
-      <Link
-        href={`/challenges/${row.id}`}
-        aria-label={t("sheetEditField", {
-          field: t(field),
-          name: challengeTitle(row, language),
-        })}
-        className="button-interaction hover:bg-muted -mx-1 block min-h-6 rounded px-1 py-1"
-      >
-        {content}
-      </Link>
-    ) : (
-      <div className="py-1">{content}</div>
-    );
 
   return [
     {
       id: "title",
       label: t("colChallenge"),
       width: "w-[34%]",
-      cell: (row, { writable }) =>
-        inEditor(
-          row,
-          writable,
-          "colChallenge",
-          <>
-            {title(row)}
-            {description(row) && (
-              <p className="text-muted-foreground type-meta line-clamp-3">{description(row)}</p>
-            )}
-          </>,
-        ),
+      name: true,
+      cell: (row) => (
+        <>
+          {title(row)}
+          {description(row) && <span {...ROW_META}>{description(row)}</span>}
+        </>
+      ),
       detail: (row) => (
         <div className="py-1">
           {title(row)}
@@ -114,22 +72,9 @@ export function challengeColumns({
     {
       id: "prizes",
       label: t("colPrizes"),
-      cell: (row, { writable }) =>
-        inEditor(
-          row,
-          writable,
-          "colPrizes",
-          row.prizes?.length ? (
-            <ul>
-              {row.prizes.map((prize, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
-                <li key={index}>{prize.name}</li>
-              ))}
-            </ul>
-          ) : (
-            "—"
-          ),
-        ),
+      cell: (row) => (
+        <span className="block truncate">{row.prizes?.map((prize) => prize.name).join(", ")}</span>
+      ),
       detail: (row) =>
         row.prizes?.length ? (
           <ul className="py-1">
@@ -152,36 +97,18 @@ export function challengeColumns({
               </li>
             ))}
           </ul>
-        ) : (
-          <span className="block py-1">—</span>
-        ),
+        ) : null,
     },
     {
       id: "observations",
       label: t("challengeObservations"),
       width: "w-[30%]",
-      divided: true,
-      cell: (row, { writable, grid }) =>
-        writable ? (
-          <InlineTextCell
-            {...editor(grid, row)}
-            multiline
-            maxLength={5000}
-            className="py-1"
-            fieldLabel={t("challengeObservations")}
-            value={row.observations ?? ""}
-            onSave={async (next) =>
-              next === (row.observations ?? "") ? true : saved(row, { observations: next })
-            }
-          />
-        ) : (
-          <span className="block py-1 whitespace-pre-wrap">{row.observations || "—"}</span>
-        ),
+      cell: (row) => <span className="block truncate">{row.observations}</span>,
+      detail: (row) => <p className="py-1 whitespace-pre-wrap">{row.observations}</p>,
       draft: ({ draft, patch, onKeyDown }) => (
         <Textarea
-          rows={1}
+          rows={3}
           maxLength={5000}
-          className="min-h-[var(--control-height-compact)] py-1"
           aria-label={t("challengeObservations")}
           placeholder={t("challengeObservations")}
           value={draft.observations}

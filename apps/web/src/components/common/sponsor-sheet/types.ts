@@ -17,6 +17,7 @@ export interface SheetCompany {
 }
 
 export interface SheetCellContext {
+  /** False in the list, whose rows only read; true in a writable record's detail. */
   writable: boolean;
   /** Keyboard-navigation prefix for the inline editors. */
   grid: string;
@@ -35,8 +36,8 @@ export interface SheetColumn<R, D> {
   label: string;
   /** Desktop column width utility; omitted columns share the rest. */
   width?: string;
-  /** Sets the column apart from the ones before it with a hairline. */
-  divided?: boolean;
+  /** The record's own name, which leads its row. */
+  name?: boolean;
   cell: (row: R, context: SheetCellContext) => ReactNode;
   /** The row's detail view, where the table shows a shortened value. */
   detail?: (row: R, context: SheetCellContext) => ReactNode;
@@ -54,5 +55,4 @@ export interface SheetAdd<D> {
   create: (draft: D) => Promise<void>;
   errorMessage: string;
   errorTitle: (draft: D) => string;
-  insertLabel: (company: string) => string;
 }

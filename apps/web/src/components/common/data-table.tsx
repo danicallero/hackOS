@@ -155,7 +155,10 @@ export interface DataTableProps<T> {
   };
   /** The whole row opens this; the first cell is a real button. */
   onRowClick?: (row: T) => void;
-  /** The whole row opens this record; the first cell is a real link. Null leaves that row inert. */
+  /**
+   * The whole row opens this record; the first cell is a real link. A null row falls
+   * back to `onRowClick`, or stays inert without one.
+   */
   getRowHref?: (row: T) => string | null;
   /** Hides `attribute` columns whose value is the same on every row (docs/ui-standard.md §3). */
   hideConstantColumns?: boolean;
@@ -641,7 +644,11 @@ export function DataTable<T>({
                           <button
                             type="button"
                             onClick={(event) => toggleSort(col.id, event.shiftKey)}
-                            className="group/sort button-interaction touch-target hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
+                            className={cn(
+                              "group/sort button-interaction touch-target hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors",
+                              // The arrow leads a right-aligned label, so the label ends where its numbers do.
+                              col.align === "right" && "flex-row-reverse",
+                            )}
                             aria-label={
                               key && sort.length > 1
                                 ? t("sortByLevel", {
@@ -749,7 +756,9 @@ export function DataTable<T>({
                       const rowId = getRowId(row);
                       const checked = selectable && selectedIds?.has(rowId);
                       const rowHref = getRowHref?.(row) ?? null;
-                      const interactive = opensRecords && (rowHref !== null || !getRowHref);
+                      // A row without a page of its own falls back to `onRowClick`, when given.
+                      const interactive =
+                        opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
                       const rowProps = {
                         className: cn("group/row", interactive && "cursor-pointer"),
                         // Row navigation is a router.push: prefetch the record on intent.
