@@ -11,8 +11,6 @@ import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
 export interface DockAction {
   label: string;
   onClick: () => void;
-  /** A way out rather than another answer: drawn without a fill. */
-  quiet?: boolean;
 }
 
 type DockPrimary = {
@@ -28,7 +26,7 @@ type DockPrimary = {
 
 export interface JourneyDockActions {
   primary?: DockPrimary;
-  /** Beside the primary: another way to answer, not a way out. */
+  /** Another way to answer (change, cancel): leads the row, before the ways out. */
   secondary?: DockAction;
   /** Overrides the journey's Back while a step is inside one of its own parts. */
   onBack?: () => void;
@@ -72,8 +70,9 @@ export function JourneyDock(actions: JourneyDockActions) {
 }
 
 /**
- * The step's quiet ways out at the leading edge; Back and the one way forward at the
- * trailing edge, so neither stands where the other is expected.
+ * One anatomy on every step: secondary actions and ways out at the leading edge;
+ * Back and the one way forward at the trailing edge, so neither stands where the
+ * other is expected.
  */
 export function DockRow({
   primary,
@@ -83,22 +82,23 @@ export function DockRow({
   pending = false,
 }: JourneyDockActions) {
   const { t } = useLocale();
-  if (!primary && !secondary && !onBack && exits.length === 0) return null;
+  const leading = secondary ? [secondary, ...exits] : exits;
+  if (!primary && !onBack && leading.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {exits.length > 0 && (
+      {leading.length > 0 && (
         <div className="-ml-3 flex shrink-0 gap-1">
-          {exits.map((exit) => (
+          {leading.map((action) => (
             <Button
-              key={exit.label}
+              key={action.label}
               type="button"
               variant="ghost"
               size="lg"
               disabled={pending}
-              onClick={exit.onClick}
+              onClick={action.onClick}
               className="px-3"
             >
-              {exit.label}
+              {action.label}
             </Button>
           ))}
         </div>
@@ -115,17 +115,6 @@ export function DockRow({
           >
             <CaretLeftIcon aria-hidden="true" weight="bold" />
           </IconButton>
-        )}
-        {secondary && (
-          <Button
-            type="button"
-            variant={secondary.quiet ? "ghost" : "secondary"}
-            size="lg"
-            disabled={pending}
-            onClick={secondary.onClick}
-          >
-            {secondary.label}
-          </Button>
         )}
         {primary && (
           <Button
