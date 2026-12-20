@@ -207,6 +207,7 @@ export default function AnnouncementsPage() {
       id: "ends",
       header: t("endsLabel"),
       sortValue: (a) => a.expires_at ?? "~",
+      attribute: (a) => a.expires_at,
       width: "w-44",
       className: "tabular-nums",
       cell: (a) => a.expires_at && formatEventDate(a.expires_at, language, "dateTime"),

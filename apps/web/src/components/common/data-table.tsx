@@ -699,7 +699,7 @@ export function DataTable<T>({
                               "text-muted-foreground text-[13px]",
                               alignClass[col.align ?? "left"],
                               col.width,
-                              grid && followsNumbers(columns, index) && "pl-6",
+                              followsNumbers(columns, index) && "pl-6",
                               col.headerClassName,
                             )}
                           >
@@ -813,7 +813,7 @@ export function DataTable<T>({
                             const cellClass = cn(
                               ROW_CELL,
                               alignClass[col.align ?? "left"],
-                              grid && followsNumbers(columns, index) && "pl-6",
+                              followsNumbers(columns, index) && "pl-6",
                               col.className,
                             );
                             return col.editable ? (
@@ -868,7 +868,7 @@ export function DataTable<T>({
                           key={col.id}
                           className={cn(
                             alignClass[col.align ?? "left"],
-                            grid && followsNumbers(columns, index) && "pl-6",
+                            followsNumbers(columns, index) && "pl-6",
                             col.className,
                             "h-auto bg-muted py-2.5 align-top",
                           )}

@@ -72,6 +72,7 @@ export function challengeColumns({
     {
       id: "prizes",
       label: t("colPrizes"),
+      attribute: (row) => row.prizes?.map((prize) => prize.name).join(", ") || null,
       cell: (row) => (
         <span className="block truncate">{row.prizes?.map((prize) => prize.name).join(", ")}</span>
       ),
@@ -103,6 +104,7 @@ export function challengeColumns({
       id: "observations",
       label: t("challengeObservations"),
       width: "w-[30%]",
+      attribute: (row) => row.observations || null,
       cell: (row) => <span className="block truncate">{row.observations}</span>,
       detail: (row) => <p className="py-1 whitespace-pre-wrap">{row.observations}</p>,
       draft: ({ draft, patch, onKeyDown }) => (

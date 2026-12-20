@@ -16,7 +16,8 @@ export function RangePager({
   onOffsetChange: (offset: number) => void;
 }) {
   const { t } = useLocale();
-  if (total === 0) return null;
+  // docs/ui-standard.md §3: a list that fits one page has nothing to page through.
+  if (total <= pageSize) return null;
   const rangeEnd = Math.min(offset + pageSize, total);
   return (
     <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">

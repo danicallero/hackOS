@@ -168,6 +168,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     id: column.id,
     header: column.label,
     width: column.width,
+    attribute: column.attribute,
     cell: column.cell,
   });
   const named = columns.find((column) => column.name) ?? columns[0];

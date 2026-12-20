@@ -183,6 +183,7 @@ function buildColumns(t: Translate): Column<StandSummary>[] {
       header: t("standTagsColumn"),
       width: "w-[34%]",
       sortValue: (s) => s.tags.length,
+      attribute: (s) => s.tags.map((tag) => tag.id).join(",") || null,
       cell: (s) => <TagList stand={s} />,
     },
   ];

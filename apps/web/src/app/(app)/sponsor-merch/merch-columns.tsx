@@ -128,6 +128,7 @@ export function merchColumns(
     {
       id: "observations",
       label: t("merchObservations"),
+      attribute: (row) => row.observations || null,
       cell: (row) => <span className="block truncate">{row.observations}</span>,
       detail: (row, { writable, grid }) =>
         writable ? (

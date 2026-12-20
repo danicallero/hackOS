@@ -70,7 +70,7 @@ export function PeopleTab() {
       ),
     },
     { id: "role", header: t("columnRole"), attribute: (row) => row.role, cell: (row) => row.role },
-    { id: "badge", header: t("badge"), cell: badge },
+    { id: "badge", header: t("badge"), attribute: (row) => row.badgeId, cell: badge },
     { id: "status", header: t("statusColumn"), cell: state },
   ];
 

@@ -84,6 +84,7 @@ export default function ApplicationsPage() {
       id: "opens",
       header: t("colOpens"),
       sortValue: (f) => f.open_at ?? "",
+      attribute: (f) => f.open_at,
       cell: (f) => (
         <span className="text-muted-foreground text-sm">
           {formatEventDate(f.open_at, language, "dateTime")}
@@ -94,6 +95,7 @@ export default function ApplicationsPage() {
       id: "closes",
       header: t("colCloses"),
       sortValue: (f) => f.close_at ?? "",
+      attribute: (f) => f.close_at,
       cell: (f) => (
         <span className="text-muted-foreground text-sm">
           {formatEventDate(f.close_at, language, "dateTime")}

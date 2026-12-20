@@ -37,6 +37,8 @@ export interface SheetColumn<R, D> {
   width?: string;
   /** The record's own name, which leads its row. */
   name?: boolean;
+  /** As `Column.attribute`: the value that hides the column when every row shares it. */
+  attribute?: (row: R) => unknown;
   /** The list's read-only value. */
   cell: (row: R) => ReactNode;
   /** The value in the record's detail, editable there when the record is writable. */
