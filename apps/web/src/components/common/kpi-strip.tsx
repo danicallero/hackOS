@@ -20,7 +20,8 @@ export interface Kpi {
 
 /**
  * T5 dashboard figures: 3–5 numbers in one band, divided by hairlines, with no
- * boxes or decorative icons. Two per row below 640 px, where a label may take
+ * boxes or decorative icons. The band opens a dashboard under its views, whose
+ * hairline is already its top edge, so it draws only the closing one. Two per row below 640 px, where a label may take
  * two lines and every label reserves them so values stay level (R47, R57).
  */
 export function KpiStrip({
@@ -38,7 +39,7 @@ export function KpiStrip({
       aria-label={label}
       data-slot="kpi-strip"
       className={cn(
-        "grid grid-cols-2 gap-y-px border-y sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1",
+        "grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1",
         className,
       )}
     >
