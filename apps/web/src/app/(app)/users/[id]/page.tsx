@@ -5,7 +5,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
@@ -29,7 +29,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { errorMessage } from "@/components/logistics/ui";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,6 +45,7 @@ import { apiAssetUrl } from "@/lib/directory";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
+import { showErrorToast } from "@/lib/toast";
 import type { UserCard, UserDetail } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { ApplicationTab } from "./application-tab";
@@ -104,17 +105,18 @@ function PresenceState({ inside }: { inside: boolean | null }) {
 }
 
 /** H22: what the desk checks before handing over a badge, as separate panel rows. */
-function accreditationProperties(card: AccreditationLookup, t: Translate) {
+function accreditationProperties(card: AccreditationLookup | null, t: Translate) {
   return [
     <Property key="access" label={t("eventAccessProperty")}>
-      {card.hasEventAccess ? (
-        t("booleanYes")
-      ) : (
-        <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
-      )}
+      {card &&
+        (card.hasEventAccess ? (
+          t("booleanYes")
+        ) : (
+          <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
+        ))}
     </Property>,
     <Property key="badge" label={t("badge")}>
-      {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
+      {card?.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
     </Property>,
   ];
 }
@@ -174,6 +176,13 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
   const { intolerances, error: dictionaryError, reload: reloadDictionary } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
+  // A toast, not a block above the header: the dictionary read settles after first paint (H72).
+  useEffect(() => {
+    if (!dictionaryError) return;
+    showErrorToast(dictionaryError, t("couldNotLoadDictionary"), {
+      action: { label: t("retry"), onClick: reloadDictionary },
+    });
+  }, [dictionaryError, reloadDictionary, t]);
   const load = useCallback(async () => refetch(), [refetch]);
   const card = accreditation.card.data ?? null;
   const badge = useBadgeActions(card, accreditation.reload);
@@ -215,9 +224,6 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       header={
         <>
           {stale && <StaleDataNotice onRetry={() => refetch()} />}
-          {dictionaryError ? (
-            <ContextualError message={t("couldNotLoadDictionary")} onRetry={reloadDictionary} />
-          ) : null}
           <ProfileHeader
             user={user}
             onPhotoChanged={load}
@@ -238,7 +244,12 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
                 )}
               </KeyFacts>
             }
-            primaryAction={badge.primary}
+            primaryAction={
+              badge.primary ??
+              (accreditation.canAccredit && !card && !accreditation.card.error ? (
+                <Button disabled>{t("assignBadgeAction")}</Button>
+              ) : null)
+            }
             menuItems={
               <>
                 {changeEmail.menuItem}
@@ -308,7 +319,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <div className="col-span-full border-t my-2" />
-          {card && accreditationProperties(card, t)}
+          {accreditation.canAccredit && accreditationProperties(card, t)}
           <div className="col-span-full border-t my-2" />
           <MultiSelectProperty
             label={t("intolerancesProperty")}
@@ -373,6 +384,23 @@ function DeskRecord({
     accreditation.reload();
     void desk.reload();
   });
+  const deskError = desk.error && !isNotFoundError(desk.error) ? desk.error : null;
+  const lookupError = lookup.error;
+  const reloadDesk = desk.reload;
+  const reloadLookup = lookup.reload;
+  // Toasts, not blocks above the record: both reads settle after first paint (H72).
+  useEffect(() => {
+    if (!deskError) return;
+    showErrorToast(deskError, t("couldNotLoadUserProfile"), {
+      action: canRetry(deskError) ? { label: t("retry"), onClick: reloadDesk } : undefined,
+    });
+  }, [deskError, reloadDesk, t]);
+  useEffect(() => {
+    if (!lookupError) return;
+    showErrorToast(lookupError, t("userLookupFailed"), {
+      action: { label: t("retry"), onClick: reloadLookup },
+    });
+  }, [lookupError, reloadLookup, t]);
   const person = desk.data ?? lookup.data ?? timeline.data?.person;
   const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
 
@@ -387,21 +415,21 @@ function DeskRecord({
 
   const badgeId = lookup.data ? lookup.data.currentBadge : desk.data?.badgeId;
   const properties =
-    lookup.data || desk.data ? (
+    accreditation.canAccredit || readsCard ? (
       <PropertyList title={t("profileDetails")}>
-        {lookup.data
-          ? accreditationProperties(lookup.data, t)
-          : desk.data && [
+        {accreditation.canAccredit
+          ? accreditationProperties(lookup.data ?? null, t)
+          : [
               <Property key="badge" label={t("badge")}>
-                {desk.data.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
+                {desk.data?.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
               </Property>,
             ]}
-        {lookup.data && (
+        {accreditation.canAccredit && (
           <>
-            <Property label={t("dniLabel")}>{lookup.data.dni}</Property>
-            <Property label={t("shirtSize")}>{lookup.data.shirtSize}</Property>
+            <Property label={t("dniLabel")}>{lookup.data?.dni}</Property>
+            <Property label={t("shirtSize")}>{lookup.data?.shirtSize}</Property>
             <Property label={t("foodLabel")}>
-              {lookup.data.intolerances
+              {lookup.data?.intolerances
                 .map((item) =>
                   typeof item.label === "string"
                     ? item.label
@@ -413,7 +441,7 @@ function DeskRecord({
                 .join(", ")}
             </Property>
             <Property label={t("notesLabel")}>
-              {lookup.data.foodIntoleranceNotes || lookup.data.notes}
+              {lookup.data && (lookup.data.foodIntoleranceNotes || lookup.data.notes)}
             </Property>
           </>
         )}
@@ -464,18 +492,6 @@ function DeskRecord({
       // Without presence there is nothing else to read, so the properties take the main column.
       aside={accreditation.canReadPresence ? properties : undefined}
     >
-      {desk.error ? (
-        <ContextualError
-          message={apiErrorText(desk.error, t, t("couldNotLoadUserProfile"))}
-          onRetry={canRetry(desk.error) ? desk.reload : undefined}
-        />
-      ) : null}
-      {lookup.error ? (
-        <ContextualError
-          message={errorMessage(lookup.error, t, t("userLookupFailed"))}
-          onRetry={lookup.reload}
-        />
-      ) : null}
       {accreditation.canReadPresence ? <AttendanceView userId={userId} /> : properties}
       {badge.dialogs}
     </RecordLayout>
