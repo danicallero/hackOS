@@ -3,6 +3,11 @@ import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
+import {
+  SkeletonIdentity,
+  SkeletonProperties,
+  SkeletonRegion,
+} from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { isNotFoundError } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
@@ -10,7 +15,7 @@ import { useLocale } from "@/lib/i18n";
 import { PersonProfile } from "../../../people/[userId]/person-detail";
 import type { HelperDetail } from "../../model";
 import { requestListSource } from "../../navigation";
-import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "../../shared";
+import { HelpdeskError, useHelpdesk } from "../../shared";
 
 /**
  * H63: a published helper is the same public profile people see after a
@@ -45,7 +50,12 @@ export default function HelperPage() {
   if (!helper) {
     return (
       <PageLayout width="reading">
-        {resource.loading ? <HelpdeskLoading /> : null}
+        {resource.loading ? (
+          <SkeletonRegion>
+            <SkeletonIdentity />
+            <SkeletonProperties rows={4} />
+          </SkeletonRegion>
+        ) : null}
         {isNotFoundError(resource.error) ? (
           <EmptyState art="warning" title={t("personNotFound")} />
         ) : resource.error ? (

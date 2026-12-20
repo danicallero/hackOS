@@ -8,6 +8,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
@@ -70,6 +71,9 @@ const formatWall = (
   preset: "clock" | "dayMonthTime" | "weekdayLong" | "dateLong",
 ) => formatEventDate(`${value.length === 10 ? `${value}T00:00` : value}Z`, language, preset, "UTC");
 
+/** Rows in each section of the dates form, in order, for the loading placeholder. */
+const DATE_SECTION_ROWS = [1, 4, 4];
+
 export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
   const access: Access = {
@@ -95,14 +99,14 @@ export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
   }
   if (!saved) {
     return (
-      <div className="max-w-4xl space-y-6" role="status" aria-busy="true" aria-label={t("loading")}>
-        {[1, 4, 4].map((rows, index) => (
+      <SkeletonRegion className="max-w-4xl">
+        {DATE_SECTION_ROWS.map((rows, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder geometry.
-          <AnnotatedSection key={index} title={<Skeleton className="h-5 w-36" />}>
-            <Skeleton style={{ height: `${rows * 3.25}rem` }} className="w-full" />
+          <AnnotatedSection key={index} title={<Skeleton className="h-[1lh] w-36" />}>
+            <SkeletonRows rows={rows} />
           </AnnotatedSection>
         ))}
-      </div>
+      </SkeletonRegion>
     );
   }
   return <DatesForm saved={saved} access={access} onSaved={mutate} onDirtyChange={onDirtyChange} />;

@@ -9,6 +9,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
+import { SkeletonProperties, SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
 import {
   asPrizes,
   ChallengeContent,
@@ -21,7 +22,6 @@ import {
   type PublicChallenge,
 } from "@/components/public/public-types";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { usePublishedWinners } from "@/hooks/use-published-winners";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -90,11 +90,11 @@ export default function PublicChallengePage() {
             onRetry={reloadChallenge}
           />
         ) : (
-          <div className="space-y-3" role="status" aria-busy="true">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-            <span className="sr-only">{t("loadingChallenge")}</span>
-          </div>
+          <SkeletonRegion>
+            <SkeletonSection>
+              <SkeletonProperties rows={3} />
+            </SkeletonSection>
+          </SkeletonRegion>
         )}
       </PageLayout>
     );

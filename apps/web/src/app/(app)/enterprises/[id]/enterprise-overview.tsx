@@ -3,8 +3,8 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { PageSection } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -58,7 +58,9 @@ export function EnterpriseOverview({
                 {() => null}
               </SectionRecords>
             ) : (
-              <Skeleton className="h-24 w-full" />
+              <SkeletonRegion>
+                <SkeletonRows rows={2} meta />
+              </SkeletonRegion>
             )}
           </PageSection>
         )}

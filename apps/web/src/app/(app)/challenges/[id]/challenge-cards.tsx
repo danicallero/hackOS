@@ -22,7 +22,7 @@ import {
   PrizeBuilder,
 } from "@/components/common/questionnaire-builder";
 import { RecordLayout } from "@/components/common/record-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { ProjectPicker } from "@/components/projects/project-picker";
@@ -679,7 +679,9 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
           onRetry={load}
         />
       ) : loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={2} trailing />
+        </SkeletonRegion>
       ) : (
         <div className="space-y-4">
           {winners.length === 0 ? (

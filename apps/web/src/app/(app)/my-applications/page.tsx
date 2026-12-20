@@ -17,9 +17,9 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection, RowList } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -80,14 +80,13 @@ export default function MyApplicationsPage() {
 
   if (loading) {
     return (
-      <PageLayout aria-busy="true" width="reading">
+      <PageLayout width="reading">
         <PageHeader title={t("myApplications")} />
-        <div role="status" className="space-y-3">
-          <span className="sr-only">{t("loading")}</span>
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta trailing />
+          </SkeletonSection>
+        </SkeletonRegion>
       </PageLayout>
     );
   }

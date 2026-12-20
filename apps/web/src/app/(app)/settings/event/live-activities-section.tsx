@@ -29,6 +29,7 @@ import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -168,7 +169,9 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
           error={state.error}
           errorKey="couldNotLoadLiveActivities"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={4} compact />
+        </SettingsLoadState>
       </AnnotatedSection>
     );
   }

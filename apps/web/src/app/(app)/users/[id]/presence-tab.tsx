@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { errorMessage, InlineError } from "@/components/logistics/ui";
@@ -27,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError } from "@/lib/api";
@@ -107,10 +107,11 @@ export function PresenceSection({ userId }: { userId: number }) {
   }
   if (loading) {
     return (
-      <div className="space-y-2">
-        <Skeleton className="h-10 w-40" />
-        <Skeleton className="h-32 w-full" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <SkeletonRows rows={3} compact />
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
   if (error || !timeline) {

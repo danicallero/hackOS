@@ -7,7 +7,12 @@ import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+import {
+  SkeletonForm,
+  SkeletonProperties,
+  SkeletonRegion,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -50,7 +55,14 @@ export default function ResponseRedirectPage() {
           onRetry={reload}
         />
       ) : (
-        <Spinner />
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonProperties rows={5} />
+          </SkeletonSection>
+          <SkeletonSection>
+            <SkeletonForm fields={4} />
+          </SkeletonSection>
+        </SkeletonRegion>
       )}
     </PageLayout>
   );

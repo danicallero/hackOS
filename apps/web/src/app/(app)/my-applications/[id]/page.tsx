@@ -25,7 +25,6 @@ import { SaveStatus } from "@/components/common/save-status";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -49,6 +48,7 @@ import {
   seedApplicationValues,
 } from "../lib";
 import { ApplicationHeader } from "./application-header";
+import { ApplicationLoading } from "./application-loading";
 import {
   ApplicationAnswers,
   ApplicationFields,
@@ -473,22 +473,7 @@ export default function MyApplicationDetailPage() {
     return void handleDecline();
   }
 
-  if (loading) {
-    return (
-      <PageLayout aria-busy="true" width="content">
-        <PageHeader
-          context={<BackLink href="/my-applications" label={t("myApplications")} />}
-          title={t("tabApplication")}
-        />
-        <div role="status" className="space-y-4">
-          <span className="sr-only">{t("loading")}</span>
-          <Skeleton className="h-5 w-2/3 max-w-md" />
-          <Skeleton className="h-28 rounded-surface" />
-          <Skeleton className="h-52 rounded-surface" />
-        </div>
-      </PageLayout>
-    );
-  }
+  if (loading) return <ApplicationLoading />;
 
   const retry = () => void load();
 

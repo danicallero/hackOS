@@ -739,8 +739,21 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* Placeholder blocks breathe only where motion is welcome; otherwise they stay static. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shimmer {
+    animation: skeleton-breathe 1.6s var(--ease-out) infinite;
+  }
+}
+
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
 /*
- * Route skeletons stay invisible for the first 400 ms: a fast navigation lands
+ * Route skeletons stay invisible for the first 300 ms: a fast navigation lands
  * its content before anything flashes; only a slow one shows the placeholder.
  */
 .loading-delayed {

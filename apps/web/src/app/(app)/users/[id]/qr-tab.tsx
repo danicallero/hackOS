@@ -6,8 +6,8 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
-import { QrCode } from "@/components/common/qr-code";
-import { Spinner } from "@/components/common/spinner";
+import { QrCode, SkeletonQrCode } from "@/components/common/qr-code";
+import { SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -37,9 +37,14 @@ export function QrTab({ user }: { user: UserDetail }) {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <div className="grid max-w-3xl gap-8 sm:grid-cols-2 sm:items-start">
+            <SkeletonQrCode />
+            <SkeletonQrCode />
+          </div>
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
 
