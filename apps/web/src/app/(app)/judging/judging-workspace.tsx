@@ -60,7 +60,7 @@ function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
   return copy.message;
 }
 
-export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
+export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactNode }) {
   const { can, me } = useSessionContext();
   const { t } = useLocale();
   const source = useJudgingSource();
@@ -448,9 +448,9 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
           />
         }
       />
-      {banner}
       {view && (
         <JudgingLiveBar
+          trailing={demoControls}
           connected={roomView.connected}
           progress={progress.data}
           pace={pace.data}

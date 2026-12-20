@@ -4890,5 +4890,9 @@
   "judgingNobodyInRoom": "Ninguén na sala",
   "projectLinks": "Ligazóns do proxecto",
   "judgingInRoom": "Na sala",
-  "statsNoDataYet": "Aínda sen datos: {titles}"
+  "statsNoDataYet": "Aínda sen datos: {titles}",
+  "timeGridFree": "Libre",
+  "timeGridFreeFromTo": "Libre, {from}–{to}",
+  "judgingEvaluatedOf": "{done} de {total} avaliados",
+  "judgingDemoBadge": "Demo"
 }

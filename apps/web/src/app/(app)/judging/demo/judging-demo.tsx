@@ -159,7 +159,7 @@ function JudgingDemoRun({
   return (
     <JudgingDemoContext value={value}>
       <JudgingSourceProvider value={source}>
-        <JudgingWorkspace banner={<DemoBanner fromBuilder={fromBuilder} />} />
+        <JudgingWorkspace demoControls={<DemoControls fromBuilder={fromBuilder} />} />
         {tour > 0 && (
           <JudgingTour
             key={tour}
@@ -176,17 +176,24 @@ function JudgingDemoRun({
   );
 }
 
-function DemoBanner({ fromBuilder }: { fromBuilder: boolean }) {
+/** The demo stated in the progress line's end, with its three controls, instead of a banner row. */
+function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
   const { t } = useLocale();
   const canUseJudging = useCanUseJudging();
   const { reset, startTour } = useJudgingDemo();
   return (
     <div
-      role="note"
       {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
-      className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"
+      className="flex items-center gap-x-4 text-sm whitespace-nowrap"
     >
-      <p className="mr-auto text-pretty">{t("judgingDemoNotice")}</p>
+      <span
+        role="note"
+        title={t("judgingDemoNotice")}
+        className="bg-info/10 text-info rounded-full px-2 py-0.5 text-xs font-medium"
+      >
+        {t("judgingDemoBadge")}
+        <span className="sr-only">: {t("judgingDemoNotice")}</span>
+      </span>
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
         type="button"

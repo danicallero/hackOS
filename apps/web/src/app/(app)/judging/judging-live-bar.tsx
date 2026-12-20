@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
-import { LiveBar } from "@/components/common/live-bar";
+import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
 import { Button } from "@/components/ui/button";
@@ -233,12 +233,15 @@ export function JudgingHeaderActions({
  * value, one warning when the time per team does not fit, and the feed state.
  */
 export function JudgingLiveBar({
+  trailing,
   connected,
   progress,
   pace,
   challengeId,
   onTimingSaved,
 }: {
+  /** Replaces the feed state at the line's end, such as the demo's controls. */
+  trailing?: React.ReactNode;
   connected: boolean;
   progress: ChallengeProgress | null;
   pace: RoomPace | null;
@@ -273,16 +276,16 @@ export function JudgingLiveBar({
       ? Math.max(0, Math.round(pace.requiredMinutes - pace.remainingMinutes))
       : 0;
   return (
+    // The room's progress as one bar with its figures; no band of its own (T6).
     <LiveBar
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
-      connected={connected}
-      className="min-h-10 py-1.5"
+      className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="scrollbar-none flex min-w-0 items-center gap-x-6 gap-y-1 overflow-x-auto text-sm lg:flex-wrap">
+      <div className="scrollbar-none flex min-w-0 items-baseline gap-x-5 gap-y-1 overflow-x-auto text-sm whitespace-nowrap lg:flex-wrap">
         {progress && total > 0 && (
-          <Figure label={t("queueStatsEvaluated")}>
-            {progress.evaluated}/{total}
-          </Figure>
+          <span className="font-semibold tabular-nums">
+            {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
+          </span>
         )}
         {remaining !== null && total > 0 && (
           <Figure label={t("judgingRemaining")}>{remaining}</Figure>
@@ -299,13 +302,15 @@ export function JudgingLiveBar({
         {pace && (
           <span
             className={cn(
-              "text-muted-foreground inline-flex items-center gap-1 whitespace-nowrap",
+              "text-muted-foreground inline-flex items-center gap-1",
               pace.autoAdjusted && "text-warning",
             )}
             title={pace.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
           >
             {t("judgingPace")}{" "}
-            {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
+            <span className="text-foreground font-medium tabular-nums">
+              {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
+            </span>
             {challengeId && (
               <TrackTiming
                 iconOnly
@@ -322,7 +327,21 @@ export function JudgingLiveBar({
             {t("judgingTimeShortfall", { count: shortfall })}
           </span>
         )}
+        <span className="ml-auto inline-flex items-center gap-x-4">
+          {trailing ?? <ConnectionIndicator connected={connected} />}
+        </span>
       </div>
+      {progress && total > 0 && (
+        <span
+          aria-hidden="true"
+          className="bg-border block h-1 w-full overflow-hidden rounded-full"
+        >
+          <span
+            className="bg-primary block h-full rounded-full"
+            style={{ width: `${Math.min(100, (progress.evaluated / total) * 100)}%` }}
+          />
+        </span>
+      )}
     </LiveBar>
   );
 }

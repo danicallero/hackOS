@@ -4,6 +4,7 @@
 // challenge queue and the per-entry actions. The workspace owns the data.
 
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
@@ -194,18 +195,13 @@ export function QueuePanel({
               >
                 {t("call")}
               </Button>
-              <Button
-                {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
-                variant="ghost"
-                size="xs"
+              <WaitingEntryMenu
+                entry={entry}
+                busy={busy}
                 disabled={cannotAct}
-                loading={busy === `skip-${entry.id}`}
-                onClick={() =>
-                  onEntryAction(entry, "skip", { reason: "Skipped by operator" }, t("teamSkipped"))
-                }
-              >
-                {t("skip")}
-              </Button>
+                onEntryAction={onEntryAction}
+                onMoveToPosition={onMoveToPosition}
+              />
             </>
           );
         }}
@@ -251,10 +247,7 @@ export function CalledEntryActions({
   const { t } = useLocale();
   const [confirming, setConfirming] = useState<"no-show" | "disqualify" | null>(null);
   const [positionOpen, setPositionOpen] = useState(false);
-  const [position, setPosition] = useState(String(entry.position ?? 1));
   const canModerate = !canJudge && !canOperate;
-  const requestedPosition = Number(position);
-  const validPosition = Number.isInteger(requestedPosition) && requestedPosition >= 1;
 
   const notify = () => onEntryAction(entry, "notify-enter", undefined, t("entranceNoticeSent"));
   const bringIn = () => onEntryAction(entry, "bring-in", undefined, t("teamBroughtInShort"));
@@ -336,12 +329,7 @@ export function CalledEntryActions({
             <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
             {t("requeueBottom")}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => {
-              setPosition(String(entry.position ?? 1));
-              setPositionOpen(true);
-            }}
-          >
+          <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
             <ListNumbersIcon aria-hidden="true" className="size-4" />
             {t("queueMoveToPosition")}
           </DropdownMenuItem>
@@ -357,42 +345,14 @@ export function CalledEntryActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Modal
+      <MoveToPositionDialog
+        entry={entry}
         open={positionOpen}
         onOpenChange={setPositionOpen}
-        title={t("queueMoveToPosition")}
-        description={t("queueMoveToPositionDescription")}
-        icon={ListNumbersIcon}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setPositionOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              disabled={busy != null || canModerate || !validPosition}
-              loading={busy === `move-position-${entry.id}`}
-              onClick={() => {
-                onMoveToPosition(entry, requestedPosition);
-                setPositionOpen(false);
-              }}
-            >
-              {t("queueMoveToPosition")}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-2 py-1">
-          <Label htmlFor={`queue-position-${entry.id}`}>{t("position")}</Label>
-          <Input
-            id={`queue-position-${entry.id}`}
-            type="number"
-            min={1}
-            step={1}
-            value={position}
-            onChange={(event) => setPosition(event.target.value)}
-          />
-        </div>
-      </Modal>
+        busy={busy}
+        disabled={canModerate}
+        onMove={onMoveToPosition}
+      />
       <AlertModal
         open={confirming === "no-show"}
         onOpenChange={(open) => !open && setConfirming(null)}
@@ -490,5 +450,125 @@ function QueueList({
         </ul>
       )}
     </LaneSection>
+  );
+}
+
+/** H30: a team's next place in the queue, typed as a number. */
+function MoveToPositionDialog({
+  entry,
+  open,
+  onOpenChange,
+  busy,
+  disabled,
+  onMove,
+}: {
+  entry: QueueEntry;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  busy: string | null;
+  disabled: boolean;
+  onMove: (entry: QueueEntry, position: number) => void;
+}) {
+  const { t } = useLocale();
+  const [position, setPosition] = useState(String(entry.position ?? 1));
+  const requested = Number(position);
+  const valid = Number.isInteger(requested) && requested >= 1;
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setPosition(String(entry.position ?? 1));
+        onOpenChange(next);
+      }}
+      title={t("queueMoveToPosition")}
+      description={t("queueMoveToPositionDescription")}
+      icon={ListNumbersIcon}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t("cancel")}
+          </Button>
+          <Button
+            disabled={busy != null || disabled || !valid}
+            loading={busy === `move-position-${entry.id}`}
+            onClick={() => {
+              onMove(entry, requested);
+              onOpenChange(false);
+            }}
+          >
+            {t("queueMoveToPosition")}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-2 py-1">
+        <Label htmlFor={`queue-position-${entry.id}`}>{t("position")}</Label>
+        <Input
+          id={`queue-position-${entry.id}`}
+          type="number"
+          min={1}
+          step={1}
+          value={position}
+          onChange={(event) => setPosition(event.target.value)}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+/** H30: a waiting team's one action is Call; reordering it sits in the menu. */
+function WaitingEntryMenu({
+  entry,
+  busy,
+  disabled,
+  onEntryAction,
+  onMoveToPosition,
+}: {
+  entry: QueueEntry;
+  busy: string | null;
+  disabled: boolean;
+  onEntryAction: EntryActionHandler;
+  onMoveToPosition: (entry: QueueEntry, position: number) => void;
+}) {
+  const { t } = useLocale();
+  const [positionOpen, setPositionOpen] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
+            label={t("moreActions")}
+            variant="ghost"
+            size="icon-xs"
+            disabled={disabled}
+          >
+            <DotsThreeIcon aria-hidden="true" weight="bold" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() =>
+              onEntryAction(entry, "skip", { reason: "Skipped by operator" }, t("teamSkipped"))
+            }
+          >
+            <ArrowLineDownIcon aria-hidden="true" className="size-4" />
+            {t("queueMoveToEnd")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
+            <ListNumbersIcon aria-hidden="true" className="size-4" />
+            {t("queueMoveToPosition")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <MoveToPositionDialog
+        entry={entry}
+        open={positionOpen}
+        onOpenChange={setPositionOpen}
+        busy={busy}
+        disabled={disabled}
+        onMove={onMoveToPosition}
+      />
+    </>
   );
 }
