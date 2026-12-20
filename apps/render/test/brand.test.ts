@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { CAMPAIGN_FORMATS } from "@hackos/shared/campaign-render";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkLibrary, intrinsicSize } from "../src/brand/check.js";
-import { HACKUDC_2027, LOGO_COLOURS } from "../src/brand/hackudc-2027.js";
+import { HACKUDC_2027, LOGO_COLORS } from "../src/brand/hackudc-2027.js";
 import { type BrandLibrary, BrandStage, findWorkspaceRoot } from "../src/brand/library.js";
 import { brandSheetTemplate } from "../src/templates/brand-sheet.js";
 
@@ -25,11 +25,12 @@ describe("HACKUDC_2027", () => {
     expect(await checkLibrary(HACKUDC_2027, { repo, brandDir: null })).toEqual([]);
   });
 
-  it("offers the three official layouts in the five official colours", () => {
+  it("offers the three official layouts in the five official colors", () => {
     const keys = ["horizontal", "compact", "vertical"].flatMap((layout) =>
-      LOGO_COLOURS.map((colour) => `${layout}-${colour}`),
+      LOGO_COLORS.map((color) => `${layout}-${color}`),
     );
-    expect(Object.keys(HACKUDC_2027.logos).sort()).toEqual(keys.sort());
+    const byName = (a: string, b: string) => a.localeCompare(b);
+    expect(Object.keys(HACKUDC_2027.logos).sort(byName)).toEqual(keys.sort(byName));
   });
 
   it("keeps HackUDC art outside the repo except what it already ships", () => {

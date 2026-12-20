@@ -6,20 +6,20 @@ const LOGO_SIZES = {
   vertical: { width: 431.42, height: 702.12 },
 } as const;
 
-/** The colours of the official pack (hackudc.com/brand), used as they come, never recoloured. */
-export const LOGO_COLOURS = ["navy", "cream", "blue", "red", "black"] as const;
+/** The colors of the official pack (hackudc.com/brand), used as they come, never recolored. */
+export const LOGO_COLORS = ["navy", "cream", "blue", "red", "black"] as const;
 
 export type LogoLayout = keyof typeof LOGO_SIZES;
-export type LogoColour = (typeof LOGO_COLOURS)[number];
+export type LogoColor = (typeof LOGO_COLORS)[number];
 
-export const logoKey = (layout: LogoLayout, colour: LogoColour) => `${layout}-${colour}`;
+export const logoKey = (layout: LogoLayout, color: LogoColor) => `${layout}-${color}`;
 
 const logos = Object.fromEntries(
   Object.entries(LOGO_SIZES).flatMap(([layout, size]) =>
-    LOGO_COLOURS.map((colour): [string, BrandAsset] => [
-      `${layout}-${colour}`,
+    LOGO_COLORS.map((color): [string, BrandAsset] => [
+      `${layout}-${color}`,
       {
-        source: { from: "brand-dir", path: `logos/hackudc-2027-${layout}-${colour}.svg` },
+        source: { from: "brand-dir", path: `logos/hackudc-2027-${layout}-${color}.svg` },
         ...size,
       },
     ]),

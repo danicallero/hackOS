@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
+import { packageRequire } from "../package-require.js";
 
 /**
  * Where a brand file comes from. HackUDC/GPUL art is not AGPL (BRANDING.md), so only what
@@ -32,7 +32,7 @@ export interface BrandLibrary {
   id: string;
   palette: Readonly<Record<string, string>>;
   fonts: { display: BrandFont; text: BrandFont };
-  /** Keyed `<layout>-<colour>`, as in the official logo pack. */
+  /** Keyed `<layout>-<color>`, as in the official logo pack. */
   logos: Readonly<Record<string, BrandAsset>>;
   mark: BrandAsset;
   characters: Readonly<Record<string, BrandAsset>>;
@@ -55,8 +55,6 @@ export interface UsedAsset {
   sha256: string;
 }
 
-const require = createRequire(import.meta.url);
-
 export function describeSource(source: AssetSource): string {
   return source.from === "package"
     ? `package:${source.specifier}`
@@ -65,7 +63,7 @@ export function describeSource(source: AssetSource): string {
 
 export function resolveSource(source: AssetSource, roots: BrandRoots): string {
   if (source.from === "repo") return join(roots.repo, source.path);
-  if (source.from === "package") return require.resolve(source.specifier);
+  if (source.from === "package") return packageRequire.resolve(source.specifier);
   if (!roots.brandDir) {
     throw new Error(
       `${source.path} is kept out of git: set HACKOS_BRAND_DIR to the brand folder (docs/campaign-render.md)`,

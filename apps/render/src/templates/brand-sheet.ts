@@ -1,4 +1,4 @@
-import { LOGO_COLOURS, type LogoColour, logoKey } from "../brand/hackudc-2027.js";
+import { LOGO_COLORS, type LogoColor, logoKey } from "../brand/hackudc-2027.js";
 import type { BrandAsset } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -18,7 +18,7 @@ export const brandSheetTemplate: CampaignTemplate = {
   compose: composeBrandSheet,
 };
 
-const LOGO_GROUND: Record<LogoColour, string> = {
+const LOGO_GROUND: Record<LogoColor, string> = {
   navy: "cream",
   cream: "navy",
   blue: "navy",
@@ -45,9 +45,9 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
   const logoRows = (["horizontal", "compact", "vertical"] as const)
     .map(
       (layout) =>
-        `<div class="row">${LOGO_COLOURS.map(
-          (colour) =>
-            `<div class="tile" style="background:${palette[LOGO_GROUND[colour]]}">${image(logos[logoKey(layout, colour)]!, layout === "horizontal" ? unit * 2 : unit * 5)}</div>`,
+        `<div class="row">${LOGO_COLORS.map(
+          (color) =>
+            `<div class="tile" style="background:${palette[LOGO_GROUND[color]]}">${image(logos[logoKey(layout, color)]!, layout === "horizontal" ? unit * 2 : unit * 5)}</div>`,
         ).join("")}</div>`,
     )
     .join("");

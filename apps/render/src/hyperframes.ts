@@ -1,16 +1,15 @@
 import { spawn } from "node:child_process";
 import { readdir, rename } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { EngineJob, RenderEngine } from "./engine.js";
+import { packageRequire } from "./package-require.js";
 
 const STILL_DIR = "still";
 
 // Resolved through the package, not a path relative to this file, so it also works from a
 // bundle or a container image (#1258).
-const require = createRequire(import.meta.url);
-const packageJsonPath = require.resolve("hyperframes/package.json");
-const packageJson = require(packageJsonPath) as {
+const packageJsonPath = packageRequire.resolve("hyperframes/package.json");
+const packageJson = packageRequire(packageJsonPath) as {
   version: string;
   bin: { hyperframes: string };
 };
