@@ -262,7 +262,7 @@ describe("PublicProfileCard", () => {
       },
       { headers: { "Idempotency-Key": expect.any(String) } },
     );
-    expect(container.textContent).toContain("saved");
+    expect(container.querySelector("button[type=submit]")).toBeNull();
   });
 
   it("turns the photo switch on after an upload, keeping the draft and the opt-in", async () => {
@@ -299,7 +299,7 @@ describe("PublicProfileCard", () => {
     await act(async () => photo.editor?.onShown());
     expect(byLabel("publicProfileShowPhoto")?.getAttribute("aria-checked")).toBe("true");
     expect(byLabel("publicProfileVisible")?.getAttribute("aria-checked")).toBe("false");
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
     expect(api.put).not.toHaveBeenCalled();
   });
 
@@ -341,7 +341,7 @@ describe("PublicProfileCard", () => {
     );
     expect(headline.matches(":disabled")).toBe(false);
     expect(headline.value).toBe("Go");
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
   });
 
   it("ignores a read that started before a save and lands after it", async () => {
@@ -391,7 +391,7 @@ describe("PublicProfileCard", () => {
     await act(async () => user.click(byLabel("publicProfileVisible") as HTMLButtonElement));
     await act(async () => user.type(byLabel("publicProfileHeadline") as HTMLInputElement, "Hi"));
     await act(async () => user.click(byLabel("publicProfileVisible") as HTMLButtonElement));
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
   });
 
   it("turning the opt-in off keeps the stored public text", async () => {
@@ -431,7 +431,7 @@ describe("PublicProfileCard", () => {
       "input[aria-label=publicProfileLinkUrl]:not([readonly])",
     );
     expect(urls).toHaveLength(1);
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
     await act(async () => user.type(urls[0] as HTMLInputElement, "maria"));
     expect(submit()?.disabled).toBe(false);
   });
@@ -521,7 +521,7 @@ describe("PublicProfileCard", () => {
     expect(container.textContent).toContain("maria.pdf");
     expect(byLabel("publicProfileShareCv")).not.toBeNull();
     // The file saved itself; the form has nothing new to save.
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
   });
 
   it("offers one empty link in the journey that can be removed and is never saved (H18)", async () => {

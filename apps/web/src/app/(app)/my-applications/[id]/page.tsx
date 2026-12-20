@@ -11,9 +11,6 @@
 //   POST /api/me/responses/:responseId/confirm   → confirm my place (H15)
 //   POST /api/me/responses/:responseId/decline   → decline my place (H15)
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
-import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -24,7 +21,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { KeyFacts } from "@/components/common/record-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
@@ -543,33 +539,10 @@ export default function MyApplicationDetailPage() {
           await discardDraft();
           router.replace("/my-applications");
         }}
-        meta={
-          response?.submitted_at ? (
-            <KeyFacts>
-              {t("submittedOnPrefix", {
-                date: formatEventDate(response.submitted_at, language, "dateTime"),
-              })}
-            </KeyFacts>
-          ) : undefined
-        }
-        primaryAction={
-          status === "confirmed" ? (
-            <Button asChild>
-              <Link href="/settings/profile?tab=wallet">
-                <WalletIcon aria-hidden="true" />
-                {t("viewTicket")}
-              </Link>
-            </Button>
-          ) : undefined
-        }
-        secondaryActions={
-          status === "confirmed" ? (
-            <Button variant="outline" onClick={() => setReleaseOpen(true)} disabled={acting}>
-              <XCircleIcon aria-hidden="true" />
-              {t("cantAttendRelease")}
-            </Button>
-          ) : undefined
-        }
+        submittedAt={response?.submitted_at ?? null}
+        confirmed={status === "confirmed"}
+        releasing={acting}
+        onRelease={() => setReleaseOpen(true)}
       />
 
       {loadError && <ContextualError message={loadError} onRetry={retry} />}

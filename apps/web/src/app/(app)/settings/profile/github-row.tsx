@@ -39,7 +39,7 @@ export function GithubRow() {
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex items-center gap-3 py-3">
       <GithubLogoIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">GitHub</p>

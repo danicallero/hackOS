@@ -74,7 +74,7 @@ export function PasswordRow() {
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex items-center gap-3 py-3">
       <KeyIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
       <p className="min-w-0 flex-1 text-sm font-medium">{t("changePassword")}</p>
       <Button variant="outline" onClick={() => setOpen(true)}>

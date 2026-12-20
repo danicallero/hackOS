@@ -111,7 +111,7 @@ export function ProfileVisibilityFields({
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
-  /** Own profile: a quiet list with the switches on the right, like the account rows. */
+  /** Own profile: a hairline list with the switches on the right, like the account rows. */
   rows?: boolean;
   /** Only participants have a project and challenges to show. */
   participant?: boolean;
@@ -124,7 +124,7 @@ export function ProfileVisibilityFields({
   if (participant) items.push({ key: "showProject", label: t("publicProfileShowProject") });
   if (rows) {
     return (
-      <ul className={cn("rounded-surface divide-y divide-border/60 border", className)}>
+      <ul className={cn("divide-y divide-border/60 border-y border-border/60", className)}>
         {items.map(({ key, label }) => (
           <ToggleRow
             key={key}
@@ -161,7 +161,7 @@ function ToggleRow({
 }) {
   const id = useId();
   return (
-    <li className="flex min-h-12 items-center justify-between gap-4 px-4 py-2">
+    <li className="flex min-h-12 items-center justify-between gap-4 py-2">
       <Label htmlFor={id} className="font-normal">
         {label}
       </Label>
@@ -221,8 +221,8 @@ export function ProfileTextFields({
 }
 
 /**
- * The master consent switch as a bordered row: the switch leads, the audience
- * sits under the label. Everything it governs follows below.
+ * The master consent switch: the label with its consequence under it, the
+ * switch at the end. Everything it governs follows below.
  */
 export function ShareToggleCard({
   checked,
@@ -239,12 +239,12 @@ export function ShareToggleCard({
 }) {
   const id = useId();
   return (
-    <div className="rounded-surface flex items-center justify-between gap-4 border p-4">
-      <div className="min-w-0">
-        <Label htmlFor={id} className="text-base">
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0 space-y-0.5">
+        <Label htmlFor={id} className="font-semibold">
           {label}
         </Label>
-        <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+        <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
           {hint}
         </p>
       </div>

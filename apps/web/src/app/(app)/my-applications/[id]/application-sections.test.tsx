@@ -37,7 +37,7 @@ describe("applicant application read view (H12, H15)", () => {
           template={[
             field("motivation", "textarea"),
             field("size", "select", {
-              options: [{ value: "m", label: { en: "Medium" } }],
+              options: [{ value: "m", label: { en: "Medium", es: "Medium", gl: "Medium" } }],
             }),
             field("rules", "checkbox"),
             field("skipped", "text"),
