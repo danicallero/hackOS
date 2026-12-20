@@ -218,11 +218,17 @@ export function TimeGrid({
     >
       {above}
       <div
-        className={cn("grid", gridClassName)}
-        style={{
-          gridTemplateColumns: `3.5rem repeat(${resources.length}, minmax(10rem, 1fr))`,
-          minWidth: 56 + resources.length * 160,
-        }}
+        // docs/ui-standard.md T7: from 1280 px the columns share the width; only narrower screens scroll.
+        className={cn(
+          "grid min-w-(--time-grid-min) [--time-grid-column:10rem] xl:min-w-0 xl:[--time-grid-column:0px]",
+          gridClassName,
+        )}
+        style={
+          {
+            gridTemplateColumns: `3.5rem repeat(${resources.length}, minmax(var(--time-grid-column), 1fr))`,
+            "--time-grid-min": `${56 + resources.length * 160}px`,
+          } as React.CSSProperties
+        }
       >
         <div className="sticky top-0 left-0 z-30 border-r border-b bg-background" />
         {resources.map((resource, index) => (
