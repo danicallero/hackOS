@@ -9,7 +9,6 @@ import {
 import type { RowAction } from "@/components/common/row-actions";
 import type { Translate } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { LibraryAddButton } from "./library-add-button";
 
 const GRID = "library";
 
@@ -71,7 +70,6 @@ export function LibraryTable<T extends { id: number }>({
   onEdit,
   rowActions,
   renderMobileRow,
-  add,
 }: {
   columns: Column<T>[];
   entries: T[];
@@ -86,36 +84,31 @@ export function LibraryTable<T extends { id: number }>({
   onEdit?: (row: T) => void;
   rowActions: (row: T) => RowAction[];
   renderMobileRow?: (row: T) => React.ReactNode;
-  /** Omitted when the catalog is not created here (categories are added by helpers). */
-  add?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="space-y-2">
-      <DataTable
-        grid={GRID}
-        tableClassName="min-w-[20rem]"
-        columns={columns}
-        data={entries}
-        getRowId={(row) => String(row.id)}
-        loading={loading}
-        filteredEmpty={{ active: search.trim().length > 0, onClear: onClearSearch }}
-        error={error ? { message: error, onRetry } : undefined}
-        empty={{ title: emptyTitle }}
-        rowControl={{
-          width: EDITABLE_ROW_ACTIONS_WIDTH,
-          cell: (row) => (
-            <EditableRowActions
-              icons
-              grid={GRID}
-              name={getName(row)}
-              onEdit={onEdit && (() => onEdit(row))}
-              actions={rowActions(row)}
-            />
-          ),
-        }}
-        renderMobileRow={renderMobileRow}
-      />
-      {add && <LibraryAddButton label={add.label} onClick={add.onClick} />}
-    </div>
+    <DataTable
+      grid={GRID}
+      tableClassName="min-w-[20rem]"
+      columns={columns}
+      data={entries}
+      getRowId={(row) => String(row.id)}
+      loading={loading}
+      filteredEmpty={{ active: search.trim().length > 0, onClear: onClearSearch }}
+      error={error ? { message: error, onRetry } : undefined}
+      empty={{ title: emptyTitle }}
+      rowControl={{
+        width: EDITABLE_ROW_ACTIONS_WIDTH,
+        cell: (row) => (
+          <EditableRowActions
+            icons
+            grid={GRID}
+            name={getName(row)}
+            onEdit={onEdit && (() => onEdit(row))}
+            actions={rowActions(row)}
+          />
+        ),
+      }}
+      renderMobileRow={renderMobileRow}
+    />
   );
 }
