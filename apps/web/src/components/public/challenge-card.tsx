@@ -16,6 +16,11 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
   const { t, language } = useLocale();
   const title = displayText(challenge.title, language);
   const hasPrizes = Array.isArray(challenge.prizes) && challenge.prizes.length > 0;
+  const monogram = (
+    <span className="text-xs font-semibold text-muted-foreground">
+      {initials(challenge.enterprise.name)}
+    </span>
+  );
   return (
     <Link
       href={`/challenge/${challenge.id}`}
@@ -29,11 +34,10 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
               logoNegativeUrl={challenge.enterprise.logoNegativeUrl}
               alt=""
               className="max-h-full max-w-full object-contain"
+              fallback={monogram}
             />
           ) : (
-            <span className="text-xs font-semibold text-muted-foreground">
-              {initials(challenge.enterprise.name)}
-            </span>
+            monogram
           )}
         </span>
         <span className="min-w-0 truncate text-sm text-muted-foreground">
@@ -41,7 +45,7 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
         </span>
       </span>
       <span className="space-y-1">
-        <span className="block font-display text-xl leading-snug text-balance">{title}</span>
+        <span className="type-section-title block text-balance">{title}</span>
         <span className="line-clamp-3 block text-sm text-muted-foreground text-pretty">
           {displayText(challenge.description, language)}
         </span>
