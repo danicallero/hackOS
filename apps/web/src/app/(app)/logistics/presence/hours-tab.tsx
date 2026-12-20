@@ -109,10 +109,7 @@ export function HoursTab({
         loading={loading}
         pageSize={25}
         error={hoursError}
-        empty={{
-          title: t("noPresenceYet"),
-          description: t("noPresenceYetDesc"),
-        }}
+        empty={{ title: t("noPresenceYet") }}
       />
     </div>
   );

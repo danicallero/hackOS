@@ -213,7 +213,6 @@ export default function ApplicationsPage() {
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           empty={{
             title: t("noApplicationFormsYet"),
-            description: canManage ? t("createFirstFormDesc") : t("formsWillAppear"),
             action: canManage ? (
               <Button asChild>
                 <Link href="/applications/new">

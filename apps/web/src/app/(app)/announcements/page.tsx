@@ -333,10 +333,7 @@ export default function AnnouncementsPage() {
               </MobileRow>
             );
           }}
-          empty={{
-            title: t("noAnnouncementsYet"),
-            description: t("publishFirstOne"),
-          }}
+          empty={{ title: t("noAnnouncementsYet") }}
         />
       </div>
 

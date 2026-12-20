@@ -71,10 +71,7 @@ export function PhysicalActivity({
       data={data.passes}
       getRowId={(p) => String(p.id)}
       pageSize={10}
-      empty={{
-        title: t("noPassesYet"),
-        description: t("passesWillAppear"),
-      }}
+      empty={{ title: t("noPassesYet") }}
     />
   );
 
