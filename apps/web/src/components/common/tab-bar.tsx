@@ -5,18 +5,12 @@ import { TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 /**
- * One segmented tab style; only its occupied width changes. On a narrow
- * viewport the line scrolls, and the selected tab (including one chosen by a
- * deep link or arrow keys) is brought into view along that line only.
+ * The segmented control for a list's scope (docs/ui-standard.md §3): as wide
+ * as its options, never a full-width bar under a header. On a narrow viewport
+ * the line scrolls, and the selected tab (including one chosen by a deep link
+ * or arrow keys) is brought into view along that line only.
  */
-export function TabBar({
-  width = "full",
-  className,
-  ref,
-  ...props
-}: React.ComponentProps<typeof TabsList> & {
-  width?: "full" | "content";
-}) {
+export function TabBar({ className, ref, ...props }: React.ComponentProps<typeof TabsList>) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -48,10 +42,8 @@ export function TabBar({
   return (
     <TabsList
       ref={setRef}
-      data-width={width}
       className={cn(
-        "max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
-        width === "full" ? "w-full" : "w-fit [&_[data-slot=tabs-trigger]]:flex-none",
+        "w-fit max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden [&_[data-slot=tabs-trigger]]:flex-none",
         className,
       )}
       {...props}

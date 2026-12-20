@@ -121,7 +121,7 @@ export function CertificatesTab({
     );
   return (
     <Tabs value={view} onValueChange={setView} className="gap-6">
-      <TabBar width="content">
+      <TabBar>
         <TabsTrigger value="issued">{t("certificateIssuedRegister")}</TabsTrigger>
         <TabsTrigger value="types">{t("certificateTypes")}</TabsTrigger>
         <TabsTrigger value="policy">{t("certificatePolicy")}</TabsTrigger>

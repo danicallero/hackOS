@@ -111,7 +111,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
     <PageLayout width="reading">
       <PageHeader title={t("myProfile")} />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabBar width="content">
+        <TabBar>
           {tabs.map((item) => (
             <TabsTrigger key={item.id} value={item.id} className="gap-2">
               {t(item.title)}

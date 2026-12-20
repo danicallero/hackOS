@@ -18,7 +18,7 @@ import { Freshness } from "./freshness";
 import type { ApplicationStats } from "./model";
 import { StaffRankingSection } from "./staff-ranking";
 import type { StatsChartType } from "./stats-chart";
-import { TopicTabs } from "./topic-tabs";
+import { TopicContent } from "./topic-tabs";
 
 /**
  * H27: after the event — evidence of participation and achievement: the
@@ -31,7 +31,9 @@ export function AfterPanel({
   hours,
   loading,
   error,
+  topic,
 }: {
+  topic: string;
   stats: LogisticsStats | null;
   applicationStats: ApplicationStats | null;
   hours: PresenceHours[];
@@ -96,68 +98,56 @@ export function AfterPanel({
           icon={ClockIcon}
         />
       </div>
-      <TopicTabs
-        label={t("statisticsTopics")}
-        topics={[
-          {
-            value: "participation",
-            label: t("topicPeople"),
-            content: (
-              <div className="grid gap-4 xl:grid-cols-2">
-                <ChartCard
-                  title={t("participationFunnel")}
-                  rows={funnelRows}
-                  chartType={funnelChart}
-                  onChartTypeChange={setFunnelChart}
-                />
-                <ChartCard
-                  title={t("hoursPerPerson")}
-                  rows={hoursDistributionRows(hours)}
-                  chartType={hoursChart}
-                  onChartTypeChange={setHoursChart}
-                  state={<Freshness kind={error ? "incomplete" : "estimated"} />}
-                />
-                <ChartCard
-                  title={t("accreditedByRole")}
-                  rows={charts.roles}
-                  chartType={roleChart}
-                  onChartTypeChange={setRoleChart}
-                />
-                <ChartCard
-                  title={t("hourlyFlow")}
-                  rows={charts.hourly}
-                  chartType={hourlyChart}
-                  onChartTypeChange={setHourlyChart}
-                />
-              </div>
-            ),
-          },
-          {
-            value: "activities",
-            label: t("topicMealsActivities"),
-            content: (
-              <div className="grid gap-4 xl:grid-cols-2">
-                <ChartCard
-                  title={t("mealsServed")}
-                  rows={charts.meals}
-                  chartType={mealChart}
-                  onChartTypeChange={setMealChart}
-                />
-                <ChartCard
-                  title={t("activityAttendance")}
-                  rows={charts.activities}
-                  chartType={activityChart}
-                  onChartTypeChange={setActivityChart}
-                />
-              </div>
-            ),
-          },
-          {
-            value: "team",
-            label: t("topicTeam"),
-            content: <StaffRankingSection />,
-          },
-        ]}
+      <TopicContent
+        active={topic}
+        topics={{
+          participation: (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <ChartCard
+                title={t("participationFunnel")}
+                rows={funnelRows}
+                chartType={funnelChart}
+                onChartTypeChange={setFunnelChart}
+              />
+              <ChartCard
+                title={t("hoursPerPerson")}
+                rows={hoursDistributionRows(hours)}
+                chartType={hoursChart}
+                onChartTypeChange={setHoursChart}
+                state={<Freshness kind={error ? "incomplete" : "estimated"} />}
+              />
+              <ChartCard
+                title={t("accreditedByRole")}
+                rows={charts.roles}
+                chartType={roleChart}
+                onChartTypeChange={setRoleChart}
+              />
+              <ChartCard
+                title={t("hourlyFlow")}
+                rows={charts.hourly}
+                chartType={hourlyChart}
+                onChartTypeChange={setHourlyChart}
+              />
+            </div>
+          ),
+          activities: (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <ChartCard
+                title={t("mealsServed")}
+                rows={charts.meals}
+                chartType={mealChart}
+                onChartTypeChange={setMealChart}
+              />
+              <ChartCard
+                title={t("activityAttendance")}
+                rows={charts.activities}
+                chartType={activityChart}
+                onChartTypeChange={setActivityChart}
+              />
+            </div>
+          ),
+          team: <StaffRankingSection />,
+        }}
       />
       <Button asChild variant="outline">
         <a href={`${API_URL}/api/exports/attendance.csv`}>

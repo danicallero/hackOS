@@ -209,7 +209,7 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
         scope={
           views.length > 1 && (
             <Tabs value={view} onValueChange={setTab}>
-              <TabBar width="content" aria-label={t("rsvpAndDiets")}>
+              <TabBar aria-label={t("rsvpAndDiets")}>
                 {views.map((item) => (
                   <TabsTrigger key={item} value={item}>
                     {t(VIEW_LABEL[item])}

@@ -11,6 +11,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
+import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -28,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -288,13 +289,13 @@ function DefinitionEditor({
       <fieldset disabled={pending} className="space-y-5">
         <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
         <Tabs value={locale} onValueChange={(v) => setLocale(v as Language)}>
-          <TabsList aria-label={t("language")}>
+          <TabBar aria-label={t("language")}>
             {LANGS.map((lang) => (
               <TabsTrigger key={lang} value={lang}>
                 {lang.toUpperCase()}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </TabBar>
         </Tabs>
         <div className="space-y-2">
           <Label htmlFor="type-name">{t("certificateTypeName")}</Label>

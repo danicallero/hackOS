@@ -92,7 +92,7 @@ export default function HelpdeskPage() {
   if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const scopeTabs =
     views.length > 1 ? (
-      <TabBar width="content" aria-label={t("helpDeskAllRequests")}>
+      <TabBar aria-label={t("helpDeskAllRequests")}>
         {views.map((value) => (
           <TabsTrigger key={value} value={value}>
             {t(VIEW_LABEL[value])}
