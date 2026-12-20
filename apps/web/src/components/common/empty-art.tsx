@@ -357,16 +357,15 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   ),
   filters: (
     <>
-      <circle cx="24" cy="16" r="7" />
-      <circle cx="46" cy="16" r="7" fill="var(--secondary)" />
-      <rect x="84" y="8" width="14" height="48" rx="7" />
-      <circle cx="91" cy="22" r="4" fill="var(--secondary)" />
       <path
-        d="M26 84V60q0-5 5-5h8V32q0-6 6-6t6 6v22h6q5 0 6 5l8 4q5 3 3 8l-4 14z"
+        d="M20 46c0-15 14-26 36-26s40 9 39 26-17 30-38 30-37-12-37-30z"
         fill="var(--secondary)"
-        strokeLinejoin="round"
+        stroke="none"
       />
-      <path d="M52 56v5M60 58v5" strokeWidth="2.2" />
+      <path d="M24 32h26M24 46h18M24 60h22" />
+      <path d="M72 30c12-1 23 7 23 19s-10 21-22 21-21-8-21-20 8-19 20-20z" />
+      <path d="M66 42l12 12M78 42l-12 12" />
+      <path d="M88 64l18 18" />
     </>
   ),
   folder: (
