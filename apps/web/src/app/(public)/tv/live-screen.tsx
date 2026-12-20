@@ -104,7 +104,7 @@ function Countdown({
           aria-label={t("hackingWindow")}
         >
           <div
-            className="bg-primary h-full rounded-full transition-[width] duration-1000 ease-linear"
+            className="bg-primary h-full rounded-full transition-[width] duration-(--motion-base) ease-(--ease-out)"
             style={{ width: `${progress * 100}%` }}
           />
         </div>
@@ -176,7 +176,7 @@ export function ScheduleBlock({
           {/* Scrolls itself to whatever hasn't finished yet — nobody can
               scroll a TV, and "what's next" is the only reason to look. */}
           <ol
-            className="transition-transform duration-700 ease-in-out"
+            className="transition-transform duration-(--motion-base) ease-(--ease-out)"
             style={{ transform: `translateY(-${startIndex * rowHeight}px)` }}
           >
             {ordered.map((item, index) => {
@@ -187,7 +187,7 @@ export function ScheduleBlock({
                   key={item.id}
                   style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
                   className={cn(
-                    "flex items-center gap-[1em] rounded-[0.4em] border-b px-[0.6em] transition-opacity duration-700",
+                    "flex items-center gap-[1em] rounded-[0.4em] border-b px-[0.6em] transition-opacity duration-(--motion-base)",
                     done && "opacity-30",
                     // What's happening next is the one row anyone is looking
                     // for: it gets the accent, everything else stays quiet.

@@ -144,7 +144,6 @@ export function ProjectImagesField({
               <IconButton
                 type="button"
                 variant="secondary"
-                size="icon-sm"
                 label={t("removePhoto")}
                 className="absolute top-2 right-2 rounded-full"
                 onClick={() => onChange(value.filter((key) => key !== photo.objectKey))}
@@ -197,7 +196,6 @@ export function ProjectImagesField({
               <IconButton
                 type="button"
                 variant="secondary"
-                size="icon"
                 label={t("previous")}
                 className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full"
                 onClick={() => step(-1)}
@@ -207,7 +205,6 @@ export function ProjectImagesField({
               <IconButton
                 type="button"
                 variant="secondary"
-                size="icon"
                 label={t("next")}
                 className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full"
                 onClick={() => step(1)}

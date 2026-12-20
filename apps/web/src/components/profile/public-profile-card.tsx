@@ -660,7 +660,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   loading={busy === "upload"}
                   disabled={busy !== null}
                   aria-describedby={hintId}
@@ -672,7 +671,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   loading={busy === "remove"}
                   disabled={busy !== null}
                   onClick={remove}
@@ -687,7 +685,6 @@ function CvField({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             loading={busy === "upload"}
             disabled={busy !== null}
             aria-describedby={hintId}

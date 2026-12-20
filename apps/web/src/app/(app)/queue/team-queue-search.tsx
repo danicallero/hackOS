@@ -9,6 +9,7 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -218,9 +219,9 @@ export function TeamQueueSearch({
           <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
           <p className="text-muted-foreground mt-1 text-sm">{t("queueTeamSearchDescription")}</p>
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label={t("queueCloseSearch")} onClick={onClose}>
+        <IconButton variant="ghost" label={t("queueCloseSearch")} onClick={onClose}>
           <XIcon aria-hidden="true" className="size-4" />
-        </Button>
+        </IconButton>
       </div>
 
       <div>
@@ -384,7 +385,6 @@ function TeamQueueActions({
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
-              size="xs"
               disabled={busy || !canManualCall}
               title={canManualCall ? t("queueManualAdd") : busyReason}
               aria-label={t("queueManualAdd")}
@@ -417,7 +417,6 @@ function TeamQueueActions({
         <>
           <Button
             variant="ghost"
-            size="xs"
             disabled={busy || !canMove}
             title={canMove ? t("queuePrioritize") : busyReason}
             onClick={() => onAction("move-top")}
@@ -428,7 +427,6 @@ function TeamQueueActions({
           </Button>
           <Button
             variant="ghost"
-            size="xs"
             disabled={busy || !canMove}
             title={canMove ? t("queueMoveToEnd") : busyReason}
             onClick={() => onAction("move-end")}
@@ -442,7 +440,6 @@ function TeamQueueActions({
       {canDisqualify && (
         <Button
           variant="ghost"
-          size="xs"
           disabled={busy}
           className="text-destructive hover:text-destructive"
           onClick={() => onAction("disqualify")}

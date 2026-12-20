@@ -317,12 +317,7 @@ export function RequestTable({
                 width: "w-32",
                 cell: (request) =>
                   request.viewer.canClaim ? (
-                    <ClaimAction
-                      request={request}
-                      reload={reload}
-                      onClaimed={onClaimed}
-                      size="sm"
-                    />
+                    <ClaimAction request={request} reload={reload} onClaimed={onClaimed} />
                   ) : null,
               }
             : undefined
@@ -357,7 +352,7 @@ export function RequestTable({
               ) : null}
             </Link>
             {audience === "helper" && request.viewer.canClaim ? (
-              <ClaimAction request={request} reload={reload} onClaimed={onClaimed} size="sm" />
+              <ClaimAction request={request} reload={reload} onClaimed={onClaimed} />
             ) : null}
           </div>
         )}
@@ -557,12 +552,10 @@ export function ClaimAction({
   request,
   reload,
   onClaimed,
-  size,
 }: {
   request: HelpRequest;
   reload: () => void;
   onClaimed?: () => void;
-  size?: "sm";
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -596,9 +589,7 @@ export function ClaimAction({
   }
   return (
     <>
-      <Button size={size} onClick={() => setOpen(true)}>
-        {t("helpDeskClaim")}
-      </Button>
+      <Button onClick={() => setOpen(true)}>{t("helpDeskClaim")}</Button>
       <Modal
         open={open}
         onOpenChange={(next) => {

@@ -6,13 +6,13 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { Spinner } from "@/components/common/spinner";
 import { TabBar } from "@/components/common/tab-bar";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import type { SseEnvelope } from "@/hooks/use-event-source";
@@ -184,7 +184,6 @@ export default function QueueOperationsPage() {
                   title={t("arrivalHintsDescription")}
                 >
                   <Switch
-                    size="sm"
                     id="arrival-hints"
                     checked={arrivalHints}
                     onCheckedChange={setArrivalHints}
@@ -212,15 +211,14 @@ export default function QueueOperationsPage() {
             )}
           </TabBar>
           {canViewRooms && tab !== "configuration" && (
-            <Button
+            <IconButton
               variant={searchOpen ? "secondary" : "outline"}
-              size="icon-sm"
-              aria-label={t("queueOpenSearch")}
+              label={t("queueOpenSearch")}
               aria-expanded={searchOpen}
               onClick={() => setSearchOpen((open) => !open)}
             >
               <MagnifyingGlassIcon aria-hidden="true" className="size-4" />
-            </Button>
+            </IconButton>
           )}
         </div>
 

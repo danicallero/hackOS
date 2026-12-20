@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +31,13 @@ export function AuthCard({
   children,
 }: AuthCardProps) {
   return (
-    <Card className="shadow-floating">
-      <CardHeader className={cn(centered && "items-center justify-items-center text-center")}>
+    <Surface padding="none" className="shadow-floating flex flex-col gap-6 py-6">
+      <div
+        className={cn(
+          "grid auto-rows-min items-start gap-2 px-6",
+          centered && "items-center justify-items-center text-center",
+        )}
+      >
         <PageTitle title={title} />
         <h1
           ref={headingRef}
@@ -41,16 +46,16 @@ export function AuthCard({
         >
           {title}
         </h1>
-        {description ? <CardDescription>{description}</CardDescription> : null}
+        {description ? (
+          <div className="text-muted-foreground text-pretty text-sm">{description}</div>
+        ) : null}
         {header}
-      </CardHeader>
+      </div>
       {children ? (
-        <CardContent className={cn(centered && "text-center", contentClassName)}>
-          {children}
-        </CardContent>
+        <div className={cn("px-6", centered && "text-center", contentClassName)}>{children}</div>
       ) : null}
       {footer}
-    </Card>
+    </Surface>
   );
 }
 
@@ -64,6 +69,11 @@ export function OrDivider({ className }: { className?: string }) {
       <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
     </div>
   );
+}
+
+/** Foot of an `AuthCard`: stacked alternatives under the form. */
+export function AuthFooter({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("flex flex-col px-6", className)}>{children}</div>;
 }
 
 /**
@@ -82,33 +92,33 @@ export function AuthCardFooter({
   children: ReactNode;
 }) {
   return (
-    <CardFooter
+    <AuthFooter
       className={cn(
-        "text-muted-foreground flex-col items-stretch gap-3 text-center text-sm",
+        "text-muted-foreground items-stretch gap-3 text-center text-sm",
         // The divider is the separator; a card border above it would double the rule.
-        !divided && "border-t",
+        !divided && "border-t pt-6",
       )}
     >
       {divided ? <OrDivider /> : lead}
       <Link href={href} className="text-foreground underline underline-offset-4">
         {children}
       </Link>
-    </CardFooter>
+    </AuthFooter>
   );
 }
 
 /** Placeholder card while the session, an invite lookup or an email link loads. */
 export function AuthLoading({ label }: { label?: string }) {
   return (
-    <Card aria-busy="true">
-      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+    <Surface padding="none" aria-busy="true" className="py-6">
+      <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
         <Spinner className="size-6" />
         {label && (
           <p role="status" className="text-muted-foreground text-sm">
             {label}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Surface>
   );
 }

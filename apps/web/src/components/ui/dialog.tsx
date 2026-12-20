@@ -13,7 +13,7 @@ import { useLocale } from "@/lib/i18n"
 /** Icon-button treatment shared by the dialog's close button and other
  *  icon-only controls placed in the header (e.g. prev/next paging). */
 export const dialogIconButtonClass = cn(
-  buttonVariants({ variant: "ghost", size: "icon-sm" }),
+  buttonVariants({ variant: "ghost", size: "icon" }),
   "text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
 )
 

@@ -241,18 +241,17 @@ export function QueuePanel({
                 {t("challengeQueueCount", { count: waitingEntries.length })}
               </h2>
             </div>
-            <Button
+            <IconButton
               {...judgingAnchor(JUDGING_ANCHORS.search)}
-              size="icon"
               variant={searchOpen ? "secondary" : "ghost"}
-              aria-label={t("searchTeamsAria")}
+              label={t("searchTeamsAria")}
               aria-expanded={searchOpen}
               aria-controls="judging-team-search-panel"
               disabled={searchDisabled}
               onClick={() => setSearchOpen((open) => !open)}
             >
               <MagnifyingGlassIcon aria-hidden="true" className="size-4" />
-            </Button>
+            </IconButton>
           </div>
 
           {searchOpen && (
@@ -298,7 +297,6 @@ export function QueuePanel({
                   <div className="flex gap-2">
                     <Button
                       {...judgingAnchor(JUDGING_ANCHORS.call, entry.id)}
-                      size="sm"
                       variant="outline"
                       disabled={busy != null || (!canOperate && !canJudge) || Boolean(blocked)}
                       onClick={() => onManualCall(entry, "called")}
@@ -309,7 +307,6 @@ export function QueuePanel({
                     </Button>
                     <Button
                       {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
-                      size="sm"
                       variant="outline"
                       disabled={busy != null || (!canOperate && !canJudge)}
                       loading={busy === `skip-${entry.id}`}
@@ -374,7 +371,6 @@ function CalledEntryActions({
     <div className="flex w-full items-center gap-2">
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.notify, entry.id)}
-        size="sm"
         variant="outline"
         className="min-w-0 flex-1"
         disabled={busy != null || canModerate}
@@ -386,7 +382,6 @@ function CalledEntryActions({
       </Button>
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.bringIn, entry.id)}
-        size="sm"
         className="min-w-0 flex-1"
         disabled={busy != null || !canJudge}
         onClick={() => onEntryAction(entry, "bring-in", undefined, t("teamBroughtInShort"))}
@@ -401,7 +396,6 @@ function CalledEntryActions({
             {...judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id)}
             label={t("moreActions")}
             title={t("moreActions")}
-            size="icon-sm"
             variant="outline"
             className="shrink-0 rounded-full"
             disabled={busy != null || canModerate}

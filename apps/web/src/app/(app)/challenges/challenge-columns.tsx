@@ -100,7 +100,6 @@ export function challengeColumns({
       ),
       draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
         <Input
-          size="sm"
           autoFocus
           id={autoFocusId}
           maxLength={500}

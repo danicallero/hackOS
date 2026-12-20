@@ -169,7 +169,6 @@ export function FileUploadField({
             <IconButton
               type="button"
               variant="ghost"
-              size="icon-sm"
               label={t("removeFile")}
               onClick={() => onChange("")}
             >

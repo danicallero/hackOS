@@ -252,7 +252,6 @@ export function AvailabilityTimeline({
                 {!readOnly && onAddDay ? (
                   <IconButton
                     variant="ghost"
-                    size="icon-sm"
                     disabled={disabled}
                     label={t("helpDeskAddIntervalOn", { day: dayLabel(day) })}
                     onClick={() => onAddDay(day)}

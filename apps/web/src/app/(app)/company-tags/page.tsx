@@ -581,7 +581,6 @@ export default function CompanyTagsPage() {
               <p className="text-muted-foreground wrap-break-word">{generated.join(", ")}</p>
               <Button
                 variant="outline"
-                size="sm"
                 className="mt-2"
                 disabled={bulkBusy !== null}
                 loading={bulkBusy === "zip"}
@@ -591,12 +590,7 @@ export default function CompanyTagsPage() {
                 {t("standsDownloadAllQr")}
               </Button>
             </div>
-            <IconButton
-              variant="ghost"
-              size="icon-sm"
-              label={t("dismiss")}
-              onClick={() => setGenerated(null)}
-            >
+            <IconButton variant="ghost" label={t("dismiss")} onClick={() => setGenerated(null)}>
               <XIcon aria-hidden="true" className="size-4" />
             </IconButton>
           </div>

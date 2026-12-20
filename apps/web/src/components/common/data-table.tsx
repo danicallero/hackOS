@@ -19,7 +19,6 @@ import { PageToolbar } from "@/components/common/page-toolbar";
 import { type RowAction, RowActions, rowActionSlots } from "@/components/common/row-actions";
 import { SearchField } from "@/components/common/search-field";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
@@ -429,7 +428,7 @@ export function DataTable<T>({
   renderRow,
 }: DataTableProps<T>) {
   const { t } = useLocale();
-  const { ref: cardRef, wide } = useTableLayout(Boolean(renderMobileRow));
+  const { ref: frameRef, wide } = useTableLayout(Boolean(renderMobileRow));
   const showTable = !renderMobileRow || wide !== false;
   // A custom row (sortable) registers its id on mount, so the two layouts must
   // never coexist: until measured, only the table is emitted.
@@ -560,7 +559,6 @@ export function DataTable<T>({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={filteredEmpty?.active ? filteredEmpty.onClear : clearSearch}
           >
             {t("clearFilters")}
@@ -607,13 +605,8 @@ export function DataTable<T>({
           {toolbar && <ActionGroup className="ml-auto">{toolbar}</ActionGroup>}
         </PageToolbar>
       )}
-      <Card
-        ref={cardRef}
-        className={cn(
-          // docs/ui-standard.md §3: every table is open on the page, like Room configuration.
-          "@container gap-0 overflow-hidden rounded-none border-0 bg-transparent py-0 shadow-none",
-        )}
-      >
+      {/* docs/ui-standard.md §3: every table is open on the page, like Room configuration. */}
+      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-hidden">
         {mutationError && (
           <ContextualError
             message={mutationError.message}
@@ -828,8 +821,7 @@ export function DataTable<T>({
                               {!interactive ? null : rowHref ? (
                                 <IconButton
                                   variant="ghost"
-                                  size="icon-lg"
-                                  className="md:size-[var(--control-height-compact)]"
+                                  size="icon-xs"
                                   asChild
                                   label={getRowLabel?.(row) ?? rowId}
                                 >
@@ -841,8 +833,7 @@ export function DataTable<T>({
                                 <IconButton
                                   type="button"
                                   variant="ghost"
-                                  size="icon-lg"
-                                  className="md:size-[var(--control-height-compact)]"
+                                  size="icon-xs"
                                   onClick={() => onRowClick?.(row)}
                                   label={getRowLabel?.(row) ?? rowId}
                                 >
@@ -936,11 +927,7 @@ export function DataTable<T>({
                         setPage(0);
                       }}
                     >
-                      <SelectTrigger
-                        size="sm"
-                        aria-label={t("sortOrder")}
-                        className="min-w-0 max-w-full"
-                      >
+                      <SelectTrigger aria-label={t("sortOrder")} className="min-w-0 max-w-full">
                         <ArrowsDownUpIcon aria-hidden="true" className="text-muted-foreground" />
                         <SelectValue />
                       </SelectTrigger>
@@ -957,7 +944,6 @@ export function DataTable<T>({
                       <IconButton
                         type="button"
                         variant="outline"
-                        size="icon-sm"
                         label={t(mobileSort.dir === "asc" ? "sortAscending" : "sortDescending")}
                         onClick={() => {
                           setSort([
@@ -1009,7 +995,7 @@ export function DataTable<T>({
                     setPage(0);
                   }}
                 >
-                  <SelectTrigger id={pageSizeId} size="sm" disabled={loading}>
+                  <SelectTrigger id={pageSizeId} disabled={loading}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1038,7 +1024,6 @@ export function DataTable<T>({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                size="sm"
                 disabled={current === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
               >
@@ -1046,7 +1031,6 @@ export function DataTable<T>({
               </Button>
               <Button
                 variant="outline"
-                size="sm"
                 disabled={current >= pageCount - 1}
                 onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               >
@@ -1060,7 +1044,7 @@ export function DataTable<T>({
             {t("selectionCount", { count: selectedCount })}
           </p>
         )}
-      </Card>
+      </div>
     </div>
   );
 }

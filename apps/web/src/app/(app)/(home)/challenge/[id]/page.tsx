@@ -146,7 +146,7 @@ export default function PublicChallengePage() {
                             {t("rankLabel", { rank: winner.rank })}
                           </StatusBadge>
                           <p className="type-section-title text-balance">{winner.repoName}</p>
-                          <Button asChild variant="outline" size="sm">
+                          <Button asChild variant="outline">
                             <Link href={`/gallery/${winner.repoId}`}>
                               {t("openProject")}
                               <ArrowRightIcon aria-hidden="true" />
@@ -180,7 +180,7 @@ export default function PublicChallengePage() {
                     />
                   )}
                   {(applicationsFailed || hasOpenApplications) && (
-                    <Button size="lg" asChild className={applicationsFailed ? "mt-4" : undefined}>
+                    <Button asChild className={applicationsFailed ? "mt-4" : undefined}>
                       <Link href={withReturnPath("/signup", "/my-applications")}>
                         {t("applyNow")}
                       </Link>

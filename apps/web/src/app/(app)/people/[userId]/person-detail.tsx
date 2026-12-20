@@ -20,7 +20,6 @@ import { CvViewer } from "@/components/profile/cv-viewer";
 import { SOCIAL_ICON } from "@/components/profile/social-links";
 import { ChallengeRow, useChallengeCatalogue } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -257,7 +256,7 @@ export function PersonProfile({
         <div className="flex items-center justify-between gap-3">
           {context}
           <div className="flex items-center gap-2">
-            {visibleRole && <Badge variant="secondary">{visibleRole}</Badge>}
+            {visibleRole && <span className="text-sm font-medium">{visibleRole}</span>}
             {actions}
           </div>
         </div>
@@ -354,26 +353,24 @@ export function PersonProfile({
         )}
         {topics.length > 0 && (
           <PageSection title={t("helpDeskCategory")}>
-            <ul className="flex flex-wrap items-center gap-2">
-              {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN)).map((topic) => (
-                <li key={topic.id}>
-                  <Badge variant="secondary">{topic.name}</Badge>
-                </li>
-              ))}
+            <p className="text-sm wrap-anywhere">
+              {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN))
+                .map((topic) => topic.name)
+                .join(", ")}
               {!allTopics && topics.length > TOPICS_SHOWN && (
-                <li>
+                <>
+                  {" "}
                   <Button
                     type="button"
                     variant="link"
-                    size="sm"
-                    className="h-auto p-0"
+                    className="p-0"
                     onClick={() => setAllTopics(true)}
                   >
                     {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
                   </Button>
-                </li>
+                </>
               )}
-            </ul>
+            </p>
           </PageSection>
         )}
         {/* Every project and work group the person is in, one section per kind (#935). */}

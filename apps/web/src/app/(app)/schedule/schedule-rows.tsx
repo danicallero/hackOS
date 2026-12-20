@@ -101,7 +101,6 @@ export function NewDayDropzoneRow({
         <TableCell colSpan={colSpan} className="border-t border-dashed py-2">
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              size="sm"
               autoFocus
               type="date"
               value={date}
@@ -116,10 +115,10 @@ export function NewDayDropzoneRow({
                 if (e.key === "Escape") onCancel();
               }}
             />
-            <Button size="sm" disabled={!date} onClick={() => date && onPickDate(date)}>
+            <Button disabled={!date} onClick={() => date && onPickDate(date)}>
               {t("addAction")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={onCancel}>
+            <Button variant="ghost" onClick={onCancel}>
               {t("cancel")}
             </Button>
           </div>
@@ -143,7 +142,7 @@ export function NewDayDropzoneRow({
       >
         <span className="inline-flex flex-wrap items-center justify-center gap-2">
           {t("dropNewDayLabel")}
-          <Button variant="ghost" size="sm" onClick={onOpen}>
+          <Button variant="ghost" onClick={onOpen}>
             <PlusIcon aria-hidden="true" className="size-3" />
             {t("newDateAction")}
           </Button>
@@ -180,7 +179,6 @@ export function DraftActivityRow({
       <TableCell colSpan={colSpan} className="py-2">
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            size="sm"
             autoFocus
             value={title}
             aria-label={t("newActivityTitleLabel")}
@@ -199,15 +197,10 @@ export function DraftActivityRow({
             {scheduleTimeOfDay(draft.startsAt, language)}–
             {scheduleTimeOfDay(draft.endsAt, language)}
           </span>
-          <Button
-            size="sm"
-            disabled={!trimmed || saving}
-            onClick={() => onCreate(trimmed)}
-            loading={saving}
-          >
+          <Button disabled={!trimmed || saving} onClick={() => onCreate(trimmed)} loading={saving}>
             {t("addAction")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={onCancel}>
+          <Button variant="ghost" onClick={onCancel}>
             {t("cancel")}
           </Button>
         </div>

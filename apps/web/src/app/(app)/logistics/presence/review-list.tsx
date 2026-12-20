@@ -84,7 +84,7 @@ export function ReviewList({
   );
   const action = (row: ReviewItem) =>
     row.problem === "pendingRemoval" && canRecordExit ? (
-      <Button size="sm" variant="outline" onClick={() => setRecordingExit(true)}>
+      <Button variant="outline" onClick={() => setRecordingExit(true)}>
         {t("registerExit")}
       </Button>
     ) : null;

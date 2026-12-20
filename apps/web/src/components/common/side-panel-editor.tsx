@@ -79,7 +79,7 @@ export function SidePanelEditor({
           {/* The sheet's own semibold would override the display weight of section titles. */}
           <SheetTitle className="type-section-title heading-row flex items-center gap-2 font-(weight:--font-weight-section-title)">
             {onBack && (
-              <IconButton label={backLabel ?? ""} size="icon-sm" variant="ghost" onClick={onBack}>
+              <IconButton label={backLabel ?? ""} variant="ghost" onClick={onBack}>
                 <ArrowLeftIcon className="size-4" />
               </IconButton>
             )}

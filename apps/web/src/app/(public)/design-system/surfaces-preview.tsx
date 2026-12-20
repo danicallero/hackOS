@@ -83,7 +83,6 @@ export function SurfacesPreview() {
           <ActionGroup aria-label={t("surfaceTabsWidth")}>
             <Button
               variant="outline"
-              size="sm"
               aria-pressed={tabWidth === "full"}
               onClick={() => setTabWidth("full")}
             >
@@ -91,7 +90,6 @@ export function SurfacesPreview() {
             </Button>
             <Button
               variant="outline"
-              size="sm"
               aria-pressed={tabWidth === "content"}
               onClick={() => setTabWidth("content")}
             >

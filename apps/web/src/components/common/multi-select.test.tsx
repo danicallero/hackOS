@@ -25,9 +25,6 @@ vi.mock("@/components/common/icon-button", () => ({
     </button>
   ),
 }));
-vi.mock("@/components/ui/badge", () => ({
-  Badge: ({ children }: { children: React.ReactNode }) => <span data-slot="badge">{children}</span>,
-}));
 vi.mock("@/components/ui/button", () => ({ buttonVariants: () => "" }));
 vi.mock("@/components/ui/command", () => ({
   Command: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -112,7 +109,9 @@ describe("MultiSelect", () => {
     expect(onChange).toHaveBeenNthCalledWith(1, ["judge"]);
     expect(onChange).toHaveBeenNthCalledWith(2, ["judge", "mentor"]);
     expect(
-      [...container.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent),
+      [...container.querySelectorAll('[data-slot="multi-select-value"]')].map(
+        (chip) => chip.textContent,
+      ),
     ).toEqual(["Judge", "Mentor"]);
   });
 });

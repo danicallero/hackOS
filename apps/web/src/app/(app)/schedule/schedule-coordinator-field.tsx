@@ -190,7 +190,6 @@ function OwnerList({
           <span className="min-w-0 flex-1 truncate text-sm">{owner.name}</span>
           <IconButton
             label={`${t("remove")}: ${owner.name}`}
-            size="icon-sm"
             variant="ghost"
             disabled={busy}
             onClick={() => onRemove(index)}
@@ -225,13 +224,7 @@ function OwnerList({
             addName();
           }}
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy || !name.trim()}
-          onClick={addName}
-        >
+        <Button type="button" variant="ghost" disabled={busy || !name.trim()} onClick={addName}>
           {t("addAction")}
         </Button>
       </Row>

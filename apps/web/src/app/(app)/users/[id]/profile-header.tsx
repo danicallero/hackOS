@@ -119,7 +119,7 @@ export function ProfileHeader({
             narrowActions
           ) : (
             <>
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline">
                 <Link href={accreditHref}>
                   <IdentificationCardIcon aria-hidden="true" className="size-4" />
                   {t("accredit")}
@@ -262,7 +262,6 @@ function DeleteAccountButton({
         <>
           <Button
             variant="outline"
-            size="sm"
             className="text-destructive"
             disabled={loading || !eligibility}
             onClick={() => setOpen(true)}

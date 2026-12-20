@@ -127,8 +127,7 @@ export function EnterpriseHero({
                 <Button
                   type="button"
                   variant="link"
-                  size="sm"
-                  className="h-auto p-0"
+                  className="p-0"
                   aria-expanded={expanded}
                   onClick={() => setExpanded((value) => !value)}
                 >
@@ -144,8 +143,7 @@ export function EnterpriseHero({
                   key={item.label}
                   type="button"
                   variant="link"
-                  size="sm"
-                  className="h-auto p-0"
+                  className="p-0"
                   onClick={() => onEdit(item.kind)}
                 >
                   {item.label}

@@ -3,6 +3,7 @@
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { createContext, useContext, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
+import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
@@ -104,17 +105,16 @@ export function DockRow({
       )}
       <div className="ml-auto flex min-w-48 flex-1 justify-end gap-2 lg:flex-none">
         {onBack && (
-          <Button
+          <IconButton
             type="button"
             variant="outline"
-            size="icon-lg"
-            aria-label={t("onboardingBack")}
+            label={t("onboardingBack")}
             disabled={pending}
             onClick={onBack}
             className="shrink-0"
           >
             <CaretLeftIcon aria-hidden="true" weight="bold" />
-          </Button>
+          </IconButton>
         )}
         {secondary && (
           <Button

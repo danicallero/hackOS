@@ -176,7 +176,6 @@ function LoginInner() {
                 <Button
                   type="button"
                   variant="link"
-                  size="xs"
                   className="text-inherit"
                   onClick={dismissRemovalProgress}
                 >

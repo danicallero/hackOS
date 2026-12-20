@@ -266,7 +266,6 @@ export default function ProjectsPage() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={offset === 0}
               onClick={() => setOffset((current) => Math.max(0, current - STAFF_PROJECT_PAGE_SIZE))}
             >
@@ -274,7 +273,6 @@ export default function ProjectsPage() {
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={rangeEnd >= total}
               onClick={() => setOffset((current) => current + STAFF_PROJECT_PAGE_SIZE)}
             >

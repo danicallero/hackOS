@@ -18,6 +18,7 @@ import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -303,16 +304,16 @@ export default function QueueDetailPage() {
                   className="pe-10 ps-9"
                 />
                 {search && (
-                  <Button
+                  <IconButton
                     type="button"
                     variant="ghost"
                     size="icon-xs"
                     className="text-muted-foreground hover:text-foreground absolute end-1 top-1/2 -translate-y-1/2"
-                    aria-label={t("clearSearch")}
+                    label={t("clearSearch")}
                     onClick={() => setSearch("")}
                   >
                     <XIcon aria-hidden="true" className="size-4" />
-                  </Button>
+                  </IconButton>
                 )}
               </div>
             ) : undefined
@@ -416,7 +417,6 @@ export default function QueueDetailPage() {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
                         disabled={!movable || busy}
                         aria-label={
                           displayPosition == null
@@ -451,7 +451,6 @@ export default function QueueDetailPage() {
                     <QueueStatusBadge status={entry.status} />
                     {movable && (
                       <Button
-                        size="sm"
                         variant="ghost"
                         disabled={busy}
                         onClick={() => void sendTeamToEnd(entry.id)}

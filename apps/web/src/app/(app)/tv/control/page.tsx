@@ -182,7 +182,7 @@ export default function TvControlPage() {
       <PageHeader
         title={t("tvControl")}
         primaryAction={
-          <Button size="sm" variant="outline" asChild>
+          <Button variant="outline" asChild>
             <a href="/tv" target="_blank" rel="noreferrer">
               {t("openTvDisplay")}
             </a>

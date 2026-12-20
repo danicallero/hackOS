@@ -505,7 +505,6 @@ export function ProjectEditor({
                           {staff && project.canEdit && editing && (
                             <Button
                               variant="ghost"
-                              size="sm"
                               disabled={busy}
                               onClick={() => setRemoveUser(member.userId)}
                             >

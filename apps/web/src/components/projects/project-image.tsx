@@ -38,7 +38,7 @@ export function ProjectImage({
         <div className="flex flex-col items-center gap-3">
           {/* biome-ignore lint/performance/noImgElement: policy-checked project images bypass shared optimizer caches. */}
           <img src={src} alt={alt} className="max-h-[80dvh] min-h-0 w-full object-contain" />
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <a href={src} target="_blank" rel="noreferrer">
               <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
               {t("openInNewTab")}

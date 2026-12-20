@@ -23,6 +23,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { IconButton } from "@/components/common/icon-button";
 import { SectionCard } from "@/components/common/section-card";
 import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
@@ -234,20 +235,19 @@ function CustomFieldBuilder({
               onChange={(event) => update(index, { value: event.target.value })}
             />
           </div>
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
-            size="icon"
             className="col-start-2 row-start-1 self-end sm:col-start-auto sm:row-start-auto"
-            aria-label={t("removeBackFieldAria", { index: index + 1 })}
+            label={t("removeBackFieldAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
             <TrashIcon aria-hidden="true" className="size-4" />
-          </Button>
+          </IconButton>
         </div>
       ))}
       {value.length < limits.count && (
-        <Button type="button" variant="outline" size="sm" onClick={add}>
+        <Button type="button" variant="outline" onClick={add}>
           {t("addField")}
         </Button>
       )}
@@ -500,12 +500,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
               <Collapsible>
                 <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground -ml-2"
-                  >
+                  <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
                     <CaretDownIcon aria-hidden="true" className="size-4" />
                     {t("walletAdvancedFieldsToggle")}
                   </Button>

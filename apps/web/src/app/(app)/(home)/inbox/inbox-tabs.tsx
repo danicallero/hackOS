@@ -55,6 +55,7 @@ import {
   STATIC_CATEGORIES,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
 const LIMIT = 20;
@@ -159,6 +160,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
   // Which items are expanded to show the full body + every other payload field.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [deleting, setDeleting] = useState<InboxItem | null>(null);
+  const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -317,13 +319,12 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       {helpLink && (
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline">
                           <Link href={helpLink}>{t("helpDeskViewRequest")}</Link>
                         </Button>
                       )}
                       <Button
                         variant="ghost"
-                        size="sm"
                         className={cn(
                           "text-muted-foreground hover:text-destructive",
                           !helpLink && "-ms-3.5",
@@ -353,7 +354,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={offset === 0}
               onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
             >
@@ -361,7 +361,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={rangeEnd >= total}
               onClick={() => setOffset((o) => o + LIMIT)}
             >
@@ -371,9 +370,10 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
         </div>
       )}
 
-      {deleting && (
+      {deleted && (
         <AlertModal
-          open={Boolean(deleting)}
+          key={deleteKey}
+          open={deleteOpen}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteError(null);
@@ -386,7 +386,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           confirmLabel={t("deleteAction")}
           destructive
           pending={deleteBusy}
-          onConfirm={() => remove(deleting)}
+          onConfirm={() => remove(deleted)}
         >
           {deleteError && <ContextualError message={deleteError} />}
         </AlertModal>
@@ -658,7 +658,7 @@ export function PreferencesTab() {
             trigger={
               <Button
                 variant="outline"
-                className="h-auto min-h-(--control-height-default) max-w-full whitespace-normal"
+                className="max-w-full whitespace-normal"
                 disabled={busy || pendingRemovalCount > 0}
               >
                 <PlusIcon className="size-4" aria-hidden="true" />
@@ -764,7 +764,6 @@ export function PreferencesTab() {
                       )}
                       <Button
                         variant="ghost"
-                        size="sm"
                         disabled={busy || removalState === "queued" || removalState === "removing"}
                         onClick={() => enqueueReminderRemoval(category, prefs.channels)}
                         aria-label={`${removalState === "failed" ? t("retry") : t("turnOff")}: ${label}`}

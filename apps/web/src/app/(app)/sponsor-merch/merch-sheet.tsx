@@ -204,7 +204,6 @@ export function MerchSheet({
         writableIds.has(row.enterpriseId) && (
           <IconButton
             variant="ghost"
-            size="icon-sm"
             className="text-destructive"
             label={t("merchDeleteNamed", { item: row.item })}
             onClick={() => {

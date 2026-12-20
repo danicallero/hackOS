@@ -62,6 +62,7 @@ import { loadStaffProjectPage } from "@/lib/native-projects";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { EditorSection } from "../editor-section";
 import { JudgingPanelSection } from "../judging-panel-section";
@@ -552,6 +553,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState<"add" | "remove" | null>(null);
   const [confirming, setConfirming] = useState<"add" | "remove" | null>(null);
+  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirming);
 
   async function run(kind: "add" | "remove") {
     setBusy(kind);
@@ -573,7 +575,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
     }
   }
 
-  const confirmingRemove = confirming === "remove";
+  const confirmingRemove = confirmed === "remove";
 
   return (
     <>
@@ -581,7 +583,6 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={busy !== null}
           onClick={() => setConfirming("add")}
         >
@@ -590,16 +591,16 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={busy !== null}
           onClick={() => setConfirming("remove")}
         >
           {t("bulkRemoveAllProjects")}
         </Button>
       </div>
-      {confirming && (
+      {confirmed && (
         <AlertModal
-          open
+          key={confirmKey}
+          open={confirmOpen}
           onOpenChange={(open) => !open && busy === null && setConfirming(null)}
           title={t("bulkEnrollmentTitle")}
           description={t(confirmingRemove ? "bulkRemoveConfirm" : "bulkAddConfirm")}
@@ -607,7 +608,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
           confirmLabel={t(confirmingRemove ? "bulkRemoveAllProjects" : "bulkAddAllProjects")}
           pending={busy !== null}
           destructive={confirmingRemove}
-          onConfirm={() => void run(confirming)}
+          onConfirm={() => void run(confirmed)}
         />
       )}
     </>
@@ -698,7 +699,6 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     disabled={busy}
                     onClick={() => removeWinner(winner.rank)}
                     loading={busy}

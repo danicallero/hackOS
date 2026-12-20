@@ -134,7 +134,7 @@ export function PresentationPanel({
         <div className="shrink-0 space-y-3 border-b px-4 py-4">
           <div className="flex min-h-8 items-center justify-between gap-3">
             <h2 className="type-section-title truncate">{entryLabel(entry, t)}</h2>
-            <Button variant="outline" size="xs" asChild>
+            <Button variant="outline" asChild>
               <a
                 {...judgingAnchor(JUDGING_ANCHORS.openProject, entry.id)}
                 href={projectHref(entry.repo_id)}
@@ -257,7 +257,7 @@ export function PresentationPanel({
             title={t("noTeamsLeftToEvaluate")}
             action={
               canViewResults && (
-                <Button size="sm" asChild>
+                <Button asChild>
                   <Link href="/queue/reviews">{t("reviewsOverview")}</Link>
                 </Button>
               )
@@ -270,12 +270,7 @@ export function PresentationPanel({
             description={t("roomIsPausedDescription")}
             action={
               canPause && (
-                <Button
-                  size="sm"
-                  disabled={busy != null}
-                  loading={busy === "pause"}
-                  onClick={onResume}
-                >
+                <Button disabled={busy != null} loading={busy === "pause"} onClick={onResume}>
                   <PlayIcon aria-hidden="true" className="size-4" />
                   {t("resume")}
                 </Button>
@@ -292,7 +287,6 @@ export function PresentationPanel({
                 {firstCalledEntry && (
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={(!canOperate && !canJudge) || busy != null}
                     loading={busy === `notify-enter-${firstCalledEntry.id}`}
                     onClick={() =>
@@ -310,7 +304,6 @@ export function PresentationPanel({
                 )}
                 {waitingRoomCount > 0 && firstCalledEntry && (
                   <Button
-                    size="sm"
                     disabled={!canJudge || busy != null}
                     loading={busy === `bring-in-${firstCalledEntry.id}`}
                     onClick={() =>
@@ -467,7 +460,7 @@ function ProjectInfo({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:col-span-3">
             <div className="flex flex-wrap items-center gap-2">
               {links.map((link) => (
-                <Button key={link.href} variant="outline" size="sm" asChild>
+                <Button key={link.href} variant="outline" asChild>
                   <a
                     href={link.href}
                     target="_blank"

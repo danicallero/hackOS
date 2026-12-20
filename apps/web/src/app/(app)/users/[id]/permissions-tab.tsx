@@ -100,7 +100,6 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
                 />
               </div>
               <Button
-                size="sm"
                 onClick={addRoles}
                 disabled={busy || roleIdsToAdd.length === 0}
                 loading={busy}
@@ -251,7 +250,7 @@ function EnterpriseMemberships({
         <ul className="flex flex-wrap gap-2">
           {enterprises.map((e) => (
             <li key={e.id}>
-              <Button asChild size="sm" variant="outline">
+              <Button asChild variant="outline">
                 <Link href={`/enterprises/${e.id}`}>{e.name}</Link>
               </Button>
             </li>

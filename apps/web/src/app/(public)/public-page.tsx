@@ -141,13 +141,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
         {!content && error && (
           <div className="border-t py-16 text-center">
             <p className="text-muted-foreground font-medium">{error}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void load()}
-              className="mt-4"
-            >
+            <Button type="button" variant="outline" onClick={() => void load()} className="mt-4">
               {t("tryAgain")}
             </Button>
           </div>
@@ -254,8 +248,7 @@ function PublicPageContent({
           <Button
             key={id}
             variant="ghost"
-            size="sm"
-            className="sr-only h-auto min-h-[var(--control-height-compact)] max-w-full whitespace-normal text-left focus-visible:not-sr-only"
+            className="sr-only max-w-full whitespace-normal text-left focus-visible:not-sr-only"
             asChild
           >
             <a href={`#${id}`} onClick={(event) => jumpToSection(event, id)}>
@@ -288,7 +281,7 @@ function PublicPageContent({
                       .join(" · ")}
                   </p>
                 </div>
-                <Button asChild size="sm">
+                <Button asChild>
                   {/* Selecting a specific form survives account creation and
                       verification (#188): land directly back on this form. */}
                   <Link href={withReturnPath("/signup", `/my-applications/${form.id}`)}>
@@ -348,11 +341,7 @@ function PublicPageContent({
           />
         )}
         {schedule.length > 0 && (
-          <Button
-            asChild
-            variant="outline"
-            className="mt-4 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
-          >
+          <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
             <Link href="/timetable">
               {t("viewSchedule")}
               <ArrowRightIcon className="size-4" aria-hidden="true" />

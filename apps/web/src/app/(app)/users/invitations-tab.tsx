@@ -253,26 +253,31 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               {
                 value: "active",
                 label: t("linkStatusActive"),
-                tone: "success",
+                tone: STATUS_TONE.active,
                 count: counts?.active,
               },
               {
                 value: "expired",
                 label: t("linkStatusExpired"),
-                tone: "neutral",
+                tone: STATUS_TONE.expired,
                 count: counts?.expired,
               },
-              { value: "used", label: t("inviteStatusUsed"), tone: "info", count: counts?.used },
+              {
+                value: "used",
+                label: t("inviteStatusUsed"),
+                tone: STATUS_TONE.used,
+                count: counts?.used,
+              },
               {
                 value: "withdrawn",
                 label: t("linkStatusWithdrawn"),
-                tone: "neutral",
+                tone: STATUS_TONE.withdrawn,
                 count: counts?.withdrawn,
               },
               {
                 value: "exhausted",
                 label: t("linkStatusExhausted"),
-                tone: "warning",
+                tone: STATUS_TONE.exhausted,
                 count: counts?.exhausted,
               },
               { value: "all", label: t("allStatuses"), count: counts?.all },
@@ -292,7 +297,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               row.url && (
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("copyInviteLink")}
                   onClick={() => void copy(row.url as string)}
                 >

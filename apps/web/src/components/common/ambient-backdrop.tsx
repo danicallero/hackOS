@@ -84,7 +84,7 @@ export function AmbientBackdrop({ urls, active, activeDark, crossOrigin }: Ambie
                 data-active={url === active ? "true" : undefined}
                 data-active-dark={dark ? "true" : undefined}
                 className={cn(
-                  "absolute inset-0 size-full object-cover transition-opacity duration-700 ease-out motion-reduce:transition-none",
+                  "absolute inset-0 size-full object-cover transition-opacity duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none",
                   url === active ? "opacity-100" : "opacity-0",
                   dark ? "dark:opacity-100" : "dark:opacity-0",
                 )}

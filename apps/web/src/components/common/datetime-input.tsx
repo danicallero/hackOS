@@ -207,7 +207,6 @@ export function DateTimeInput({
             <IconButton
               type="button"
               variant="ghost"
-              size="icon-sm"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 onChange("");

@@ -450,7 +450,6 @@ function Overview({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   className="touch-target mt-1 shrink-0"
                   aria-label={t(readOnly ? "onboardingReviewStep" : "onboardingEditStep", {
                     step: title,

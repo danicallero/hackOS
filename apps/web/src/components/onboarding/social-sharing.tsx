@@ -1122,7 +1122,7 @@ export function SocialSharing({
           <p role="alert" className="text-destructive text-sm">
             {copy.renderError}
           </p>
-          <Button size="sm" variant="outline" onClick={retry}>
+          <Button variant="outline" onClick={retry}>
             {copy.retry}
           </Button>
         </div>

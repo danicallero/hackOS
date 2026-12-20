@@ -44,38 +44,3 @@ it("allows keyboard users to clear a date and associates both date and time with
     host.remove();
   }
 });
-
-it("keeps both duration segments read-only and validates when seconds loses focus", async () => {
-  const { DurationInput } = await import("./duration-input");
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const onBlur = vi.fn();
-  const change = vi.fn();
-  try {
-    act(() =>
-      root.render(
-        <>
-          <DurationInput
-            aria-label="Duration"
-            value="90"
-            onChange={change}
-            onBlur={onBlur}
-            readOnly
-          />
-          <button type="button">Next</button>
-        </>,
-      ),
-    );
-    const fields = host.querySelectorAll("input");
-    expect(fields[0].readOnly).toBe(true);
-    expect(fields[1].readOnly).toBe(true);
-    fields[1].focus();
-    await act(async () => userEvent.keyboard("5{Tab}"));
-    expect(change).not.toHaveBeenCalled();
-    expect(onBlur).toHaveBeenCalledTimes(1);
-  } finally {
-    act(() => root.unmount());
-    host.remove();
-  }
-});

@@ -64,10 +64,9 @@ export function UserMenu({ className }: { className?: string }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="sm"
           aria-label={me.name ? `${me.name} ${me.email}` : me.email}
           className={cn(
-            "h-auto min-h-[var(--control-height-default)] flex-1 justify-start gap-2 px-2 py-1 text-left group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
+            "flex-1 justify-start gap-2 px-2 py-1 text-left group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
             className,
           )}
         >

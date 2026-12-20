@@ -67,7 +67,6 @@ export function SearchField({
         <div className="absolute inset-y-0 right-0.5 z-10 flex items-center">
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("clearSearch")}
             onClick={() => {
               onValueChange("");

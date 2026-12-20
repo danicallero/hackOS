@@ -427,7 +427,6 @@ function KindRow({
               <div className="flex justify-end gap-1 px-4">
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("moveUp")}
                   disabled={index <= 0}
                   onClick={() => onMove(index - 1)}
@@ -436,7 +435,6 @@ function KindRow({
                 </IconButton>
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("moveDown")}
                   disabled={index >= count - 1}
                   onClick={() => onMove(index + 1)}

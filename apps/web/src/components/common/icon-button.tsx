@@ -5,8 +5,7 @@ type ButtonProps = ComponentProps<typeof Button>;
 
 /**
  * Icon-only action with a required accessible name and a token-backed hit
- * area. Use `size="icon-sm"` or `size="icon-lg"` for intentional density
- * changes instead of overriding the control dimensions in className.
+ * area. Use `size="icon-xs"` for controls inside rows or chips.
  */
 export function IconButton({
   label,

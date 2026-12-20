@@ -92,7 +92,6 @@ export function CertificateTypesManager() {
   const editButton = (type: CertificateType) => (
     <Button
       variant="ghost"
-      size="sm"
       aria-label={t("editRowAria", { name: type.name[language] })}
       onClick={() => setEditing(type)}
       {...editableTableControlProps(GRID)}
@@ -332,7 +331,7 @@ function DefinitionEditor({
               <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="sm">
+                  <Button type="button" variant="outline">
                     {t("certificateInsertField")}
                   </Button>
                 </DropdownMenuTrigger>

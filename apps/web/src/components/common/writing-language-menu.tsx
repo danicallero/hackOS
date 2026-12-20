@@ -43,7 +43,6 @@ export function WritingLanguageMenu({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
           disabled={disabled}
           aria-label={t("writingLanguage")}
           className="text-muted-foreground gap-1.5"

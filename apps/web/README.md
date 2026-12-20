@@ -452,7 +452,7 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `getHours()` on a typed value. When the browser sits in another zone,
 `DateTimeInput` and the schedule's time columns add a terse zone name.
 
-Key components: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`,
+Key components: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `CountChip`,
 `EmptyState`, `DataTable`, `TabBar`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
@@ -520,7 +520,8 @@ icons that merely decorate or repeat a heading are omitted.
 `StatusBadge` uses the shared `StatusDot` presentation: a quiet label with a
 semantic marker (the tone dot, or an `icon` in its place), without pill borders
 or tinted backgrounds. A state always keeps its marker. Static roles,
-identifiers and other metadata remain ordinary text.
+identifiers and other metadata remain ordinary text. A count beside a label
+(nav item, tab) is a `CountChip`.
 
 `SectionCard variant="plain"` keeps the shared section heading/actions without
 card chrome. Section headers use spacing rather than automatic dividers in both
@@ -586,9 +587,9 @@ sizes. Full rules and brand adaptations: [`docs/DESIGN.md`](../../docs/DESIGN.md
 ### Control sizing — one geometry contract
 
 Buttons, inputs, selects, command inputs, and tabs use the same token-backed
-scale: `sm` is compact (32 px), the default is 36 px, and `lg` is prominent
-(40 px). Icon buttons use the matching `icon-xs` (24 px), `icon-sm`, default,
-or `icon-lg` variants. Use the component's `size` prop; do not add `h-*`,
+scale: inline controls use 28 px, the default is 36 px, and `lg` is prominent
+(40 px) for auth and public pages. Icon buttons use `icon-xs` inside rows and
+chips and the default size elsewhere. Use the component's `size` prop; do not add `h-*`,
 `min-h-*`, `size-*`, or vertical padding to override a control's geometry.
 `Textarea` keeps its multiline minimum in the shared textarea token rather than
 using a control-height override.

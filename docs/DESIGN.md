@@ -542,10 +542,8 @@ elevated `Overlay` — replacing the overloaded generic "card".**
 | `Section` / `SectionCard` | A titled domain section with optional state/action; 16–20 px padding. `SectionCard` composes title/state/action/body — **the** form/detail container | Floating/interaction-owned content |
 | `Overlay` | Dialog, popover, menu — interaction-owned, Radix-rendered, focus-managed; consumes `overlayVariants` | Inline content (never overlay shadows on the page) |
 
-`Card` remains only as a compatibility wrapper over `Surface`; new domain
-sections use `Section`/`SectionCard` so their responsibility is explicit. In
-`app/(app)` the raw `Card`s that are deliberately *not* page sections are the
-my-queue ticket stub. `schedule/page.tsx` uses the Users `ListToolbar` above its bounded editable
+`Card` is gone (`docs/ui-standard.md` §3): a bounded independent object is a
+`Surface`, the auth screens use `AuthCard`. `schedule/page.tsx` uses the Users `ListToolbar` above its bounded editable
 grid. Search, filters and columns share a control row; active chips have their
 own row and do not push the filter control out of alignment.
 Every dashboard-style panel is a `SectionCard` (#300); a panel that re-builds

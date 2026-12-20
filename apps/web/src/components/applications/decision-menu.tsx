@@ -308,7 +308,7 @@ export function DecisionMenu({
   return (
     <DropdownMenu dir="ltr" open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" size="sm" disabled={busy}>
+        <Button type="button" disabled={busy}>
           <GavelIcon aria-hidden="true" />
           {t("decide")}
         </Button>

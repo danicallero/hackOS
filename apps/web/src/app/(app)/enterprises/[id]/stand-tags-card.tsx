@@ -221,7 +221,6 @@ export function StandTagsCard({
           <Button
             type="button"
             variant="link"
-            size="sm"
             className="px-0"
             disabled={busy !== null}
             onClick={() => setLinking({ enterpriseId, name: enterpriseName })}
@@ -230,7 +229,6 @@ export function StandTagsCard({
           </Button>
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("standTagGenerateQr")}
             disabled={busy !== null}
             loading={busy === "qr"}
@@ -247,7 +245,6 @@ export function StandTagsCard({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             disabled={busy !== null}
             loading={busy === "scannable"}
             onClick={() => void enableScanning()}
@@ -289,8 +286,7 @@ export function StandTagsCard({
                     <p className="truncate font-mono text-sm">{tag.code}</p>
                     <IconButton
                       variant="ghost"
-                      size="icon-sm"
-                      className="size-7"
+                      size="icon-xs"
                       label={t("standTagCopyCodeOf", { code: tag.label ?? tag.code })}
                       onClick={() => void copy(tag.code)}
                     >

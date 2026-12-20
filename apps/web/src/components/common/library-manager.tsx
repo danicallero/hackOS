@@ -105,7 +105,6 @@ export function LibraryManager({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={
             busy || !Object.keys(names).length || Object.values(names).some((name) => !name.trim())
           }
@@ -193,7 +192,6 @@ export function LibraryManager({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={busy}
               onClick={() => setDeleting(true)}
             >

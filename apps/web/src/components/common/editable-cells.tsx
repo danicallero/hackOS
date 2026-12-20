@@ -150,11 +150,7 @@ export function InlineTextCell({
       className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md"
       style={{ width: "max(100%, 12rem)" }}
     >
-      <Input
-        size="sm"
-        {...fieldProps}
-        className="w-full border-0 bg-transparent text-sm shadow-none"
-      />
+      <Input {...fieldProps} className="w-full border-0 bg-transparent text-sm shadow-none" />
     </div>
   );
 }
@@ -212,7 +208,7 @@ export function InlineSelectCell({
       onValueChange={(next) => void change(next)}
     >
       <SelectTrigger
-        size={wrap ? "content" : "sm"}
+        size={wrap ? "content" : "default"}
         disabled={saving}
         // A combobox takes no name from its content, so the label repeats the visible value.
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? "—")}`}

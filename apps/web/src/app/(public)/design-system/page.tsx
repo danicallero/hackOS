@@ -86,7 +86,6 @@ export default function DesignSystemPage() {
                         <Button
                           type="button"
                           variant={variant}
-                          size="sm"
                           data-preview-state={state}
                           loading={state === "loading"}
                           disabled={state === "disabled"}
@@ -108,7 +107,6 @@ export default function DesignSystemPage() {
                     <IconButton
                       label={t("addAction")}
                       variant="outline"
-                      size="icon-sm"
                       data-preview-state={state}
                       loading={state === "loading"}
                       disabled={state === "disabled"}
@@ -123,12 +121,12 @@ export default function DesignSystemPage() {
           <div className="space-y-3 border-t pt-4">
             <h3 className="type-label">{t("designSystemButtonSizes")}</h3>
             <ActionGroup>
-              {(["xs", "sm", "default", "lg"] as const).map((size) => (
+              {(["xs", "default", "lg"] as const).map((size) => (
                 <Button key={size} type="button" size={size} variant="outline">
-                  {t("save")} · {size}
+                  {t("save")} {size}
                 </Button>
               ))}
-              {(["icon-xs", "icon-sm", "icon", "icon-lg"] as const).map((size) => (
+              {(["icon-xs", "icon"] as const).map((size) => (
                 <IconButton key={size} label={t("addAction")} size={size} variant="ghost">
                   <PlusIcon aria-hidden="true" />
                 </IconButton>
@@ -231,7 +229,7 @@ function PreviewDialog({
       onOpenChange={setOpen}
       title={t("designSystemOverlay")}
       trigger={
-        <Button type="button" size="sm" variant={variant}>
+        <Button type="button" variant={variant}>
           {t(label)}
         </Button>
       }

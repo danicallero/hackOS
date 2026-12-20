@@ -46,7 +46,6 @@ function ChartTypeSwitch({
           key={item.type}
           label={t(item.label)}
           variant="ghost"
-          size="icon-sm"
           className={cn(value === item.type && "bg-background shadow-xs")}
           aria-pressed={value === item.type}
           onClick={() => onChange(item.type)}
@@ -122,7 +121,6 @@ export function ChartCard({
             <IconButton
               label={t("chartFullscreen", { title })}
               variant="ghost"
-              size="icon-sm"
               disabled={rows.length === 0}
               onClick={() => setExpanded(true)}
             >
