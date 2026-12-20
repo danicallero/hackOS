@@ -102,6 +102,10 @@ at once, toast with Undo. Main column sections are `PageSection`s.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+
+**Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
+
 **Status.**
 - `StatusBadge` for state that changes: regular weight, coloured dot, from
   one tone map per domain.

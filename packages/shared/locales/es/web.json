@@ -4891,7 +4891,6 @@
   "projectLinks": "Enlaces del proyecto",
   "judgingInRoom": "En la sala",
   "statsNoDataYet": "Sin datos todavía: {titles}",
-  "timeGridFree": "Libre",
   "timeGridFreeFromTo": "Libre, {from}–{to}",
   "judgingEvaluatedOf": "{done} de {total} evaluados",
   "judgingDemoBadge": "Demo"
