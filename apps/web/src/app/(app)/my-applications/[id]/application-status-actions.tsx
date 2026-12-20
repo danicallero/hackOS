@@ -4,9 +4,7 @@
 // separate from the editable answer form so each state remains easy to scan.
 
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
-import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageSection } from "@/components/common/page-section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -67,28 +65,6 @@ export function ApplicationStatusActions({
               className="w-full sm:w-auto"
             >
               {t("declineInvite")}
-            </Button>
-          </div>
-        </StatusSection>
-      )}
-
-      {status === "confirmed" && (
-        <StatusSection title={t("placeConfirmed")}>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild className="w-full sm:w-auto">
-              <Link href="/settings/profile?tab=wallet">
-                <WalletIcon aria-hidden="true" />
-                {t("viewTicket")}
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={onOpenRelease}
-              disabled={acting}
-              className="w-full sm:w-auto"
-            >
-              <XCircleIcon aria-hidden="true" />
-              {t("cantAttendRelease")}
             </Button>
           </div>
         </StatusSection>

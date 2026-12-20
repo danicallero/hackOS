@@ -24,6 +24,9 @@ export function ApplicationHeader({
   discarding,
   disabled,
   onDiscard,
+  meta,
+  primaryAction,
+  secondaryActions,
 }: {
   title: string;
   description?: string;
@@ -36,6 +39,10 @@ export function ApplicationHeader({
   discarding: boolean;
   disabled: boolean;
   onDiscard: () => Promise<void>;
+  meta?: React.ReactNode;
+  /** The action the current state asks for (H15: the confirmed place's ticket). */
+  primaryAction?: React.ReactNode;
+  secondaryActions?: React.ReactNode;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -55,8 +62,11 @@ export function ApplicationHeader({
         title={title}
         className="flex-row items-start justify-between gap-2"
         description={description}
+        meta={meta}
+        primaryAction={primaryAction}
         secondaryActions={
-          canDiscard ? (
+          secondaryActions ??
+          (canDiscard ? (
             <Button
               variant="outline"
               disabled={disabled || discarding}
@@ -68,7 +78,7 @@ export function ApplicationHeader({
               <TrashIcon aria-hidden="true" className="size-4 min-[360px]:hidden" />
               <span className="max-[359px]:sr-only">{t("discardApplicationDraft")}</span>
             </Button>
-          ) : undefined
+          ) : undefined)
         }
         state={
           closed ? (
