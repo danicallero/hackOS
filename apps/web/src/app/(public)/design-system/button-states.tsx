@@ -40,7 +40,7 @@ export function ButtonStateMatrix() {
         return (
           <div key={variant} className="space-y-3" data-button-specimen={variant}>
             <h3 className="text-sm font-semibold">{t(label)}</h3>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4">
               {STATES.map(([state, stateLabel]) => (
                 <div key={state} className="space-y-2" data-button-state={state}>
                   <p className="type-meta">{t(stateLabel)}</p>
@@ -65,7 +65,7 @@ export function ButtonStateMatrix() {
       })}
       <div className="space-y-3" data-button-specimen="icon">
         <h3 className="text-sm font-semibold">{t("designSystemIconButton")}</h3>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4">
           {STATES.map(([state, stateLabel]) => (
             <div key={state} className="space-y-2" data-button-state={state}>
               <p className="type-meta">{t(stateLabel)}</p>
