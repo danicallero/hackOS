@@ -71,6 +71,15 @@ async function open(search: string) {
     views: [...container.querySelectorAll("nav a, [role=navigation] a")].map((a) => a.textContent),
     content: container.querySelector("main")?.textContent,
     denied: container.textContent?.includes("noAccessTitle"),
+    tabBarBeforeContent: (() => {
+      const tabBar = container.querySelector('[data-slot="underline-nav"]');
+      const main = container.querySelector("main");
+      return (
+        tabBar !== null &&
+        main !== null &&
+        (tabBar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      );
+    })(),
     picker:
       container.querySelector('[role="combobox"][aria-label="colEnterprise"]')?.textContent ?? null,
   };
@@ -132,8 +141,9 @@ describe("whose data Logistics shows (H8, H55)", () => {
     session.rep = false;
     session.held = ["sponsors:manage"];
     expect(await open("tab=company")).toMatchObject({
-      views: ["enterprises", "sponsorMerch", "challenges", "sponsorScheduleTab"],
+      views: ["companies", "sponsorMerch", "challenges", "sponsorScheduleTab"],
       content: "company directory",
+      tabBarBeforeContent: true,
     });
   });
 
@@ -170,7 +180,9 @@ describe("whose data Logistics shows (H8, H55)", () => {
       expect((await open("tab=merch&company=4")).content).toBe(
         'merch {"scope":"all","companyId":4}',
       );
-      expect((await open("tab=challenges&company=4")).content).toBe('challenges {"scope":"all"}');
+      expect((await open("tab=challenges&company=4")).content).toBe(
+        'challenges {"scope":"all","companyId":4}',
+      );
     }
   });
 
@@ -186,7 +198,7 @@ describe("whose data Logistics shows (H8, H55)", () => {
   it("shows staff the first view they can open", async () => {
     session.held = ["sponsors:manage"];
     const result = await open("tab=rsvp");
-    expect(result.views[0]).toBe("enterprises");
+    expect(result.views[0]).toBe("companies");
     expect(result.views).toContain("sponsorMerch");
   });
 

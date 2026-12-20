@@ -37,7 +37,6 @@ export default function SponsorLogisticsPage() {
   const tab = current.tab;
   if (tab === "company") return <CompaniesTab />;
   if (current.scope === "all") {
-    if (tab === "challenges") return <ChallengesSheet scope="all" />;
     if (tab === "schedule") return <SponsorProgramme nav={null} />;
     return <ScopedView tab={tab} scope="all" companyId={requestedCompanyId} />;
   }
@@ -151,7 +150,9 @@ function ScopedView({
     <Sheet
       scope={scope}
       companyId={companyId}
-      header={(actions) => <PageHeader title={title} secondaryActions={actions} />}
+      header={(actions, create) => (
+        <PageHeader title={title} secondaryActions={actions} primaryAction={create} />
+      )}
     />
   );
 }

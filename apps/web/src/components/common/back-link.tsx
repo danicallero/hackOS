@@ -13,10 +13,12 @@ export function BackLink({
   href,
   label,
   className,
+  useOrigin = true,
 }: {
   href: string;
   label: string;
   className?: string;
+  useOrigin?: boolean;
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -25,7 +27,9 @@ export function BackLink({
   const previousPath = previous?.url.split("?")[0];
   const samePage = typeof window !== "undefined" && previousPath === window.location.pathname;
   const origin =
-    previous && !samePage && (previous.label || previousPath === parentPath) ? previous : null;
+    useOrigin && previous && !samePage && (previous.label || previousPath === parentPath)
+      ? previous
+      : null;
   const targetHref = origin?.url ?? href;
   const targetLabel = origin?.label ?? label;
 

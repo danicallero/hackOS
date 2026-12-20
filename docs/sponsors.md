@@ -17,7 +17,7 @@ represents in the viewed edition by name (empty for nobody). On the web:
 - The Company portal opens a representative's company directly when they have
   one, and lists their companies when they represent several.
   The sidebar entry sits after Home either way: **My company** for exactly one
-  (`soleSponsorEnterpriseId`), **My enterprises** for several.
+  (`soleSponsorEnterpriseId`), **My companies** for several.
 - In Logistics, Merchandising and Challenges show every company the person
   represents as its own editable group, with the company column naming each
   row's owner and a company picker on new rows. RSVP lists each company's
@@ -37,8 +37,20 @@ A representative can read their own company's page
 (`GET /api/enterprises/:id/profile`) before the reveal, because onboarding ends by
 handing them to it (H59). That page still lists only revealed challenges. Any other
 hidden company answers 404 to them, as it does to every attendee without
-`sponsors:manage`. The Company portal embeds that record for editing; its details
-editor previews the public header, website and description using the current draft.
+`sponsors:manage`. The Company portal opens the record below its tabs, with
+the logo and name above the website and publication state, and a ruled description
+section in the left content column. The back arrow appears only when there is a
+company list to return to, and always returns to that list within the portal.
+Planning tasks stay in one column and members plus manager tags or representative
+FAQ stay together in the other. Its details editor previews the public header,
+website and description using the current draft. Staff can edit a company's
+category, priority, representative limit and visibility in Details;
+representatives only edit their presentation.
+The tags section keeps NFC and QR actions in its heading, followed by the
+company's tags or an NFC-themed empty state, then any scanning activation notice.
+The company overview groups unfinished planning actions under To do and links
+talk summaries to Talks. Suggestions include missing profile fields and the
+organisation's text entries from the sponsor FAQ; questions remain in FAQ.
 
 ## H71 cross-company reads
 

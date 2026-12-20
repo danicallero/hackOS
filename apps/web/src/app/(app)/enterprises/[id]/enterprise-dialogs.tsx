@@ -8,8 +8,8 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { useEffect, useState } from "react";
 import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 import { CompanyMark } from "@/components/common/company-mark";
-import { Modal } from "@/components/common/modal";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
 import {
@@ -34,12 +34,11 @@ import {
 import type { Enterprise } from "../shared";
 import { LogoFields } from "./logo-fields";
 
-export type EnterpriseDialogKind = "details" | "logo" | "publication";
+export type EnterpriseDialogKind = "details" | "logo";
 
 const TITLES: Record<EnterpriseDialogKind, MessageKey> = {
   details: "enterpriseDetailsTab",
   logo: "logoTitle",
-  publication: "publicationTitle",
 };
 
 function toFormValues(e: Enterprise): EnterpriseFormValues {
@@ -60,9 +59,17 @@ function toFormValues(e: Enterprise): EnterpriseFormValues {
 /** The fields a dialog owns: saving never sends, or is blocked by, another's. */
 function dialogKeys(kind: EnterpriseDialogKind, canManage: boolean) {
   if (kind === "logo") return ["logoUrl", "logoNegativeUrl"] as const;
-  if (kind === "publication") return ["visibility", "availableFrom"] as const;
   return canManage
-    ? (["website", "description", "name", "kind", "priority", "representativeLimit"] as const)
+    ? ([
+        "website",
+        "description",
+        "name",
+        "kind",
+        "priority",
+        "representativeLimit",
+        "visibility",
+        "availableFrom",
+      ] as const)
     : (["website", "description"] as const);
 }
 
@@ -136,13 +143,13 @@ export function EnterpriseDialog({
   }
 
   return (
-    <Modal
+    <SidePanelEditor
       open={open}
       onOpenChange={async (open) => {
         if (!open && !saving && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
       }}
       title={t(TITLES[kind])}
-      size={kind === "publication" ? "sm" : "lg"}
+      size="wide"
       footer={
         // Uploads and removals apply at once, so only a typed URL needs saving.
         kind !== "logo" || isDirty ? (
@@ -159,27 +166,27 @@ export function EnterpriseDialog({
               <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
               <EnterpriseProfilePreview form={form} />
               {canManage && (
-                <div className="grid items-start gap-5 sm:grid-cols-2">
-                  <EnterpriseKindPriorityFields form={form} />
-                  <EnterpriseRepresentativeLimitField form={form} />
-                </div>
+                <>
+                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                    <EnterpriseKindPriorityFields form={form} />
+                    <EnterpriseRepresentativeLimitField form={form} />
+                  </div>
+                  <PublicationFormFields
+                    id="enterprise-publication"
+                    form={form}
+                    scheduled={scheduled}
+                    setScheduled={setScheduled}
+                  />
+                </>
               )}
             </>
           )}
           {kind === "logo" && (
             <LogoFields form={form} enterprise={enterprise} onChanged={onSaved} />
           )}
-          {kind === "publication" && (
-            <PublicationFormFields
-              id="enterprise-publication"
-              form={form}
-              scheduled={scheduled}
-              setScheduled={setScheduled}
-            />
-          )}
         </form>
       </Form>
-    </Modal>
+    </SidePanelEditor>
   );
 }
 

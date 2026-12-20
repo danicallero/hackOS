@@ -211,7 +211,7 @@ Companies workspace destination.
 
 `/sponsor-logistics` is the Company portal and the sole destination in the
 Companies workspace. Its views sit beside the title, with the open view's
-actions on the same row.
+actions on the same row. Opening a company keeps its record below that tab bar.
 
 | View (`?tab=`) | Shows |
 | --- | --- |

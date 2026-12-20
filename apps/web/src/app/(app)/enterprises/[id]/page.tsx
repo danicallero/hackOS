@@ -102,7 +102,9 @@ export default function EnterpriseDetailPage({
   if (validId && !shownError && !enterprise) {
     return (
       <>
-        {embedded && backHref && <BackLink href={backHref} label={t("enterprises")} />}
+        {embedded && backHref && (
+          <BackLink href={backHref} label={t("companies")} useOrigin={false} />
+        )}
         <SkeletonRecord />
       </>
     );
@@ -114,7 +116,9 @@ export default function EnterpriseDetailPage({
         !(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500;
       return (
         <>
-          {embedded && backHref && <BackLink href={backHref} label={t("enterprises")} />}
+          {embedded && backHref && (
+            <BackLink href={backHref} label={t("companies")} useOrigin={false} />
+          )}
           <ContextualError
             message={errorMsg || t("couldNotLoadEnterprise")}
             onRetry={transient ? () => refetch() : undefined}
@@ -124,10 +128,13 @@ export default function EnterpriseDetailPage({
     }
     return (
       <div className="space-y-6">
-        <BackLink
-          href={embedded && backHref ? backHref : "/enterprises"}
-          label={t("enterprises")}
-        />
+        {(!embedded || backHref) && (
+          <BackLink
+            href={backHref ?? "/enterprises"}
+            label={embedded ? t("companies") : t("enterprises")}
+            useOrigin={!embedded}
+          />
+        )}
         <EmptyState
           art="warning"
           title={t("enterpriseNotFoundTitle")}
@@ -137,56 +144,25 @@ export default function EnterpriseDetailPage({
     );
   }
 
+  const record = (
+    <EnterpriseRecord
+      enterprise={enterprise}
+      canManage={canManage}
+      stale={stale}
+      refetch={refetch}
+      setDialog={setDialog}
+      embedded={embedded}
+      backHref={backHref}
+      backLabel={t("companies")}
+    />
+  );
+
   return (
     <>
       {embedded ? (
-        <div className="space-y-(--page-section-gap)">
-          <EnterpriseRecord
-            enterprise={enterprise}
-            canManage={canManage}
-            stale={stale}
-            refetch={refetch}
-            setDialog={setDialog}
-            backHref={backHref}
-          />
-        </div>
+        <div className="space-y-(--page-section-gap)">{record}</div>
       ) : (
-        <PageLayout>
-          <HeroBackdrop
-            ambient={companyAmbient({
-              logoUrl: enterprise.logo_url,
-              logoNegativeUrl: enterprise.logo_negative_url,
-            })}
-            className="space-y-(--page-section-gap)"
-          >
-            <EnterpriseHeader enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
-            {stale && <StaleDataNotice onRetry={() => refetch()} />}
-            <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
-          </HeroBackdrop>
-          <div className="relative z-raised">
-            <EnterpriseOverview
-              enterprise={enterprise}
-              canManage={canManage}
-              members={
-                <MembersCard
-                  enterpriseId={enterprise.id}
-                  canManage={canManage}
-                  representativeLimit={enterprise.representative_limit}
-                />
-              }
-              tags={
-                canManage ? (
-                  <StandTagsCard
-                    enterpriseId={enterprise.id}
-                    enterpriseName={enterprise.name}
-                    scannable={enterprise.stand_scannable}
-                    onScannableChange={() => refetch()}
-                  />
-                ) : undefined
-              }
-            />
-          </div>
-        </PageLayout>
+        <PageLayout>{record}</PageLayout>
       )}
       {displayedDialog && (
         <EnterpriseDialog
@@ -209,14 +185,18 @@ function EnterpriseRecord({
   stale,
   refetch,
   setDialog,
+  embedded,
   backHref,
+  backLabel,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   stale: boolean;
   refetch: () => void;
   setDialog: (kind: EnterpriseDialogKind | null) => void;
+  embedded: boolean;
   backHref?: string;
+  backLabel: string;
 }) {
   return (
     <>
@@ -231,16 +211,19 @@ function EnterpriseRecord({
           enterprise={enterprise}
           canManage={canManage}
           onEdit={setDialog}
-          headingLevel={2}
+          headingLevel={embedded ? 2 : 1}
           backHref={backHref}
+          backLabel={backLabel}
+          embedded={embedded}
+          about={<EnterpriseAbout enterprise={enterprise} />}
         />
         {stale && <StaleDataNotice onRetry={() => refetch()} />}
-        <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
       </HeroBackdrop>
       <div className="relative z-raised">
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}
+          onEdit={() => setDialog("details")}
           members={
             <MembersCard
               enterpriseId={enterprise.id}

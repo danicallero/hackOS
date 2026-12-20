@@ -80,15 +80,15 @@ export default function CompaniesTab() {
   ) : null;
 
   if (companyId) {
+    const backHref =
+      requestedCompanyId && (canManage || companies.length > 1)
+        ? sponsorLogisticsHref("company")
+        : undefined;
     return (
       <>
         {createAction}
         <HeaderHostContext.Provider value={undefined}>
-          <EnterpriseDetailPage
-            enterpriseId={companyId}
-            embedded
-            backHref={sponsorLogisticsHref("company")}
-          />
+          <EnterpriseDetailPage enterpriseId={companyId} embedded backHref={backHref} />
         </HeaderHostContext.Provider>
         {canManage && (
           <CreateEnterpriseModal
@@ -127,7 +127,7 @@ export default function CompaniesTab() {
       ) : (
         <PageSection
           prominent
-          title={t("enterprises")}
+          title={t("companies")}
           action={
             <SearchField
               id="company-portal-search"

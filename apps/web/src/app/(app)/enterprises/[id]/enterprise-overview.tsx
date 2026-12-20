@@ -1,13 +1,17 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { PageSection } from "@/components/common/page-section";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
+import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
+import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import type { Enterprise } from "../shared";
 import { useCompanyPending } from "./company-data";
 import { PendingSections } from "./company-pending";
@@ -23,13 +27,15 @@ export function EnterpriseOverview({
   canManage,
   members,
   tags,
+  onEdit,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   members: React.ReactNode;
   tags?: React.ReactNode;
+  onEdit: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { challenges, merch, talks, items } = useCompanyPending(enterprise.id, canManage);
   const sources: { query: RecordsQuery; message: string }[] = [
     { query: challenges, message: t("couldNotLoadChallenges") },
@@ -42,17 +48,25 @@ export function EnterpriseOverview({
     async () => (await api.get<SponsorFaqResponse>("/api/sponsor-faq")).items,
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["sponsor-faq"], enabled: !canManage },
+    { resourceKey: ["sponsor-faq"] },
   );
+  const advice = faq.data?.filter((item) => item.kind === "text") ?? [];
+  const questions = faq.data?.filter((item) => item.kind === "qa") ?? [];
+  const missingDescription = !textForDisplay(
+    enterprise.description_i18n ?? enterprise.description ?? "",
+    language,
+  );
+  const talkRows = talks.data?.[0] ?? [];
+  const talkHref = sponsorLogisticsHref("schedule", enterprise.id);
 
   // Source order is the narrow layout; `lg` moves the members to a side column.
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12">
       <div className="min-w-0 space-y-10">
         {items ? (
           <PendingSections items={items} />
         ) : (
-          <PageSection prominent title={t("challenges")}>
+          <PageSection prominent title={t("pendingTitle")}>
             {failure ? (
               <SectionRecords query={failure.query} failure={failure.message} empty={null}>
                 {() => null}
@@ -64,18 +78,53 @@ export function EnterpriseOverview({
             )}
           </PageSection>
         )}
+        {talks.data && (
+          <PageSection prominent title={t("sponsorScheduleTab")}>
+            <RowList>
+              {talkRows.length ? (
+                talkRows.map(({ slot, activity }) => {
+                  const text = activity ? resolveScheduleText(activity, language) : null;
+                  return (
+                    <PageRow
+                      key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
+                      href={talkHref}
+                      title={text?.title || t("sponsorTalkUntitled")}
+                      subtitle={text?.description ?? undefined}
+                    />
+                  );
+                })
+              ) : (
+                <PageRow href={talkHref} title={t("sponsorTalkMissing")} />
+              )}
+            </RowList>
+          </PageSection>
+        )}
+        {(missingDescription || !enterprise.website || advice.length > 0) && (
+          <PageSection prominent title={t("companySuggestions")}>
+            <div className="space-y-3">
+              {missingDescription && (
+                <Button variant="link" onClick={onEdit}>
+                  {t("addDescriptionAction")}
+                </Button>
+              )}
+              {!enterprise.website && (
+                <Button variant="link" onClick={onEdit}>
+                  {t("addWebsiteAction")}
+                </Button>
+              )}
+              {advice.length > 0 && <FaqItemsDisplay items={advice} />}
+            </div>
+          </PageSection>
+        )}
       </div>
 
-      <div className="min-w-0 space-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <div className="min-w-0 space-y-10">
         {members}
-      </div>
-
-      <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-2">
         {tags}
-        {!canManage && (faq.error || faq.data?.length) ? (
+        {faq.error || questions.length > 0 ? (
           <PageSection prominent title={t("sponsorFaq")}>
             <SectionRecords query={faq} failure={t("couldNotLoadSponsorFaq")} empty={null}>
-              {(rows) => <FaqItemsDisplay items={rows} />}
+              {() => <FaqItemsDisplay items={questions} />}
             </SectionRecords>
           </PageSection>
         ) : null}

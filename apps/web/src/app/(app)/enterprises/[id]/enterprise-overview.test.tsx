@@ -39,7 +39,12 @@ const helper = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("@/hooks/use-own-helper-profile", () => ({ useHelperProfileOf: () => helper }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const enterprise = { id: 7, name: "Acme Example Labs" } as Enterprise;
+const enterprise = {
+  id: 7,
+  name: "Acme Example Labs",
+  description: "About",
+  website: "https://example.com",
+} as Enterprise;
 const challenge = (values: Record<string, unknown> = {}) => ({
   id: 3,
   title: "Build for good",
@@ -79,7 +84,12 @@ afterEach(async () => {
 const render = (canManage = false) =>
   act(async () =>
     root.render(
-      <EnterpriseOverview enterprise={enterprise} canManage={canManage} members={null} />,
+      <EnterpriseOverview
+        enterprise={enterprise}
+        canManage={canManage}
+        members={null}
+        onEdit={vi.fn()}
+      />,
     ),
   );
 const links = () => [...node.querySelectorAll("a")].map((a) => a.getAttribute("href"));
@@ -88,21 +98,25 @@ describe("what the company prepares (H73)", () => {
   const rowTexts = () =>
     [...node.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
 
-  it("gives each thing its own section, saying what is left with its deadline and where to do it", async () => {
+  it("groups pending actions with their deadline and destination", async () => {
     results.set("challenges", { data: [challenge()], error: null });
     results.set("merch", { data: [], error: null });
     await render();
     expect([...node.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
-      "challenges",
-      "sponsorMerch",
+      "pendingTitle",
+      "sponsorScheduleTab",
     ]);
-    expect(links()).toEqual(["/challenges/3", "/sponsor-logistics?tab=merch"]);
+    expect(links()).toEqual([
+      "/challenges/3",
+      "/sponsor-logistics?tab=merch",
+      "/sponsor-logistics?tab=schedule&company=7",
+    ]);
     expect(rowTexts()[0]).toContain("nextActionChallengeDescription");
     expect(rowTexts()[0]).toContain("dueDateLabel");
-    expect(rowTexts()[1]).toBe("companyMerchAdd");
+    expect(rowTexts()[1]).toContain("companyMerchAdd");
   });
 
-  it("keeps a finished company's steps, each marked done, and never asks a representative to publish (H45)", async () => {
+  it("omits completed actions and never asks a representative to publish (H45)", async () => {
     results.set("challenges", {
       data: [
         challenge({
@@ -120,8 +134,8 @@ describe("what the company prepares (H73)", () => {
     });
     await render();
     expect(node.textContent).not.toContain("nextActionChallengePublish");
-    expect(node.textContent).toContain("companyChallengeReady");
-    expect(node.textContent).toContain("pendingMerchItems");
+    expect(node.textContent).toContain("onboardingNothingToDo");
+    expect(node.textContent).not.toContain("pendingMerchItems");
   });
 
   it("asks a representative who may help teams to publish their profile (H61)", async () => {
@@ -134,13 +148,38 @@ describe("what the company prepares (H73)", () => {
     expect(node.textContent).toContain("companyHelpOff");
   });
 
+  it("separates organisation advice from FAQ questions", async () => {
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    results.set("sponsor-faq", {
+      data: [
+        {
+          kind: "text",
+          heading: { en: "Prepare your stand" },
+          body: { en: "Bring your materials." },
+        },
+        { kind: "qa", heading: { en: "When can we arrive?" }, body: { en: "At nine." } },
+      ],
+      error: null,
+    });
+    await render();
+    const suggestions = [...node.querySelectorAll("section")].find((section) =>
+      section.textContent?.includes("companySuggestions"),
+    );
+    const faq = [...node.querySelectorAll("section")].find((section) =>
+      section.textContent?.includes("sponsorFaq"),
+    );
+    expect(suggestions?.textContent).toContain("Prepare your stand");
+    expect(faq?.textContent).toContain("When can we arrive?");
+  });
+
   it("links a manager to the organisation's views, filtered by the company, without personal steps", async () => {
     results.set("challenges", { data: [], error: null });
     results.set("merch", { data: [], error: null });
     session.canOffer = true;
     helper.data = { eligible: true, published: false };
     await render(true);
-    expect(links()).toEqual(["/sponsor-logistics?tab=merch&company=7"]);
+    expect(links()).toContain("/sponsor-logistics?tab=merch&company=7");
   });
 
   it.each([

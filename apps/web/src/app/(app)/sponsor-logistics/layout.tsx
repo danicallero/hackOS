@@ -31,13 +31,13 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
   const companyTitle =
     current?.tab === "company"
       ? current.scope === "all" || ownCompanies === "several"
-        ? t("enterprises")
+        ? t("companies")
         : t("myEnterprise")
       : current && t(current.title);
 
   return (
     <PageLayout>
-      <div style={SECTION_HEADER_TRANSITION}>
+      <div className="relative z-raised" style={SECTION_HEADER_TRANSITION}>
         <PageHeader
           title={t("sponsorLogistics")}
           tabTitle={companyTitle}
@@ -51,7 +51,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
                 label:
                   view.tab === "company"
                     ? current?.scope === "all" || ownCompanies === "several"
-                      ? t("enterprises")
+                      ? t("companies")
                       : t("myEnterprise")
                     : t(view.title),
                 current: view.tab === current?.tab,

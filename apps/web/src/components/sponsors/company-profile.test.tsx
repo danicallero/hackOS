@@ -42,17 +42,32 @@ afterEach(async () => {
 const render = (value: CompanyProfile) =>
   act(async () => root.render(<CompanyView company={value} context={null} />));
 describe("company record header (H44, H55)", () => {
-  it("shows the larger company logo", async () => {
+  it("shows the enlarged company logo", async () => {
     await render(company({ logoUrl: "https://cdn.test/acme.png" }));
     expect(node.querySelector("h1")?.textContent).toBe("Acme Example Labs");
-    expect(node.querySelector(".size-16 img")?.getAttribute("src")).toBe(
+    expect(node.querySelector(".size-20 img")?.getAttribute("src")).toBe(
       "https://cdn.test/acme.png",
     );
   });
 
   it("falls back to the company's initials without a logo", async () => {
     await render(company());
-    expect(node.querySelector(".size-16")?.textContent).toBe("AL");
+    expect(node.querySelector(".size-20")?.textContent).toBe("AL");
+  });
+
+  it("groups the website and description with the company identity", async () => {
+    await render(
+      company({
+        website: "https://acme.test",
+        description: "Autonomous systems for a more resilient, sustainable world.",
+      }),
+    );
+    const header = node.querySelector('[data-slot="page-header"]')?.parentElement;
+    expect(header?.querySelector("h1")?.textContent).toBe("Acme Example Labs");
+    expect(header?.querySelector('a[href="https://acme.test"]')).not.toBeNull();
+    expect(header?.textContent).toContain(
+      "Autonomous systems for a more resilient, sustainable world.",
+    );
   });
 });
 

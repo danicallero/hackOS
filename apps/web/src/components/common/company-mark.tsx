@@ -28,7 +28,7 @@ export function CompanyMark({
       aria-hidden="true"
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-surface bg-print p-1 dark:bg-card",
-        size === "large" ? "size-16 p-2 sm:size-20" : compact ? "size-7" : "size-10",
+        size === "large" ? "size-20 p-2 sm:size-24" : compact ? "size-7" : "size-10",
       )}
     >
       {logoUrl ? (
