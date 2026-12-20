@@ -83,14 +83,8 @@ export function EditionsTab() {
   const items = data?.items ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button type="button" onClick={() => setCreating(true)}>
-          <PlusIcon aria-hidden="true" />
-          {t("editionCreate")}
-        </Button>
-      </div>
-      <ul className="divide-y">
+    <div className="space-y-2">
+      <ul className="divide-y divide-border/60 border-y border-border/60">
         {items.map((edition) => {
           const dates = [edition.startsAt, edition.endsAt]
             .filter((value): value is string => !!value)
@@ -142,6 +136,11 @@ export function EditionsTab() {
           );
         })}
       </ul>
+      {/* docs/ui-standard.md §1 T4: an editable list grows from its end. */}
+      <Button type="button" variant="ghost" className="-ml-3" onClick={() => setCreating(true)}>
+        <PlusIcon aria-hidden="true" />
+        {t("editionCreate")}
+      </Button>
 
       <CreateEditionModal
         open={creating}

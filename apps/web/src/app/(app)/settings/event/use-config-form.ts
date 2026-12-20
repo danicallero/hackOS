@@ -39,7 +39,7 @@ export function useConfigForm<V extends FieldValues>({
   const { reset, formState } = form;
   // The subscription lets react-hook-form preserve dirty values during reset.
   void formState.dirtyFields;
-  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
 
   useEffect(() => {
     if (config) reset(fromConfig(config), { keepDirtyValues: true });
@@ -59,5 +59,12 @@ export function useConfigForm<V extends FieldValues>({
     }
   }
 
-  return { form, saveState, save, ready: config !== null && status !== "error" };
+  return {
+    form,
+    save,
+    discard: () => {
+      if (config) reset(fromConfig(config));
+    },
+    ready: config !== null && status !== "error",
+  };
 }

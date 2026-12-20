@@ -130,11 +130,10 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         onSearchChange={setSearch}
         searchLabel={t(copy.search)}
         count={entries.length}
-        addLabel={t(copy.add)}
-        onAdd={openCreate}
       />
 
       <LibraryTable
+        add={{ label: t(copy.add), onClick: openCreate }}
         columns={columns}
         entries={entries}
         getName={(row) => row.name}
