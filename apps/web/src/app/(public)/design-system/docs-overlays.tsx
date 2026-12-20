@@ -19,15 +19,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -46,43 +37,6 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { type ComponentDoc, Preview } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
-
-function DialogDemo() {
-  const { t } = useLocale();
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline">{t("designSystemSampleOpen")}</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("designSystemSampleInvite")}</DialogTitle>
-          <DialogDescription className="sr-only">{t("designSystemSampleInvite")}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button>{t("designSystemSampleInvite")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export const DIALOG_DOC: ComponentDoc = {
-  purpose: "dsDocDialogPurpose",
-  usage: "dsDocDialogUsage",
-  accessibility: "dsDocDialogA11y",
-  preview: (
-    <Preview>
-      <DialogDemo />
-    </Preview>
-  ),
-  props: [
-    { name: "open / onOpenChange", type: "boolean", description: "dsPropDialogOpen" },
-    { name: "DialogTitle", type: "component", description: "dsPropDialogTitle", required: true },
-    { name: "DialogDescription", type: "component", description: "dsPropDialogDescription" },
-  ],
-  related: ["modal", "alert-modal", "sheet"],
-};
 
 function SheetDemo() {
   const { t } = useLocale();
@@ -121,7 +75,7 @@ export const SHEET_DOC: ComponentDoc = {
     },
     { name: "SheetTitle", type: "component", description: "dsPropDialogTitle", required: true },
   ],
-  related: ["side-panel-editor", "dialog"],
+  related: ["side-panel-editor", "modal"],
 };
 
 function PopoverDemo() {

@@ -58,6 +58,7 @@ const INTERNAL: Record<string, string> = {
   MobileLinkRow: "MobileRow as a link; documented on MobileRow",
   SortableItem: "needs the sortable context DragHandle documents",
   TimeGridRows: "rows of TimeGrid",
+  Dialog: "banned outside Modal and AlertModal, which wrap it and are documented",
   TimeGrid: "needs the schedule data model; the schedule pattern is its only use",
   DataTableRow: "alias of TableRow, documented with the table",
   CookieNotice: "mounted once in the root layout; it is visible on every page",

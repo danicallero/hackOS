@@ -76,7 +76,6 @@ import {
 import { FILTER_MENU_DOC, RANGE_PAGER_DOC } from "./docs-navigation";
 import {
   COMMAND_DOC,
-  DIALOG_DOC,
   DISCLOSURE_DOC,
   DROPDOWN_MENU_DOC,
   POPOVER_DOC,
@@ -132,7 +131,6 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   toast: TOAST_DOC,
   "page-section": PAGE_SECTION_DOC,
   surface: SURFACE_DOC,
-  dialog: DIALOG_DOC,
   sheet: SHEET_DOC,
   popover: POPOVER_DOC,
   "dropdown-menu": DROPDOWN_MENU_DOC,

@@ -98,7 +98,6 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("overlays", "alert-modal", "AlertModal"),
   component("overlays", "side-panel-editor", "SidePanelEditor"),
   component("overlays", "tooltip", "Tooltip"),
-  component("overlays", "dialog", "Dialog"),
   component("overlays", "sheet", "Sheet"),
   component("overlays", "popover", "Popover"),
   component("overlays", "dropdown-menu", "DropdownMenu"),
