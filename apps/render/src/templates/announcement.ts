@@ -1,5 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import type { BrandAsset, BrandStage } from "../brand/library.js";
+import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -7,39 +7,91 @@ const DURATION = 8;
 const STILL_AT = 4;
 const EXIT_AT = 7.2;
 const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
+const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /**
- * #1420: the announcement and registration piece. Text stays on the left or on top and
- * the scene (the Coruña galleries, Emilia and the gulls) takes the rest, so every format
- * gets its own hierarchy instead of a crop of one image. Text and Emilia leave before the
- * end and the scenery only moves in whole cycles, so screens can loop it without a jump.
+ * #1420: the registration announcement (waitlist, registration open, last places,
+ * acceptances), drawn like the 2027 registration poster: the lockup with its edition tag,
+ * the headline in a speech bubble, the key facts with icons, the web address and a ribbon,
+ * with Emilia on the red streetlight and the mascots of past editions around her. Every
+ * word comes from the request. Text and cast leave before the end and the ribbon and the
+ * gulls move in whole cycles, so screens can loop the MP4.
  */
 export const announcementTemplate: CampaignTemplate = {
   id: "announcement",
   version: 1,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
-  requiredFields: ["headline", "dates"],
-  optionalFields: ["kicker", "place", "cta"],
-  fieldMaxLength: { headline: 90, kicker: 40, dates: 40, place: 60, cta: 40 },
+  requiredFields: ["headline"],
+  optionalFields: ["edition", "lead", "place", "dates", "people", "duration", "cta", "ribbon"],
+  fieldMaxLength: {
+    headline: 60,
+    edition: 24,
+    lead: 140,
+    place: 48,
+    dates: 40,
+    people: 32,
+    duration: 32,
+    cta: 40,
+    ribbon: 80,
+  },
   compose: composeAnnouncement,
 };
 
+type CastName = "emilia" | "crabLaptop" | "shrimp" | "scallop" | "octopus" | "streetlight";
+
+/**
+ * One drawing in the scene. Positions are shares of the frame (`x` of the width from the
+ * left, `y` of the height from the bottom, to the drawing's center and its base); `size`
+ * is the drawing's height in units. `behind` puts it under the ribbon.
+ */
+interface Placement {
+  name: CastName;
+  x: number;
+  y: number;
+  size: number;
+  behind?: boolean;
+}
+
 /**
  * Sizes are in `unit`, a hundredth of the short side. `side` puts the text in a column
- * with Emilia beside it; `stack` puts the text over the scene.
+ * with the scene beside it; `stack` puts the text over the scene.
  */
-interface Layout {
+export interface Layout {
   unit: number;
   /** Text grows in tall formats, which have far more room below the logo. */
   text: number;
   arrangement: "side" | "stack";
   /** Share of the width the text column may use, from the left edge. */
   textWidth: number;
+  /** Share of the height, from the bottom, the text must stay above. */
+  textFloor: number;
+  /** Where the ribbon crosses, as a share of the height from the bottom. */
+  ribbonAt: number;
   headline: number;
-  galleryHeight: number;
-  emiliaHeight: number;
+  cast: readonly Placement[];
 }
+
+const LANDSCAPE_CAST: readonly Placement[] = [
+  { name: "streetlight", x: 0.8, y: -0.18, size: 92 },
+  { name: "octopus", x: 0.47, y: -0.06, size: 26, behind: true },
+  { name: "crabLaptop", x: 0.62, y: 0.02, size: 27 },
+  { name: "scallop", x: 0.95, y: 0.02, size: 16 },
+];
+
+const SQUARE_CAST: readonly Placement[] = [
+  { name: "streetlight", x: 0.86, y: -0.12, size: 52 },
+  { name: "octopus", x: 0.12, y: -0.07, size: 22, behind: true },
+  { name: "crabLaptop", x: 0.55, y: 0.02, size: 22 },
+  { name: "scallop", x: 0.33, y: 0.02, size: 12 },
+];
+
+const PORTRAIT_CAST: readonly Placement[] = [
+  { name: "streetlight", x: 0.74, y: -0.06, size: 70 },
+  { name: "octopus", x: 0.15, y: -0.03, size: 26, behind: true },
+  { name: "crabLaptop", x: 0.42, y: 0.03, size: 24 },
+  { name: "scallop", x: 0.94, y: 0.03, size: 13 },
+];
 
 export function announcementLayout({ width, height }: CampaignFormat): Layout {
   const unit = Math.min(width, height) / 100;
@@ -49,10 +101,11 @@ export function announcementLayout({ width, height }: CampaignFormat): Layout {
       unit,
       text: 1,
       arrangement: "side",
-      textWidth: 0.56,
-      headline: 8.5,
-      galleryHeight: 0.2 * height,
-      emiliaHeight: 0.56 * height,
+      textWidth: 0.58,
+      textFloor: 0.24,
+      ribbonAt: 0.15,
+      headline: 7,
+      cast: LANDSCAPE_CAST,
     };
   }
   if (ratio > 0.9) {
@@ -60,26 +113,38 @@ export function announcementLayout({ width, height }: CampaignFormat): Layout {
       unit,
       text: 1,
       arrangement: "side",
-      textWidth: 0.6,
-      headline: 7.2,
-      galleryHeight: 0.14 * height,
-      emiliaHeight: 0.34 * height,
+      textWidth: 0.62,
+      textFloor: 0.27,
+      ribbonAt: 0.17,
+      headline: 6.2,
+      cast: SQUARE_CAST,
     };
   }
+  const tall = ratio < 0.65;
   return {
     unit,
-    text: ratio < 0.65 ? 1.25 : 1,
+    text: tall ? 1.35 : 1,
     arrangement: "stack",
     textWidth: 1,
-    headline: 10.5,
-    galleryHeight: 0.12 * height,
-    emiliaHeight: 0.21 * height,
+    textFloor: tall ? 0.42 : 0.4,
+    ribbonAt: tall ? 0.31 : 0.3,
+    headline: 8,
+    cast: PORTRAIT_CAST,
   };
 }
 
 /** Long headlines shrink, down to 60 %, so they keep about the same number of lines. */
 export function headlineScale(headline: string): number {
-  return Math.min(1, Math.max(0.6, Math.sqrt(28 / Math.max(1, headline.length))));
+  return Math.min(1, Math.max(0.6, Math.sqrt(24 / Math.max(1, headline.length))));
+}
+
+/** Arvo Bold capitals are about this wide, as a share of the font size. */
+const CAPITAL_WIDTH = 0.76;
+
+/** The headline's font size: its scale, capped so the longest word fits on one line. */
+export function headlineSize(headline: string, base: number, lineWidth: number): number {
+  const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length));
+  return Math.min(base * headlineScale(headline), lineWidth / (longest * CAPITAL_WIDTH));
 }
 
 const px = (value: number) => `${Math.round(value)}px`;
@@ -90,27 +155,91 @@ function img(brand: BrandStage, asset: BrandAsset, boxHeight: number, extra = ""
   return `<img src="${placed.src}" width="${Math.round(boxWidth)}" height="${Math.round(boxHeight)}" alt=""${extra} />`;
 }
 
-/** The galleries of the Marina, side by side across the whole width, as the ground. */
-function galleries(brand: BrandStage, frameWidth: number, height: number): string {
-  const { gallery1, gallery3 } = brand.library.illustrations;
-  const facades = [gallery1, gallery3].filter((asset): asset is BrandAsset => Boolean(asset));
-  const tiles: string[] = [];
-  let covered = 0;
-  for (let i = 0; covered < frameWidth; i++) {
-    const asset = facades[i % facades.length]!;
-    covered += (height * asset.width) / asset.height;
-    tiles.push(img(brand, asset, height));
-  }
-  return tiles.join("");
+function castAsset(library: BrandLibrary, name: CastName): BrandAsset {
+  const asset =
+    name === "streetlight" ? library.illustrations.streetlight : library.characters[name];
+  if (!asset) throw new Error(`${library.id} has no ${name}`);
+  return asset;
 }
 
-function textBlock(fields: Record<string, string>): string {
-  const kicker = fields.kicker ? `<p id="kicker" class="in">${escapeHtml(fields.kicker)}</p>` : "";
-  const place = fields.place ? `<span>${escapeHtml(fields.place)}</span>` : "";
+/** How tall Emilia on the streetlight is, as a share of the streetlight's height. */
+const EMILIA_ON_LIGHT = 0.34;
+/** Where the streetlight's left arm is, as shares of its width and height. */
+const ARM = { x: 0.16, y: 0.9 };
+
+/**
+ * Emilia stands on the streetlight's left arm, so she moves with it. When the text sits
+ * above the scene, the streetlight shrinks until her head stays under the text.
+ */
+export function streetlightHeight(format: CampaignFormat, layout: Layout, placement: Placement) {
+  const wanted = placement.size * layout.unit;
+  if (layout.arrangement === "side") return wanted;
+  const room = format.height * (layout.textFloor - placement.y) - layout.unit * 2;
+  return Math.min(wanted, room / (ARM.y + EMILIA_ON_LIGHT));
+}
+
+function streetlight(brand: BrandStage, height: number): string {
+  const { library } = brand;
+  const light = castAsset(library, "streetlight");
+  const width = (height * light.width) / light.height;
+  const emilia = img(brand, castAsset(library, "emilia"), height * EMILIA_ON_LIGHT);
+  return `<div class="post" style="width:${px(width)}">${img(brand, light, height)}<div class="emilia" style="left:${px(width * ARM.x)};bottom:${px(height * ARM.y)}">${emilia}</div></div>`;
+}
+
+function scene(input: TemplateInput, layout: Layout, behind: boolean): string {
+  const { brand, format } = input;
+  const { unit } = layout;
+  return layout.cast
+    .filter((placement) => Boolean(placement.behind) === behind)
+    .map((placement, index) => {
+      const body =
+        placement.name === "streetlight"
+          ? streetlight(brand, streetlightHeight(format, layout, placement))
+          : img(brand, castAsset(brand.library, placement.name), placement.size * unit);
+      const left = placement.x * format.width;
+      const bottom = placement.y * format.height;
+      const delay = 300 + index * 180;
+      return `<div class="actor" style="left:${px(left)};bottom:${px(bottom)};animation-delay:${delay}ms, ${EXIT_AT}s">${body}</div>`;
+    })
+    .join("");
+}
+
+const ICONS: Record<string, string> = {
+  place:
+    '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  dates: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  people:
+    '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.8 3.5 6"/>',
+  duration: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+};
+
+function facts(fields: Record<string, string>): string {
+  const items = ["place", "dates", "people", "duration"]
+    .filter((name) => fields[name])
+    .map(
+      (name) =>
+        `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg><span>${escapeHtml(fields[name] ?? "")}</span></li>`,
+    );
+  return items.length > 0 ? `<ul id="facts" class="in">${items.join("")}</ul>` : "";
+}
+
+function ribbon(text: string | undefined): string {
+  if (!text) return "";
+  const run = `<span>${escapeHtml(text)}</span>`.repeat(6);
+  return `<div id="ribbon"><div id="track"><div>${run}</div><div>${run}</div></div></div>`;
+}
+
+function textBlock(input: TemplateInput, layout: Layout): string {
+  const { brand, fields } = input;
+  const logo = img(brand, brand.library.logos["horizontal-cream"]!, layout.unit * layout.text * 5);
+  const shrimp = img(brand, castAsset(brand.library, "shrimp"), layout.unit * layout.text * 9);
+  const edition = fields.edition ? `<span id="edition">${escapeHtml(fields.edition)}</span>` : "";
+  const lead = fields.lead ? `<p id="lead" class="in">${escapeHtml(fields.lead)}</p>` : "";
   const cta = fields.cta ? `<p id="cta" class="in"><span>${escapeHtml(fields.cta)}</span></p>` : "";
-  return `${kicker}
-          <h1 id="headline" class="in">${escapeHtml(fields.headline ?? "")}</h1>
-          <p id="details" class="in"><span>${escapeHtml(fields.dates ?? "")}</span>${place}</p>
+  return `<div id="header"><div id="badge">${logo}</div>${edition}<div id="shrimp">${shrimp}</div></div>
+          <h1 id="bubble" class="in"><span>${escapeHtml(fields.headline ?? "")}</span></h1>
+          ${lead}
+          ${facts(fields)}
           ${cta}`;
 }
 
@@ -121,75 +250,108 @@ function styles(input: TemplateInput, layout: Layout): string {
   const t = unit * layout.text;
   const p = brand.library.palette;
   const textRight = width - layout.textWidth * width;
-  const textBottom =
-    layout.arrangement === "side"
-      ? layout.galleryHeight + unit * 4
-      : layout.galleryHeight + layout.emiliaHeight + unit * 3;
-  const headline = t * layout.headline * headlineScale(fields.headline ?? "");
+  const textLeft = safe.left;
+  const textRightEdge = width - Math.max(safe.right, textRight);
+  const headline = headlineSize(
+    fields.headline ?? "",
+    t * layout.headline,
+    textRightEdge - textLeft - t * 8.4,
+  );
   return `
       ${brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${p.navy}; }
+      html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${p.sky}; }
       img { display: block; }
-      #scene, #cast, #content { position: absolute; inset: 0; }
-      #ground { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-end; }
-      #cloud { position: absolute; top: ${px(safe.top * 0.6)}; right: ${px(-unit * 6)}; opacity: 0.92;
-        animation: drift 4s ease-in-out 2 alternate both; }
-      #gull { position: absolute; top: ${px(safe.top + unit * 14)}; right: ${px(safe.right + unit * 4)};
-        animation: bob 1s ease-in-out 8 alternate both; }
-      #gull img + img { position: absolute; inset: 0; animation: flap 500ms linear 16 both; }
-      #emilia { position: absolute; right: ${px(safe.right + unit * 2)}; bottom: ${px(layout.galleryHeight - unit)};
-        animation: out 600ms ease-in ${EXIT_AT}s forwards; }
-      #emilia img { transform-origin: 50% 100%;
-        animation: hop 900ms ${EASE_OUT} 400ms both, sway 2.8s ease-in-out 1.6s 2; }
+      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, #edf4fb 0%, #dcedfc 45%, ${p.sky} 100%); }
+      #facade { position: absolute; right: ${px(-unit * 4)}; bottom: ${px(height * layout.ribbonAt)}; opacity: 0.55; }
+      #back, #front, #content { position: absolute; inset: 0; }
+      .actor { position: absolute; transform: translateX(-50%);
+        animation: pop 900ms ${POP} both, out 600ms ease-in forwards; }
+      .post { position: relative; }
+      .emilia { position: absolute; transform-origin: 50% 100%; animation: sway 2.8s ease-in-out 1.6s 2; }
+      .gull { position: absolute; animation: bob 1s ease-in-out 8 alternate both; }
+      .gull img + img { position: absolute; inset: 0; animation: flap 500ms linear 16 both; }
+      #ribbon { position: absolute; left: ${px(-width * 0.1)}; width: ${px(width * 1.2)};
+        bottom: ${px(height * layout.ribbonAt)}; transform: rotate(-3deg); overflow: hidden;
+        background: ${p.cream}; border-block: ${px(unit * 0.5)} solid ${p.navy}; }
+      #track { display: flex; width: max-content; animation: run ${DURATION}s linear both; }
+      #track > div { display: flex; }
+      #ribbon span { padding: ${px(unit * 1.2)} 0; font: 800 ${px(t * 2.6)}/1 Inter, sans-serif;
+        text-transform: uppercase; letter-spacing: 0.04em; color: ${p.navy}; white-space: nowrap; }
+      #ribbon span::after { content: "·"; margin: 0 ${px(unit * 1.6)}; }
       #text {
         position: absolute;
         top: ${px(safe.top)}; left: ${px(safe.left)};
         right: ${px(Math.max(safe.right, textRight))};
-        bottom: ${px(Math.max(safe.bottom, textBottom))};
+        bottom: ${px(Math.max(safe.bottom, height * layout.textFloor))};
         display: flex; flex-direction: column; align-items: flex-start;
-        gap: ${px(t * 2.6)};
-        color: ${p.cream};
+        gap: ${px(t * 2.4)};
+        color: ${p.navy};
         font-family: Inter, sans-serif;
         animation: out 600ms ease-in ${EXIT_AT}s forwards;
       }
-      #logo { margin-bottom: auto; animation: fall 700ms ${EASE_OUT} both; }
-      #kicker { font-weight: 700; font-size: ${px(t * 3.1)}; letter-spacing: 0.08em; text-transform: uppercase; color: ${p.yellow}; }
-      #headline { font-family: Arvo, serif; font-weight: 700; font-size: ${px(headline)}; line-height: 1.06; overflow-wrap: anywhere; }
-      #details { display: flex; flex-direction: column; font-size: ${px(t * 3.5)}; line-height: 1.25; color: ${p.sky}; }
-      #details span:first-child { font-weight: 700; }
-      #cta span { display: inline-block; padding: ${px(t * 1.4)} ${px(t * 3)}; border-radius: 999px;
-        background: ${p.yellow}; color: ${p.navy}; font-weight: 700; font-size: ${px(t * 3.1)}; }
+      #header { position: relative; display: flex; align-items: center; animation: fall 700ms ${EASE_OUT} both; }
+      #badge { background: ${p.navy}; padding: ${px(t * 1.6)} ${px(t * 2.6)}; border-radius: ${px(t * 1.4)}; }
+      #edition { margin-left: ${px(t * 1.2)}; padding: ${px(t * 0.9)} ${px(t * 3)} ${px(t * 0.9)} ${px(t * 1.8)};
+        background: ${p.red}; color: ${p.cream}; font-weight: 800; font-size: ${px(t * 2.4)};
+        text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
+        clip-path: polygon(0 0, calc(100% - ${px(t * 1.6)}) 0, 100% 50%, calc(100% - ${px(t * 1.6)}) 100%, 0 100%, ${px(t * 0.8)} 50%); }
+      #shrimp { position: absolute; right: ${px(-t * 9)}; top: ${px(-t * 6.6)};
+        animation: perch 800ms ${POP} 900ms both; }
+      #bubble { position: relative; max-width: 100%; padding: ${px(t * 2.6)} ${px(t * 4.2)};
+        background: ${p.cream}; border-radius: ${px(t * 7)};
+        font: 700 ${px(headline)}/1.08 Arvo, serif; text-transform: uppercase; text-align: center;
+        overflow-wrap: break-word; box-shadow: 0 ${px(unit * 0.6)} 0 rgba(3, 8, 70, 0.08); }
+      #bubble::after { content: ""; position: absolute; right: ${px(t * 9)}; bottom: ${px(-t * 3.4)};
+        border-left: ${px(t * 2.4)} solid transparent; border-right: ${px(t * 2.4)} solid transparent;
+        border-top: ${px(t * 4)} solid ${p.cream}; transform: skewX(-28deg); }
+      #lead { max-width: 34em; font-size: ${px(t * 3)}; line-height: 1.35; font-weight: 500; }
+      #facts { list-style: none; display: flex; flex-wrap: wrap; max-width: ${px(t * 74)};
+        gap: ${px(t * 1.4)} ${px(t * 4)}; font: 700 ${px(t * 3)}/1.2 Arvo, serif; }
+      #facts li { display: flex; align-items: center; gap: ${px(t * 1.2)}; }
+      #facts svg { width: ${px(t * 3.4)}; height: ${px(t * 3.4)}; flex: none; fill: none; stroke: ${p.navy};
+        stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      #cta span { display: inline-block; padding: ${px(t * 1.5)} ${px(t * 3.4)}; border-radius: 999px;
+        background: ${p.navy}; color: ${p.cream}; font-weight: 700; font-size: ${px(t * 3)}; }
       .in { animation: rise 800ms ${EASE_OUT} both; }
-      #kicker { animation-delay: 250ms; }
-      #headline { animation-delay: 450ms; }
-      #details { animation-delay: 750ms; }
-      #cta { animation-delay: 1000ms; }
+      #bubble { animation: bubble 700ms ${POP} 250ms both; transform-origin: 75% 100%; }
+      #lead { animation-delay: 550ms; }
+      #facts { animation-delay: 700ms; }
+      #cta { animation-delay: 900ms; }
       @keyframes rise { from { opacity: 0; transform: translateY(${px(unit * 4)}); } to { opacity: 1; transform: none; } }
       @keyframes fall { from { opacity: 0; transform: translateY(${px(-unit * 3)}); } to { opacity: 1; transform: none; } }
-      @keyframes hop { from { opacity: 0; transform: translateY(40%) scale(0.9); } to { opacity: 1; transform: none; } }
-      @keyframes sway { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+      @keyframes bubble { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+      @keyframes pop { from { opacity: 0; transform: translate(-50%, 30%); } to { opacity: 1; transform: translateX(-50%); } }
+      @keyframes perch { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: none; } }
+      @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
       @keyframes out { to { opacity: 0; } }
-      @keyframes drift { from { transform: translateX(0); } to { transform: translateX(${px(-unit * 8)}); } }
+      @keyframes run { to { transform: translateX(-50%); } }
       @keyframes bob { from { transform: translateY(0); } to { transform: translateY(${px(unit * 1.5)}); } }
       @keyframes flap { 0%, 50% { opacity: 0; } 50.01%, 100% { opacity: 1; } }`;
+}
+
+function gulls(input: TemplateInput, layout: Layout): string {
+  const { brand, format } = input;
+  const { seagullWingsUp, seagullWingsDown } = brand.library.illustrations;
+  const size = layout.unit * 7;
+  const side = layout.arrangement === "side";
+  const top = side
+    ? format.safe.top + layout.unit * 2
+    : format.height * (1 - layout.textFloor) + layout.unit * 2;
+  const left = format.width * (side ? 0.5 : 0.3);
+  return `<div class="gull" style="left:${px(left)};top:${px(top)}">${img(brand, seagullWingsUp!, size)}${img(brand, seagullWingsDown!, size)}</div>`;
 }
 
 function composeAnnouncement(input: TemplateInput): string {
   const { format, locale, brand, fields } = input;
   const { width, height } = format;
   const layout = announcementLayout(format);
-  const { unit } = layout;
-  const { logos, characters, illustrations } = brand.library;
   const clip = (id: string, track: number, body: string) =>
     `<div id="${id}" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="${track}">${body}</div>`;
-  const scene = `<div id="cloud">${img(brand, illustrations.cloud!, unit * 16)}</div>
-        <div id="gull">${img(brand, illustrations.seagullWingsUp!, unit * 9)}${img(brand, illustrations.seagullWingsDown!, unit * 9)}</div>
-        <div id="ground">${galleries(brand, width, layout.galleryHeight)}</div>`;
-  const cast = `<div id="emilia">${img(brand, characters.emiliaWave!, layout.emiliaHeight)}</div>`;
+  const facade = `<div id="facade">${img(brand, brand.library.illustrations.gallery2!, height * 0.62)}</div>`;
+  const back = `<div id="sky"></div>${facade}${gulls(input, layout)}${scene(input, layout, true)}${ribbon(fields.ribbon)}`;
   const content = `<div id="text">
-          <div id="logo">${img(brand, logos["horizontal-cream"]!, unit * layout.text * 6)}</div>
-          ${textBlock(fields)}
+          ${textBlock(input, layout)}
         </div>`;
 
   return `<!doctype html>
@@ -202,8 +364,8 @@ function composeAnnouncement(input: TemplateInput): string {
   </head>
   <body>
     <div id="root" data-composition-id="main" data-no-timeline data-start="0" data-duration="${DURATION}" data-width="${width}" data-height="${height}">
-      ${clip("scene", 0, scene)}
-      ${clip("cast", 1, cast)}
+      ${clip("back", 0, back)}
+      ${clip("front", 1, scene(input, layout, false))}
       ${clip("content", 2, content)}
     </div>
   </body>

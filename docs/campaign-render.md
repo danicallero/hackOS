@@ -44,7 +44,7 @@ git named by `HACKOS_BRAND_DIR`:
 | Folder | Files | Source |
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
-| `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png` | The organization's design pack |
+| `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 
 `HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
@@ -58,28 +58,35 @@ the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
 ### `announcement`
 
-The registration or news piece: the cream HackUDC lockup, the text, and a scene with the
-Coruña galleries along the bottom, Emilia waving, a cloud and a flying gull.
+The registration piece (waitlist, registration open, acceptances, last places), drawn like
+the 2027 registration poster: the cream lockup on navy with the red edition tag, the
+headline in a speech bubble, the key facts with icons, the web address and a ribbon of
+running text. Behind it the Marina galleries; in front Emilia on the red streetlight with
+the mascots of past editions (Rosalía the scallop, Manuel the octopus, Arsenio the laptop
+crab and Castelao the shrimp) and a flying gull.
 
-| Field | Required | Max | Shown as |
-|---|---|---|---|
-| `headline` | yes | 90 | Arvo title; past 28 characters it shrinks, down to 60 % at 90 |
-| `dates` | yes | 40 | First detail line |
-| `kicker` | no | 40 | Small capitals above the title |
-| `place` | no | 60 | Second detail line |
-| `cta` | no | 40 | Pill under the details (a web address, say) |
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 60 | Arvo capitals in the bubble; past 24 characters it shrinks, and the longest word always fits on a line |
+| `edition` | 24 | Red tag beside the lockup |
+| `lead` | 140 | Paragraph under the bubble |
+| `place`, `dates`, `people`, `duration` | 48, 40, 32, 32 | Facts with a pin, calendar, people and clock icon |
+| `cta` | 40 | Navy pill (a web address, say) |
+| `ribbon` | 80 | Text repeated along a tilted band that scrolls |
 
-A field over its maximum is refused before the engine starts, like an unknown one. The
-text is the request's, in its language; the template adds no copy of its own.
+A field over its maximum is refused before the engine starts, like an unknown one; a
+field left out is not drawn. The text is the request's, in its language; the template adds
+no copy of its own.
 
 - **Layout per format.** `x-landscape`, `screen` and `square` put the text in a left
-  column with Emilia beside it on the galleries; `instagram-post`, `story` and
-  `screen-vertical` put the text over the scene, and the two tall ones set it 25 % larger.
-  The text always stays inside the format's safe zone; only the scenery reaches the edges.
-- **8 seconds.** Logo and text come in during the first two, Emilia hops in and sways, and
-  the still is taken at 4 s. From 7.2 s text and Emilia fade out, and the cloud and the
-  gull only move in whole cycles, so the last frame matches the first and a screen can
-  loop the MP4.
+  column with the streetlight and Emilia beside it; `instagram-post`, `story` and
+  `screen-vertical` put the text over the scene, shrink the streetlight until Emilia stays
+  under the text, and the two tall ones set the text 35 % larger. The text always stays
+  inside the format's safe zone; only the scenery reaches the edges.
+- **8 seconds.** The lockup, bubble, facts and address come in during the first second,
+  the cast pops up and Emilia sways; the still is taken at 4 s. From 7.2 s text and cast
+  fade out, the ribbon has scrolled exactly one copy of its text and the gull has flapped
+  whole cycles, so the last frame matches the first and a screen can loop the MP4.
 
 ## Running it
 
@@ -96,9 +103,10 @@ pnpm --filter @hackos/render render \
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template announcement --format screen --locale es --output mp4 \
-  --field kicker="Inscripciones abiertas" --field headline="36 horas para construir lo que quieras" \
-  --field dates="12-14 de marzo de 2027" --field place="Facultad de Informática, A Coruña" \
-  --field cta=hackudc.com --out renders/announcement-screen.mp4
+  --field edition="5ª edición" --field headline="¡Inscripciones abiertas!" \
+  --field place="Facultad de Informática (UDC)" --field dates="26-28 de febrero de 2027" \
+  --field people="500 hackers" --field duration="36 horas" --field cta=hackudc.com \
+  --field ribbon="Inscripciones abiertas · Únete ahora" --out renders/announcement-screen.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
@@ -126,7 +134,9 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
-- The sponsor template comes in its own PR; `sample` stays as a neutral smoke test.
+- The sponsor, places-left counter and information templates come in their own PRs, as
+  do a QR code, the organizer and partner logos and a 1.91:1 format for LinkedIn and link
+  previews; `sample` stays as a neutral smoke test.
 - A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
   PRs; today the PNG is the still at 4 s.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

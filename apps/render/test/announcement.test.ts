@@ -10,14 +10,20 @@ import {
   announcementLayout,
   announcementTemplate,
   headlineScale,
+  headlineSize,
+  streetlightHeight,
 } from "../src/templates/announcement.js";
 
 const fields = {
-  kicker: "Inscricións abertas",
-  headline: "36 horas para <construír> o que queiras",
-  dates: "12-14 de marzo de 2027",
-  place: "Facultade de Informática & A Coruña",
+  edition: "5ª edición",
+  headline: "Inscricións <abertas>!",
+  lead: "Demostra as túas habilidades & conecta con empresas.",
+  place: "Facultade de Informática (UDC)",
+  dates: "26-28 de febreiro de 2027",
+  people: "500 hackers",
+  duration: "36 horas",
   cta: "hackudc.com",
+  ribbon: "Inscricións abertas · Únete agora",
 };
 
 function compose(formatId: CampaignFormatId, input: Record<string, string> = fields) {
@@ -34,20 +40,27 @@ function compose(formatId: CampaignFormatId, input: Record<string, string> = fie
 
 /** The px value a CSS rule gives one property of `#id`. */
 function cssPx(html: string, id: string, property: string): number {
-  const rule = new RegExp(`#${id} \\{[^}]*?\\b${property}: (\\d+)px`).exec(html);
+  const rule = new RegExp(`#${id} \\{[^}]*?\\b${property}: (-?\\d+)px`).exec(html);
   if (!rule) throw new Error(`No ${property} on #${id}`);
   return Number(rule[1]);
 }
 
-// #1420: the announcement piece in the six formats.
+const streetlightOf = (formatId: CampaignFormatId) => {
+  const layout = announcementLayout(CAMPAIGN_FORMATS[formatId]);
+  const placement = layout.cast.find(({ name }) => name === "streetlight");
+  if (!placement) throw new Error(`No streetlight in ${formatId}`);
+  return { layout, placement };
+};
+
+// #1420: the registration announcement in the six formats.
 describe("announcement template", () => {
   it.each([
     ["x-landscape", "side", 1],
     ["screen", "side", 1],
     ["square", "side", 1],
     ["instagram-post", "stack", 1],
-    ["story", "stack", 1.25],
-    ["screen-vertical", "stack", 1.25],
+    ["story", "stack", 1.35],
+    ["screen-vertical", "stack", 1.35],
   ] as const)("lays %s out as %s with text at %s×", (formatId, arrangement, text) => {
     expect(announcementLayout(CAMPAIGN_FORMATS[formatId])).toMatchObject({ arrangement, text });
   });
@@ -61,68 +74,91 @@ describe("announcement template", () => {
     expect(cssPx(html, "text", "bottom")).toBeGreaterThanOrEqual(safe.bottom);
   });
 
-  it("leaves Emilia room beside the text column when they share a row", () => {
-    const format = CAMPAIGN_FORMATS.square;
-    const layout = announcementLayout(format);
-    const emiliaWidth =
-      (layout.emiliaHeight * HACKUDC_2027.characters.emiliaWave!.width) /
-      HACKUDC_2027.characters.emiliaWave!.height;
-    const emiliaLeft = format.width - format.safe.right - layout.unit * 2 - emiliaWidth;
-    expect(layout.textWidth * format.width).toBeLessThan(emiliaLeft);
+  it.each([
+    "instagram-post",
+    "story",
+    "screen-vertical",
+  ] as const)("keeps Emilia under the text in %s", (formatId) => {
+    const format = CAMPAIGN_FORMATS[formatId];
+    const { layout, placement } = streetlightOf(formatId);
+    // Emilia stands at 90 % of the streetlight's height and is 34 % of it tall.
+    const emiliaTop =
+      placement.y * format.height + streetlightHeight(format, layout, placement) * (0.9 + 0.34);
+    expect(emiliaTop).toBeLessThanOrEqual(format.height * layout.textFloor);
+  });
+
+  it.each([
+    "square",
+    "x-landscape",
+    "screen",
+  ] as const)("puts Emilia beside the text column in %s", (formatId) => {
+    const format = CAMPAIGN_FORMATS[formatId];
+    const { layout, placement } = streetlightOf(formatId);
+    const light = HACKUDC_2027.illustrations.streetlight!;
+    const lightWidth = (streetlightHeight(format, layout, placement) * light.width) / light.height;
+    const emiliaLeft = placement.x * format.width - lightWidth / 2 + lightWidth * 0.16;
+    expect(emiliaLeft).toBeGreaterThan(layout.textWidth * format.width);
+  });
+
+  it("sizes the headline so its longest word fits on a line", () => {
+    expect(headlineSize("REGISTRATION IS OPEN!", 100, 900)).toBeCloseTo(900 / (12 * 0.76));
+    expect(headlineSize("HackUDC", 100, 900)).toBe(100);
+    expect(headlineScale("HackUDC 2027")).toBe(1);
+    expect(headlineScale("a".repeat(60))).toBeCloseTo(Math.sqrt(0.4));
   });
 
   it("escapes every field and marks the language", () => {
     const { html } = compose("instagram-post");
     expect(html).toContain('<html lang="gl">');
-    expect(html).toContain("36 horas para &lt;construír&gt; o que queiras");
-    expect(html).toContain("Facultade de Informática &amp; A Coruña");
-    expect(html).not.toContain("<construír>");
+    expect(html).toContain("Inscricións &lt;abertas&gt;!");
+    expect(html).toContain("Demostra as túas habilidades &amp; conecta con empresas.");
+    expect(html).not.toContain("<abertas>");
     expect(html).not.toContain("<script");
   });
 
-  it("drops the optional lines it was not given", () => {
-    const { html } = compose("story", { headline: "HackUDC 2027", dates: "12-14 de marzo" });
-    expect(html).not.toContain('id="kicker"');
-    expect(html).not.toContain('id="cta"');
-    expect(html).toContain('<p id="details" class="in"><span>12-14 de marzo</span></p>');
+  it("shows each fact it was given with its icon, and only those", () => {
+    const { html } = compose("square", { headline: "HackUDC", dates: "26-28 Feb", people: "500" });
+    expect(html.match(/<li><svg/g)).toHaveLength(2);
+    expect(html).toContain("<span>26-28 Feb</span>");
+    expect(html).not.toContain("Facultade");
   });
 
-  it("shrinks long headlines, never below 60 %", () => {
-    expect(headlineScale("HackUDC 2027")).toBe(1);
-    expect(headlineScale("a".repeat(56))).toBeCloseTo(Math.SQRT1_2);
-    expect(headlineScale("a".repeat(90))).toBeCloseTo(0.6);
+  it("drops the optional parts it was not given", () => {
+    const { html } = compose("story", { headline: "HackUDC 2027" });
+    for (const id of ["edition", "lead", "facts", "cta", "ribbon"]) {
+      expect(html).not.toContain(`id="${id}"`);
+    }
   });
 
-  it("uses the official cream lockup, Emilia, the gulls and the galleries", () => {
+  it("uses the lockup, Emilia on the streetlight, the past mascots and the galleries", () => {
     const { brand } = compose("screen");
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
-    expect(art).toEqual([
-      "repo:apps/web/public/errors/nube.png",
-      "brand-dir:illustrations/seagull-wings-up.svg",
+    expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
+      "brand-dir:characters/crab-laptop.png",
+      "brand-dir:characters/emilia.png",
+      "brand-dir:characters/octopus.png",
+      "brand-dir:characters/scallop.png",
+      "brand-dir:characters/shrimp.png",
+      "brand-dir:illustrations/gallery-2.svg",
       "brand-dir:illustrations/seagull-wings-down.svg",
-      "brand-dir:illustrations/gallery-1.svg",
-      "brand-dir:illustrations/gallery-3.svg",
-      "brand-dir:characters/emilia-wave.png",
+      "brand-dir:illustrations/seagull-wings-up.svg",
+      "brand-dir:illustrations/streetlight.svg",
       "brand-dir:logos/hackudc-2027-horizontal-cream.svg",
     ]);
   });
 
   it("ends with the frame it starts on, so screens can loop it", () => {
     const { html } = compose("screen");
-    // Text and Emilia leave before the end; everything else moves in whole cycles.
-    for (const [, ms, delay] of html.matchAll(/out (\d+)ms ease-in ([\d.]+)s/g)) {
-      expect(Number(delay) + Number(ms) / 1000).toBeLessThanOrEqual(
-        announcementTemplate.durationSeconds,
-      );
-    }
-    const cycles = [...html.matchAll(/(\w+) ([\d.]+)s ease-in-out (\d+) alternate/g)];
-    expect(cycles.map(([, name]) => name ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
-      "bob",
-      "drift",
-    ]);
-    for (const [, , seconds, count] of cycles) {
-      expect(Number(count) % 2).toBe(0);
-      expect(Number(seconds) * Number(count)).toBe(announcementTemplate.durationSeconds);
-    }
+    const duration = announcementTemplate.durationSeconds;
+    // Text and cast leave before the end.
+    expect(html).toMatch(/#text \{[^}]*animation: out 600ms ease-in 7\.2s forwards/);
+    expect(html).toContain("animation-delay:300ms, 7.2s");
+    // The ribbon scrolls exactly one copy of its text over the whole video.
+    expect(html).toContain(`animation: run ${duration}s linear both`);
+    expect(html).toContain("@keyframes run { to { transform: translateX(-50%); } }");
+    // The gull bobs and flaps in whole cycles; Emilia's sway ends where it started.
+    expect(html).toContain("animation: bob 1s ease-in-out 8 alternate both");
+    expect(html).toContain("animation: flap 500ms linear 16 both");
+    expect(html).toContain("animation: sway 2.8s ease-in-out 1.6s 2;");
   });
 });
