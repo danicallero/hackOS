@@ -107,8 +107,12 @@ export interface Column<T> {
   editable?: boolean;
   /** Accessible column name when the visual header is not plain text. */
   sortLabel?: string;
-  /** The value `hideConstantColumns` compares across rows; defaults to `sortValue`. */
-  value?: (row: T) => unknown;
+  /**
+   * Marks a static attribute of the record (type, group, location) and gives the value
+   * `hideConstantColumns` compares across rows. Never set it on a status or a live
+   * figure: those stay visible even when every row happens to share them.
+   */
+  attribute?: (row: T) => unknown;
 }
 
 /**
@@ -117,13 +121,13 @@ export interface Column<T> {
  * and always stays; a column with no `value` or `sortValue` cannot be judged.
  */
 export function constantColumnIds<T>(
-  columns: readonly Pick<Column<T>, "id" | "value" | "sortValue">[],
+  columns: readonly Pick<Column<T>, "id" | "attribute">[],
   data: readonly T[],
 ): Set<string> {
   const hidden = new Set<string>();
   if (data.length < 2) return hidden;
   for (const col of columns.slice(1)) {
-    const read = col.value ?? col.sortValue;
+    const read = col.attribute;
     if (!read) continue;
     const first = JSON.stringify(read(data[0]) ?? null);
     if (data.every((row) => JSON.stringify(read(row) ?? null) === first)) hidden.add(col.id);
@@ -153,7 +157,7 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** The whole row opens this record; the first cell is a real link. Null leaves that row inert. */
   getRowHref?: (row: T) => string | null;
-  /** Hides columns whose value is the same on every row (docs/ui-standard.md §3). */
+  /** Hides `attribute` columns whose value is the same on every row (docs/ui-standard.md §3). */
   hideConstantColumns?: boolean;
   /** Render a drill-down row for narrow screens instead of the table. */
   renderMobileRow?: (row: T) => React.ReactNode;
@@ -249,8 +253,17 @@ export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
 
-/** Rows are 40 px for one line and 56 for a name over its meta (docs/ui-standard.md §2). */
-const ROW_CELL = "h-10 py-2.25";
+/**
+ * Rows are 40 px for one line and 56 for a name over its meta (docs/ui-standard.md §2);
+ * a cell marks its meta line with `ROW_META` to get the taller row.
+ */
+const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
+
+/** The muted line under a row's name; makes the row an identity row. */
+export const ROW_META = {
+  "data-row-meta": "",
+  className: "text-muted-foreground block truncate text-[13px]",
+} as const;
 const ROW_LINK =
   "block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
 /** Loading keeps the table's geometry with this many placeholder rows. */

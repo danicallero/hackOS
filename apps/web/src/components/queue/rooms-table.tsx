@@ -55,6 +55,7 @@ export function RoomsTable({
       id: "location",
       header: t("locationLabel"),
       sortValue: (room) => room.location ?? "",
+      attribute: (room) => room.location,
       className: "text-muted-foreground",
       cell: (room) => room.location,
     },
@@ -62,6 +63,7 @@ export function RoomsTable({
       id: "enterprise",
       header: t("roomEnterpriseColumn"),
       sortValue: (room) => room.enterprise_name ?? "",
+      attribute: (room) => room.enterprise_name,
       cell: (room) => room.enterprise_name,
     },
     {

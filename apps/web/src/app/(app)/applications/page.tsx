@@ -10,7 +10,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import Link from "next/link";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -57,7 +57,7 @@ export default function ApplicationsPage() {
       cell: (f) => (
         <div className="space-y-0.5">
           <div className="font-medium">{f.name}</div>
-          <div className="text-muted-foreground text-[13px]">
+          <div {...ROW_META}>
             {f.template.length === 1
               ? t("questionCountOne", { count: f.template.length })
               : t("questionCountOther", { count: f.template.length })}
@@ -69,12 +69,12 @@ export default function ApplicationsPage() {
       id: "type",
       header: t("colGrantedRole"),
       sortValue: (f) => grantedRoleNameLabel(f.granted_role_name, t),
+      attribute: (f) => f.granted_role_name,
       cell: (f) => <span className="text-sm">{grantedRoleNameLabel(f.granted_role_name, t)}</span>,
     },
     {
       id: "status",
       header: t("colWindow"),
-      value: (f) => windowState(f, t).label,
       cell: (f) => {
         const w = windowState(f, t);
         return <StatusBadge tone={w.tone}>{w.label}</StatusBadge>;

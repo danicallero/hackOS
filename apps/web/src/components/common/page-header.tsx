@@ -2,6 +2,7 @@
 
 import { useContext } from "react";
 import { ActionGroup } from "@/components/common/action-group";
+import { CountChip } from "@/components/common/count-chip";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { PageTitle } from "@/components/common/page-title";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ export function PageHeader({
   leading,
   title,
   tabTitle,
+  count,
   state,
   aside,
   meta,
@@ -41,6 +43,8 @@ export function PageHeader({
   headingLevel?: 1 | 2;
   /** Narrow screens leave room for the app's sidebar trigger; public pages have none. */
   reserveNavigation?: boolean;
+  /** How many records the page lists, as a `CountChip` beside the title (docs/ui-standard.md §3). */
+  count?: number;
   /** Record state; leads the line under the title, ahead of `meta`, never beside the title. */
   state?: React.ReactNode;
   /**
@@ -115,6 +119,7 @@ export function PageHeader({
             {/* docs/ui-standard.md §3: the way back shares the title's row, so no page spends a row on it. */}
             {context}
             <Heading className={cn("type-page-title text-balance")}>{title}</Heading>
+            {count !== undefined && <CountChip>{count}</CountChip>}
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
           {(state || meta) && (

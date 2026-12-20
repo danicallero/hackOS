@@ -194,6 +194,7 @@ function buildColumns(
       id: "role",
       header: t("colRole"),
       sortValue: (u) => u.visibleRoleName ?? "",
+      attribute: (u) => u.visibleRoleName,
       cell: (u) => (
         <span className="text-muted-foreground text-sm">{roleLabel(u.visibleRoleName, t)}</span>
       ),
@@ -229,7 +230,7 @@ function buildColumns(
     {
       id: "badge",
       header: t("badge"),
-      value: (u) => u.badgeId,
+      attribute: (u) => u.badgeId,
       cell: (u) => u.badgeId && <span className="font-mono text-xs">{u.badgeId}</span>,
     },
     {
@@ -246,13 +247,13 @@ function buildColumns(
     {
       id: "shirt",
       header: t("colShirt"),
-      value: (u) => u.shirtSize,
+      attribute: (u) => u.shirtSize,
       cell: (u) => u.shirtSize,
     },
     {
       id: "language",
       header: t("language"),
-      value: (u) => u.language,
+      attribute: (u) => u.language,
       cell: (u) => <span className="text-sm uppercase">{u.language}</span>,
     },
     {
@@ -364,7 +365,6 @@ export default function UsersPage() {
     { resourceKey: usersDirectoryKey(query) },
   );
   const users = useMemo(() => directory?.users ?? [], [directory]);
-  const total = directory?.total ?? 0;
   const loading = directoryLoading && directory === null;
   const loadError =
     directoryError && (directory === null || isNotFoundError(directoryError))
@@ -553,16 +553,7 @@ export default function UsersPage() {
       <PageHeader
         className="flex-row items-start justify-between gap-2"
         title={t("users")}
-        state={
-          total > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {total === 1
-                ? t("peopleCountOne", { count: total })
-                : t("peopleCountOther", { count: total })}
-            </span>
-          ) : undefined
-        }
-        description={total > users.length ? t("showingFirst", { shown: users.length }) : undefined}
+        count={users.length > 0 ? users.length : undefined}
         primaryAction={canInvite && <InviteUserDialog />}
         secondaryActions={<UsersActions users={filteredUsers} />}
       />

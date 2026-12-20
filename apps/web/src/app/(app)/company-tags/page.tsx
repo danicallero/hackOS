@@ -6,7 +6,6 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
@@ -17,7 +16,6 @@ import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { type Column, DataTable } from "@/components/common/data-table";
@@ -30,6 +28,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
+import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyTagChip } from "@/components/sponsors/company-tag-chip";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -39,7 +38,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Switch } from "@/components/ui/switch";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -81,24 +79,11 @@ function StandLogo({ stand, className }: { stand: StandSummary; className?: stri
   );
 }
 
-function ScannableSwitch({
-  stand,
-  actions,
-  t,
-}: {
-  stand: StandSummary;
-  actions: StandActions;
-  t: Translate;
-}) {
-  const pending = actions.busy?.id === stand.enterpriseId && actions.busy.action === "scannable";
+function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
   return (
-    <Switch
-      checked={stand.scannable}
-      disabled={pending || actions.bulkBusy}
-      aria-busy={pending || undefined}
-      aria-label={t("standScannableFor", { name: stand.name })}
-      onCheckedChange={(checked) => actions.onScannable(stand, checked)}
-    />
+    <StatusBadge tone={stand.scannable ? "success" : "neutral"}>
+      {t(stand.scannable ? "standScannable" : "standNotScannable")}
+    </StatusBadge>
   );
 }
 
@@ -115,7 +100,7 @@ function withTag(stand: StandSummary, tag: StandTag): StandSummary {
 }
 
 function TagList({ stand }: { stand: StandSummary }) {
-  if (stand.tags.length === 0) return <span className="text-muted-foreground">—</span>;
+  if (stand.tags.length === 0) return null;
   return (
     <ul className="flex max-w-xl flex-wrap gap-1.5">
       {stand.tags.map((tag) => (
@@ -127,14 +112,19 @@ function TagList({ stand }: { stand: StandSummary }) {
   );
 }
 
-function standRowActions(
-  stand: StandSummary,
-  actions: StandActions,
-  t: Translate,
-  open: (href: string) => void,
-): RowAction[] {
+export const standHref = (stand: StandSummary) => `/enterprises/${stand.enterpriseId}?tab=stand`;
+
+function standRowActions(stand: StandSummary, actions: StandActions, t: Translate): RowAction[] {
   const busy = actions.busy?.id === stand.enterpriseId;
   return [
+    {
+      id: "scannable",
+      label: t(stand.scannable ? "standTurnOffScanning" : "standTurnOnScanning"),
+      icon: <ScanIcon aria-hidden="true" />,
+      loading: busy && actions.busy?.action === "scannable",
+      disabled: busy || actions.bulkBusy,
+      onSelect: () => actions.onScannable(stand, !stand.scannable),
+    },
     {
       id: "qr",
       label: t("standTagGenerateQr"),
@@ -158,16 +148,10 @@ function standRowActions(
       disabled: busy || stand.latestQrTagId === null,
       onSelect: () => actions.onDownloadQr(stand),
     },
-    {
-      id: "open",
-      label: t("standOpenEnterprise"),
-      icon: <ArrowSquareOutIcon aria-hidden="true" />,
-      onSelect: () => open(`/enterprises/${stand.enterpriseId}?tab=stand`),
-    },
   ];
 }
 
-function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>[] {
+function buildColumns(t: Translate): Column<StandSummary>[] {
   return [
     {
       id: "name",
@@ -176,12 +160,7 @@ function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>
       cell: (s) => (
         <div className="flex min-w-0 items-center gap-3">
           <StandLogo stand={s} />
-          <Link
-            href={`/enterprises/${s.enterpriseId}?tab=stand`}
-            className="focus-visible:ring-ring truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-2"
-          >
-            {s.name}
-          </Link>
+          <span className="truncate font-medium">{s.name}</span>
         </div>
       ),
     },
@@ -197,7 +176,7 @@ function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>
       header: t("standScannable"),
       width: "w-32",
       sortValue: (s) => (s.scannable ? 0 : 1),
-      cell: (s) => <ScannableSwitch stand={s} actions={actions} t={t} />,
+      cell: (s) => <ScannableStatus stand={s} t={t} />,
     },
     {
       id: "tags",
@@ -211,12 +190,10 @@ function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>
 
 function StandMobileRow({
   stand,
-  actions,
   rowActions,
   t,
 }: {
   stand: StandSummary;
-  actions: StandActions;
   rowActions: RowAction[];
   t: Translate;
 }) {
@@ -225,16 +202,16 @@ function StandMobileRow({
       leading={<StandLogo stand={stand} />}
       title={
         <Link
-          href={`/enterprises/${stand.enterpriseId}?tab=stand`}
+          href={standHref(stand)}
           className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
         >
           {stand.name}
         </Link>
       }
       name={stand.name}
-      control={<ScannableSwitch stand={stand} actions={actions} t={t} />}
       actions={rowActions}
     >
+      <ScannableStatus stand={stand} t={t} />
       <VisibilityBadge visibility={stand.visibility} availableFrom={stand.availableFrom} />
       {stand.tags.length > 0 && <TagList stand={stand} />}
     </MobileRow>
@@ -249,7 +226,6 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
 
 export default function CompanyTagsPage() {
   const { t } = useLocale();
-  const router = useRouter();
   const isMobile = useIsMobile();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [stands, setStands] = useState<StandSummary[]>([]);
@@ -368,7 +344,7 @@ export default function CompanyTagsPage() {
     [busy, bulkBusy, patch, addTags, t],
   );
 
-  const columns = useMemo(() => buildColumns(t, actions), [t, actions]);
+  const columns = useMemo(() => buildColumns(t), [t]);
 
   const scannable = stands.filter((stand) => stand.scannable);
   const missingQr = scannable.filter((stand) => stand.qrCount === 0).length;
@@ -611,20 +587,15 @@ export default function CompanyTagsPage() {
         )}
 
         <DataTable
-          grid="company-tag"
-          tableClassName="min-w-[48rem]"
+          tableClassName="min-w-[40rem]"
           columns={columns}
           data={filtered}
           getRowId={(s) => String(s.enterpriseId)}
+          getRowHref={standHref}
           stateKey="stands-list"
-          rowActions={(s) => standRowActions(s, actions, t, router.push)}
+          rowActions={(s) => standRowActions(s, actions, t)}
           renderMobileRow={(s) => (
-            <StandMobileRow
-              stand={s}
-              actions={actions}
-              rowActions={standRowActions(s, actions, t, router.push)}
-              t={t}
-            />
+            <StandMobileRow stand={s} rowActions={standRowActions(s, actions, t)} t={t} />
           )}
           pageSize={25}
           loading={loading}

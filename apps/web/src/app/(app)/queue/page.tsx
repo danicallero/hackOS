@@ -243,7 +243,12 @@ export default function QueueOperationsPage() {
             }}
           />
         ))}
-      {tab === "queues" && <QueuesPanel />}
+      {tab === "queues" && (
+        // docs/ui-standard.md §1, T1s: a short grouped list sits at reading width.
+        <div className="max-w-(--page-width-reading)">
+          <QueuesPanel />
+        </div>
+      )}
       {canAdmin && tab === "configuration" && (
         <RoomManagement embedded actionHost={roomActionHost} />
       )}

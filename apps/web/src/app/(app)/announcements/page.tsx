@@ -16,7 +16,7 @@ import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
@@ -184,7 +184,7 @@ export default function AnnouncementsPage() {
       cell: (a) => (
         <div className="min-w-0">
           <p className="truncate font-medium">{a.title}</p>
-          <p className="text-muted-foreground truncate text-[13px]">{a.body}</p>
+          <p {...ROW_META}>{a.body}</p>
         </div>
       ),
     },
@@ -192,10 +192,6 @@ export default function AnnouncementsPage() {
       id: "status",
       header: t("statusColumn"),
       sortValue: (a) => announcementStatus(a),
-      value: (a) =>
-        announcementStatus(a) !== "expired" && announcementLacksDestination(a)
-          ? "noDestination"
-          : announcementStatus(a),
       width: "w-36",
       cell: (a) => <AnnouncementStatusBadge announcement={a} />,
     },
@@ -271,7 +267,6 @@ export default function AnnouncementsPage() {
           }}
         />
         <DataTable
-          hideConstantColumns
           tableClassName="min-w-[40rem]"
           columns={columns}
           data={visible}

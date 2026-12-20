@@ -722,26 +722,37 @@ describe("DataTable accessibility and interactions", () => {
 });
 
 describe("constantColumnIds (docs/ui-standard.md §3)", () => {
-  type Person = { name: string; group: string; joined: number; note: string | null };
+  type Person = {
+    name: string;
+    group: string;
+    status: string;
+    joined: number;
+    note: string | null;
+  };
   const people: Person[] = [
-    { name: "Ada", group: "Sponsor", joined: 1, note: null },
-    { name: "Grace", group: "Sponsor", joined: 2, note: null },
-    { name: "Linus", group: "Sponsor", joined: 3, note: "x" },
+    { name: "Ada", group: "Sponsor", status: "Paused", joined: 1, note: null },
+    { name: "Grace", group: "Sponsor", status: "Paused", joined: 2, note: null },
+    { name: "Linus", group: "Sponsor", status: "Paused", joined: 3, note: "x" },
   ];
   const personColumns: Column<Person>[] = [
-    { id: "name", header: "Name", cell: (p) => p.name, sortValue: () => "same" },
-    { id: "group", header: "Group", cell: (p) => p.group, sortValue: (p) => p.group },
-    { id: "joined", header: "Joined", cell: (p) => p.joined, value: (p) => p.joined },
-    { id: "note", header: "Note", cell: (p) => p.note, value: (p) => p.note },
+    { id: "name", header: "Name", cell: (p) => p.name, attribute: () => "same" },
+    { id: "group", header: "Group", cell: (p) => p.group, attribute: (p) => p.group },
+    { id: "status", header: "Status", cell: (p) => p.status, sortValue: (p) => p.status },
+    { id: "joined", header: "Joined", cell: (p) => p.joined, attribute: (p) => p.joined },
+    { id: "note", header: "Note", cell: (p) => p.note, attribute: (p) => p.note },
     { id: "free", header: "Free", cell: () => "same" },
   ];
 
-  it("finds the columns whose value repeats on every row", () => {
+  it("finds the attribute columns whose value repeats on every row", () => {
     expect([...constantColumnIds(personColumns, people)]).toEqual(["group"]);
   });
 
-  it("treats a column blank on every row as constant", () => {
+  it("treats an attribute blank on every row as constant", () => {
     expect([...constantColumnIds(personColumns, people.slice(0, 2))]).toEqual(["group", "note"]);
+  });
+
+  it("keeps a status shared by every row, since it is live data", () => {
+    expect(constantColumnIds(personColumns, people).has("status")).toBe(false);
   });
 
   it("never hides the first column, a column it cannot read, or anything with one row", () => {
@@ -770,6 +781,7 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
       ),
     );
     expect(headers()).not.toContain("Group");
+    expect(headers()).toContain("Status");
     expect(headers()).toContain("Joined");
     act(() => root.unmount());
     container.remove();

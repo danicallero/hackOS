@@ -8,7 +8,7 @@ import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
@@ -150,9 +150,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         ) : (
           <div className="min-w-0">
             <span className="block truncate font-medium">{recipientOf(row)}</span>
-            <span className="text-muted-foreground block truncate text-[13px]">
-              {t("inviteLink")}
-            </span>
+            <span {...ROW_META}>{t("inviteLink")}</span>
           </div>
         ),
     },
@@ -161,7 +159,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       header: t("rolesTitle"),
       width: "w-[22%]",
       className: "whitespace-normal",
-      value: grantsOf,
+      attribute: grantsOf,
       cell: grantsOf,
     },
     {
@@ -169,7 +167,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       header: t("inviteStatus"),
       sortable: true,
       width: "w-28",
-      value: (row) => row.status,
       cell: (row) => (
         <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
       ),

@@ -4,6 +4,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import Link from "next/link";
+import { useState } from "react";
 import type { Column } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PublicationCell } from "@/components/common/publication-status";
@@ -23,14 +24,16 @@ const kindLabel = (t: Translate, kind: string) =>
 export const enterpriseHref = (enterprise: Enterprise) => `/enterprises/${enterprise.id}`;
 
 function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
+  const [broken, setBroken] = useState(false);
   return (
     <Avatar size="sm">
-      {enterprise.logo_url ? (
+      {enterprise.logo_url && !broken ? (
         <SponsorLogo
           logoUrl={enterprise.logo_url}
           logoNegativeUrl={enterprise.logo_negative_url}
           alt=""
           className="size-full object-contain"
+          onError={() => setBroken(true)}
         />
       ) : (
         <AvatarFallback aria-hidden="true" className="bg-secondary">
@@ -70,7 +73,16 @@ export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
       width: "w-36",
       header: t("enterpriseKindLabel"),
       sortValue: (e) => e.kind,
+      attribute: (e) => e.kind,
       cell: (e) => kindLabel(t, e.kind),
+    },
+    {
+      id: "visibility",
+      width: "w-52",
+      header: t("colVisibility"),
+      // Visible first, then scheduled by date, then hidden.
+      sortValue: (e) => (e.visibility === "visible" ? "0" : `1${e.available_from ?? "~"}`),
+      cell: (e) => <PublicationCell visibility={e.visibility} availableFrom={e.available_from} />,
     },
     {
       id: "priority",
@@ -80,14 +92,6 @@ export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
       sortValue: (e) => e.priority ?? Number.POSITIVE_INFINITY,
       className: "tabular-nums",
       cell: (e) => e.priority,
-    },
-    {
-      id: "visibility",
-      width: "w-52",
-      header: t("colVisibility"),
-      // Visible first, then scheduled by date, then hidden.
-      sortValue: (e) => (e.visibility === "visible" ? "0" : `1${e.available_from ?? "~"}`),
-      cell: (e) => <PublicationCell visibility={e.visibility} availableFrom={e.available_from} />,
     },
   ];
 }
