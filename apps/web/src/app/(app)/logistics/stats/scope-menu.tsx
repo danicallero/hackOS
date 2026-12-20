@@ -108,12 +108,11 @@ export function StatisticsScopeMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="max-w-80 px-3"
-          aria-label={`${t("statsScopeLabel")}: ${label}`}
-        >
-          <span className="truncate">{label}</span>
+        <Button variant="ghost" className="max-w-80 px-3">
+          <span className="truncate">
+            <span className="sr-only">{t("statsScopeLabel")}: </span>
+            {label}
+          </span>
           <CaretDownIcon aria-hidden="true" className="size-3.5 shrink-0" />
         </Button>
       </DropdownMenuTrigger>
