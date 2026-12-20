@@ -366,6 +366,46 @@ function DeskRecord({
     );
 
   const badgeId = lookup.data ? lookup.data.currentBadge : desk.data?.badgeId;
+  const properties =
+    lookup.data || desk.data ? (
+      <PropertyList title={t("profileDetails")}>
+        {lookup.data
+          ? accreditationProperties(lookup.data, t)
+          : desk.data && [
+              <Property key="badge" label={t("badge")}>
+                {desk.data.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
+              </Property>,
+              <Property key="confirmed" label={t("confirmedSpotProperty")}>
+                {desk.data.confirmedSpot ? (
+                  t("booleanYes")
+                ) : (
+                  <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
+                )}
+              </Property>,
+            ]}
+        {lookup.data && (
+          <>
+            <Property label={t("dniLabel")}>{lookup.data.dni}</Property>
+            <Property label={t("shirtSize")}>{lookup.data.shirtSize}</Property>
+            <Property label={t("foodLabel")}>
+              {lookup.data.intolerances
+                .map((item) =>
+                  typeof item.label === "string"
+                    ? item.label
+                    : String(
+                        (item.label as Record<string, string> | null)?.es ??
+                          t("intoleranceFallback"),
+                      ),
+                )
+                .join(", ")}
+            </Property>
+            <Property label={t("notesLabel")}>
+              {lookup.data.foodIntoleranceNotes || lookup.data.notes}
+            </Property>
+          </>
+        )}
+      </PropertyList>
+    ) : null;
   return (
     <RecordLayout
       header={
@@ -407,47 +447,8 @@ function DeskRecord({
           }
         />
       }
-      aside={
-        lookup.data || desk.data ? (
-          <PropertyList title={t("profileDetails")}>
-            {lookup.data
-              ? accreditationProperties(lookup.data, t)
-              : desk.data && [
-                  <Property key="badge" label={t("badge")}>
-                    {desk.data.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
-                  </Property>,
-                  <Property key="confirmed" label={t("confirmedSpotProperty")}>
-                    {desk.data.confirmedSpot ? (
-                      t("booleanYes")
-                    ) : (
-                      <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
-                    )}
-                  </Property>,
-                ]}
-            {lookup.data && (
-              <>
-                <Property label={t("dniLabel")}>{lookup.data.dni}</Property>
-                <Property label={t("shirtSize")}>{lookup.data.shirtSize}</Property>
-                <Property label={t("foodLabel")}>
-                  {lookup.data.intolerances
-                    .map((item) =>
-                      typeof item.label === "string"
-                        ? item.label
-                        : String(
-                            (item.label as Record<string, string> | null)?.es ??
-                              t("intoleranceFallback"),
-                          ),
-                    )
-                    .join(", ")}
-                </Property>
-                <Property label={t("notesLabel")}>
-                  {lookup.data.foodIntoleranceNotes || lookup.data.notes}
-                </Property>
-              </>
-            )}
-          </PropertyList>
-        ) : undefined
-      }
+      // Without presence there is nothing else to read, so the properties take the main column.
+      aside={accreditation.canReadPresence ? properties : undefined}
     >
       {desk.error ? (
         <ContextualError
@@ -461,7 +462,7 @@ function DeskRecord({
           onRetry={lookup.reload}
         />
       ) : null}
-      {accreditation.canReadPresence && <AttendanceView userId={userId} />}
+      {accreditation.canReadPresence ? <AttendanceView userId={userId} /> : properties}
       {badge.dialogs}
     </RecordLayout>
   );
