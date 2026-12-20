@@ -4520,6 +4520,8 @@
   "judgingTourStartBody": "Cando o equipo estea listo, preme Comezar.",
   "judgingTourTimerTitle": "O tempo orienta",
   "judgingTourTimerBody": "Ao acabar non se corta nada. Se falla o proxector, pausa o reloxo.",
+  "judgingTourSendBackTitle": "Equipo equivocado en sala?",
+  "judgingTourSendBackBody": "Devolver mándao ao principio da sala de espera.",
   "judgingTourViewProjectTitle": "Le o proxecto completo",
   "judgingTourViewProjectBody": "Con Ver proxecto tes as respostas do equipo xunto á avaliación. Prémeo outra vez para volver á cola.",
   "judgingTourCriteriaTitle": "Puntúa o equipo",

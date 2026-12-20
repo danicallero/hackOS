@@ -184,16 +184,7 @@ export function SettingsLayout({
           )}
         >
           <FormRowsVariant value="settings">
-            {section && withNav && (
-              <h2
-                className={cn(
-                  "mb-6 flex min-h-8 items-center font-semibold text-base",
-                  active !== null && "max-lg:sr-only",
-                )}
-              >
-                {section.label}
-              </h2>
-            )}
+            {section && withNav && <h2 className="sr-only">{section.label}</h2>}
             {children}
           </FormRowsVariant>
         </div>

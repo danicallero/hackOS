@@ -623,7 +623,7 @@ export function ReviewForm({
         className={cn(
           "flex flex-wrap items-center justify-end gap-x-3 gap-y-2",
           column
-            ? "bg-background sticky bottom-0 border-t py-3"
+            ? "bg-shell sticky bottom-0 border-t py-3"
             : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
         )}
       >

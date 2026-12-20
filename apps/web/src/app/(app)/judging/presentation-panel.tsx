@@ -7,24 +7,16 @@ import { useState } from "react";
 
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { IconButton } from "@/components/common/icon-button";
 import { LaneSection } from "@/components/common/live-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -105,24 +97,16 @@ export function PresentationPanel({
             {t(isPresenting ? "judgingStepPresenting" : "judgingStepInRoom")}
           </StatusBadge>
           {canSendBack && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
-                  variant="ghost"
-                  size="icon-xs"
-                  label={t("moreActions")}
-                  disabled={!canJudge || busy != null}
-                >
-                  <DotsThreeIcon aria-hidden="true" weight="bold" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setConfirmSendBack(true)}>
-                  {t("requeueWaitingRoom")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={!canJudge || busy != null}
+              onClick={() => setConfirmSendBack(true)}
+            >
+              {t("requeueWaitingRoom")}
+            </Button>
           )}
         </div>
       }
@@ -154,7 +138,7 @@ export function PresentationPanel({
             {timerAction ? (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
-                variant="outline"
+                variant={timerAction === "resume-timer" ? "default" : "outline"}
                 disabled={!canJudge || busy != null}
                 loading={busy === `${timerAction}-${entry.id}`}
                 onClick={() => onEntryAction(entry, timerAction, undefined, t(timerLabel))}

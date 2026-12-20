@@ -93,7 +93,7 @@ export function AmbientBackdrop({ urls, active, activeDark, crossOrigin }: Ambie
           })}
         </div>
       </div>
-      <div className="absolute inset-0 bg-background/65 dark:bg-background/55" />
+      <div className="absolute inset-0 bg-background/80 dark:bg-background/70" />
     </div>
   );
 }

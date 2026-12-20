@@ -122,7 +122,7 @@ export default function MyApplicationsPage() {
         {responsesError ? (
           <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
         ) : responses.length === 0 ? (
-          <EmptyState title={t("notAppliedYetTitle")} />
+          <EmptyState inline className="py-3" title={t("notAppliedYetTitle")} />
         ) : (
           <RowList>
             {responses.map((r) => (
@@ -176,7 +176,7 @@ export default function MyApplicationsPage() {
         {formsError ? (
           <ContextualError message={formsError} onRetry={() => open.refetch()} />
         ) : formCount === 0 ? (
-          <EmptyState title={t("noOpenFormsTitle")} />
+          <EmptyState inline className="py-3" title={t("noOpenFormsTitle")} />
         ) : (
           <RowList>
             {openToApply.map((f) => (

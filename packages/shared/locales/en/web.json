@@ -4520,6 +4520,8 @@
   "judgingTourStartBody": "When the team is ready, press Start.",
   "judgingTourTimerTitle": "Time is a guide",
   "judgingTourTimerBody": "Nothing is cut off at the end. If the projector fails, pause the timer.",
+  "judgingTourSendBackTitle": "Wrong team in the room?",
+  "judgingTourSendBackBody": "Re-queue sends them back to the top of the waiting room.",
   "judgingTourViewProjectTitle": "Read the whole project",
   "judgingTourViewProjectBody": "View project puts the team's answers next to your evaluation. Press it again to get the queue back.",
   "judgingTourCriteriaTitle": "Score the team",

@@ -455,28 +455,33 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     />
   );
 
+  const roomSelect = (
+    <JudgingRoomSelect
+      rooms={rooms}
+      activeRoomId={activeRoomId}
+      roomsLoading={roomsLoading}
+      onSelectRoom={async (id) => {
+        if (await selectReviewEntry(null)) setRoomId(id);
+      }}
+    />
+  );
+
   return (
     // App-like layout at xl: the header and live bar stay put, and the stage and the
     // rail each scroll on their own, so the outer page never does.
     <div className="flex min-h-0 flex-col gap-4 xl:flex-1" data-wide data-judging-page>
       <PageHeader
         title={t(demo ? "judgingDemoTitle" : "judging")}
-        // Phones keep the room, its state and its menu under the title; a long room
-        // name takes its own line rather than running under the room state.
+        // Desktop keeps the room in the title row so no extra fixed row eats the stage;
+        // phones keep it under the title with the state and menu, a long name on its own line.
+        aside={isMobile ? undefined : roomSelect}
         nav={
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <JudgingRoomSelect
-              rooms={rooms}
-              activeRoomId={activeRoomId}
-              roomsLoading={roomsLoading}
-              onSelectRoom={async (id) => {
-                if (await selectReviewEntry(null)) setRoomId(id);
-              }}
-            />
-            {isMobile && (
+          isMobile ? (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {roomSelect}
               <div className="ml-auto flex shrink-0 items-center gap-2">{headerActions}</div>
-            )}
-          </div>
+            </div>
+          ) : undefined
         }
         secondaryActions={isMobile ? undefined : headerActions}
       />
