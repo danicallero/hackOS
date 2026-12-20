@@ -350,11 +350,8 @@ export function RoleEditor({
         ) : undefined
       }
     >
-      <p className="text-sm text-muted-foreground text-pretty">
-        {isProtected ? t("superadminLockedDesc") : t("deletingRoleRemovesDesc")}
-      </p>
-      {!isProtected && (
-        <p className="text-muted-foreground text-sm">{t("cannotBeUndoneMembersLoseRole")}</p>
+      {isProtected && (
+        <p className="text-sm text-muted-foreground text-pretty">{t("superadminLockedDesc")}</p>
       )}
     </PageSection>
   );
