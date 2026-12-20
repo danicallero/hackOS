@@ -2191,6 +2191,75 @@ describe("staff user routes (H7)", () => {
     expect(await search("nicolas hopper")).not.toContain("nicolas@example.test");
   });
 
+  it.each([
+    CAPABILITIES.ACCREDIT_SCAN,
+    CAPABILITIES.ACTIVITY_SCAN,
+  ])("GET /api/users answers %s with only what a scanning desk needs (H8, H22, H25)", async (capability) => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const graceId = await createUser({ name: "Grace", email: "grace-scan@example.test" });
+    await pool.query(
+      `UPDATE users
+          SET surname = 'Hopper', dni = '87654321X', badge_id = 'BADGE-SCAN',
+              shirt_size = 'M', food_intolerances = ARRAY[7]::integer[],
+              food_intolerance_notes = 'Peanut'
+        WHERE id = $1`,
+      [graceId],
+    );
+    const volunteer = await createUserWithCapabilities([capability]);
+
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/users?q=BADGE-SCAN",
+      headers: asUser(volunteer),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().total).toBe(1);
+    const [row] = res.json().users;
+    expect(row).toEqual({
+      id: graceId,
+      name: "Grace",
+      surname: "Hopper",
+      image: null,
+      badgeId: "BADGE-SCAN",
+      visibleRoleName: null,
+      confirmedSpot: false,
+    });
+    // The trimmed fields never leave the server, whatever the serializer allows.
+    expect(res.body).not.toContain("grace-scan@example.test");
+    expect(res.body).not.toContain("87654321X");
+    expect(res.body).not.toContain("Peanut");
+  });
+
+  it("GET /api/users keeps every field for users:read even with a scan capability too", async () => {
+    const a = await getApp();
+    await createUser({ name: "Ada", email: "ada-full@example.test" });
+    const reader = await createUserWithCapabilities([
+      CAPABILITIES.USERS_READ,
+      CAPABILITIES.ACCREDIT_SCAN,
+    ]);
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/users?q=ada-full",
+      headers: asUser(reader),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().users[0]).toMatchObject({
+      email: "ada-full@example.test",
+      language: expect.any(String),
+      createdAt: expect.any(String),
+    });
+  });
+
+  it("GET /api/users refuses other logistics capabilities (H8)", async () => {
+    const a = await getApp();
+    for (const capability of [CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS]) {
+      const caller = await createUserWithCapabilities([capability]);
+      const res = await a.inject({ method: "GET", url: "/api/users", headers: asUser(caller) });
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
   it("GET /api/users resolves each row's visibleRoleName via the bulk view, not just capability holders (H8 regression: the web /users page previously read a stale `role` field name and always showed everyone as unassigned)", async () => {
     const a = await getApp();
     const { createRole, assignRole } = await import("../helpers.js");
