@@ -34,6 +34,7 @@ export function EmptyState({
     );
   return (
     <div
+      data-enter=""
       className={cn(
         "flex min-w-0 flex-col items-center justify-center gap-3 px-6 py-10 text-center",
         framed && "rounded-surface border bg-card",

@@ -46,9 +46,11 @@
   --space-related: 0.5rem;
   --space-within-section: 1rem;
   --space-between-sections: 1.5rem;
-  --control-height-tiny: 1.5rem;
-  --control-height-compact: 2rem;
+  /* docs/ui-standard.md §2: 28 px inside rows, 36 px everywhere else, 40 px on public pages. */
+  --control-height-inline: 1.75rem;
   --control-height-default: 2.25rem;
+  --control-height-tiny: var(--control-height-inline);
+  --control-height-compact: var(--control-height-default);
   --control-height-prominent: 2.5rem;
   --control-height-textarea: 4rem;
   /* WCAG 2.2 AA minimum pointer target (2.5.8) and the touch target used when the primary pointer is coarse. */
@@ -108,7 +110,14 @@
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-ink));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-ink));
   --button-disabled-opacity: 0.45;
-  --button-feedback-duration: 150ms;
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.2, 0, 0, 1);
+  --button-feedback-duration: var(--motion-fast);
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
   --success: #22734f;
   --success-foreground: var(--brand-cream);
@@ -194,8 +203,7 @@
  */
 @media (pointer: coarse) {
   :root {
-    --control-height-tiny: var(--target-touch);
-    --control-height-compact: var(--target-touch);
+    --control-height-inline: var(--target-touch);
     --control-height-default: var(--target-touch);
     --control-height-prominent: var(--target-touch);
   }

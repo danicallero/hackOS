@@ -42,6 +42,7 @@ export function PageSection({
       id={anchor}
       tabIndex={anchor ? -1 : undefined}
       aria-labelledby={id}
+      data-enter=""
       className="min-w-0 scroll-mt-6 space-y-1 outline-none"
     >
       {action || prominent ? (

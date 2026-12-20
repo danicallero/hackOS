@@ -38,6 +38,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 export function filterRoomsBySearch(rooms: Room[], query: string, statusFilter: string): Room[] {
   const normalizedQuery = normalizeSearchText(query);
@@ -73,6 +74,7 @@ export function RoomManagement({
   const [roomDetailsError, setRoomDetailsError] = useState<string | null>(null);
   const panelTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [panelMode, setPanelMode] = useState<"create" | "edit" | null>(null);
+  const panel = useOverlayPresence(panelMode);
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -379,10 +381,11 @@ export function RoomManagement({
         )}
       </AlertModal>
 
-      {panelMode && (
+      {panel.value && (
         <RoomFormPanel
-          open
-          mode={panelMode}
+          key={panel.key}
+          open={panel.open}
+          mode={panel.value}
           room={selectedRoom}
           assignments={selectedRoomAssignments}
           enterprises={enterprises}

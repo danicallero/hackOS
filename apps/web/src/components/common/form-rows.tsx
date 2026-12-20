@@ -51,7 +51,7 @@ export function Row({
           </span>
         ))}
       <div className="min-w-0 flex-1 border-b pr-4 group-last/row:border-b-0">
-        <div className={cn("flex min-h-13 items-center gap-3", className)}>{children}</div>
+        <div className={cn("flex min-h-12 items-center gap-3", className)}>{children}</div>
         {error && <FieldError id={errorId}>{error}</FieldError>}
       </div>
     </div>
@@ -123,7 +123,7 @@ export function SummaryRow({
         id={id}
         onClick={onOpen}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="flex min-h-13 w-full min-w-0 items-center gap-3 rounded-control text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <span className={cn("shrink-0 text-sm", muted && "text-muted-foreground")}>{label}</span>
         <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">
@@ -177,7 +177,7 @@ export function ChoiceRow({
     <div className={cn("group/row relative pl-4", className)}>
       <label className="flex cursor-pointer items-stretch gap-3 has-disabled:cursor-not-allowed has-disabled:opacity-50">
         <input {...input} className="peer sr-only" />
-        <span className="flex min-h-13 w-6 shrink-0 items-center justify-center rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+        <span className="flex min-h-12 w-6 shrink-0 items-center justify-center rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
           <Mark
             aria-hidden="true"
             weight={input.checked ? "fill" : "regular"}

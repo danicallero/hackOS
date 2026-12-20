@@ -610,10 +610,8 @@ export function DataTable<T>({
       <Card
         ref={cardRef}
         className={cn(
-          "@container gap-0 overflow-hidden py-0",
-          renderMobileRow &&
-            "@max-3xl:rounded-none @max-3xl:border-0 @max-3xl:bg-transparent @max-3xl:shadow-none",
-          grid && "rounded-none border-0 bg-transparent shadow-none",
+          // docs/ui-standard.md §3: every table is open on the page, like Room configuration.
+          "@container gap-0 overflow-hidden rounded-none border-0 bg-transparent py-0 shadow-none",
         )}
       >
         {mutationError && (
@@ -644,7 +642,7 @@ export function DataTable<T>({
                       }
                 }
               >
-                <TableHeader className={grid && "bg-muted"}>
+                <TableHeader className="bg-muted">
                   <TooltipProvider>
                     <TableRow className="hover:bg-transparent">
                       {selectable && (
