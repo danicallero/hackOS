@@ -8,24 +8,21 @@
 // (food intolerances, universities) that feed application forms and
 // profiles — this tab only owns the two invite-claim requirement toggles.
 
-import { Controller } from "react-hook-form";
-import { z } from "zod";
+import { useState } from "react";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { AnnotatedSection } from "@/components/common/settings-layout";
+import { api } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
-import { ConfigForm } from "./config-form";
-import { EventConfigLoadState } from "./event-config-context";
-import { SettingsSection } from "./settings-section";
-import { useConfigForm } from "./use-config-form";
+import { EventConfigLoadState, useEventConfig } from "./event-config-context";
 
-const schema = z.object({
-  requireSponsorShirtSize: z.boolean(),
-  requireSponsorDietary: z.boolean(),
-  requireStaffShirtSize: z.boolean(),
-  requireStaffDietary: z.boolean(),
-});
-
-type Values = z.infer<typeof schema>;
+type Field =
+  | "requireSponsorShirtSize"
+  | "requireSponsorDietary"
+  | "requireStaffShirtSize"
+  | "requireStaffDietary";
 
 const GROUPS = [
   {
@@ -44,66 +41,50 @@ const GROUPS = [
   },
 ] as const;
 
-function fromConfig(cfg: EventConfig): Values {
-  return {
-    requireSponsorShirtSize: cfg.requireSponsorShirtSize,
-    requireSponsorDietary: cfg.requireSponsorDietary,
-    requireStaffShirtSize: cfg.requireStaffShirtSize,
-    requireStaffDietary: cfg.requireStaffDietary,
-  };
-}
-
-export function InvitesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+/**
+ * Each requirement is a single setting, so it applies at once
+ * (docs/ui-standard.md §4): shown optimistically, rolled back with a toast if
+ * the save fails.
+ */
+export function InvitesTab() {
   const { t } = useLocale();
-  const { form, saveState, save, ready } = useConfigForm<Values>({
-    schema: schema,
-    defaultValues: {
-      requireSponsorShirtSize: false,
-      requireSponsorDietary: false,
-      requireStaffShirtSize: false,
-      requireStaffDietary: false,
-    },
-    fromConfig,
-    toastKey: "toastInviteSettings",
-    onDirtyChange,
-  });
-  const { formState } = form;
+  const { config, status, applyConfig } = useEventConfig();
+  const [pending, setPending] = useState<Partial<Record<Field, boolean>>>({});
 
-  async function onSubmit(values: Values) {
-    await save(values);
-  }
-
-  if (!ready) {
+  if (!config || status === "error") {
     return <EventConfigLoadState />;
   }
 
+  async function apply(name: Field, checked: boolean) {
+    setPending((current) => ({ ...current, [name]: checked }));
+    try {
+      applyConfig(await api.put<EventConfig>("/api/event", { [name]: checked }));
+      toast.success(t("saved"), { compactTitle: t("toastInviteSettings") });
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastInviteSettings"));
+    } finally {
+      setPending(({ [name]: _settled, ...rest }) => rest);
+    }
+  }
+
   return (
-    <ConfigForm
-      onSubmit={form.handleSubmit(onSubmit)}
-      pending={formState.isSubmitting}
-      state={saveState}
-    >
+    <div className="space-y-6">
       {GROUPS.map(({ titleKey, fields }) => (
-        <SettingsSection key={titleKey} title={t(titleKey)}>
+        <AnnotatedSection key={titleKey} title={t(titleKey)}>
           <RowGroup>
             {fields.map(({ name, labelKey }) => (
-              <Controller
+              <SwitchRow
                 key={name}
-                control={form.control}
-                name={name}
-                render={({ field }) => (
-                  <SwitchRow
-                    id={name}
-                    label={t(labelKey)}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                )}
+                id={name}
+                label={t(labelKey)}
+                checked={pending[name] ?? config[name]}
+                disabled={pending[name] !== undefined}
+                onCheckedChange={(checked) => void apply(name, checked)}
               />
             ))}
           </RowGroup>
-        </SettingsSection>
+        </AnnotatedSection>
       ))}
-    </ConfigForm>
+    </div>
   );
 }

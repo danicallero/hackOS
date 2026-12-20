@@ -28,7 +28,7 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
   const parts = [reminders.part, judging.part, liveActivities.part];
   const dirty = parts.some((part) => part.dirty);
   const invalid = parts.some((part) => part.invalid);
-  const [saveState, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -56,9 +56,11 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
       onSubmit={onSubmit}
       noValidate
       pending={pending}
-      state={saveState}
-      disabled={!dirty || invalid}
-      showActions={parts.some((part) => part.loaded)}
+      dirty={dirty}
+      disabled={invalid}
+      onDiscard={() => {
+        for (const part of parts) part.discard();
+      }}
     >
       {canEvent && <RemindersSection state={reminders} />}
       {canJudging && <JudgingAlertsSection state={judging} />}

@@ -8,6 +8,7 @@ import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup } from "@/components/common/form-rows";
+import { AnnotatedSection } from "@/components/common/settings-layout";
 import { Spinner } from "@/components/common/spinner";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
@@ -29,7 +30,6 @@ import {
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 import { ConfigForm } from "./config-form";
-import { SettingsSection } from "./settings-section";
 
 const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   participant: "onboardingKindParticipant",
@@ -59,7 +59,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   }, [stored]);
 
   const dirty = form !== null && JSON.stringify(form) !== baseline;
-  const [saveState, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
 
   if (settings.error)
     return (
@@ -105,7 +105,12 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   }
 
   return (
-    <ConfigForm onSubmit={save} pending={pending} state={saveState} disabled={!dirty}>
+    <ConfigForm
+      onSubmit={save}
+      pending={pending}
+      dirty={dirty}
+      onDiscard={() => setForm(JSON.parse(baseline) as SettingsForm)}
+    >
       {ONBOARDING_STEPS.map((step) => {
         const item = form.steps[step];
         const id = `onboarding-${step}`;
@@ -113,7 +118,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         const optOut = step === "mentor_profile";
         const kinds = optOut ? form.mentorOptOutKinds : item.kinds;
         return (
-          <SettingsSection key={step} title={t(STEP_TITLES[step])}>
+          <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
               <Row className="flex-wrap gap-x-6 gap-y-2 py-3">
                 <ToggleField
@@ -197,7 +202,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                 </Row>
               )}
             </RowGroup>
-          </SettingsSection>
+          </AnnotatedSection>
         );
       })}
     </ConfigForm>

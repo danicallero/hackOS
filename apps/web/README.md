@@ -517,9 +517,10 @@ Tabs that select client-rendered panels on the same route use `useUrlTab`.
 It updates `?tab=` through the browser History API, which Next synchronizes
 with `useSearchParams` without fetching a new server component payload.
 
-Settings forms are `PageSection`s of `RowGroup` rows with `FormActions` per
-save scope; a long form wraps `FormActions` in `.form-action-footer` to keep it
-sticky. One submit owner and `SaveStatus` for the actual request/dirty state. Panel footers
+Settings pages use `SettingsLayout` (section nav + one section) with
+`AnnotatedSection`s of `RowGroup` rows; a form saves through
+`ContextualSaveBar`, shown only while dirty. Other forms keep `FormActions`
+per save scope (`.form-action-footer` for a long one) and `SaveStatus`. Panel footers
 are fixed outside their scroll body; short forms remain in normal flow.
 Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions
 are in `docs/DESIGN.md` §4b, with interactive examples in `/design-system`.
@@ -821,7 +822,7 @@ never overwrite newer edits; conflicts retain local answers and stop autosave.
 Required fields block submission, not draft persistence. Submitted projects
 remain editable until the server closes editing; resubmission snapshots answers.
 
-The project form editor (`/settings/event?tab=projects&view=form`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
+The project form editor (`/projects/settings?tab=form`, behind the Projects gear; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
 section model. `saveDefinition` supplies the project persistence endpoint and
 skips application-specific reserved-key nudges. `TemplateFieldControl` and
 `FileUploadField` accept the project-scoped upload path. Staff and participants

@@ -4883,5 +4883,8 @@
   "helpDeskAlertOwn": "Só dos retos de {company}",
   "helpDeskAlertSome": "Só dalgúns retos",
   "helpDeskPickChallenges": "Escolle os retos",
-  "helpDeskChallengesVisibleNote": "Só aparecen os retos xa publicados e os agochados da túa empresa."
+  "helpDeskChallengesVisibleNote": "Só aparecen os retos xa publicados e os agochados da túa empresa.",
+  "discardAction": "Descartar",
+  "projectSettingsTitle": "Configuración de proxectos",
+  "certificateSettingsTitle": "Configuración de certificados"
 }
