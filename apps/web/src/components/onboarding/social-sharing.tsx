@@ -1100,7 +1100,9 @@ export function SocialSharing({
   const figureEl = (
     <figure
       className={cn(
-        "mx-auto w-full overflow-hidden rounded-surface border",
+        "w-full overflow-hidden rounded-surface border",
+        // docs/ui-standard.md §1: nothing is centred; only the guided step's column centres its pass.
+        guided && "mx-auto",
         format === "square" && "max-w-sm",
         format === "portrait" && "max-w-xs",
         format === "story" && "max-w-60",
@@ -1255,16 +1257,16 @@ export function SocialSharing({
   return (
     <section
       aria-labelledby={`${ids}-title`}
-      className={cn("mx-auto w-full max-w-xl space-y-4", className)}
+      className={cn("w-full max-w-xl space-y-4", className)}
     >
       {heading}
       {figureEl}
       {photoNote}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+      <div className="flex flex-wrap items-center gap-2 pt-2">
         {formatPicker}
         {photoAction}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {shareMenu}
         {downloadButton}
       </div>
