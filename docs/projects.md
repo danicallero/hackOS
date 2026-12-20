@@ -93,7 +93,7 @@ team avatar groups at the foot, and preview two challenge names with a popover
 for the complete challenge list without expanding the grid. Records include challenges, all authorized
 files for each field, choice labels and the visible team. Gallery navigation,
 challenge links and external files/demos use shared Button variants with
-Phosphor icons; record sections use the open SectionCard layout.
+Phosphor icons; record sections are open `PageSection`s.
 
 A member's photo on project data follows their public profile (#934): it is
 shown exactly when the profile is visible (`directory_visible` with consent)

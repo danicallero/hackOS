@@ -452,7 +452,11 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `getHours()` on a typed value. When the browser sits in another zone,
 `DateTimeInput` and the schedule's time columns add a terse zone name.
 
-Key components: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `CountChip`,
+Which component a screen uses is fixed by [`docs/ui-standard.md`](../../docs/ui-standard.md)
+(the contract; `pnpm check:patterns` enforces its bans). Key components:
+`PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
+(`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
+`StatCard`, `StatusBadge`, `CountChip`,
 `EmptyState`, `DataTable`, `TabBar`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
@@ -486,7 +490,8 @@ catalogs use the 896 px reading canvas. The reading canvas starts on the content
 canvas's left edge; nothing is centred. A full route does not
 imply unlimited width. Mixed record pages keep their table tabs in this canvas;
 constrain only their text/form blocks when needed.
-Use one `PageHeader`, then optional `TabBar`, `PageToolbar`, and content.
+Use one `PageHeader` (sibling views as `SectionNavigation` in its `nav`), then
+`ListToolbar` (a list's scope is a `TabBar` in its `scope` slot) and content.
 `PageHeader` takes `primaryAction` (the page's create action, never in the
 toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
 `BackLink` is its `context`; every destination reserves that row, so the `h1`
@@ -512,8 +517,9 @@ Tabs that select client-rendered panels on the same route use `useUrlTab`.
 It updates `?tab=` through the browser History API, which Next synchronizes
 with `useSearchParams` without fetching a new server component payload.
 
-Long page forms use `SectionCard stickyFooter` and `FormActions`, with one
-submit owner and `SaveStatus` for the actual request/dirty state. Panel footers
+Settings forms are `PageSection`s of `RowGroup` rows with `FormActions` per
+save scope; a long form wraps `FormActions` in `.form-action-footer` to keep it
+sticky. One submit owner and `SaveStatus` for the actual request/dirty state. Panel footers
 are fixed outside their scroll body; short forms remain in normal flow.
 Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions
 are in `docs/DESIGN.md` §4b, with interactive examples in `/design-system`.
@@ -528,21 +534,15 @@ or tinted backgrounds. A state always keeps its marker. Static roles,
 identifiers and other metadata remain ordinary text. A count beside a label
 (nav item, tab) is a `CountChip`.
 
-`SectionCard variant="plain"` keeps the shared section heading/actions without
-card chrome. Section headers use spacing rather than automatic dividers in both
-variants; retain row hairlines where they clarify ownership. Use it when page spacing and columns explain the structure; reserve
-the default bordered surface for genuinely bounded groups. Event settings use bounded category surfaces on the content canvas with a
-desktop category rail and narrow-screen tabs. Wallet separates Fields,
-Appearance, Images and Delivery by their distinct save/action owners. My profile
-uses the content canvas with bordered section surfaces (personal details beside
-roles, email and password on desktop; danger zone then terms/privacy links
-below), with save status at the leading edge and secondary actions then Save
-at the trailing edge of the owning form footer. Event settings omit
-headings already supplied by the active tab, pair save status with the submit
-action, and use the shared Sileo toast after saving. Inbox preferences
+`PageSection` is the only titled section (open heading, hairline rows);
+`Surface` is the only bordered box, for an independent object (a stat panel, a
+judging pane, a ticket). No box inside a box. Wallet separates Fields,
+Appearance, Images and Delivery by their distinct save/action owners. Forms put
+save status at the leading edge and secondary actions then Save at the trailing
+edge of the owning footer, and use the shared Sileo toast after saving. Inbox preferences
 use category rows with channel menus; mandatory queue delivery stays read-only, with a lock in the menu-caret gutter.
 Password changes open a focused modal from the profile section. Static metadata is
-text, not a badge. See `docs/DESIGN.md` §3.
+text, not a badge.
 
 Settings → Libraries shares `LibraryTable` and `LibraryToolbar` (search and add in one
 row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merge and
@@ -781,9 +781,10 @@ list turns into a dumping ground and the guard stops meaning anything.
 - **Theme tokens only.** Style with semantic tokens (`bg-background`,
   `text-muted-foreground`, `border`, `text-destructive`, …) defined in
   `styles/theme.css` and mapped to Tailwind in `app/globals.css`. Never hardcode
-  hex/oklch in a component. Spacing, type scale, control sizes, and the `Surface`/`Section`/`Overlay` container
-  contract are specified in [`docs/DESIGN.md`](../../docs/DESIGN.md) — the
-  consolidated design/UX rulebook; read it before building screens.
+  hex/oklch in a component. Spacing, type scale and tokens are specified in
+  [`docs/DESIGN.md`](../../docs/DESIGN.md); components, sizes and motion in
+  [`docs/ui-standard.md`](../../docs/ui-standard.md) (the contract). Read both
+  before building screens.
 - **All copy through `lib/i18n.ts`'s `t()` (i18next), in all three locales.**
   Every user-facing string is a resource entry in
   `packages/shared/locales/{en,es,gl}/{common,web}.json` with `es`, `gl`, and

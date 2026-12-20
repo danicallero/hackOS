@@ -36,7 +36,8 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 | [API reference](./api-reference.md) | What each `apps/api` module owns and the conventions shared by all of them |
 | [Architecture & infrastructure](./architecture.md) | Services, network boundary, state ownership, scaling and the big decisions |
 | [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |
-| [Design system, UI & UX](./DESIGN.md) | Tokens, containers, page hierarchy, accessibility and copy rules for every surface |
+| [Design system, UI & UX](./DESIGN.md) | Tokens, colour, type, brand, accessibility and copy rules for every surface |
+| [Web UI standard](./ui-standard.md) | The web component contract: page types, sizes, components, action intention, motion, enforced bans |
 | [Navigation](./navigation.md) | Capability-to-workspace mapping on web and tabs on mobile |
 | [Test coverage and execution](./testing.md) | Suite inventory, coverage map and runtime policy |
 | [UI testing](./ui-testing.md) | Browser and native UI tests, selectors, and screenshots on UI PRs |
