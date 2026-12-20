@@ -1,35 +1,34 @@
 "use client";
 
-import { FormActions } from "@/components/common/form-actions";
-import type { SaveState } from "@/lib/save-state";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 
-/** The open page form of a settings section, with its one save footer. */
+/** The open page form of a settings section, saved from its contextual save bar. */
 export function ConfigForm({
   onSubmit,
   pending,
-  state,
+  dirty,
+  onDiscard,
   disabled,
   noValidate,
-  showActions = true,
   children,
 }: {
   onSubmit: React.FormEventHandler<HTMLFormElement>;
   pending: boolean;
-  state: SaveState;
+  dirty: boolean;
+  onDiscard: () => void;
   disabled?: boolean;
   noValidate?: boolean;
-  /** False until the values the save would send have loaded. */
-  showActions?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <form onSubmit={onSubmit} noValidate={noValidate} className="max-w-4xl">
+    <form onSubmit={onSubmit} noValidate={noValidate} className="min-w-0">
       <div className="space-y-6">{children}</div>
-      {showActions && (
-        <div className="form-action-footer">
-          <FormActions pending={pending} state={state} disabled={disabled} />
-        </div>
-      )}
+      <ContextualSaveBar
+        dirty={dirty}
+        pending={pending}
+        disabled={disabled}
+        onDiscard={onDiscard}
+      />
     </form>
   );
 }

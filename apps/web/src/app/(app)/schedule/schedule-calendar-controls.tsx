@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { TabBar } from "@/components/common/tab-bar";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { toDatetimeLocal } from "@/lib/datetime";
@@ -40,10 +40,10 @@ export function ScheduleViewSwitch({
   const { t } = useLocale();
   return (
     <Tabs value={view} onValueChange={(value) => onChange(value as ScheduleView)}>
-      <TabBar aria-label={t("scheduleView")}>
+      <SegmentedControl aria-label={t("scheduleView")}>
         <TabsTrigger value="list">{t("scheduleList")}</TabsTrigger>
         <TabsTrigger value="calendar">{t("scheduleCalendar")}</TabsTrigger>
-      </TabBar>
+      </SegmentedControl>
     </Tabs>
   );
 }

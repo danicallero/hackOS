@@ -27,7 +27,8 @@ persists each answer. Nothing here gates event access.
   that needs something; Finish later goes to the app. Coming back part-way it reads "pick up where you left off"
   with how many steps are done, and every finished step can be opened to edit it
   (or only viewed, once its data is locked). With nothing open and no `?step=`
-  the route redirects to the app home.
+  the route redirects to the app home. The completion step's closing line
+("everything is ready") is its lead, in the left column like every step's.
 
 ## Journey
 
@@ -43,9 +44,12 @@ place and when answers close. Continue stays unavailable until every open activi
 has an answer ("not sure" is one); there is no bulk "not sure" and no Skip. Leaving through a progress marker with gaps
 marks each empty activity and moves focus to the first.
 
-The public-profile and mentor steps ask first, with the reasons, as cards that
-each say what choosing them means: set it up or do not take part. Picking one
-enables Continue. Setting up then goes through public profile: what it shows, about you,
+The public-profile and mentor steps ask first: the question opens the right
+column on both, in the same style, followed by cards that each say what choosing
+them means (set it up or do not take part), then any reasons. Picking one
+enables Continue. When the server allows only one answer (a mentor who may not
+opt out), there is no card to pick: the question reads that answer's consequence
+and the dock's primary is the answer itself. Setting up then goes through public profile: what it shows, about you,
 Create profile; mentor: what you help with, then when you expect to be at the
 venue (now or any time before the event), Become a mentor. Reaching the end is
 the opt-in, and the earlier parts stay mounted so nothing typed is lost. People
@@ -54,15 +58,21 @@ profile copy: being scanned rather than their wristband, no project switch, "Wha
 you do" instead of what they study, and no CV, which only reaches sponsors from
 applicants (H56); My profile › Public profile follows the same rule. Reopening
 a finished one starts on its fields. The share step lays the preview above three
-numbered actions (format, photo, post).
+numbered actions (format, photo, post). The format is the shared segmented control
+(`TabBar`); Download and Share are both secondary, so Continue stays the step's one
+primary. The image names the host and the city with a comma, never "·".
 
 Every step shows one progress segment per step, named with its title and status;
-each is a button that opens that step, finished ones included. Back returns to the
+each is a button that opens that step, finished ones included. A segment is
+filled once its step is answered (done, skipped or declined); a step put off
+with Remind me later, or read back but not yet confirmed, stays open. The bar and
+the overview's "N of M done" count the same steps. The current step's segment is
+taller, filled or not. Back returns to the
 previous part or step, and from the first step to the overview.
 
-**One way forward, one way back, quiet ways out.** The dock holds the step's ways
-out at the leading edge, quiet (no fill), and Back plus a single primary at the
-trailing edge: Continue on every step (it saves the step), except the explicit
+**One way forward, one way back, quiet ways out.** Every dock has one anatomy: at
+the leading edge, quiet (no fill), another way to answer (Change, Cancel) and then
+the ways out; Back plus a single primary at the trailing edge: Continue on every step (it saves the step), except the explicit
 opt-ins (Create profile, Become a mentor), Start on the overview and Finish on the
 completion step. The primary is disabled until the step's own completion
 condition holds, never a button that only fails. Nothing sits in the header beside
@@ -75,7 +85,7 @@ action for the step (`STEP_EXITS` in `onboarding-flow.tsx`):
 | Your details | the form is valid (and food answered when asked there) | Remind me later |
 | Food | a card is chosen, or the recorded answer is shown | Remind me later |
 | Public profile | a card is chosen (set it up, or no profile) | Remind me later |
-| Mentor profile | a card is chosen (become a mentor, or not) | Remind me later |
+| Mentor profile | a card is chosen (become a mentor, or not); with one allowed answer, always | Remind me later |
 | Meals and activities | every open activity has an answer ("not sure" counts) | Remind me later |
 | Notifications | always: the defaults are an answer | Remind me later |
 | Share that you're coming | an image was downloaded or shared | Skip, Remind me later |
@@ -84,7 +94,7 @@ The public-profile and mentor questions are single-choice cards (radios: a visib
 selected state, arrow keys move the answer); the "no" card then Continue records
 `decline`, which is why those steps have no Skip. Notifications has none because
 Continue with the defaults already finishes it. The overview's quiet **Finish
-later** beside Start leaves to `?next=` (or the app home) without recording a
+later**, at the leading edge like every way out, leaves to `?next=` (or the app home) without recording a
 decision, so open steps keep the banner up; a failed load offers the same. The
 completion step has no way out: finishing is already the way out.
 

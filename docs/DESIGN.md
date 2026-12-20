@@ -87,19 +87,21 @@ Each row: value → intent → boundary.
 | Error recovery | Brand blue, ink and red | The full-page error uses brand red for the status code on brand blue in both themes. Do not reuse it for regular warnings or inline errors. |
 | Status colors | via `tones.ts` | Reserved for actual state (queue, decision, sync). Never used to make neutral UI "more colorful". |
 | Page title | 24/32 Arvo regular (`type-page-title`) | One per page, in `PageHeader`. Every `<h1>` uses it, including auth, public and system pages (maintenance, pending removal, legal, company tag). Never inside cards. |
-| Section title | 18/24 Arvo regular (`type-section-title`) | Titles a prominent `PageSection`. Not a substitute for the page title. |
+| Section title | 16/24 semibold sans (`type-section-title`) | Titles a prominent `PageSection`. Not a substitute for the page title. The display face is for the `h1` only. |
+| Panel title | 14/20 semibold sans (`type-panel-title`) | Titles a chart or stat panel inside a section. |
 | Body | 14/20 regular | Default text. |
 | Subheading | 14/20 semibold sans (`type-subheading`) | The h2-h4 inside a card, panel or dialog that groups related fields or rows under a Section title. Not for page or section titles, and not on landing headings. |
-| Label | 13/18 medium (`type-label`) | Form labels and control captions. |
-| Meta | 12/16 muted (`type-meta`) | Timestamps, counts, secondary facts. **No artificial tracking** — never add `tracking-*` to shared headings or metadata. |
+| Label | 13/18 medium (`type-label`) | Form labels, control captions and table headings (muted). |
+| Status | 14/20 regular | `StatusBadge` text. The neutral tone has no dot and muted text. |
+| Meta | 13/18 muted (`type-meta`) | Timestamps, counts, secondary facts. **No artificial tracking** — never add `tracking-*` to shared headings or metadata. |
 | Data | `tabular-nums` | Any column of numbers. Monospace only for identifiers and timers — never for prose. |
-| Controls | 28 px inline (`--control-height-inline`), 36 px default, 40 px prominent; rows 48 px; 6 px field radius, pill buttons | Inline is for controls inside a row or chip; prominent is for auth and public pages only (`docs/ui-standard.md` §2). Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the three control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
+| Controls | 28 px inline (`--control-height-inline`), 36 px default, 40 px prominent; rows 48 px; 6 px control radius | Inline is for controls inside a row or chip; prominent is for auth and public pages only (`docs/ui-standard.md` §2). Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the three control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
 | Surfaces | 8 px radius, semantic border + background | **No shadow for inline grouping** — border-only. |
-| App frame | 12 px radius, subtle border + small shadow | Desktop navigation is the one floating panel; the main content stays on the shared shell canvas without an outer card. |
+| App frame | flat, 1 px border | The 240 px desktop sidebar sits flush against the canvas with a hairline; the main content stays on the shared shell canvas without an outer card. |
 | Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
-| Full radius | buttons, avatars, status dots | Not for fields or content surfaces. Status labels do not need a capsule. |
+| Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
-- **Radius roles.** `rounded-md` (6 px) for fields and menu items, `rounded-lg` (8 px) for every content surface, row wash and bubble, `rounded-full` for buttons, avatars and dots. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
+- **Radius roles.** `rounded-md` (6 px, `--radius-control`) for inputs, selects, search, filter and every toolbar button, and menu items; `rounded-lg` (8 px) for every content surface, row wash and bubble; `rounded-full` for chips, avatars, dots and the pill buttons of headers and form actions. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
 - **Big numbers.** A metric is a `StatCard`. Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses the StatCard treatment: `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
 - **Selected editor.** The question or field currently being edited is marked by `border-primary/60` plus `ring-1 ring-primary/30`, never a colored left stripe (`border-l-*`). Loading placeholders use `Skeleton`, never hand-rolled `animate-pulse` blocks.
 
@@ -215,9 +217,10 @@ warning, blue is information. Components request `tone`/semantic utilities,
 never raw brand swatches or chart-series tokens for status.
 
 Primary buttons use ink/cream in light mode and blue/ink in dark mode.
-Secondary/outline interactions use blue-tinted surfaces. Buttons are pills;
-inputs/selects retain the 6 px field radius, inline surfaces remain lightly
-framed, and navigation consumes `rounded-frame`/`shadow-floating`. All geometry
+Secondary/outline interactions use blue-tinted surfaces. Header and form
+action buttons are pills; inputs, selects and toolbar controls use the 6 px
+control radius, inline surfaces remain lightly framed, and the sidebar is flat
+with a 1 px border. All geometry
 comes from the edition, with no changes to staff density. Use flat color blocks;
 no decorative gradients, glows or glass on auth/public page surfaces. Keep the
 hackOS product wordmark: an event's logo belongs to its configured event identity.
@@ -392,7 +395,7 @@ keys remain stable and map to Phosphor components in `schedule-model.ts`.
    needs a different action/surface hierarchy. Keep the semantic names stable.
    Do not restyle individual management pages or replace shadcn primitives.
 3. Preview `/design-system`: it uses real `Button`, `Input`, `Textarea`,
-   `TabBar`, `StatusBadge`, `PageSection`, `Surface`, `DataTable` and `Modal` components,
+   `UnderlineNav`, `StatusBadge`, `PageSection`, `Surface`, `DataTable` and `Modal` components,
    with synthetic data and no operational mutations. Check light/dark,
    es/gl/en, narrow/wide layouts, keyboard focus and disabled controls. Also
    inspect real auth, table/form and judging screens for content-specific fit.
@@ -410,22 +413,21 @@ no remote theme fetch or new theme-provider abstraction.
 
 ### Authenticated shell aesthetic
 
-**The authenticated product is one quiet operational canvas, with navigation
-as its only floating frame.** It should feel composed rather than assembled:
+**The authenticated product is one quiet operational canvas beside a flat
+navigation column.** It should feel composed rather than assembled:
 content, header and surrounding canvas share one base tone; hierarchy comes
 from spacing, type, borders and the small number of deliberately elevated
 surfaces — never from stacking rounded rectangles around every region.
 
-- **One canvas, one floating navigation panel.** `SidebarProvider` and
+- **One canvas, one flat navigation column.** `SidebarProvider` and
   `SidebarInset` use the shell tone; the inset is a plain container and the
   canvas inside it is the page's only `main` (§9). The desktop `AppSidebar` uses the
-  `floating` variant: a 12 px rounded, subtly bordered panel with a small
-  shadow. The content canvas has no outer border, shadow or radius. Do not
+  `sidebar` variant: 240 px, flush to the window edge, separated by a 1 px
+  border. Content starts 32 px from it and 24 px from the top, left-aligned
+  (`docs/ui-standard.md` §1). The content canvas has no outer border, shadow or radius. Do not
   turn the page area into a second card beside the sidebar.
-- **The first content surface aligns with navigation.** Wide operational
-  surfaces (`data-wide`) keep a small top inset so their first component begins
-  on the same horizontal rhythm as the sidebar header. Standard desktop pages
-  retain the larger page-header breathing room; on narrow web screens, the
+- **The first content surface aligns with navigation.** Every desktop page,
+  wide or not, puts its `h1` at the same top; on narrow web screens, the
   fixed sidebar control shares the top band and `PageHeader` reserves adjacent
   inline space for its title. The narrow content inset matches the control's
   12px top inset so the title starts beside the button. In `PageHeader`, the
@@ -437,12 +439,11 @@ surfaces — never from stacking rounded rectangles around every region.
   list does not shift the shared header horizontally.
 - **Shell notices are inline, not strips.** Verify-email and finish-onboarding
   notices (`ShellBanner`) open the content canvas as a bordered notice on the
-  page gutters, level with the floating sidebar's top edge; the page continues
-  below. They are never a full-bleed band glued to the viewport edge, which the
-  rounded floating sidebar would visibly cut off.
+  page gutters, 24 px from the top; the page continues below. They are never a
+  full-bleed band glued to the viewport edge.
 - **Curvature follows ownership.** Fields use the 6 px control radius and
-  buttons use the pill radius; a `Surface` uses 8 px; the floating sidebar uses
-  12 px; overlays use their token-backed 8 px radius. A rounded edge signals a
+  header and form buttons use the pill radius; a `Surface` uses 8 px; the
+  sidebar is flat; overlays use their token-backed 8 px radius. A rounded edge signals a
   bounded, movable or elevated thing — it is not decorative chrome for the
   page canvas.
 - **Quiet chrome, clear content.** There is no global workspace bar. The page
@@ -557,28 +558,20 @@ already on screen; the size of a paginated population that organizers track
 - The brand is the visual anchor of the header and may be larger than a nav
   row; it is not a second sidebar toggle.
 - Render the stable personal destinations first, then one breathing divider,
-  then the capability-filtered workspaces. `navigationPersonal` and
-  `navigationWorkspaces` are structural labels, not destinations.
-- Workspace labels are low-emphasis group headings. They may disclose their
-  children, but they never receive the selected-row surface. Only the active
-  leaf route gets the active background and inset border. When route prefixes
-  overlap, select the deepest matching leaf — never show two selected rows.
-- Children revealed by an expanded workspace are indented one navigation level
-  (`pl-8`) from their group heading. The indent is structural, not another
-  color treatment; it disappears in the icon rail, where every item returns
-  to the shared icon alignment.
-- Workspace expansion is independent, not an accordion: opening a different
-  category must not close the category containing the current route. Navigation
-  changes the selected leaf; it never removes context before the reader has
-  moved away from it. Keep exactly the category containing the current route
-  plus, at most, the most recently opened category; opening another replaces
-  that secondary expansion.
-- Expanded children animate as one compact disclosure (height, opacity and a
-  2 px settle) rather than appearing row by row; collapse is slightly faster
-  than expand. The chevron follows the same motion, and all of it disables for
-  `prefers-reduced-motion`.
-- Use vertical breathing room around category changes and workspace headings;
-  do not solve categorization with repeated heavy dividers or all-caps labels.
+  then the capability-filtered workspaces. `navigationPersonal` and the
+  workspace names are structural labels, not destinations.
+- The sidebar is flat: every workspace's leaves are listed under its group
+  label (12 px semibold uppercase, 0.04em tracking; `docs/ui-standard.md` §1).
+  Group labels never receive the selected-row surface. Only the active leaf
+  route gets the active background. When route prefixes overlap, select the
+  deepest matching leaf — never show two selected rows.
+- A group label folds its group so the list fits short windows. The group
+  holding the current page is always open and cannot fold; the chevron shows
+  on hover or focus while open and stays visible while folded. Folded groups
+  are remembered per account (`hackos-sidebar-collapsed:<userId>`). The fold
+  animates height and opacity, collapse faster than expand, and disables for
+  `prefers-reduced-motion`. Phones and the icon rail never fold.
+- Labels are one or two words; a longer page title gets a short `navTitle`.
   In the collapsed icon rail the labels reduce to non-interactive separators
   and every destination remains directly reachable.
 - The footer is an account utility row: identity combines name/email with a small `UserAvatar`, repeated in the
@@ -610,9 +603,7 @@ may instead use `aside`, anchored to the trailing edge level with the title
   and scroll return intact. A direct visit or unknown origin uses the canonical
   parent. The origin is kept only in window memory, never persisted. Don't hand-roll arrow links or put "Back to…" buttons in
   `secondaryActions` or empty states. Tab changes inside a record use
-  `replace`, so Back leaves the record in one press. In-page drill-downs that
-  change `?role=`/`tab` state, not the route, use `DrilldownBackButton`, which
-  looks the same.
+  `replace`, so Back leaves the record in one press.
 
 - **Record pages use the same header as every other page.** An avatar goes in
   `leading` and the identity line in `meta` — don't hand-roll a second header
@@ -879,7 +870,7 @@ match:
 | --- | --- | --- |
 | A record's own detail — several sections, its own data, something a reader will link to, come back to, or read alongside a list | A **route** (`/thing/[id]`, or a detail pane beside the list) | A `Modal`, however big |
 | Secondary detail that belongs *with* a section and is only sometimes wanted | Inline disclosure (`Collapsible` / `Accordion`) inside the `PageSection` | A dialog opened from a row |
-| A whole alternative view of the same page's subject | A `TabBar` sub-view (§4) | A dialog per view |
+| A whole alternative view of the same page's subject | An `UnderlineNav` view (`docs/ui-standard.md` §3) | A dialog per view |
 | A focused record editor that benefits from keeping the parent list visible | `SidePanelEditor` | A modal that turns into a scrollable mini-page |
 | One short decision, confirmation, or small form | `Modal` / `AlertModal` | A route for a two-field form |
 
@@ -916,7 +907,8 @@ anything else.
 | Communicate entity status | `StatusBadge` with a `tone` and its dot, or an `icon` replacing the dot (queue states: `QueueStatusBadge`); `StatusDot` is the shared quiet dot/label presentation. Neither needs a pill or outline. | Colored prose, custom pills, badges for static metadata |
 | A dashboard metric | `StatCard` (delta/footer slots for meters/sparklines); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
 | Comparative data, sorting, bulk selection | `DataTable<T>` | Custom table markup |
-| A horizontal tab bar | `TabBar` (scrolls itself when the triggers outgrow the container) | Bare `TabsList` with a per-page `overflow-x-auto` wrapper or `flex-wrap`, which the fixed pill height clips |
+| Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills, a `SegmentedControl` or bare `TabsList` |
+| Another representation of the same data (Table, Calendar) | `SegmentedControl`, 2–4 options at the toolbar's end | Navigation, on/off settings |
 | A group of adjacent actions | `ActionGroup` (wraps with the shared 8 px gap) | Repeated per-page flex/gap wrappers with divergent wrapping |
 | An icon-only action | `IconButton` (localized `label`, token-backed hit area) | A bare `<button>` or `Button` with a hand-written `size-*` override |
 | A combobox/multi-select inside a `Modal` or `SidePanelEditor` | `MultiSelect`/`UniversityPicker`/`UserPicker`/`EntityCombobox`, with no extra props | A hand-rolled `absolute` list, which the dialog's scroller cuts |
@@ -1977,9 +1969,8 @@ Event metadata retains the category label; filter options repeat its color marke
 On the compact mobile schedule, each timeline dot uses the leading color of its
 activity detail gradient; the card stays neutral and names the category.
 
-Authenticated personal sections use labeled rounded navigation buttons for sibling
-routes (Home and Projects). Within a destination, use the existing rectangular
-TabBar for local views such as Inbox Messages/Preferences. Do not duplicate primary
+Sibling routes (Home, Projects) and local views (Inbox Messages/Preferences)
+both use `UnderlineNav` under the title. Do not duplicate primary
 actions below this navigation: they belong beside the page title in PageHeader.
 
 The schedule current-time marker uses red as a temporal locator (time badge, dot

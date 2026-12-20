@@ -22,14 +22,14 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
-import { TabBar } from "@/components/common/tab-bar";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -392,7 +392,9 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
   const registerSave = useCallback((save: (() => Promise<void>) | null) => {
     runtimeSave.current = save;
   }, []);
-  const [saveState, setSaveState] = useCategorySaveState(dirty || runtimeDirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty || runtimeDirty, onDirtyChange);
+  // Discarding remounts the runtime editor, which reads its stored settings again.
+  const [runtimeKey, setRuntimeKey] = useState(0);
 
   const applyFromConfig = useCallback((cfg: EventConfig) => {
     setPassFrontFields(cfg.passFrontFields);
@@ -453,12 +455,17 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
   return (
     <Tabs value={view} onValueChange={changeView}>
-      <TabBar aria-label={t("wallet")}>
-        <TabsTrigger value="fields">{t("walletFieldsTab")}</TabsTrigger>
-        <TabsTrigger value="appearance">{t("walletAppearanceTab")}</TabsTrigger>
-        <TabsTrigger value="artwork">{t("walletArtworkTab")}</TabsTrigger>
-        <TabsTrigger value="delivery">{t("walletDeliveryTitle")}</TabsTrigger>
-      </TabBar>
+      <UnderlineNav
+        label={t("wallet")}
+        value={view}
+        onValueChange={changeView}
+        items={[
+          { value: "fields", label: t("walletFieldsTab") },
+          { value: "appearance", label: t("walletAppearanceTab") },
+          { value: "artwork", label: t("walletArtworkTab") },
+          { value: "delivery", label: t("walletDeliveryTitle") },
+        ]}
+      />
       <TabsContent value="fields" forceMount hidden={view !== "fields"}>
         <form
           onSubmit={(event) => {
@@ -549,6 +556,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         </form>
       </TabsContent>
       <WalletRuntimeEditor
+        key={runtimeKey}
         onSave={() => void handleSave()}
         registerSave={registerSave}
         onDirtyChange={setRuntimeDirty}
@@ -556,16 +564,22 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         view={view}
       />
       {saveError && <ContextualError message={saveError} onRetry={() => void handleSave()} />}
-      {(view === "fields" || view === "appearance") && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSave();
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSave();
+        }}
+      >
+        <ContextualSaveBar
+          dirty={dirty || runtimeDirty}
+          pending={submitting}
+          onDiscard={() => {
+            applyFromConfig(config);
+            setRuntimeDirty(false);
+            setRuntimeKey((key) => key + 1);
           }}
-        >
-          <FormActions pending={submitting} state={saveState} />
-        </form>
-      )}
+        />
+      </form>
     </Tabs>
   );
 }

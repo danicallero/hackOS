@@ -69,7 +69,7 @@ The audit has been implemented incrementally in these slices:
 | UX-12 | Queue generation/room operations, room administration, reviews, and active judging remain separate task surfaces; the active judging workflow was not split. |
 | UX-13 | Applications, challenges, enterprises, permissions, users, and migrated child content use the shared `PageHeader` hierarchy. |
 | UX-14 | Timetable and schedule-management routes now state attendee versus organizer intent in labels and descriptions. |
-| UX-15 | Changed surfaces use existing design tokens, sentence-case i18n copy, one primary action per scope, semantic status colors, responsive `TabBar`, and visible focus affordances. |
+| UX-15 | Changed surfaces use existing design tokens, sentence-case i18n copy, one primary action per scope, semantic status colors, `UnderlineNav` views, and visible focus affordances. |
 
 Decisions made during implementation:
 

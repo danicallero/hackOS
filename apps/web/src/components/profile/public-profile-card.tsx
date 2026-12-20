@@ -367,30 +367,9 @@ export function PublicProfileCard({
           )}
           {onboarding ? (
             !editing && (
-              <div className="space-y-5">
-                <JourneyPoints
-                  points={[
-                    {
-                      id: "scan",
-                      icon: ScanIcon,
-                      title: t("publicProfileWhy1Title"),
-                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
-                    },
-                    {
-                      id: "choose",
-                      icon: ToggleRightIcon,
-                      title: t("publicProfileWhy2Title"),
-                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
-                    },
-                    {
-                      id: "screens",
-                      icon: MonitorIcon,
-                      title: t("publicProfileWhy3Title"),
-                      body: t("publicProfileWhy3Body"),
-                    },
-                  ]}
-                />
-                <section aria-labelledby="networking-question" className="space-y-3 pt-2">
+              // The question leads the column, as on every question step; why follows the answers.
+              <div className="space-y-6">
+                <section aria-labelledby="networking-question" className="space-y-3">
                   <h2
                     ref={partHeading}
                     tabIndex={-1}
@@ -427,6 +406,28 @@ export function PublicProfileCard({
                     }}
                   />
                 </section>
+                <JourneyPoints
+                  points={[
+                    {
+                      id: "scan",
+                      icon: ScanIcon,
+                      title: t("publicProfileWhy1Title"),
+                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
+                    },
+                    {
+                      id: "choose",
+                      icon: ToggleRightIcon,
+                      title: t("publicProfileWhy2Title"),
+                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
+                    },
+                    {
+                      id: "screens",
+                      icon: MonitorIcon,
+                      title: t("publicProfileWhy3Title"),
+                      body: t("publicProfileWhy3Body"),
+                    },
+                  ]}
+                />
               </div>
             )
           ) : (

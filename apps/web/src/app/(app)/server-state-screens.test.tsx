@@ -9,8 +9,8 @@ import { resetServerStateForTests } from "@/lib/server-state";
 import type { UserDetail } from "@/lib/types";
 import { RequestForm } from "./help-desk/requests/request-form";
 import { GrantRulesPanel } from "./permissions/grant-rules-panel";
+import { ProjectFormSection } from "./projects/settings/project-form-section";
 import { EventConfigProvider } from "./settings/event/event-config-context";
-import { ProjectFormSection } from "./settings/event/project-form-section";
 import { WalletRuntimeEditor } from "./settings/event/wallet-runtime-editor";
 import { ShirtSizesManager } from "./settings/libraries/shirt-sizes-manager";
 import { DangerZone } from "./settings/profile/danger-zone";
@@ -150,7 +150,7 @@ describe("settled requests across screen remounts (#1503)", () => {
     ["profile removal", () => <DangerZone />, ["/api/me/removal-eligibility"]],
     [
       "staff removal",
-      () => <ProfileHeader user={user} onPhotoChanged={noop} />,
+      () => <ProfileHeader user={user} onPhotoChanged={noop} facts={null} />,
       ["/api/users/2/removal-eligibility"],
     ],
     [

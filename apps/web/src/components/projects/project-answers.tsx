@@ -61,7 +61,7 @@ export function ProjectAnswers({
           }
         >
           {group.section && (
-            <h2 className="font-display text-xl">
+            <h2 className="type-section-title">
               {group.section.title[language] || group.section.title.en}
             </h2>
           )}

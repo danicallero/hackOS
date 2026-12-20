@@ -6,7 +6,7 @@ import { MobileLinkRow } from "@/components/common/mobile-row";
 import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { logisticsPersonHref, type OpenPresenceSession } from "@/lib/logistics";
+import { type OpenPresenceSession, personAttendanceHref } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { hoursSince } from "./shared";
 
@@ -27,7 +27,7 @@ export function OpenSessions({
   const timeFmt = eventDateFormat(language, "dayMonthTime");
   const search = useListSearch();
   const href = (row: OpenPresenceSession) =>
-    row.userId == null ? null : logisticsPersonHref(row.userId);
+    row.userId == null ? null : personAttendanceHref(row.userId);
   const lastSignal = (row: OpenPresenceSession) =>
     `${timeFmt.format(new Date(row.lastSignal))} (${hoursSince(row.lastSignal, t)})`;
   const columns: Column<OpenPresenceSession>[] = [

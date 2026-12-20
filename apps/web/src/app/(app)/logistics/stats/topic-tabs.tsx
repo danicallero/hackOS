@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { TabBar } from "@/components/common/tab-bar";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { DataPhase } from "./model";
@@ -37,13 +37,13 @@ export function TopicSwitch({
   if (topics.length === 0) return null;
   return (
     <Tabs value={value} onValueChange={onChange}>
-      <TabBar aria-label={t("statisticsTopics")}>
+      <SegmentedControl aria-label={t("statisticsTopics")}>
         {topics.map((topic) => (
           <TabsTrigger key={topic.value} value={topic.value}>
             {t(topic.label)}
           </TabsTrigger>
         ))}
-      </TabBar>
+      </SegmentedControl>
     </Tabs>
   );
 }
