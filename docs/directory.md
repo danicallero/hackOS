@@ -362,12 +362,10 @@ open it; the API answers the same 404 to anyone else. A person opened without
 a diary entry shows no CV row, favorite star, note or remove action: those
 need the reader's diary entry.
 
-The profile hero (H48) blurs the person's photo behind the header, using the
-avatar's own URL and plain request (no CORS fetch), so the private photo is
-loaded and cached only as the avatar already is: enlarged and blurred until no
-shape survives, under the veil and fade of the project record's `AmbientBackdrop`
-(see [`projects.md`](./projects.md) § Project surfaces). Without a photo it keeps the
-single-color wash (`photoColor` when the API sends one, else the assigned mascot background). Company rows use the dark
+The profile is a T2 record (`docs/ui-standard.md` §1, H48): the way back, the
+40 px avatar, the name and one state (inside the venue) on the title row, the
+headline and location as key facts, then the main column beside a properties
+panel with the visible role, the social links and the CV. Company rows use the dark
 logo variant on dark backgrounds, including the helper affiliation row. Back links
 follow the shared in-app history stack, so profiles and companies return to their
 actual origin. Company representative links also carry `?company=<id>` as the

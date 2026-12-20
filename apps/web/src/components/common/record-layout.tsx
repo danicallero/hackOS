@@ -59,7 +59,10 @@ export function RecordLayout({
           aside && "lg:grid-cols-[minmax(0,760px)_300px] lg:gap-10",
         )}
       >
-        {aside && <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last">{aside}</aside>}
+        {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/DESIGN.md, side-by-side columns). */}
+        {aside && (
+          <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
+        )}
         <div className={cn("min-w-0 space-y-(--page-section-gap)", !aside && "max-w-[760px]")}>
           {children}
         </div>
