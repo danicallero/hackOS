@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal } from "@/components/common/modal";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl as assetUrl } from "@/lib/project-assets";
 import { cn } from "@/lib/utils";
-import { useAmbientReporter } from "./project-ambient";
 
 type ProjectFile = NonNullable<NativeProject["files"]>[number];
 
@@ -40,13 +39,6 @@ export function ProjectCarousel({
   // image fills it edge to edge instead of sitting between flat bands (H18).
   const [ratio, setRatio] = useState<number | null>(null);
   const current = images[open ? index : 0];
-  const report = useAmbientReporter();
-  const fieldKey = images[index]?.fieldKey;
-  const objectKey = images[index]?.objectKey;
-  // The record hero's ambient backdrop follows the visible photo (H48).
-  useEffect(() => {
-    if (report && fieldKey && objectKey) report({ fieldKey, objectKey });
-  }, [report, fieldKey, objectKey]);
   return (
     <div
       className={cn(

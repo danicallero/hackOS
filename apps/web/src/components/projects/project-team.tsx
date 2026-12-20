@@ -1,7 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
-import { PageRow, RowList } from "@/components/common/page-section";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError } from "@/lib/api";
@@ -13,13 +13,7 @@ import { projectAssetUrl } from "@/lib/project-assets";
 import { useSessionContext } from "@/lib/session";
 
 /** H18: the team; a member the reader has in their contacts opens their profile (#935). */
-export function ProjectTeam({
-  members,
-  pendingLabel,
-}: {
-  members: NativeProject["members"];
-  pendingLabel: string;
-}) {
+export function ProjectTeam({ members }: { members: NativeProject["members"] }) {
   const { t } = useLocale();
   const { me } = useSessionContext();
   const diary = useServerResource(DIARY_KEY, fetchDiary<{ person: { userId: number } | null }>, {
@@ -29,28 +23,35 @@ export function ProjectTeam({
   const forbidden = diary.error instanceof ApiError && diary.error.status === 403;
   return (
     <>
-      <RowList>
+      <ul className="min-w-0 space-y-1.5">
         {members.map((member) => {
           const name = `${member.name ?? ""} ${member.surname ?? ""}`.trim();
+          const href = contacts.has(member.userId) ? `/people/${member.userId}` : null;
           return (
-            <PageRow
-              key={member.userId}
-              href={contacts.has(member.userId) ? `/people/${member.userId}` : null}
-              title={name}
-              subtitle={member.status === "invited" ? pendingLabel : null}
-              leading={
-                <UserAvatar
-                  userId={member.userId}
-                  name={name}
-                  image={member.photoUrl ? projectAssetUrl(member.photoUrl) : null}
-                  className="size-10"
-                  decorative
-                />
-              }
-            />
+            <li key={member.userId} className="flex min-w-0 items-center gap-2">
+              <UserAvatar
+                userId={member.userId}
+                name={name}
+                image={member.photoUrl ? projectAssetUrl(member.photoUrl) : null}
+                className="size-6"
+                decorative
+              />
+              {href ? (
+                <Link href={href} className="min-w-0 wrap-anywhere hover:underline">
+                  {name}
+                </Link>
+              ) : (
+                <span className="min-w-0 wrap-anywhere">{name}</span>
+              )}
+              {member.status === "invited" && (
+                <span className="text-muted-foreground text-[13px]">
+                  {t("pendingInvitesTitle")}
+                </span>
+              )}
+            </li>
           );
         })}
-      </RowList>
+      </ul>
       {diary.error && !forbidden ? (
         <ContextualError
           message={apiErrorText(diary.error, t, t("couldNotLoadPerson"))}

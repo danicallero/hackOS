@@ -41,10 +41,8 @@ import { useSessionContext } from "@/lib/session";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
 import { GithubLink } from "./github-link";
-import { ProjectAmbientProvider } from "./project-ambient";
 import { ProjectChallenges } from "./project-challenges";
-import { ProjectOverview } from "./project-overview";
-import { ProjectRecordHero } from "./project-record-hero";
+import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
 import { ProjectVideo } from "./project-video";
 
 export function ProjectEditor({
@@ -288,87 +286,104 @@ export function ProjectEditor({
       {t("projectWithdrawCta")}
     </Button>
   ) : undefined;
-  return (
-    <ProjectAmbientProvider>
-      <ProjectRecordHero
-        management={staff}
-        name={name || project.name}
-        files={project.files}
-        actions={
+  const returnAction = staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
+    <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
+      {t("projectReturnCta")}
+    </Button>
+  );
+  const header = (
+    <ProjectRecordHeader
+      name={name || project.name}
+      back={
+        staff
+          ? { href: "/projects", label: t("manageProjects") }
+          : { href: "/my-project?view=all", label: t("myProjects") }
+      }
+      state={
+        <StatusBadge tone={status === "submitted" ? "success" : "neutral"}>
+          {t(status === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
+        </StatusBadge>
+      }
+      primaryAction={submitAction ?? editAction}
+      secondaryActions={
+        returnAction || (submitAction && editAction) ? (
           <>
-            {submitAction}
-            {editAction}
-            {staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
-              <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
-                {t("projectReturnCta")}
-              </Button>
-            )}
+            {returnAction}
+            {submitAction && editAction}
           </>
-        }
-        state={
-          <StatusBadge tone={status === "submitted" ? "success" : "neutral"}>
-            {t(status === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
-          </StatusBadge>
-        }
-      />
-      <PageLayout className="max-w-6xl">
-        <AlertModal
-          open={returnOpen}
-          onOpenChange={setReturnOpen}
-          title={t("projectReturnTitle")}
-          description={t("projectReturnDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("projectReturnCta")}
-          confirmDisabled={!returnReason.trim()}
-          pending={busy}
-          onConfirm={() => void returnToTeam()}
-        >
-          <Textarea
-            aria-label={t("projectReturnReason")}
-            value={returnReason}
-            maxLength={1000}
-            onChange={(event) => setReturnReason(event.target.value)}
-          />
-        </AlertModal>
-        <AlertModal
-          open={withdrawOpen}
-          onOpenChange={setWithdrawOpen}
-          title={t("projectWithdrawTitle")}
-          description={t("projectWithdrawDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("projectWithdrawCta")}
-          pending={busy}
-          onConfirm={() => void withdraw()}
+        ) : undefined
+      }
+    />
+  );
+  const deleteAction = (
+    <DeleteProjectAction
+      project={{ ...project, name: name || project.name, members }}
+      staff={staff}
+      canManage={can(CAPABILITIES.PROJECTS_EDIT)}
+      disabled={busy || draft.state === "saving"}
+    />
+  );
+  return (
+    <>
+      <AlertModal
+        open={returnOpen}
+        onOpenChange={setReturnOpen}
+        title={t("projectReturnTitle")}
+        description={t("projectReturnDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("projectReturnCta")}
+        confirmDisabled={!returnReason.trim()}
+        pending={busy}
+        onConfirm={() => void returnToTeam()}
+      >
+        <Textarea
+          aria-label={t("projectReturnReason")}
+          value={returnReason}
+          maxLength={1000}
+          onChange={(event) => setReturnReason(event.target.value)}
         />
-        <AlertModal
-          open={leaveOpen}
-          onOpenChange={setLeaveOpen}
-          title={t("leaveProjectTitle")}
-          destructive
-          description={t("leaveProjectDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("leaveProjectCta")}
-          pending={busy}
-          onConfirm={() => void leave()}
-        >
-          <p className="wrap-anywhere text-sm font-medium">{project.name}</p>
-        </AlertModal>
-        <AlertModal
-          open={removeUser !== null}
-          onOpenChange={(open) => !open && setRemoveUser(null)}
-          title={t("toastRemoveMember")}
-          description={t("leaveProjectDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("remove")}
-          destructive
-          pending={busy}
-          onConfirm={() => void changeMember(removeUser!)}
-        >
-          <p className="wrap-anywhere text-sm font-medium">
-            {members.find((member) => member.userId === removeUser)?.name}
-          </p>
-        </AlertModal>
-        {editing ? (
+      </AlertModal>
+      <AlertModal
+        open={withdrawOpen}
+        onOpenChange={setWithdrawOpen}
+        title={t("projectWithdrawTitle")}
+        description={t("projectWithdrawDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("projectWithdrawCta")}
+        pending={busy}
+        onConfirm={() => void withdraw()}
+      />
+      <AlertModal
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        title={t("leaveProjectTitle")}
+        destructive
+        description={t("leaveProjectDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("leaveProjectCta")}
+        pending={busy}
+        onConfirm={() => void leave()}
+      >
+        <p className="wrap-anywhere text-sm font-medium">{project.name}</p>
+      </AlertModal>
+      <AlertModal
+        open={removeUser !== null}
+        onOpenChange={(open) => !open && setRemoveUser(null)}
+        title={t("toastRemoveMember")}
+        description={t("leaveProjectDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("remove")}
+        destructive
+        pending={busy}
+        onConfirm={() => void changeMember(removeUser!)}
+      >
+        <p className="wrap-anywhere text-sm font-medium">
+          {members.find((member) => member.userId === removeUser)?.name}
+        </p>
+      </AlertModal>
+      {editing ? (
+        <PageLayout>
+          {header}
           <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
             <div className="min-w-0 space-y-6">
               <DetailsSection
@@ -646,11 +661,15 @@ export function ProjectEditor({
               )}
             </div>
           </div>
-        ) : (
-          <ProjectOverview
-            showQueue
-            asideExtra={
-              !staff && project.isMember ? (
+          {deleteAction}
+        </PageLayout>
+      ) : (
+        <ProjectRecord
+          showQueue
+          header={header}
+          asideExtra={
+            <>
+              {!staff && project.isMember ? (
                 <GithubLink
                   projectId={project.id}
                   variant="aside"
@@ -658,57 +677,40 @@ export function ProjectEditor({
                 />
               ) : staff && can(CAPABILITIES.PROJECTS_READ) ? (
                 <GithubActivity projectId={project.id} />
-              ) : undefined
-            }
-            review={
-              staff && (incomplete.length > 0 || status === "draft") ? (
-                <PageSection prominent title={t("projectReviewTitle")}>
-                  {status === "draft" && (
-                    <p className="mb-3 text-sm text-muted-foreground">{t("projectIneligible")}</p>
-                  )}
-                  <ul className="space-y-2">
-                    {incomplete.map((field) => (
-                      <li key={field.key} className="flex flex-wrap justify-between gap-2 text-sm">
-                        <span>{pickText(field.label, language)}</span>
-                        <span className="text-muted-foreground">
-                          {validateFieldOnBlur(field, draft.values[field.key], t, language)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </PageSection>
-              ) : undefined
-            }
-            project={{
-              ...project,
-              name,
-              submissionStatus: status,
-              responses: draft.values,
-              members,
-              challenges,
-            }}
-            language={language}
-            labels={{
-              team: t("surfaceTeam"),
-              challenge: t("challenge"),
-              challenges: t("challenges"),
-              details: t("projectDetailsTitle"),
-              pending: t("pendingInvitesTitle"),
-              rank: t("rankLabel"),
-              noMembers: t("noMembers"),
-              noChallenges: t("noChallenges"),
-              description: t("projectDescriptionFieldLabel"),
-            }}
-          />
-        )}
-        <DeleteProjectAction
-          project={{ ...project, name: name || project.name, members }}
-          staff={staff}
-          canManage={can(CAPABILITIES.PROJECTS_EDIT)}
-          disabled={busy || draft.state === "saving"}
+              ) : null}
+              {deleteAction}
+            </>
+          }
+          review={
+            staff && (incomplete.length > 0 || status === "draft") ? (
+              <PageSection prominent title={t("projectReviewTitle")}>
+                {status === "draft" && (
+                  <p className="mb-3 text-sm text-muted-foreground">{t("projectIneligible")}</p>
+                )}
+                <ul className="space-y-2">
+                  {incomplete.map((field) => (
+                    <li key={field.key} className="flex flex-wrap justify-between gap-2 text-sm">
+                      <span>{pickText(field.label, language)}</span>
+                      <span className="text-muted-foreground">
+                        {validateFieldOnBlur(field, draft.values[field.key], t, language)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </PageSection>
+            ) : undefined
+          }
+          project={{
+            ...project,
+            name,
+            submissionStatus: status,
+            responses: draft.values,
+            members,
+            challenges,
+          }}
         />
-      </PageLayout>
-    </ProjectAmbientProvider>
+      )}
+    </>
   );
 }
 
