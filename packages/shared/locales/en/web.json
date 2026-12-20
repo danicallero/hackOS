@@ -1653,6 +1653,7 @@
   "enterpriseKindSponsor": "Sponsor",
   "enterpriseKindCollaborator": "Collaborator",
   "myEnterprise": "My enterprise",
+  "myEnterprises": "My enterprises",
   "loadingEnterprise": "Loading enterprise",
   "sponsorsAccessDeniedDesc": "Ask an administrator for sponsor access to view and manage enterprises.",
   "couldNotLoadEnterprises": "Could not load enterprises.",

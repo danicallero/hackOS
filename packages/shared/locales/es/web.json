@@ -1653,6 +1653,7 @@
   "enterpriseKindSponsor": "Patrocinador",
   "enterpriseKindCollaborator": "Colaborador",
   "myEnterprise": "Mi empresa",
+  "myEnterprises": "Mis empresas",
   "loadingEnterprise": "Cargando empresa",
   "sponsorsAccessDeniedDesc": "Pide a un administrador acceso a patrocinadores para ver y gestionar empresas.",
   "couldNotLoadEnterprises": "No se han podido cargar las empresas.",

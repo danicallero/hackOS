@@ -809,10 +809,17 @@ describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
     { id: "topics", header: "Topics", cell: (r) => r.topics.map((topic) => topic) },
     { id: "total", header: "Total", cell: (r) => r.total },
     { id: "sum", header: "Sum", cell: () => null, footer: "0" },
+    {
+      id: "notes",
+      header: "Notes",
+      cell: () => <span className="block truncate">{""}</span>,
+      attribute: () => "",
+    },
   ];
 
-  it("finds the columns blank on every row, but not a zero, the first column or a total", () => {
-    expect([...emptyColumnIds(repoColumns, repos)]).toEqual(["commits", "prs", "topics"]);
+  it("finds the columns blank on every row, by their attribute when the cell wraps it", () => {
+    expect(emptyColumnIds(repoColumns, repos).has("total")).toBe(false);
+    expect([...emptyColumnIds(repoColumns, repos)]).toEqual(["commits", "prs", "topics", "notes"]);
   });
 
   it("keeps a column as soon as one row has a value, and every column with no rows", () => {

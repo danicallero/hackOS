@@ -582,6 +582,16 @@ describe("a representative's company beside Home (H73)", () => {
     ]);
   });
 
+  it("moves the list of their companies there too when they represent several", () => {
+    const personal = withOwnCompany(PERSONAL_NAV, "several");
+    expect(personal.slice(0, 2).map((item) => [item.title, item.href])).toEqual([
+      [PERSONAL_NAV[0]?.title, PERSONAL_NAV[0]?.href],
+      ["myEnterprises", "/enterprises"],
+    ]);
+    const sponsors = WORKSPACES.find((workspace) => workspace.id === "companies")!;
+    expect(sponsors.items.some((item) => isOwnCompanyMoved(item, "several"))).toBe(true);
+  });
+
   it("changes nothing for anyone else", () => {
     expect(withOwnCompany(PERSONAL_NAV, null)).toBe(PERSONAL_NAV);
     expect(WORKSPACES.flatMap((w) => w.items).some((item) => isOwnCompanyMoved(item, null))).toBe(

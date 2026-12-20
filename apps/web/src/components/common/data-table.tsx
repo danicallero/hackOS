@@ -144,17 +144,19 @@ function isBlank(node: React.ReactNode): boolean {
 /**
  * Columns blank on every row say nothing about any record, so they take no room
  * (docs/ui-standard.md §3). The first column names the record and always stays,
- * as do columns that close the table with a total or edit in place.
+ * as do columns that close the table with a total or edit in place. A column's
+ * `attribute` is its value when it has one, since a cell may wrap a blank value.
  */
 export function emptyColumnIds<T>(
-  columns: readonly Pick<Column<T>, "id" | "cell" | "footer" | "editable">[],
+  columns: readonly Pick<Column<T>, "id" | "cell" | "footer" | "editable" | "attribute">[],
   data: readonly T[],
 ): Set<string> {
   const hidden = new Set<string>();
   if (data.length === 0) return hidden;
   for (const col of columns.slice(1)) {
     if (col.footer !== undefined || col.editable) continue;
-    if (data.every((row) => isBlank(col.cell(row)))) hidden.add(col.id);
+    const read = col.attribute ?? col.cell;
+    if (data.every((row) => isBlank(read(row) as React.ReactNode))) hidden.add(col.id);
   }
   return hidden;
 }
