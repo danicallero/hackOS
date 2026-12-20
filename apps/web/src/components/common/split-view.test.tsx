@@ -104,10 +104,15 @@ describe("SplitView (H55 T3)", () => {
           onSelectedKeyChange={() => {}}
           renderItem={(item) => item}
           renderDetail={(item) => item}
+          toolbar={<span>toolbar</span>}
           empty={<p>empty</p>}
         />,
       ),
     );
-    expect(container.textContent).toBe("empty");
+    expect(container.textContent).toBe("toolbarempty");
+    const toolbar = [...container.querySelectorAll("span")].find(
+      (item) => item.textContent === "toolbar",
+    );
+    expect(toolbar?.parentElement?.className).toContain("md:w-(--split-list-width)");
   });
 });

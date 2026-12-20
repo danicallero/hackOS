@@ -136,7 +136,7 @@ One record per object across audiences: `ProjectRecord` (gallery, team,
 staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 `ChallengeRecordHeader`.
 
-**Inboxes.** `SplitView`.
+**Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
 
 **Sections.**
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
