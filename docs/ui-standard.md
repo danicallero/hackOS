@@ -119,6 +119,9 @@ at once, toast with Undo. Main column sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
 `MultiSelectProperty`.
+One record per object across audiences: `ProjectRecord` (gallery, team,
+staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
+`ChallengeRecordHeader`.
 
 **Inboxes.** `SplitView`.
 
