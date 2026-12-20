@@ -64,7 +64,7 @@
   /* Mirrors `roundness` in components/ui/sileo.tsx, which the toast draws in SVG. */
   --hackos-toast-radius: 16px;
   /* Veil behind modal surfaces and over media: one strength, every theme. */
-  --scrim: color-mix(in srgb, var(--brand-ink) 50%, transparent);
+  --scrim: rgb(0 0 0 / 0.5);
   --on-scrim: var(--brand-cream);
   /* Plates that stay white in both themes so QR codes and logos scan and read. */
   --print: #fff;
