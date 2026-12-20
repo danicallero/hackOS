@@ -151,6 +151,28 @@ export default function QueueOperationsPage() {
     );
   }
 
+  const searchToggle = canViewRooms && (
+    <IconButton
+      variant={searchOpen ? "secondary" : "outline"}
+      label={t("queueOpenSearch")}
+      aria-expanded={searchOpen}
+      onClick={() => setSearchOpen((open) => !open)}
+    >
+      <MagnifyingGlassIcon aria-hidden="true" />
+    </IconButton>
+  );
+  const searchPanel = searchOpen && (
+    <TeamQueueSearch
+      rooms={rooms}
+      canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+      canAdmin={canAdmin}
+      onClose={() => setSearchOpen(false)}
+      onChanged={() => {
+        roomViews.refetch();
+      }}
+    />
+  );
+
   const roomCreateHost = canAdmin && tab === "configuration" && (
     <div ref={setRoomActionHost} className="contents" />
   );
@@ -186,11 +208,32 @@ export default function QueueOperationsPage() {
           )
         }
         secondaryActions={
-          <div className="flex flex-wrap items-center gap-2">
-            {tab === "rooms" && (
-              <div className="flex h-[var(--control-height-compact)] items-center">
+          (tab === "queues" || canExport) && (
+            <>
+              {tab === "queues" && searchToggle}
+              {canExport && <JudgingExportPanel />}
+            </>
+          )
+        }
+      />
+
+      {canViewRooms && tab === "queues" && searchPanel}
+
+      {canViewRooms &&
+        tab === "rooms" &&
+        (rooms.length === 0 ? (
+          <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
+        ) : (
+          <QueueOperatorConsole
+            rooms={rooms}
+            canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+            connected={roomViews.connected}
+            above={searchPanel}
+            toolbar={
+              <>
+                {/* A preference of this console, so it sits with its figures, not with the page's actions. */}
                 <label
-                  className="text-muted-foreground flex items-center gap-2 text-sm"
+                  className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
                   htmlFor="arrival-hints"
                   title={t("arrivalHintsDescription")}
                 >
@@ -201,43 +244,9 @@ export default function QueueOperationsPage() {
                   />
                   {t("arrivalHints")}
                 </label>
-              </div>
-            )}
-            {canViewRooms && tab !== "configuration" && (
-              <IconButton
-                variant={searchOpen ? "secondary" : "outline"}
-                label={t("queueOpenSearch")}
-                aria-expanded={searchOpen}
-                onClick={() => setSearchOpen((open) => !open)}
-              >
-                <MagnifyingGlassIcon aria-hidden="true" />
-              </IconButton>
-            )}
-            {canExport && <JudgingExportPanel />}
-          </div>
-        }
-      />
-
-      {canViewRooms && searchOpen && (
-        <TeamQueueSearch
-          rooms={rooms}
-          canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
-          canAdmin={canAdmin}
-          onClose={() => setSearchOpen(false)}
-          onChanged={() => {
-            roomViews.refetch();
-          }}
-        />
-      )}
-
-      {canViewRooms &&
-        tab === "rooms" &&
-        (rooms.length === 0 ? (
-          <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
-        ) : (
-          <QueueOperatorConsole
-            rooms={rooms}
-            canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+                {searchToggle}
+              </>
+            }
             onChanged={() => {
               roomViews.refetch();
             }}
