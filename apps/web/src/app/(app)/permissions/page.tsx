@@ -404,7 +404,7 @@ function PermissionsPageContent() {
       {trashLoading ? (
         <p className="text-muted-foreground py-3 text-sm">…</p>
       ) : deletedRoles.length === 0 ? (
-        <p className="text-muted-foreground py-3 text-sm">{t("noDeletedRoles")}</p>
+        <EmptyState inline title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border divide-y">
           {deletedRoles.map((r) => (

@@ -5,6 +5,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
@@ -220,7 +221,7 @@ export function CertificatesPanel({
           </section>
         ))
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("certificatesNone")}</p>
+        <EmptyState inline title={t("certificatesNone")} />
       ) : (
         <ul className="divide-border/60 divide-y">
           {rows.map((type) => {

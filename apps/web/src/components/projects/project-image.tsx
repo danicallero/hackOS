@@ -2,8 +2,8 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { useState } from "react";
+import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useLocale } from "@/lib/i18n";
 
 /** Thumbnail that opens the full image in a lightbox instead of a new tab. */
@@ -34,9 +34,8 @@ export function ProjectImage({
           loading="lazy"
         />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-[min(90vw,72rem)] items-center gap-3 p-3">
-          <DialogTitle className="sr-only">{alt}</DialogTitle>
+      <Modal open={open} onOpenChange={setOpen} title={alt}>
+        <div className="flex flex-col items-center gap-3">
           {/* biome-ignore lint/performance/noImgElement: policy-checked project images bypass shared optimizer caches. */}
           <img src={src} alt={alt} className="max-h-[80dvh] min-h-0 w-full object-contain" />
           <Button asChild variant="outline">
@@ -45,8 +44,8 @@ export function ProjectImage({
               {t("openInNewTab")}
             </a>
           </Button>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </Modal>
     </>
   );
 }

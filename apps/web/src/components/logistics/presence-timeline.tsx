@@ -5,6 +5,7 @@ import { PulseIcon } from "@phosphor-icons/react/dist/ssr/Pulse";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { MobileRow } from "@/components/common/mobile-row";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -163,7 +164,7 @@ export function PresenceTimeline({
       ))}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("noPresenceWindows")}</p>
+        <EmptyState inline title={t("noPresenceWindows")} />
       ) : compact ? (
         <ul className="divide-y" aria-label={t("presenceTimeline")}>
           {rows.map((row) => (

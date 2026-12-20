@@ -319,12 +319,14 @@ export default function QueueDetailPage() {
               <EmptyState title={t("queueEmpty")} />
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="space-y-3 py-5">
-              <p className="text-muted-foreground text-sm">{t("noMatchingQueueTeams")}</p>
-              <Button variant="outline" onClick={() => setSearch("")}>
-                {t("clearSearch")}
-              </Button>
-            </div>
+            <EmptyState
+              title={t("noResultsLabel")}
+              action={
+                <Button variant="outline" onClick={() => setSearch("")}>
+                  {t("clearSearch")}
+                </Button>
+              }
+            />
           ) : (
             <ol className="divide-border divide-y">
               {filteredEntries.map((entry) => {
@@ -505,9 +507,7 @@ export default function QueueDetailPage() {
                 aria-label={t("rooms")}
                 disabled={roomsBusy}
               />
-              {roomIds.length === 0 && (
-                <p className="text-muted-foreground text-xs">{t("noRoomServingQueue")}</p>
-              )}
+              {roomIds.length === 0 && <EmptyState inline title={t("noRoomServingQueue")} />}
             </div>
           </PageSection>
         </div>

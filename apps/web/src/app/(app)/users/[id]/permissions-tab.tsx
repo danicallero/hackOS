@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // Assigned roles and effective capabilities (H8), plus sponsor/enterprise
 // memberships (H43).
 
@@ -117,7 +119,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
           />
         )}
         {user.roles.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noRolesForUser")}</p>
+          <EmptyState inline title={t("noRolesForUser")} />
         ) : (
           <ul className="divide-y divide-border/60">
             {user.roles.map((r) => (
@@ -149,7 +151,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
 
       <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noCapabilities")}</p>
+          <EmptyState inline title={t("noCapabilities")} />
         ) : (
           <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
@@ -245,7 +247,7 @@ function EnterpriseMemberships({
       ) : enterprises === null ? (
         <Spinner className="size-4" />
       ) : enterprises.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("noEnterpriseAffiliations")}</p>
+        <EmptyState inline title={t("noEnterpriseAffiliations")} />
       ) : (
         <ul className="flex flex-wrap gap-2">
           {enterprises.map((e) => (

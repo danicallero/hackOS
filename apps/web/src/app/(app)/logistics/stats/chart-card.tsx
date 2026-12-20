@@ -8,6 +8,7 @@ import { ChartLineIcon } from "@phosphor-icons/react/dist/csr/ChartLine";
 import { ChartPieIcon } from "@phosphor-icons/react/dist/csr/ChartPie";
 import { GlobeHemisphereWestIcon } from "@phosphor-icons/react/dist/csr/GlobeHemisphereWest";
 import { useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import type { StatTone } from "@/components/common/stat-card";
@@ -125,7 +126,7 @@ export function ChartCard({
         }
       >
         {rows.length === 0 ? (
-          <p className="text-muted-foreground text-pretty text-sm">{t("noDistributionData")}</p>
+          <EmptyState inline title={t("noDistributionData")} />
         ) : shownType === "globe" ? (
           <CityGlobe data={rows} title={title} />
         ) : (

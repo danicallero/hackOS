@@ -10,8 +10,9 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVerti
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { dialogIconButtonClass } from "@/components/ui/dialog";
+import { dialogIconButtonClass } from "@/components/common/modal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -182,7 +183,7 @@ export function ApplicationFileViewer({
         {file.preview === "empty" ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
             <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <p className="text-muted-foreground text-sm">{t("noFileUploadedPeriod")}</p>
+            <EmptyState inline title={t("noFileUploadedPeriod")} />
           </div>
         ) : !laidOut ? (
           <div className="min-h-64" />

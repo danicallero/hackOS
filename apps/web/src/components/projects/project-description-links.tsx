@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { EmptyState } from "@/components/common/empty-state";
 import { useLocale } from "@/lib/i18n";
 import { ProjectDescription } from "./project-description";
 
@@ -46,7 +47,7 @@ export function ProjectDescriptionLinks({
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground text-pretty text-sm">{t("noLinksProject")}</p>
+        <EmptyState inline title={t("noLinksProject")} />
       )}
     </div>
   );

@@ -2,16 +2,9 @@
 
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useState } from "react";
+import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -71,16 +64,22 @@ export function ChallengeAlertDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <>
       <Button variant="ghost" onClick={() => setOpen(true)}>
         <MegaphoneIcon aria-hidden="true" className="size-4" />
         {t("sendChallengeAlert")}
       </Button>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("sendChallengeAlert")}</DialogTitle>
-          <DialogDescription>{t("challengeAlertRecipients")}</DialogDescription>
-        </DialogHeader>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title={t("sendChallengeAlert")}
+        description={t("challengeAlertRecipients")}
+        footer={
+          <Button disabled={sending || !complete} onClick={send} loading={sending}>
+            {sending ? t("sending") : t("send")}
+          </Button>
+        }
+      >
         {canTargetParticipants && (
           <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">
             <Checkbox
@@ -114,12 +113,7 @@ export function ChallengeAlertDialog({
             </fieldset>
           ))}
         </div>
-        <DialogFooter>
-          <Button disabled={sending || !complete} onClick={send} loading={sending}>
-            {sending ? t("sending") : t("send")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

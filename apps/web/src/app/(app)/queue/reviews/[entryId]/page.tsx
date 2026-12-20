@@ -229,7 +229,7 @@ export default function ReviewDetailPage() {
 
       <PageSection prominent title={t("evaluationPanelTitle")}>
         {panel.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noJudgingCriteria")}</p>
+          <EmptyState inline title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-5">
             {requiredUnansweredCount > 0 && (

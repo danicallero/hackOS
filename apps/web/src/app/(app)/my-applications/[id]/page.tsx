@@ -588,7 +588,7 @@ export default function MyApplicationDetailPage() {
             />
           ) : form || response?.template ? (
             // An empty saved template is still a valid form snapshot.
-            <p className="text-muted-foreground text-sm">{t("formHasNoQuestions")}</p>
+            <EmptyState inline title={t("formHasNoQuestions")} />
           ) : (
             // No template available (closed form): show stored answers read-only.
             <ReadOnlyAnswers responses={response?.responses ?? {}} />

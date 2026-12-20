@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -170,7 +171,16 @@ export function LibraryManager({
           </div>
         ))}
         {!filtered.length && (
-          <p className="p-4 text-sm text-muted-foreground">{t("noResultsLabel")}</p>
+          <EmptyState
+            title={t("noResultsLabel")}
+            action={
+              query ? (
+                <Button variant="outline" onClick={() => setQuery("")}>
+                  {t("clearSearch")}
+                </Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
       {selected.length > 0 && (

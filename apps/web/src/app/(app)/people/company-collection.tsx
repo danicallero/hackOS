@@ -250,7 +250,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
   if (collection.total === 0) {
     return (
       <EmptyState
-        framed
         title={t("diaryCollectionEmpty")}
         description={t("diaryCollectionEmptyDescription")}
       />
@@ -288,7 +287,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState framed title={t("diaryNoFavourites")} />
+        <EmptyState title={t("diaryNoFavourites")} />
       ) : (
         <ul className="grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {visible.map((item) => (

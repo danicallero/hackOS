@@ -1,6 +1,7 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import Link from "next/link";
+import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { NativeProject } from "@/lib/native-projects";
 import type { Language } from "@/lib/types";
@@ -60,9 +61,7 @@ export function ProjectOverview({
         {(project.members.length === 0 ||
           project.members.some((member) => member.status !== "declined" && member.name)) && (
           <ProjectAsideBlock title={labels.team}>
-            {project.members.length === 0 && (
-              <p className="text-sm text-muted-foreground">{labels.noMembers}</p>
-            )}
+            {project.members.length === 0 && <EmptyState inline title={labels.noMembers} />}
             <ProjectTeam
               members={project.members.filter(
                 (member) => member.status !== "declined" && member.name,
@@ -74,9 +73,7 @@ export function ProjectOverview({
         <ProjectAsideBlock
           title={project.challenges.length === 1 ? labels.challenge : labels.challenges}
         >
-          {project.challenges.length === 0 && (
-            <p className="text-sm text-muted-foreground">{labels.noChallenges}</p>
-          )}
+          {project.challenges.length === 0 && <EmptyState inline title={labels.noChallenges} />}
           <ul className="divide-y divide-border/60">
             {project.challenges.map((challenge) => (
               <li key={challenge.id} className="space-y-2 py-2">

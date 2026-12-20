@@ -240,7 +240,7 @@ export default function AuditEntryPage() {
         </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
-        <p className="text-muted-foreground text-sm">{t("auditNoChangeDetails")}</p>
+        <EmptyState inline title={t("auditNoChangeDetails")} />
       )}
 
       {!diff && (row.before != null || row.after != null) && (

@@ -12,9 +12,9 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { Modal } from "@/components/common/modal";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -25,6 +25,7 @@ import {
 } from "@/lib/compress-image";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 export interface ProjectImageFile {
   objectKey: string;
@@ -63,7 +64,10 @@ export function ProjectImagesField({
   const photos = value.flatMap((key) => known.find((file) => file.objectKey === key) ?? []);
   const canAdd = !disabled && Boolean(uploadPath) && value.length < MAX_IMAGES_PER_FIELD;
   const [viewing, setViewing] = useState<number | null>(null);
-  const current = viewing === null ? null : photos[viewing];
+  const presence = useOverlayPresence(
+    viewing === null ? null : { index: viewing, photo: photos[viewing] },
+  );
+  const current = presence.value?.photo;
   const step = (delta: number) =>
     setViewing((index) =>
       index === null ? null : (index + delta + photos.length) % photos.length,
@@ -169,15 +173,16 @@ export function ProjectImagesField({
           </button>
         )}
       </div>
-      <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
-        <DialogContent
-          className="w-auto max-w-[calc(100vw-2rem)] gap-0 overflow-hidden bg-black p-0 sm:max-w-[min(1200px,calc(100vw-4rem))]"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") step(-1);
-            if (event.key === "ArrowRight") step(1);
-          }}
-        >
-          <DialogTitle className="sr-only">{current?.fileName ?? t("addPhotos")}</DialogTitle>
+      <Modal
+        open={presence.open}
+        onOpenChange={(open) => !open && setViewing(null)}
+        title={current?.fileName ?? t("addPhotos")}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") step(-1);
+          if (event.key === "ArrowRight") step(1);
+        }}
+      >
+        <div className="relative">
           {current && (
             // biome-ignore lint/performance/noImgElement: authenticated API image, not a Next asset
             <img
@@ -211,8 +216,8 @@ export function ProjectImagesField({
               </p>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </div>
+      </Modal>
       <input
         ref={inputRef}
         type="file"

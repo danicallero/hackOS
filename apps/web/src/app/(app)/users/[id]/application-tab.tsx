@@ -24,6 +24,7 @@ import {
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 interface UserApplicationRow {
   id: number;
@@ -79,6 +80,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
     askFoodIntolerances: boolean;
     reviewHiddenFields: string[];
   } | null>(null);
+  const { open: reviewOpen, value: reviewed, key: reviewKey } = useOverlayPresence(selected);
   const [openingId, setOpeningId] = useState<number | null>(null);
 
   async function openResponse(responseId: number) {
@@ -169,15 +171,17 @@ export function ApplicationTab({ userId }: { userId: number }) {
           </li>
         ))}
       </ul>
-      {selected && (
+      {reviewed && (
         <ReviewModal
-          response={selected.response}
-          applicationId={selected.applicationId}
-          template={selected.template}
-          sections={selected.sections}
-          askShirtSize={selected.askShirtSize}
-          askFoodIntolerances={selected.askFoodIntolerances}
-          reviewHiddenFields={selected.reviewHiddenFields}
+          key={reviewKey}
+          open={reviewOpen}
+          response={reviewed.response}
+          applicationId={reviewed.applicationId}
+          template={reviewed.template}
+          sections={reviewed.sections}
+          askShirtSize={reviewed.askShirtSize}
+          askFoodIntolerances={reviewed.askFoodIntolerances}
+          reviewHiddenFields={reviewed.reviewHiddenFields}
           onClose={() => setSelected(null)}
           onChanged={applications.reload}
         />

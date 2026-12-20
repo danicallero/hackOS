@@ -1,8 +1,11 @@
 "use client";
+
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
@@ -15,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ApiError } from "@/lib/api";
 import { formatDurationMinutes, formatEventClock } from "@/lib/datetime";
 import { useEventTimeZone, useEventZoneHint } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -63,7 +67,11 @@ export default function CoveragePage() {
         }
       />
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
-      {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
+      {resource.error instanceof ApiError && resource.error.status === 400 ? (
+        <ContextualError message={resource.error.message} onRetry={resource.refetch} />
+      ) : resource.error ? (
+        <HelpdeskError error={resource.error} retry={resource.refetch} />
+      ) : null}
       {resource.loading && !report ? <HelpdeskLoading /> : null}
       {report ? (
         <>
@@ -200,7 +208,7 @@ function TimelineSection({
           ) : null}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("helpDeskNoCoverage")}</p>
+        <EmptyState inline title={t("helpDeskNoCoverage")} />
       )}
     </PageSection>
   );
@@ -276,7 +284,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
                   scheduled: topic.scheduledNow,
                   available: topic.availableNow,
                 }),
-              ].join(" · ")}
+              ].join(", ")}
             </p>
           </div>
         )}

@@ -23,6 +23,7 @@ import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { type SponsorProgrammeData, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import {
   ConfirmSlotTakeaway,
@@ -64,6 +65,7 @@ export function SponsorProgramme() {
     { resourceKey: ["sponsor-slots", "all"] },
   );
   const [assigning, setAssigning] = useState<SponsorSlot | null>(null);
+  const { open: assignOpen, value: assigned, key: assignKey } = useOverlayPresence(assigning);
   const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
   const instructions = useScheduleInstructions(canInstruct);
 
@@ -152,9 +154,11 @@ export function SponsorProgramme() {
           </PageSection>
         )}
       </div>
-      {assigning && (
+      {assigned && (
         <AssignSlotModal
-          slot={assigning}
+          key={assignKey}
+          open={assignOpen}
+          slot={assigned}
           onClose={() => setAssigning(null)}
           onAssigned={() => {
             setAssigning(null);
@@ -167,10 +171,12 @@ export function SponsorProgramme() {
 }
 
 function AssignSlotModal({
+  open,
   slot,
   onClose,
   onAssigned,
 }: {
+  open: boolean;
   slot: SponsorSlot;
   onClose: () => void;
   onAssigned: () => void;
@@ -179,6 +185,7 @@ function AssignSlotModal({
   const zone = useEventTimeZone();
   const assignment = useSlotAssignment(slot.id, slot.claimedBy);
   const [confirming, setConfirming] = useState(false);
+  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirming);
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -200,7 +207,7 @@ function AssignSlotModal({
   const when = `${formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")}, ${hourRange(slot, language, zone)}`;
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => !open && !saving && onClose()}
       title={t("toastAssignSlot")}
       description={[when, slot.location].filter(Boolean).join(", ")}
@@ -221,8 +228,10 @@ function AssignSlotModal({
       }
     >
       <SlotAssignment assignment={assignment} />
-      {confirming && (
+      {confirmed && (
         <ConfirmSlotTakeaway
+          key={confirmKey}
+          open={confirmOpen}
           assignment={assignment}
           onCancel={() => setConfirming(false)}
           onConfirm={() => void save()}

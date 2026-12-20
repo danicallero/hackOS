@@ -52,10 +52,12 @@ export function ScheduleViewSwitch({
   );
 }
 export function ScheduleCreateModal({
+  open,
   range,
   onClose,
   onCreated,
 }: {
+  open: boolean;
   range: { startsAt: string; endsAt: string } | null;
   onClose: () => void;
   onCreated: () => void;
@@ -63,7 +65,7 @@ export function ScheduleCreateModal({
   const { t } = useLocale();
   return (
     <ScheduleFormModal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

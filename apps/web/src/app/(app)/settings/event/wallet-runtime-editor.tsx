@@ -11,16 +11,9 @@ import {
 } from "@hackos/shared/wallet-settings";
 import Image from "next/image";
 import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
+import { AlertModal } from "@/components/common/alert-modal";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -658,27 +651,16 @@ export function WalletRuntimeEditor({
           {error && <p role="alert">{error}</p>}
         </PageSection>
       </TabsContent>
-      <Dialog
+      <AlertModal
         open={confirm}
-        onOpenChange={(open) => {
-          if (!busy) setConfirm(open);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("walletSendAlert")}</DialogTitle>
-            <DialogDescription>{t("walletAlertConfirm")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setConfirm(false)}>
-              {t("cancel")}
-            </Button>
-            <Button disabled={busy} onClick={() => void send("alert")}>
-              {t("walletSendAlert")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setConfirm}
+        title={t("walletSendAlert")}
+        description={t("walletAlertConfirm")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("walletSendAlert")}
+        pending={busy}
+        onConfirm={() => void send("alert")}
+      />
     </fieldset>
   );
 }

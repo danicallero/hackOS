@@ -80,6 +80,12 @@ export function HelpdeskError({
   return <ContextualError message={apiErrorText(error, t, t(fallback))} onRetry={retry} />;
 }
 export function HelpdeskLoading() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
   return (
     <div className="space-y-4" aria-busy="true">
       {[1, 2, 3].map((n) => (

@@ -1,4 +1,5 @@
 "use client";
+
 import type { MeetingMode } from "@hackos/shared/help-desk";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleHalfIcon } from "@phosphor-icons/react/dist/csr/CircleHalf";
@@ -11,6 +12,7 @@ import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
@@ -449,7 +451,7 @@ export function RequestDetail({
           <p className="text-muted-foreground text-sm">{t("helpDeskSponsorPreferred")}</p>
         ) : null}
         {request.status === "open" && request.routing === "none" && request.viewer.canCancel ? (
-          <p className="text-muted-foreground text-sm">{t("helpDeskNoAudience")}</p>
+          <EmptyState inline title={t("helpDeskNoAudience")} />
         ) : null}
         {request.status === "open" && request.routing === "fallback" ? (
           <p className="text-muted-foreground text-sm">{t("helpDeskFallback")}</p>

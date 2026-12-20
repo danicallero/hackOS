@@ -347,7 +347,7 @@ export function PersonProfile({
             {helper.availability.length ? (
               <AvailabilityTimeline intervals={helper.availability} readOnly />
             ) : (
-              <p className="text-sm text-muted-foreground">{t("helpScheduleEmpty")}</p>
+              <EmptyState inline title={t("helpScheduleEmpty")} />
             )}
           </PageSection>
         )}
