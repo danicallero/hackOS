@@ -272,7 +272,7 @@ export function GrantRulesPanel({
             <Spinner className="size-6" />
           </div>
         ) : rules.length === 0 ? (
-          <EmptyState title={t("noGrantRulesYetTitle")} />
+          <EmptyState art="list" title={t("noGrantRulesYetTitle")} />
         ) : (
           <ul className="divide-border/60 border-border/60 divide-y border-y">
             {rules.map((rule) => (

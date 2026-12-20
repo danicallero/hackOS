@@ -111,6 +111,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
   if (projects.length === 0) {
     return (
       <EmptyState
+        art="folder"
         title={t("noProjectsYet")}
         action={
           <Button variant="outline" asChild>

@@ -124,6 +124,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
   if (state === "forbidden") {
     return (
       <EmptyState
+        art="stop"
         title={t("applicationsHiddenTitle")}
         description={t("needApplicationsReviewCap")}
       />

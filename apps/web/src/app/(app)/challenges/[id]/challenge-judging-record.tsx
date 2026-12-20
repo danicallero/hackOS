@@ -36,7 +36,13 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
     );
   }
   if (groups.data && queues.length === 0) {
-    return <EmptyState title={t("challengeNoQueue")} description={t("challengeNoQueueDesc")} />;
+    return (
+      <EmptyState
+        art="list"
+        title={t("challengeNoQueue")}
+        description={t("challengeNoQueueDesc")}
+      />
+    );
   }
   // The tab already names the queue: no section heading repeats it.
   return (

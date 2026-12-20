@@ -717,6 +717,7 @@ export function QuestionsCard({
         />
         {fields.length === 0 && sections.length === 0 ? (
           <EmptyState
+            art="list"
             title={t("noQuestionsYet")}
             description={t("noQuestionsYetDesc")}
             action={

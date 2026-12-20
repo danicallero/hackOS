@@ -680,6 +680,7 @@ function FunnelKpis({
       <ContextualError message={error} onRetry={onRetry} />
     ) : (
       <EmptyState
+        art="list"
         title={t("noApplicationStatistics")}
         action={
           <Button variant="outline" onClick={onRetry}>

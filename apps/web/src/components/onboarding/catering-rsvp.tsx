@@ -64,7 +64,7 @@ export function CateringRsvpSection({
   if (items.length === 0)
     return (
       <>
-        <EmptyState title={t("rsvpNoItems")} />
+        <EmptyState art="list" title={t("rsvpNoItems")} />
         {guided && (
           <JourneyDock
             primary={{ label: t("onboardingContinue"), onClick: () => void onSaved?.() }}

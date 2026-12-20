@@ -294,10 +294,11 @@ export default function QueueDetailPage() {
           )}
           {queue.entries.length === 0 ? (
             <div className="py-5">
-              <EmptyState title={t("queueEmpty")} />
+              <EmptyState art="list" title={t("queueEmpty")} />
             </div>
           ) : filteredEntries.length === 0 ? (
             <EmptyState
+              art="search"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setSearch("")}>

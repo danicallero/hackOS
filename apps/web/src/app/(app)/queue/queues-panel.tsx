@@ -120,7 +120,7 @@ export function QueuesPanel() {
   }
 
   if (groups.length === 0) {
-    return <EmptyState title={t("noQueuesYet")} />;
+    return <EmptyState art="list" title={t("noQueuesYet")} />;
   }
 
   return (

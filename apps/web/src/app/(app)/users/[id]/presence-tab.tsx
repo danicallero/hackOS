@@ -99,6 +99,7 @@ export function PresenceSection({ userId }: { userId: number }) {
   if (!canRead || (error instanceof ApiError && error.status === 403)) {
     return (
       <EmptyState
+        art="stop"
         title={t("presenceUnavailableTitle")}
         description={t("presenceUnavailableDesc")}
       />

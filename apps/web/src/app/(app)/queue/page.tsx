@@ -222,7 +222,7 @@ export default function QueueOperationsPage() {
       {canViewRooms &&
         tab === "rooms" &&
         (rooms.length === 0 ? (
-          <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
+          <EmptyState art="list" title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
         ) : (
           <QueueOperatorConsole
             rooms={rooms}

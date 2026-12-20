@@ -218,6 +218,7 @@ function PermissionsPageContent() {
         <Spinner className="size-5" />
       ) : roles.length === 0 ? (
         <EmptyState
+          art="people"
           title={t("noRolesYetTitle")}
           action={
             <Button type="button" onClick={() => setCreateOpen(true)}>

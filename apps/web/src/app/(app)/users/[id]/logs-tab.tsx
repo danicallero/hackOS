@@ -56,7 +56,13 @@ export function LogsTab({ userId }: { userId: number }) {
   );
 
   if (!canAudit) {
-    return <EmptyState title={t("auditLogUnavailableTitle")} description={t("needAuditReadCap")} />;
+    return (
+      <EmptyState
+        art="stop"
+        title={t("auditLogUnavailableTitle")}
+        description={t("needAuditReadCap")}
+      />
+    );
   }
 
   const filtered = Boolean(relation || actorQuery.trim());

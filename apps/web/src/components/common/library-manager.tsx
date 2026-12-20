@@ -172,6 +172,7 @@ export function LibraryManager({
         ))}
         {!filtered.length && (
           <EmptyState
+            art="search"
             title={t("noResultsLabel")}
             action={
               query ? (

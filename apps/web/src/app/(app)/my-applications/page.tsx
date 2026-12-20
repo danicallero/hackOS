@@ -122,7 +122,7 @@ export default function MyApplicationsPage() {
         {responsesError ? (
           <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
         ) : responses.length === 0 ? (
-          <EmptyState inline className="py-3" title={t("notAppliedYetTitle")} />
+          <EmptyState inline art="folder" title={t("notAppliedYetTitle")} />
         ) : (
           <RowList>
             {responses.map((r) => (

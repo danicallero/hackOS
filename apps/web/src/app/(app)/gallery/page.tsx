@@ -132,6 +132,7 @@ export default async function GalleryPage({
       )}
       {result.items.length === 0 && (
         <EmptyState
+          art="shop"
           title={
             query.search || query.challengeId || query.winnersOnly === "true"
               ? copy.noMatchesTitle

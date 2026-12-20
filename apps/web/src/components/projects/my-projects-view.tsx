@@ -151,7 +151,11 @@ export function MyProjectsView() {
         </PageSection>
       )}
       {projects?.length === 0 && (
-        <EmptyState title={t("myProjectsEmptyTitle")} description={creationHold || undefined} />
+        <EmptyState
+          art="folder"
+          title={t("myProjectsEmptyTitle")}
+          description={creationHold || undefined}
+        />
       )}
       {projects && projects.length > 0 && (
         <div className="space-y-2">

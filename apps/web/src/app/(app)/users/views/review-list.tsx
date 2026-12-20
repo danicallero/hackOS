@@ -135,6 +135,7 @@ export function ReviewList({
           empty={
             <EmptyState
               inline
+              art="search"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => search.setValue("")}>
