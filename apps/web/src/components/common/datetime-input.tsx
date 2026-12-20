@@ -75,6 +75,7 @@ export function DateTimeInput({
   suggestedDate = "",
   disabled,
   onClear,
+  clearable = true,
   id,
   min,
   max,
@@ -91,6 +92,8 @@ export function DateTimeInput({
   suggestedDate?: string;
   disabled?: boolean;
   onClear?: () => void;
+  /** Off where a blank value is never valid (a required date). */
+  clearable?: boolean;
 } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled">) {
   const { t, language } = useLocale();
   const zoneHint = useEventZoneHint(language);
@@ -116,7 +119,8 @@ export function DateTimeInput({
   const timeMax = maxDate && datePart === maxDate ? maxTime : undefined;
 
   function handleDateChange(nextDate: string) {
-    onChange(nextDate ? `${nextDate}T${timePart || "00:00"}` : "");
+    if (type === "date") onChange(nextDate);
+    else onChange(nextDate ? `${nextDate}T${timePart || "00:00"}` : "");
   }
 
   function handleTimeChange(nextTime: string) {
@@ -172,7 +176,7 @@ export function DateTimeInput({
             {...dateFocusHandlers}
             className={cn(
               "min-w-0 max-w-full sm:min-w-38",
-              type === "date" && value && "pr-9",
+              type === "date" && clearable && value && "pr-9",
               className,
             )}
             {...props}
@@ -203,7 +207,7 @@ export function DateTimeInput({
               className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-9", className)}
             />
           )}
-          {value && !disabled && (
+          {clearable && value && !disabled && (
             <IconButton
               type="button"
               variant="ghost"

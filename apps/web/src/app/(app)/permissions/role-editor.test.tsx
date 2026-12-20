@@ -112,6 +112,9 @@ describe("RoleEditor record (T2)", () => {
   let root: Root;
 
   beforeEach(() => {
+    HTMLElement.prototype.hasPointerCapture ??= () => false;
+    HTMLElement.prototype.releasePointerCapture ??= () => undefined;
+    HTMLElement.prototype.scrollIntoView ??= () => undefined;
     search = new URLSearchParams();
     container = document.createElement("div");
     document.body.append(container);

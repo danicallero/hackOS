@@ -1,10 +1,14 @@
+"use client"
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+import { useFieldControlProps } from "./field-context"
 import { fieldControl } from "./field-styles"
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+  const fieldProps = useFieldControlProps(props)
   return (
     <textarea
       data-slot="textarea"
@@ -14,6 +18,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
         className
       )}
       {...props}
+      {...fieldProps}
     />
   )
 }

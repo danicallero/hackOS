@@ -14,6 +14,7 @@ import {
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
 
+import { useFieldControlProps } from "./field-context"
 import { fieldControl } from "./field-styles"
 
 function Select({
@@ -52,6 +53,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
   ...props
 }, forwardedRef) {
   const { container, registerAnchor } = useOverlayPortalContext() ?? {}
+  const fieldProps = useFieldControlProps(props)
   const triggerRef = React.useCallback(
     (node: HTMLButtonElement | null) => {
       registerAnchor?.(node)
@@ -70,6 +72,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
         className
       )}
       {...props}
+      {...fieldProps}
       ref={triggerRef}
       // Radix Select's content uses a modal DismissableLayer; keep this
       // trigger targetable while a nested select is open.

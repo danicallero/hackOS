@@ -7,12 +7,15 @@ import { useLocale } from "@/lib/i18n";
 export function ContextualError({
   message,
   onRetry,
+  retrying = false,
   className,
 }: {
   /** User-facing failure description, already localized. */
   message: string;
   /** Shows a Retry button when provided; omit for non-retriable failures. */
   onRetry?: () => void;
+  /** Keeps the request from being fired twice while the retry is in flight. */
+  retrying?: boolean;
   className?: string;
 }) {
   const { t } = useLocale();
@@ -23,7 +26,7 @@ export function ContextualError({
       <AlertDescription className="min-w-0 gap-3">
         <p className="text-pretty">{message}</p>
         {onRetry && (
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry} loading={retrying}>
             {t("retry")}
           </Button>
         )}

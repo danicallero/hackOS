@@ -732,8 +732,7 @@ export function ScheduleFormModal({
       onOpenChange={(next) => void requestClose(next)}
       title={section ? sectionTitles[section] : title}
       icon={section ? SECTION_GLYPHS[section] : CalendarDotsIcon}
-      onBack={section ? closeSection : undefined}
-      backLabel={t("back")}
+      back={section ? { onClick: closeSection, label: t("back") } : undefined}
       bodyRef={body}
       openHeader
       onEscapeKeyDown={(event) => {

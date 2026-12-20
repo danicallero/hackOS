@@ -42,6 +42,7 @@ export function MultiSelect({
   value,
   onChange,
   onBlur,
+  onOpenChange,
   placeholder,
   searchPlaceholder,
   emptyText,
@@ -64,6 +65,8 @@ export function MultiSelect({
   value: string[];
   onChange: (value: string[]) => void;
   onBlur?: () => void;
+  /** Reports the list opening and closing, for callers that save on close. */
+  onOpenChange?: (open: boolean) => void;
   /** Shown in the trigger when nothing is selected. */
   placeholder?: string;
   /** Shown inside the popover's search input. */
@@ -153,6 +156,7 @@ export function MultiSelect({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        onOpenChange?.(next);
         if (!next) onBlur?.();
       }}
     >

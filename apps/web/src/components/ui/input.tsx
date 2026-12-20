@@ -1,7 +1,10 @@
+"use client"
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+import { useFieldControlProps } from "./field-context"
 import { fieldControl } from "./field-styles"
 
 type InputProps = Omit<React.ComponentProps<"input">, "size"> & {
@@ -10,6 +13,7 @@ type InputProps = Omit<React.ComponentProps<"input">, "size"> & {
 }
 
 function Input({ className, type, size = "default", ...props }: InputProps) {
+  const fieldProps = useFieldControlProps(props)
   return (
     <input
       type={type}
@@ -22,6 +26,7 @@ function Input({ className, type, size = "default", ...props }: InputProps) {
         className
       )}
       {...props}
+      {...fieldProps}
     />
   )
 }

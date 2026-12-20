@@ -110,7 +110,7 @@ function focusCell(address: CellAddress, prefix: string, activate = true): void 
   if (activate && target.getAttribute(`data-${prefix}-activate`) === "true") target.click();
 }
 
-export function editableTableNavigationDirection(event: {
+function editableTableNavigationDirection(event: {
   key: string;
   shiftKey?: boolean;
 }): EditableTableNavigationDirection | null {
@@ -132,7 +132,7 @@ export function editableTableEditingNavigationDirection(event: {
 }
 
 /** For a cell holding several controls: Tab visits each of them, arrows leave the cell. */
-export function editableTableArrowDirection(event: {
+function editableTableArrowDirection(event: {
   key: string;
 }): EditableTableNavigationDirection | null {
   return event.key === "Tab" ? null : editableTableNavigationDirection(event);
