@@ -10,7 +10,8 @@ epic: a local lab with no database, API or web surface yet.
 | `packages/shared/src/campaign-render.ts` | The engine-independent contract: the six formats with their safe zones, the request schema and the result shape |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string |
+| `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string; `brand-sheet` shows the whole library |
 | `apps/render/src/cli.ts` | The command line |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
@@ -31,6 +32,28 @@ and a SHA-256, which is what a stored result needs to be reproduced later.
 
 Templates lay out each format on their own; nothing crops one image into the others.
 
+## Brand library
+
+`apps/render/src/brand/hackudc-2027.ts` lists the HackUDC 2027 palette, typefaces, logos,
+mark, characters and illustrations, each with the width and height of its file so a
+template keeps its proportions. The art is not AGPL ([BRANDING.md](../BRANDING.md)), so the
+library only points at what the repo already ships (Arvo, the mark, the standing Emilia,
+the cloud); Inter comes from `@fontsource/inter`, and the rest lives in a folder outside
+git named by `HACKOS_BRAND_DIR`:
+
+| Folder | Files | Source |
+|---|---|---|
+| `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
+| `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png` | The organization's design pack |
+| `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
+
+`HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
+exists at the size the library declares; without the variable it fails, because the art
+kept out of git would go unchecked. The render tests check the repo files on every run. Templates reach
+the files through `BrandStage`, which copies the ones a composition uses next to its
+`index.html` and records the SHA-256 of each in the result. A template that uses art from
+the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
+
 ## Running it
 
 Requirements: Node 22, FFmpeg and FFprobe on `PATH` (or `HYPERFRAMES_FFMPEG_PATH`) and a
@@ -43,6 +66,9 @@ pnpm --filter @hackos/render render \
   --template sample --format story --locale gl --output mp4 \
   --field title="Inscricións abertas" --field subtitle="Do 12 ao 14 de marzo" \
   --out renders/story.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
 It prints the result as JSON and exits non-zero with the reason when the request is
@@ -66,5 +92,7 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
-- Branded templates (announcement, sponsor) and the brand library come in their own PRs;
-  `sample` is a neutral smoke test.
+- The announcement and sponsor templates come in their own PRs; `sample` is a neutral
+  smoke test.
+- On the servers the brand folder will live in hackOS storage, per edition; today it is a
+  local folder.

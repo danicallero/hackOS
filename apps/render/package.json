@@ -6,10 +6,12 @@
   "type": "module",
   "scripts": {
     "render": "tsx src/cli.ts",
+    "brand:check": "tsx src/brand-check.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/inter": "5.3.2",
     "@hackos/shared": "workspace:*",
     "hyperframes": "0.10.57"
   },

@@ -1,4 +1,6 @@
 import { resolve } from "node:path";
+import { HACKUDC_2027 } from "./brand/hackudc-2027.js";
+import { findWorkspaceRoot } from "./brand/library.js";
 import { type CliCommand, parseCliArgs, USAGE } from "./cli-args.js";
 import { hyperframesEngine } from "./hyperframes.js";
 import { renderCampaign } from "./render.js";
@@ -16,6 +18,11 @@ try {
 try {
   const result = await renderCampaign(command.request, {
     engine: hyperframesEngine,
+    brand: HACKUDC_2027,
+    brandRoots: {
+      repo: findWorkspaceRoot(process.cwd()),
+      brandDir: process.env.HACKOS_BRAND_DIR || null,
+    },
     // pnpm runs the script inside apps/render; INIT_CWD is where the person typed it.
     outPath: resolve(process.env.INIT_CWD ?? process.cwd(), command.outPath),
     timeoutMs: command.timeoutMs,
