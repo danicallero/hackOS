@@ -55,10 +55,11 @@ export function filterRoomsBySearch(rooms: Room[], query: string, statusFilter: 
 
 export function RoomManagement({
   embedded = false,
-  mobileActionHost,
+  actionHost,
 }: {
   embedded?: boolean;
-  mobileActionHost?: HTMLDivElement | null;
+  /** Where an embedding page's header holds the create action. */
+  actionHost?: HTMLDivElement | null;
 }) {
   const isMobile = useIsMobile();
   const { t } = useLocale();
@@ -287,35 +288,35 @@ export function RoomManagement({
 
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
-  const mobileCreateAction = (
+  const createAction = isMobile ? (
     <IconButton label={t("createRoom")} onClick={(event) => openCreatePanel(event.currentTarget)}>
       <PlusIcon aria-hidden="true" />
     </IconButton>
+  ) : (
+    <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
+      <PlusIcon className="size-4" aria-hidden="true" />
+      {t("createRoom")}
+    </Button>
   );
 
   return (
     <PageLayout width="workspace">
       {embedded ? (
-        mobileActionHost && createPortal(mobileCreateAction, mobileActionHost)
+        actionHost && createPortal(createAction, actionHost)
       ) : (
-        <PageHeader title={t("roomConfigurationTitle")} mobileAction={mobileCreateAction} />
+        <PageHeader
+          title={t("roomConfigurationTitle")}
+          mobileAction={isMobile && createAction}
+          primaryAction={!isMobile && createAction}
+        />
       )}
 
       <div className="space-y-4">
         <ListToolbar
-          stackActionsWhenNarrow
           feedback={
             <p role="status" className="sr-only">
               {!loading && !loadError && t("tableResultCount", { count: filteredRooms.length })}
             </p>
-          }
-          actions={
-            !isMobile && (
-              <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
-                <PlusIcon className="size-4" aria-hidden="true" />
-                {t("createRoom")}
-              </Button>
-            )
           }
           search={{
             id: "room-search",

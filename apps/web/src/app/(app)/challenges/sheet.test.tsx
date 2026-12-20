@@ -108,7 +108,9 @@ const render = () =>
     root.render(
       <ChallengesSheet
         scope="all"
-        header={(actions) => <PageHeader title="challenges" secondaryActions={actions} />}
+        header={(actions, create) => (
+          <PageHeader title="challenges" primaryAction={create} secondaryActions={actions} />
+        )}
       />,
     );
   });

@@ -509,7 +509,7 @@ export default function CompanyTagsPage() {
   return (
     <PageLayout>
       <PageHeader
-        className="flex-row items-center justify-between gap-2 md:items-center"
+        className="flex-row items-start justify-between gap-2"
         title={t("companyTags")}
         state={
           stands.length > 0 ? (
