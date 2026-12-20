@@ -22,12 +22,6 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import { SaveStatus } from "@/components/common/save-status";
-import {
-  SkeletonForm,
-  SkeletonProperties,
-  SkeletonRegion,
-  SkeletonSection,
-} from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
@@ -54,6 +48,7 @@ import {
   seedApplicationValues,
 } from "../lib";
 import { ApplicationHeader } from "./application-header";
+import { ApplicationLoading } from "./application-loading";
 import {
   ApplicationAnswers,
   ApplicationFields,
@@ -478,24 +473,7 @@ export default function MyApplicationDetailPage() {
     return void handleDecline();
   }
 
-  if (loading) {
-    return (
-      <PageLayout width="content">
-        <PageHeader
-          context={<BackLink href="/my-applications" label={t("myApplications")} />}
-          title={t("tabApplication")}
-        />
-        <SkeletonRegion>
-          <SkeletonSection>
-            <SkeletonProperties rows={3} />
-          </SkeletonSection>
-          <SkeletonSection>
-            <SkeletonForm fields={4} />
-          </SkeletonSection>
-        </SkeletonRegion>
-      </PageLayout>
-    );
-  }
+  if (loading) return <ApplicationLoading />;
 
   const retry = () => void load();
 
