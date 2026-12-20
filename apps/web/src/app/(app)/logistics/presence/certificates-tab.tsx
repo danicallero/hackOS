@@ -138,7 +138,8 @@ export function AttendanceCertificatesTab() {
     {
       id: "university",
       header: t("certificateUniversity"),
-      cell: (p) => p.universityName ?? "—",
+      attribute: (p) => p.universityName,
+      cell: (p) => p.universityName,
       sortable: true,
     },
     {
@@ -152,7 +153,7 @@ export function AttendanceCertificatesTab() {
       id: "certified",
       header: t("certificateCertifiedHours"),
       align: "right",
-      cell: (p) => <span className="tabular-nums">{p.eligibility.certifiedHours ?? "—"}</span>,
+      cell: (p) => <span className="tabular-nums">{p.eligibility.certifiedHours}</span>,
       sortable: true,
     },
     {
@@ -241,7 +242,7 @@ export function AttendanceCertificatesTab() {
       )}
       {error && <ContextualError message={error} />}
       <DataTable
-        grid="certificate-participant"
+        hideConstantColumns
         columns={columns}
         data={people}
         getRowId={(p) => String(p.userId)}

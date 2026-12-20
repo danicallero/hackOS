@@ -3,20 +3,19 @@
 // H18 report inbox: attendee reports of projects and public profiles, closed by organizers.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable } from "@/components/common/data-table";
-import { editableTableControlProps } from "@/components/common/editable-table-grid";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { type RowAction, RowActions } from "@/components/common/row-actions";
+import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -26,8 +25,6 @@ import { loadAllPages } from "@/lib/load-all-pages";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
-
-const GRID = "content-report";
 
 type Status = "open" | "actioned" | "dismissed" | "all";
 type Person = { id: number; name: string | null; surname: string | null };
@@ -62,10 +59,15 @@ const personName = (person: Person) =>
 const reportedName = (report: Report) =>
   report.project?.name ?? (report.person ? personName(report.person) : `#${report.id}`);
 
-function ReportedLink({ report }: { report: Report }) {
-  const href = report.project
+const reportedHref = (report: Report) =>
+  report.project
     ? `/projects/${report.project.id}`
-    : report.person && `/users/${report.person.id}`;
+    : report.person
+      ? `/users/${report.person.id}`
+      : null;
+
+function ReportedLink({ report }: { report: Report }) {
+  const href = reportedHref(report);
   return href ? (
     <Link href={href} className="hover:underline">
       {reportedName(report)}
@@ -141,23 +143,18 @@ export default function ReportsPage() {
       sortValue: (r) => reportedName(r).toLowerCase(),
       cell: (r) => (
         <div>
-          <p className="truncate font-medium">
-            <ReportedLink report={r} />
-          </p>
-          <p className="text-muted-foreground text-xs">
-            {t(r.kind === "project" ? "reportKindProject" : "reportKindProfile")}
-          </p>
+          <p className="truncate font-medium">{reportedName(r)}</p>
+          <p {...ROW_META}>{t(r.kind === "project" ? "reportKindProject" : "reportKindProfile")}</p>
         </div>
       ),
     },
     {
       id: "reason",
       header: t("colReason"),
-      className: "whitespace-normal",
       cell: (r) => (
-        <div>
-          <p>{t(REASON_KEY[r.reason])}</p>
-          {r.details && <p className="text-muted-foreground text-xs wrap-anywhere">{r.details}</p>}
+        <div className="min-w-0">
+          <p className="truncate">{t(REASON_KEY[r.reason])}</p>
+          {r.details && <p {...ROW_META}>{r.details}</p>}
         </div>
       ),
     },
@@ -185,20 +182,17 @@ export default function ReportsPage() {
     },
   ];
 
-  const handleButton = (r: Report) =>
-    r.status === "open" && (
-      <Button
-        variant="outline"
-        disabled={busy === r.id}
-        onClick={() => void close(r, "actioned")}
-        {...editableTableControlProps(GRID)}
-      >
-        {t("reportMarkHandled")}
-      </Button>
-    );
-  const menuActions = (r: Report): RowAction[] =>
+  const rowActions = (r: Report): RowAction[] =>
     r.status === "open"
       ? [
+          {
+            id: "handled",
+            label: t("reportMarkHandled"),
+            icon: <CheckIcon aria-hidden="true" />,
+            showLabel: true,
+            disabled: busy === r.id,
+            onSelect: () => void close(r, "actioned"),
+          },
           {
             id: "dismiss",
             label: t("dismiss"),
@@ -236,7 +230,6 @@ export default function ReportsPage() {
         ]}
       />
       <DataTable
-        grid={GRID}
         tableClassName="min-w-[48rem]"
         columns={columns}
         data={visible}
@@ -251,21 +244,13 @@ export default function ReportsPage() {
               }
             : undefined
         }
-        rowControl={{
-          width: "w-52",
-          cell: (r) => (
-            <div className="flex items-center justify-end gap-1">
-              {handleButton(r)}
-              {r.status === "open" && <RowActions actions={menuActions(r)} />}
-            </div>
-          ),
-        }}
+        rowActions={rowActions}
+        getRowHref={reportedHref}
         renderMobileRow={(r) => (
           <MobileRow
             title={<ReportedLink report={r} />}
             name={reportedName(r)}
-            control={handleButton(r)}
-            actions={menuActions(r)}
+            actions={rowActions(r)}
           >
             <p className="text-foreground w-full text-sm">
               {t(REASON_KEY[r.reason])}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
@@ -53,11 +53,7 @@ export function PeopleTab() {
     </span>
   );
   const badge = (row: PersonDirectoryEntry) =>
-    row.badgeId ? (
-      <span className="font-mono text-sm">{row.badgeId}</span>
-    ) : (
-      <span className="text-muted-foreground">{t("noBadge")}</span>
-    );
+    row.badgeId ? <span className="font-mono text-sm">{row.badgeId}</span> : null;
 
   const columns: Column<PersonDirectoryEntry>[] = [
     {
@@ -68,14 +64,12 @@ export function PeopleTab() {
           <UserAvatar name={fullName(row)} userId={row.userId} image={null} decorative />
           <span className="min-w-0">
             <span className="block truncate font-medium">{fullName(row)}</span>
-            {row.email && (
-              <span className="text-muted-foreground block truncate text-xs">{row.email}</span>
-            )}
+            {row.email && <span {...ROW_META}>{row.email}</span>}
           </span>
         </span>
       ),
     },
-    { id: "role", header: t("columnRole"), cell: (row) => row.role ?? "—" },
+    { id: "role", header: t("columnRole"), attribute: (row) => row.role, cell: (row) => row.role },
     { id: "badge", header: t("badge"), cell: badge },
     { id: "status", header: t("statusColumn"), cell: state },
   ];
@@ -92,7 +86,7 @@ export function PeopleTab() {
         }}
       />
       <DataTable
-        grid="people-directory"
+        hideConstantColumns
         columns={columns}
         data={people}
         getRowId={(row) => String(row.userId)}

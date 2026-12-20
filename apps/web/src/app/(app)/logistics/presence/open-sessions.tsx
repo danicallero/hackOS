@@ -61,7 +61,6 @@ export function OpenSessions({
         search={{ label: t("filterUsers"), value: search.value, onValueChange: search.setValue }}
       />
       <DataTable
-        grid="open-session"
         columns={columns}
         data={sessions.filter((row) =>
           matchesSearch(`${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`, search.query),

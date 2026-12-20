@@ -121,7 +121,6 @@ export function ReviewList({
             }}
           />
           <DataTable
-            grid="presence-review"
             columns={columns}
             data={items.filter((row) =>
               matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),

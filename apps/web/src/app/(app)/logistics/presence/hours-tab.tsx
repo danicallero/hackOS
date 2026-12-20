@@ -93,7 +93,6 @@ export function HoursTab({
         }
       />
       <DataTable
-        grid="attendance-hours"
         columns={columns}
         data={filtered}
         getRowId={(row) => String(row.userId)}

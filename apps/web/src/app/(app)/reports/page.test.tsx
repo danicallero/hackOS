@@ -110,8 +110,16 @@ describe("Reports inbox (H18)", () => {
     await act(async () => user.click(button("reportMarkHandled")));
     expect(api.patch).toHaveBeenCalledWith("/api/content-reports/4", { status: "actioned" });
     expect(resource.reload).toHaveBeenCalledTimes(1);
+    // docs/ui-standard.md §3: the secondary action sits in the row's "⋯" menu.
     await act(async () =>
-      user.click(container.querySelector('[aria-label="dismiss"]') as HTMLElement),
+      user.click(container.querySelector('tbody [aria-label="moreActions"]') as HTMLElement),
+    );
+    await act(async () =>
+      user.click(
+        [...document.querySelectorAll('[role="menuitem"]')].find(
+          (item) => item.textContent === "dismiss",
+        ) as HTMLElement,
+      ),
     );
     expect(api.patch).toHaveBeenLastCalledWith("/api/content-reports/4", { status: "dismissed" });
   });
