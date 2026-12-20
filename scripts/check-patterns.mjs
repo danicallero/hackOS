@@ -15,7 +15,8 @@ const primitives = new Set([
   "empty-state.tsx",
   "icon-button.tsx",
   "search-field.tsx",
-  "tab-bar.tsx",
+  "segmented-control.tsx",
+  "underline-nav.tsx",
   "modal.tsx",
   "side-panel-editor.tsx",
 ]);
@@ -66,6 +67,31 @@ function scan(file) {
         report(node, "raw table");
       if (tag === "DataTable" && has("searchable")) report(node, "DataTable searchable");
       if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
+      // docs/ui-standard.md §3: UnderlineNav is the only view switcher.
+      if (tag === "SectionNavigation") report(node, "SectionNavigation pills");
+      if (tag === "TabsList") report(node, "bare TabsList (use UnderlineNav or SegmentedControl)");
+      if (
+        tag === "ActionGroup" &&
+        attrs.some((a) => ts.isJsxAttribute(a) && a.getText(source) === 'role="navigation"')
+      )
+        report(node, "pill navigation (use UnderlineNav)");
+      if (tag === "SegmentedControl" && ts.isJsxElement(node.parent)) {
+        const options = node.parent.children.filter(
+          (child) =>
+            (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) &&
+            (ts.isJsxElement(child) ? child.openingElement : child).tagName.getText(source) ===
+              "TabsTrigger",
+        );
+        const mapped = node.parent.children.some(
+          (child) => ts.isJsxExpression(child) && /\.map\(/.test(child.getText(source)),
+        );
+        if (
+          options.length > 4 ||
+          /<Link\b|href=/.test(node.parent.getText(source)) ||
+          (mapped && /href/.test(node.parent.getText(source)))
+        )
+          report(node, "SegmentedControl used as navigation");
+      }
       const children = ts.isJsxElement(node.parent)
         ? node.parent.children.filter((child) => !ts.isJsxText(child) || child.text.trim())
         : [];
@@ -100,6 +126,12 @@ function scan(file) {
       )
         report(node, "control height utility");
     }
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "nav" &&
+      /<(?:SegmentedControl|TabsList)\b/.test(node.getText(source))
+    )
+      report(node, "segmented control as page views (use UnderlineNav)");
     if (
       (ts.isStringLiteral(node) ||
         ts.isNoSubstitutionTemplateLiteral(node) ||

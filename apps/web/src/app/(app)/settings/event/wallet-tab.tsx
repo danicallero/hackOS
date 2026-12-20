@@ -23,13 +23,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -453,12 +453,17 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
   return (
     <Tabs value={view} onValueChange={changeView}>
-      <TabBar aria-label={t("wallet")}>
-        <TabsTrigger value="fields">{t("walletFieldsTab")}</TabsTrigger>
-        <TabsTrigger value="appearance">{t("walletAppearanceTab")}</TabsTrigger>
-        <TabsTrigger value="artwork">{t("walletArtworkTab")}</TabsTrigger>
-        <TabsTrigger value="delivery">{t("walletDeliveryTitle")}</TabsTrigger>
-      </TabBar>
+      <UnderlineNav
+        label={t("wallet")}
+        value={view}
+        onValueChange={changeView}
+        items={[
+          { value: "fields", label: t("walletFieldsTab") },
+          { value: "appearance", label: t("walletAppearanceTab") },
+          { value: "artwork", label: t("walletArtworkTab") },
+          { value: "delivery", label: t("walletDeliveryTitle") },
+        ]}
+      />
       <TabsContent value="fields" forceMount hidden={view !== "fields"}>
         <form
           onSubmit={(event) => {

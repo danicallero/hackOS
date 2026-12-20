@@ -9,9 +9,9 @@ import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -294,13 +294,13 @@ function DefinitionEditor({
       <fieldset disabled={pending} className="space-y-5">
         <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
         <Tabs value={locale} onValueChange={(v) => setLocale(v as Language)}>
-          <TabBar aria-label={t("language")}>
+          <SegmentedControl aria-label={t("language")}>
             {LANGS.map((lang) => (
               <TabsTrigger key={lang} value={lang}>
                 {lang.toUpperCase()}
               </TabsTrigger>
             ))}
-          </TabBar>
+          </SegmentedControl>
         </Tabs>
         <div className="space-y-2">
           <Label htmlFor="type-name">{t("certificateTypeName")}</Label>

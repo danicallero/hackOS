@@ -5,8 +5,8 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useEffect, useState } from "react";
-import { TabBar } from "@/components/common/tab-bar";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { UnderlineNav } from "@/components/common/underline-nav";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
@@ -47,10 +47,15 @@ export function ProjectsTab({
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="gap-6">
-      <TabBar>
-        <TabsTrigger value="participation">{t("settingsGroupParticipation")}</TabsTrigger>
-        <TabsTrigger value="form">{t("projectFormTitle")}</TabsTrigger>
-      </TabBar>
+      <UnderlineNav
+        label={t("projects")}
+        value={tab}
+        onValueChange={setTab}
+        items={[
+          { value: "participation", label: t("settingsGroupParticipation") },
+          { value: "form", label: t("projectFormTitle") },
+        ]}
+      />
       {/* Mounted while hidden so unsaved edits survive switching views. */}
       {views.map((view) => (
         <TabsContent key={view} value={view} forceMount className="data-[state=inactive]:hidden">

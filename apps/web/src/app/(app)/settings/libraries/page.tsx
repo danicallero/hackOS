@@ -10,7 +10,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionNavigation } from "@/components/common/section-navigation";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
@@ -61,7 +61,7 @@ function LibrariesSettingsContent({
       <PageHeader
         title={t("libraries")}
         nav={
-          <SectionNavigation
+          <UnderlineNav
             label={t("libraries")}
             items={views.map(([value, label]) => ({
               href: hrefFor(value),

@@ -1,0 +1,100 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { UnderlineNav } from "./underline-nav";
+
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({ t: (key: string) => key }),
+}));
+
+let container: HTMLDivElement;
+let root: Root;
+let available = 1000;
+
+beforeEach(() => {
+  available = 1000;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+    configurable: true,
+    get: () => 100,
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get: () => available,
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+const links = (current: string) =>
+  ["one", "two", "three", "four"].map((key) => ({
+    href: `/page?tab=${key}`,
+    label: key,
+    current: key === current,
+  }));
+
+const visibleLinks = () => [...container.querySelectorAll("nav a")].map((link) => link.textContent);
+
+describe("UnderlineNav (docs/ui-standard.md §3)", () => {
+  it("marks the current link view with aria-current", () => {
+    act(() => root.render(<UnderlineNav label="Views" items={links("two")} />));
+    expect(container.querySelector("nav")?.getAttribute("aria-label")).toBe("Views");
+    expect(visibleLinks()).toEqual(["one", "two", "three", "four"]);
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe("two");
+  });
+
+  it("moves views that do not fit into More and keeps the current one in the row", () => {
+    // Four 100 px views and a 100 px More button in 250 px: one view fits beside More.
+    available = 250;
+    act(() => root.render(<UnderlineNav label="Views" items={links("four")} />));
+    expect(visibleLinks()).toEqual(["four"]);
+    expect(container.textContent).toContain("more");
+  });
+
+  it("uses the tablist pattern for in-page views", () => {
+    const onValueChange = vi.fn();
+    act(() =>
+      root.render(
+        <Tabs value="b" onValueChange={onValueChange}>
+          <UnderlineNav
+            label="Sections"
+            value="b"
+            onValueChange={onValueChange}
+            items={[
+              { value: "a", label: "A", unsaved: true },
+              { value: "b", label: "B", count: 3 },
+            ]}
+          />
+          <TabsContent value="a">Panel A</TabsContent>
+          <TabsContent value="b">Panel B</TabsContent>
+        </Tabs>,
+      ),
+    );
+    const tabs = [...container.querySelectorAll('[role="tab"]')];
+    expect(container.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe(
+      "Sections",
+    );
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(tabs[0].textContent).toContain("unsavedChanges");
+    expect(tabs[1].textContent).toContain("3");
+    expect(container.textContent).toContain("Panel B");
+    act(() => {
+      tabs[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    expect(onValueChange).toHaveBeenCalledWith("a");
+  });
+});

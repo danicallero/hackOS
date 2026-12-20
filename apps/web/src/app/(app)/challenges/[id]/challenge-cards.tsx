@@ -24,7 +24,7 @@ import { SaveStatus } from "@/components/common/save-status";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
 import {
@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -275,33 +275,17 @@ export function EditCard({
       {renderHeader(preview)}
       <form onSubmit={form.handleSubmit(onSubmit)} className={CHALLENGE_BODY}>
         <Tabs value={tab} onValueChange={setTab}>
-          <TabBar aria-label={t("challengeSections")}>
-            <TabsTrigger value="content" className="gap-2">
-              {t("contentTabLabel")}
-              {dirtyTabs.content && (
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="judging" className="gap-2">
-              {t("judgingTabLabel")}
-              {dirtyTabs.judging && (
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-            {showWinners && <TabsTrigger value="winners">{t("winnersTabLabel")}</TabsTrigger>}
-            <TabsTrigger value="publish" className="gap-2">
-              {t("publishTabLabel")}
-              {dirtyTabs.publish && (
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-          </TabBar>
+          <UnderlineNav
+            label={t("challengeSections")}
+            value={tab}
+            onValueChange={setTab}
+            items={[
+              { value: "content", label: t("contentTabLabel"), unsaved: dirtyTabs.content },
+              { value: "judging", label: t("judgingTabLabel"), unsaved: dirtyTabs.judging },
+              ...(showWinners ? [{ value: "winners", label: t("winnersTabLabel") }] : []),
+              { value: "publish", label: t("publishTabLabel"), unsaved: dirtyTabs.publish },
+            ]}
+          />
 
           <TabsContent value="content" className="pt-2">
             {generalDisabled ? (

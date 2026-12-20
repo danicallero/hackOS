@@ -9,8 +9,8 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionNavigation } from "@/components/common/section-navigation";
 import { Spinner } from "@/components/common/spinner";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
 import { Switch } from "@/components/ui/switch";
@@ -161,7 +161,7 @@ export default function QueueOperationsPage() {
         title={t("queueOperations")}
         nav={
           canViewRooms && (
-            <SectionNavigation
+            <UnderlineNav
               label={t("queueOperations")}
               items={[
                 { value: "rooms" as const, label: t("allRoomsOverview") },

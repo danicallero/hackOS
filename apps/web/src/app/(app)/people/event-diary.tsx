@@ -8,8 +8,8 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TabBar } from "@/components/common/tab-bar";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { UnderlineNav } from "@/components/common/underline-nav";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -194,10 +194,15 @@ function DiaryPage() {
         <PageHeader
           title={t("diary")}
           nav={
-            <TabBar aria-label={t("diary")}>
-              <TabsTrigger value="people">{t("diaryPeopleTab")}</TabsTrigger>
-              <TabsTrigger value="companies">{t("diaryCompaniesTab")}</TabsTrigger>
-            </TabBar>
+            <UnderlineNav
+              label={t("diary")}
+              value={tab}
+              onValueChange={setTab}
+              items={[
+                { value: "people", label: t("diaryPeopleTab") },
+                { value: "companies", label: t("diaryCompaniesTab") },
+              ]}
+            />
           }
         />
         <TabsContent value="people">{peopleView}</TabsContent>

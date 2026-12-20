@@ -2,14 +2,10 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { CertificateIcon } from "@phosphor-icons/react/dist/csr/Certificate";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { GaugeIcon } from "@phosphor-icons/react/dist/csr/Gauge";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionNavigation } from "@/components/common/section-navigation";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
@@ -26,10 +22,10 @@ const PRESENCE_TABS = ["overview", "people", "hours", "certificates"] as const;
 type PresenceTab = (typeof PRESENCE_TABS)[number];
 
 const PRESENCE_VIEWS = [
-  { tab: "overview", label: "logisticsOverview", icon: GaugeIcon },
-  { tab: "people", label: "peopleTab", icon: UsersIcon },
-  { tab: "hours", label: "presenceHoursTab", icon: ClockIcon },
-  { tab: "certificates", label: "certificates", icon: CertificateIcon },
+  { tab: "overview", label: "logisticsOverview" },
+  { tab: "people", label: "peopleTab" },
+  { tab: "hours", label: "presenceHoursTab" },
+  { tab: "certificates", label: "certificates" },
 ] as const;
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
@@ -70,12 +66,11 @@ export default function PresencePage() {
         <PageHeader
           title={t("accreditationAndPresence")}
           nav={
-            <SectionNavigation
+            <UnderlineNav
               label={t("presenceSections")}
               items={PRESENCE_VIEWS.filter((view) => allowed[view.tab]).map((view) => ({
                 href: `/logistics/presence?tab=${view.tab}`,
                 label: t(view.label),
-                icon: view.icon,
                 current: view.tab === tab,
               }))}
             />

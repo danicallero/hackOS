@@ -24,7 +24,7 @@ import {
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -40,7 +40,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@/lib/types";
@@ -541,12 +541,17 @@ export function RoleEditor({
           {roleHeader}
           {headerActions && <ActionGroup className="justify-end">{headerActions}</ActionGroup>}
         </div>
-        <TabBar aria-label={t("roleSections")}>
-          <TabsTrigger value="display">{t("displayTab")}</TabsTrigger>
-          <TabsTrigger value="capabilities">{t("capabilitiesLabel")}</TabsTrigger>
-          <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>
-          <TabsTrigger value="grantRules">{t("grantRulesTitle")}</TabsTrigger>
-        </TabBar>
+        <UnderlineNav
+          label={t("roleSections")}
+          value={tab}
+          onValueChange={setTab}
+          items={[
+            { value: "display", label: t("displayTab") },
+            { value: "capabilities", label: t("capabilitiesLabel") },
+            { value: "members", label: t("membersTitle") },
+            { value: "grantRules", label: t("grantRulesTitle") },
+          ]}
+        />
 
         <TabsContent value="display" className="space-y-6">
           {displaySection}

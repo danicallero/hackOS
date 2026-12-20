@@ -8,7 +8,7 @@ import { CertificateTypesManager } from "@/components/certificates/certificate-t
 import { IssuedCertificates } from "@/components/certificates/issued-certificates";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Spinner } from "@/components/common/spinner";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import {
   Form,
   FormControl,
@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -120,12 +120,17 @@ export function CertificatesTab({
     );
   return (
     <Tabs value={view} onValueChange={setView} className="gap-6">
-      <TabBar>
-        <TabsTrigger value="issued">{t("certificateIssuedRegister")}</TabsTrigger>
-        <TabsTrigger value="types">{t("certificateTypes")}</TabsTrigger>
-        <TabsTrigger value="policy">{t("certificatePolicy")}</TabsTrigger>
-        <TabsTrigger value="presence">{t("presencePolicyTitle")}</TabsTrigger>
-      </TabBar>
+      <UnderlineNav
+        label={t("certificates")}
+        value={view}
+        onValueChange={setView}
+        items={[
+          { value: "issued", label: t("certificateIssuedRegister") },
+          { value: "types", label: t("certificateTypes") },
+          { value: "policy", label: t("certificatePolicy") },
+          { value: "presence", label: t("presencePolicyTitle") },
+        ]}
+      />
       {/* Mounted while hidden so unsaved policy edits survive switching views. */}
       <TabsContent value="issued" forceMount className="data-[state=inactive]:hidden">
         <IssuedCertificates />

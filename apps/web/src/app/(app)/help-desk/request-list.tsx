@@ -132,13 +132,10 @@ export function RequestTable({
   onClaimed,
   audience,
   returnHref,
-  scope,
   meId,
 }: {
   /** Helper view: offers to hide what other helpers took or closed. */
   meId?: number;
-  /** The list's scope tabs, placed in the toolbar beside search and filters. */
-  scope?: React.ReactNode;
   requests: HelpRequest[];
   returnHref?: string;
   reload: () => void;
@@ -303,7 +300,6 @@ export function RequestTable({
           placeholder: t("helpDeskSearchRequests"),
         }}
         filters={filters}
-        scope={scope}
       />
       <DataTable
         data={rows}

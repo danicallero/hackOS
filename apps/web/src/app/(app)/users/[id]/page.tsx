@@ -10,9 +10,9 @@ import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionNavigation } from "@/components/common/section-navigation";
 import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
@@ -109,7 +109,7 @@ export default function UserProfilePage() {
         user={user}
         onPhotoChanged={load}
         nav={
-          <SectionNavigation
+          <UnderlineNav
             label={t("profileSections")}
             items={(
               [
