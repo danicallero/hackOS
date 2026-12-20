@@ -530,11 +530,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={visibleColumns.length + 2} className="p-0">
                         <div className="sticky left-0 w-full max-w-[calc(100vw-2rem)]">
-                          <EmptyState
-                            art="calendar"
-                            title={t("noScheduleItemsYet")}
-                            className="px-4 py-8"
-                          />
+                          <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
                         </div>
                       </TableCell>
                     </TableRow>

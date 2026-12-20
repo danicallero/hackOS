@@ -20,6 +20,12 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { CreateProjectPanel } from "@/components/projects/create-project-panel";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -205,23 +211,36 @@ export default function ProjectsPage() {
         management
         secondaryActions={
           <>
-            {canReviews && (
-              <Button asChild variant="outline">
-                <a
-                  href={exportHref}
-                  onClick={() =>
-                    toast.success(t("exportStarted"), { compactTitle: t("toastExportReviews") })
-                  }
-                >
-                  <DownloadSimpleIcon className="size-4" />
-                  {t("evaluationsExport")}
-                </a>
-              </Button>
-            )}
-            {can(CAPABILITIES.EXPORTS_RUN) && (
-              <Button asChild variant="outline">
-                <a href={`${API_URL}/api/exports/projects.csv`}>{t("exportCsv")}</a>
-              </Button>
+            {(canReviews || can(CAPABILITIES.EXPORTS_RUN)) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">
+                    <DownloadSimpleIcon className="size-4" aria-hidden="true" />
+                    {t("export")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {can(CAPABILITIES.EXPORTS_RUN) && (
+                    <DropdownMenuItem asChild>
+                      <a href={`${API_URL}/api/exports/projects.csv`}>{t("exportMenuProjects")}</a>
+                    </DropdownMenuItem>
+                  )}
+                  {canReviews && (
+                    <DropdownMenuItem asChild>
+                      <a
+                        href={exportHref}
+                        onClick={() =>
+                          toast.success(t("exportStarted"), {
+                            compactTitle: t("toastExportReviews"),
+                          })
+                        }
+                      >
+                        {t("exportMenuEvaluations")}
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             {(canEdit || can(CAPABILITIES.EVENT_MANAGE)) && (
               <IconButton asChild label={t("projectSettingsTitle")} variant="outline">
