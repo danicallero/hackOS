@@ -10,7 +10,8 @@ export type EmptyArtKind =
   | "hand"
   | "stop"
   | "scanQr"
-  | "scanNfc";
+  | "scanNfc"
+  | "shop";
 
 /**
  * Loose, hand-drawn line doodles for empty states (docs/DESIGN.md §6): wobbly
@@ -163,6 +164,18 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
         <path d="M30 40c3 3 3 7 0 10M35 36c4 5 4 12 0 17" />
       </g>
       {HAND_ON_PHONE}
+    </>
+  ),
+  shop: (
+    <>
+      <path d="M32 40h56v42H72V62H52v20H32z" fill="var(--secondary)" stroke="none" />
+      <path d="M35 43h56v42H75V65H55v20H35z" strokeWidth="2.2" />
+      <path
+        d="M28 18h64v18c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8z"
+        fill="var(--card)"
+      />
+      <path d="M44 18v18M60 18v18M76 18v18" />
+      <path d="M98 14l4-5M104 24l7-2" />
     </>
   ),
   folder: (

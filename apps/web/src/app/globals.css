@@ -266,17 +266,13 @@
   }
 
   /*
-   * docs/ui-standard.md §1 vertical rhythm: views → 16 → toolbar → 12 → content.
+   * docs/ui-standard.md §1 vertical rhythm: views → 16 → toolbar → 16 → content (one `--page-section-gap`).
    * `space-y-*` spaces siblings with a zero-specificity margin, so these win
    * wherever a page stacks its header, toolbar and content.
    */
   [data-slot="page-header"][data-views]:not(:last-child),
   :has(> [data-slot="page-header"][data-views]:last-child):not(:last-child) {
     margin-block-end: 1rem;
-  }
-
-  [data-slot="list-toolbar"]:not(:last-child) {
-    margin-block-end: 0.75rem;
   }
 
   /* Grouped app routes keep their horizontal geometry when content starts scrolling. */

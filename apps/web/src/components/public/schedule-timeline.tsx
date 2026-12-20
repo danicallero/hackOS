@@ -276,7 +276,7 @@ export function ScheduleTimeline({
     return (
       <div className="space-y-3">
         {renderToolbar?.(null)}
-        <EmptyState title={emptyTitle ?? t("schedulePending")} />
+        <EmptyState art="calendar" title={emptyTitle ?? t("schedulePending")} />
       </div>
     );
   // In day view the grid's own header switches day: one control instead of a row of chips above it.
@@ -332,7 +332,7 @@ export function ScheduleTimeline({
     <Tabs
       value={view}
       onValueChange={(value) => setView(value as "day" | "week")}
-      className={cn("gap-0 space-y-3", className)}
+      className={cn("gap-0 space-y-4", className)}
     >
       {renderToolbar ? renderToolbar(controls) : controls}
       <TabsContent value={view}>

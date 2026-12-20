@@ -158,7 +158,7 @@ export function CompanyCollection() {
     );
   }
   if (collection.total === 0) {
-    return <EmptyState title={t("diaryCollectionEmpty")} />;
+    return <EmptyState art="scanQr" title={t("diaryCollectionEmpty")} />;
   }
 
   const complete = collection.collected === collection.total;

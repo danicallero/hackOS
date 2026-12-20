@@ -39,7 +39,8 @@ Common to all:
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
-  12 → content (`globals.css`, by `data-slot`; pages add no margins).
+  16 → content. Every gap between page sections is the one `--page-section-gap`
+  (16 px, `surfaces.css`); pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
 - `h1` uses the display face; nothing below it does: section 16/24
   semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
