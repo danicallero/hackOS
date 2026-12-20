@@ -7,6 +7,7 @@ import { LinkedinLogoIcon } from "@phosphor-icons/react/dist/csr/LinkedinLogo";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { XLogoIcon } from "@phosphor-icons/react/dist/csr/XLogo";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { FieldError } from "@/components/common/form-rows";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { Button } from "@/components/ui/button";
@@ -1122,9 +1123,7 @@ export function SocialSharing({
       )}
       {render.status === "error" && (
         <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
-          <p role="alert" className="text-destructive text-sm">
-            {copy.renderError}
-          </p>
+          <FieldError className="pb-0">{copy.renderError}</FieldError>
           <Button variant="outline" onClick={retry}>
             {copy.retry}
           </Button>

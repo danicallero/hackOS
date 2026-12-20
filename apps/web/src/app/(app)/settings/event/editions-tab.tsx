@@ -8,6 +8,7 @@ import {
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -74,9 +75,7 @@ export function EditionsTab() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="text-destructive text-sm">
-        {apiErrorText(error, t, t("couldNotUpdateEdition"))}
-      </p>
+      <FieldError className="pb-0">{apiErrorText(error, t, t("couldNotUpdateEdition"))}</FieldError>
     );
   }
 

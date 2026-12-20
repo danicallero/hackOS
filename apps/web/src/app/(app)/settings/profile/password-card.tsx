@@ -5,6 +5,7 @@ import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PasswordInput } from "@/components/common/password-input";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -134,9 +135,7 @@ export function PasswordRow() {
               />
             </div>
             {form.formState.errors.root && (
-              <p className="text-destructive text-sm" role="alert">
-                {form.formState.errors.root.message}
-              </p>
+              <FieldError className="pb-0">{form.formState.errors.root.message}</FieldError>
             )}
             <SubmitButton pending={form.formState.isSubmitting}>{t("updatePassword")}</SubmitButton>
           </form>

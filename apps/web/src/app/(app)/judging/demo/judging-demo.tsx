@@ -10,6 +10,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -187,13 +188,11 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap"
     >
-      <span
-        role="note"
-        title={t("judgingDemoNotice")}
-        className="bg-info/10 text-info rounded-full px-2 py-0.5 text-xs font-medium"
-      >
-        {t("judgingDemoBadge")}
-        <span className="sr-only">: {t("judgingDemoNotice")}</span>
+      <span role="note" title={t("judgingDemoNotice")}>
+        <StatusBadge tone="info">
+          {t("judgingDemoBadge")}
+          <span className="sr-only">: {t("judgingDemoNotice")}</span>
+        </StatusBadge>
       </span>
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoTour)}

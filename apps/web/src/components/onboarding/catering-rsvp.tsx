@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
+import { FieldError } from "@/components/common/form-rows";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
 import { Button } from "@/components/ui/button";
@@ -276,11 +277,7 @@ function RsvpRow({
           </Choice>
         ))}
       </div>
-      {missing && (
-        <p role="alert" className="text-destructive text-sm">
-          {t("rsvpUnanswered")}
-        </p>
-      )}
+      {missing && <FieldError className="pb-0">{t("rsvpUnanswered")}</FieldError>}
       <p className="text-muted-foreground text-xs">
         {item.locked
           ? t("rsvpClosed")

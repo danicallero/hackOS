@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import {
@@ -191,14 +192,12 @@ function RemovalAlerts({ removal }: { removal: AccountRemoval }) {
   return (
     <>
       {removal.eligibility?.requiresVenueExit && (
-        <p role="alert" className="text-destructive max-w-md text-pretty text-sm">
+        <FieldError className="pb-0 max-w-md text-pretty">
           {t("accountAnonymizeExitRequired")}
-        </p>
+        </FieldError>
       )}
       {removal.eligibilityError && (
-        <p role="alert" className="text-destructive max-w-md text-pretty text-sm">
-          {removal.eligibilityError}
-        </p>
+        <FieldError className="pb-0 max-w-md text-pretty">{removal.eligibilityError}</FieldError>
       )}
     </>
   );
@@ -235,14 +234,10 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
             <div className="text-muted-foreground space-y-2 text-pretty text-sm">
               <p>{t("accountAnonymizeConfirmBody")}</p>
               {eligibility.activeEventConsequences && (
-                <p role="alert" className="text-destructive">
-                  {t("accountAnonymizeActiveEvent")}
-                </p>
+                <FieldError className="pb-0">{t("accountAnonymizeActiveEvent")}</FieldError>
               )}
               {eligibility.requiresVenueExit && (
-                <p role="alert" className="text-destructive">
-                  {t("accountAnonymizeExitRequired")}
-                </p>
+                <FieldError className="pb-0">{t("accountAnonymizeExitRequired")}</FieldError>
               )}
               <p>
                 <Link href="/privacy" className="underline underline-offset-2">

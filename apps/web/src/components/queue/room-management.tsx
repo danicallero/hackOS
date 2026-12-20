@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -284,11 +285,7 @@ export function RoomManagement({
         pending={deleting}
         onConfirm={() => void removeRoom()}
       >
-        {deleteError && (
-          <p role="alert" className="text-sm text-destructive">
-            {deleteError}
-          </p>
-        )}
+        {deleteError && <FieldError className="pb-0">{deleteError}</FieldError>}
       </AlertModal>
 
       {panel.value && (
