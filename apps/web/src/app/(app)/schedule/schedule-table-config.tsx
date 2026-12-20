@@ -381,7 +381,7 @@ const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
 
 const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-10",
-  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-card",
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-shell",
   "md:[&_thead_th:nth-child(-n+4)]:z-30",
   "md:[&_[data-item-row]>td:nth-child(1)]:left-0 md:[&_thead_th:nth-child(1)]:left-0",
   "md:[&_[data-item-row]>td:nth-child(2)]:left-(--freeze-2) md:[&_thead_th:nth-child(2)]:left-(--freeze-2)",
@@ -399,7 +399,7 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
     className: cn(
       "table-scroll-cue overflow-hidden rounded-lg border",
       "[&>[data-slot=table-container]]:max-h-[max(20rem,calc(100dvh-var(--sheet-top,14rem)-1.5rem))]",
-      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card",
+      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-shell",
       frozen && FROZEN_CLASSES,
     ),
     style: {

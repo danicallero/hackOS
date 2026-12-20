@@ -214,7 +214,7 @@ export function TimeGrid({
     <div
       ref={scroller}
       data-time-grid=""
-      className={cn("min-h-80 overflow-auto rounded-surface border bg-background", className)}
+      className={cn("min-h-80 overflow-auto rounded-surface border bg-shell", className)}
     >
       {above}
       <div
@@ -230,11 +230,11 @@ export function TimeGrid({
           } as React.CSSProperties
         }
       >
-        <div className="sticky top-0 left-0 z-30 border-r border-b bg-background" />
+        <div className="sticky top-0 left-0 z-30 border-r border-b bg-shell" />
         {resources.map((resource, index) => (
           <div
             key={`header-${resource.key}`}
-            className="sticky top-0 z-20 border-r border-b bg-background"
+            className="sticky top-0 z-20 border-r border-b bg-shell"
           >
             {renderHeader ? (
               renderHeader(resource, index)
@@ -245,7 +245,7 @@ export function TimeGrid({
             )}
           </div>
         ))}
-        <div className="sticky left-0 z-10 border-r bg-background" style={{ height: axis.size }}>
+        <div className="sticky left-0 z-10 border-r bg-shell" style={{ height: axis.size }}>
           {hours.map((minute) => (
             <span
               key={minute}

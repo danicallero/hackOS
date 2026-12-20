@@ -350,7 +350,7 @@ export function ScheduleTimeline({
           above={
             view === "day" && (
               <div className="pb-2 sm:hidden">
-                <div className="sticky top-0 z-10 bg-background">{dayHeader}</div>
+                <div className="sticky top-0 z-10 bg-shell">{dayHeader}</div>
                 {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
                   activeDay[1]
                     .filter((item) => visibleIds.has(item.id))

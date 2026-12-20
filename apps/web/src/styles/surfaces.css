@@ -48,10 +48,10 @@ body {
    still scroll, so a clipped table reads as scrollable (#1178). */
 .table-scroll-cue > [data-slot="table-container"] {
   background:
-    linear-gradient(to right, var(--card) 30%, transparent) left center / 1.5rem 100% no-repeat
-    local,
-    linear-gradient(to left, var(--card) 30%, transparent) right center / 1.5rem 100% no-repeat
-    local,
+    linear-gradient(to right, var(--color-shell) 30%, transparent) left center / 1.5rem 100%
+    no-repeat local,
+    linear-gradient(to left, var(--color-shell) 30%, transparent) right center / 1.5rem 100%
+    no-repeat local,
     radial-gradient(
       farthest-side at 0 50%,
       color-mix(in srgb, var(--foreground) 24%, transparent),
@@ -64,7 +64,7 @@ body {
       transparent
     )
     right center / 0.75rem 100% no-repeat scroll;
-  background-color: var(--card);
+  background-color: var(--color-shell);
 }
 
 /* Tinted heroes reach under the sidebar too (H47, H48). */
