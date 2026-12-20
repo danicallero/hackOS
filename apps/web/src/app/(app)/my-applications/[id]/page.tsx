@@ -25,7 +25,6 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section } from "@/components/ui/surface";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -499,16 +498,11 @@ export default function MyApplicationDetailPage() {
         {loadError ? (
           <ContextualError message={loadError} onRetry={retry} />
         ) : (
-          <Section
-            padding="none"
-            aria-label={t("applicationNotOpenTitle")}
-            className="overflow-hidden"
-          >
-            <EmptyState
-              title={t("applicationNotOpenTitle")}
-              description={t("applicationNotOpenDesc")}
-            />
-          </Section>
+          <EmptyState
+            align="start"
+            title={t("applicationNotOpenTitle")}
+            description={t("applicationNotOpenDesc")}
+          />
         )}
       </PageLayout>
     );

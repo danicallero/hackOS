@@ -8,11 +8,13 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { PageState } from "@/components/common/page-state";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -86,6 +88,8 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   const [roomsError, setRoomsError] = useState<{ message: string; retryable: boolean } | null>(
     null,
   );
+  // The API answers 403 to a judge no room or challenge is linked to yet (H36).
+  const [unassigned, setUnassigned] = useState(false);
   const [roomId, setRoomId] = useState<number | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -178,11 +182,16 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     }
     setRoomsLoading(true);
     setRoomsError(null);
+    setUnassigned(false);
     try {
       const [roomRows, challengeRows] = await Promise.all([api.listRooms(), api.listChallenges()]);
       setRooms(roomRows);
       setChallenges(challengeRows);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setUnassigned(true);
+        return;
+      }
       setRoomsError({
         message: apiErrorText(err, t, t("couldNotLoadQueueSetup")),
         retryable: !(err instanceof ApiError) || err.status === 429 || err.status >= 500,
@@ -315,6 +324,20 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
 
   if (!canUse) {
     return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
+  }
+
+  if (unassigned) {
+    return (
+      <PageState
+        title={t("judgingNoRoomTitle")}
+        description={t("judgingNoRoomDesc")}
+        action={
+          <Button asChild variant="outline">
+            <Link href="/judging/demo">{t("judgingDemoTitle")}</Link>
+          </Button>
+        }
+      />
+    );
   }
 
   const view = roomView.data;

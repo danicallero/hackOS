@@ -129,6 +129,11 @@ at once, toast with Undo. Main column sections are `PageSection`s.
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
   - Centred only on a page that is entirely empty.
+- A route with nothing to show inside the shell (not found, no access, failed
+  to load) is a `PageState`: title row with its way back, one line, one action.
+  The illustrated full-page error is only for unknown URLs outside the shell.
+- Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
+  title left, anchored at one height).
 - Loading: nothing for loads under 300 ms, then skeletons; actions use the
   button's own spinner.
 - Errors show in the failed region with a translated cause and Retry (R038).
