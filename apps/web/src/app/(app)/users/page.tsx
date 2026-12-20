@@ -53,9 +53,9 @@ import {
 } from "./user-filters";
 import { UsersActions } from "./users-actions";
 
+/** The record's name; a person who has not given one is known by their email. */
 function fullName(u: UserListItem): string {
-  const name = [u.name, u.surname].filter(Boolean).join(" ").trim();
-  return name || "—";
+  return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
 }
 
 /** Initials come from the name, or the email when no name is on file. */
@@ -194,6 +194,7 @@ function buildColumns(
       id: "role",
       header: t("colRole"),
       sortValue: (u) => u.visibleRoleName ?? "",
+      attribute: (u) => u.visibleRoleName,
       cell: (u) => (
         <span className="text-muted-foreground text-sm">{roleLabel(u.visibleRoleName, t)}</span>
       ),
@@ -218,48 +219,41 @@ function buildColumns(
       id: "application",
       header: t("colApplication"),
       sortValue: (u) => APPLICATION_FILTER_ORDER.indexOf(u.applicationStatus ?? NO_APPLICATION),
-      cell: (u) => (
-        <StatusBadge tone={applicationStatusTone(u.applicationStatus ?? "")}>
-          {applicationLabel(u.applicationStatus, t)}
-        </StatusBadge>
-      ),
+      // docs/ui-standard.md §3: an empty cell is blank, never "No application".
+      cell: (u) =>
+        u.applicationStatus && (
+          <StatusBadge tone={applicationStatusTone(u.applicationStatus)}>
+            {applicationLabel(u.applicationStatus, t)}
+          </StatusBadge>
+        ),
     },
     {
       id: "badge",
       header: t("badge"),
-      cell: (u) =>
-        u.badgeId ? (
-          <span className="font-mono text-xs">{u.badgeId}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      attribute: (u) => u.badgeId,
+      cell: (u) => u.badgeId && <span className="font-mono text-xs">{u.badgeId}</span>,
     },
     {
       id: "presence",
       header: t("presence"),
       sortValue: (u) => (presentIds?.has(u.id) ? 1 : 0),
       cell: (u) =>
-        presentIds == null ? (
-          <span className="text-muted-foreground">—</span>
-        ) : presentIds.has(u.id) ? (
+        presentIds?.has(u.id) ? (
           <StatusBadge tone="success">{t("present")}</StatusBadge>
         ) : (
-          <StatusBadge tone="neutral">{t("away")}</StatusBadge>
+          presentIds && <StatusBadge tone="neutral">{t("away")}</StatusBadge>
         ),
     },
     {
       id: "shirt",
       header: t("colShirt"),
-      cell: (u) =>
-        u.shirtSize ? (
-          <span className="text-sm">{u.shirtSize}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+      attribute: (u) => u.shirtSize,
+      cell: (u) => u.shirtSize,
     },
     {
       id: "language",
       header: t("language"),
+      attribute: (u) => u.language,
       cell: (u) => <span className="text-sm uppercase">{u.language}</span>,
     },
     {
@@ -294,10 +288,10 @@ function UserMobileRow({
     name,
     role: roleLabel(user.visibleRoleName, t),
     email: user.email,
-    application: applicationLabel(user.applicationStatus, t),
-    badge: user.badgeId ?? "—",
-    presence: presentIds === null ? "—" : t(presentIds.has(user.id) ? "present" : "away"),
-    shirt: user.shirtSize ?? "—",
+    application: user.applicationStatus ? applicationLabel(user.applicationStatus, t) : "",
+    badge: user.badgeId ?? "",
+    presence: presentIds === null ? "" : t(presentIds.has(user.id) ? "present" : "away"),
+    shirt: user.shirtSize ?? "",
     language: user.language.toUpperCase(),
     created: formatEventDate(user.createdAt, language, "dateTime"),
   };
@@ -322,7 +316,12 @@ function UserMobileRow({
         )}
         <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
           {columns
-            .filter((column) => column.id !== "name" && column.id !== "email")
+            .filter(
+              (column) =>
+                column.id !== "name" &&
+                column.id !== "email" &&
+                values[column.id as UserColumnId] !== "",
+            )
             .map((column) => (
               <div key={column.id} className="flex max-w-full items-baseline gap-1 wrap-anywhere">
                 <dt className="text-muted-foreground">{column.header}</dt>
@@ -366,7 +365,6 @@ export default function UsersPage() {
     { resourceKey: usersDirectoryKey(query) },
   );
   const users = useMemo(() => directory?.users ?? [], [directory]);
-  const total = directory?.total ?? 0;
   const loading = directoryLoading && directory === null;
   const loadError =
     directoryError && (directory === null || isNotFoundError(directoryError))
@@ -555,53 +553,47 @@ export default function UsersPage() {
       <PageHeader
         className="flex-row items-start justify-between gap-2"
         title={t("users")}
-        state={
-          total > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {total === 1
-                ? t("peopleCountOne", { count: total })
-                : t("peopleCountOther", { count: total })}
-            </span>
-          ) : undefined
-        }
-        description={total > users.length ? t("showingFirst", { shown: users.length }) : undefined}
+        count={users.length > 0 ? users.length : undefined}
         primaryAction={canInvite && <InviteUserDialog />}
         secondaryActions={<UsersActions users={filteredUsers} />}
       />
 
       <div className="space-y-4">
-        <ListToolbar
-          search={{ id: "user-search", label: t("searchUsers"), value: q, onValueChange: setQ }}
-          filters={filters}
-          actions={
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  variant="outline"
-                  size={isMobile ? "icon" : "default"}
-                  label={t(isMobile ? "tagsLabel" : "columnsLabel")}
-                >
-                  {isMobile ? <TagIcon aria-hidden="true" /> : <TableIcon aria-hidden="true" />}
-                  {!isMobile && t("columnsLabel")}
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t("visibleFields")}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {availableColumnOptions.map((id) => (
-                  <DropdownMenuCheckboxItem
-                    key={id}
-                    checked={visibleColumns.has(id)}
-                    onCheckedChange={(checked) => toggleColumn(id, checked === true)}
-                    disabled={visibleColumns.size === 1 && visibleColumns.has(id)}
+        {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
+        {(loading || loadError || hasFilters || users.length > 0) && (
+          <ListToolbar
+            search={{ id: "user-search", label: t("searchUsers"), value: q, onValueChange: setQ }}
+            filters={filters}
+            actions={
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton
+                    variant="outline"
+                    size={isMobile ? "icon" : "default"}
+                    label={t(isMobile ? "tagsLabel" : "columnsLabel")}
                   >
-                    {COLUMN_LABEL[id]}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          }
-        />
+                    {isMobile ? <TagIcon aria-hidden="true" /> : <TableIcon aria-hidden="true" />}
+                    {!isMobile && t("columnsLabel")}
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{t("visibleFields")}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {availableColumnOptions.map((id) => (
+                    <DropdownMenuCheckboxItem
+                      key={id}
+                      checked={visibleColumns.has(id)}
+                      onCheckedChange={(checked) => toggleColumn(id, checked === true)}
+                      disabled={visibleColumns.size === 1 && visibleColumns.has(id)}
+                    >
+                      {COLUMN_LABEL[id]}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
+          />
+        )}
         {hasFilters && (
           <span
             role="status"
@@ -618,7 +610,6 @@ export default function UsersPage() {
           getRowId={(u) => String(u.id)}
           stateKey="users-list"
           getRowHref={(u) => `/users/${u.id}`}
-          getRowLabel={(u) => `${u.name ?? ""} ${u.surname ?? ""}`.trim() || u.email}
           renderMobileRow={(u) => (
             <UserMobileRow
               user={u}
@@ -628,6 +619,7 @@ export default function UsersPage() {
               presentIds={presentIds}
             />
           )}
+          hideConstantColumns
           pageSize={50}
           pageSizeOptions={[25, 50, 100, 200]}
           loading={loading}

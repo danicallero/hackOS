@@ -3,11 +3,9 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowsDownUpIcon } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
 import {
   editableTableCellProps,
@@ -15,8 +13,7 @@ import {
 } from "@/components/common/editable-table-grid";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { PageToolbar } from "@/components/common/page-toolbar";
-import { type RowAction, RowActions, rowActionSlots } from "@/components/common/row-actions";
+import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -110,6 +107,32 @@ export interface Column<T> {
   editable?: boolean;
   /** Accessible column name when the visual header is not plain text. */
   sortLabel?: string;
+  /**
+   * Marks a static attribute of the record (type, group, location) and gives the value
+   * `hideConstantColumns` compares across rows. Never set it on a status or a live
+   * figure: those stay visible even when every row happens to share them.
+   */
+  attribute?: (row: T) => unknown;
+}
+
+/**
+ * Columns whose value is the same on every row (docs/ui-standard.md §3): that
+ * value says nothing about any one record. The first column names the record
+ * and always stays; a column with no `value` or `sortValue` cannot be judged.
+ */
+export function constantColumnIds<T>(
+  columns: readonly Pick<Column<T>, "id" | "attribute">[],
+  data: readonly T[],
+): Set<string> {
+  const hidden = new Set<string>();
+  if (data.length < 2) return hidden;
+  for (const col of columns.slice(1)) {
+    const read = col.attribute;
+    if (!read) continue;
+    const first = JSON.stringify(read(data[0]) ?? null);
+    if (data.every((row) => JSON.stringify(read(row) ?? null) === first)) hidden.add(col.id);
+  }
+  return hidden;
 }
 
 export interface DataTableProps<T> {
@@ -130,16 +153,17 @@ export interface DataTableProps<T> {
     width: string;
     cell: (row: T) => React.ReactNode;
   };
-  /** Native button action rendered in its own table cell. */
+  /** The whole row opens this; the first cell is a real button. */
   onRowClick?: (row: T) => void;
-  /** Native link destination rendered in its own table cell; null leaves that row inert. */
+  /**
+   * The whole row opens this record; the first cell is a real link. A null row falls
+   * back to `onRowClick`, or stays inert without one.
+   */
   getRowHref?: (row: T) => string | null;
-  /** Accessible name for the row link or button. */
-  getRowLabel?: (row: T) => string;
+  /** Hides `attribute` columns whose value is the same on every row (docs/ui-standard.md §3). */
+  hideConstantColumns?: boolean;
   /** Render a drill-down row for narrow screens instead of the table. */
   renderMobileRow?: (row: T) => React.ReactNode;
-  /** Extra toolbar content, right-aligned (e.g. a Columns toggle, a button). */
-  toolbar?: React.ReactNode;
   /** Enable client-side pagination at this page size. */
   pageSize?: number;
   pageSizeOptions?: readonly number[];
@@ -182,7 +206,7 @@ export interface DataTableProps<T> {
   /** Replaces the row element, e.g. with a sortable row; it must render `key={getRowId(row)}`. */
   renderRow?: (
     row: T,
-    props: { className?: string; onClick?: () => void },
+    props: { className?: string; onClick?: (event: React.MouseEvent) => void },
     cells: React.ReactNode,
   ) => React.ReactNode;
 }
@@ -231,6 +255,31 @@ const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
+
+/**
+ * Rows are 40 px for one line and 56 for a name over its meta (docs/ui-standard.md §2);
+ * a cell marks its meta line with `ROW_META` to get the taller row.
+ */
+const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
+
+/** The muted line under a row's name; makes the row an identity row. */
+export const ROW_META = {
+  "data-row-meta": "",
+  className: "text-muted-foreground block truncate text-[13px]",
+} as const;
+const ROW_LINK =
+  "block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Loading keeps the table's geometry with this many placeholder rows. */
+const SKELETON_ROWS = 8;
+const INTERACTIVE =
+  "a,button,input,select,textarea,label,[role=checkbox],[role=menuitem],[role=switch]";
+
+/** A click that lands on a control in the row, or ends a text selection, is not "open the row". */
+function opensRow(event: React.MouseEvent) {
+  const target = event.target as Element | null;
+  if (target?.closest(INTERACTIVE)) return false;
+  return !window.getSelection()?.toString();
+}
 
 /** A column after a right-aligned one needs room, or its text reads as part of the number. */
 function followsNumbers<T>(columns: Column<T>[], index: number) {
@@ -389,7 +438,7 @@ function useTableLayout(enabled: boolean) {
  * screens.
  */
 export function DataTable<T>({
-  columns,
+  columns: allColumns,
   grid,
   data,
   getRowId,
@@ -397,9 +446,8 @@ export function DataTable<T>({
   rowControl,
   onRowClick,
   getRowHref,
-  getRowLabel,
+  hideConstantColumns = false,
   renderMobileRow,
-  toolbar,
   pageSize: initialPageSize,
   pageSizeOptions,
   loading,
@@ -420,6 +468,11 @@ export function DataTable<T>({
   renderRow,
 }: DataTableProps<T>) {
   const { t } = useLocale();
+  const columns = useMemo(() => {
+    if (!hideConstantColumns) return allColumns;
+    const hidden = constantColumnIds(allColumns, data);
+    return hidden.size ? allColumns.filter((col) => !hidden.has(col.id)) : allColumns;
+  }, [allColumns, data, hideConstantColumns]);
   const { ref: frameRef, wide } = useTableLayout(Boolean(renderMobileRow));
   const showTable = !renderMobileRow || wide !== false;
   // A custom row (sortable) registers its id on mount, so the two layouts must
@@ -486,14 +539,14 @@ export function DataTable<T>({
 
   const router = useRouter();
   const checkboxCol = selectable ? 1 : 0;
-  const rowInteractionCol = onRowClick || getRowHref ? 1 : 0;
-  const trailingCols = rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  const opensRecords = Boolean(onRowClick || getRowHref);
+  const trailingCols = (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
   const colCount = columns.length + checkboxCol + trailingCols;
   // Every row of the data, not only the page, so paging never moves columns.
   const allRowActions = rowActions ? data.map(rowActions) : [];
   const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
     ? LABELLED_ACTION_WIDTH
-    : ACTIONS_WIDTH[Math.max(0, ...allRowActions.map((a) => rowActionSlots(a.length)))];
+    : ACTIONS_WIDTH[Math.max(0, ...allRowActions.map(tableRowActionSlots))];
 
   const allSelected =
     selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
@@ -539,11 +592,6 @@ export function DataTable<T>({
 
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
-      {toolbar && (
-        <PageToolbar label={t("pageDataControls")}>
-          <ActionGroup className="ml-auto">{toolbar}</ActionGroup>
-        </PageToolbar>
-      )}
       {/* docs/ui-standard.md §3: every table is open on the page, like Room configuration. */}
       <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-hidden">
         {mutationError && (
@@ -574,7 +622,7 @@ export function DataTable<T>({
                       }
                 }
               >
-                <TableHeader className="bg-muted">
+                <TableHeader>
                   <TooltipProvider>
                     <TableRow className="hover:bg-transparent">
                       {selectable && (
@@ -596,7 +644,11 @@ export function DataTable<T>({
                           <button
                             type="button"
                             onClick={(event) => toggleSort(col.id, event.shiftKey)}
-                            className="group/sort button-interaction touch-target text-muted-foreground hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
+                            className={cn(
+                              "group/sort button-interaction touch-target hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors",
+                              // The arrow leads a right-aligned label, so the label ends where its numbers do.
+                              col.align === "right" && "flex-row-reverse",
+                            )}
                             aria-label={
                               key && sort.length > 1
                                 ? t("sortByLevel", {
@@ -644,9 +696,10 @@ export function DataTable<T>({
                                   : undefined
                             }
                             className={cn(
+                              "text-muted-foreground text-[13px]",
                               alignClass[col.align ?? "left"],
                               col.width,
-                              grid && followsNumbers(columns, index) && "pl-6",
+                              followsNumbers(columns, index) && "pl-6",
                               col.headerClassName,
                             )}
                           >
@@ -664,11 +717,6 @@ export function DataTable<T>({
                           </TableHead>
                         );
                       })}
-                      {rowInteractionCol > 0 && (
-                        <TableHead className="w-12">
-                          <span className="sr-only">{t("openRow")}</span>
-                        </TableHead>
-                      )}
                       {rowActions && (
                         <TableHead className={actionsWidth.className}>
                           <span className="sr-only">{t("actionsColumn")}</span>
@@ -690,12 +738,12 @@ export function DataTable<T>({
                       </TableCell>
                     </TableRow>
                   ) : loading ? (
-                    Array.from({ length: pageSize ?? 5 }, (_, i) => `skeleton-row-${i}`).map(
+                    Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
                       (rowKey) => (
                         <TableRow key={rowKey} className="hover:bg-transparent">
                           {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
                             (cellKey) => (
-                              <TableCell key={cellKey}>
+                              <TableCell key={cellKey} className={ROW_CELL}>
                                 <Skeleton className="h-4 w-full max-w-32" />
                               </TableCell>
                             ),
@@ -708,23 +756,48 @@ export function DataTable<T>({
                       const rowId = getRowId(row);
                       const checked = selectable && selectedIds?.has(rowId);
                       const rowHref = getRowHref?.(row) ?? null;
+                      // A row without a page of its own falls back to `onRowClick`, when given.
                       const interactive =
-                        rowInteractionCol > 0 && (rowHref !== null || !getRowHref);
+                        opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
                       const rowProps = {
-                        className: interactive ? "cursor-pointer" : undefined,
+                        className: cn("group/row", interactive && "cursor-pointer"),
                         // Row navigation is a router.push: prefetch the record on intent.
                         onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
                         onClick: interactive
-                          ? () => (rowHref ? router.push(rowHref) : onRowClick?.(row))
+                          ? (event: React.MouseEvent) => {
+                              if (!opensRow(event)) return;
+                              if (rowHref && (event.metaKey || event.ctrlKey)) {
+                                window.open(rowHref, "_blank", "noopener");
+                              } else if (rowHref) router.push(rowHref);
+                              else onRowClick?.(row);
+                            }
                           : undefined,
                       };
+                      // docs/ui-standard.md §3: the first cell is the row's real link, so
+                      // keyboard and assistive tech reach the record without a chevron.
+                      const opener = (content: React.ReactNode) =>
+                        !interactive ? (
+                          content
+                        ) : rowHref ? (
+                          <Link href={rowHref} className={ROW_LINK}>
+                            {content}
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className={ROW_LINK}
+                            onClick={() => onRowClick?.(row)}
+                          >
+                            {content}
+                          </button>
+                        );
                       const gridCell = (column: string) =>
                         grid ? editableTableCellProps(grid, rowId, column) : undefined;
                       const cells = (
                         <>
                           {selectable && (
                             <TableCell
-                              className="w-10"
+                              className={cn("w-10", ROW_CELL)}
                               onClick={(e) => e.stopPropagation()}
                               {...gridCell("select")}
                             >
@@ -738,8 +811,9 @@ export function DataTable<T>({
                           )}
                           {columns.map((col, index) => {
                             const cellClass = cn(
+                              ROW_CELL,
                               alignClass[col.align ?? "left"],
-                              grid && followsNumbers(columns, index) && "pl-6",
+                              followsNumbers(columns, index) && "pl-6",
                               col.className,
                             );
                             return col.editable ? (
@@ -752,44 +826,21 @@ export function DataTable<T>({
                               </TableCell>
                             ) : (
                               <DataTableCell key={col.id} className={cellClass}>
-                                {col.cell(row)}
+                                {index === 0 ? opener(col.cell(row)) : col.cell(row)}
                               </DataTableCell>
                             );
                           })}
-                          {rowInteractionCol > 0 && (
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              {!interactive ? null : rowHref ? (
-                                <IconButton
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  asChild
-                                  label={getRowLabel?.(row) ?? rowId}
-                                >
-                                  <Link href={rowHref} aria-label={getRowLabel?.(row) ?? rowId}>
-                                    <CaretRightIcon className="size-4" aria-hidden="true" />
-                                  </Link>
-                                </IconButton>
-                              ) : (
-                                <IconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  onClick={() => onRowClick?.(row)}
-                                  label={getRowLabel?.(row) ?? rowId}
-                                >
-                                  <CaretRightIcon className="size-4" aria-hidden="true" />
-                                </IconButton>
-                              )}
-                            </TableCell>
-                          )}
                           {rowActions && (
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              <RowActions actions={rowActions(row)} />
+                            <TableCell
+                              className={cn("text-right", ROW_CELL)}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <RowActions actions={rowActions(row)} revealOnRowHover />
                             </TableCell>
                           )}
                           {rowControl && (
                             <TableCell
-                              className={cn("text-right", grid && "pr-3")}
+                              className={cn("text-right", ROW_CELL, grid && "pr-3")}
                               onClick={(e) => e.stopPropagation()}
                               {...gridCell("actions")}
                             >
@@ -817,7 +868,7 @@ export function DataTable<T>({
                           key={col.id}
                           className={cn(
                             alignClass[col.align ?? "left"],
-                            grid && followsNumbers(columns, index) && "pl-6",
+                            followsNumbers(columns, index) && "pl-6",
                             col.className,
                             "h-auto bg-muted py-2.5 align-top",
                           )}
@@ -841,16 +892,15 @@ export function DataTable<T>({
               </div>
             ) : loading ? (
               <div className="divide-border divide-y">
-                {Array.from(
-                  { length: Math.min(pageSize ?? 5, 5) },
-                  (_, i) => `mobile-skeleton-${i}`,
-                ).map((rowKey) => (
-                  <div key={rowKey} className="space-y-2 px-2 py-3">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-full max-w-56" />
-                    <Skeleton className="h-3 w-2/3" />
-                  </div>
-                ))}
+                {Array.from({ length: SKELETON_ROWS }, (_, i) => `mobile-skeleton-${i}`).map(
+                  (rowKey) => (
+                    <div key={rowKey} className="space-y-2 px-2 py-3">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-3 w-full max-w-56" />
+                      <Skeleton className="h-3 w-2/3" />
+                    </div>
+                  ),
+                )}
               </div>
             ) : rows.length === 0 ? (
               <div className="p-4">{renderEmptyState()}</div>

@@ -142,7 +142,6 @@ export function ProjectsTab({ userId }: { userId: number }) {
         data={visible}
         getRowId={(project) => String(project.id)}
         getRowHref={(project) => `/projects/${project.id}`}
-        getRowLabel={(project) => project.name}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

@@ -68,7 +68,7 @@ Switch 40×24, checkbox 16 px box in a 24 px target.
 
 ## 3. Components
 
-**Header.** `PageHeader` only: way back (arrow), title, optional count, then
+**Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), then
 actions at the trailing edge: one primary (the page's create action lives
 here, never in the toolbar), at most two secondary, the rest in `⋯`. No
 subtitle unless it states a policy or consequence.
@@ -98,16 +98,17 @@ buttons are outline, never primary.
   are right-aligned and tabular. Empty cells are blank, never "—" or
   "No X".
 - A column whose value is the same on every row is hidden by default; that
-  value becomes a filter or a view.
+  value becomes a filter or a view (`hideConstantColumns`, `attribute`).
 - At most 6 columns by default; the rest go in `Columns`.
 - Sort: the header cell is a button cycling asc → desc → default. The arrow
   shows only on the active column, other columns hint on hover. `aria-sort`,
   and a default sort per table.
 - Row actions: at most one inline icon for the screen's main task, then `⋯`.
   `⋯` is hidden until row hover or focus, and always visible on touch.
-  Destructive actions are never inline.
+  Destructive actions are never inline. A name over its meta line
+  (`ROW_META`) makes the row 56 px.
 - Selection: a checkbox column only if bulk actions exist. Selecting replaces
-  the toolbar with "N selected · actions · Clear".
+  the toolbar with "N selected · actions · Clear" (`ListToolbar` `selection`).
 - Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
 - Loading shows 8 skeleton rows.
 

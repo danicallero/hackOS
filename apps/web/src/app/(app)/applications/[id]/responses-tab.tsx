@@ -644,7 +644,6 @@ export function ResponsesTab({
             )}
           </div>
         }
-        stackActionsWhenNarrow
         search={{
           id: "response-search",
           label: t("searchResponses"),
@@ -1195,7 +1194,6 @@ export function ResponsesTab({
         loading={loading && !hasLoaded}
         error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
         onRowClick={(r) => setSelectedId(r.id)}
-        getRowLabel={(r) => r.name ?? r.email}
         selectable={canDecide}
         selectedIds={selectedIds}
         onSelectionChange={(next) =>

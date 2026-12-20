@@ -8,7 +8,7 @@ import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { CountChip } from "@/components/common/count-chip";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -74,18 +74,16 @@ function clearFilter(filter: FilterDefinition) {
 }
 
 /** One categorical filter menu; controlled values stay owned by each list. */
+/**
+ * docs/ui-standard.md §3: a labelled "Filter" button with the applied count,
+ * and the applied values as removable chips on the same row.
+ */
 export function FilterMenu({
   filters,
   className,
-  iconOnly = false,
-  chipsClassName,
-  buttonClassName,
 }: {
   filters: readonly FilterDefinition[];
   className?: string;
-  iconOnly?: boolean;
-  chipsClassName?: string;
-  buttonClassName?: string;
 }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -122,26 +120,11 @@ export function FilterMenu({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <IconButton
-            ref={triggerRef}
-            variant="outline"
-            type="button"
-            size={iconOnly ? "icon" : "default"}
-            label={
-              !iconOnly && activeCount > 0
-                ? `${t("filtersLabel")} ${activeCount}`
-                : t("filtersLabel")
-            }
-            className={cn("relative", buttonClassName)}
-          >
+          <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">
             <FunnelIcon aria-hidden="true" />
-            {!iconOnly && t("filtersLabel")}
-            {active.length > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground text-[11px] tabular-nums">
-                {activeCount}
-              </span>
-            )}
-          </IconButton>
+            {t("filtersLabel")}
+            {activeCount > 0 && <CountChip>{activeCount}</CountChip>}
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
@@ -228,7 +211,7 @@ export function FilterMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {active.length > 0 && (
-        <div className={cn("contents", chipsClassName)}>
+        <div className="contents">
           {active.flatMap((filter) =>
             activeValues(filter).map((value) => {
               const label = filter.options.find((option) => option.value === value)?.label ?? value;

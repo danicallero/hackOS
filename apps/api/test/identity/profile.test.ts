@@ -2191,6 +2191,37 @@ describe("staff user routes (H7)", () => {
     expect(await search("nicolas hopper")).not.toContain("nicolas@example.test");
   });
 
+  it("GET /api/users pages users sharing one created_at without repeats or gaps (H7)", async () => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+    for (let i = 0; i < 7; i++) await createUser({ email: `same-moment-${i}@example.test` });
+    await pool.query("UPDATE users SET created_at = '2026-01-01T00:00:00Z'");
+
+    const seen: number[] = [];
+    let total = 0;
+    for (let offset = 0; offset === 0 || offset < total; offset += 3) {
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/users?limit=3&offset=${offset}`,
+        headers: asUser(reader),
+      });
+      expect(res.statusCode).toBe(200);
+      total = res.json().total;
+      seen.push(...res.json().users.map((user: { id: number }) => user.id));
+    }
+
+    const { rows } = await pool.query<{ id: number }>(
+      `SELECT id FROM users
+        WHERE account_state = 'active' AND anonymized_at IS NULL AND is_test_account = false`,
+    );
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.length).toBe(total);
+    expect([...seen].sort((x, y) => x - y)).toEqual(
+      rows.map((row) => row.id).sort((x, y) => x - y),
+    );
+  });
+
   it("GET /api/users resolves each row's visibleRoleName via the bulk view, not just capability holders (H8 regression: the web /users page previously read a stale `role` field name and always showed everyone as unassigned)", async () => {
     const a = await getApp();
     const { createRole, assignRole } = await import("../helpers.js");

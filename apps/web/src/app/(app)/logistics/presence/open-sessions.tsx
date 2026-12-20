@@ -61,14 +61,12 @@ export function OpenSessions({
         search={{ label: t("filterUsers"), value: search.value, onValueChange: search.setValue }}
       />
       <DataTable
-        grid="open-session"
         columns={columns}
         data={sessions.filter((row) =>
           matchesSearch(`${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`, search.query),
         )}
         getRowId={(row) => `user:${row.userId}`}
         getRowHref={href}
-        getRowLabel={sessionName}
         renderMobileRow={(row) => (
           <MobileLinkRow title={sessionName(row)} href={href(row) ?? ""}>
             <span className="tabular-nums">{lastSignal(row)}</span>

@@ -24,6 +24,13 @@ const tableGrids = [
   "apps/web/src/app/(app)/schedule/",
   "apps/web/src/components/logistics/rsvp-matrix.tsx",
 ];
+// docs/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
+const editableGrids = [
+  ...tableGrids,
+  "apps/web/src/app/(app)/settings/libraries/library-table.tsx",
+];
+const cellControl =
+  /^(?:Select|SelectTrigger|Switch|Input|Textarea|Checkbox|InlineSelectCell|InlineTextCell|input|select|textarea)$/;
 const violations = [];
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -50,7 +57,26 @@ function scan(file) {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
     violations.push(`${file}:${line}: ${rule}`);
   };
+  const editable = editableGrids.some((path) => file.startsWith(path));
+  /** The `cell` renderer of a column definition the node sits in, if any. */
+  const inCell = (node) => {
+    for (let parent = node.parent; parent; parent = parent.parent)
+      if (
+        ts.isPropertyAssignment(parent) &&
+        parent.name.getText(source) === "cell" &&
+        ts.isObjectLiteralExpression(parent.parent)
+      )
+        return true;
+    return false;
+  };
   function visit(node) {
+    if (
+      !editable &&
+      ts.isPropertyAssignment(node) &&
+      node.name.getText(source) === "editable" &&
+      node.initializer.kind === ts.SyntaxKind.TrueKeyword
+    )
+      report(node, "editable table column");
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const name = node.moduleSpecifier.text;
       if (/\/(?:section-card|ui\/card|ui\/badge|ui\/dialog)$/.test(name))
@@ -65,6 +91,9 @@ function scan(file) {
         attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
       if (tag === "table" && !tableGrids.some((path) => file.startsWith(path)))
         report(node, "raw table");
+      if (/^CaretRight(?:Icon)?$/.test(tag) && inCell(node)) report(node, "chevron in table cell");
+      if (!editable && cellControl.test(tag) && inCell(node))
+        report(node, "form control in table cell");
       if (tag === "DataTable" && has("searchable")) report(node, "DataTable searchable");
       if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
       // docs/ui-standard.md §3: UnderlineNav is the only view switcher.

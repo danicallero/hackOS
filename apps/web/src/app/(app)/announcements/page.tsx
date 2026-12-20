@@ -16,11 +16,7 @@ import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
-import {
-  EDITABLE_ROW_ACTIONS_WIDTH,
-  EditableRowActions,
-} from "@/components/common/editable-row-actions";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
@@ -47,8 +43,6 @@ import type { Tone } from "@/lib/tones";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
 import { TestEmailModal } from "./test-email-modal";
-
-const GRID = "announcement";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -82,12 +76,11 @@ function deliveryState(a: Announcement): DeliveryState {
   return announcementStatus(a) === "scheduled" ? "notSent" : "sending";
 }
 
-function deliveryLabel(state: DeliveryState, t: Translate): string {
-  const map: Record<DeliveryState, string> = {
+function deliveryLabel(state: Exclude<DeliveryState, "none">, t: Translate): string {
+  const map: Record<Exclude<DeliveryState, "none">, string> = {
     delivered: t("deliveryDelivered"),
     sending: t("deliverySending"),
     notSent: t("deliveryNotSent"),
-    none: t("deliveryNone"),
   };
   return map[state];
 }
@@ -105,11 +98,13 @@ function AnnouncementStatusBadge({ announcement }: { announcement: Announcement 
 function Delivery({ announcement }: { announcement: Announcement }) {
   const { t } = useLocale();
   const state = deliveryState(announcement);
+  // docs/ui-standard.md §3: no notification leaves the cell blank.
+  if (state === "none") return null;
   return (
     <span className="inline-flex items-center gap-1.5">
       {state === "delivered" ? (
         <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
-      ) : state === "none" ? null : (
+      ) : (
         <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
       )}
       {deliveryLabel(state, t)}
@@ -186,11 +181,10 @@ export default function AnnouncementsPage() {
       id: "title",
       header: t("colAnnouncement"),
       sortValue: (a) => a.title.toLowerCase(),
-      className: "whitespace-normal",
       cell: (a) => (
-        <div>
-          <p className="font-medium">{a.title}</p>
-          <p className="text-muted-foreground line-clamp-2">{a.body}</p>
+        <div className="min-w-0">
+          <p className="truncate font-medium">{a.title}</p>
+          <p {...ROW_META}>{a.body}</p>
         </div>
       ),
     },
@@ -213,14 +207,10 @@ export default function AnnouncementsPage() {
       id: "ends",
       header: t("endsLabel"),
       sortValue: (a) => a.expires_at ?? "~",
+      attribute: (a) => a.expires_at,
       width: "w-44",
       className: "tabular-nums",
-      cell: (a) =>
-        a.expires_at ? (
-          formatEventDate(a.expires_at, language, "dateTime")
-        ) : (
-          <span className="text-muted-foreground">{t("noEnd")}</span>
-        ),
+      cell: (a) => a.expires_at && formatEventDate(a.expires_at, language, "dateTime"),
     },
     {
       id: "delivery",
@@ -278,8 +268,7 @@ export default function AnnouncementsPage() {
           }}
         />
         <DataTable
-          grid={GRID}
-          tableClassName="min-w-[48rem]"
+          tableClassName="min-w-[40rem]"
           columns={columns}
           data={visible}
           getRowId={(a) => String(a.id)}
@@ -287,17 +276,21 @@ export default function AnnouncementsPage() {
           error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           pageSize={15}
-          rowControl={{
-            width: EDITABLE_ROW_ACTIONS_WIDTH,
-            cell: (a) => (
-              <EditableRowActions
-                icons
-                grid={GRID}
-                name={a.title}
-                onEdit={editAction(a)}
-                actions={[deleteAction(a)]}
-              />
-            ),
+          rowActions={(a) => {
+            const edit = editAction(a);
+            return [
+              ...(edit
+                ? [
+                    {
+                      id: "edit",
+                      label: t("editAnnouncement"),
+                      icon: <PencilIcon aria-hidden="true" />,
+                      onSelect: edit,
+                    },
+                  ]
+                : []),
+              deleteAction(a),
+            ];
           }}
           renderMobileRow={(a) => {
             const edit = editAction(a);

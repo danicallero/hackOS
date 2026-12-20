@@ -502,9 +502,8 @@ in-page panels.
 toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
 `BackLink` is its `context`; every destination reserves that row, so the `h1`
 sits at the same height on every page.
-`ListToolbar` provides the Users composition: a broad `SearchField`, shared
-`FilterMenu`, trailing actions and a horizontally scrollable row of applied filter chips
-below search. `SearchField` owns
+`ListToolbar` provides the Users composition on one row: a 320–400 px `SearchField`,
+the labelled `FilterMenu` button with its applied chips, then trailing actions. `SearchField` owns
 its label, icon and clear control. Pages keep filtering and query semantics.
 Keyboard shortcuts (⌘K quick search, ⌘S save, `/` list search, ⌘B sidebar)
 live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
@@ -1097,27 +1096,30 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
-### Management table (`DataTable grid`)
+### Management table (`DataTable`)
 
-Every management list is the one shared `DataTable` (`components/common/data-table.tsx`)
-with `grid="<prefix>"`: frameless, tinted header, arrow-key navigation. Do not build a
-per-screen table or row layout.
+Every management list is the one shared `DataTable` (`components/common/data-table.tsx`):
+frameless, 40 px header, rows of 40 px (one line) or 56 px (name over a `ROW_META`
+line). Rows only read (docs/ui-standard.md §3); a field changes in the record or a
+`SidePanelEditor`. `pnpm check:patterns` rejects chevrons, form controls and
+`editable: true` in `cell` outside the schedule, RSVP matrix and libraries grids. Do
+not build a per-screen table or row layout.
 
 | Need | API |
 | --- | --- |
-| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `attribute` |
+| Hide what every row shares | `hideConstantColumns`; only `attribute` columns (type, group, location) hide, never a status or a live figure |
 | Totals row | `footer` on the columns; totals cover all of `data`, not the page. Not shown by `renderMobileRow` |
-| Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
-| Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
-| Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |
-| Row actions | `rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell }}` rendering `EditableRowActions` (omit `onEdit` without an editor), or `rowActions` (icons, up to three) |
-| Icons instead of "Edit" + "⋯" | `<EditableRowActions icons>` when a row has at most three actions and the menu would only hide them |
+| Rows | `data`, `getRowId`, `loading` (8 skeleton rows), `error`, `empty`, `filteredEmpty` |
+| Open a record | `getRowHref` (the first cell becomes a link) and/or `onRowClick` (a button) for rows without a page |
+| Row actions | `rowActions`: one `inline` or `showLabel` main task, the rest in a `⋯` shown on row hover or focus |
+| Bulk selection | `selectable`, with `ListToolbar` `selection` replacing the toolbar |
 | Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
 
 Change the look in those shared files, not in screens; spacing after a right-aligned
 column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
 layout at a time, because sortable rows register their id on mount. Manage schedule and
-the sponsor sheet are spreadsheets and do not use it.
+settings libraries are grids edited in place (`grid`, `editable`, `editable-cells`).
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions

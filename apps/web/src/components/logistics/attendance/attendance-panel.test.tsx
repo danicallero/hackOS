@@ -179,7 +179,11 @@ const click = async (target: Element | null | undefined) => {
   await act(async () => userEvent.setup().click(target));
 };
 const choose = async (category: string, option: string) => {
-  await click(container.querySelector('[aria-label="filtersLabel"]'));
+  await click(
+    [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.startsWith("filtersLabel"),
+    ),
+  );
   const find = (text: string) =>
     [...document.querySelectorAll('[role^="menuitem"]')].find((el) =>
       el.textContent?.startsWith(text),

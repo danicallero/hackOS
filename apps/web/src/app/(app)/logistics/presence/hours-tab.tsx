@@ -73,7 +73,6 @@ export function HoursTab({
   return (
     <div className="space-y-4">
       <ListToolbar
-        stackActionsWhenNarrow
         search={{ label: t("filterUsers"), value: query, onValueChange: setQuery }}
         actions={
           <div className="flex items-center gap-2">
@@ -94,12 +93,10 @@ export function HoursTab({
         }
       />
       <DataTable
-        grid="attendance-hours"
         columns={columns}
         data={filtered}
         getRowId={(row) => String(row.userId)}
         getRowHref={(row) => personAttendanceHref(row.userId)}
-        getRowLabel={(row) => `${row.name ?? ""} ${row.surname ?? ""}`.trim() || String(row.userId)}
         renderMobileRow={(row) => (
           <MobileLinkRow title={<PersonName row={row} />} href={personAttendanceHref(row.userId)}>
             <span className="tabular-nums">{duration(row.hours)}</span>
