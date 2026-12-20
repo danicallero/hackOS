@@ -1,12 +1,13 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { BuildingsIcon } from "@phosphor-icons/react/dist/ssr/Buildings";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
 import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import type { MessageKey } from "./i18n";
 
-export type SponsorLogisticsTab = "merch" | "challenges" | "rsvp" | "schedule";
+export type SponsorLogisticsTab = "company" | "merch" | "challenges" | "rsvp" | "schedule";
 
 export interface SponsorLogisticsView {
   tab: SponsorLogisticsTab;
@@ -17,6 +18,12 @@ export interface SponsorLogisticsView {
 }
 
 export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
+  {
+    tab: "company",
+    title: "enterprises",
+    icon: BuildingsIcon,
+    staff: [CAPABILITIES.SPONSORS_MANAGE],
+  },
   {
     tab: "merch",
     title: "sponsorMerch",
@@ -46,19 +53,6 @@ export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
 export function sponsorLogisticsHref(tab: SponsorLogisticsTab, companyId?: string | number) {
   const company = Number(companyId) > 0 ? `&company=${Number(companyId)}` : "";
   return `/sponsor-logistics?tab=${tab}${company}`;
-}
-
-/** Where staff find a portal view that redirects: the object's own list (object-first IA). */
-export function staffHomeHref(tab: Exclude<SponsorLogisticsTab, "challenges">, companyId?: number) {
-  const company = companyId ? `company=${companyId}` : "";
-  switch (tab) {
-    case "merch":
-      return `/enterprises?view=merch${company && `&${company}`}`;
-    case "rsvp":
-      return "/schedule?view=rsvp";
-    case "schedule":
-      return "/schedule?view=talks";
-  }
 }
 
 /**

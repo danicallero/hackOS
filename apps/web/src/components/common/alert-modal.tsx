@@ -76,9 +76,10 @@ export function AlertModal({
       {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
         <AlertDialog.Overlay
+          data-slot="alert-dialog-overlay"
           className="fixed inset-0 z-overlay bg-scrim"
-          onPointerDown={(event) => {
-            if (event.button === 0 && event.target === event.currentTarget) changeOpen(false);
+          onClick={(event) => {
+            if (event.target === event.currentTarget) changeOpen(false);
           }}
         />
         <AlertDialog.Content

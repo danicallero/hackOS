@@ -25,6 +25,14 @@ describe("company page back link (H73)", () => {
     own.id = null;
     expect(html()).toContain('href="/enterprises"');
   });
+
+  it("does not offer a list when an embedded company has no list to return to", () => {
+    own.id = null;
+    const markup = renderToStaticMarkup(
+      <EnterpriseHeader enterprise={enterprise} canManage={false} onEdit={vi.fn()} embedded />,
+    );
+    expect(markup).not.toContain("data-back-link");
+  });
 });
 
 describe("company page publication (H45)", () => {
@@ -38,4 +46,16 @@ describe("company page publication (H45)", () => {
     expect(render(false)).not.toContain("visibleLabel");
     expect(render(true)).toContain("visibleLabel");
   });
+});
+
+it("uses the larger logo and keeps classification out of the header", () => {
+  const representativeHtml = html();
+  expect(representativeHtml).toContain("size-20");
+  expect(representativeHtml).not.toContain("enterpriseKindSponsor");
+
+  const staffHtml = renderToStaticMarkup(
+    <EnterpriseHeader enterprise={enterprise} canManage onEdit={vi.fn()} />,
+  );
+  expect(staffHtml).toContain("size-20");
+  expect(staffHtml).not.toContain("enterpriseKindSponsor");
 });

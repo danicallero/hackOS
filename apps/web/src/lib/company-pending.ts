@@ -22,13 +22,6 @@ export interface PendingItem {
 
 export type PendingGroup = "challenges" | "talk" | "merch" | "helper";
 
-export const PENDING_GROUP_TITLE: Record<PendingGroup, MessageKey> = {
-  challenges: "challenges",
-  talk: "sponsorScheduleTab",
-  merch: "sponsorMerch",
-  helper: "companyStepHelp",
-};
-
 export type ChallengeStep = NonNullable<ReturnType<typeof challengeNextAction>>;
 
 export const CHALLENGE_STEP_COPY: Record<ChallengeStep, MessageKey> = {

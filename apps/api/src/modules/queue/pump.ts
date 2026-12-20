@@ -13,7 +13,7 @@ import { callNextForRoom } from "./service.js";
 
 /**
  * Queue pump (plan/07 §5.1). For every non-paused room, top up `called`
- * entries up to room_queue_state.max_in_waiting_area from the shared
+ * entries up to the queue-group override or room default from the shared
  * challenge queue, honoring position/priority and the H30 member-busy
  * guard (all inside callNextForRoom). Challenges whose sponsor opted out of
  * the live queue never block anything here because they were never `enqueue`d
@@ -102,13 +102,15 @@ export async function pumpTick(): Promise<void> {
        FROM room_queue_state rqs
        JOIN rooms r ON r.id = rqs.room_id
        JOIN queue_settings qs ON qs.id = 1
+       LEFT JOIN room_queue_groups rqg ON rqg.room_id = rqs.room_id
+       LEFT JOIN queue_groups qg ON qg.id = rqg.queue_group_id
       WHERE rqs.is_paused = false
         AND r.event_key = current_edition()
         AND (qs.schedule_start_at IS NULL OR qs.schedule_start_at <= now())
         AND (qs.schedule_end_at IS NULL OR qs.schedule_end_at > now())
         AND (SELECT count(*) FROM queue_entries called
               WHERE called.assigned_room_id = rqs.room_id AND called.status = 'called'
-            ) < rqs.max_in_waiting_area
+            ) < COALESCE(qg.max_in_waiting_area, rqs.max_in_waiting_area)
         AND EXISTS (
           SELECT 1
             FROM room_queue_groups rqg

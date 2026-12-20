@@ -44,8 +44,9 @@ interface UseEventSourceOptions {
 export function useEventSource(
   scope: string,
   { events, onEvent, enabled = true, identityKey = null, onResync }: UseEventSourceOptions = {},
-): { connected: boolean } {
+): { connected: boolean; hasConnected: boolean } {
   const [connected, setConnected] = useState(false);
+  const [hasConnected, setHasConnected] = useState(false);
   const sessionIdentity = useSyncExternalStore(
     subscribeSseIdentity,
     sseIdentitySnapshot,
@@ -75,7 +76,10 @@ export function useEventSource(
     const names = eventsKey ? eventsKey.split(",") : null;
     const unsubscribe = subscribeToSse(scope, API_URL, {
       events: names ?? undefined,
-      onConnectionChange: setConnected,
+      onConnectionChange: (next) => {
+        setConnected(next);
+        if (next) setHasConnected(true);
+      },
       onEvent: (envelope) => onEventRef.current?.(envelope),
       onResync: (context) => onResyncRef.current?.(context),
       identityKey: sessionIdentity,
@@ -94,8 +98,9 @@ export function useEventSource(
     return () => {
       unsubscribe();
       setConnected(false);
+      setHasConnected(false);
     };
   }, [scope, enabled, eventsKey, identityKey, sessionIdentity]);
 
-  return { connected };
+  return { connected, hasConnected };
 }

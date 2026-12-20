@@ -91,6 +91,7 @@ export function TrackTiming({
       <SidePanelEditor
         open={open}
         onOpenChange={setOpen}
+        size="wide"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           triggerRef.current?.focus();
@@ -123,59 +124,85 @@ export function TrackTiming({
         }
       >
         <div className="space-y-6">
-          <p className="text-sm text-pretty">{t("judgingTimingShared")}</p>
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <div className="row-span-2 grid grid-rows-subgrid gap-2">
-              <label className="type-label" htmlFor="track-target">
-                {t("judgingTargetMinutes")}
-              </label>
-              <Input
-                id="track-target"
-                type="number"
-                min={0.5}
-                max={120}
-                step={0.5}
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              />
+          <section className="space-y-3">
+            <div>
+              <h3 className="type-label">{t("judgingConfiguredPace")}</h3>
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t("judgingTimingShared")}
+              </p>
             </div>
-            <div className="row-span-2 grid grid-rows-subgrid gap-2">
-              <label className="type-label" htmlFor="track-preparation">
-                {t("judgingPreparationMinutes")}
-              </label>
-              <Input
-                id="track-preparation"
-                type="number"
-                min={0}
-                max={30}
-                step={0.5}
-                value={preparation}
-                onChange={(e) => setPreparation(e.target.value)}
-              />
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <label className="type-label" htmlFor="track-target">
+                  {t("judgingTargetMinutes")}
+                </label>
+                <Input
+                  id="track-target"
+                  type="number"
+                  min={0.5}
+                  max={120}
+                  step={0.5}
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="type-label" htmlFor="track-preparation">
+                  {t("judgingPreparationMinutes")}
+                </label>
+                <Input
+                  id="track-preparation"
+                  type="number"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={preparation}
+                  onChange={(e) => setPreparation(e.target.value)}
+                />
+              </div>
             </div>
-          </div>
+          </section>
           {timing && (
-            <div className="space-y-1 text-sm text-muted-foreground tabular-nums">
-              <p>
-                {t("judgingObservedTiming", {
-                  presentation:
-                    timing.observed_presentation_minutes === null
+            <section className="space-y-3 border-t pt-4">
+              <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
+              <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
+                  <dd className="font-medium tabular-nums">
+                    {timing.observed_presentation_minutes === null
                       ? "—"
-                      : Number(timing.observed_presentation_minutes).toFixed(1),
-                  preparation:
-                    timing.observed_preparation_minutes === null
+                      : t("judgingMinutes", {
+                          minutes: Number(timing.observed_presentation_minutes).toFixed(1),
+                        })}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
+                  <dd className="font-medium tabular-nums">
+                    {timing.observed_preparation_minutes === null
                       ? "—"
-                      : Number(timing.observed_preparation_minutes).toFixed(1),
-                })}
+                      : t("judgingMinutes", {
+                          minutes: Number(timing.observed_preparation_minutes).toFixed(1),
+                        })}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingCycleEstimate")}</dt>
+                  <dd className="font-medium tabular-nums">
+                    {t("judgingMinutes", {
+                      minutes: Number(timing.estimated_cycle_minutes).toFixed(1),
+                    })}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingCompletedPresentations")}</dt>
+                  <dd className="font-medium tabular-nums">{Number(timing.sample_count)}</dd>
+                </div>
+              </dl>
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t("judgingPreparationMeasured")}
               </p>
-              <p>
-                {t("judgingEstimatedCycle", {
-                  minutes: Number(timing.estimated_cycle_minutes).toFixed(1),
-                  count: Number(timing.sample_count),
-                })}
-              </p>
-              <p className="text-pretty">{t("judgingPreparationMeasured")}</p>
-            </div>
+            </section>
           )}
           {error && <ContextualError message={error} onRetry={load} />}
         </div>

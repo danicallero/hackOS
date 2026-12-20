@@ -270,9 +270,9 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       schema: {
         params: queueGroupIdParam,
         body: updateQueueGroupBody,
-        summary: "Rename a judging queue or edit a shared queue's judging form",
+        summary: "Update a judging queue",
         description:
-          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form; a one-challenge queue keeps that challenge's form. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
+          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form and the number of called teams each serving room holds; leaving the room limit empty uses each room's existing setting. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
       },
     },
     async (req) => {
@@ -281,6 +281,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         queueGroupId: req.params.queueGroupId,
         displayName: req.body.displayName,
         criteria: req.body.criteria,
+        maxInWaitingArea: req.body.maxInWaitingArea,
         actorId: actor(req.userId),
         request: auditRequest(req),
       });

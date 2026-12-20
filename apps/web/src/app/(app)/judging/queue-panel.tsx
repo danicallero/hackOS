@@ -212,7 +212,14 @@ export function QueuePanel({
 
 export type EntryActionHandler = (
   entry: QueueEntry,
-  action: "notify-enter" | "bring-in" | "requeue" | "no-show" | "skip" | "disqualify",
+  action:
+    | "notify-enter"
+    | "remind-waiting"
+    | "bring-in"
+    | "requeue"
+    | "no-show"
+    | "skip"
+    | "disqualify",
   body: Record<string, unknown> | undefined,
   label: string,
 ) => void;
@@ -303,6 +310,16 @@ export function CalledEntryActions({
               <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuItem
+            disabled={!canOperate}
+            onSelect={() =>
+              onEntryAction(entry, "remind-waiting", undefined, t("queueWaitingRoomReminderSent"))
+            }
+          >
+            <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
+            {t("queueRemindWaiting")}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() =>
               onEntryAction(

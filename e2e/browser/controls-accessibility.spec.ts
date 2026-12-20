@@ -19,7 +19,7 @@ test("sign-in focuses the invalid password and exposes its inline error", async 
   await signIn.submit.click();
   await expect(signIn.password).toBeFocused();
   await expect(signIn.password).toHaveAttribute("aria-invalid", "true");
-  const message = page.locator('[data-slot="form-message"]');
+  const message = page.locator('[role="alert"][id$="-form-item-message"]');
   await expect(message).toBeVisible();
   await expect(signIn.error).toHaveCount(0);
   const messageId = await message.getAttribute("id");

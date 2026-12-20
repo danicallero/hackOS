@@ -13,7 +13,6 @@ import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/ssr/FolderSimple";
 import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
-import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
@@ -25,19 +24,12 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { TagIcon } from "@phosphor-icons/react/dist/ssr/Tag";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/ssr/TelevisionSimple";
-import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
-import {
-  anyViewCapability,
-  COMPANY_VIEWS,
-  type ObjectView,
-  PEOPLE_VIEWS,
-  PROGRAMME_VIEWS,
-} from "./object-views";
+import { anyViewCapability, type ObjectView, PEOPLE_VIEWS, PROGRAMME_VIEWS } from "./object-views";
 import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logistics";
 
 export interface NavItem {
@@ -165,11 +157,12 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
  */
 export type OwnCompanies = number | "several" | null;
 
-/** A representative opens their own company directly, or the list of theirs when there are several (H73). */
-export function ownCompanyNavItem(item: NavItem, own: OwnCompanies): NavItem {
-  if (item.href !== "/enterprises" || own === null) return item;
-  if (own === "several") return { ...item, title: "myEnterprises" };
-  return { ...item, title: "myEnterprise", href: `/enterprises/${own}` };
+/** A representative opens their company portal, whether they have one or several (H73). */
+export function ownCompanyPortalNavItem(item: NavItem, own: OwnCompanies): NavItem {
+  if (item.href !== "/sponsor-logistics" || own === null) return item;
+  if (own === "several")
+    return { ...item, title: "myEnterprises", href: "/sponsor-logistics?tab=company" };
+  return { ...item, title: "myEnterprise", href: "/sponsor-logistics?tab=company" };
 }
 
 /**
@@ -178,12 +171,12 @@ export function ownCompanyNavItem(item: NavItem, own: OwnCompanies): NavItem {
  * they represent one company or several.
  */
 export function withOwnCompany(personal: NavItem[], own: OwnCompanies): NavItem[] {
-  const enterprises = WORKSPACES.flatMap((workspace) => workspace.items).find(
-    (item) => item.href === "/enterprises",
+  const portal = WORKSPACES.flatMap((workspace) => workspace.items).find(
+    (item) => item.href === "/sponsor-logistics",
   );
-  if (own === null || !enterprises) return personal;
+  if (own === null || !portal) return personal;
   const [home, ...rest] = personal;
-  const company = ownCompanyNavItem(enterprises, own);
+  const company = ownCompanyPortalNavItem(portal, own);
   return home ? [home, company, ...rest] : [company];
 }
 
@@ -200,9 +193,9 @@ export function projectsNavItem(item: NavItem, manages: boolean): NavItem {
   return item.href === "/projects" ? { ...item, title: projectsTitle(manages) } : item;
 }
 
-/** The workspace entry `withOwnCompany` moved to the personal area. */
+/** The portal entry moved to the representative's personal area. */
 export function isOwnCompanyMoved(item: NavItem, own: OwnCompanies): boolean {
-  return own !== null && item.href === "/enterprises";
+  return own !== null && item.href === "/sponsor-logistics";
 }
 
 interface NavGroup {
@@ -238,6 +231,10 @@ const sub = (
     "capability" | "anyCapability" | "sponsorVisible" | "hideForPureApplicant"
   > = {},
 ): NavItem => ({ title, href, icon, ...gate });
+
+const SPONSOR_LOGISTICS_STAFF_CAPABILITIES = [
+  ...new Set(SPONSOR_LOGISTICS_VIEWS.flatMap((view) => view.staff)),
+];
 
 /**
  * A section, field or action inside a view. `go` is the message key of its
@@ -529,36 +526,16 @@ export const WORKSPACES: Workspace[] = [
     label: "workspaceCompanies",
     items: [
       {
-        title: "enterprises",
-        href: "/enterprises",
-        icon: HandshakeIcon,
-        activePaths: ["/company-tags", "/sponsor-faq"],
-        capability: CAPABILITIES.SPONSORS_MANAGE,
-        sponsorVisible: true,
-        subItems: viewItems(COMPANY_VIEWS, HandshakeIcon),
-      },
-      {
-        title: "challenges",
-        href: "/challenges",
-        icon: TrophyIcon,
-        anyCapability: [
-          CAPABILITIES.SPONSORS_MANAGE,
-          CAPABILITIES.QUEUE_ADMIN,
-          CAPABILITIES.CHALLENGES_MANAGE,
-        ],
-      },
-      {
-        // Owner decision 2: a representative keeps one portal scoped to their
-        // company (H55, H71, H72); staff reach each view from its object.
+        // The portal scopes each staff view by capability and each rep view by company.
         title: "sponsorLogistics",
         navTitle: "navCompanyPortal",
         href: "/sponsor-logistics",
         icon: PackageIcon,
-        anyCapability: [],
+        anyCapability: SPONSOR_LOGISTICS_STAFF_CAPABILITIES,
         sponsorVisible: true,
         subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
           sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
-            anyCapability: [],
+            anyCapability: view.staff,
             sponsorVisible: true,
           }),
         ),
