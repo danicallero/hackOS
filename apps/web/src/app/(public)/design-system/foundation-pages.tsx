@@ -365,8 +365,8 @@ function PillBaselines() {
           <div key={name} className="relative flex items-center gap-4">
             <div className="heading-pair relative">
               <span className={`${name} text-foreground`}>People</span>
-              <CountChip className="-mb-1.5">18</CountChip>
-              {/* The guide marks the shared baseline: the digits rest on it, the pill hangs below. */}
+              <CountChip className="heading-pair-count -mb-1.5">18</CountChip>
+              {/* The guide marks the title's baseline; the digits centre on its lowercase band, above it. */}
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-destructive"

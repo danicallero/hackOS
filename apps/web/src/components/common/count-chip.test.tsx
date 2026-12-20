@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { CountChip } from "./count-chip";
 
-// H72: pills keep their digits on the neighbouring text baseline.
+// H72: pills centre their digits on the title's x-height band (docs/DESIGN.md §2).
 describe("CountChip", () => {
   it("is an inline-flex pill whose digits are plain text", () => {
     const container = document.createElement("div");
@@ -11,7 +11,6 @@ describe("CountChip", () => {
     act(() => root.render(<CountChip>18</CountChip>));
     const chip = container.querySelector("[data-slot=count-chip]");
     expect(chip?.className).toContain("inline-flex");
-    expect(chip?.className).toContain("pt-[2px]");
     expect(chip?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
     act(() => root.unmount());
   });

@@ -291,6 +291,12 @@
     gap: var(--space-related);
   }
 
+  /* The digits' centre (0.3635 of the chip's 12 px, Inter) meets the centre of the title's
+     lowercase band (0.506 / 2 of its size, Arvo): the chip moves by the difference. */
+  .heading-pair-count {
+    translate: 0 calc(0.3635 * 0.75rem - 0.253 * var(--font-size-page-title));
+  }
+
   .heading-pair > :is(h1, h2) {
     text-box: trim-both cap alphabetic;
   }

@@ -136,7 +136,7 @@ export function PageHeader({
               <div className="heading-pair">
                 {heading}
                 {/* Digits share the title's baseline; the pill hangs below it so the pair keeps the title's height. */}
-                <CountChip className="-mb-1.5">{count}</CountChip>
+                <CountChip className="heading-pair-count -mb-1.5">{count}</CountChip>
               </div>
             ) : (
               heading
