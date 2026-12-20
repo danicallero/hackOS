@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 // Label picker lives with the challenge types that define TranslatedText.
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 /** Renders the input control matching `question.kind` (scale, integer/float,
  *  boolean, single/multi choice, long text, or plain text). */
@@ -33,6 +34,7 @@ export function QuestionField({
   onFocus,
   onBlur,
   lockedMessage,
+  framed = true,
   onChange,
 }: {
   question: Question;
@@ -44,6 +46,8 @@ export function QuestionField({
   onFocus?: () => void;
   onBlur?: () => void;
   lockedMessage?: string | null;
+  /** False when the parent lays questions out as divided rows. */
+  framed?: boolean;
   onChange: (value: AnswerValue) => void;
 }) {
   const { t, language } = useLocale();
@@ -63,7 +67,10 @@ export function QuestionField({
   };
 
   return (
-    <fieldset aria-labelledby={labelId} className="min-w-0 space-y-2 rounded-control border p-4">
+    <fieldset
+      aria-labelledby={labelId}
+      className={cn("min-w-0 space-y-2", framed ? "rounded-control border p-4" : "py-4")}
+    >
       <Label
         id={labelId}
         htmlFor={

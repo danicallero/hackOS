@@ -240,18 +240,21 @@ export default function ReviewDetailPage() {
                   : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
               </p>
             )}
-            {panel.map((question) => (
-              <QuestionField
-                key={question.key}
-                question={question}
-                value={answers[question.key]}
-                disabled={saving}
-                onChange={(value) => {
-                  setAnswers((current) => ({ ...current, [question.key]: value }));
-                  setDirty(true);
-                }}
-              />
-            ))}
+            <div className="divide-border/60 divide-y">
+              {panel.map((question) => (
+                <QuestionField
+                  key={question.key}
+                  question={question}
+                  framed={false}
+                  value={answers[question.key]}
+                  disabled={saving}
+                  onChange={(value) => {
+                    setAnswers((current) => ({ ...current, [question.key]: value }));
+                    setDirty(true);
+                  }}
+                />
+              ))}
+            </div>
             <div className="space-y-2">
               <Label htmlFor="review-detail-notes">{t("notesLabel")}</Label>
               <Textarea

@@ -235,16 +235,14 @@ export function StatsVisibility({
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>
-          <div className="space-y-2">
+          <div className="divide-border/60 divide-y border-border/60 border-y">
             {managedRoles.length === 0 ? (
-              <p className="text-muted-foreground rounded-control border p-4 text-sm">
-                {t("noStatisticsRoles")}
-              </p>
+              <p className="text-muted-foreground py-4 text-sm">{t("noStatisticsRoles")}</p>
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);
                 return (
-                  <div key={role.id} className="overflow-hidden rounded-surface border">
+                  <div key={role.id}>
                     <div className="flex min-h-12 items-center">
                       <PlainButton
                         type="button"
@@ -298,14 +296,11 @@ export function StatsVisibility({
                       )}
                     </div>
                     {expanded && (
-                      <div
-                        id={`statistics-role-${role.id}`}
-                        className="space-y-4 border-t px-4 py-4"
-                      >
+                      <div id={`statistics-role-${role.id}`} className="space-y-4 px-4 pb-4">
                         <p className="text-muted-foreground text-xs">
                           {t("statisticsRolePermissionHint", { position: role.position })}
                         </p>
-                        <div className="space-y-2">
+                        <div className="divide-border/60 divide-y">
                           {panels.map((panel) => {
                             const state =
                               access.find(
@@ -315,7 +310,7 @@ export function StatsVisibility({
                             return (
                               <div
                                 key={panel}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-control border px-3 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
                               >
                                 <span className="min-w-0 flex-1 type-label">
                                   {panelLabel(panel, panelLabels, language, t)}

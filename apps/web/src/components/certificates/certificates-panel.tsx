@@ -343,7 +343,9 @@ export function CertificatesPanel({
           <div className="@container">
             <div className="grid items-start gap-4 @lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
               <div className="space-y-2">
-                <Label htmlFor="certificate-award-hours">{t("certificateCertifiedHours")}</Label>
+                <Label htmlFor="certificate-award-hours" className="sr-only">
+                  {t("certificateCertifiedHours")}
+                </Label>
                 <Input
                   id="certificate-award-hours"
                   type="number"

@@ -273,7 +273,7 @@ export function TeamQueueSearch({
           ) : memberships.length === 0 ? (
             <EmptyState art="list" inline title={t("queueTeamNoQueues")} />
           ) : (
-            <div className="divide-border divide-y rounded-control border">
+            <div className="divide-border divide-y border-y">
               {memberships.map((entry) => {
                 const eta = etaLabel(entry, t);
                 // #931: the API reports occupancy through shared members too,

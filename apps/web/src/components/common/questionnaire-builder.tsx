@@ -747,67 +747,69 @@ function OptionsBuilder({
           {t("addOption")}
         </Button>
       </div>
-      {question.options.map((option, index) => {
-        const writingLanguage = writingLanguages[index] ?? "en";
-        const filled = new Set(
-          LOCALES.filter((language) => Boolean(option.label[language].trim())),
-        );
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: options are positional; a stable id would remount inputs and drop focus.
-          <div key={index} className="space-y-3 rounded-control border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground text-xs">
-                {t("optionNumberLabel", { index: index + 1 })}
-              </span>
-              <div className="flex items-center gap-1">
-                <WritingLanguageMenu
-                  writing={writingLanguage}
-                  onWriting={(language) =>
-                    setWritingLanguages((state) => ({ ...state, [index]: language }))
-                  }
-                  filled={filled}
+      <div className="divide-border/60 divide-y border-border/60 border-y">
+        {question.options.map((option, index) => {
+          const writingLanguage = writingLanguages[index] ?? "en";
+          const filled = new Set(
+            LOCALES.filter((language) => Boolean(option.label[language].trim())),
+          );
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: options are positional; a stable id would remount inputs and drop focus.
+            <div key={index} className="space-y-3 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground text-xs">
+                  {t("optionNumberLabel", { index: index + 1 })}
+                </span>
+                <div className="flex items-center gap-1">
+                  <WritingLanguageMenu
+                    writing={writingLanguage}
+                    onWriting={(language) =>
+                      setWritingLanguages((state) => ({ ...state, [index]: language }))
+                    }
+                    filled={filled}
+                    disabled={disabled}
+                  />
+                  <IconButton
+                    variant="ghost"
+                    label={t("removeOptionAria", { index: index + 1 })}
+                    disabled={disabled}
+                    onClick={() =>
+                      onChange({
+                        ...question,
+                        options: question.options.filter((_, i) => i !== index),
+                      })
+                    }
+                  >
+                    <TrashIcon aria-hidden="true" className="size-4" />
+                  </IconButton>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+                <TaggedControl
+                  tag={t("valueTag")}
+                  hint={t("valueHint")}
+                  value={option.value}
+                  ariaLabel={t("optionAriaValue", { index: index + 1 })}
                   disabled={disabled}
+                  onChange={(next) => updateOption(index, { value: slug(next) })}
                 />
-                <IconButton
-                  variant="ghost"
-                  label={t("removeOptionAria", { index: index + 1 })}
-                  disabled={disabled}
-                  onClick={() =>
-                    onChange({
-                      ...question,
-                      options: question.options.filter((_, i) => i !== index),
-                    })
+                <TaggedControl
+                  tag={t(languageKey(writingLanguage))}
+                  value={option.label[writingLanguage]}
+                  ariaLabel={`${t("optionAriaLabel", { index: index + 1 })} — ${t(languageKey(writingLanguage))}`}
+                  placeholder={
+                    writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")
                   }
-                >
-                  <TrashIcon aria-hidden="true" className="size-4" />
-                </IconButton>
+                  disabled={disabled}
+                  onChange={(next) =>
+                    updateOption(index, { label: { ...option.label, [writingLanguage]: next } })
+                  }
+                />
               </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-              <TaggedControl
-                tag={t("valueTag")}
-                hint={t("valueHint")}
-                value={option.value}
-                ariaLabel={t("optionAriaValue", { index: index + 1 })}
-                disabled={disabled}
-                onChange={(next) => updateOption(index, { value: slug(next) })}
-              />
-              <TaggedControl
-                tag={t(languageKey(writingLanguage))}
-                value={option.label[writingLanguage]}
-                ariaLabel={`${t("optionAriaLabel", { index: index + 1 })} — ${t(languageKey(writingLanguage))}`}
-                placeholder={
-                  writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")
-                }
-                disabled={disabled}
-                onChange={(next) =>
-                  updateOption(index, { label: { ...option.label, [writingLanguage]: next } })
-                }
-              />
-            </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

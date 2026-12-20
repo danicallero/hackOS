@@ -179,13 +179,13 @@ function DuplicateInner() {
         description={view.application_name}
         contentClassName="space-y-6"
       >
-        <ul className="grid gap-2">
+        <ul className="divide-border divide-y border-y">
           {view.accounts.map((account) => (
             <li
               key={account.side}
               className={cn(
-                "space-y-0.5 rounded-control border p-3 text-sm",
-                account.side === view.kept ? "border-primary bg-primary/5" : "border-border",
+                "space-y-0.5 px-3 py-3 text-sm",
+                account.side === view.kept && "bg-primary/5",
               )}
             >
               <p className="break-all font-medium">{account.email}</p>
@@ -301,13 +301,13 @@ function AccountChoice({
       <legend className="float-left mb-2 w-full type-label">
         {t("duplicateKeepAccountLabel")}
       </legend>
-      <div className="clear-both grid gap-2">
+      <div className="clear-both divide-border divide-y border-y">
         {accounts.map((account) => (
           <label
             key={account.side}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-control border p-3 text-sm",
-              keep === account.side ? "border-primary bg-primary/5" : "border-border",
+              "flex cursor-pointer items-center gap-2 px-3 py-3 text-sm",
+              keep === account.side && "bg-primary/5",
             )}
           >
             <input
