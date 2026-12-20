@@ -4,6 +4,7 @@ import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { Modal } from "@/components/common/modal";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,25 @@ import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 import { EDITOR_SIZES, MODAL_SIZES, SURFACE_PADDINGS, union } from "./doc-props";
 import { ConfirmationModal, DecisionModal, EditorTrigger, ToastDemo } from "./overlay-demos";
 
+function ModalSizes() {
+  return (
+    <div className="flex flex-wrap gap-3">
+      {MODAL_SIZES.map((size) => (
+        <Modal
+          key={size}
+          size={size}
+          title={size}
+          description="Sample"
+          trigger={<Button variant="outline">{size}</Button>}
+          footer={<Button>{"Done"}</Button>}
+        >
+          <p className="text-sm">{size}</p>
+        </Modal>
+      ))}
+    </div>
+  );
+}
+
 export const MODAL_DOC: ComponentDoc = {
   purpose: "dsDocModalPurpose",
   usage: "dsDocModalUsage",
@@ -25,6 +45,11 @@ export const MODAL_DOC: ComponentDoc = {
       <DecisionModal />
     </Preview>
   ),
+  variants: (
+    <Preview>
+      <ModalSizes />
+    </Preview>
+  ),
   props: [
     { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
     { name: "size", type: union(MODAL_SIZES), default: '"md"', description: "dsPropModalSize" },
@@ -32,6 +57,17 @@ export const MODAL_DOC: ComponentDoc = {
     { name: "trigger", type: "ReactNode", description: "dsPropModalTrigger" },
     { name: "footer", type: "ReactNode", description: "dsPropModalFooter" },
     { name: "icon", type: "Icon", description: "dsPropModalIcon" },
+    { name: "description", type: "string", description: "dsPropModalDescription" },
+    {
+      name: "headerActions / headerNavigation",
+      type: "ReactNode",
+      description: "dsPropModalHeaderSlots",
+    },
+    {
+      name: "floatingContent / floatingFocus",
+      type: "ReactNode / boolean",
+      description: "dsPropModalFloating",
+    },
   ],
   guidelines: [{ do: { text: "dsDocModalDo1" }, dont: { text: "dsDocModalDont1" } }],
 };
@@ -73,6 +109,19 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     },
     { name: "pending", type: "boolean", default: "false", description: "dsPropAlertModalPending" },
     {
+      name: "confirmDisabled",
+      type: "boolean",
+      default: "false",
+      description: "dsPropAlertModalConfirmDisabled",
+    },
+    {
+      name: "autoClose",
+      type: "boolean",
+      default: "false",
+      description: "dsPropAlertModalAutoClose",
+    },
+    { name: "trigger / children", type: "ReactNode", description: "dsPropAlertModalTrigger" },
+    {
       name: "reverseActions",
       type: "boolean",
       default: "false",
@@ -107,6 +156,19 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
       required: true,
     },
     { name: "footer", type: "ReactNode", description: "dsPropSidePanelFooter" },
+    { name: "description / icon", type: "string / Icon", description: "dsPropSidePanelHeader" },
+    {
+      name: "openHeader",
+      type: "boolean",
+      default: "false",
+      description: "dsPropSidePanelOpenHeader",
+    },
+    {
+      name: "back",
+      type: "{ onClick; label }",
+      description: "dsPropSidePanelBack",
+    },
+    { name: "trigger / bodyRef", type: "ReactNode / Ref", description: "dsPropSidePanelTrigger" },
   ],
   guidelines: [
     { do: { text: "dsDocSidePanelEditorDo1" }, dont: { text: "dsDocSidePanelEditorDont1" } },
@@ -152,12 +214,6 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
     { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
     { name: "inline", type: "boolean", default: "false", description: "dsPropEmptyStateInline" },
-    {
-      name: "align",
-      type: '"start" | "center"',
-      default: '"start"',
-      description: "dsPropEmptyStateAlign",
-    },
     { name: "art", type: "EmptyArtKind", description: "dsPropEmptyStateArt" },
   ],
   guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
@@ -292,6 +348,28 @@ function PageSectionDemo() {
   );
 }
 
+function RowVariants() {
+  return (
+    <div className="w-full max-w-md space-y-4">
+      <MatrixRow label="href">
+        <RowList>
+          <PageRow href="#row" title="Opens a record" subtitle="With a chevron" />
+          <PageRow href={null} title="Static row" trailing="12" />
+        </RowList>
+      </MatrixRow>
+      <MatrixRow label="compact · live">
+        <RowList>
+          <PageRow href={null} compact title="Belongs to the row above" />
+          <PageRow href={null} live title="Room 2" subtitle="Running late" />
+        </RowList>
+      </MatrixRow>
+      <MatrixRow label="prominent">
+        <PageRow href={null} prominent title="Heads a long record" />
+      </MatrixRow>
+    </div>
+  );
+}
+
 export const PAGE_SECTION_DOC: ComponentDoc = {
   purpose: "dsDocPageSectionPurpose",
   usage: "dsDocPageSectionUsage",
@@ -300,6 +378,11 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
   preview: (
     <Preview>
       <PageSectionDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <RowVariants />
     </Preview>
   ),
   props: [
@@ -311,6 +394,16 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
       type: "boolean",
       default: "false",
       description: "dsPropPageSectionProminent",
+    },
+    {
+      name: "PageRow href / leading / trailing",
+      type: "string | null / ReactNode",
+      description: "dsPropPageRowSlots",
+    },
+    {
+      name: "PageRow compact / live / prominent",
+      type: "boolean",
+      description: "dsPropPageRowStates",
     },
   ],
   guidelines: [{ do: { text: "dsDocPageSectionDo1" }, dont: { text: "dsDocPageSectionDont1" } }],

@@ -26,7 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 import { PANEL_TONES, union } from "./doc-props";
 import { SAMPLE_BY_ROLE, SAMPLE_PEOPLE } from "./samples";
 
@@ -50,6 +50,23 @@ export const USER_AVATAR_DOC: ComponentDoc = {
       </Avatar>
     </Preview>
   ),
+  variants: (
+    <div className="space-y-3">
+      <MatrixRow label="size-6 · size-8 · size-10">
+        {["size-6", "size-8", "size-10"].map((size) => (
+          <UserAvatar key={size} name="Ada Lovelace" userId={1} image={null} className={size} />
+        ))}
+      </MatrixRow>
+      <MatrixRow label="broken image">
+        <UserAvatar
+          name="Ada Lovelace"
+          userId={1}
+          image="/api/users/0/photo-that-does-not-exist"
+          className="size-10"
+        />
+      </MatrixRow>
+    </div>
+  ),
   props: [
     { name: "name", type: "string", description: "dsPropUserAvatarName", required: true },
     { name: "userId", type: "string | number", description: "dsPropUserAvatarId" },
@@ -66,6 +83,9 @@ export const USER_AVATAR_DOC: ComponentDoc = {
   related: ["company-mark", "status-dot"],
 };
 
+const COMPANY_LOGO =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Ccircle cx='32' cy='32' r='24' fill='%23334155'/%3E%3C/svg%3E";
+
 export const COMPANY_MARK_DOC: ComponentDoc = {
   purpose: "dsDocCompanyMarkPurpose",
   usage: "dsDocCompanyMarkUsage",
@@ -74,6 +94,19 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     <Preview>
       <CompanyMark name="Acme Labs" logoUrl={null} />
       <CompanyMark name="Globex" logoUrl={null} compact />
+    </Preview>
+  ),
+  variants: (
+    <Preview>
+      <MatrixRow label="logo">
+        <CompanyMark name="Acme Labs" logoUrl={COMPANY_LOGO} />
+      </MatrixRow>
+      <MatrixRow label="logoNegativeUrl">
+        <CompanyMark name="Acme Labs" logoUrl={COMPANY_LOGO} logoNegativeUrl={COMPANY_LOGO} />
+      </MatrixRow>
+      <MatrixRow label="broken logo">
+        <CompanyMark name="Acme Labs" logoUrl="https://invalid.example/missing-logo.svg" />
+      </MatrixRow>
     </Preview>
   ),
   props: [
@@ -378,7 +411,9 @@ export const CHART_PANEL_DOC: ComponentDoc = {
   ],
   variants: (
     <Preview>
-      <ChartPanelDemo tone="warning" />
+      {PANEL_TONES.filter((tone) => tone !== "neutral").map((tone) => (
+        <ChartPanelDemo key={tone} tone={tone} />
+      ))}
     </Preview>
   ),
   states: (
