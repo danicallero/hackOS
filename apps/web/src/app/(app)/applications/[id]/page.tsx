@@ -28,7 +28,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { SettingsNav } from "@/components/common/settings-layout";
-import { SkeletonRecord } from "@/components/common/skeletons";
+import { SkeletonInline, SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
@@ -39,7 +39,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
@@ -537,13 +536,13 @@ function StatsStripSkeleton() {
   return (
     <div aria-hidden="true" className="space-y-5 rounded-surface border p-5">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-        <Skeleton className="h-14 w-40" />
-        <Skeleton className="h-14 w-32" />
+        <SkeletonInline className="block h-14 w-40" />
+        <SkeletonInline className="block h-14 w-32" />
       </div>
-      <Skeleton className="h-3 w-full rounded-full" />
+      <SkeletonInline className="block h-3 w-full rounded-full" />
       <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
         {["review", "waitlist", "accepted", "confirmed", "rejected", "dropped"].map((key) => (
-          <Skeleton key={key} className="h-14" />
+          <SkeletonInline key={key} className="block h-14 w-full" />
         ))}
       </div>
     </div>
