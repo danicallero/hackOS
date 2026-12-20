@@ -1,7 +1,17 @@
+import { CHART_PLOT_HEIGHT, CHART_TITLE_ROW } from "@/components/common/chart-panel";
+import {
+  KPI_CELL,
+  KPI_CONTEXT,
+  KPI_LABEL,
+  KPI_STRIP,
+  KPI_VALUE,
+} from "@/components/common/kpi-strip";
+import { TOOLBAR_SEARCH } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
 import { ROW_CLASS, SECTION_TITLE_ROW } from "@/components/common/page-section";
 import { PROPERTY_ROW } from "@/components/common/property-list";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Section } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -37,42 +47,62 @@ export function SkeletonRegion({
   );
 }
 
-/** A section title line, as `PageSection` draws it. */
+/** A section title line, as `PageSection` draws it (`title={false}` for a section with none). */
 export function SkeletonSection({
   title = true,
+  prominent = false,
   children,
 }: {
   title?: boolean;
+  /** The ruled heading of `PageSection prominent`. */
+  prominent?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <div className="space-y-1">
-      {title && (
-        <div className={SECTION_TITLE_ROW}>
-          <Skeleton className="h-4 w-28" />
-        </div>
-      )}
+      {title &&
+        (prominent ? (
+          <div className="mb-2 border-b pb-2">
+            <div className={SECTION_TITLE_ROW}>
+              <Skeleton className="h-5 w-40" />
+            </div>
+          </div>
+        ) : (
+          <div className="type-meta">
+            <Skeleton className="h-[1lh] w-28" />
+          </div>
+        ))}
       {children}
     </div>
   );
 }
 
-/** Rows as `PageRow` lays them out; `meta` adds the line under the title. */
+/**
+ * Rows as `PageRow` lays them out; `meta` adds the line under the title,
+ * `trailing` the button a row ends with, `framed` the hairlines above and
+ * below that a standalone list draws.
+ */
 export function SkeletonRows({
   rows = 3,
   meta = false,
   compact = false,
   leading,
+  trailing = false,
+  framed = false,
   className,
 }: {
   rows?: number;
   meta?: boolean;
   compact?: boolean;
   leading?: "avatar" | "icon";
+  trailing?: boolean;
+  framed?: boolean;
   className?: string;
 }) {
   return (
-    <div className={cn("divide-y divide-border/60", className)}>
+    <div
+      className={cn("divide-y divide-border/60", framed && "border-y border-border/60", className)}
+    >
       {keys("row", rows).map((key) => (
         <div
           key={key}
@@ -87,6 +117,7 @@ export function SkeletonRows({
             <Skeleton className="h-4 w-1/2" />
             {meta && <Skeleton className="h-3 w-3/4" />}
           </div>
+          {trailing && <Skeleton className="h-control w-20 shrink-0" />}
         </div>
       ))}
     </div>
@@ -173,4 +204,164 @@ export function SkeletonRecord({
       </SkeletonRegion>
     </PageLayout>
   );
+}
+
+/** The search field and filter buttons of `ListToolbar`, at the controls' height. */
+export function SkeletonToolbar({ filters = 1 }: { filters?: number }) {
+  return (
+    <div className="@container">
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className={cn("h-control", TOOLBAR_SEARCH)} />
+        {keys("filter", filters).map((key) => (
+          <Skeleton key={key} className="h-control w-24" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A whole page whose title is not known yet (a route fallback, a redirect):
+ * title row, optional toolbar and rows. Pages that know their title draw the
+ * real `PageHeader` and put a `SkeletonRegion` under it instead.
+ */
+export function SkeletonPage({
+  width = "content",
+  context = false,
+  toolbar = true,
+  rows = 6,
+  meta = true,
+}: {
+  width?: "content" | "reading" | "workspace";
+  context?: boolean;
+  toolbar?: boolean;
+  rows?: number;
+  meta?: boolean;
+}) {
+  return (
+    <PageLayout width={width}>
+      <SkeletonRegion>
+        <SkeletonPageHeader context={context} />
+        {toolbar && <SkeletonToolbar />}
+        <SkeletonRows rows={rows} meta={meta} />
+      </SkeletonRegion>
+    </PageLayout>
+  );
+}
+
+/** The dashboard figures of `KpiStrip`: label, value and context line per cell. */
+export function SkeletonKpiStrip({ items = 5 }: { items?: number }) {
+  return (
+    <div className={KPI_STRIP}>
+      {keys("kpi", items).map((key) => (
+        <div key={key} className={KPI_CELL}>
+          <div className={cn("flex items-center", KPI_LABEL)}>
+            <Skeleton className="h-3.5 w-20" />
+          </div>
+          <div className={cn("flex items-center", KPI_VALUE)}>
+            <Skeleton className="h-6 w-14" />
+          </div>
+          <div className={KPI_CONTEXT} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A `ChartPanel` at its default size: the title row, then the plot area. A
+ * grid item of its own, so it is hidden from assistive technology directly
+ * and the strip beside it makes the one announcement; pass `loading-delayed`
+ * to fade in with that region.
+ */
+export function SkeletonChartPanel({ className }: { className?: string }) {
+  return (
+    <Section
+      padding="none"
+      aria-hidden="true"
+      className={cn("flex h-full min-w-0 flex-col", className)}
+    >
+      <div className={CHART_TITLE_ROW}>
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <div className="px-4 pb-4">
+        <Skeleton style={{ height: CHART_PLOT_HEIGHT }} className="w-full" />
+      </div>
+    </Section>
+  );
+}
+
+/** A project card as the gallery draws it, in the gallery's grid. */
+export function SkeletonCardGrid({ cards = 6, className }: { cards?: number; className?: string }) {
+  return (
+    <div className={className}>
+      {keys("card", cards).map((key) => (
+        <Section key={key} padding="none" className="flex min-w-0 flex-col">
+          <div className="type-section-title px-4 pt-4 sm:px-5 sm:pt-5">
+            <Skeleton className="h-[1lh] w-3/5" />
+          </div>
+          <div className="flex-1 space-y-3 p-4 sm:p-5">
+            <Skeleton className="aspect-video w-full" />
+            <div className="min-h-[2lh] space-y-1 text-sm">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-4/5" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+            <div className="flex items-center gap-2">
+              <Skeleton className="size-7 rounded-full" />
+              <Skeleton className="size-7 rounded-full" />
+            </div>
+            <Skeleton className="h-control w-28" />
+          </div>
+        </Section>
+      ))}
+    </div>
+  );
+}
+
+/** An avatar beside a short stack of lines: a person's or a company's identity header. */
+export function SkeletonIdentity({
+  avatar = "size-16",
+  lines = 3,
+}: {
+  /** The avatar's size classes: pass the real avatar's. */
+  avatar?: string;
+  lines?: 2 | 3;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <Skeleton className={cn("shrink-0 rounded-full", avatar)} />
+      <div className="flex-1 space-y-2 pt-1">
+        {lines === 3 && <Skeleton className="h-3 w-24" />}
+        <Skeleton className="h-7 w-56 max-w-full" />
+        <Skeleton className="h-4 w-40 max-w-full" />
+      </div>
+    </div>
+  );
+}
+
+/** A round mark with a caption under it, repeated in a grid by the caller. */
+export function SkeletonTile({ avatar }: { avatar: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <Skeleton className={cn("rounded-full", avatar)} />
+      <Skeleton className="h-3 w-16" />
+    </div>
+  );
+}
+
+/** A table cell's content while its row loads; the cell keeps the real row height (`ROW_CELL`). */
+export function SkeletonCell({ meta = false }: { meta?: boolean }) {
+  return (
+    <>
+      <Skeleton className="h-4 w-full max-w-32" />
+      {meta && <Skeleton data-row-meta className="mt-1 h-3 w-2/3 max-w-24" />}
+    </>
+  );
+}
+
+/** A name that is still arriving, inside a line of text. */
+export function SkeletonInline({ className }: { className?: string }) {
+  return <Skeleton className={cn("inline-block h-[1lh] w-40 align-middle", className)} />;
 }

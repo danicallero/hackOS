@@ -2610,7 +2610,6 @@
   "groupSharedQueue": "{count} salas · cola compartida",
   "backToEvent": "Volver al evento",
   "backToParent": "Volver a {name}",
-  "loadingChallenge": "Cargando reto",
   "challengeUnpublishedDesc": "Puede que se haya despublicado o que el enlace sea incorrecto.",
   "judgingCriteriaTitle": "Criterios de evaluación",
   "teamFallback": "Equipo",
@@ -5602,5 +5601,10 @@
   "dsPropSortableHandle": "Los atributos y listeners que SortableItem da a sus hijos.",
   "dsPropSortableDisabled": "Impide arrastrar.",
   "dsPropSkeletonRows": "Número de filas, una segunda línea bajo cada título y la altura reducida; coinciden con las filas que sustituyen.",
-  "dsPropSkeletonDelayed": "Aparece con un fundido a los 300 ms para que una carga rápida no parpadee; la región anuncia la carga una sola vez."
+  "dsPropSkeletonDelayed": "Aparece con un fundido a los 300 ms para que una carga rápida no parpadee; la región anuncia la carga una sola vez.",
+  "dsPropSkeletonRowsEnds": "Un botón al final de cada fila y las líneas superior e inferior que dibuja una lista independiente.",
+  "dsPropSkeletonSectionProminent": "El encabezado con línea de una sección destacada.",
+  "dsPropSkeletonDashboard": "Cuántas cifras o tarjetas dibujar; un panel de gráfico se dibuja con su tamaño por defecto.",
+  "dsPropSkeletonPage": "Una página entera cuyo título aún no se conoce; una página que conoce su título mantiene la cabecera real y solo sustituye el cuerpo.",
+  "dsPropSkeletonIdentity": "Pasa las clases de tamaño del avatar real para que la cabecera no se mueva al llegar."
 }

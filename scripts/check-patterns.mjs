@@ -70,6 +70,9 @@ const nativeAllowed = new Set([
 ]);
 // Input types without a shared text control: choices, files and the hidden carrier.
 const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
+// docs/DESIGN.md §4b: a placeholder takes its height from the real component's constant, in
+// components/common/skeletons.tsx, never from a number chosen at the call site.
+const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
 const violations = [];
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -151,6 +154,13 @@ function scan(file) {
           /text-destructive/.test(literal("className") ?? "")
         )
           report(node, "inline error text (FieldError)");
+      }
+      if (tag === "Skeleton" && file !== skeletonOwner && !file.startsWith(docSite)) {
+        const className = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
+        );
+        if (className && /(?:^|[\s"'`:])h-\d/.test(className.getText(source)))
+          report(node, "raw Skeleton height (components/common/skeletons.tsx)");
       }
       if (tag === "table" && !tableGrids.some((path) => file.startsWith(path)))
         report(node, "raw table");
