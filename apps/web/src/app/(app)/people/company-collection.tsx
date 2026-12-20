@@ -248,12 +248,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
     );
   }
   if (collection.total === 0) {
-    return (
-      <EmptyState
-        title={t("diaryCollectionEmpty")}
-        description={t("diaryCollectionEmptyDescription")}
-      />
-    );
+    return <EmptyState title={t("diaryCollectionEmpty")} />;
   }
 
   const complete = collection.collected === collection.total;

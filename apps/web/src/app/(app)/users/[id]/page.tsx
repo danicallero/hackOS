@@ -48,7 +48,6 @@ import { ProfileHeader } from "./profile-header";
 import { ProjectsTab } from "./projects-tab";
 import { PublicProfileTab } from "./public-profile-tab";
 import { QrTab } from "./qr-tab";
-import { roleDisplayName } from "./shared";
 
 const USER_TABS = [
   "overview",
@@ -204,7 +203,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
                     <StatusBadge tone="warning">{t("unverified")}</StatusBadge>
                   )}
                 </span>
-                <span key="role">{roleDisplayName(user.visibleRoleName, t)}</span>
+                {user.visibleRoleName && <span key="role">{user.visibleRoleName}</span>}
                 {user.badgeId && (
                   <span key="badge" className="font-mono">
                     {user.badgeId}

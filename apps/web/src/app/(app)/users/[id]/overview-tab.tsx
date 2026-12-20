@@ -72,7 +72,6 @@ function StaffNotes({ user, onUpdated }: { user: UserDetail; onUpdated: () => Pr
           rows={5}
           maxLength={4000}
           value={draft}
-          placeholder={t("internalNotesPlaceholder")}
           onChange={(event) => setDraft(event.target.value)}
         />
       </PageSection>

@@ -215,10 +215,7 @@ export function TeamQueueSearch({
   return (
     <Surface padding="compact" className="space-y-4" aria-label={t("queueTeamSearch")}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{t("queueTeamSearchDescription")}</p>
-        </div>
+        <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
         <IconButton variant="ghost" label={t("queueCloseSearch")} onClick={onClose}>
           <XIcon aria-hidden="true" className="size-4" />
         </IconButton>
