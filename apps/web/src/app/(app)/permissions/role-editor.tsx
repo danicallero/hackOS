@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
@@ -14,13 +13,14 @@ import { z } from "zod";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
+import { IconButton } from "@/components/common/icon-button";
+import { PageSection } from "@/components/common/page-section";
 import { PageTitle } from "@/components/common/page-title";
 import {
   PermissionStateControl,
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
 import { SearchField } from "@/components/common/search-field";
-import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
@@ -37,6 +37,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
@@ -275,111 +276,107 @@ export function RoleEditor({
   const displaySection = (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(submitDetails)}>
-        <SectionCard
-          title={t("roleDetailsTitle")}
-          description={isProtected ? t("superadminLockedDesc") : undefined}
-          footer={
-            !isProtected ? (
+        <PageSection prominent title={t("roleDetailsTitle")}>
+          {isProtected && (
+            <p className="text-sm text-muted-foreground text-pretty">{t("superadminLockedDesc")}</p>
+          )}
+          <div className="space-y-(--space-within-section) pt-2">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("name")}</FormLabel>
+                  <FormControl>
+                    <Input {...field} disabled={isProtected} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="isVisible"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
+                  <FormLabel className="font-normal">{t("isVisibleLabel")}</FormLabel>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={isProtected}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="eventAccess"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
+                  <FormLabel className="font-normal">{t("roleEventAccessLabel")}</FormLabel>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={isProtected}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          </div>
+          {!isProtected && (
+            <div className="flex justify-end pt-4">
               <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
-            ) : undefined
-          }
-        >
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("name")}</FormLabel>
-                <FormControl>
-                  <Input {...field} disabled={isProtected} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="isVisible"
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                <FormLabel className="font-normal">{t("isVisibleLabel")}</FormLabel>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={isProtected}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="eventAccess"
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                <FormLabel className="font-normal">{t("roleEventAccessLabel")}</FormLabel>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={isProtected}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-        </SectionCard>
+            </div>
+          )}
+        </PageSection>
       </form>
     </Form>
   );
 
   const dangerZoneSection = (
-    <SectionCard
-      icon={TrashIcon}
+    <PageSection
+      prominent
       title={t("dangerZoneTitle")}
-      description={isProtected ? t("superadminLockedDesc") : t("deletingRoleRemovesDesc")}
       action={
         !isProtected ? (
-          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+          <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
             {t("deleteRole")}
           </Button>
         ) : undefined
       }
     >
+      <p className="text-sm text-muted-foreground text-pretty">
+        {isProtected ? t("superadminLockedDesc") : t("deletingRoleRemovesDesc")}
+      </p>
       {!isProtected && (
         <p className="text-muted-foreground text-sm">{t("cannotBeUndoneMembersLoseRole")}</p>
       )}
-    </SectionCard>
+    </PageSection>
   );
 
   const capabilitiesSection = (
     <>
       {seedDiff?.hasDrifted && (
-        <SectionCard
-          icon={ClockCounterClockwiseIcon}
+        <PageSection
           title={t("roleDriftedFromDefault")}
           action={
-            <Button variant="outline" size="sm" onClick={() => setResetOpen(true)}>
+            <Button variant="outline" onClick={() => setResetOpen(true)}>
               {t("resetToDefault")}
             </Button>
           }
         >
           {null}
-        </SectionCard>
+        </PageSection>
       )}
       {/* No title here — the "Capabilities" tab label / nav row already names this panel (H8). */}
-      <SectionCard
-        description={isProtected ? t("superadminLockedDesc") : t("capabilitiesChangeDesc")}
-        bodyClassName="p-0"
-        footer={
-          !isProtected ? (
-            <Button onClick={submitCaps} disabled={!capsDirty || savingCaps} loading={savingCaps}>
-              {t("saveCapabilities")}
-            </Button>
-          ) : undefined
-        }
-      >
+      <Surface padding="none" className="overflow-hidden">
+        <p className="text-muted-foreground px-4 pt-4 text-sm text-pretty sm:px-5 sm:pt-5">
+          {isProtected ? t("superadminLockedDesc") : t("capabilitiesChangeDesc")}
+        </p>
         {!isProtected && (
           <p className="text-muted-foreground border-b px-4 py-3 text-sm text-pretty">
             {t("capabilityInheritRule")}
@@ -409,7 +406,14 @@ export function RoleEditor({
             ))}
           </div>
         )}
-      </SectionCard>
+        {!isProtected && (
+          <div className="flex justify-end px-4 pb-4 sm:px-5 sm:pb-5">
+            <Button onClick={submitCaps} disabled={!capsDirty || savingCaps} loading={savingCaps}>
+              {t("saveCapabilities")}
+            </Button>
+          </div>
+        )}
+      </Surface>
     </>
   );
 
@@ -509,13 +513,13 @@ export function RoleEditor({
         <DrilldownBackButton label={t("backToRoles")} onClick={() => onBack?.()} />
         {roleHeader}
         {displaySection}
-        <SectionCard bodyClassName="p-0">
+        <Surface padding="none" className="overflow-hidden">
           <div className="divide-border divide-y">
             <RoleNavRow label={t("capabilitiesLabel")} onClick={() => setTab("capabilities")} />
             <RoleNavRow label={t("membersTitle")} onClick={() => setTab("members")} />
             <RoleNavRow label={t("grantRulesTitle")} onClick={() => setTab("grantRules")} />
           </div>
-        </SectionCard>
+        </Surface>
         {dangerZoneSection}
         {deleteModal}
       </div>
@@ -706,7 +710,12 @@ function MembersPanel({
 
   return (
     // No title here — the "Members" tab label above already names this panel (H8).
-    <SectionCard description={disabled ? t("superadminLockedDesc") : undefined} bodyClassName="p-0">
+    <Surface padding="none" className="overflow-hidden">
+      {disabled && (
+        <p className="text-muted-foreground px-4 pt-4 text-sm text-pretty sm:px-5 sm:pt-5">
+          {t("superadminLockedDesc")}
+        </p>
+      )}
       {!disabled && (
         <div className="flex flex-wrap items-center gap-2 border-b p-4">
           <UserPicker
@@ -718,7 +727,7 @@ function MembersPanel({
             search={searchExcludingMembers}
             className="min-w-56 flex-1"
           />
-          <Button size="sm" disabled={!pickedId || adding} onClick={handleAdd} loading={adding}>
+          <Button disabled={!pickedId || adding} onClick={handleAdd} loading={adding}>
             <UserPlusIcon aria-hidden="true" /> {t("addAction")}
           </Button>
         </div>
@@ -745,7 +754,6 @@ function MembersPanel({
               </span>
               {selectedIds.size > 0 && (
                 <Button
-                  size="sm"
                   variant="destructive"
                   disabled={bulkRemoving}
                   onClick={handleBulkRemove}
@@ -784,21 +792,20 @@ function MembersPanel({
                   </div>
                 </div>
                 {!disabled && (
-                  <Button
-                    size="icon-sm"
+                  <IconButton
                     variant="ghost"
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => onRemove(id)}
-                    aria-label={t("removeMemberAria", { id })}
+                    label={t("removeMemberAria", { id })}
                   >
                     <TrashIcon aria-hidden="true" />
-                  </Button>
+                  </IconButton>
                 )}
               </li>
             );
           })}
         </ul>
       )}
-    </SectionCard>
+    </Surface>
   );
 }

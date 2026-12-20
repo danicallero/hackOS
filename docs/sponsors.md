@@ -74,8 +74,8 @@ company, with inline editors for short values, a labelled detail view per row an
 quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
 organisation or `{ companies }`, the companies the person represents, which
-makes only those companies' rows editable. A host passes `header` to put the instructions, history, settings gear
-and add button in its heading (without it they sit in the toolbar). Everyone
+makes only those companies' rows editable. A host passes `header` to put the instructions, history and settings gear
+(secondary actions) and the add button (primary action) in its heading (without it they sit in the toolbar). Everyone
 uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
 (`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside
 the title. `?company=<id>` opens either sheet filtered by a company, linked from

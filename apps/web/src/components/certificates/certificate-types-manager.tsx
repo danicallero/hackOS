@@ -8,7 +8,7 @@ import { editableTableControlProps } from "@/components/common/editable-table-gr
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
@@ -93,7 +93,6 @@ export function CertificateTypesManager() {
   const editButton = (type: CertificateType) => (
     <Button
       variant="ghost"
-      size="sm"
       aria-label={t("editRowAria", { name: type.name[language] })}
       onClick={() => setEditing(type)}
       {...editableTableControlProps(GRID)}
@@ -119,8 +118,8 @@ export function CertificateTypesManager() {
   ];
   return (
     <>
-      <SectionCard
-        variant="plain"
+      <PageSection
+        prominent
         title={t("certificateTypes")}
         action={
           <Button onClick={() => setEditing(null)}>
@@ -155,7 +154,7 @@ export function CertificateTypesManager() {
             </MobileRow>
           )}
         />
-      </SectionCard>
+      </PageSection>
       <Modal
         open={editing !== undefined}
         onOpenChange={(open) => !open && setEditing(undefined)}
@@ -333,7 +332,7 @@ function DefinitionEditor({
               <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="sm">
+                  <Button type="button" variant="outline">
                     {t("certificateInsertField")}
                   </Button>
                 </DropdownMenuTrigger>

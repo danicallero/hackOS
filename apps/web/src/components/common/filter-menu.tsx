@@ -8,6 +8,7 @@ import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -121,12 +122,16 @@ export function FilterMenu({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <Button
+          <IconButton
             ref={triggerRef}
             variant="outline"
             type="button"
             size={iconOnly ? "icon" : "default"}
-            aria-label={iconOnly ? t("filtersLabel") : undefined}
+            label={
+              !iconOnly && activeCount > 0
+                ? `${t("filtersLabel")} ${activeCount}`
+                : t("filtersLabel")
+            }
             className={cn("relative", buttonClassName)}
           >
             <FunnelIcon aria-hidden="true" />
@@ -136,7 +141,7 @@ export function FilterMenu({
                 {activeCount}
               </span>
             )}
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
@@ -232,7 +237,7 @@ export function FilterMenu({
                   key={`${filter.id}:${value}`}
                   type="button"
                   variant="secondary"
-                  size="sm"
+                  size="xs"
                   className="max-w-full font-normal"
                   aria-label={t("removeItemLabel", { name: `${filter.label}: ${label}` })}
                   onClick={() => {
@@ -345,7 +350,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
               event.stopPropagation();
             }
           }}
-          className="border-input bg-background placeholder:text-muted-foreground h-8 w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="border-input bg-background placeholder:text-muted-foreground h-[var(--control-height-default)] w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
     </div>

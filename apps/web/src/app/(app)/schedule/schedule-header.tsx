@@ -3,8 +3,8 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,9 +38,9 @@ export function ScheduleHeader({
   const overflow = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="outline" aria-label={t("moreActions")}>
+        <IconButton variant="outline" label={t("moreActions")}>
           <DotsThreeIcon aria-hidden="true" />
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {canEdit && (
@@ -55,10 +55,10 @@ export function ScheduleHeader({
     </DropdownMenu>
   );
   const create = canEdit && (
-    <Button size={isMobile ? "icon" : "default"} aria-label={t("newItem")} onClick={onCreate}>
+    <IconButton size={isMobile ? "icon" : "default"} label={t("newItem")} onClick={onCreate}>
       <PlusIcon aria-hidden="true" className="size-4" />
       {!isMobile && t("newItem")}
-    </Button>
+    </IconButton>
   );
 
   return (
@@ -71,14 +71,8 @@ export function ScheduleHeader({
             {overflow}
           </div>
         }
-        actions={
-          isMobile ? undefined : (
-            <>
-              {overflow}
-              {create}
-            </>
-          )
-        }
+        primaryAction={!isMobile && create}
+        secondaryActions={!isMobile && overflow}
       />
       {dialog === "claimLimit" && <ClaimLimitDialog onClose={() => setDialog(null)} />}
       {dialog === "export" && (

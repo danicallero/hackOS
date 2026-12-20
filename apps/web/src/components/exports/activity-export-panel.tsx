@@ -6,7 +6,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { ExportSensitivityBadge } from "@/components/exports/export-sensitivity-badge";
+import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-note";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -134,18 +134,12 @@ export function ActivityExportPanel({
       }
     >
       <div className="flex justify-end">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-          loading={loading}
-        >
+        <Button variant="ghost" onClick={() => void load()} disabled={loading} loading={loading}>
           <ArrowsClockwiseIcon aria-hidden="true" />
           {t("refresh")}
         </Button>
       </div>
-      <ExportSensitivityBadge />
+      <ExportSensitivityNote />
       {error && (
         <Alert variant="destructive">
           <AlertTitle>{t("activityExportFailed")}</AlertTitle>
@@ -160,7 +154,6 @@ export function ActivityExportPanel({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               onClick={() => setSelectedIds(activities.map((activity) => String(activity.id)))}
               disabled={loading || activities.length === 0}
             >
@@ -169,7 +162,6 @@ export function ActivityExportPanel({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               onClick={() => setSelectedIds([])}
               disabled={loading || activities.length === 0}
             >

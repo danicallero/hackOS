@@ -94,7 +94,6 @@ export function HoursEditor({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={pending || schedule.windows.length >= MAX_AVAILABILITY_INTERVALS}
           onClick={() => {
             setError(null);

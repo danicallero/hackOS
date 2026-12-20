@@ -9,8 +9,9 @@ import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { apiErrorText } from "@/lib/api-error-text";
+import { applicationStatusTone } from "@/lib/application-workflow";
 import { useLocale } from "@/lib/i18n";
-import { statusLabel, statusTone } from "../lib";
+import { statusLabel } from "../lib";
 
 /** H12: actionable drafts use a discard control in place of a duplicate state badge. */
 export function ApplicationHeader({
@@ -58,7 +59,6 @@ export function ApplicationHeader({
           canDiscard ? (
             <Button
               variant="outline"
-              size="sm"
               disabled={disabled || discarding}
               onClick={() => {
                 setError(null);
@@ -76,7 +76,7 @@ export function ApplicationHeader({
           ) : waitlist ? (
             <StatusBadge tone="warning">{t("waitlist")}</StatusBadge>
           ) : !canDiscard && status ? (
-            <StatusBadge tone={statusTone(status)}>{statusLabel(status, t)}</StatusBadge>
+            <StatusBadge tone={applicationStatusTone(status)}>{statusLabel(status, t)}</StatusBadge>
           ) : undefined
         }
       />

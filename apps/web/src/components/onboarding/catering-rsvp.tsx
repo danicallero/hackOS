@@ -4,7 +4,6 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
 import { Button } from "@/components/ui/button";
@@ -229,23 +228,19 @@ export function CateringRsvpForm({
 
   return (
     <form id={id} className="min-w-0" onSubmit={onSubmit} noValidate>
-      <SectionCard
-        footerClassName="justify-start"
-        variant="plain"
-        bodyClassName="pt-0"
-        footer={
-          footer ? (
-            <FormActions
-              pending={pending}
-              state={saveError ? "error" : changed ? "unsaved" : "saved"}
-              secondaryActions={actions}
-            />
-          ) : undefined
-        }
-      >
+      <div className="space-y-(--space-within-section)">
         {saveError && <ContextualError message={saveError} />}
         {rows}
-      </SectionCard>
+      </div>
+      {footer && (
+        <div className="pt-4">
+          <FormActions
+            pending={pending}
+            state={saveError ? "error" : changed ? "unsaved" : "saved"}
+            secondaryActions={actions}
+          />
+        </div>
+      )}
     </form>
   );
 }
@@ -344,7 +339,6 @@ function Choice({
       type="button"
       role="radio"
       aria-checked={checked}
-      size="sm"
       variant={checked ? "default" : "outline"}
       disabled={disabled}
       onClick={onSelect}

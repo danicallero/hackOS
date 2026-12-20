@@ -21,6 +21,7 @@ import {
 } from "@/lib/timeline-geometry";
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { dayInstant } from "../help-desk/schedule";
 import { CalendarItem } from "./calendar-item";
@@ -108,6 +109,7 @@ export function ScheduleCalendar({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [confirm, setConfirm] = useState<{ item: PublicScheduleItem; range: Range } | null>(null);
   const [refocus, setRefocus] = useState<{ id: number } | null>(null);
+  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirm);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
@@ -347,9 +349,10 @@ export function ScheduleCalendar({
           />
         </fieldset>
       )}
-      {confirm && (
+      {confirmed && (
         <AlertModal
-          open
+          key={confirmKey}
+          open={confirmOpen}
           title={t("scheduleCalendarConfirmTitle")}
           description={t("scheduleCalendarConfirmDescription")}
           cancelLabel={t("cancel")}
@@ -357,10 +360,10 @@ export function ScheduleCalendar({
           onOpenChange={(open) => {
             if (open) return;
             setConfirm(null);
-            setRefocus({ id: confirm.item.id });
+            setRefocus({ id: confirmed.item.id });
           }}
           onConfirm={() => {
-            const { item, range } = confirm;
+            const { item, range } = confirmed;
             setConfirm(null);
             setRefocus({ id: item.id });
             void save(item, range);

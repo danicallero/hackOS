@@ -1068,20 +1068,18 @@ export function ScheduleFormModal({
         </>,
       )}
 
-      {confirming === "retime" && (
-        <AlertModal
-          open
-          title={t("scheduleCalendarConfirmTitle")}
-          description={t("scheduleCalendarConfirmDescription")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("scheduleCalendarConfirm")}
-          onOpenChange={() => setConfirming(null)}
-          onConfirm={() => {
-            setConfirming(null);
-            void submit(new Set(["retime"]));
-          }}
-        />
-      )}
+      <AlertModal
+        open={confirming === "retime"}
+        title={t("scheduleCalendarConfirmTitle")}
+        description={t("scheduleCalendarConfirmDescription")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("scheduleCalendarConfirm")}
+        onOpenChange={() => setConfirming(null)}
+        onConfirm={() => {
+          setConfirming(null);
+          void submit(new Set(["retime"]));
+        }}
+      />
       {confirming === "release" && (
         <ConfirmSlotTakeaway
           assignment={assignment}

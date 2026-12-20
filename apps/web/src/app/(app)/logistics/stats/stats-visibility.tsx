@@ -6,8 +6,8 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
+import { PageSection } from "@/components/common/page-section";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
-import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -210,15 +210,16 @@ export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
   );
 
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={t("manageStatisticsVisibility")}
-      description={t("statisticsVisibilityHint")}
       action={
         <Button variant="outline" onClick={() => setOpen((value) => !value)}>
           {t(open ? "closeStatisticsVisibility" : "manageStatisticsVisibility")}
         </Button>
       }
     >
+      <p className="text-muted-foreground text-pretty text-sm">{t("statisticsVisibilityHint")}</p>
       {!open ? null : loading ? (
         <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
           <SpinnerGapIcon className="size-4 animate-spin" aria-hidden="true" />
@@ -292,7 +293,6 @@ export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
                         <IconButton
                           label={t("removeStatisticsRole", { name: role.name })}
                           variant="ghost"
-                          size="icon-sm"
                           className="mr-3 shrink-0 text-muted-foreground hover:text-destructive"
                           disabled={pending !== null}
                           onClick={() => setRoleToRemove(role)}
@@ -385,6 +385,6 @@ export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
           if (roleToRemove) void removeRoleAccess(roleToRemove);
         }}
       />
-    </SectionCard>
+    </PageSection>
   );
 }

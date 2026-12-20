@@ -418,7 +418,6 @@ function GithubAccountRow({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={linking}
           loading={linking}
           onClick={onLink}
@@ -531,7 +530,6 @@ function LinksEditor({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={() =>
             onChange([...links, { id: crypto.randomUUID(), kind: nextKind(links), url: "" }])
           }
@@ -633,7 +631,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
             name={entry.displayName}
             notFoundTitle={entry.cvUrl === OWN_CV_PATH ? t("noFileUploadedPeriod") : undefined}
             trigger={
-              <Button type="button" variant="link" size="sm" className="-ml-3 text-foreground">
+              <Button type="button" variant="link" className="-ml-3 text-foreground">
                 <FilePdfIcon aria-hidden="true" className="text-muted-foreground" />
                 {t("viewCv")}
               </Button>

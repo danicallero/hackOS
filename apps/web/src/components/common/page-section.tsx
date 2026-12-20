@@ -49,7 +49,7 @@ export function PageSection({
         // The height sits inside the rule, so headings with and without an
         // action keep their hairlines level across side-by-side columns.
         <div className={cn(prominent && "mb-2 border-b pb-2")}>
-          <div className="flex min-h-8 items-center justify-between gap-3">
+          <div className="flex min-h-(--control-height-default) items-center justify-between gap-3">
             {heading}
             {action && <div className="flex items-center gap-1">{action}</div>}
           </div>

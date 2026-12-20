@@ -40,12 +40,7 @@ export function ProjectDescription({ text, projectName }: { text: string; projec
         <ReactMarkdown>{normalizeProjectMarkdown(text, projectName)}</ReactMarkdown>
       </div>
       {(overflowing || expanded) && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="mt-1 text-xs"
-          onClick={() => setExpanded((v) => !v)}
-        >
+        <Button variant="ghost" className="mt-1 text-xs" onClick={() => setExpanded((v) => !v)}>
           {expanded ? (
             <>
               <CaretUpIcon aria-hidden="true" className="size-4" />

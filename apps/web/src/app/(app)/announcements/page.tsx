@@ -44,6 +44,7 @@ import { matchesSearch } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
 import { TestEmailModal } from "./test-email-modal";
 
@@ -124,9 +125,11 @@ export default function AnnouncementsPage() {
   const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
+  const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Announcement | null>(null);
+  const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
 
   // Soft, in-place refresh when another admin publishes/edits/deletes an
   // announcement elsewhere (H50). A failed background refetch keeps the list (#1012).
@@ -337,9 +340,10 @@ export default function AnnouncementsPage() {
         />
       </div>
 
-      {deleting && (
+      {deleted && (
         <AlertModal
-          open={Boolean(deleting)}
+          key={deleteKey}
+          open={deleteOpen}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteError(null);
@@ -347,12 +351,12 @@ export default function AnnouncementsPage() {
             }
           }}
           title={t("deleteThisAnnouncement")}
-          description={t("willStopAppearing", { title: deleting.title })}
+          description={t("willStopAppearing", { title: deleted.title })}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive
           pending={busy}
-          onConfirm={() => remove(deleting)}
+          onConfirm={() => remove(deleted)}
         >
           <div className="space-y-4">
             {deleteError && <ContextualError message={deleteError} />}
@@ -376,19 +380,19 @@ export default function AnnouncementsPage() {
         }}
       />
 
-      {editingItem && (
+      {edited && (
         <AnnouncementFormModal
-          key={editingItem.id}
-          open={Boolean(editingItem)}
+          key={editKey}
+          open={editOpen}
           onOpenChange={(open) => {
             if (!open) setEditingItem(null);
           }}
           title={t("editAnnouncement")}
-          initial={announcementToForm(editingItem)}
-          initialRecipients={(editingItem.recipients ?? []) as UserOption[]}
+          initial={announcementToForm(edited)}
+          initialRecipients={(edited.recipients ?? []) as UserOption[]}
           submitLabel={t("saveChanges")}
           onSubmit={async (values: AnnouncementInput) => {
-            await notificationsApi.updateAnnouncement(editingItem.id, values);
+            await notificationsApi.updateAnnouncement(edited.id, values);
             toast.success(t("announcementUpdated"), { compactTitle: t("publishAnnouncement") });
             setEditingItem(null);
             load();

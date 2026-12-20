@@ -25,9 +25,6 @@ vi.mock("@/components/common/data-table", () => ({
   DataTable: () => <div data-testid="activity-table" />,
 }));
 vi.mock("@/components/common/empty-state", () => ({ EmptyState: () => null }));
-vi.mock("@/components/common/section-card", () => ({
-  SectionCard: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/components/common/status-badge", () => ({
   StatusBadge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,

@@ -7,7 +7,6 @@ import { SignInIcon } from "@phosphor-icons/react/dist/csr/SignIn";
 import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { SectionCard } from "@/components/common/section-card";
 import { StatCard } from "@/components/common/stat-card";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
@@ -17,6 +16,7 @@ import { ChartCard } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
 import { errorMessage, FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
+import { StatPanel } from "./stat-panel";
 import { StatsChart, type StatsChartType } from "./stats-chart";
 import { TopicContent } from "./topic-tabs";
 
@@ -272,7 +272,7 @@ export function DuringPanel({
             />
           ),
           projects: (
-            <SectionCard title={t("projectsByChallenge")}>
+            <StatPanel title={t("projectsByChallenge")}>
               {challenges.length > 0 ? (
                 <StatsChart
                   type="flow"
@@ -282,7 +282,7 @@ export function DuringPanel({
               ) : (
                 <p className="text-muted-foreground text-sm">{t("noChallengesYet")}</p>
               )}
-            </SectionCard>
+            </StatPanel>
           ),
         }}
       />

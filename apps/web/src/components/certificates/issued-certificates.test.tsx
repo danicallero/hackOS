@@ -20,8 +20,8 @@ vi.mock("@/lib/certificates", () => ({
 }));
 vi.mock("./issue-certificate-dialog", () => ({ IssueCertificateDialog: () => null }));
 vi.mock("@/components/common/modal", () => ({ Modal: () => null }));
-vi.mock("@/components/common/section-card", () => ({
-  SectionCard: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
+vi.mock("@/components/common/page-section", () => ({
+  PageSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
 }));
 vi.mock("@/components/common/list-toolbar", () => ({
   ListToolbar: ({

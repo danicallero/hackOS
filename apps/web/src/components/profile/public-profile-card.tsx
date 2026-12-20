@@ -13,7 +13,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -351,21 +350,7 @@ export function PublicProfileCard({
   const _hasCv = profile.cv !== null;
   return (
     <form id={formId} className="@container min-w-0" onSubmit={onSubmit}>
-      <SectionCard
-        footerClassName="justify-start"
-        stickyFooter={!onboarding}
-        bodyClassName={onboarding && "pt-0"}
-        variant="plain"
-        footer={
-          onboarding ? undefined : (
-            <FormActions
-              pending={pending}
-              disabled={!dirty || photoBusy}
-              state={saveError ? "error" : dirty ? "unsaved" : "saved"}
-            />
-          )
-        }
-      >
+      <div className={cn("space-y-(--space-within-section)", !onboarding && "pt-4")}>
         {saveError && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
@@ -535,7 +520,16 @@ export function PublicProfileCard({
             </fieldset>
           )}
         </fieldset>
-      </SectionCard>
+      </div>
+      {!onboarding && (
+        <div className="form-action-footer">
+          <FormActions
+            pending={pending}
+            disabled={!dirty || photoBusy}
+            state={saveError ? "error" : dirty ? "unsaved" : "saved"}
+          />
+        </div>
+      )}
       {onboarding && phase === "shows" && (
         <JourneyDock
           onBack={onboarding.published ? undefined : () => setPhase("why")}
@@ -660,7 +654,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   loading={busy === "upload"}
                   disabled={busy !== null}
                   aria-describedby={hintId}
@@ -672,7 +665,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   loading={busy === "remove"}
                   disabled={busy !== null}
                   onClick={remove}
@@ -687,7 +679,6 @@ function CvField({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             loading={busy === "upload"}
             disabled={busy !== null}
             aria-describedby={hintId}

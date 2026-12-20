@@ -6,9 +6,7 @@
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
-import { SectionCard } from "@/components/common/section-card";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
@@ -21,6 +19,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { EventDatesConfig, Language } from "@/lib/types";
+import { ConfigForm } from "./config-form";
 import { DateRow, dateRowId } from "./date-row";
 import {
   ACCESS_CAPABILITIES,
@@ -270,85 +269,78 @@ function DatesForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-4xl">
-      <SectionCard
-        variant="plain"
-        stickyFooter
-        bodyClassName="space-y-6 pt-0"
-        footer={<FormActions pending={pending} state={saveState} />}
-      >
-        {groupByDay(moments, placed).map(({ day, moments: rows }) => (
-          <SettingsSection
-            key={day}
-            title={
-              day ? (
-                <span className="flex flex-wrap gap-x-2">
-                  <span className="inline-block first-letter:uppercase md:w-full">
-                    {formatWall(day, language, "weekdayLong")}
-                  </span>
-                  <span className="font-normal text-muted-foreground">
-                    {formatWall(day, language, "dateLong")}
-                  </span>
+    <ConfigForm onSubmit={submit} noValidate pending={pending} state={saveState}>
+      {groupByDay(moments, placed).map(({ day, moments: rows }) => (
+        <SettingsSection
+          key={day}
+          title={
+            day ? (
+              <span className="flex flex-wrap gap-x-2">
+                <span className="inline-block first-letter:uppercase md:w-full">
+                  {formatWall(day, language, "weekdayLong")}
                 </span>
-              ) : (
-                t("withoutDate")
-              )
-            }
-          >
-            <RowGroup>
-              {rows.map((moment) => {
-                const at = resolvedValue(moment, values);
-                const issue = issues.get(moment.key);
-                const isOpen = editing.open === moment.key;
-                return (
-                  <DateRow
-                    key={moment.key}
-                    moment={moment}
-                    values={values}
-                    dated={day !== ""}
-                    time={at && formatWall(at, language, "clock")}
-                    before={savedText(moment)}
-                    status={reminderStatus(moment)}
-                    error={issue && issueText(issue)}
-                    warning={
-                      closesAfterJudgingStarts(moment, values)
-                        ? t("submissionsCloseDuringJudging", {
-                            date: formatWall(values.judgingStartsAt, language, "dayMonthTime"),
-                          })
-                        : undefined
-                    }
-                    open={isOpen}
-                    custom={isOpen && editing.custom}
-                    suggestedDay={suggestedDay(moments, values, moment.key)}
-                    onToggle={() => toggle(moment.key)}
-                    onChoose={(value) => change(moment.key, value, false)}
-                    onChange={(value) => change(moment.key, value, true)}
-                    onCustom={() => change(moment.key, proposedValue(moment), true)}
-                    onSettled={() =>
-                      setEditing((current) => ({ ...current, settled: current.edits }))
-                    }
-                  />
-                );
-              })}
-            </RowGroup>
-          </SettingsSection>
-        ))}
-        {access.event && (
-          <SettingsSection title={t("countdownTitle")}>
-            <RowGroup>
-              <SwitchRow
-                id={countdownId}
-                label={t("countdownToStartLabel")}
-                checked={showStartCountdown}
-                onCheckedChange={(checked) =>
-                  setEditing((current) => ({ ...current, showStartCountdown: checked }))
-                }
-              />
-              <CountdownRow values={values} saved={{ ...saved, showStartCountdown }} />
-            </RowGroup>
-          </SettingsSection>
-        )}
-      </SectionCard>
-    </form>
+                <span className="font-normal text-muted-foreground">
+                  {formatWall(day, language, "dateLong")}
+                </span>
+              </span>
+            ) : (
+              t("withoutDate")
+            )
+          }
+        >
+          <RowGroup>
+            {rows.map((moment) => {
+              const at = resolvedValue(moment, values);
+              const issue = issues.get(moment.key);
+              const isOpen = editing.open === moment.key;
+              return (
+                <DateRow
+                  key={moment.key}
+                  moment={moment}
+                  values={values}
+                  dated={day !== ""}
+                  time={at && formatWall(at, language, "clock")}
+                  before={savedText(moment)}
+                  status={reminderStatus(moment)}
+                  error={issue && issueText(issue)}
+                  warning={
+                    closesAfterJudgingStarts(moment, values)
+                      ? t("submissionsCloseDuringJudging", {
+                          date: formatWall(values.judgingStartsAt, language, "dayMonthTime"),
+                        })
+                      : undefined
+                  }
+                  open={isOpen}
+                  custom={isOpen && editing.custom}
+                  suggestedDay={suggestedDay(moments, values, moment.key)}
+                  onToggle={() => toggle(moment.key)}
+                  onChoose={(value) => change(moment.key, value, false)}
+                  onChange={(value) => change(moment.key, value, true)}
+                  onCustom={() => change(moment.key, proposedValue(moment), true)}
+                  onSettled={() =>
+                    setEditing((current) => ({ ...current, settled: current.edits }))
+                  }
+                />
+              );
+            })}
+          </RowGroup>
+        </SettingsSection>
+      ))}
+      {access.event && (
+        <SettingsSection title={t("countdownTitle")}>
+          <RowGroup>
+            <SwitchRow
+              id={countdownId}
+              label={t("countdownToStartLabel")}
+              checked={showStartCountdown}
+              onCheckedChange={(checked) =>
+                setEditing((current) => ({ ...current, showStartCountdown: checked }))
+              }
+            />
+            <CountdownRow values={values} saved={{ ...saved, showStartCountdown }} />
+          </RowGroup>
+        </SettingsSection>
+      )}
+    </ConfigForm>
   );
 }

@@ -45,6 +45,7 @@ const NEW_TALK = "new";
 
 /** H68/H69: the talk and the hour it takes, saved together. */
 export function SponsorTalkPanel({
+  open,
   talk,
   booked,
   hours,
@@ -56,6 +57,7 @@ export function SponsorTalkPanel({
   onSave,
   onClose,
 }: {
+  open: boolean;
   talk: SponsorTalk;
   /** The company already holds the hour; otherwise saving books it. */
   booked: boolean;
@@ -112,7 +114,7 @@ export function SponsorTalkPanel({
 
   return (
     <SidePanelEditor
-      open
+      open={open}
       openHeader
       icon={CalendarDotsIcon}
       title={t(
@@ -123,8 +125,8 @@ export function SponsorTalkPanel({
             : "sponsorBookTitle",
       )}
       description={company}
-      onOpenChange={async (open) => {
-        if (!open && (await confirmDiscardUnsavedChanges(dirty))) onClose();
+      onOpenChange={async (next) => {
+        if (!next && (await confirmDiscardUnsavedChanges(dirty))) onClose();
       }}
       footer={
         <>

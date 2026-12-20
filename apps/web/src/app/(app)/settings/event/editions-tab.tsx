@@ -111,7 +111,6 @@ export function EditionsTab() {
               {edition.status === "draft" && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   loading={pending}
                   onClick={() => void transition(edition, "activate", t("editionMadeCurrent"))}
@@ -122,7 +121,6 @@ export function EditionsTab() {
               {edition.status === "active" && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   disabled={pending}
                   onClick={() => setClosing(edition)}
@@ -133,7 +131,6 @@ export function EditionsTab() {
               {edition.status === "closed" && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   loading={pending}
                   onClick={() => void transition(edition, "reopen", t("editionReopenedDone"))}

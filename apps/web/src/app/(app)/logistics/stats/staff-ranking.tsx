@@ -5,7 +5,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { useCallback, useEffect, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { API_URL } from "@/lib/env";
@@ -76,7 +76,8 @@ export function StaffRankingSection() {
   ];
 
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={t("staffScanRanking")}
       action={
         <div className="flex flex-wrap gap-2">
@@ -117,6 +118,6 @@ export function StaffRankingSection() {
           empty={{ title: t("noStaffScansYet") }}
         />
       </div>
-    </SectionCard>
+    </PageSection>
   );
 }

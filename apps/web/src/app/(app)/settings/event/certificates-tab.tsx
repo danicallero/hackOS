@@ -7,8 +7,6 @@ import { z } from "zod";
 import { CertificateTypesManager } from "@/components/certificates/certificate-types-manager";
 import { IssuedCertificates } from "@/components/certificates/issued-certificates";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { TabBar } from "@/components/common/tab-bar";
 import {
@@ -31,6 +29,7 @@ import type { CertificateSettings } from "@/lib/certificates";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { ConfigForm } from "./config-form";
 import { PresenceTab } from "./presence-tab";
 
 const schema = (t: Translate) =>
@@ -197,65 +196,37 @@ function CertificatePolicyForm({
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(save)}>
-        <SectionCard
-          variant="plain"
-          stickyFooter
-          footer={
-            <FormActions
-              pending={form.formState.isSubmitting}
-              state={saveState}
-              disabled={!form.formState.isDirty}
-            />
-          }
-        >
-          {error && <ContextualError message={error} />}
-          <fieldset disabled={form.formState.isSubmitting} className="space-y-6">
-            <FormField
-              control={form.control}
-              name="automatic"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between gap-4">
-                  <FormLabel>{t("certificateAutomaticIssue")}</FormLabel>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      onBlur={field.onBlur}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            {automatic && (
-              <FormField
-                control={form.control}
-                name="minHours"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("certificateMinConfirmedHours")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        type="number"
-                        min={0}
-                        max={999}
-                        step={0.01}
-                        className="max-w-48 tabular-nums"
-                      />
-                    </FormControl>
-                    <FormDescription>{t("certificateConfirmedHoursHelp")}</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+      <ConfigForm
+        onSubmit={form.handleSubmit(save)}
+        pending={form.formState.isSubmitting}
+        state={saveState}
+        disabled={!form.formState.isDirty}
+      >
+        {error && <ContextualError message={error} />}
+        <fieldset disabled={form.formState.isSubmitting} className="space-y-6">
+          <FormField
+            control={form.control}
+            name="automatic"
+            render={({ field }) => (
+              <FormItem className="flex items-center justify-between gap-4">
+                <FormLabel>{t("certificateAutomaticIssue")}</FormLabel>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    onBlur={field.onBlur}
+                  />
+                </FormControl>
+              </FormItem>
             )}
+          />
+          {automatic && (
             <FormField
               control={form.control}
-              name="minReviewHours"
+              name="minHours"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("certificateMinReviewHours")}</FormLabel>
+                  <FormLabel>{t("certificateMinConfirmedHours")}</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
@@ -266,61 +237,82 @@ function CertificatePolicyForm({
                       className="max-w-48 tabular-nums"
                     />
                   </FormControl>
-                  <FormDescription>{t("certificateReviewThresholdHelp")}</FormDescription>
+                  <FormDescription>{t("certificateConfirmedHoursHelp")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="awardHours"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("certificatePolicyAwardHours")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      type="number"
-                      min={0.01}
-                      max={999}
-                      step={0.01}
-                      className="max-w-48 tabular-nums"
-                    />
-                  </FormControl>
-                  <FormDescription>{t("certificatePolicyAwardHoursHelp")}</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="issuerName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("certificateIssuerName")}</FormLabel>
-                  <FormControl>
-                    <Input {...field} maxLength={200} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="issuerTaxId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("certificateIssuerTaxId")}</FormLabel>
-                  <FormControl>
-                    <Input {...field} maxLength={30} className="max-w-48" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </fieldset>
-        </SectionCard>
-      </form>
+          )}
+          <FormField
+            control={form.control}
+            name="minReviewHours"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("certificateMinReviewHours")}</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="number"
+                    min={0}
+                    max={999}
+                    step={0.01}
+                    className="max-w-48 tabular-nums"
+                  />
+                </FormControl>
+                <FormDescription>{t("certificateReviewThresholdHelp")}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="awardHours"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("certificatePolicyAwardHours")}</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="number"
+                    min={0.01}
+                    max={999}
+                    step={0.01}
+                    className="max-w-48 tabular-nums"
+                  />
+                </FormControl>
+                <FormDescription>{t("certificatePolicyAwardHoursHelp")}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="issuerName"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("certificateIssuerName")}</FormLabel>
+                <FormControl>
+                  <Input {...field} maxLength={200} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="issuerTaxId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("certificateIssuerTaxId")}</FormLabel>
+                <FormControl>
+                  <Input {...field} maxLength={30} className="max-w-48" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </fieldset>
+      </ConfigForm>
     </Form>
   );
 }

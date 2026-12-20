@@ -1,6 +1,6 @@
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/common/icon-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -267,18 +267,18 @@ function WaveCountTooltip({
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Button
+        <IconButton
           variant="ghost"
           size="icon-xs"
           className="text-muted-foreground -my-1"
-          aria-label={label}
+          label={label}
           onClick={(event) => {
             event.preventDefault();
             setOpen(true);
           }}
         >
           <InfoIcon className="size-3" aria-hidden="true" />
-        </Button>
+        </IconButton>
       </TooltipTrigger>
       <TooltipContent sideOffset={4}>
         <ul className="space-y-0.5">

@@ -11,6 +11,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import Link from "next/link";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -122,27 +123,27 @@ export default function ApplicationsPage() {
           canExport ? (
             <ApplicationExportPanel
               trigger={({ exporting }) => (
-                <Button
+                <IconButton
                   variant="outline"
                   size={isMobile ? "icon" : "default"}
-                  aria-label={t("exportApplicationData")}
+                  label={t("exportApplicationData")}
                   loading={exporting}
                 >
                   <DownloadSimpleIcon aria-hidden="true" />
                   {!isMobile && t("exportApplicationData")}
-                </Button>
+                </IconButton>
               )}
             />
           ) : undefined
         }
         primaryAction={
           canManage ? (
-            <Button asChild size={isMobile ? "icon" : "default"} aria-label={t("newForm")}>
+            <IconButton asChild size={isMobile ? "icon" : "default"} label={t("newForm")}>
               <Link href="/applications/new">
                 <PlusIcon aria-hidden="true" />
                 {!isMobile && t("newForm")}
               </Link>
-            </Button>
+            </IconButton>
           ) : undefined
         }
       />

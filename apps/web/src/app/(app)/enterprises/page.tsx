@@ -202,6 +202,14 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
             <PlusIcon aria-hidden="true" />
           </IconButton>
         }
+        primaryAction={
+          !isMobile && (
+            <Button onClick={openCreate}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              {t("newEnterprise")}
+            </Button>
+          )
+        }
       />
 
       <Tabs value={view} onValueChange={setView} className="gap-4">
@@ -243,14 +251,6 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
               options: priorityOptions,
             },
           ]}
-          actions={
-            !isMobile && (
-              <Button onClick={openCreate}>
-                <PlusIcon aria-hidden="true" className="size-4" />
-                {t("newEnterprise")}
-              </Button>
-            )
-          }
           feedback={
             <p role="status" className="sr-only">
               {!loading && !loadError && t("tableResultCount", { count: visible.length })}
@@ -297,7 +297,6 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
                     </span>
                     <Button
                       variant="outline"
-                      size="sm"
                       disabled={bulkBusy}
                       onClick={() => bulkVisibility(true)}
                       loading={bulkBusy}
@@ -307,7 +306,6 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm"
                       disabled={bulkBusy}
                       onClick={() => bulkVisibility(false)}
                       loading={bulkBusy}

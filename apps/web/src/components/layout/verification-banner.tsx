@@ -30,7 +30,6 @@ export function VerificationBanner() {
       icon={<EnvelopeSimpleIcon aria-hidden="true" className="text-warning size-4 shrink-0" />}
       action={
         <Button
-          size="sm"
           variant="outline"
           className="border-warning/40 bg-warning/10 text-warning-foreground hover:bg-warning/20 hover:text-warning-foreground"
           disabled={cooldown > 0 || resending}

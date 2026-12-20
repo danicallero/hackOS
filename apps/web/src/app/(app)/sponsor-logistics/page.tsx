@@ -148,7 +148,9 @@ function ScopedView({
     <Sheet
       scope={scope}
       companyId={companyId}
-      header={(actions) => <PageHeader title={title} secondaryActions={actions} />}
+      header={(actions, create) => (
+        <PageHeader title={title} primaryAction={create} secondaryActions={actions} />
+      )}
     />
   );
 }

@@ -35,9 +35,9 @@ export function EditableRowActions({
   const editButton = (props: Omit<React.ComponentProps<typeof Button>, "variant" | "size">) => {
     const shared = { variant: "ghost" as const, ...editableTableControlProps(grid), ...props };
     return icons ? (
-      <IconButton {...shared} size="icon-sm" label={label} />
+      <IconButton {...shared} size="icon-xs" label={label} />
     ) : (
-      <Button {...shared} size="sm" aria-label={label} />
+      <Button {...shared} aria-label={label} />
     );
   };
   return (

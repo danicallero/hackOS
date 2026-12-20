@@ -102,7 +102,6 @@ export function AvailabilityEditor({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={pending || profile.availability.length >= MAX_AVAILABILITY_INTERVALS}
           onClick={() => {
             setError(null);

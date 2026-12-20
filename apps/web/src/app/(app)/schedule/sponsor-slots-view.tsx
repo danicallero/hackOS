@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -16,6 +16,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
@@ -56,6 +57,18 @@ export function SponsorScheduleTab({
   );
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
+  const talk = open?.kind === "talk" ? open.talk : null;
+  const { open: talkOpen, value: shownTalk, key: talkKey } = useOverlayPresence(talk);
+  const {
+    open: cancelOpen,
+    value: cancelling,
+    key: cancelKey,
+  } = useOverlayPresence(open?.kind === "cancel" ? open : null);
+  const {
+    open: deleteOpen,
+    value: deleting,
+    key: deleteKey,
+  } = useOverlayPresence(open?.kind === "delete" ? open : null);
   const top = useRef<HTMLDivElement>(null);
   const instructions = useScheduleInstructions(true);
   const shared = instructions.settings?.shared === true;
@@ -171,14 +184,13 @@ export function SponsorScheduleTab({
     };
   }
 
-  const talk = open?.kind === "talk" ? open.talk : null;
-  const booked = talk?.slot?.claimedBy?.id === enterpriseId;
+  const booked = shownTalk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
     <div ref={top} className="max-w-3xl space-y-10">
       {instructions.notice}
       {talks.length > 0 && (
-        <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
+        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
           <SponsorTalks
             talks={talks}
             actions={(next) => {
@@ -212,16 +224,16 @@ export function SponsorScheduleTab({
               );
             }}
           />
-        </SectionCard>
+        </PageSection>
       )}
 
       {slots.length === 0 ? (
         <EmptyState title={t("sponsorNoHours")} />
       ) : (
-        <SectionCard
-          variant="plain"
+        <PageSection
+          prominent
           title={t(talks.length === 0 && claimsLeft > 0 ? "sponsorPickHour" : "sponsorAllHours")}
-          state={
+          action={
             <span className="text-muted-foreground text-sm">
               {claimsLeft > 0
                 ? t("sponsorClaimsLeft", { count: claimsLeft })
@@ -230,31 +242,32 @@ export function SponsorScheduleTab({
           }
         >
           <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
-        </SectionCard>
+        </PageSection>
       )}
 
       {shared && others.error && !others.data ? (
         <ContextualError message={apiErrorText(others.error, t, t("couldNotLoadSchedule"))} />
       ) : null}
 
-      {talk && (
+      {shownTalk && (
         <SponsorTalkPanel
-          key={talk.activity?.id ?? "new"}
-          talk={talk}
+          key={`${talkKey}-${shownTalk.activity?.id ?? "new"}`}
+          open={talkOpen}
+          talk={shownTalk}
           booked={booked}
-          hours={hoursFor(talk)}
-          withoutHour={talk.slot && !booked ? withoutHour : []}
+          hours={hoursFor(shownTalk)}
+          withoutHour={shownTalk.slot && !booked ? withoutHour : []}
           company={company.name}
           representatives={data.representatives}
-          onTalk={(activity) => setOpen({ kind: "talk", talk: { ...talk, activity } })}
+          onTalk={(activity) => setOpen({ kind: "talk", talk: { ...shownTalk, activity } })}
           onClose={() => setOpen(null)}
           onBookOnly={async (slot) => {
             await sponsorSlotsApi.claim(enterpriseId, slot.id).catch(refreshAndThrow);
             done(true);
           }}
           onSave={async (input) => {
-            await (talk.activity
-              ? sponsorSlotsApi.updateActivity(enterpriseId, talk.activity.id, input)
+            await (shownTalk.activity
+              ? sponsorSlotsApi.updateActivity(enterpriseId, shownTalk.activity.id, input)
               : sponsorSlotsApi.createActivity(enterpriseId, input)
             ).catch(refreshAndThrow);
             done(!booked);
@@ -262,9 +275,10 @@ export function SponsorScheduleTab({
         />
       )}
 
-      {open?.kind === "cancel" && (
+      {cancelling && (
         <AlertModal
-          open
+          key={cancelKey}
+          open={cancelOpen}
           onOpenChange={(next) => !next && !busy && setOpen(null)}
           title={t("sponsorCancelTitle")}
           description={t("sponsorCancelConsequence")}
@@ -274,26 +288,27 @@ export function SponsorScheduleTab({
           pending={busy}
           onConfirm={() =>
             void confirm(
-              () => sponsorSlotsApi.release(enterpriseId, open.slot.id),
+              () => sponsorSlotsApi.release(enterpriseId, cancelling.slot.id),
               t("couldNotCancelBooking"),
               t("sponsorCancelBooking"),
             )
           }
         />
       )}
-      {open?.kind === "delete" && (
+      {deleting && (
         <AlertModal
-          open
+          key={deleteKey}
+          open={deleteOpen}
           onOpenChange={(next) => !next && !busy && setOpen(null)}
           title={t("sponsorDeleteTalkTitle")}
-          description={resolveScheduleText(open.activity, language).title}
+          description={resolveScheduleText(deleting.activity, language).title}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive
           pending={busy}
           onConfirm={() =>
             void confirm(
-              () => sponsorSlotsApi.deleteActivity(enterpriseId, open.activity.id),
+              () => sponsorSlotsApi.deleteActivity(enterpriseId, deleting.activity.id),
               t("couldNotDeleteTalk"),
               t("deleteAction"),
             )

@@ -141,7 +141,6 @@ export function VersionHistoryPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   disabled={!entry.restorable}
                   aria-label={t("restoreVersionNamed", {
                     record: recordName,

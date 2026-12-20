@@ -230,7 +230,7 @@ describe("DataTable accessibility and interactions", () => {
     const link = container.querySelector<HTMLAnchorElement>('a[aria-label="Open Ada"]');
     const row = link?.closest("tr");
     expect(link?.getAttribute("href")).toBe("/people/1");
-    expect(link?.getAttribute("data-size")).toBe("icon-lg");
+    expect(link?.getAttribute("data-size")).toBe("icon-xs");
     expect(row?.getAttribute("role")).toBeNull();
     expect(row?.getAttribute("tabindex")).toBeNull();
     act(() => {
@@ -484,7 +484,7 @@ describe("DataTable accessibility and interactions", () => {
     const action = container.querySelector<HTMLButtonElement>('button[aria-label="Review Ada"]');
     expect(action?.tagName).toBe("BUTTON");
     expect(action?.type).toBe("button");
-    expect(action?.getAttribute("data-size")).toBe("icon-lg");
+    expect(action?.getAttribute("data-size")).toBe("icon-xs");
     const nestedButton = [...container.querySelectorAll("button")].find(
       (button) => button.getAttribute("aria-label") === "More",
     );

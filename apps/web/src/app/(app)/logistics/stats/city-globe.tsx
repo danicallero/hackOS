@@ -300,7 +300,6 @@ export function CityGlobe({
             <IconButton
               label={t("globeZoomIn")}
               variant="outline"
-              size="icon-sm"
               disabled={zoom >= MAX_ZOOM}
               onClick={() => changeZoom(ZOOM_STEP)}
             >
@@ -309,7 +308,6 @@ export function CityGlobe({
             <IconButton
               label={t("globeZoomOut")}
               variant="outline"
-              size="icon-sm"
               disabled={zoom <= MIN_ZOOM}
               onClick={() => changeZoom(1 / ZOOM_STEP)}
             >

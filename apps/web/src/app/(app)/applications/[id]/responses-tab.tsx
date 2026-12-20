@@ -27,6 +27,7 @@ import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DataTable, type SortKey } from "@/components/common/data-table";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -843,7 +844,7 @@ export function ResponsesTab({
       {responseMissing && !loadError && (
         <Alert>
           <AlertTitle>{t("responseLinkUnavailable")}</AlertTitle>
-          <Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>
+          <Button variant="outline" onClick={() => setSelectedId(null)}>
             {t("close")}
           </Button>
         </Alert>
@@ -856,12 +857,7 @@ export function ResponsesTab({
             {t("selectedCount", { count: selectedIds.size })}
           </span>
           {total > selectedIds.size && (
-            <Button
-              size="sm"
-              variant="link"
-              disabled={batchBusy}
-              onClick={() => void selectAllMatching()}
-            >
+            <Button variant="link" disabled={batchBusy} onClick={() => void selectAllMatching()}>
               {t("selectAllMatching", { count: total })}
             </Button>
           )}
@@ -871,7 +867,7 @@ export function ResponsesTab({
             {(workspace === "review" || workspace === "waitlist") && (
               <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={batchBusy}>
+                  <Button variant="outline" disabled={batchBusy}>
                     <ChecksIcon aria-hidden="true" />
                     {t("decide")}
                   </Button>
@@ -921,7 +917,6 @@ export function ResponsesTab({
             )}
             {workspace === "outbox" && (
               <Button
-                size="sm"
                 variant="outline"
                 disabled={batchBusy}
                 onClick={() =>
@@ -936,7 +931,7 @@ export function ResponsesTab({
             {workspace === "outbox" && waves.length > 1 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={batchBusy || waveBusy}>
+                  <Button variant="outline" disabled={batchBusy || waveBusy}>
                     {t("moveToDecisionWave")}
                   </Button>
                 </DropdownMenuTrigger>
@@ -962,7 +957,6 @@ export function ResponsesTab({
             )}
             {workspace === "sent" && (
               <Button
-                size="sm"
                 variant="outline"
                 disabled={batchBusy}
                 onClick={() => setConfirmBatchResend(true)}
@@ -975,15 +969,15 @@ export function ResponsesTab({
             {(workspace === "outbox" || workspace === "sent") && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    size={isMobile ? "icon-sm" : "sm"}
+                  <IconButton
+                    size={isMobile ? "icon" : "default"}
                     variant="outline"
                     disabled={batchBusy}
-                    aria-label={t("more")}
+                    label={t("more")}
                   >
                     <DotsThreeIcon aria-hidden="true" />
                     {!isMobile && t("more")}
-                  </Button>
+                  </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>{t("revert")}</DropdownMenuLabel>
@@ -1035,16 +1029,16 @@ export function ResponsesTab({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button
-              size={isMobile ? "icon-sm" : "sm"}
+            <IconButton
+              size={isMobile ? "icon" : "default"}
               variant="ghost"
-              aria-label={t("clear")}
+              label={t("clear")}
               disabled={batchBusy}
               onClick={() => setSelectedIds(new Set())}
             >
               <XIcon aria-hidden="true" />
               {!isMobile && t("clear")}
-            </Button>
+            </IconButton>
           </ActionGroup>
         </div>
       )}
@@ -1075,12 +1069,7 @@ export function ResponsesTab({
                 })}
               </p>
             )}
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="outline"
-              onClick={() => setExportFailures(null)}
-            >
+            <Button className="mt-3" variant="outline" onClick={() => setExportFailures(null)}>
               {t("dismissResult")}
             </Button>
           </AlertDescription>
@@ -1261,7 +1250,6 @@ export function ResponsesTab({
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={pageOffset === 0}
               onClick={() => setOffset(Math.max(0, pageOffset - RESPONSES_PAGE_SIZE))}
             >
@@ -1269,7 +1257,6 @@ export function ResponsesTab({
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={pageOffset + RESPONSES_PAGE_SIZE >= total}
               onClick={() => setOffset(pageOffset + RESPONSES_PAGE_SIZE)}
             >

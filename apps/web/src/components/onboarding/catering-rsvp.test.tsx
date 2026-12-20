@@ -34,14 +34,6 @@ vi.mock("@/components/common/form-actions", () => ({
     </div>
   ),
 }));
-vi.mock("@/components/common/section-card", () => ({
-  SectionCard: ({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) => (
-    <div>
-      {children}
-      {footer}
-    </div>
-  ),
-}));
 
 function item(overrides: Partial<RsvpItem>): RsvpItem {
   return {

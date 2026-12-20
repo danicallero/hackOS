@@ -148,8 +148,7 @@ function SignUpInner() {
           <Button
             type="button"
             variant="link"
-            size="xs"
-            className="h-auto px-0 align-baseline"
+            className="px-0 align-baseline"
             disabled={cooldown > 0 || resending}
             onClick={() => void resend()}
             loading={resending}

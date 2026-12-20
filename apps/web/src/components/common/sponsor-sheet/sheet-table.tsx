@@ -155,7 +155,6 @@ function SheetBodyRow<R extends SheetRow, D extends SheetDraft>({
         <div className="flex justify-end gap-1">
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("sheetOpenRow", { name })}
             onClick={() => props.onOpen(row)}
           >
@@ -199,7 +198,7 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
             value={String(draft.enterpriseId)}
             onValueChange={(value) => context.patch({ enterpriseId: Number(value) } as Partial<D>)}
           >
-            <SelectTrigger size="sm" className="w-full" aria-label={props.companyLabel}>
+            <SelectTrigger className="w-full" aria-label={props.companyLabel}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -232,7 +231,6 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
         <div className="flex justify-end gap-1">
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("save")}
             disabled={!add.ready(draft)}
             loading={props.saving}
@@ -240,13 +238,7 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
           >
             {!props.saving && <FloppyDiskIcon className="size-4" aria-hidden="true" />}
           </IconButton>
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            label={t("cancel")}
-            disabled={props.saving}
-            onClick={cancel}
-          >
+          <IconButton variant="ghost" label={t("cancel")} disabled={props.saving} onClick={cancel}>
             <XIcon className="size-4" aria-hidden="true" />
           </IconButton>
         </div>

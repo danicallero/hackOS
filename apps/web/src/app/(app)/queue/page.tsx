@@ -16,6 +16,7 @@ import { RoomManagement } from "@/components/queue/room-management";
 import { Switch } from "@/components/ui/switch";
 import type { SseEnvelope } from "@/hooks/use-event-source";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -51,7 +52,8 @@ export default function QueueOperationsPage() {
     defaultValue: defaultTab,
   });
   const tab = canViewRooms ? requestedTab : "queues";
-  const [roomMobileActionHost, setRoomMobileActionHost] = useState<HTMLDivElement | null>(null);
+  const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
+  const isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Stored as "1"/"0" before it was JSON; either reads back truthy/falsy.
@@ -149,6 +151,10 @@ export default function QueueOperationsPage() {
     );
   }
 
+  const roomCreateHost = canAdmin && tab === "configuration" && (
+    <div ref={setRoomActionHost} className="contents" />
+  );
+
   return (
     <PageLayout width="workspace">
       <PageHeader
@@ -171,13 +177,13 @@ export default function QueueOperationsPage() {
             />
           )
         }
-        mobileAction={
-          canAdmin && tab === "configuration" ? <div ref={setRoomMobileActionHost} /> : undefined
-        }
+        mobileAction={isMobile && roomCreateHost}
         primaryAction={
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
-          ) : undefined
+          ) : (
+            !isMobile && roomCreateHost
+          )
         }
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
@@ -189,7 +195,6 @@ export default function QueueOperationsPage() {
                   title={t("arrivalHintsDescription")}
                 >
                   <Switch
-                    size="sm"
                     id="arrival-hints"
                     checked={arrivalHints}
                     onCheckedChange={setArrivalHints}
@@ -240,7 +245,7 @@ export default function QueueOperationsPage() {
         ))}
       {tab === "queues" && <QueuesPanel />}
       {canAdmin && tab === "configuration" && (
-        <RoomManagement embedded mobileActionHost={roomMobileActionHost} />
+        <RoomManagement embedded actionHost={roomActionHost} />
       )}
     </PageLayout>
   );

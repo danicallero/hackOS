@@ -58,7 +58,6 @@ export function QrCode({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   className="w-full"
                   onClick={() => {
                     void copyToClipboard(value);

@@ -110,7 +110,6 @@ export function ReviewPanelCard({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             className={props.windowOnLinks ? "text-foreground" : "text-muted-foreground"}
             aria-pressed={props.windowOnLinks}
             onClick={() => props.onWindowOnLinksChange?.(!props.windowOnLinks)}
@@ -123,7 +122,6 @@ export function ReviewPanelCard({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             className="text-muted-foreground"
             onClick={props.onOpenReviewWindow}
             label={t("openReviewWindow")}
@@ -277,7 +275,6 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
     <IconButton
       type="button"
       variant="ghost"
-      size="icon-sm"
       className={cn(
         "text-muted-foreground",
         "button-static cursor-grab touch-none active:cursor-grabbing",

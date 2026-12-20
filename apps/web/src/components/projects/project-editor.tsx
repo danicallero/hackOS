@@ -7,8 +7,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   type FieldValue,
@@ -371,9 +371,8 @@ export function ProjectEditor({
         {editing ? (
           <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
             <div className="min-w-0 space-y-6">
-              <SectionCard
+              <DetailsSection
                 title={project.sections.length ? undefined : t("projectDetailsTitle")}
-                variant="plain"
               >
                 {draft.error && (
                   <ContextualError message={draft.error} onRetry={() => void draft.save()} />
@@ -468,13 +467,13 @@ export function ProjectEditor({
                     ),
                   )}
                 </div>
-              </SectionCard>
+              </DetailsSection>
             </div>
             <div className="min-w-0 space-y-8">
               <div className="min-w-0 space-y-8">
-                <SectionCard
+                <PageSection
+                  prominent
                   title={t("surfaceTeam")}
-                  variant="plain"
                   action={
                     !staff &&
                     members.filter((member) => member.status === "active").length > 1 &&
@@ -505,7 +504,6 @@ export function ProjectEditor({
                           {staff && project.canEdit && editing && (
                             <Button
                               variant="ghost"
-                              size="sm"
                               disabled={busy}
                               onClick={() => setRemoveUser(member.userId)}
                             >
@@ -568,7 +566,7 @@ export function ProjectEditor({
                       </div>
                     </form>
                   )}
-                </SectionCard>
+                </PageSection>
                 {staff && project.canEdit && (
                   <div className="space-y-2">
                     <Label htmlFor="staff-project-repo">{t("projectGithubUrlField")}</Label>
@@ -664,7 +662,7 @@ export function ProjectEditor({
             }
             review={
               staff && (incomplete.length > 0 || status === "draft") ? (
-                <SectionCard title={t("projectReviewTitle")} variant="plain">
+                <PageSection prominent title={t("projectReviewTitle")}>
                   {status === "draft" && (
                     <p className="mb-3 text-sm text-muted-foreground">{t("projectIneligible")}</p>
                   )}
@@ -678,7 +676,7 @@ export function ProjectEditor({
                       </li>
                     ))}
                   </ul>
-                </SectionCard>
+                </PageSection>
               ) : undefined
             }
             project={{
@@ -711,5 +709,17 @@ export function ProjectEditor({
         />
       </PageLayout>
     </ProjectAmbientProvider>
+  );
+}
+
+/** The form's own sections carry their titles; without any, one heading names the fields. */
+function DetailsSection({ title, children }: { title?: string; children: React.ReactNode }) {
+  const body = <div className="space-y-(--space-within-section)">{children}</div>;
+  return title ? (
+    <PageSection prominent title={title}>
+      {body}
+    </PageSection>
+  ) : (
+    body
   );
 }

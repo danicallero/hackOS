@@ -152,7 +152,6 @@ export function CvViewer({
                 type="button"
                 disabled
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground"
                 label={t("downloadCv")}
               >

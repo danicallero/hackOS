@@ -80,7 +80,7 @@ function ProgressRing({ collected, total }: { collected: number; total: number }
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - ratio)}
           className={cn(
-            "transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none",
+            "transition-[stroke-dashoffset] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none",
             ratio === 1 ? "stroke-success" : "stroke-primary",
           )}
         />
@@ -313,7 +313,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
                   type="button"
                   variant="ghost"
                   label={t("moreActions")}
-                  className="absolute top-1 left-1 size-8 rounded-full bg-background shadow-sm ring-1 ring-border"
+                  className="absolute top-1 left-1 rounded-full bg-background shadow-sm ring-1 ring-border"
                   onClick={() => setOpenId(item.enterpriseId)}
                 >
                   <DotsThreeIcon aria-hidden="true" weight="bold" />

@@ -449,7 +449,6 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
             {canPause && (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                size="sm"
                 className="sm:hidden"
                 disabled={busy != null}
                 loading={busy === "pause"}
@@ -505,7 +504,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
           className={cn(
             "grid min-h-0 gap-y-5 xl:h-0 xl:flex-1 xl:gap-y-0",
             "xl:grid-cols-[var(--queue-col)_minmax(0,1fr)_var(--form-col)]",
-            "xl:transition-[grid-template-columns] xl:duration-500 xl:ease-in-out motion-reduce:transition-none",
+            "xl:transition-[grid-template-columns] xl:duration-(--motion-base) xl:ease-(--ease-out) motion-reduce:transition-none",
           )}
           style={
             {
@@ -522,7 +521,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
           >
             <div
               className={cn(
-                "h-full xl:w-[360px] transition-opacity duration-300 motion-reduce:transition-none",
+                "h-full xl:w-[360px] transition-opacity duration-(--motion-base) motion-reduce:transition-none",
                 focusing && "pointer-events-none opacity-0",
               )}
             >
@@ -618,7 +617,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
               {formMounted && formEntry && (
                 <div
                   className={cn(
-                    "transition-opacity duration-300 max-xl:mt-5 xl:h-full xl:w-[35rem] xl:pl-5 motion-reduce:transition-none",
+                    "transition-opacity duration-(--motion-base) max-xl:mt-5 xl:h-full xl:w-[35rem] xl:pl-5 motion-reduce:transition-none",
                     focusing ? "opacity-100" : "opacity-0",
                   )}
                 >

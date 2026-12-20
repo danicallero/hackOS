@@ -11,8 +11,8 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Section } from "@/components/ui/surface";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
@@ -65,143 +66,150 @@ export function SurfacesPreview() {
   const [readingDirty, setReadingDirty] = useState(false);
   const [query, setQuery] = useState("");
   return (
-    <SectionCard title={t("surfacePatterns")} variant="plain">
-      <p className="type-meta">{t("surfaceGuidance")}</p>
-      <Tabs
-        value={tab}
-        onValueChange={async (value) => {
-          if (await confirmDiscardUnsavedChanges(readingDirty)) {
-            setReadingDirty(false);
-            setTab(value);
-          }
-        }}
-      >
-        <TabBar aria-label={t("surfacePatterns")}>
-          <TabsTrigger value="dense">{t("surfaceDense")}</TabsTrigger>
-          <TabsTrigger value="reading">{t("surfaceReading")}</TabsTrigger>
-          <TabsTrigger value="workspace">{t("surfaceWorkspace")}</TabsTrigger>
-        </TabBar>
-        <TabsContent value="dense" className="pt-6">
-          <PageLayout>
-            <PageHeader
-              headingLevel={2}
-              title={t("users")}
-              primaryAction={
-                <Button onClick={() => setEditorOpen(true)}>{t("surfaceOpenEditor")}</Button>
+    <>
+      <PageSection prominent title={t("surfacePatterns")}>
+        <div className="space-y-(--space-within-section)">
+          <p className="type-meta">{t("surfaceGuidance")}</p>
+          <Tabs
+            value={tab}
+            onValueChange={async (value) => {
+              if (await confirmDiscardUnsavedChanges(readingDirty)) {
+                setReadingDirty(false);
+                setTab(value);
+              }
+            }}
+          >
+            <TabBar aria-label={t("surfacePatterns")}>
+              <TabsTrigger value="dense">{t("surfaceDense")}</TabsTrigger>
+              <TabsTrigger value="reading">{t("surfaceReading")}</TabsTrigger>
+              <TabsTrigger value="workspace">{t("surfaceWorkspace")}</TabsTrigger>
+            </TabBar>
+            <TabsContent value="dense" className="pt-6">
+              <PageLayout>
+                <PageHeader
+                  headingLevel={2}
+                  title={t("users")}
+                  primaryAction={
+                    <Button onClick={() => setEditorOpen(true)}>{t("surfaceOpenEditor")}</Button>
+                  }
+                />
+                <p className="type-meta">{t("surfaceDenseHelp")}</p>
+                <ListToolbar
+                  search={{ label: t("searchTable"), value: query, onValueChange: setQuery }}
+                />
+                <DataTable
+                  columns={[
+                    {
+                      id: "name",
+                      header: t("name"),
+                      cell: (row) => row.name,
+                      sortValue: (row) => row.name,
+                    },
+                    {
+                      id: "state",
+                      header: t("statusColumn"),
+                      cell: (row) => (
+                        <StatusBadge tone={row.confirmed ? "success" : "warning"}>
+                          {t(row.confirmed ? "confirmed" : "waiting")}
+                        </StatusBadge>
+                      ),
+                    },
+                  ]}
+                  data={records.filter((row) => matchesSearch(row.name, query))}
+                  getRowId={(row) => row.id}
+                  filteredEmpty={{ active: Boolean(query.trim()), onClear: () => setQuery("") }}
+                  pageSize={6}
+                  rowActions={() => [
+                    {
+                      id: "edit",
+                      label: t("edit"),
+                      icon: <PencilIcon aria-hidden="true" />,
+                      onSelect: () => setEditorOpen(true),
+                    },
+                  ]}
+                />
+              </PageLayout>
+            </TabsContent>
+            <TabsContent value="reading" className="pt-6">
+              <p className="type-meta mb-6">{t("surfaceReadingHelp")}</p>
+              <ReadingPreview onDirtyChange={setReadingDirty} />
+            </TabsContent>
+            <TabsContent value="workspace" className="pt-6">
+              <p className="type-meta mb-6">{t("surfaceWorkspaceHelp")}</p>
+              <WorkspacePreview />
+            </TabsContent>
+          </Tabs>
+        </div>
+      </PageSection>
+      <PageSection prominent title={t("surfaceOverlays")}>
+        <div className="space-y-(--space-within-section)">
+          <p className="type-meta">{t("surfacePanelHelp")}</p>
+          <p className="type-meta">{t("surfaceModalHelp")}</p>
+          <ActionGroup>
+            <Button variant="outline" onClick={() => setEditorOpen(true)}>
+              {t("surfaceOpenEditor")}
+            </Button>
+            <Modal
+              title={t("surfaceDecision")}
+              trigger={<Button variant="outline">{t("surfaceOpenDecision")}</Button>}
+              footer={
+                <>
+                  <DialogClose asChild>
+                    <Button variant="outline">{t("cancel")}</Button>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button>{t("close")}</Button>
+                  </DialogClose>
+                </>
               }
             />
-            <p className="type-meta">{t("surfaceDenseHelp")}</p>
-            <ListToolbar
-              search={{ label: t("searchTable"), value: query, onValueChange: setQuery }}
+            <AlertModal
+              title={t("surfaceDecision")}
+              description={t("surfaceDecisionHelp")}
+              trigger={<Button variant="outline">{t("surfaceOpenConfirmation")}</Button>}
+              cancelLabel={t("cancel")}
+              confirmLabel={t("surfaceConfirmDecision")}
+              autoClose
+              onConfirm={() => setNoticeVisible(false)}
             />
-            <DataTable
-              columns={[
-                {
-                  id: "name",
-                  header: t("name"),
-                  cell: (row) => row.name,
-                  sortValue: (row) => row.name,
-                },
-                {
-                  id: "state",
-                  header: t("statusColumn"),
-                  cell: (row) => (
-                    <StatusBadge tone={row.confirmed ? "success" : "warning"}>
-                      {t(row.confirmed ? "confirmed" : "waiting")}
-                    </StatusBadge>
-                  ),
-                },
-              ]}
-              data={records.filter((row) => matchesSearch(row.name, query))}
-              getRowId={(row) => row.id}
-              filteredEmpty={{ active: Boolean(query.trim()), onClear: () => setQuery("") }}
-              pageSize={6}
-              rowActions={() => [
-                {
-                  id: "edit",
-                  label: t("edit"),
-                  icon: <PencilIcon aria-hidden="true" />,
-                  onSelect: () => setEditorOpen(true),
-                },
-              ]}
-            />
-          </PageLayout>
-        </TabsContent>
-        <TabsContent value="reading" className="pt-6">
-          <p className="type-meta mb-6">{t("surfaceReadingHelp")}</p>
-          <ReadingPreview onDirtyChange={setReadingDirty} />
-        </TabsContent>
-        <TabsContent value="workspace" className="pt-6">
-          <p className="type-meta mb-6">{t("surfaceWorkspaceHelp")}</p>
-          <WorkspacePreview />
-        </TabsContent>
-      </Tabs>
-      <SectionCard title={t("surfaceOverlays")} variant="plain">
-        <p className="type-meta">{t("surfacePanelHelp")}</p>
-        <p className="type-meta">{t("surfaceModalHelp")}</p>
-        <ActionGroup>
-          <Button variant="outline" onClick={() => setEditorOpen(true)}>
-            {t("surfaceOpenEditor")}
-          </Button>
-          <Modal
-            size="sm"
-            title={t("surfaceDecision")}
-            trigger={<Button variant="outline">{t("surfaceOpenDecision")}</Button>}
-            footer={
-              <>
-                <DialogClose asChild>
-                  <Button variant="outline">{t("cancel")}</Button>
-                </DialogClose>
-                <DialogClose asChild>
-                  <Button>{t("close")}</Button>
-                </DialogClose>
-              </>
-            }
-          />
-          <AlertModal
-            title={t("surfaceDecision")}
-            description={t("surfaceDecisionHelp")}
-            trigger={<Button variant="outline">{t("surfaceOpenConfirmation")}</Button>}
-            cancelLabel={t("cancel")}
-            confirmLabel={t("surfaceConfirmDecision")}
-            autoClose
-            onConfirm={() => setNoticeVisible(false)}
-          />
-        </ActionGroup>
-      </SectionCard>
+          </ActionGroup>
+        </div>
+      </PageSection>
       <EditorPreview open={editorOpen} onOpenChange={setEditorOpen} />
-      <SectionCard variant="plain" title={t("surfaceFeedback")}>
-        <ActionGroup>
-          {(["unsaved", "saving", "error"] as const).map((state) => (
-            <SaveStatus key={state} state={state} />
-          ))}
-        </ActionGroup>
-        {noticeVisible && (
-          <p data-preview-notice className="text-sm">
-            {t("surfaceDecisionHelp")}
-          </p>
-        )}
-        <Button
-          variant="outline"
-          disabled={!noticeVisible}
-          onClick={() => {
-            setNoticeVisible(false);
-            toast.success(t("surfacePreviewSaved"), {
-              description: t("surfaceDecisionHelp"),
-              action: {
-                label: t("undo"),
-                onClick: () => {
-                  setNoticeVisible(true);
-                  toast.info(t("surfaceUndoNotice"));
+      <PageSection prominent title={t("surfaceFeedback")}>
+        <div className="space-y-(--space-within-section)">
+          <ActionGroup>
+            {(["unsaved", "saving", "error"] as const).map((state) => (
+              <SaveStatus key={state} state={state} />
+            ))}
+          </ActionGroup>
+          {noticeVisible && (
+            <p data-preview-notice className="text-sm">
+              {t("surfaceDecisionHelp")}
+            </p>
+          )}
+          <Button
+            variant="outline"
+            disabled={!noticeVisible}
+            onClick={() => {
+              setNoticeVisible(false);
+              toast.success(t("surfacePreviewSaved"), {
+                description: t("surfaceDecisionHelp"),
+                action: {
+                  label: t("undo"),
+                  onClick: () => {
+                    setNoticeVisible(true);
+                    toast.info(t("surfaceUndoNotice"));
+                  },
                 },
-              },
-            });
-          }}
-        >
-          {t("surfaceActionToast")}
-        </Button>
-      </SectionCard>
-    </SectionCard>
+              });
+            }}
+          >
+            {t("surfaceActionToast")}
+          </Button>
+        </div>
+      </PageSection>
+    </>
   );
 }
 
@@ -234,15 +242,13 @@ function ReadingPreview({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => 
           onDirtyChange(true);
         }}
       >
-        <SectionCard
-          variant="plain"
-          stickyFooter
-          footerClassName="justify-start"
-          footer={<FormActions pending={state === "saving"} state={state} />}
-        >
+        <div className="space-y-(--space-within-section)">
           <EventFields />
           {error && <ContextualError message={t("surfacePreviewFailed")} />}
-        </SectionCard>
+        </div>
+        <div className="form-action-footer">
+          <FormActions pending={state === "saving"} state={state} />
+        </div>
       </form>
     </PageLayout>
   );
@@ -367,22 +373,16 @@ function WorkspacePreview() {
       data-workspace-preview
       className="grid gap-4 lg:h-120 lg:min-h-0 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)] lg:overflow-hidden"
     >
-      <SectionCard
-        title={t("surfaceQueue")}
-        className="flex min-h-0 flex-col"
-        bodyClassName="min-h-0 overflow-y-auto lg:flex-1"
-      >
+      <PreviewPane title={t("surfaceQueue")}>
         {queueProjects.map((record) => (
           <div key={record} className="border-b py-3 last:border-0">
             <p className="text-sm font-medium">{record}</p>
             <p className="type-meta">{t("waiting")}</p>
           </div>
         ))}
-      </SectionCard>
-      <SectionCard
+      </PreviewPane>
+      <PreviewPane
         title={t("surfaceEvaluate")}
-        className="flex min-h-0 flex-col"
-        bodyClassName="min-h-0 overflow-y-auto lg:flex-1"
         footer={<FormActions pending={state === "saving"} state={state} form={formId} />}
       >
         <form
@@ -396,8 +396,30 @@ function WorkspacePreview() {
         >
           <EvaluationFields />
         </form>
-      </SectionCard>
+      </PreviewPane>
     </div>
+  );
+}
+
+/** Workspace panes share one heading row, so both titles stay level. */
+function PreviewPane({
+  title,
+  footer,
+  children,
+}: {
+  title: string;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <Section padding="none" aria-labelledby={titleId} className="flex min-h-0 flex-col">
+      <h3 id={titleId} className="type-section-title px-4 pt-4 sm:px-5 sm:pt-5">
+        {title}
+      </h3>
+      <div className="min-h-0 p-4 sm:p-5 lg:flex-1 lg:overflow-y-auto">{children}</div>
+      {footer && <div className="px-4 pb-4 sm:px-5 sm:pb-5">{footer}</div>}
+    </Section>
   );
 }
 

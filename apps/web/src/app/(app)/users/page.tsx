@@ -12,12 +12,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
+import { StatusDot } from "@/components/common/status-dot";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -26,7 +27,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -42,6 +42,7 @@ import { logisticsApi } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import type { Language, UserListItem } from "@/lib/types";
 import { loadUserDirectory } from "@/lib/user-directory";
+import { InviteUserDialog } from "./invite-dialog";
 import {
   APPLICATION_FILTER_ORDER,
   facetCounts,
@@ -182,8 +183,10 @@ function buildColumns(
       cell: (u) => (
         <div className="flex min-w-0 items-center gap-2">
           <UserPhotoSlot user={u} className="size-7 shrink-0" />
-          <span className="font-medium">{fullName(u)}</span>
-          {u.isTestAccount && <StatusBadge tone="warning">{t("reviewFixture")}</StatusBadge>}
+          <span className="truncate font-medium">{fullName(u)}</span>
+          {u.isTestAccount && (
+            <span className="text-muted-foreground shrink-0 text-xs">{t("reviewFixture")}</span>
+          )}
         </div>
       ),
     },
@@ -200,12 +203,14 @@ function buildColumns(
       header: t("email"),
       sortValue: (u) => u.email.toLowerCase(),
       cell: (u) => (
-        // Always two lines: wrapping by length gave every row its own shape.
-        <div className="flex flex-col items-start gap-1">
-          <span className="text-muted-foreground">{u.email}</span>
-          <StatusBadge tone={u.emailVerified ? "success" : "warning"}>
-            {u.emailVerified ? t("verified") : t("unverified")}
-          </StatusBadge>
+        // docs/ui-standard.md §3: two statuses per row at most; only the exception is worth a word.
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="text-muted-foreground truncate">{u.email}</span>
+          {!u.emailVerified && (
+            <StatusDot tone="warning" className="shrink-0 text-xs">
+              {t("unverified")}
+            </StatusDot>
+          )}
         </div>
       ),
     },
@@ -305,14 +310,14 @@ function UserMobileRow({
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex min-w-0 flex-wrap items-start gap-2">
           <span className="min-w-0 flex-1 wrap-anywhere font-semibold">{name}</span>
-          {user.isTestAccount && <StatusBadge tone="warning">{t("reviewFixture")}</StatusBadge>}
+          {user.isTestAccount && (
+            <span className="text-muted-foreground text-xs">{t("reviewFixture")}</span>
+          )}
         </div>
         {columns.some((column) => column.id === "email") && (
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
             <span className="text-muted-foreground wrap-anywhere">{values.email}</span>
-            <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
-              {user.emailVerified ? t("verified") : t("unverified")}
-            </StatusBadge>
+            {!user.emailVerified && <StatusDot tone="warning">{t("unverified")}</StatusDot>}
           </div>
         )}
         <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
@@ -397,6 +402,7 @@ export default function UsersPage() {
   const [visibleColumns, setVisibleColumns] = useState<Set<UserColumnId>>(DEFAULT_COLUMNS);
   const [columnsHydrated, setColumnsHydrated] = useState(false);
   const canScanPresence = useCan(CAPABILITIES.PRESENCE_SCAN);
+  const canInvite = useCan(CAPABILITIES.INVITES_MANAGE);
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const showPresence = canScanPresence || canStats;
   const [presentIds, setPresentIds] = useState<Set<number> | null>(null);
@@ -547,7 +553,7 @@ export default function UsersPage() {
   return (
     <PageLayout>
       <PageHeader
-        className="flex-row items-center justify-between gap-2 md:items-center"
+        className="flex-row items-start justify-between gap-2"
         title={t("users")}
         state={
           total > 0 ? (
@@ -559,7 +565,8 @@ export default function UsersPage() {
           ) : undefined
         }
         description={total > users.length ? t("showingFirst", { shown: users.length }) : undefined}
-        actions={<UsersActions users={filteredUsers} />}
+        primaryAction={canInvite && <InviteUserDialog />}
+        secondaryActions={<UsersActions users={filteredUsers} />}
       />
 
       <div className="space-y-4">
@@ -569,14 +576,14 @@ export default function UsersPage() {
           actions={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
+                <IconButton
                   variant="outline"
                   size={isMobile ? "icon" : "default"}
-                  aria-label={t(isMobile ? "tagsLabel" : "columnsLabel")}
+                  label={t(isMobile ? "tagsLabel" : "columnsLabel")}
                 >
                   {isMobile ? <TagIcon aria-hidden="true" /> : <TableIcon aria-hidden="true" />}
                   {!isMobile && t("columnsLabel")}
-                </Button>
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{t("visibleFields")}</DropdownMenuLabel>

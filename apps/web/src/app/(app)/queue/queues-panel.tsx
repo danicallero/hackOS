@@ -26,15 +26,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -126,7 +126,7 @@ export function QueuesPanel() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
@@ -238,28 +238,13 @@ function EnterpriseQueuesCard({
   };
 
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={enterprise.enterpriseName}
-      leading={
-        enterprise.logoUrl ? (
-          <span className="bg-muted outline-border flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md p-0.5 outline -outline-offset-1">
-            <SponsorLogo
-              logoUrl={enterprise.logoUrl}
-              logoNegativeUrl={enterprise.logoNegativeUrl}
-              alt={enterprise.enterpriseName}
-              className="size-full rounded object-contain"
-            />
-          </span>
-        ) : (
-          <StackIcon className="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        )
-      }
-      bodyClassName="space-y-4"
       action={
         canAddSharedQueue ? (
           <Button
             variant="outline"
-            size="sm"
             onClick={startConfiguring}
             disabled={busy || queueActionBusyId !== null}
           >
@@ -318,7 +303,6 @@ function EnterpriseQueuesCard({
                 {queue.shared && (
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={busy || queueActionBusyId !== null || queue.evaluationStarted}
                     onClick={() => setSplitQueueId(queue.id)}
                   >
@@ -327,14 +311,13 @@ function EnterpriseQueuesCard({
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
+                    <IconButton
                       variant="ghost"
-                      size="icon-sm"
                       disabled={busy || queueActionBusyId !== null}
-                      aria-label={t("queueActions")}
+                      label={t("queueActions")}
                     >
                       <DotsThreeIcon className="size-4" aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
@@ -495,6 +478,6 @@ function EnterpriseQueuesCard({
         pending={queueActionBusyId === clearQueueId}
         onConfirm={() => void clearOneQueue()}
       />
-    </SectionCard>
+    </PageSection>
   );
 }
