@@ -48,6 +48,21 @@ export function sponsorLogisticsHref(tab: SponsorLogisticsTab, companyId?: strin
   return `/sponsor-logistics?tab=${tab}${company}`;
 }
 
+/** Where staff find each portal view: the object's own list (object-first IA). */
+export function staffHomeHref(tab: SponsorLogisticsTab, companyId?: number) {
+  const company = companyId ? `company=${companyId}` : "";
+  switch (tab) {
+    case "merch":
+      return `/enterprises?view=merch${company && `&${company}`}`;
+    case "challenges":
+      return `/challenges${company && `?${company}`}`;
+    case "rsvp":
+      return "/schedule?view=rsvp";
+    case "schedule":
+      return "/schedule?view=talks";
+  }
+}
+
 /**
  * The views a person can open and whose data each shows: every company's for
  * staff, their own company's for a member. Decided per view, so a member who

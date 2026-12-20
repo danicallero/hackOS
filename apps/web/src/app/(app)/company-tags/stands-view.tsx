@@ -247,7 +247,8 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
   return apiErrorText(err, t, t(fallback));
 }
 
-export default function CompanyTagsPage() {
+/** Companies › Stands: which companies attendees can collect, and their tags (#935). */
+export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const { t } = useLocale();
   const router = useRouter();
   const isMobile = useIsMobile();
@@ -510,7 +511,8 @@ export default function CompanyTagsPage() {
     <PageLayout>
       <PageHeader
         className="flex-row items-start justify-between gap-2"
-        title={t("companyTags")}
+        title={t("enterprises")}
+        nav={nav}
         state={
           stands.length > 0 ? (
             <span className="text-muted-foreground text-xs tabular-nums">

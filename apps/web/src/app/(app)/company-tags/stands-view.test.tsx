@@ -107,9 +107,9 @@ afterEach(() => {
 });
 
 async function render() {
-  const { default: StandsPage } = await import("./page");
+  const { StandsView } = await import("./stands-view");
   await act(async () => {
-    root.render(<StandsPage />);
+    root.render(<StandsView />);
   });
 }
 

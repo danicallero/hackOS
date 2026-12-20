@@ -16,10 +16,15 @@ vi.mock("@/lib/api", async (original) => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/enterprises",
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/lib/session", () => ({ useCan: () => true, useMe: () => null }));
+vi.mock("@/lib/session", () => ({
+  useCan: () => true,
+  useMe: () => null,
+  useSessionContext: () => ({ canAny: () => true }),
+}));
 vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: vi.fn() } }));
 const t = (key: string, values: Record<string, string | number> = {}) =>
   [key, ...Object.values(values)].join(" ");

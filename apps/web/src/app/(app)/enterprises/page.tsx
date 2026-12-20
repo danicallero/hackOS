@@ -5,15 +5,18 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { DataTable } from "@/components/common/data-table";
 import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { ObjectViewsNav } from "@/components/common/object-views-nav";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
@@ -27,10 +30,13 @@ import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
+import { allowedViews, COMPANY_VIEWS, resolveView } from "@/lib/object-views";
 import { normalizeSearchText } from "@/lib/search-text";
 import { peekServerState, writeServerState } from "@/lib/server-state";
-import { useCan, useMe } from "@/lib/session";
+import { useCan, useMe, useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { StandsView } from "../company-tags/stands-view";
+import { MerchSheet } from "../sponsor-merch/merch-sheet";
 import { CreateEnterpriseModal } from "./create-enterprise-modal";
 import {
   buildEnterpriseColumns,
@@ -48,13 +54,54 @@ const ALL = "all";
 const NONE = "none";
 
 export default function EnterprisesPage() {
+  const { t } = useLocale();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const me = useMe();
+  const { canAny } = useSessionContext();
+  const requested = useSearchParams().get("view");
+  const linkedCompany = useLinkedCompany();
   if (!canManage && me?.isSponsorRep) return <MyEnterprises />;
-  return <ManagedEnterprises canManage={canManage} />;
+  const view = resolveView(allowedViews(COMPANY_VIEWS, canAny), requested);
+  const nav = view && (
+    <ObjectViewsNav views={COMPANY_VIEWS} current={view.id} label={t("companyViews")} />
+  );
+  if (view?.id === "stands") return <StandsView nav={nav} />;
+  if (view?.id === "merch") {
+    return (
+      <PageLayout>
+        <MerchSheet
+          scope="all"
+          companyId={linkedCompany}
+          header={(actions, create) => (
+            <PageHeader
+              title={t("enterprises")}
+              nav={nav}
+              primaryAction={create}
+              secondaryActions={actions}
+            />
+          )}
+        />
+      </PageLayout>
+    );
+  }
+  return <ManagedEnterprises canManage={canManage} nav={nav} />;
 }
 
-function ManagedEnterprises({ canManage }: { canManage: boolean }) {
+/** `?company=<enterpriseId>` opens a view on that company, once: the address must not keep reapplying it. */
+function useLinkedCompany(): number | undefined {
+  const router = useRouter();
+  const params = useSearchParams();
+  const requested = Number(params.get("company")) || undefined;
+  const [companyId] = useState(requested);
+  useEffect(() => {
+    if (!requested) return;
+    const view = params.get("view");
+    router.replace(view ? `/enterprises?view=${view}` : "/enterprises", { scroll: false });
+  }, [requested, params, router]);
+  return companyId;
+}
+
+function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React.ReactNode }) {
   const { t } = useLocale();
   const router = useRouter();
   const isMobile = useIsMobile();
@@ -197,6 +244,14 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}
+        nav={nav}
+        secondaryActions={
+          <IconButton asChild variant="outline" label={t("sponsorPortalSettings")}>
+            <Link href="/sponsor-faq">
+              <GearSixIcon aria-hidden="true" />
+            </Link>
+          </IconButton>
+        }
         mobileAction={
           <IconButton label={t("newEnterprise")} onClick={openCreate}>
             <PlusIcon aria-hidden="true" />
