@@ -16,7 +16,6 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
-import { DialogClose } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -58,6 +57,7 @@ const records = Array.from({ length: 18 }, (_, index) => ({
 export function SurfacesPreview() {
   const { t } = useLocale();
   const [editorOpen, setEditorOpen] = useState(false);
+  const [decisionOpen, setDecisionOpen] = useState(false);
   const [noticeVisible, setNoticeVisible] = useState(true);
   const [tab, setTab] = useState("dense");
   const [readingDirty, setReadingDirty] = useState(false);
@@ -160,16 +160,16 @@ export function SurfacesPreview() {
           </Button>
           <Modal
             size="sm"
+            open={decisionOpen}
+            onOpenChange={setDecisionOpen}
             title={t("surfaceDecision")}
             trigger={<Button variant="outline">{t("surfaceOpenDecision")}</Button>}
             footer={
               <>
-                <DialogClose asChild>
-                  <Button variant="outline">{t("cancel")}</Button>
-                </DialogClose>
-                <DialogClose asChild>
-                  <Button>{t("close")}</Button>
-                </DialogClose>
+                <Button variant="outline" onClick={() => setDecisionOpen(false)}>
+                  {t("cancel")}
+                </Button>
+                <Button onClick={() => setDecisionOpen(false)}>{t("close")}</Button>
               </>
             }
           />

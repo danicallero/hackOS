@@ -1,4 +1,5 @@
 "use client";
+
 import {
   type AvailabilityInterval,
   type HelpdeskSchedule,
@@ -7,6 +8,7 @@ import {
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { SwitchRow } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -132,9 +134,7 @@ export function HoursEditor({
           setDialog({ editing: window });
         }}
       />
-      {!schedule.windows.length ? (
-        <p className="text-muted-foreground text-sm text-pretty">{t("helpDeskHoursEmpty")}</p>
-      ) : null}
+      {!schedule.windows.length ? <EmptyState inline title={t("helpDeskHoursEmpty")} /> : null}
       {error && !dialog ? (
         <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />
       ) : null}

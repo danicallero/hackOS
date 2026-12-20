@@ -226,7 +226,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       ) : error ? (
         <EmptyState title={t("couldNotLoadInboxTitle")} description={t("couldNotLoadInboxDesc")} />
       ) : items.length === 0 ? (
-        <EmptyState framed title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
+        <EmptyState title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
         <ul className="space-y-3">
           {items.map((item) => {
@@ -676,7 +676,7 @@ export function PreferencesTab() {
               <div className="space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("noUpcomingActivities")}</p>
+                  <EmptyState inline title={t("noUpcomingActivities")} />
                 ) : (
                   <EntityCombobox
                     options={addableActivities}
@@ -695,7 +695,7 @@ export function PreferencesTab() {
               <div className="space-y-2">
                 <Label id="reminder-kind-label">{t("activityKindLabel")}</Label>
                 {addableKinds.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("noUpcomingActivityKinds")}</p>
+                  <EmptyState inline title={t("noUpcomingActivityKinds")} />
                 ) : (
                   <EntityCombobox
                     options={addableKinds}
@@ -736,7 +736,7 @@ export function PreferencesTab() {
             </div>
           )}
           {enabledReminderCategories.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("noActiveReminders")}</p>
+            <EmptyState inline title={t("noActiveReminders")} />
           ) : (
             <ul className="divide-border divide-y">
               {enabledReminderCategories.map((category) => {

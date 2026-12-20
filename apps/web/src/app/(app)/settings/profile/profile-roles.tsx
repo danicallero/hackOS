@@ -1,6 +1,7 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { EmptyState } from "@/components/common/empty-state";
 import { capabilityGroups, capabilityTitle } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
@@ -40,7 +41,7 @@ export function ProfileRoles({ me }: { me: Me }) {
         {hasAllCapabilities ? (
           <p className="text-sm">{capabilityTitle(CAPABILITIES.ADMIN_ALL, t)}</p>
         ) : heldGroups.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noCapabilities")}</p>
+          <EmptyState inline title={t("noCapabilities")} />
         ) : (
           <dl className="grid gap-x-8 gap-y-4 @xl:grid-cols-2">
             {heldGroups.map((group) => (

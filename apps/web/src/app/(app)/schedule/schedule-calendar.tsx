@@ -5,6 +5,7 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { EmptyState } from "@/components/common/empty-state";
 import { DayColumns, DayHeading, HOUR_HEIGHT } from "@/components/public/day-columns";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -276,7 +277,7 @@ export function ScheduleCalendar({
         </p>
       )}
       {rowDays.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("noScheduleItemsYet")}</p>
+        <EmptyState inline title={t("noScheduleItemsYet")} />
       ) : (
         <fieldset
           aria-label={t("scheduleCalendar")}

@@ -1,4 +1,6 @@
 "use client";
+
+import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { formatEventClock, formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -63,8 +65,7 @@ export function ScheduleDays({
       .filter((day) => !withRanges.some((entry) => entry.day === day))
       .map((day) => ({ day, intervals: [] as DayInterval[] })),
   ].sort((a, b) => a.day.localeCompare(b.day));
-  if (!days.length)
-    return <p className="text-muted-foreground text-sm">{t("helpDeskNoSchedule")}</p>;
+  if (!days.length) return <EmptyState inline title={t("helpDeskNoSchedule")} />;
   return (
     <div className="divide-y divide-border/60 border-y border-border/60">
       {days.map(({ day, intervals: list }, index) => (

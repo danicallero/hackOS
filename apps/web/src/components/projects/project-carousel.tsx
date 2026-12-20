@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Modal } from "@/components/common/modal";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl as assetUrl } from "@/lib/project-assets";
 import { cn } from "@/lib/utils";
@@ -129,20 +129,17 @@ export function ProjectCarousel({
           </span>
         </div>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-[min(90vw,72rem)] items-center gap-3 p-3">
-          <DialogTitle className="sr-only">{current?.fileName}</DialogTitle>
-          {current && (
-            // biome-ignore lint/performance/noImgElement: authenticated project assets.
-            <img
-              src={assetUrl(current.url)}
-              alt=""
-              crossOrigin="use-credentials"
-              className="max-h-[80vh] w-auto max-w-full object-contain"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <Modal open={open} onOpenChange={setOpen} title={current?.fileName ?? ""}>
+        {current && (
+          // biome-ignore lint/performance/noImgElement: authenticated project assets.
+          <img
+            src={assetUrl(current.url)}
+            alt=""
+            crossOrigin="use-credentials"
+            className="max-h-[80vh] w-auto max-w-full object-contain"
+          />
+        )}
+      </Modal>
     </div>
   );
 }

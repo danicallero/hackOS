@@ -152,7 +152,6 @@ export function MyProjectsView() {
       )}
       {projects?.length === 0 && (
         <EmptyState
-          framed
           title={t("myProjectsEmptyTitle")}
           description={[t("myProjectsEmptyDescription"), creationHold].filter(Boolean).join(" ")}
         />

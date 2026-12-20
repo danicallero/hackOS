@@ -236,7 +236,7 @@ export default function AuditEntryPage() {
         </SectionCard>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
-        <p className="text-muted-foreground text-sm">{t("auditNoChangeDetails")}</p>
+        <EmptyState inline title={t("auditNoChangeDetails")} />
       )}
 
       {!diff && (row.before != null || row.after != null) && (

@@ -83,11 +83,12 @@ describe("shared control sizing", () => {
     expect(css).toContain("--target-touch: 2.75rem;");
     const at = css.indexOf("@media (pointer: coarse)");
     expect(at).toBeGreaterThan(-1);
-    for (const token of ["tiny", "compact", "default", "prominent"]) {
+    for (const token of ["inline", "default"]) {
       expect(css.slice(at)).toContain(`--control-height-${token}: var(--target-touch);`);
     }
     // Desktop values stay on the dense scale outside the coarse query.
-    expect(css.slice(0, at)).toContain("--control-height-compact: 2rem;");
+    expect(css.slice(0, at)).toContain("--control-height-inline: 1.75rem;");
+    expect(css.slice(0, at)).toContain("--control-height-default: 2.25rem;");
     expect(readStyle("app/globals.css")).toContain(".touch-target::after");
   });
 

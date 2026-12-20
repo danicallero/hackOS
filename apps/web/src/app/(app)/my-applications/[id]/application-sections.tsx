@@ -1,6 +1,7 @@
 "use client";
 
 import { sponsorShareKey } from "@hackos/shared/applications";
+import { EmptyState } from "@/components/common/empty-state";
 import { SectionCard } from "@/components/common/section-card";
 import { TemplateFieldControl } from "@/components/common/template-field-control";
 import { groupApplicationFields } from "@/lib/application-field-groups";
@@ -59,7 +60,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   const { t } = useLocale();
   const entries = Object.entries(responses);
   if (entries.length === 0) {
-    return <p className="text-muted-foreground text-sm">{t("noAnswersSaved")}</p>;
+    return <EmptyState inline title={t("noAnswersSaved")} />;
   }
   return (
     <dl className="space-y-3">

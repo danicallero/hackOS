@@ -10,6 +10,7 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { BARE_FIELD, ChoiceRow, FieldError, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
@@ -219,9 +220,7 @@ export function SponsorTalkPanel({
         {checked && !slot && (
           <FieldError id="talk-hour-error">{t("sponsorHourRequired")}</FieldError>
         )}
-        {hours.length === 0 && (
-          <p className="text-muted-foreground px-4 text-sm">{t("sponsorNoHourLeft")}</p>
-        )}
+        {hours.length === 0 && <EmptyState inline title={t("sponsorNoHourLeft")} />}
         {briefText && <Markdown className="px-4 text-sm">{briefText}</Markdown>}
 
         {withoutHour.length > 0 && (

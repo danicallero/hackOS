@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // The answers, staff notes and all-reviews panels shown inside the review modal.
 
 import { sponsorShareKey } from "@hackos/shared/applications";
@@ -173,7 +175,7 @@ export function AnswersSection({
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("noAnswersRecorded")}</p>
+        <EmptyState inline title={t("noAnswersRecorded")} />
       )}
     </div>
   );
@@ -341,7 +343,7 @@ export function ReviewsPage({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("noReviewsYet")}</p>
+        <EmptyState inline title={t("noReviewsYet")} />
       )}
     </section>
   );

@@ -3,6 +3,7 @@
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { EmptyState } from "@/components/common/empty-state";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { Spinner } from "@/components/common/spinner";
@@ -73,7 +74,14 @@ export function TeamSearch({
           <Spinner />
         </div>
       ) : results.length === 0 ? (
-        <p className="text-muted-foreground py-2 text-center text-xs">{t("noTeamsFound")}</p>
+        <EmptyState
+          title={t("noResultsLabel")}
+          action={
+            <Button variant="outline" onClick={() => onQuery("")}>
+              {t("clearSearch")}
+            </Button>
+          }
+        />
       ) : (
         <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
           {results.map((entry) => (

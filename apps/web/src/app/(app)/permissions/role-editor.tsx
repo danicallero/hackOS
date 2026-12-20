@@ -15,6 +15,7 @@ import { z } from "zod";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
+import { EmptyState } from "@/components/common/empty-state";
 import { PageTitle } from "@/components/common/page-title";
 import {
   PermissionStateControl,
@@ -399,7 +400,14 @@ export function RoleEditor({
           />
         </div>
         {groups.length === 0 ? (
-          <p className="text-muted-foreground p-6 text-sm">{t("noMatchingCapability")}</p>
+          <EmptyState
+            title={t("noResultsLabel")}
+            action={
+              <Button variant="outline" onClick={() => setCapQuery("")}>
+                {t("clearSearch")}
+              </Button>
+            }
+          />
         ) : (
           <div className="divide-border divide-y">
             {groups.map((group) => (
@@ -730,7 +738,7 @@ function MembersPanel({
         </div>
       )}
       {role.memberIds.length === 0 ? (
-        <p className="text-muted-foreground p-6 text-sm">{t("noMembersYetPeriod")}</p>
+        <EmptyState inline title={t("noMembersYetPeriod")} />
       ) : (
         <ul className="divide-border divide-y">
           {!disabled && role.memberIds.length > 1 && (

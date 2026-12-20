@@ -14,7 +14,6 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
-import { DialogClose } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
@@ -225,19 +224,18 @@ function PreviewDialog({
 }) {
   const { t } = useLocale();
   const fieldId = useId();
+  const [open, setOpen] = useState(false);
   return (
     <Modal
+      open={open}
+      onOpenChange={setOpen}
       title={t("designSystemOverlay")}
       trigger={
         <Button type="button" size="sm" variant={variant}>
           {t(label)}
         </Button>
       }
-      footer={
-        <DialogClose asChild>
-          <Button>{t("close")}</Button>
-        </DialogClose>
-      }
+      footer={<Button onClick={() => setOpen(false)}>{t("close")}</Button>}
     >
       <div className="space-y-2">
         <Label htmlFor={fieldId}>{t("name")}</Label>

@@ -8,6 +8,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -284,7 +285,7 @@ export function TeamQueueSearch({
           ) : error ? (
             <p className="text-destructive text-sm">{error}</p>
           ) : memberships.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("queueTeamNoQueues")}</p>
+            <EmptyState inline title={t("queueTeamNoQueues")} />
           ) : (
             <div className="divide-border divide-y rounded-control border">
               {memberships.map((entry) => {

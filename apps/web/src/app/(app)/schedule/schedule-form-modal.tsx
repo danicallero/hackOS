@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // Shared schedule item create/edit modal (H48/H59) — used by the Manage
 // Schedule table (/schedule; click an item's title/description cell to open
 // it here for a full edit, including moving an item to a different day via
@@ -1014,9 +1016,7 @@ export function ScheduleFormModal({
                   />
                 )}
               </RowGroup>
-              {rsvpEnabled && isMeal && (
-                <p className="px-4 text-muted-foreground text-xs">{t("rsvpMealsNoParticipants")}</p>
-              )}
+              {rsvpEnabled && isMeal && <EmptyState inline title={t("rsvpMealsNoParticipants")} />}
               {rsvpEnabled && rsvpInvalid && <FieldError>{t("rsvpKindsRequired")}</FieldError>}
             </>
           )}

@@ -6,6 +6,7 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { SignInIcon } from "@phosphor-icons/react/dist/csr/SignIn";
 import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { SectionCard } from "@/components/common/section-card";
 import { StatCard } from "@/components/common/stat-card";
@@ -293,7 +294,7 @@ export function DuringPanel({
                     data={challenges}
                   />
                 ) : (
-                  <p className="text-muted-foreground text-sm">{t("noChallengesYet")}</p>
+                  <EmptyState inline title={t("noChallengesYet")} />
                 )}
               </SectionCard>
             ),
