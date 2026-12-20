@@ -172,7 +172,7 @@ export default function ReviewsOverviewPage() {
       <PageHeader
         title={t("reviewsOverview")}
         description={t("reviewsOverviewDesc")}
-        actions={
+        secondaryActions={
           <Button asChild variant="outline">
             <a
               href={exportHref}

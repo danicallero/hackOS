@@ -99,7 +99,9 @@ async function renderPage() {
     root.render(
       <MerchSheet
         scope="all"
-        header={(actions) => <PageHeader title="sponsorMerch" secondaryActions={actions} />}
+        header={(actions, create) => (
+          <PageHeader title="sponsorMerch" primaryAction={create} secondaryActions={actions} />
+        )}
       />,
     );
   });

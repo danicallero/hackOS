@@ -8,7 +8,6 @@
 // Each category retains its own capability and save scope (H8, H39).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
@@ -26,6 +25,7 @@ import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { BackLink } from "@/components/common/back-link";
 import { Row, RowGroup } from "@/components/common/form-rows";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -209,15 +209,7 @@ export default function EventSettingsPage() {
         <PageHeader
           title={active ? labels[active] : t("eventSettings")}
           context={
-            showBack ? (
-              <Link
-                href="/settings/event"
-                className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <ArrowLeftIcon aria-hidden="true" className="size-4" />
-                {t("backToEventSettings")}
-              </Link>
-            ) : undefined
+            showBack ? <BackLink href="/settings/event" label={t("eventSettings")} /> : undefined
           }
         />
 

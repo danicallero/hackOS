@@ -226,7 +226,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       <PageHeader
         title={t("invitationManagement")}
         mobileAction={isMobile && inviteDialog}
-        actions={!isMobile && inviteDialog}
+        primaryAction={!isMobile && inviteDialog}
       />
       <ListToolbar
         search={{

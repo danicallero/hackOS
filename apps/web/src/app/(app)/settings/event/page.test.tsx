@@ -233,7 +233,9 @@ describe("EventSettingsPage", () => {
   it("gives the back link a back label and no duplicate title", async () => {
     search = "tab=wallet";
     await render();
-    expect(container.querySelector("a")?.textContent).toBe("backToEventSettings");
+    const back = container.querySelector("a[data-back-link]");
+    expect(back?.textContent).toBe("eventSettings");
+    expect(back?.getAttribute("href")).toBe("/settings/event");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 });

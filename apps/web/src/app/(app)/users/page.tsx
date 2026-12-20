@@ -42,6 +42,7 @@ import { logisticsApi } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import type { Language, UserListItem } from "@/lib/types";
 import { loadUserDirectory } from "@/lib/user-directory";
+import { InviteUserDialog } from "./invite-dialog";
 import {
   APPLICATION_FILTER_ORDER,
   facetCounts,
@@ -397,6 +398,7 @@ export default function UsersPage() {
   const [visibleColumns, setVisibleColumns] = useState<Set<UserColumnId>>(DEFAULT_COLUMNS);
   const [columnsHydrated, setColumnsHydrated] = useState(false);
   const canScanPresence = useCan(CAPABILITIES.PRESENCE_SCAN);
+  const canInvite = useCan(CAPABILITIES.INVITES_MANAGE);
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const showPresence = canScanPresence || canStats;
   const [presentIds, setPresentIds] = useState<Set<number> | null>(null);
@@ -547,7 +549,7 @@ export default function UsersPage() {
   return (
     <PageLayout>
       <PageHeader
-        className="flex-row items-center justify-between gap-2 md:items-center"
+        className="flex-row items-start justify-between gap-2"
         title={t("users")}
         state={
           total > 0 ? (
@@ -559,7 +561,8 @@ export default function UsersPage() {
           ) : undefined
         }
         description={total > users.length ? t("showingFirst", { shown: users.length }) : undefined}
-        actions={<UsersActions users={filteredUsers} />}
+        primaryAction={canInvite && <InviteUserDialog />}
+        secondaryActions={<UsersActions users={filteredUsers} />}
       />
 
       <div className="space-y-4">

@@ -77,14 +77,8 @@ export function ScheduleHeader({
             {overflow}
           </div>
         }
-        actions={
-          isMobile ? undefined : (
-            <>
-              {overflow}
-              {create}
-            </>
-          )
-        }
+        primaryAction={!isMobile && create}
+        secondaryActions={!isMobile && overflow}
       />
       {dialog === "claimLimit" && <ClaimLimitDialog onClose={() => setDialog(null)} />}
       {dialog === "export" && (

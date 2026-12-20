@@ -91,7 +91,9 @@ function respond(shared: boolean) {
 const sheet = (
   <ChallengesSheet
     scope="all"
-    header={(actions) => <PageHeader title="challenges" secondaryActions={actions} />}
+    header={(actions, create) => (
+      <PageHeader title="challenges" primaryAction={create} secondaryActions={actions} />
+    )}
   />
 );
 const requested = () => vi.mocked(api.get).mock.calls.map(([path]) => path);

@@ -78,3 +78,46 @@ describe("screen tab titles", () => {
     expect(document.head.querySelectorAll("title")).toHaveLength(1);
   });
 });
+
+describe("title position", () => {
+  const contextRow = () => container.querySelector("h1")?.closest(".space-y-1")?.firstElementChild;
+
+  it("reserves an empty context row so the title sits where a back link would put it", () => {
+    act(() => root.render(<PageHeader title="Rooms" />));
+    const row = contextRow();
+    expect(row?.getAttribute("aria-hidden")).toBe("true");
+    expect(row?.textContent).toBe("");
+    expect(row?.className).toContain("min-h-(--line-height-meta)");
+  });
+
+  it("puts the back link in that same row", () => {
+    act(() => root.render(<PageHeader title="Room 1" context={<a href="/rooms">Rooms</a>} />));
+    const row = contextRow();
+    expect(row?.hasAttribute("aria-hidden")).toBe(false);
+    expect(row?.textContent).toBe("Rooms");
+    expect(row?.className).toContain("min-h-(--line-height-meta)");
+  });
+
+  it("keeps embedded specimens free of the reserved row", () => {
+    act(() => root.render(<PageHeader title="Example" headingLevel={2} />));
+    expect(container.querySelector("[aria-hidden='true']")).toBeNull();
+  });
+});
+
+describe("actions", () => {
+  it("puts the primary action last, after the secondary ones", () => {
+    act(() =>
+      root.render(
+        <PageHeader
+          title="Rooms"
+          primaryAction={<button type="button">New room</button>}
+          secondaryActions={<button type="button">Export</button>}
+        />,
+      ),
+    );
+    const labels = [...container.querySelectorAll("[data-slot=action-group] button")].map(
+      (button) => button.textContent,
+    );
+    expect(labels).toEqual(["Export", "New room"]);
+  });
+});

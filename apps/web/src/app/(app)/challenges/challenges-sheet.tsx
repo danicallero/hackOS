@@ -44,7 +44,7 @@ export function ChallengesSheet({
 }: {
   scope: SheetScope;
   companyId?: number;
-  header?: (actions: React.ReactNode) => React.ReactNode;
+  header?: (actions: React.ReactNode, create: React.ReactNode) => React.ReactNode;
 }) {
   const router = useRouter();
   const { t, language } = useLocale();
@@ -142,7 +142,7 @@ export function ChallengesSheet({
   if (!canSee)
     return (
       <>
-        {header?.(null)}
+        {header?.(null, null)}
         <AccessDenied ask={t("challengesAccessDeniedDesc")} />
       </>
     );
