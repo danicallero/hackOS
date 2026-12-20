@@ -231,7 +231,6 @@ export function AuditTable({
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={offset === 0}
               onClick={() => onOffsetChange(Math.max(0, offset - limit))}
             >
@@ -239,7 +238,6 @@ export function AuditTable({
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={rangeEnd >= total}
               onClick={() => onOffsetChange(offset + limit)}
             >

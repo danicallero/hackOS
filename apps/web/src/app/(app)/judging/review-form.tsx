@@ -461,7 +461,6 @@ export function ReviewForm({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             className="text-muted-foreground"
             onClick={onClose}
             label={t("close")}
@@ -492,7 +491,6 @@ export function ReviewForm({
                   <span>{saveError}</span>
                   {dirty && canJudge && (
                     <Button
-                      size="sm"
                       variant="outline"
                       disabled={!online || saving}
                       onClick={() => void save(false)}
@@ -513,12 +511,10 @@ export function ReviewForm({
                 <AlertDescription className="text-foreground">
                   <p>{t("evaluationConflictDescription")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void loadRemote(false)}>
+                    <Button variant="outline" onClick={() => void loadRemote(false)}>
                       {t("loadLatestEvaluation")}
                     </Button>
-                    <Button size="sm" onClick={() => void save(false)}>
-                      {t("keepMyEvaluation")}
-                    </Button>
+                    <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
                   </div>
                 </AlertDescription>
               </Alert>

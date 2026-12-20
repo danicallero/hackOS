@@ -133,7 +133,7 @@ function TimelineSection({
       title={t("helpDeskTimelineTitle")}
       action={
         <Select value={String(step)} onValueChange={(value) => onStepChange(Number(value))}>
-          <SelectTrigger size="sm" aria-label={t("helpDeskSlotSize")}>
+          <SelectTrigger aria-label={t("helpDeskSlotSize")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">

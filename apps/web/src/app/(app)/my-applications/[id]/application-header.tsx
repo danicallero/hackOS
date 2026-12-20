@@ -59,7 +59,6 @@ export function ApplicationHeader({
           canDiscard ? (
             <Button
               variant="outline"
-              size="sm"
               disabled={disabled || discarding}
               onClick={() => {
                 setError(null);

@@ -29,7 +29,6 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
       <PopoverTrigger asChild>
         <IconButton
           variant="ghost"
-          size="icon-sm"
           label={`${t("rsvpTabDietary")}, ${activity.name}`}
           title={t("rsvpTabDietary")}
           className="-mb-1.5"

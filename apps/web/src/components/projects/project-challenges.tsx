@@ -95,7 +95,6 @@ export function ProjectChallenges({
               {editable && !challenge.mandatory && (
                 <Button
                   variant="ghost"
-                  size="sm"
                   disabled={busy}
                   onClick={() => void change(challenge.id, true)}
                 >

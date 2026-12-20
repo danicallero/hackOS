@@ -43,7 +43,7 @@ function OptionLoadError({
   return (
     <div id={id} className="flex items-center justify-between gap-3" role="alert">
       <p className="text-destructive text-sm">{message}</p>
-      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+      <Button type="button" variant="outline" onClick={onRetry}>
         {t("retry")}
       </Button>
     </div>

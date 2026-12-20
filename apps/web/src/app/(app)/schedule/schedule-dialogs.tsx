@@ -142,7 +142,7 @@ export function BulkSchedulePopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" disabled={disabled}>
+        <Button variant="outline" disabled={disabled}>
           <CalendarDotsIcon aria-hidden="true" className="size-4" />
           {t("bulkScheduleAction")}
         </Button>
@@ -152,7 +152,6 @@ export function BulkSchedulePopover({
         <DateTimeInput id="bulk-schedule-publish-at" value={value} onChange={setValue} />
         <div className="flex justify-end gap-2">
           <Button
-            size="sm"
             variant="outline"
             disabled={!value}
             onClick={async () => {

@@ -344,7 +344,6 @@ function Choice({
       type="button"
       role="radio"
       aria-checked={checked}
-      size="sm"
       variant={checked ? "default" : "outline"}
       disabled={disabled}
       onClick={onSelect}

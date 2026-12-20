@@ -201,7 +201,6 @@ export function PrizeBuilder({
           />
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("removePrizeAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
@@ -209,7 +208,7 @@ export function PrizeBuilder({
           </IconButton>
         </div>
       ))}
-      <Button type="button" variant="outline" size="sm" onClick={add}>
+      <Button type="button" variant="outline" onClick={add}>
         <PlusIcon aria-hidden="true" className="size-4" />
         {value.length === 0 ? t("addPrize") : t("addAnotherPrize")}
       </Button>
@@ -241,7 +240,7 @@ export function TryJudgingForm({
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" onClick={open}>
+    <Button type="button" variant="outline" onClick={open}>
       <GraduationCapIcon aria-hidden="true" className="size-4" />
       {t("judgingDemoTryForm")}
     </Button>
@@ -321,7 +320,7 @@ export function JudgingPanelBuilder({
   const addField = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
+        <Button type="button" variant="outline" disabled={disabled}>
           <PlusIcon aria-hidden="true" className="size-4" />
           {t("addField")}
         </Button>
@@ -458,7 +457,6 @@ function JudgingQuestionRow({
       {dragHandle}
       <IconButton
         variant="ghost"
-        size="icon-sm"
         label={t("moveFieldUp")}
         className="text-muted-foreground hover:text-foreground"
         disabled={disabled || index === 0}
@@ -468,7 +466,6 @@ function JudgingQuestionRow({
       </IconButton>
       <IconButton
         variant="ghost"
-        size="icon-sm"
         label={t("moveFieldDown")}
         className="text-muted-foreground hover:text-foreground"
         disabled={disabled || index === count - 1}
@@ -610,7 +607,6 @@ function JudgingQuestionRow({
       <div className="flex flex-wrap items-center gap-1">
         <IconButton
           variant="ghost"
-          size="icon-sm"
           type="button"
           label={t("duplicateQuestion")}
           onClick={onDuplicate}
@@ -620,7 +616,6 @@ function JudgingQuestionRow({
         </IconButton>
         <IconButton
           variant="ghost"
-          size="icon-sm"
           type="button"
           label={t("removeField")}
           className="text-destructive"
@@ -735,7 +730,6 @@ function OptionsBuilder({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={disabled}
           onClick={() =>
             onChange({
@@ -777,7 +771,6 @@ function OptionsBuilder({
                 />
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("removeOptionAria", { index: index + 1 })}
                   disabled={disabled}
                   onClick={() =>

@@ -87,7 +87,6 @@ export function ScheduleDays({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
                         disabled={disabled}
                         aria-label={t("helpDeskEditInterval", {
                           interval: `${dayLabel(day)} ${intervalLabel(interval)}`,
@@ -101,7 +100,6 @@ export function ScheduleDays({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
                         disabled={disabled}
                         aria-label={t("helpDeskRemoveInterval", {
                           interval: `${dayLabel(day)} ${intervalLabel(interval)}`,
@@ -119,7 +117,6 @@ export function ScheduleDays({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 disabled={disabled}
                 aria-label={t("helpDeskAddIntervalOn", { day: dayLabel(day) })}
                 onClick={() => onAddDay(day)}

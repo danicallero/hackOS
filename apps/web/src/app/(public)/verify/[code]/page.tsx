@@ -81,7 +81,6 @@ export default function VerifyCertificatePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="ghost"
-                    size="sm"
                     aria-expanded={showHash}
                     onClick={() => setShowHash((open) => !open)}
                   >

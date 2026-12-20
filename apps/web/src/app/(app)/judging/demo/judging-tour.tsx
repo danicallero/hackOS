@@ -259,16 +259,12 @@ export function JudgingTour({
           </span>
           <div className="flex items-center gap-2">
             {!isLast && (
-              <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="ghost" onClick={onClose}>
                 {t("judgingTourSkip")}
               </Button>
             )}
             {!step.action && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => (isLast ? onClose() : setIndex(resolved + 1))}
-              >
+              <Button type="button" onClick={() => (isLast ? onClose() : setIndex(resolved + 1))}>
                 {t(isLast ? "done" : "next")}
               </Button>
             )}

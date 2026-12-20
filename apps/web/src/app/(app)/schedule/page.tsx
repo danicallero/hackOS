@@ -404,21 +404,11 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
                   <span className="text-muted-foreground text-sm">
                     {t("selectedCount", { count: selectedIds.size })}
                   </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => bulkVisibility("shown")}
-                    loading={busy}
-                  >
+                  <Button variant="outline" onClick={() => bulkVisibility("shown")} loading={busy}>
                     <EyeIcon aria-hidden="true" className="size-4" />
                     {t("show")}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => bulkVisibility("hidden")}
-                    loading={busy}
-                  >
+                  <Button variant="outline" onClick={() => bulkVisibility("hidden")} loading={busy}>
                     <EyeSlashIcon aria-hidden="true" className="size-4" />
                     {t("hide")}
                   </Button>

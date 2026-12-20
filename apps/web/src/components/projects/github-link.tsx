@@ -140,7 +140,7 @@ export function GithubLink({
               {t("githubConfirmLink")}
             </Button>
           </div>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => install()}>
+          <Button variant="ghost" disabled={busy} onClick={() => install()}>
             {t("githubShareMoreRepos")}
           </Button>
         </div>

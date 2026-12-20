@@ -9,6 +9,7 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -165,7 +166,7 @@ function PausedRoomsLine({ rooms }: { rooms: RoomView[] }) {
           </span>
         </p>
       </div>
-      <Button variant="outline" size="sm" asChild>
+      <Button variant="outline" asChild>
         <Link href="/judging">{t("queueGoToRooms")}</Link>
       </Button>
     </div>
@@ -278,7 +279,6 @@ function CalledTeamRow({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              size="xs"
               disabled={!canOperate || busyAction("remind-waiting")}
               loading={busyAction("remind-waiting")}
               onClick={() => void onAction(entry, "remind-waiting")}
@@ -365,9 +365,9 @@ function QueueEntryMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-xs" disabled={disabled} aria-label={t("moreActions")}>
+        <IconButton variant="outline" size="icon-xs" disabled={disabled} label={t("moreActions")}>
           <DotsThreeIcon aria-hidden="true" className="size-3.5" />
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {includeNotify && (

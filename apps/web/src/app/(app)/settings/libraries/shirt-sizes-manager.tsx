@@ -21,10 +21,10 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { IconButton } from "@/components/common/icon-button";
 import { SaveStatus } from "@/components/common/save-status";
 import { SubmitButton } from "@/components/common/submit-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
@@ -162,17 +162,17 @@ export function ShirtSizesManager() {
                                 />
                               </FormControl>
                             )}
-                            <Button
+                            <IconButton
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              aria-label={t("removeItemLabel", { name: field.value })}
+                              label={t("removeItemLabel", { name: field.value })}
                               className="hover:text-foreground text-muted-foreground shrink-0 rounded-full"
                               disabled={shirtSizeFields.fields.length <= 1}
                               onClick={() => shirtSizeFields.remove(index)}
                             >
                               <XIcon aria-hidden="true" className="size-3" />
-                            </Button>
+                            </IconButton>
                           </div>
                           <FormMessage />
                         </FormItem>

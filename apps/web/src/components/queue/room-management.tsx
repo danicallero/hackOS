@@ -276,7 +276,6 @@ export function RoomManagement({
   const emptyAction = hasFilters ? (
     <Button
       variant="outline"
-      size="sm"
       onClick={() => {
         setQuery("");
         setStatusFilter("all");

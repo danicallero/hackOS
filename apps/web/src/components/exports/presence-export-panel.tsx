@@ -66,7 +66,7 @@ export function PresenceExportPanel({
       <div className="border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0">
           <span className="text-sm font-medium">{t("presenceHoursSummary")}</span>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <a href={hoursUrl("reduced")}>
               <DownloadSimpleIcon aria-hidden="true" />
               {t("export")}
@@ -75,7 +75,7 @@ export function PresenceExportPanel({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3">
           <span className="text-sm font-medium">{t("presenceHoursDetailed")}</span>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <a href={hoursUrl("full")}>
               <DownloadSimpleIcon aria-hidden="true" />
               {t("export")}
@@ -86,7 +86,7 @@ export function PresenceExportPanel({
           <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">
             {t("exportPresenceRegister")} <ExportSensitivityNote />
           </span>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <a href={`${API_URL}/api/exports/presence-log.csv`}>
               <DownloadSimpleIcon aria-hidden="true" />
               {t("export")}

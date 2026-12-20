@@ -77,7 +77,6 @@ export function AssignmentsEditor({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={
                 busy !== null || !enterpriseId || Number(enterpriseId) === assignedEnterpriseId
               }
@@ -106,7 +105,6 @@ export function AssignmentsEditor({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={busy !== null}
               onClick={async () => {
                 setBusy("clear");

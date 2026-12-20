@@ -411,7 +411,6 @@ function PermissionsPageContent() {
             <li key={r.id} className="flex items-center justify-between gap-3 px-6 py-3">
               <span className="truncate text-sm font-medium">{r.name}</span>
               <Button
-                size="sm"
                 variant="outline"
                 disabled={restoringId === r.id}
                 onClick={() => restoreRole(r.id)}
@@ -452,13 +451,13 @@ function PermissionsPageContent() {
 
   const roleActions = (
     <>
-      <Button size="sm" variant="outline" onClick={() => setAllRulesOpen(true)}>
+      <Button variant="outline" onClick={() => setAllRulesOpen(true)}>
         <LightningIcon aria-hidden="true" /> {t("allGrantRulesButton")}
       </Button>
-      <Button size="sm" variant="outline" onClick={toggleTrash}>
+      <Button variant="outline" onClick={toggleTrash}>
         <TrashIcon aria-hidden="true" /> {t("trashTitle")}
       </Button>
-      <Button size="sm" onClick={() => setCreateOpen(true)}>
+      <Button onClick={() => setCreateOpen(true)}>
         <PlusIcon aria-hidden="true" /> {t("newRole")}
       </Button>
     </>

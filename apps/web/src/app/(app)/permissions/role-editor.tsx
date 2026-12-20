@@ -15,6 +15,7 @@ import { z } from "zod";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
+import { IconButton } from "@/components/common/icon-button";
 import { PageTitle } from "@/components/common/page-title";
 import {
   PermissionStateControl,
@@ -341,7 +342,7 @@ export function RoleEditor({
       description={isProtected ? t("superadminLockedDesc") : t("deletingRoleRemovesDesc")}
       action={
         !isProtected ? (
-          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+          <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
             {t("deleteRole")}
           </Button>
         ) : undefined
@@ -360,7 +361,7 @@ export function RoleEditor({
           icon={ClockCounterClockwiseIcon}
           title={t("roleDriftedFromDefault")}
           action={
-            <Button variant="outline" size="sm" onClick={() => setResetOpen(true)}>
+            <Button variant="outline" onClick={() => setResetOpen(true)}>
               {t("resetToDefault")}
             </Button>
           }
@@ -724,7 +725,7 @@ function MembersPanel({
             search={searchExcludingMembers}
             className="min-w-56 flex-1"
           />
-          <Button size="sm" disabled={!pickedId || adding} onClick={handleAdd} loading={adding}>
+          <Button disabled={!pickedId || adding} onClick={handleAdd} loading={adding}>
             <UserPlusIcon aria-hidden="true" /> {t("addAction")}
           </Button>
         </div>
@@ -751,7 +752,6 @@ function MembersPanel({
               </span>
               {selectedIds.size > 0 && (
                 <Button
-                  size="sm"
                   variant="destructive"
                   disabled={bulkRemoving}
                   onClick={handleBulkRemove}
@@ -790,15 +790,14 @@ function MembersPanel({
                   </div>
                 </div>
                 {!disabled && (
-                  <Button
-                    size="icon-sm"
+                  <IconButton
                     variant="ghost"
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => onRemove(id)}
-                    aria-label={t("removeMemberAria", { id })}
+                    label={t("removeMemberAria", { id })}
                   >
                     <TrashIcon aria-hidden="true" />
-                  </Button>
+                  </IconButton>
                 )}
               </li>
             );

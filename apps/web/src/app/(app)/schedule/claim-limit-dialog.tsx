@@ -86,7 +86,6 @@ export function ClaimLimitDialog({ onClose }: { onClose: () => void }) {
               onChange={(e) => setValue(e.target.value)}
             />
             <Button
-              size="sm"
               loading={saving}
               disabled={!(Number(value) >= 1 && Number(value) <= 50)}
               onClick={() => void save()}

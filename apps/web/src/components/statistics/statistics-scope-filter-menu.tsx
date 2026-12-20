@@ -11,6 +11,7 @@ import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -202,7 +203,6 @@ export function StatisticsScopeFilterMenu({
         key={scope.key}
         type="button"
         variant="secondary"
-        size="sm"
         className="max-w-full min-w-0 font-normal"
         aria-label={t("removeItemLabel", { name })}
         onClick={() => {
@@ -255,12 +255,16 @@ export function StatisticsScopeFilterMenu({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <Button
+          <IconButton
             ref={triggerRef}
             variant="outline"
             type="button"
             size={iconOnly ? "icon" : "default"}
-            aria-label={iconOnly ? t("filtersLabel") : undefined}
+            label={
+              !iconOnly && activeCount > 0
+                ? `${t("filtersLabel")} ${activeCount}`
+                : t("filtersLabel")
+            }
             className="relative"
           >
             <FunnelIcon aria-hidden="true" />
@@ -275,7 +279,7 @@ export function StatisticsScopeFilterMenu({
                 {activeCount}
               </span>
             )}
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}

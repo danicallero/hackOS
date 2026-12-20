@@ -202,7 +202,6 @@ export function ActiveDevices() {
       {others.length > 0 && (
         <Button
           variant="outline"
-          size="sm"
           disabled={busy}
           onClick={() =>
             void revoke({ url: "/api/auth/revoke-other-sessions", success: t("devicesSignedOut") })

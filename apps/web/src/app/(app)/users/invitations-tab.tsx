@@ -297,7 +297,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               row.url && (
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("copyInviteLink")}
                   onClick={() => void copy(row.url as string)}
                 >

@@ -262,7 +262,7 @@ export function ScheduleTimeline({
   const controls = (
     <div className="flex flex-wrap items-center gap-2">
       {(view === "week" || activeDay[0] !== today) && (
-        <Button variant="outline" size="sm" onClick={goToNow}>
+        <Button variant="outline" onClick={goToNow}>
           {t("today")}
         </Button>
       )}

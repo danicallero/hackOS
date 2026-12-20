@@ -72,7 +72,6 @@ export function LogoSlot({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={disabled || pending !== null}
           loading={pending === "upload"}
           aria-label={`${hasLogo ? t("replaceLogo") : t("uploadLogo")}: ${label}`}
@@ -85,7 +84,6 @@ export function LogoSlot({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             disabled={disabled || pending !== null}
             loading={pending === "remove"}
             onClick={onRemove}
@@ -96,7 +94,6 @@ export function LogoSlot({
         <Button
           type="button"
           variant="link"
-          size="sm"
           className="px-0"
           aria-expanded={urlOpen}
           onClick={() => setUrlOpen((open) => !open)}

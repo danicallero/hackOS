@@ -112,18 +112,12 @@ export function MembersCard({
       action={
         canManage ? (
           <>
-            <IconButton variant="ghost" size="icon-sm" label={t("invitationManagement")} asChild>
+            <IconButton variant="ghost" label={t("invitationManagement")} asChild>
               <Link href="/users/invites" aria-label={t("invitationManagement")}>
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="px-0"
-              onClick={() => setAdding(true)}
-            >
+            <Button type="button" variant="link" className="px-0" onClick={() => setAdding(true)}>
               {addLabel}
             </Button>
           </>

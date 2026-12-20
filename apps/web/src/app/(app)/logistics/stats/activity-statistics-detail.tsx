@@ -93,7 +93,7 @@ export function ActivityStatisticsDetail({
               <div className="flex items-center justify-between gap-3">
                 <h2 className="type-section-title">{t("mealPlanBreakdown")}</h2>
                 {canExportPlan ? (
-                  <Button asChild variant="outline" size="sm">
+                  <Button asChild variant="outline">
                     <a
                       href={`${API_URL}/api/logistics/meal-plans/${mealPlan.activityId}/export.csv?language=${language}`}
                     >

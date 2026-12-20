@@ -607,26 +607,19 @@ export function QuestionsCard({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => setPreview(true)}
             disabled={previewFields.length === 0}
           >
             <EyeIcon aria-hidden="true" />
             {t("preview")}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => requestLibraryAction(addSection)}
-          >
+          <Button type="button" variant="outline" onClick={() => requestLibraryAction(addSection)}>
             <PlusIcon aria-hidden="true" />
             {t("addSection")}
           </Button>
           <AddFieldMenu
             projectMode={Boolean(saveDefinition)}
             onSelect={(kind) => requestLibraryAction(() => add(kind))}
-            size="sm"
           />
           <FormPreviewModal
             open={preview}
@@ -691,7 +684,7 @@ export function QuestionsCard({
       {!saveDefinition && (
         <Collapsible>
           <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2">
+            <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
               <CaretDownIcon aria-hidden="true" className="size-4" />
               {t("reservedKeysToggle")}
             </Button>
@@ -728,7 +721,6 @@ export function QuestionsCard({
             <AddFieldMenu
               projectMode={Boolean(saveDefinition)}
               onSelect={(kind) => requestLibraryAction(() => add(kind))}
-              size="sm"
             />
           }
         />
@@ -809,7 +801,6 @@ export function QuestionsCard({
                               onSelect={(kind) =>
                                 requestLibraryAction(() => addToSection(section.key, kind))
                               }
-                              size="sm"
                               variant="ghost"
                               className="text-muted-foreground"
                             />

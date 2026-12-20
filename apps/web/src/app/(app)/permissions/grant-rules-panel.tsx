@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
@@ -295,18 +296,17 @@ export function GrantRulesPanel({
                       onCheckedChange={(checked) => toggleEnabled(rule, checked)}
                       aria-label={t("grantRuleEnabledLabel")}
                     />
-                    <Button
-                      size="icon-sm"
+                    <IconButton
                       variant="ghost"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => setDeleteTarget(rule)}
-                      aria-label={t("deleteGrantRuleAria", {
+                      label={t("deleteGrantRuleAria", {
                         role: rule.roleName,
                         trigger: ruleTriggerLabel(rule, t),
                       })}
                     >
                       <TrashIcon aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </div>
                 )}
               </li>

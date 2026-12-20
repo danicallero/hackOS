@@ -175,8 +175,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
               <Button
                 type="button"
                 variant="link"
-                size="sm"
-                className="h-auto p-0"
+                className="p-0"
                 aria-expanded={expanded}
                 onClick={() => setExpanded((v) => !v)}
               >
