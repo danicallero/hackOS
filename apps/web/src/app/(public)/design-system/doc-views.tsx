@@ -16,6 +16,26 @@ import {
   STATUS_BADGE_DOC,
 } from "./docs-actions";
 import {
+  INFO_HINT_DOC,
+  PERMISSION_STATE_DOC,
+  PLAIN_BUTTON_DOC,
+  SCALE_BUTTONS_DOC,
+  SHORTCUT_HINT_DOC,
+  SUBMIT_BUTTON_DOC,
+  THEME_TOGGLE_DOC,
+  WRITING_LANGUAGE_DOC,
+} from "./docs-controls";
+import {
+  CONNECTION_DOC,
+  PROGRESS_DOC,
+  PUBLICATION_STATUS_DOC,
+  QUEUE_STATUS_DOC,
+  REVIEW_STATUS_DOC,
+  SPINNER_DOC,
+  STALE_DATA_DOC,
+  STATUS_DOT_DOC,
+} from "./docs-feedback";
+import {
   CHECKBOX_DOC,
   INPUT_DOC,
   LOCALIZED_FIELD_DOC,
@@ -25,6 +45,19 @@ import {
   TEXTAREA_DOC,
   UNDERLINE_NAV_DOC,
 } from "./docs-forms";
+import {
+  CHOICE_CARD_DOC,
+  DATETIME_INPUT_DOC,
+  FORM_DOC,
+  FORM_ROWS_DOC,
+  LANGUAGE_SELECT_DOC,
+  MARKDOWN_FIELD_DOC,
+  MULTI_SELECT_DOC,
+  PASSWORD_INPUT_DOC,
+  PHONE_INPUT_DOC,
+  SEARCH_FIELD_DOC,
+  TIMEZONE_PICKER_DOC,
+} from "./docs-inputs";
 import {
   ALERT_MODAL_DOC,
   EMPTY_STATE_DOC,
@@ -75,6 +108,33 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   toast: TOAST_DOC,
   "page-section": PAGE_SECTION_DOC,
   surface: SURFACE_DOC,
+  "plain-button": PLAIN_BUTTON_DOC,
+  "submit-button": SUBMIT_BUTTON_DOC,
+  "theme-toggle": THEME_TOGGLE_DOC,
+  "scale-buttons": SCALE_BUTTONS_DOC,
+  "info-hint": INFO_HINT_DOC,
+  "shortcut-hint": SHORTCUT_HINT_DOC,
+  "permission-state-control": PERMISSION_STATE_DOC,
+  "writing-language-menu": WRITING_LANGUAGE_DOC,
+  "password-input": PASSWORD_INPUT_DOC,
+  "phone-input": PHONE_INPUT_DOC,
+  "search-field": SEARCH_FIELD_DOC,
+  "datetime-input": DATETIME_INPUT_DOC,
+  "multi-select": MULTI_SELECT_DOC,
+  "language-select": LANGUAGE_SELECT_DOC,
+  "timezone-picker": TIMEZONE_PICKER_DOC,
+  "choice-card": CHOICE_CARD_DOC,
+  "markdown-field": MARKDOWN_FIELD_DOC,
+  "form-rows": FORM_ROWS_DOC,
+  form: FORM_DOC,
+  "status-dot": STATUS_DOT_DOC,
+  "queue-status-badge": QUEUE_STATUS_DOC,
+  "review-status-badge": REVIEW_STATUS_DOC,
+  "publication-status": PUBLICATION_STATUS_DOC,
+  "stale-data-notice": STALE_DATA_DOC,
+  spinner: SPINNER_DOC,
+  progress: PROGRESS_DOC,
+  "connection-indicator": CONNECTION_DOC,
 };
 
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {

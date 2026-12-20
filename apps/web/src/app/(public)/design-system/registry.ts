@@ -1,6 +1,15 @@
 import type { MessageKey } from "@/lib/i18n";
 
-export type DesignSystemGroup = "foundations" | "components" | "patterns";
+export type DesignSystemGroup =
+  | "foundations"
+  | "actions"
+  | "inputs"
+  | "navigation"
+  | "feedback"
+  | "overlays"
+  | "data"
+  | "layout"
+  | "patterns";
 
 export interface DesignSystemEntry {
   id: string;
@@ -17,11 +26,11 @@ const foundation = (id: string, label: MessageKey): DesignSystemEntry => ({
   group: "foundations",
   label,
 });
-const component = (id: string, name: string): DesignSystemEntry => ({
-  id,
-  group: "components",
-  name,
-});
+const component = (
+  group: Exclude<DesignSystemGroup, "foundations" | "patterns">,
+  id: string,
+  name: string,
+): DesignSystemEntry => ({ id, group, name });
 const pattern = (id: string, label: MessageKey, anatomy: MessageKey): DesignSystemEntry => ({
   id,
   group: "patterns",
@@ -39,28 +48,55 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("opacity", "designSystemFoundationOpacity"),
   foundation("motion", "designSystemFoundationMotion"),
   foundation("empty-art", "designSystemFoundationArt"),
-  component("button", "Button"),
-  component("icon-button", "IconButton"),
-  component("status-badge", "StatusBadge"),
-  component("count-chip", "CountChip"),
-  component("alert", "Alert"),
-  component("input", "Input"),
-  component("textarea", "Textarea"),
-  component("localized-field", "LocalizedField"),
-  component("select", "Select"),
-  component("checkbox", "Checkbox"),
-  component("switch", "Switch"),
-  component("underline-nav", "UnderlineNav"),
-  component("segmented-control", "SegmentedControl"),
-  component("modal", "Modal"),
-  component("alert-modal", "AlertModal"),
-  component("side-panel-editor", "SidePanelEditor"),
-  component("empty-state", "EmptyState"),
-  component("skeleton", "Skeleton"),
-  component("tooltip", "Tooltip"),
-  component("toast", "Toast"),
-  component("page-section", "PageSection"),
-  component("surface", "Surface"),
+  component("actions", "button", "Button"),
+  component("actions", "icon-button", "IconButton"),
+  component("actions", "plain-button", "PlainButton"),
+  component("actions", "submit-button", "SubmitButton"),
+  component("actions", "theme-toggle", "ThemeToggle"),
+  component("actions", "scale-buttons", "ScaleButtons"),
+  component("actions", "info-hint", "InfoHint"),
+  component("actions", "shortcut-hint", "ShortcutKbd"),
+  component("actions", "permission-state-control", "PermissionStateControl"),
+  component("actions", "writing-language-menu", "WritingLanguageMenu"),
+  component("inputs", "input", "Input"),
+  component("inputs", "textarea", "Textarea"),
+  component("inputs", "localized-field", "LocalizedField"),
+  component("inputs", "select", "Select"),
+  component("inputs", "checkbox", "Checkbox"),
+  component("inputs", "switch", "Switch"),
+  component("inputs", "password-input", "PasswordInput"),
+  component("inputs", "phone-input", "PhoneInput"),
+  component("inputs", "search-field", "SearchField"),
+  component("inputs", "datetime-input", "DateTimeInput"),
+  component("inputs", "multi-select", "MultiSelect"),
+  component("inputs", "language-select", "LanguageSelect"),
+  component("inputs", "timezone-picker", "TimezonePicker"),
+  component("inputs", "choice-card", "ChoiceCard"),
+  component("inputs", "markdown-field", "MarkdownField"),
+  component("inputs", "form-rows", "FormRows"),
+  component("inputs", "form", "Form"),
+  component("navigation", "underline-nav", "UnderlineNav"),
+  component("navigation", "segmented-control", "SegmentedControl"),
+  component("feedback", "status-badge", "StatusBadge"),
+  component("feedback", "count-chip", "CountChip"),
+  component("feedback", "alert", "Alert"),
+  component("feedback", "empty-state", "EmptyState"),
+  component("feedback", "skeleton", "Skeleton"),
+  component("feedback", "toast", "Toast"),
+  component("feedback", "status-dot", "StatusDot"),
+  component("feedback", "queue-status-badge", "QueueStatusBadge"),
+  component("feedback", "review-status-badge", "ReviewStatusBadge"),
+  component("feedback", "publication-status", "VisibilityBadge"),
+  component("feedback", "stale-data-notice", "StaleDataNotice"),
+  component("feedback", "spinner", "Spinner"),
+  component("feedback", "progress", "Progress"),
+  component("feedback", "connection-indicator", "ConnectionIndicator"),
+  component("overlays", "modal", "Modal"),
+  component("overlays", "alert-modal", "AlertModal"),
+  component("overlays", "side-panel-editor", "SidePanelEditor"),
+  component("overlays", "tooltip", "Tooltip"),
+  component("layout", "page-section", "PageSection"),
+  component("layout", "surface", "Surface"),
   pattern("index", "designSystemViewIndex", "designSystemAnatomyIndex"),
   pattern("record", "designSystemViewRecord", "designSystemAnatomyRecord"),
   pattern("inbox", "designSystemViewInbox", "designSystemAnatomyInbox"),
@@ -71,7 +107,13 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
 
 export const DESIGN_SYSTEM_GROUPS: readonly { id: DesignSystemGroup; title: MessageKey }[] = [
   { id: "foundations", title: "designSystemGroupFoundations" },
-  { id: "components", title: "designSystemGroupComponents" },
+  { id: "actions", title: "designSystemGroupActions" },
+  { id: "inputs", title: "designSystemGroupInputs" },
+  { id: "navigation", title: "designSystemGroupNavigation" },
+  { id: "feedback", title: "designSystemGroupFeedback" },
+  { id: "overlays", title: "designSystemGroupOverlays" },
+  { id: "data", title: "designSystemGroupData" },
+  { id: "layout", title: "designSystemGroupLayout" },
   { id: "patterns", title: "designSystemGroupPatterns" },
 ];
 

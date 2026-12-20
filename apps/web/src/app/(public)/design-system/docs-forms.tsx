@@ -77,6 +77,12 @@ function FieldGuideline({ labelled }: { labelled: boolean }) {
 
 export const INPUT_DOC: ComponentDoc = {
   purpose: "dsDocInputPurpose",
+  usage: "dsDocInputUsage",
+  variantNotes: [
+    { label: "default", text: "dsVariantInputDefault" },
+    { label: "lg", text: "dsVariantInputLg" },
+  ],
+  related: ["textarea", "select", "localized-field", "password-input"],
   accessibility: "dsDocInputA11y",
   preview: (
     <Preview>
@@ -86,7 +92,12 @@ export const INPUT_DOC: ComponentDoc = {
   variants: <InputSizes />,
   states: <InputStates />,
   props: [
-    { name: "size", type: union(INPUT_SIZES), default: '"default"', description: "dsPropInputSize" },
+    {
+      name: "size",
+      type: union(INPUT_SIZES),
+      default: '"default"',
+      description: "dsPropInputSize",
+    },
     { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
@@ -132,6 +143,8 @@ function LocalizedDemo() {
 
 export const LOCALIZED_FIELD_DOC: ComponentDoc = {
   purpose: "dsDocLocalizedPurpose",
+  usage: "dsDocLocalizedUsage",
+  related: ["input", "textarea", "writing-language-menu"],
   accessibility: "dsDocLocalizedA11y",
   preview: (
     <Preview>
@@ -139,16 +152,36 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "value / onChange", type: "Record<es | gl | en, string>", description: "dsPropLocalizedFieldValueOnchange" },
-    { name: "multiline", type: "boolean", default: "false", description: "dsPropLocalizedFieldMultiline" },
-    { name: "initialLanguage", type: "es | gl | en", default: "es", description: "dsPropLocalizedFieldInitiallanguage" },
-    { name: "invalid / disabled", type: "boolean", description: "dsPropLocalizedFieldInvalidDisabled" },
+    {
+      name: "value / onChange",
+      type: "Record<es | gl | en, string>",
+      description: "dsPropLocalizedFieldValueOnchange",
+    },
+    {
+      name: "multiline",
+      type: "boolean",
+      default: "false",
+      description: "dsPropLocalizedFieldMultiline",
+    },
+    {
+      name: "initialLanguage",
+      type: "es | gl | en",
+      default: "es",
+      description: "dsPropLocalizedFieldInitiallanguage",
+    },
+    {
+      name: "invalid / disabled",
+      type: "boolean",
+      description: "dsPropLocalizedFieldInvalidDisabled",
+    },
   ],
   guidelines: [{ do: { text: "dsDocLocalizedDo1" }, dont: { text: "dsDocLocalizedDont1" } }],
 };
 
 export const TEXTAREA_DOC: ComponentDoc = {
   purpose: "dsDocTextareaPurpose",
+  usage: "dsDocTextareaUsage",
+  related: ["input", "markdown-field", "localized-field"],
   accessibility: "dsDocInputA11y",
   preview: (
     <Preview>
@@ -193,6 +226,8 @@ function SelectStates() {
 
 export const SELECT_DOC: ComponentDoc = {
   purpose: "dsDocSelectPurpose",
+  usage: "dsDocSelectUsage",
+  related: ["segmented-control", "multi-select", "checkbox"],
   accessibility: "dsDocSelectA11y",
   preview: (
     <Preview>
@@ -202,8 +237,17 @@ export const SELECT_DOC: ComponentDoc = {
   states: <SelectStates />,
   props: [
     { name: "value / defaultValue", type: "string", description: "dsPropSelectValueDefaultvalue" },
-    { name: "onValueChange", type: "(value: string) => void", description: "dsPropSelectOnvaluechange" },
-    { name: "SelectTrigger size", type: '"default" | "lg"', default: '"default"', description: "dsPropSelectSelecttriggerSize" },
+    {
+      name: "onValueChange",
+      type: "(value: string) => void",
+      description: "dsPropSelectOnvaluechange",
+    },
+    {
+      name: "SelectTrigger size",
+      type: '"default" | "lg"',
+      default: '"default"',
+      description: "dsPropSelectSelecttriggerSize",
+    },
   ],
   guidelines: [{ do: { text: "dsDocSelectDo1" }, dont: { text: "dsDocSelectDont1" } }],
 };
@@ -227,6 +271,8 @@ function CheckboxStates() {
 
 export const CHECKBOX_DOC: ComponentDoc = {
   purpose: "dsDocCheckboxPurpose",
+  usage: "dsDocCheckboxUsage",
+  related: ["switch", "select"],
   accessibility: "dsDocCheckboxA11y",
   preview: (
     <Preview>
@@ -235,8 +281,16 @@ export const CHECKBOX_DOC: ComponentDoc = {
   ),
   states: <CheckboxStates />,
   props: [
-    { name: "checked / defaultChecked", type: 'boolean | "indeterminate"', description: "dsPropCheckboxCheckedDefaultchecked" },
-    { name: "onCheckedChange", type: "(checked) => void", description: "dsPropCheckboxOncheckedchange" },
+    {
+      name: "checked / defaultChecked",
+      type: 'boolean | "indeterminate"',
+      description: "dsPropCheckboxCheckedDefaultchecked",
+    },
+    {
+      name: "onCheckedChange",
+      type: "(checked) => void",
+      description: "dsPropCheckboxOncheckedchange",
+    },
     { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
@@ -261,6 +315,8 @@ function SwitchStates() {
 
 export const SWITCH_DOC: ComponentDoc = {
   purpose: "dsDocSwitchPurpose",
+  usage: "dsDocSwitchUsage",
+  related: ["checkbox"],
   accessibility: "dsDocSwitchA11y",
   preview: (
     <Preview>
@@ -269,8 +325,16 @@ export const SWITCH_DOC: ComponentDoc = {
   ),
   states: <SwitchStates />,
   props: [
-    { name: "checked / defaultChecked", type: "boolean", description: "dsPropSwitchCheckedDefaultchecked" },
-    { name: "onCheckedChange", type: "(checked: boolean) => void", description: "dsPropSwitchOncheckedchange" },
+    {
+      name: "checked / defaultChecked",
+      type: "boolean",
+      description: "dsPropSwitchCheckedDefaultchecked",
+    },
+    {
+      name: "onCheckedChange",
+      type: "(checked: boolean) => void",
+      description: "dsPropSwitchOncheckedchange",
+    },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
   guidelines: [{ do: { text: "dsDocSwitchDo1" }, dont: { text: "dsDocSwitchDont1" } }],
@@ -302,6 +366,8 @@ function UnderlineNavDemo() {
 
 export const UNDERLINE_NAV_DOC: ComponentDoc = {
   purpose: "dsDocUnderlineNavPurpose",
+  usage: "dsDocUnderlineNavUsage",
+  related: ["segmented-control", "count-chip"],
   accessibility: "dsDocUnderlineNavA11y",
   preview: (
     <Preview className="block">
@@ -309,9 +375,22 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string (required)", description: "dsPropUnderlineNavLabel", required: true },
-    { name: "items", type: "UnderlineNavLink[] | UnderlineNavTab[]", description: "dsPropUnderlineNavItems" },
-    { name: "value / onValueChange", type: "in-page tabs only", description: "dsPropUnderlineNavValueOnvaluechange" },
+    {
+      name: "label",
+      type: "string (required)",
+      description: "dsPropUnderlineNavLabel",
+      required: true,
+    },
+    {
+      name: "items",
+      type: "UnderlineNavLink[] | UnderlineNavTab[]",
+      description: "dsPropUnderlineNavItems",
+    },
+    {
+      name: "value / onValueChange",
+      type: "in-page tabs only",
+      description: "dsPropUnderlineNavValueOnvaluechange",
+    },
     { name: "item.count", type: "number", description: "dsPropUnderlineNavItemCount" },
     { name: "item.unsaved", type: "boolean", description: "dsPropUnderlineNavItemUnsaved" },
   ],
@@ -336,6 +415,8 @@ function SegmentedDemo() {
 
 export const SEGMENTED_DOC: ComponentDoc = {
   purpose: "dsDocSegmentedControlPurpose",
+  usage: "dsDocSegmentedControlUsage",
+  related: ["underline-nav", "select"],
   accessibility: "dsDocSegmentedControlA11y",
   preview: (
     <Preview className="block">
@@ -343,8 +424,18 @@ export const SEGMENTED_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string (required)", description: "dsPropSegmentedLabel", required: true },
-    { name: "value / onValueChange", type: "string (required)", description: "dsPropSegmentedValueOnvaluechange", required: true },
+    {
+      name: "label",
+      type: "string (required)",
+      description: "dsPropSegmentedLabel",
+      required: true,
+    },
+    {
+      name: "value / onValueChange",
+      type: "string (required)",
+      description: "dsPropSegmentedValueOnvaluechange",
+      required: true,
+    },
     { name: "items", type: "{ value, label }[] (2–4)", description: "dsPropSegmentedItems" },
   ],
   guidelines: [

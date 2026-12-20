@@ -52,6 +52,16 @@ function ButtonGuideline({ twoPrimaries }: { twoPrimaries?: boolean }) {
 
 export const BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocButtonPurpose",
+  usage: "dsDocButtonUsage",
+  variantNotes: [
+    { label: "default", text: "dsVariantButtonDefault" },
+    { label: "secondary", text: "dsVariantButtonSecondary" },
+    { label: "outline", text: "dsVariantButtonOutline" },
+    { label: "ghost", text: "dsVariantButtonGhost" },
+    { label: "destructive", text: "dsVariantButtonDestructive" },
+    { label: "link", text: "dsVariantButtonLink" },
+  ],
+  related: ["icon-button", "plain-button", "alert-modal"],
   accessibility: "dsDocButtonA11y",
   preview: (
     <Preview>
@@ -61,7 +71,12 @@ export const BUTTON_DOC: ComponentDoc = {
   variants: <ButtonMatrix />,
   states: <ButtonStateMatrix />,
   props: [
-    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"', description: "dsPropVariant" },
+    {
+      name: "variant",
+      type: union(BUTTON_VARIANTS),
+      default: '"default"',
+      description: "dsPropVariant",
+    },
     { name: "size", type: union(BUTTON_SIZES), default: '"default"', description: "dsPropSize" },
     { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
@@ -131,6 +146,8 @@ function IconButtonStates() {
 
 export const ICON_BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocIconButtonPurpose",
+  usage: "dsDocIconButtonUsage",
+  related: ["button", "tooltip"],
   accessibility: "dsDocIconButtonA11y",
   preview: (
     <Preview>
@@ -140,8 +157,18 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
   variants: <IconButtonMatrix />,
   states: <IconButtonStates />,
   props: [
-    { name: "label", type: "string (required)", description: "dsPropIconButtonLabel", required: true },
-    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"', description: "dsPropVariant" },
+    {
+      name: "label",
+      type: "string (required)",
+      description: "dsPropIconButtonLabel",
+      required: true,
+    },
+    {
+      name: "variant",
+      type: union(BUTTON_VARIANTS),
+      default: '"default"',
+      description: "dsPropVariant",
+    },
     { name: "size", type: '"icon" | "icon-xs"', default: '"icon"', description: "dsPropSize" },
     { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
     { name: "asChild", type: "boolean", default: "false", description: "dsPropAsChild" },
@@ -164,6 +191,16 @@ function BadgeRow() {
 
 export const STATUS_BADGE_DOC: ComponentDoc = {
   purpose: "dsDocStatusBadgePurpose",
+  usage: "dsDocStatusBadgeUsage",
+  variantNotes: [
+    { label: "neutral", text: "dsVariantStatusBadgeNeutral" },
+    { label: "brand", text: "dsVariantStatusBadgeBrand" },
+    { label: "success", text: "dsVariantStatusBadgeSuccess" },
+    { label: "warning", text: "dsVariantStatusBadgeWarning" },
+    { label: "danger", text: "dsVariantStatusBadgeDanger" },
+    { label: "info", text: "dsVariantStatusBadgeInfo" },
+  ],
+  related: ["status-dot", "count-chip", "queue-status-badge"],
   accessibility: "dsDocStatusBadgeA11y",
   preview: (
     <Preview>
@@ -176,9 +213,19 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "tone", type: union(TONES), default: '"neutral"', description: "dsPropStatusBadgeTone" },
+    {
+      name: "tone",
+      type: union(TONES),
+      default: '"neutral"',
+      description: "dsPropStatusBadgeTone",
+    },
     { name: "icon", type: "ReactNode", description: "dsPropStatusBadgeIcon" },
-    { name: "children", type: "ReactNode (required)", description: "dsPropChildren", required: true },
+    {
+      name: "children",
+      type: "ReactNode (required)",
+      description: "dsPropChildren",
+      required: true,
+    },
   ],
   guidelines: [
     {
@@ -196,6 +243,8 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
 
 export const COUNT_CHIP_DOC: ComponentDoc = {
   purpose: "dsDocCountChipPurpose",
+  usage: "dsDocCountChipUsage",
+  related: ["status-badge", "underline-nav"],
   accessibility: "dsDocCountChipA11y",
   preview: (
     <Preview>
@@ -210,7 +259,12 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "children", type: "ReactNode (required)", description: "dsPropCountChipChildren", required: true },
+    {
+      name: "children",
+      type: "ReactNode (required)",
+      description: "dsPropCountChipChildren",
+      required: true,
+    },
     { name: "className", type: "string", description: "dsPropClassName" },
   ],
 };
@@ -231,10 +285,23 @@ function AlertSamples() {
 
 export const ALERT_DOC: ComponentDoc = {
   purpose: "dsDocAlertPurpose",
+  usage: "dsDocAlertUsage",
+  variantNotes: [
+    { label: "default", text: "dsVariantAlertDefault" },
+    { label: "destructive", text: "dsVariantAlertDestructive" },
+    { label: "warning", text: "dsVariantAlertWarning" },
+    { label: "success", text: "dsVariantAlertSuccess" },
+  ],
+  related: ["toast", "alert-modal", "empty-state"],
   accessibility: "dsDocAlertA11y",
   preview: <AlertSamples />,
   props: [
-    { name: "variant", type: union(ALERT_VARIANTS), default: '"default"', description: "dsPropVariant" },
+    {
+      name: "variant",
+      type: union(ALERT_VARIANTS),
+      default: '"default"',
+      description: "dsPropVariant",
+    },
     { name: "AlertTitle", type: "component", description: "dsPropAlertAlerttitle" },
     { name: "AlertDescription", type: "component", description: "dsPropAlertAlertdescription" },
   ],
