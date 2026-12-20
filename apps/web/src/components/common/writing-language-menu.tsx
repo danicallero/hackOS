@@ -27,6 +27,7 @@ export function WritingLanguageMenu({
   translating = false,
   onTranslate,
   disabled = false,
+  size,
 }: {
   writing: Language;
   onWriting: (language: Language) => void;
@@ -35,6 +36,7 @@ export function WritingLanguageMenu({
   translating?: boolean;
   onTranslate?: () => void;
   disabled?: boolean;
+  size?: "xs";
 }) {
   const { t } = useLocale();
   return (
@@ -43,6 +45,7 @@ export function WritingLanguageMenu({
         <Button
           type="button"
           variant="ghost"
+          size={size}
           disabled={disabled}
           className="text-muted-foreground gap-1.5"
         >

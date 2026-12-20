@@ -5067,5 +5067,9 @@
   "dsDocSurfacePurpose": "The one container with a border, for content that is a unit on its own.",
   "dsDocSurfaceA11y": "Section is a landmark; give it an aria-label or heading.",
   "dsDocSurfaceDo1": "Use it for a unit that stands alone.",
-  "dsDocSurfaceDont1": "Nest surfaces inside surfaces."
+  "dsDocSurfaceDont1": "Nest surfaces inside surfaces.",
+  "dsDocLocalizedPurpose": "One text in Spanish, Galician and English, with the language picker inside the field.",
+  "dsDocLocalizedA11y": "The picker is a labelled menu button; the field carries the written language in lang.",
+  "dsDocLocalizedDo1": "Mark languages that already have text in the menu.",
+  "dsDocLocalizedDont1": "Put one field per language side by side."
 }

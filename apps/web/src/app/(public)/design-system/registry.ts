@@ -46,6 +46,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("alert", "Alert"),
   component("input", "Input"),
   component("textarea", "Textarea"),
+  component("localized-field", "LocalizedField"),
   component("select", "Select"),
   component("checkbox", "Checkbox"),
   component("switch", "Switch"),

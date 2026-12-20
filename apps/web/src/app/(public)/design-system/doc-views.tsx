@@ -18,6 +18,7 @@ import {
 import {
   CHECKBOX_DOC,
   INPUT_DOC,
+  LOCALIZED_FIELD_DOC,
   SEGMENTED_DOC,
   SELECT_DOC,
   SWITCH_DOC,
@@ -60,6 +61,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   alert: ALERT_DOC,
   input: INPUT_DOC,
   textarea: TEXTAREA_DOC,
+  "localized-field": LOCALIZED_FIELD_DOC,
   select: SELECT_DOC,
   checkbox: CHECKBOX_DOC,
   switch: SWITCH_DOC,

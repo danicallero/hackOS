@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { LocalizedField, type LocalizedValue } from "@/components/common/localized-field";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -109,6 +110,42 @@ function TextareaStates() {
     </div>
   );
 }
+
+function LocalizedDemo() {
+  const { t } = useLocale();
+  const [value, setValue] = useState<LocalizedValue>({
+    es: "Bienvenida",
+    gl: "",
+    en: "Welcome",
+  });
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Field label={t("name")}>
+        {(id) => <LocalizedField id={id} value={value} onChange={setValue} />}
+      </Field>
+      <Field label={t("notesLabel")}>
+        {(id) => <LocalizedField id={id} value={value} onChange={setValue} multiline />}
+      </Field>
+    </div>
+  );
+}
+
+export const LOCALIZED_FIELD_DOC: ComponentDoc = {
+  purpose: "dsDocLocalizedPurpose",
+  accessibility: "dsDocLocalizedA11y",
+  preview: (
+    <Preview>
+      <LocalizedDemo />
+    </Preview>
+  ),
+  props: [
+    { name: "value / onChange", type: "Record<es | gl | en, string>" },
+    { name: "multiline", type: "boolean", default: "false" },
+    { name: "initialLanguage", type: "es | gl | en", default: "es" },
+    { name: "invalid / disabled", type: "boolean" },
+  ],
+  guidelines: [{ do: { text: "dsDocLocalizedDo1" }, dont: { text: "dsDocLocalizedDont1" } }],
+};
 
 export const TEXTAREA_DOC: ComponentDoc = {
   purpose: "dsDocTextareaPurpose",

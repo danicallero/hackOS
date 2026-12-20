@@ -5067,5 +5067,9 @@
   "dsDocSurfacePurpose": "El único contenedor con borde, para contenido que es una unidad en sí.",
   "dsDocSurfaceA11y": "Section es un landmark; dale aria-label o encabezado.",
   "dsDocSurfaceDo1": "Úsalo para una unidad que se sostiene sola.",
-  "dsDocSurfaceDont1": "Anidar superficies dentro de superficies."
+  "dsDocSurfaceDont1": "Anidar superficies dentro de superficies.",
+  "dsDocLocalizedPurpose": "Un texto en español, gallego e inglés, con el selector de idioma dentro del campo.",
+  "dsDocLocalizedA11y": "El selector es un botón de menú con etiqueta; el campo lleva el idioma escrito en lang.",
+  "dsDocLocalizedDo1": "Marca en el menú los idiomas que ya tienen texto.",
+  "dsDocLocalizedDont1": "Poner un campo por idioma, uno al lado de otro."
 }
