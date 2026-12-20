@@ -172,7 +172,6 @@ function DiaryPage() {
         data={rows}
         getRowId={(row) => row.key}
         getRowHref={personHref}
-        getRowLabel={(row) => row.person?.displayName ?? t("diaryPersonUnavailable")}
         renderMobileRow={(row) => <PersonMobileRow row={row} t={t} nameOf={nameOf} />}
         loading={entries === null && !loadError}
         error={loadError ? { message: loadError, onRetry: load } : undefined}

@@ -218,7 +218,6 @@ export function AuditTable({
             : undefined
         }
         getRowHref={(r) => `/audit/${r.id}`}
-        getRowLabel={(r) => `${getActionLabel(r.action, t)} ${entityRef(r, t)}`}
         renderMobileRow={(r) => <AuditMobileRow row={r} />}
         empty={empty}
         filteredEmpty={filteredEmpty}

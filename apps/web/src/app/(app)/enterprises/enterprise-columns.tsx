@@ -3,12 +3,8 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { Column } from "@/components/common/data-table";
-import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
-import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PublicationCell } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
@@ -16,21 +12,15 @@ import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import { toast } from "@/lib/toast";
-import { type Enterprise, priorityFromText, websiteFromLabel, websiteLabel } from "./shared";
+import { type Enterprise, websiteLabel } from "./shared";
 
-export const ENTERPRISE_GRID = "enterprise";
 /** The website column leaves below 64 rem, so the rest fits without scrolling. */
-export const ENTERPRISE_TABLE_CLASS = "min-w-[48rem]";
-
-export type EnterprisePatch = Partial<Pick<Enterprise, "website" | "kind" | "priority">>;
-
-const KINDS = ["sponsor", "collaborator"] as const;
+export const ENTERPRISE_TABLE_CLASS = "min-w-[40rem]";
 
 const kindLabel = (t: Translate, kind: string) =>
   kind === "sponsor" ? t("enterpriseKindSponsor") : t("enterpriseKindCollaborator");
 
-const editHref = (enterprise: Enterprise) => `/enterprises/${enterprise.id}?tab=profile`;
+export const enterpriseHref = (enterprise: Enterprise) => `/enterprises/${enterprise.id}`;
 
 function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
   return (
@@ -51,27 +41,8 @@ function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
   );
 }
 
-function EnterpriseName({ enterprise }: { enterprise: Enterprise }) {
-  return (
-    <Link
-      href={`/enterprises/${enterprise.id}`}
-      className="focus-visible:ring-ring block truncate rounded-sm outline-none hover:underline focus-visible:ring-2"
-    >
-      {enterprise.name}
-    </Link>
-  );
-}
-
-export function buildEnterpriseColumns(
-  t: Translate,
-  onSave: (enterprise: Enterprise, patch: EnterprisePatch) => Promise<void>,
-): Column<Enterprise>[] {
-  const editor = (enterprise: Enterprise) => ({
-    grid: ENTERPRISE_GRID,
-    errorMessage: t("couldNotUpdateEnterprise"),
-    errorTitle: enterprise.name,
-  });
-
+/** docs/ui-standard.md §3: read-only cells; a field is changed in the company's record. */
+export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
   return [
     {
       id: "name",
@@ -81,82 +52,34 @@ export function buildEnterpriseColumns(
       cell: (e) => (
         <div className="flex min-w-0 items-center gap-3">
           <EnterpriseAvatar enterprise={e} />
-          <div className="min-w-0">
-            <EnterpriseName enterprise={e} />
-          </div>
+          <span className="min-w-0 truncate">{e.name}</span>
         </div>
       ),
     },
     {
       id: "website",
-      width: "w-[22%]",
+      width: "w-[24%]",
       header: t("colWebsite"),
       sortValue: (e) => websiteLabel(e.website).toLowerCase(),
       className: "text-muted-foreground @max-5xl:hidden",
       headerClassName: "@max-5xl:hidden",
-      editable: true,
-      cell: (e) => (
-        <InlineTextCell
-          {...editor(e)}
-          fieldLabel={t("colWebsite")}
-          value={websiteLabel(e.website)}
-          onSave={async (next) => {
-            if (next === websiteLabel(e.website)) return true;
-            const website = websiteFromLabel(next, e.website);
-            if (website === undefined) {
-              toast.error(t("invalidUrl"), e.name);
-              return false;
-            }
-            await onSave(e, { website });
-            return true;
-          }}
-        />
-      ),
+      cell: (e) => <span className="block truncate">{websiteLabel(e.website)}</span>,
     },
     {
       id: "kind",
       width: "w-36",
       header: t("enterpriseKindLabel"),
       sortValue: (e) => e.kind,
-      editable: true,
-      cell: (e) => (
-        <InlineSelectCell
-          {...editor(e)}
-          className="-mx-1"
-          fieldLabel={t("enterpriseKindLabel")}
-          value={e.kind}
-          options={[...KINDS]}
-          labelForOption={(kind) => kindLabel(t, kind)}
-          onSave={async (next) => {
-            await onSave(e, { kind: next as Enterprise["kind"] });
-            return true;
-          }}
-        />
-      ),
+      cell: (e) => kindLabel(t, e.kind),
     },
     {
       id: "priority",
       width: "w-24",
       header: t("priorityLabel"),
+      align: "right",
       sortValue: (e) => e.priority ?? Number.POSITIVE_INFINITY,
       className: "tabular-nums",
-      editable: true,
-      cell: (e) => (
-        <InlineTextCell
-          {...editor(e)}
-          fieldLabel={t("priorityLabel")}
-          value={e.priority === null ? "" : String(e.priority)}
-          onSave={async (next) => {
-            const priority = priorityFromText(next);
-            if (priority === undefined) {
-              toast.error(t("mustBePositiveWholeNumber"), t("priorityLabel"));
-              return false;
-            }
-            if (priority !== e.priority) await onSave(e, { priority });
-            return true;
-          }}
-        />
-      ),
+      cell: (e) => e.priority,
     },
     {
       id: "visibility",
@@ -197,22 +120,12 @@ function menuActions(
   ];
 }
 
-export function EnterpriseRowActions({
-  enterprise,
-  onVisibility,
-}: {
-  enterprise: Enterprise;
-  onVisibility: SetVisibility;
-}) {
-  const { t } = useLocale();
-  return (
-    <EditableRowActions
-      grid={ENTERPRISE_GRID}
-      name={enterprise.name}
-      href={editHref(enterprise)}
-      actions={menuActions(enterprise, t, onVisibility)}
-    />
-  );
+export function enterpriseRowActions(
+  enterprise: Enterprise,
+  t: Translate,
+  onVisibility: SetVisibility,
+): RowAction[] {
+  return menuActions(enterprise, t, onVisibility);
 }
 
 export function EnterpriseMobileRow({
@@ -227,21 +140,19 @@ export function EnterpriseMobileRow({
   onVisibility: SetVisibility;
 }) {
   const { t } = useLocale();
-  const router = useRouter();
   return (
     <MobileRow
       leading={<EnterpriseAvatar enterprise={enterprise} />}
-      title={<EnterpriseName enterprise={enterprise} />}
+      title={
+        <Link
+          href={enterpriseHref(enterprise)}
+          className="focus-visible:ring-ring block truncate rounded-sm outline-none hover:underline focus-visible:ring-2"
+        >
+          {enterprise.name}
+        </Link>
+      }
       name={enterprise.name}
-      actions={[
-        {
-          id: "edit",
-          label: t("edit"),
-          icon: <PencilIcon aria-hidden="true" />,
-          onSelect: () => router.push(editHref(enterprise)),
-        },
-        ...menuActions(enterprise, t, onVisibility),
-      ]}
+      actions={menuActions(enterprise, t, onVisibility)}
       trailing={dragHandle}
     >
       <span>{kindLabel(t, enterprise.kind)}</span>

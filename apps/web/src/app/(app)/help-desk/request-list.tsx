@@ -310,7 +310,6 @@ export function RequestTable({
         columns={columns}
         getRowId={(request) => String(request.id)}
         getRowHref={requestHref}
-        getRowLabel={(request) => `${t("helpDeskViewRequest")}: ${request.description}`}
         rowControl={
           audience === "helper"
             ? {

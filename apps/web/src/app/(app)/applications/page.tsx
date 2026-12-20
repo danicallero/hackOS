@@ -169,7 +169,6 @@ export default function ApplicationsPage() {
           loading={loading}
           error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
           getRowHref={(f) => `/applications/${f.id}`}
-          getRowLabel={(f) => f.name}
           renderMobileRow={(form) => {
             const status = windowState(form, t);
             return (

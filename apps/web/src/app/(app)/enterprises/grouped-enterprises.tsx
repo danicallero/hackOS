@@ -11,10 +11,10 @@ import { TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
-  ENTERPRISE_GRID,
   ENTERPRISE_TABLE_CLASS,
   EnterpriseMobileRow,
-  EnterpriseRowActions,
+  enterpriseHref,
+  enterpriseRowActions,
 } from "./enterprise-columns";
 import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "./shared";
 
@@ -27,7 +27,7 @@ function SortableEnterpriseRow({
   children,
 }: {
   id: string;
-  props: { className?: string; onClick?: () => void };
+  props: { className?: string; onClick?: (event: React.MouseEvent) => void };
   children: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -136,20 +136,13 @@ export function GroupedEnterprises({
               strategy={verticalListSortingStrategy}
             >
               <DataTable
-                grid={ENTERPRISE_GRID}
                 tableClassName={ENTERPRISE_TABLE_CLASS}
                 columns={tableColumns}
                 data={group.items}
                 getRowId={(e) => String(e.id)}
-                rowControl={{
-                  width: "w-36",
-                  cell: (e) => (
-                    <div className="flex items-center justify-end gap-1">
-                      <EnterpriseRowActions enterprise={e} onVisibility={onVisibility} />
-                      <RowHandle name={e.name} />
-                    </div>
-                  ),
-                }}
+                getRowHref={enterpriseHref}
+                rowActions={(e) => enterpriseRowActions(e, t, onVisibility)}
+                rowControl={{ width: "w-12", cell: (e) => <RowHandle name={e.name} /> }}
                 renderMobileRow={(e) => (
                   <SortableItem id={String(e.id)}>
                     {(drag) => (

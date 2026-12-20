@@ -192,7 +192,6 @@ export function AttendanceCertificatesTab() {
             options: universities.map((u) => ({ value: String(u.id), label: u.name })),
           },
         ]}
-        stackActionsWhenNarrow
         actions={
           <div className="flex flex-wrap gap-2">
             {(canExport || canExportActivities) && (
@@ -246,7 +245,6 @@ export function AttendanceCertificatesTab() {
         columns={columns}
         data={people}
         getRowId={(p) => String(p.userId)}
-        getRowLabel={personName}
         onRowClick={setPerson}
         renderMobileRow={(p) => (
           <MobileLinkRow title={personName(p)} onOpen={() => setPerson(p)}>

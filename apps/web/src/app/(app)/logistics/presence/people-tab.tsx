@@ -97,7 +97,6 @@ export function PeopleTab() {
         data={people}
         getRowId={(row) => String(row.userId)}
         getRowHref={href}
-        getRowLabel={fullName}
         renderMobileRow={(row) => (
           <MobileLinkRow title={fullName(row)} href={href(row)}>
             {row.email && <span>{row.email}</span>}

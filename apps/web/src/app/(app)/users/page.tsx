@@ -618,7 +618,6 @@ export default function UsersPage() {
           getRowId={(u) => String(u.id)}
           stateKey="users-list"
           getRowHref={(u) => `/users/${u.id}`}
-          getRowLabel={(u) => `${u.name ?? ""} ${u.surname ?? ""}`.trim() || u.email}
           renderMobileRow={(u) => (
             <UserMobileRow
               user={u}

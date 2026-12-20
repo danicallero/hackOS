@@ -256,7 +256,6 @@ export default function ProjectsPage() {
           </>
         )}
         getRowHref={(project) => `/projects/${project.id}`}
-        getRowLabel={(project) => project.name}
       />
       {total > 0 && (
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">

@@ -329,7 +329,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         sort={sort}
         onSortChange={changeSort}
         getRowId={(row) => `${row.source}:${row.id}`}
-        getRowLabel={recipientOf}
         onRowClick={setSelected}
         loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}

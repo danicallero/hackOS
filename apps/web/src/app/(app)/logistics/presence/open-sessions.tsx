@@ -68,7 +68,6 @@ export function OpenSessions({
         )}
         getRowId={(row) => `user:${row.userId}`}
         getRowHref={href}
-        getRowLabel={sessionName}
         renderMobileRow={(row) => (
           <MobileLinkRow title={sessionName(row)} href={href(row) ?? ""}>
             <span className="tabular-nums">{lastSignal(row)}</span>

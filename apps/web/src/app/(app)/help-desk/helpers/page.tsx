@@ -195,7 +195,6 @@ export default function HelpdeskPage() {
           columns={columns}
           getRowId={(helper) => String(helper.userId)}
           getRowHref={helperHref}
-          getRowLabel={(helper) => helper.displayName}
           loading={helpers.loading}
           error={
             helpers.error

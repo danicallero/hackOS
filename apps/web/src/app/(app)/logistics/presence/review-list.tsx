@@ -128,7 +128,6 @@ export function ReviewList({
             )}
             getRowId={(row) => row.id}
             getRowHref={href}
-            getRowLabel={(row) => row.name}
             rowControl={{ width: "w-40", cell: action }}
             renderMobileRow={(row) => {
               const target = href(row);

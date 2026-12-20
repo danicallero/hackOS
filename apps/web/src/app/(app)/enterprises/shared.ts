@@ -33,26 +33,6 @@ export function websiteLabel(website: string | null): string {
   return website?.replace(URL_SCHEME, "") ?? "";
 }
 
-/** The URL for a website typed without its scheme: null clears it, undefined is not a URL. */
-export function websiteFromLabel(
-  label: string,
-  previous: string | null,
-): string | null | undefined {
-  const text = label.trim();
-  if (!text) return null;
-  const url = URL_SCHEME.test(text)
-    ? text
-    : `${previous?.match(URL_SCHEME)?.[0] ?? "https://"}${text}`;
-  return !/\s/.test(url) && URL.canParse(url) ? url : undefined;
-}
-
-/** Null clears the priority, undefined is not a positive whole number. */
-export function priorityFromText(value: string): number | null | undefined {
-  const text = value.trim();
-  if (!text) return null;
-  return /^[1-9]\d*$/.test(text) ? Number(text) : undefined;
-}
-
 /** Mirror of sponsors/schemas.ts LOGO_CONTENT_TYPES — accepted logo MIME types. */
 export const LOGO_CONTENT_TYPES = [
   "image/png",

@@ -296,7 +296,6 @@ export default function ReviewsOverviewPage() {
         data={reviews}
         getRowId={(r) => String(r.entryId)}
         getRowHref={reviewHref}
-        getRowLabel={(r) => r.repoName}
         renderMobileRow={(r) => (
           <MobileLinkRow title={r.repoName} href={reviewHref(r)}>
             <span>{r.challengeTitle}</span>

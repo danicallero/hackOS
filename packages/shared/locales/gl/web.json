@@ -267,6 +267,7 @@
   "tablePagination": "Paxinación da táboa",
   "paginationSummary": "{start}–{end} de {total}. Páxina {page} de {pages}.",
   "selectionCount": "{count} filas seleccionadas",
+  "clearSelection": "Anular selección",
   "retry": "Tentar de novo",
   "staleDataNotice": "Mostrando os últimos datos cargados. Non se puido actualizar.",
   "couldNotLoadEnterprise": "Non se puido cargar esta empresa.",

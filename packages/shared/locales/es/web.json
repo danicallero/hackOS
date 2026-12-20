@@ -267,6 +267,7 @@
   "tablePagination": "Paginación de la tabla",
   "paginationSummary": "{start}–{end} de {total}. Página {page} de {pages}.",
   "selectionCount": "{count} filas seleccionadas",
+  "clearSelection": "Anular selección",
   "retry": "Reintentar",
   "staleDataNotice": "Mostrando los últimos datos cargados. No se pudo actualizar.",
   "couldNotLoadEnterprise": "No se pudo cargar esta empresa.",

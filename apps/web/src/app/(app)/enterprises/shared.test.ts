@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  type Enterprise,
-  groupEnterprises,
-  moveEnterprise,
-  priorityFromText,
-  websiteFromLabel,
-} from "./shared";
+import { type Enterprise, groupEnterprises, moveEnterprise } from "./shared";
 
 describe("groupEnterprises (H45)", () => {
   const e = (
@@ -30,25 +24,6 @@ describe("groupEnterprises (H45)", () => {
       [2, ["Beta", "Alpha", "Zed"]],
       [null, ["Loose"]],
     ]);
-  });
-});
-
-describe("inline enterprise fields (H43, H44)", () => {
-  it("completes a website typed without its scheme", () => {
-    expect(websiteFromLabel(" acme.example.com ", null)).toBe("https://acme.example.com");
-    expect(websiteFromLabel("acme.example.com/jobs", "http://acme.example.com")).toBe(
-      "http://acme.example.com/jobs",
-    );
-    expect(websiteFromLabel("http://acme.example.com", null)).toBe("http://acme.example.com");
-    expect(websiteFromLabel("  ", "https://acme.example.com")).toBeNull();
-    expect(websiteFromLabel("not a website", null)).toBeUndefined();
-  });
-
-  it("accepts only positive whole priorities", () => {
-    expect(priorityFromText(" 3 ")).toBe(3);
-    expect(priorityFromText("")).toBeNull();
-    for (const invalid of ["0", "-1", "1.5", "first"])
-      expect(priorityFromText(invalid)).toBeUndefined();
   });
 });
 
