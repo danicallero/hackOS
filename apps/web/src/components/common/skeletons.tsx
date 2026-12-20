@@ -361,7 +361,16 @@ export function SkeletonCell({ meta = false }: { meta?: boolean }) {
   );
 }
 
-/** A name that is still arriving, inside a line of text. */
+/** A name that is still arriving, inside a line of text; a span, so it is valid inside a paragraph. */
 export function SkeletonInline({ className }: { className?: string }) {
-  return <Skeleton className={cn("inline-block h-[1lh] w-40 align-middle", className)} />;
+  return (
+    <span
+      data-slot="skeleton"
+      aria-hidden="true"
+      className={cn(
+        "skeleton-shimmer inline-block h-[1lh] w-40 rounded-control bg-accent align-middle",
+        className,
+      )}
+    />
+  );
 }
