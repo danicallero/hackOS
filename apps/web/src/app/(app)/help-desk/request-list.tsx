@@ -252,7 +252,7 @@ export function RequestTable({
       empty={
         filtered ? (
           <EmptyState
-            art="none"
+            art="filters"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={clear}>

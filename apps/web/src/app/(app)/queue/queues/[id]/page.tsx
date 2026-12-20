@@ -298,7 +298,7 @@ export default function QueueDetailPage() {
             </div>
           ) : filteredEntries.length === 0 ? (
             <EmptyState
-              art="none"
+              art="filters"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setSearch("")}>

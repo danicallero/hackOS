@@ -253,7 +253,7 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
           )}
           {shownCount === 0 && filtered ? (
             <EmptyState
-              art="none"
+              art="filters"
               title={t("noFilteredResults")}
               action={
                 <Button variant="outline" onClick={clear}>
