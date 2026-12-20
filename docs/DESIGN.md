@@ -1301,6 +1301,13 @@ Calibration examples:
 | Generic "Pending" on an offline scan | "Saved on this device" |
 | "Nothing to show" | Contextual: "No users", "No applications", "No results" |
 | "Turn off" on mandatory queue alerts | Locked "Always on" row |
+| "Waiting room (2)", "Teams in queue: 4" as headings | Title plus a `CountChip` |
+| "Showing the first 511, refine your search" under a list title | Pagination footer "1–50 of 574" |
+| "Notes about this user…" as the placeholder of a field labelled Notes | No placeholder; placeholders only give an example |
+| "Use these when the participant does not want a Wallet pass" under a QR section | Omit; the section title says what it is |
+| "No passes yet" + "No meal or workshop passes scanned" | Keep only the empty-state title |
+| A danger zone line repeating the confirmation's consequence | The consequence lives only in the `AlertModal` |
+| An API message shown as the error text ("At most 500 slots…") | A translated cause; no Retry for a 4xx (R038) |
 
 ### Event time
 
@@ -1943,7 +1950,8 @@ The system never does these. Treat a diff that introduces one as a bug:
    no hover-only data.
 9. No color-alone state communication, and no toast-only critical failures.
 10. No descriptions that restate the title or enumerate visible content;
-   no "Soon" badges as attention devices.
+   no "Soon" badges as attention devices; no counts written as sentences
+   (use `CountChip`) and no instructions in placeholders.
 11. No UI that makes a locally queued scan look server-confirmed, or an
     internal decision look communicated.
 
