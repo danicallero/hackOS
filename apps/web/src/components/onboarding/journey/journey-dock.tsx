@@ -103,7 +103,7 @@ export function DockRow({
           ))}
         </div>
       )}
-      <div className="ml-auto flex min-w-48 flex-1 justify-end gap-2 lg:flex-none">
+      <div className="ml-auto flex min-w-48 flex-auto justify-end gap-2 lg:flex-none">
         {onBack && (
           <IconButton
             type="button"
@@ -111,7 +111,8 @@ export function DockRow({
             label={t("onboardingBack")}
             disabled={pending}
             onClick={onBack}
-            className="shrink-0"
+            // Back pairs with the primary, so it takes the primary's height, not the icon default.
+            className="size-(--control-height-prominent) shrink-0"
           >
             <CaretLeftIcon aria-hidden="true" weight="bold" />
           </IconButton>
@@ -126,7 +127,8 @@ export function DockRow({
             disabled={primary.disabled}
             onClick={primary.onClick}
             {...(primary.form ? { [SAVE_SHORTCUT_ATTR]: pending ? "saving" : "unsaved" } : {})}
-            className="min-w-0 flex-1 text-base lg:min-w-48 lg:flex-none"
+            // Sized from its label, so a long one wraps the row instead of being clipped.
+            className="flex-auto text-base lg:min-w-48 lg:flex-none"
           >
             {primary.label}
           </Button>
