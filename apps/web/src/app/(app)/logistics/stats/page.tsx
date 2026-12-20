@@ -3,10 +3,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { FlagCheckeredIcon } from "@phosphor-icons/react/dist/csr/FlagCheckered";
-import { PulseIcon } from "@phosphor-icons/react/dist/csr/Pulse";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -14,8 +10,6 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageToolbar } from "@/components/common/page-toolbar";
-import { SectionNavigation } from "@/components/common/section-navigation";
-import { StatisticsExportPanel } from "@/components/exports/statistics-export-panel";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -29,6 +23,7 @@ import { useUrlTab } from "@/lib/url-tab";
 import { AfterPanel } from "./after-panel";
 import { BeforePanels } from "./before-panels";
 import { DuringPanel } from "./during-panel";
+import { StatsExportMenu } from "./export-menu";
 import {
   type ApplicationStats,
   type DataPhase,
@@ -37,14 +32,14 @@ import {
   type StatisticsScope,
   type StatisticsScopesResponse,
 } from "./model";
+import { PhaseNav } from "./phase-nav";
 import { StatisticsToolbar } from "./statistics-toolbar";
 import { StatsVisibility } from "./stats-visibility";
-import { PHASE_TOPICS, TopicSwitch } from "./topic-tabs";
 
 const PHASE_VIEWS = [
-  { phase: "before", label: "phaseBefore", icon: CalendarDotsIcon },
-  { phase: "during", label: "phaseDuring", icon: PulseIcon },
-  { phase: "after", label: "phaseAfter", icon: FlagCheckeredIcon },
+  { phase: "before", label: "phaseBefore" },
+  { phase: "during", label: "phaseDuring" },
+  { phase: "after", label: "phaseAfter" },
 ] as const;
 
 const LOGISTICS_EVENTS = [
@@ -104,8 +99,6 @@ export default function LogisticsStatsPage() {
   const [beforeError, setBeforeError] = useState<string | null>(null);
   const beforeRequest = useRef(0);
   const [editMode, setEditMode] = useState(false);
-  const [topicByPhase, setTopicByPhase] = useState<Partial<Record<DataPhase, string>>>({});
-  const topic = topicByPhase[activePhase] ?? PHASE_TOPICS[activePhase][0]?.value ?? "";
   const [hours, setHours] = useState<PresenceHours[]>([]);
   const [afterLoading, setAfterLoading] = useState(false);
   const [afterError, setAfterError] = useState<string | null>(null);
@@ -239,65 +232,63 @@ export default function LogisticsStatsPage() {
   return (
     <PageLayout width="workspace">
       <div className="flex flex-col gap-(--page-section-gap)">
-        <PageHeader
-          title={t("logisticsStats")}
-          nav={
-            canGeneralStats ? (
-              <SectionNavigation
-                label={t("eventPhaseLabel")}
-                items={PHASE_VIEWS.map((view) => ({
-                  href: `/logistics/stats?tab=${view.phase}`,
-                  label: t(view.label),
-                  icon: view.icon,
-                  current: view.phase === activePhase,
-                }))}
-              />
-            ) : undefined
-          }
-          secondaryActions={
-            <>
-              {activePhase === "before" &&
-                (isMobile ? (
-                  <IconButton
-                    variant={editMode ? "secondary" : "outline"}
-                    label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
-                    aria-pressed={editMode}
-                    onClick={() => setEditMode(!editMode)}
-                  >
-                    <SquaresFourIcon aria-hidden="true" />
-                  </IconButton>
-                ) : (
-                  <Button
-                    variant={editMode ? "secondary" : "outline"}
-                    size="default"
-                    aria-pressed={editMode}
-                    onClick={() => setEditMode(!editMode)}
-                  >
-                    <SquaresFourIcon aria-hidden="true" />
-                    {t(editMode ? "finishCustomizePanel" : "customizePanel")}
-                  </Button>
-                ))}
-              {canExport && !isMobile && <StatisticsExportPanel />}
-            </>
-          }
-          mobileAction={
-            isMobile && canExport ? (
-              <StatisticsExportPanel
-                trigger={
-                  <IconButton variant="outline" label={t("export")}>
-                    <DownloadSimpleIcon aria-hidden="true" />
-                  </IconButton>
-                }
-              />
-            ) : undefined
-          }
-        />
-        <PageToolbar label={t("pageDataControls")}>
-          <TopicSwitch
-            phase={activePhase}
-            value={topic}
-            onChange={(next) => setTopicByPhase((current) => ({ ...current, [activePhase]: next }))}
+        <div className="space-y-3">
+          <PageHeader
+            title={t("logisticsStats")}
+            secondaryActions={
+              <>
+                {activePhase === "before" &&
+                  (isMobile ? (
+                    <IconButton
+                      variant={editMode ? "secondary" : "outline"}
+                      label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                      aria-pressed={editMode}
+                      onClick={() => setEditMode(!editMode)}
+                    >
+                      <SquaresFourIcon aria-hidden="true" />
+                    </IconButton>
+                  ) : (
+                    <Button
+                      variant={editMode ? "secondary" : "outline"}
+                      size="default"
+                      aria-pressed={editMode}
+                      onClick={() => setEditMode(!editMode)}
+                    >
+                      <SquaresFourIcon aria-hidden="true" />
+                      {t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                    </Button>
+                  ))}
+                {!isMobile && (
+                  <StatsExportMenu
+                    statistics={canExport}
+                    attendance={activePhase === "after"}
+                    compact={false}
+                  />
+                )}
+              </>
+            }
+            mobileAction={
+              isMobile ? (
+                <StatsExportMenu
+                  statistics={canExport}
+                  attendance={activePhase === "after"}
+                  compact
+                />
+              ) : undefined
+            }
           />
+          {canGeneralStats && (
+            <PhaseNav
+              label={t("eventPhaseLabel")}
+              items={PHASE_VIEWS.map((view) => ({
+                href: `/logistics/stats?tab=${view.phase}`,
+                label: t(view.label),
+                current: view.phase === activePhase,
+              }))}
+            />
+          )}
+        </div>
+        <PageToolbar label={t("pageDataControls")} className="empty:hidden">
           <StatisticsToolbar
             activePhase={activePhase}
             scopes={scopes}
@@ -330,11 +321,10 @@ export default function LogisticsStatsPage() {
             </>
           )}
           {activePhase === "during" && (
-            <DuringPanel stats={liveStats} mealPlans={mealPlans.data?.meals ?? []} topic={topic} />
+            <DuringPanel stats={liveStats} mealPlans={mealPlans.data?.meals ?? []} />
           )}
           {activePhase === "after" && (
             <AfterPanel
-              topic={topic}
               stats={liveStats.data}
               applicationStats={applicationStats}
               hours={hours}

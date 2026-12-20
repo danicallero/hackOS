@@ -100,6 +100,8 @@ at once, toast with Undo. Main column sections are `PageSection`s.
 - `Surface` is the only bordered box, for an independent object (a judging
   pane, a ticket, a scanner, a chart). No box inside a box.
 
+**Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
+
 **Status.**
 - `StatusBadge` for state that changes: regular weight, coloured dot, from
   one tone map per domain.

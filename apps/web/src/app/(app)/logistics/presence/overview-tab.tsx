@@ -3,7 +3,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
-import { StatCard } from "@/components/common/stat-card";
+import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -60,43 +60,46 @@ export function OverviewTab() {
     query: { error: unknown; refetch: () => void },
     fallback = t("attendanceDataUnavailable"),
   ) => queryLoadError(query.error, t, fallback, query.refetch);
-  const footer = (error: ReturnType<typeof loadError>) => error && <ContextualError {...error} />;
   const sessionsError = loadError(sessions);
   const repairsError = loadError(repairs);
   const openSessions = sessions.data ?? [];
   const review = reviewItems(repairs.data ?? [], openSessions);
-  const reviewKnown = Boolean(repairs.data && sessions.data);
   const refresh = () => {
     estimate.refetch();
     sessions.refetch();
   };
 
+  const accreditationError = loadError(accreditation, t("couldNotLoadStatistics"));
+  const estimateError = loadError(estimate);
+  const figures: Kpi[] = [
+    ...(canAccredit
+      ? [
+          {
+            id: "accredited",
+            label: t("accredited"),
+            value: accreditation.data?.reduce((total, item) => total + item.count, 0) ?? "—",
+            href: "/logistics/presence?tab=people",
+          },
+        ]
+      : []),
+    ...(canReadPresence
+      ? [
+          {
+            id: "present",
+            label: t("presentEstimate"),
+            value: estimate.data?.presentCount ?? "—",
+            context: estimate.connected ? undefined : t("reconnectsAutomatically"),
+            href: canScanDoor ? "/logistics/presence?tab=hours" : undefined,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {canAccredit && (
-          <StatCard
-            label={t("accredited")}
-            value={accreditation.data?.reduce((total, item) => total + item.count, 0) ?? "—"}
-            footer={footer(loadError(accreditation, t("couldNotLoadStatistics")))}
-          />
-        )}
-        {canReadPresence && (
-          <>
-            <StatCard
-              label={t("presentEstimate")}
-              value={estimate.data?.presentCount ?? "—"}
-              hint={estimate.connected ? undefined : t("reconnectsAutomatically")}
-              footer={footer(loadError(estimate))}
-            />
-            <StatCard
-              label={t("toReview")}
-              value={reviewKnown ? review.length : "—"}
-              tone={review.length > 0 ? "warning" : undefined}
-            />
-          </>
-        )}
-      </div>
+      <KpiStrip label={t("logisticsOverview")} items={figures} />
+      {canAccredit && accreditationError && <ContextualError {...accreditationError} />}
+      {canReadPresence && estimateError && <ContextualError {...estimateError} />}
       {canReadPresence && (
         <>
           <ReviewList

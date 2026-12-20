@@ -1,14 +1,10 @@
 "use client";
 
-import { BowlFoodIcon } from "@phosphor-icons/react/dist/csr/BowlFood";
-import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
-import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import { SignInIcon } from "@phosphor-icons/react/dist/csr/SignIn";
 import { useState } from "react";
+import { ChartPanel } from "@/components/common/chart-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { EmptyState } from "@/components/common/empty-state";
+import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { StatCard } from "@/components/common/stat-card";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
 import { ActivityStatisticsDetail } from "./activity-statistics-detail";
@@ -17,9 +13,8 @@ import { ChartCard } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
 import { errorMessage, FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
-import { StatPanel } from "./stat-panel";
 import { StatsChart, type StatsChartType } from "./stats-chart";
-import { TopicContent } from "./topic-tabs";
+import { TopicSections } from "./topic-sections";
 
 interface LiveStatsState {
   data: LogisticsStats | null;
@@ -31,10 +26,8 @@ interface LiveStatsState {
 export function DuringPanel({
   stats,
   mealPlans = [],
-  topic,
 }: {
   stats: LiveStatsState;
-  topic: string;
   /** #933: planned sponsor headcounts, keyed into the meal rows by activity. */
   mealPlans?: MealPlanSummary[];
 }) {
@@ -103,7 +96,7 @@ export function DuringPanel({
       id: "planned",
       header: t("columnPlanned"),
       align: "right",
-      cell: (row) => planByMeal.get(row.activityId)?.attending ?? "—",
+      cell: (row) => planByMeal.get(row.activityId)?.attending ?? "",
       sortValue: (row) => planByMeal.get(row.activityId)?.attending ?? -1,
     },
     {
@@ -158,41 +151,45 @@ export function DuringPanel({
   const served = data?.meals.reduce((sum, meal) => sum + meal.served, 0);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard
-          label={t("accredited")}
-          value={data?.accreditedCount ?? "—"}
-          icon={SealCheckIcon}
-          hint={
-            notLive ??
-            (expected > 0
-              ? t("shareOfExpected", { share: share(accredited, expected), count: expected })
-              : undefined)
-          }
-        />
-        <StatCard
-          label={t("presentEstimate")}
-          value={data?.currentlyPresent ?? "—"}
-          icon={SignInIcon}
-          hint={
-            accredited > 0
-              ? t("shareOfAccredited", { share: share(present, accredited) })
-              : undefined
-          }
-        />
-        <StatCard label={t("mealsServed")} value={served ?? "—"} icon={BowlFoodIcon} />
-        <StatCard
-          label={t("submittedProjects")}
-          value={data?.projects?.total ?? "—"}
-          icon={FolderIcon}
-        />
-      </div>
-      <TopicContent
-        active={topic}
+    <div className="space-y-8">
+      <KpiStrip
+        label={t("phaseDuring")}
+        items={[
+          {
+            id: "accredited",
+            label: t("accredited"),
+            value: data?.accreditedCount ?? "—",
+            href: "/logistics/presence?tab=people",
+            context:
+              notLive ??
+              (expected > 0
+                ? t("shareOfExpected", { share: share(accredited, expected), count: expected })
+                : undefined),
+          },
+          {
+            id: "present",
+            label: t("presentEstimate"),
+            value: data?.currentlyPresent ?? "—",
+            href: "/logistics/presence?tab=hours",
+            context:
+              accredited > 0
+                ? t("shareOfAccredited", { share: share(present, accredited) })
+                : undefined,
+          },
+          { id: "meals", label: t("mealsServed"), value: served ?? "—", href: "#meals" },
+          {
+            id: "projects",
+            label: t("submittedProjects"),
+            value: data?.projects?.total ?? "—",
+            href: "/projects",
+          },
+        ]}
+      />
+      <TopicSections
+        phase="during"
         topics={{
           people: (
-            <>
+            <div className="space-y-4">
               <DataTable
                 columns={roleColumns}
                 data={roles}
@@ -222,7 +219,7 @@ export function DuringPanel({
                 onChartTypeChange={setHourlyChart}
                 state={<Freshness kind={freshness} />}
               />
-            </>
+            </div>
           ),
           meals: (
             <DataTable
@@ -273,17 +270,16 @@ export function DuringPanel({
             />
           ),
           projects: (
-            <StatPanel title={t("projectsByChallenge")}>
-              {challenges.length > 0 ? (
-                <StatsChart
-                  type="flow"
-                  title={t("projectCount", { count: data?.projects?.total ?? 0 })}
-                  data={challenges}
-                />
-              ) : (
-                <EmptyState inline title={t("noChallengesYet")} />
-              )}
-            </StatPanel>
+            <ChartPanel
+              title={t("projectsByChallenge")}
+              empty={challenges.length > 0 ? null : t("noChallengesYet")}
+            >
+              <StatsChart
+                type="flow"
+                title={t("projectCount", { count: data?.projects?.total ?? 0 })}
+                data={challenges}
+              />
+            </ChartPanel>
           ),
         }}
       />

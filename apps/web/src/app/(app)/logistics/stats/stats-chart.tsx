@@ -27,7 +27,6 @@ import type { ComposeOption, ECElementEvent, EChartsType } from "echarts/core";
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocale } from "@/lib/i18n";
 
 /** `globe` is rendered by `CityGlobe`, never by `StatsChart`. */
 export type StatsChartType = "bar" | "pie" | "line" | "globe";
@@ -82,12 +81,20 @@ echarts.use([
   TooltipComponent,
 ]);
 
+/** The chart's series, which are shown, and how to toggle one. */
+export interface ChartLegend {
+  names: string[];
+  selected: Record<string, boolean>;
+  toggle: (name: string) => void;
+}
+
 export function StatsChart({
   data,
   type,
   title,
   height,
   note,
+  onLegendChange,
 }: {
   data: StatsChartDatum[];
   type: PlotChartType;
@@ -95,8 +102,9 @@ export function StatsChart({
   height?: number | string;
   /** A line between the chart and its data, e.g. what the chart leaves out. */
   note?: React.ReactNode;
+  /** Receives the series the reader can show or hide, so a menu can offer them by keyboard. */
+  onLegendChange?: (legend: ChartLegend) => void;
 }) {
-  const { t } = useLocale();
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const selectedRef = useRef<Record<string, boolean>>({});
   const legendNames = useMemo(
@@ -190,6 +198,14 @@ export function StatsChart({
     };
   }, [data, legendNames, title, type]);
 
+  useEffect(() => {
+    onLegendChange?.({
+      names: type === "flow" ? [] : legendNames,
+      selected,
+      toggle: (name) => chartInstance.current?.dispatchAction({ type: "legendToggleSelect", name }),
+    });
+  }, [legendNames, onLegendChange, selected, type]);
+
   return (
     <div className="@container min-w-0">
       <div
@@ -208,37 +224,15 @@ export function StatsChart({
         />
       </div>
       {note}
-      <details className="mt-2 text-sm">
-        <summary className="button-interaction text-muted-foreground cursor-pointer rounded px-1 py-1 text-xs">
-          {t("statsChartData")}
-        </summary>
-        <fieldset className="mt-2 min-w-0 space-y-2" hidden={type === "flow"}>
-          <legend className="sr-only">{title}</legend>
-          {legendNames.map((name) => (
-            <label key={name} className="flex items-start gap-2 py-1">
-              <input
-                type="checkbox"
-                className="mt-1 shrink-0"
-                checked={selected[name] !== false}
-                onChange={() =>
-                  chartInstance.current?.dispatchAction({ type: "legendToggleSelect", name })
-                }
-              />
-              <span className="min-w-0 break-words">{name}</span>
-            </label>
-          ))}
-        </fieldset>
-        <ul aria-label={title} className="mt-3 space-y-1">
-          {data.map((row) => (
-            <li key={`${row.series ?? ""}:${row.label}`} className="break-words">
-              {row.series ? `${row.series}: ${row.label}` : row.label}: {row.n}
-              {row.daily !== undefined && (
-                <small className="text-muted-foreground ml-2">+{row.daily}</small>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
+      {/* The plotted values for assistive technology; the chart itself is an image. */}
+      <ul aria-label={title} className="sr-only">
+        {data.map((row) => (
+          <li key={`${row.series ?? ""}:${row.label}`}>
+            {row.series ? `${row.series}: ${row.label}` : row.label}: {row.n}
+            {row.daily !== undefined && ` (+${row.daily})`}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

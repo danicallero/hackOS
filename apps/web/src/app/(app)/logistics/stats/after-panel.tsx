@@ -1,24 +1,17 @@
 "use client";
 
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { PercentIcon } from "@phosphor-icons/react/dist/csr/Percent";
-import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useMemo, useState } from "react";
-import { StatCard } from "@/components/common/stat-card";
-import { Button } from "@/components/ui/button";
-import { API_URL } from "@/lib/env";
+import { KpiStrip } from "@/components/common/kpi-strip";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, PresenceHours } from "@/lib/logistics";
-import { ChartCard } from "./chart-card";
+import { ChartGrid } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { hoursDistributionRows, hoursSummary } from "./event-series";
 import { Freshness } from "./freshness";
 import type { ApplicationStats } from "./model";
-import { StaffRankingSection } from "./staff-ranking";
+import { StaffRanking } from "./staff-ranking";
 import type { StatsChartType } from "./stats-chart";
-import { TopicContent } from "./topic-tabs";
+import { TopicSections } from "./topic-sections";
 
 /**
  * H27: after the event — evidence of participation and achievement: the
@@ -31,9 +24,7 @@ export function AfterPanel({
   hours,
   loading,
   error,
-  topic,
 }: {
-  topic: string;
   stats: LogisticsStats | null;
   applicationStats: ApplicationStats | null;
   hours: PresenceHours[];
@@ -62,99 +53,97 @@ export function AfterPanel({
   const hoursLoaded = !loading && !error;
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard
-          label={t("confirmed")}
-          value={confirmed ?? "—"}
-          icon={SealCheckIcon}
-          tone="info"
-        />
-        <StatCard label={t("accredited")} value={stats ? accredited : "—"} icon={UsersIcon} />
-        <StatCard
-          label={t("attendedStat")}
-          value={hoursLoaded ? summary.attended : "—"}
-          icon={UsersIcon}
-          tone="success"
-        />
-        <StatCard
-          label={t("attendanceRate")}
-          value={hoursLoaded && attendanceRate !== null ? `${attendanceRate}%` : "—"}
-          icon={PercentIcon}
-          tone="success"
-        />
-        <StatCard
-          label={t("averageHoursOnSite")}
-          value={
-            hoursLoaded && summary.averageHours !== null
-              ? t("hoursShort", { value: summary.averageHours.toFixed(1) })
-              : "—"
-          }
-          hint={
-            hoursLoaded
+    <div className="space-y-8">
+      <KpiStrip
+        label={t("phaseAfter")}
+        items={[
+          { id: "confirmed", label: t("confirmed"), value: confirmed ?? "—" },
+          {
+            id: "accredited",
+            label: t("accredited"),
+            value: stats ? accredited : "—",
+            href: "/logistics/presence?tab=people",
+          },
+          {
+            id: "attended",
+            label: t("attendedStat"),
+            value: hoursLoaded ? summary.attended : "—",
+            href: "/logistics/presence?tab=hours",
+          },
+          {
+            id: "rate",
+            label: t("attendanceRate"),
+            value: hoursLoaded && attendanceRate !== null ? `${attendanceRate}%` : "—",
+          },
+          {
+            id: "hours",
+            label: t("averageHoursOnSite"),
+            value:
+              hoursLoaded && summary.averageHours !== null
+                ? t("hoursShort", { value: summary.averageHours.toFixed(1) })
+                : "—",
+            context: hoursLoaded
               ? `${t("totalHours")}: ${t("hoursShort", { value: Math.round(summary.totalHours) })}`
-              : undefined
-          }
-          icon={ClockIcon}
-        />
-      </div>
-      <TopicContent
-        active={topic}
+              : undefined,
+            href: "/logistics/presence?tab=hours",
+          },
+        ]}
+      />
+      <TopicSections
+        phase="after"
         topics={{
           participation: (
-            <div className="grid gap-4 xl:grid-cols-2">
-              <ChartCard
-                title={t("participationFunnel")}
-                rows={funnelRows}
-                chartType={funnelChart}
-                onChartTypeChange={setFunnelChart}
-              />
-              <ChartCard
-                title={t("hoursPerPerson")}
-                rows={hoursDistributionRows(hours)}
-                chartType={hoursChart}
-                onChartTypeChange={setHoursChart}
-                state={<Freshness kind={error ? "incomplete" : "estimated"} />}
-              />
-              <ChartCard
-                title={t("accreditedByRole")}
-                rows={charts.roles}
-                chartType={roleChart}
-                onChartTypeChange={setRoleChart}
-              />
-              <ChartCard
-                title={t("hourlyFlow")}
-                rows={charts.hourly}
-                chartType={hourlyChart}
-                onChartTypeChange={setHourlyChart}
-              />
-            </div>
+            <ChartGrid
+              charts={[
+                {
+                  title: t("participationFunnel"),
+                  rows: funnelRows,
+                  chartType: funnelChart,
+                  onChartTypeChange: setFunnelChart,
+                },
+                {
+                  title: t("hoursPerPerson"),
+                  rows: hoursDistributionRows(hours),
+                  chartType: hoursChart,
+                  onChartTypeChange: setHoursChart,
+                  state: <Freshness kind={error ? "incomplete" : "estimated"} />,
+                },
+                {
+                  title: t("accreditedByRole"),
+                  rows: charts.roles,
+                  chartType: roleChart,
+                  onChartTypeChange: setRoleChart,
+                },
+                {
+                  title: t("hourlyFlow"),
+                  rows: charts.hourly,
+                  chartType: hourlyChart,
+                  onChartTypeChange: setHourlyChart,
+                },
+              ]}
+            />
           ),
           activities: (
-            <div className="grid gap-4 xl:grid-cols-2">
-              <ChartCard
-                title={t("mealsServed")}
-                rows={charts.meals}
-                chartType={mealChart}
-                onChartTypeChange={setMealChart}
-              />
-              <ChartCard
-                title={t("activityAttendance")}
-                rows={charts.activities}
-                chartType={activityChart}
-                onChartTypeChange={setActivityChart}
-              />
-            </div>
+            <ChartGrid
+              charts={[
+                {
+                  title: t("mealsServed"),
+                  rows: charts.meals,
+                  chartType: mealChart,
+                  onChartTypeChange: setMealChart,
+                },
+                {
+                  title: t("activityAttendance"),
+                  rows: charts.activities,
+                  chartType: activityChart,
+                  onChartTypeChange: setActivityChart,
+                },
+              ]}
+            />
           ),
-          team: <StaffRankingSection />,
+          team: <StaffRanking />,
         }}
       />
-      <Button asChild variant="outline">
-        <a href={`${API_URL}/api/exports/attendance.csv`}>
-          <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-          {t("exportAttendance")}
-        </a>
-      </Button>
     </div>
   );
 }

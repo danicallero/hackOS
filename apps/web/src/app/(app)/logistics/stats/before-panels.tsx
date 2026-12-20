@@ -23,6 +23,7 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChartPanel, type PanelTone as StatTone } from "@/components/common/chart-panel";
 import {
   DragHandle,
   dragOverlayDropAnimation,
@@ -30,7 +31,7 @@ import {
 } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import type { StatTone } from "@/components/common/stat-card";
+import { KpiStrip } from "@/components/common/kpi-strip";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,7 +51,6 @@ import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
 import { FunnelSummary } from "./funnel-summary";
 import type { ApplicationStats } from "./model";
-import { StatPanel } from "./stat-panel";
 import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
   defaultStatsChartType,
@@ -323,8 +323,36 @@ export function BeforePanels({
     );
   };
 
+  const overview = stats?.overview;
+  const rate =
+    overview?.confirmation_rate != null ? Math.round(overview.confirmation_rate * 100) : null;
   return (
     <div className="@container space-y-5">
+      {overview && (
+        <KpiStrip
+          label={t("statisticsOverviewPanel")}
+          items={[
+            {
+              id: "rate",
+              label: t("confirmationRate"),
+              value: rate === null ? "—" : `${rate}%`,
+            },
+            {
+              id: "time",
+              label: t("averageConfirmationTime"),
+              value: hours(
+                overview.average_confirmation_time_hours ?? stats?.time_to_confirm_hours?.avg,
+                t,
+              ),
+            },
+            {
+              id: "median",
+              label: t("medianConfirmationTime"),
+              value: hours(stats?.time_to_confirm_hours?.median, t),
+            },
+          ]}
+        />
+      )}
       {editMode && (
         <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
           <p className="text-muted-foreground min-w-0 flex-1 text-pretty text-sm" role="status">
@@ -670,12 +698,9 @@ function OverviewPanel({
   tone: StatTone;
 }) {
   const { t } = useLocale();
-  const overview = stats?.overview;
   const funnel = stats ? applicationFunnel(stats) : null;
-  const rate =
-    overview?.confirmation_rate != null ? Math.round(overview.confirmation_rate * 100) : null;
   return (
-    <StatPanel title={t("statisticsOverviewPanel")} tone={tone} className="@container">
+    <ChartPanel title={t("statisticsOverviewPanel")} tone={tone} className="@container">
       {loading && !stats ? (
         <Skeleton className="h-48 rounded-lg" role="status" aria-label={t("loading")} />
       ) : error && !stats ? (
@@ -695,20 +720,9 @@ function OverviewPanel({
           }
         />
       ) : (
-        <div className="space-y-4">
-          {funnel && <FunnelSummary funnel={funnel} />}
-          <p className="text-muted-foreground text-sm">
-            {t("confirmationRate")}: {rate === null ? "—" : `${rate}%`} ·{" "}
-            {t("averageConfirmationTime")}:{" "}
-            {hours(
-              overview?.average_confirmation_time_hours ?? stats.time_to_confirm_hours?.avg,
-              t,
-            )}{" "}
-            ({t("medianConfirmationTime")}: {hours(stats.time_to_confirm_hours?.median, t)})
-          </p>
-        </div>
+        funnel && <FunnelSummary funnel={funnel} />
       )}
-    </StatPanel>
+    </ChartPanel>
   );
 }
 
