@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -73,9 +73,9 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
     );
   if (!form.data)
     return (
-      <div className="flex min-h-90 items-center justify-center">
-        <Spinner />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={5} meta />
+      </SkeletonRegion>
     );
   if (judgingForm === null)
     return (

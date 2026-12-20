@@ -1,6 +1,7 @@
 "use client";
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import {
   Accordion,
@@ -20,8 +21,12 @@ import {
 } from "@/components/ui/command";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -131,6 +136,29 @@ function MenuDemo() {
   );
 }
 
+function MenuChoicesDemo() {
+  const [shown, setShown] = useState(true);
+  const [sort, setSort] = useState("name");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline">{"View"}</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuCheckboxItem checked={shown} onCheckedChange={setShown}>
+          {"Show confirmed"}
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{"Sort by"}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={sort} onValueChange={setSort}>
+          <DropdownMenuRadioItem value="name">{"Name"}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="date">{"Date"}</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export const DROPDOWN_MENU_DOC: ComponentDoc = {
   purpose: "dsDocDropdownMenuPurpose",
   usage: "dsDocDropdownMenuUsage",
@@ -138,6 +166,11 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
   preview: (
     <Preview>
       <MenuDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview>
+      <MenuChoicesDemo />
     </Preview>
   ),
   props: [
@@ -153,6 +186,11 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
       description: "dsPropPopoverAlign",
     },
     { name: "DropdownMenuSub", type: "component", description: "dsPropDropdownMenuSub" },
+    {
+      name: "CheckboxItem / RadioGroup",
+      type: "checked / value",
+      description: "dsPropDropdownMenuChoices",
+    },
   ],
   guidelines: [{ do: { text: "dsDocDropdownMenuDo1" }, dont: { text: "dsDocDropdownMenuDont1" } }],
   related: ["popover", "icon-button", "select"],

@@ -14,13 +14,13 @@ import { PageRow, PageSection, RowList } from "@/components/common/page-section"
 import { PlainButton } from "@/components/common/plain-button";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { SkeletonIdentity, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ChallengeRow, useChallengeCatalogue } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
@@ -140,14 +140,9 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
     return (
       <PageLayout width="reading">
         {!missing && (!error || hidden) ? (
-          <div className="flex items-start gap-3" aria-busy="true">
-            <Skeleton className="size-16 rounded-full" />
-            <div className="flex-1 space-y-2 pt-1">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-7 w-56" />
-              <Skeleton className="h-4 w-40" />
-            </div>
-          </div>
+          <SkeletonRegion>
+            <SkeletonIdentity />
+          </SkeletonRegion>
         ) : (
           <>
             <PageHeader context={back} title={missing ? t("personNotFound") : t("columnPeople")} />

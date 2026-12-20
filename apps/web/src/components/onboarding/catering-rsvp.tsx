@@ -5,10 +5,10 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { FieldError } from "@/components/common/form-rows";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { rsvpSaveErrorKey, useRsvps } from "@/hooks/use-rsvps";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -61,7 +61,12 @@ export function CateringRsvpSection({
   if (loadError && !items) {
     return <ContextualError message={t("couldNotLoadRsvps")} onRetry={reload} />;
   }
-  if (!items) return <Skeleton className="h-24 w-full" />;
+  if (!items)
+    return (
+      <SkeletonRegion>
+        <SkeletonRows rows={3} />
+      </SkeletonRegion>
+    );
   if (items.length === 0)
     return (
       <>

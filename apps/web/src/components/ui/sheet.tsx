@@ -1,13 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { useFocusRestore } from "@/components/ui/use-focus-restore"
 import { cn } from "@/lib/utils"
-import { useLocale } from "@/lib/i18n"
-import { dialogIconButtonClass } from "@/components/ui/dialog"
+import { closestMatches, OverlayClose, useOutsideGuard } from "@/components/ui/overlay-guard"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -17,12 +15,6 @@ function SheetTrigger({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
-}
-
-function SheetClose({
-  ...props
-}: React.ComponentProps<typeof SheetPrimitive.Close>) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
 
 function SheetPortal({
@@ -59,23 +51,22 @@ function SheetContent({
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: "top" | "right" | "bottom" | "left"
+  side?: "right" | "left"
   showCloseButton?: boolean
 }) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
-  const { t } = useLocale()
   // The unsaved-changes alert (#1180) is portaled outside this sheet; clicking
   // it must not read as an outside dismissal that asks again.
-  function isToastTarget(target: EventTarget | null) {
-    return (
-        target instanceof Element &&
-      Boolean(
-        target.closest(
-          "[data-sileo-viewport], [data-hackos-toast-close], [data-slot=alert-dialog-content]",
-        ),
-      )
-    )
-  }
+  const outsideGuard = useOutsideGuard({
+    guardTarget: (target) =>
+      closestMatches(
+        target,
+        "[data-sileo-viewport], [data-hackos-toast-close], [data-slot=alert-dialog-content]",
+      ),
+    onInteractOutside,
+    onPointerDownOutside,
+    onFocusOutside,
+  })
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -87,24 +78,9 @@ function SheetContent({
             "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           side === "left" &&
             "inset-y-0 left-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:inset-y-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
-          side === "top" &&
-            "inset-x-0 top-0 h-auto border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
-          side === "bottom" &&
-            "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className
         )}
-        onInteractOutside={(event) => {
-          if (isToastTarget(event.target)) event.preventDefault()
-          onInteractOutside?.(event)
-        }}
-        onPointerDownOutside={(event) => {
-          if (isToastTarget(event.target)) event.preventDefault()
-          onPointerDownOutside?.(event)
-        }}
-        onFocusOutside={(event) => {
-          if (isToastTarget(event.target)) event.preventDefault()
-          onFocusOutside?.(event)
-        }}
+        {...outsideGuard}
         {...focusRestore}
         {...props}
       >
@@ -113,12 +89,7 @@ function SheetContent({
           className="pointer-events-none fixed inset-0 z-overlay"
         />
         {children}
-        {showCloseButton && (
-          <SheetPrimitive.Close className={cn(dialogIconButtonClass, "absolute top-3 right-3 z-raised")} title={t("close")}>
-            <XIcon aria-hidden="true" className="size-4" />
-            <span className="sr-only">{t("close")}</span>
-          </SheetPrimitive.Close>
-        )}
+        {showCloseButton && <OverlayClose slot="sheet-close" />}
       </SheetPrimitive.Content>
     </SheetPortal>
   )
@@ -173,7 +144,6 @@ function SheetDescription({
 export {
   Sheet,
   SheetTrigger,
-  SheetClose,
   SheetContent,
   SheetHeader,
   SheetFooter,

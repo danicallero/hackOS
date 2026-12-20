@@ -272,6 +272,7 @@ export default function AnnouncementsPage() {
           columns={columns}
           data={visible}
           getRowId={(a) => String(a.id)}
+          skeletonMeta
           loading={loading}
           error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}

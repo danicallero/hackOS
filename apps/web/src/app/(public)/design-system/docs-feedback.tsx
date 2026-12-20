@@ -159,8 +159,21 @@ export const PROGRESS_DOC: ComponentDoc = {
       <Progress value={64} aria-label="64%" className="max-w-sm" />
     </Preview>
   ),
+  variants: (
+    <Preview className="block">
+      <div className="w-full space-y-3">
+        <MatrixRow label="value · max">
+          <Progress value={3} max={5} aria-label="3 of 5" className="max-w-sm" />
+        </MatrixRow>
+        <MatrixRow label="indeterminate">
+          <Progress aria-label="Loading" className="max-w-sm" />
+        </MatrixRow>
+      </div>
+    </Preview>
+  ),
   props: [
-    { name: "value", type: "number (0–100)", description: "dsPropProgressValue", required: true },
+    { name: "value", type: "number", description: "dsPropProgressValue" },
+    { name: "max", type: "number", default: "100", description: "dsPropProgressMax" },
     { name: "aria-label", type: "string", description: "dsPropProgressLabel", required: true },
   ],
   related: ["spinner", "skeleton"],
@@ -172,7 +185,7 @@ export const STALE_DATA_DOC: ComponentDoc = {
   accessibility: "dsDocStaleDataA11y",
   preview: (
     <Preview>
-      <StaleDataNotice onRetry={() => {}} />
+      <StaleDataNotice inline onRetry={() => {}} />
     </Preview>
   ),
   props: [

@@ -36,7 +36,7 @@ export function TopicSections({
   return (
     <div className="space-y-8">
       {PHASE_TOPICS[phase].map((topic) => (
-        <PageSection key={topic.value} anchor={topic.value} title={t(topic.label)} prominent>
+        <PageSection key={topic.value} anchor={topic.value} title={t(topic.label)}>
           {topics[topic.value]}
         </PageSection>
       ))}

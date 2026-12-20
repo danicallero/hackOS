@@ -14,6 +14,9 @@ import {
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
 
+import { useFieldControlProps } from "./field-context"
+import { fieldControl } from "./field-styles"
+
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
@@ -38,21 +41,19 @@ function SelectValue({
   return <SelectPrimitive.Value data-slot="select-value" {...props} />
 }
 
-const SelectTrigger = React.forwardRef<
-  HTMLButtonElement,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
-    /** `content` is the deliberate opt-in for a value that may wrap. */
-    size?: "default" | "lg" | "content"
-  }
->(function SelectTrigger({
+type SelectTriggerProps = React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+  /** `content` is the deliberate opt-in for a value that may wrap. */
+  size?: "default" | "lg" | "content"
+}
+
+const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(function SelectTrigger({
   className,
   size = "default",
   children,
   ...props
-}: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
-  size?: "default" | "lg" | "content"
 }, forwardedRef) {
   const { container, registerAnchor } = useOverlayPortalContext() ?? {}
+  const fieldProps = useFieldControlProps(props)
   const triggerRef = React.useCallback(
     (node: HTMLButtonElement | null) => {
       registerAnchor?.(node)
@@ -66,10 +67,12 @@ const SelectTrigger = React.forwardRef<
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex w-fit max-w-full min-w-0 items-center justify-between gap-2 rounded-control border border-input bg-background px-3 py-1.5 text-sm whitespace-nowrap shadow-floating transition-[border-color,color,box-shadow] outline-none forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] hover:border-ring focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        fieldControl,
+        "flex w-fit max-w-full min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-sm whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 data-[size=content]:text-left *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}
+      {...fieldProps}
       ref={triggerRef}
       // Radix Select's content uses a modal DismissableLayer; keep this
       // trigger targetable while a nested select is open.
@@ -177,19 +180,6 @@ function SelectItem({
   )
 }
 
-function SelectSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof SelectPrimitive.Separator>) {
-  return (
-    <SelectPrimitive.Separator
-      data-slot="select-separator"
-      className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
-      {...props}
-    />
-  )
-}
-
 function SelectScrollUpButton({
   className,
   ...props
@@ -234,7 +224,6 @@ export {
   SelectLabel,
   SelectScrollDownButton,
   SelectScrollUpButton,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 }

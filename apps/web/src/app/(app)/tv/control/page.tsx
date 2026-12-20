@@ -240,7 +240,7 @@ export default function TvControlPage() {
                           type="radio"
                           name="tv-mode"
                           value={item.value}
-                          checked={mode === item.value}
+                          checked={current !== null && mode === item.value}
                           onChange={() => setMode(item.value)}
                         />
                         <span className="min-w-0">
@@ -303,7 +303,8 @@ export default function TvControlPage() {
                 )}
               </div>
             </LaneSection>
-            {mode === "live" && (
+            {/* "live" is only a placeholder until the stored mode arrives, so its settings wait for it (H72). */}
+            {current !== null && mode === "live" && (
               <LaneSection title={t("modeLive")}>
                 <div className="grid gap-6 pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <LiveSettings value={liveConfig} onChange={setLiveConfig} />

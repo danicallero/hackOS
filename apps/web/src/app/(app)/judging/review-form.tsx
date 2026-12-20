@@ -15,7 +15,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -492,7 +492,9 @@ export function ReviewForm({
         )}
       >
         {loading ? (
-          <Spinner />
+          <SkeletonRegion>
+            <SkeletonForm fields={3} />
+          </SkeletonRegion>
         ) : panel.length === 0 ? (
           <JudgingEmptyState
             className="flex-1"
@@ -501,54 +503,12 @@ export function ReviewForm({
           />
         ) : (
           <div className="space-y-5">
-            {saveError && (
-              <Alert variant="destructive">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{saveError}</span>
-                  {dirty && canJudge && (
-                    <Button
-                      variant="outline"
-                      disabled={!online || saving}
-                      onClick={() => void save(false)}
-                    >
-                      {t("retry")}
-                    </Button>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
-            {syncState === "offline" && (
-              <Alert variant="warning" role="status">
-                <AlertDescription>{t("offlineEvaluationPending")}</AlertDescription>
-              </Alert>
-            )}
-            {syncState === "conflict" && (
-              <Alert variant="destructive">
-                <AlertDescription className="text-foreground">
-                  <p>{t("evaluationConflictDescription")}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => void loadRemote(false)}>
-                      {t("loadLatestEvaluation")}
-                    </Button>
-                    <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            )}
-            {externalUpdate && !conflict && (
-              <p role="status" className="text-muted-foreground text-sm">
-                {t("criterionUpdatedElsewhere", { fields: externalUpdate })}
-              </p>
-            )}
-            <div
-              {...judgingAnchor(JUDGING_ANCHORS.criteria)}
-              // Criteria read as rows of one form, not a box per question.
-              className="divide-border/60 divide-y *:rounded-none *:border-0 *:px-0 *:py-4"
-            >
+            <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
                   question={question}
+                  framed={false}
                   value={scores[question.key]}
                   disabled={!canJudge}
                   readOnly={isTextQuestion(question) && textFieldReadOnly(`scores.${question.key}`)}
@@ -599,7 +559,7 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="rounded-control border p-3">
+              <details className="border-t pt-3">
                 <summary className="cursor-pointer type-label">
                   {t("evaluationVersionHistory")}
                 </summary>
@@ -627,6 +587,48 @@ export function ReviewForm({
             : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
         )}
       >
+        {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
+        <div className="bg-background rounded-control w-full space-y-2 empty:hidden">
+          {saveError && (
+            <Alert variant="destructive">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{saveError}</span>
+                {dirty && canJudge && (
+                  <Button
+                    variant="outline"
+                    disabled={!online || saving}
+                    onClick={() => void save(false)}
+                  >
+                    {t("retry")}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          {syncState === "offline" && (
+            <Alert variant="warning" role="status">
+              <AlertDescription>{t("offlineEvaluationPending")}</AlertDescription>
+            </Alert>
+          )}
+          {syncState === "conflict" && (
+            <Alert variant="destructive">
+              <AlertDescription className="text-foreground">
+                <p>{t("evaluationConflictDescription")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => void loadRemote(false)}>
+                    {t("loadLatestEvaluation")}
+                  </Button>
+                  <Button onClick={() => void save(false)}>{t("keepMyEvaluation")}</Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+          {externalUpdate && !conflict && (
+            <p role="status" className="text-muted-foreground text-sm">
+              {t("criterionUpdatedElsewhere", { fields: externalUpdate })}
+            </p>
+          )}
+        </div>
         {/* H36: the save state and what is left sit by the buttons they concern. */}
         <span
           role="status"

@@ -8,7 +8,7 @@ import { SearchField } from "@/components/common/search-field";
 import { ShellBanner } from "@/components/layout/shell-banner";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function ToolbarDemo() {
@@ -51,6 +51,20 @@ function LayoutDemo() {
   );
 }
 
+function LayoutWidths() {
+  return (
+    <div className="w-full space-y-3">
+      {(["workspace", "content", "reading"] as const).map((width) => (
+        <MatrixRow key={width} label={width}>
+          <PageLayout width={width} className="rounded-surface border border-dashed p-2 text-xs">
+            {width}
+          </PageLayout>
+        </MatrixRow>
+      ))}
+    </div>
+  );
+}
+
 export const PAGE_LAYOUT_DOC: ComponentDoc = {
   purpose: "dsDocPageLayoutPurpose",
   usage: "dsDocPageLayoutUsage",
@@ -58,6 +72,11 @@ export const PAGE_LAYOUT_DOC: ComponentDoc = {
   preview: (
     <Preview className="block">
       <LayoutDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <LayoutWidths />
     </Preview>
   ),
   props: [
@@ -119,6 +138,13 @@ export const SHELL_BANNER_DOC: ComponentDoc = {
         action={<Button variant="outline">{"Verify"}</Button>}
       >
         {"Verify your email to apply."}
+      </ShellBanner>
+      <ShellBanner
+        tone="info"
+        icon={<InfoIcon aria-hidden="true" />}
+        action={<Button variant="outline">{"Open"}</Button>}
+      >
+        {"Applications close on Friday."}
       </ShellBanner>
     </Preview>
   ),

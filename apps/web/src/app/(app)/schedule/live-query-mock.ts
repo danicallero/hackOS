@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+const EMPTY_PAGE = { body: {}, shared: false, dueDate: null };
+
 /** Stands in for `@/hooks/use-live-query`, answering each sponsor read model by its key. */
 export const query = {
   data: null as unknown,
@@ -12,10 +14,11 @@ export function useLiveQuery(
   _fetcher: unknown,
   _scope: unknown,
   _events: unknown,
-  { resourceKey }: { resourceKey: string[] },
+  { resourceKey, enabled = true }: { resourceKey: string[]; enabled?: boolean },
 ) {
   const byKey: Record<string, unknown> = {
-    "sponsor-pages": query.instructions,
+    // The API always answers with a page; an unset one has an empty body.
+    "sponsor-pages": enabled ? (query.instructions ?? EMPTY_PAGE) : null,
     "sponsor-activities": query.others,
   };
   return {

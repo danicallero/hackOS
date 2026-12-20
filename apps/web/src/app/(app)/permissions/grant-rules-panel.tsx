@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
@@ -269,9 +269,9 @@ export function GrantRulesPanel({
           </div>
         )}
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Spinner className="size-6" />
-          </div>
+          <SkeletonRegion>
+            <SkeletonRows rows={3} meta trailing framed />
+          </SkeletonRegion>
         ) : rules.length === 0 ? (
           <EmptyState art="list" title={t("noGrantRulesYetTitle")} />
         ) : (

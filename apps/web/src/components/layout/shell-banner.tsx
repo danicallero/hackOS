@@ -27,7 +27,7 @@ export function ShellBanner({
       <div
         role="status"
         className={cn(
-          "flex w-full max-w-7xl items-center gap-2 rounded-frame border px-3 py-1.5 text-xs md:gap-3 md:px-4 md:py-2 md:text-sm",
+          "flex w-full max-w-(--page-width-content) items-center gap-2 rounded-frame border px-3 py-1.5 text-xs md:gap-3 md:px-4 md:py-2 md:text-sm",
           tone === "warning" ? "border-warning/40 bg-warning/10" : "border-border bg-card",
           className,
         )}

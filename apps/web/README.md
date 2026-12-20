@@ -553,7 +553,8 @@ identifiers and other metadata remain ordinary text. A count beside a label
 
 `PageSection` is the only titled section (open heading, hairline rows);
 `Surface` is the only bordered box, for an independent object (a stat panel, a
-judging pane, a ticket). No box inside a box. Wallet separates Fields,
+judging pane, a ticket). Prefer not to nest a box in a box (advice, not a hard
+rule; sometimes it helps). Wallet separates Fields,
 Appearance, Images and Delivery by their distinct save/action owners. Forms put
 save status at the leading edge and secondary actions then Save at the trailing
 edge of the owning footer, and use the shared Sileo toast after saving. Inbox preferences
@@ -945,7 +946,13 @@ At narrow widths the Day view presents a chronological agenda with readable even
 metadata; desktop Day and Week keep the hour grid. Overlapping grid events expand
 into available lanes. Audience filtering offers "Everyone" (items without audience) and the named roles the viewer can see, once there are at least two.
 
-Gallery has a route-level loading boundary with skeleton cards. Gallery/challenge
+Loading placeholders are the `Skeleton*` primitives in `components/common/skeletons.tsx`
+(docs/DESIGN.md §4b): wrap them in one `SkeletonRegion`, take geometry from the real
+component's exported constants, and never put a bare `Spinner` where a page, tab or list
+will appear. `check:patterns` rejects raw `<Skeleton className="h-<n>">` elsewhere; the
+design-system Skeleton page renders every primitive.
+
+Gallery has a route-level loading boundary (`SkeletonCardGrid` in the catalogue's `GALLERY_GRID`). Gallery/challenge
 URLs live in the same app route group as My projects; the shared shell persists across
 sibling navigation while still exposing anonymous record views. My projects loads
 initial records on the server and keeps client reads for invitation mutation refreshes.

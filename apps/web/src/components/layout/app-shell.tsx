@@ -5,7 +5,7 @@ import { AuthGuard } from "@/components/layout/auth-guard";
 import { EditionNotice } from "@/components/layout/edition-notice";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
 import { VerificationBanner } from "@/components/layout/verification-banner";
-import { OnboardingBanner } from "@/components/onboarding/onboarding-banner";
+import { OnboardingBanner, OnboardingSettled } from "@/components/onboarding/onboarding-banner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 /**
@@ -40,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* docs/ui-standard.md §1: content keeps the sidebar's edge at every width; PageLayout
                 chooses the reading width and operational workspaces may use the full canvas. */}
             <div className="flex min-h-0 w-full max-w-7xl flex-1 flex-col has-data-wide:max-w-none">
-              {children}
+              <OnboardingSettled>{children}</OnboardingSettled>
             </div>
           </main>
         </SidebarInset>

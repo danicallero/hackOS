@@ -5,8 +5,8 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { FileLink } from "@/components/common/file-link";
+import { SkeletonInline } from "@/components/common/skeletons";
 import { TemplateFieldControl } from "@/components/common/template-field-control";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { applicantTimelineState } from "@/lib/application-workflow";
@@ -259,7 +259,7 @@ function CatalogueName({ catalogue, id }: { catalogue: "degrees" | "universities
       active = false;
     };
   }, [catalogue, id]);
-  return name ?? <Skeleton className="inline-block h-4 w-40 align-middle" />;
+  return name ?? <SkeletonInline />;
 }
 
 /** The form's questions, grouped under their sections (H12). */

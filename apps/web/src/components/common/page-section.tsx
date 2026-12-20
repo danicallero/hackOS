@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+/** Row heights shared with the loading placeholders (`SkeletonRows`). */
+export const ROW_CLASS = { regular: "min-h-12 py-2.5", compact: "min-h-10 py-1" } as const;
+/** The heading line's height shared with `SkeletonSection`. */
+export const SECTION_TITLE_ROW = "flex min-h-control items-center";
+
 /**
  * The building blocks of person, company and activity pages (`docs/DESIGN.md`
  * §12): one grey heading, one hairline list and one row, never a card.
@@ -101,7 +106,7 @@ export function PageRow({
 }) {
   const className = cn(
     "group flex min-w-0 items-center gap-3",
-    compact ? "min-h-10 py-1" : "min-h-12 py-2.5",
+    compact ? ROW_CLASS.compact : ROW_CLASS.regular,
   );
   const content = (
     <>

@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,10 @@ export interface ChartPanelType {
   value: string;
   label: string;
 }
+
+/** Shared with `SkeletonChartPanel`; the plot height is the chart's default. */
+export const CHART_TITLE_ROW = "flex h-12 items-center justify-between gap-3 px-4";
+export const CHART_PLOT_HEIGHT = 280;
 
 /**
  * T5 chart pane: a 14 px title, an optional state beside it, and one `⋯` menu
@@ -73,13 +77,14 @@ export function ChartPanel({
   const canExport = Boolean(onExport && !empty);
   const canFilter = Boolean(series && series.length > 1 && !empty);
   return (
-    <Section
+    <Surface
+      as="section"
       padding="none"
       aria-labelledby={titleId}
       data-slot="chart-panel"
       className={cn("flex h-full min-w-0 flex-col", TONE_BORDER[tone], className)}
     >
-      <div className="flex h-12 items-center justify-between gap-3 px-4">
+      <div className={CHART_TITLE_ROW}>
         <div className="flex min-w-0 items-center gap-2">
           <h3 id={titleId} className="truncate text-sm leading-5 font-semibold">
             {title}
@@ -140,7 +145,7 @@ export function ChartPanel({
       ) : (
         <div className="min-w-0 flex-1 px-4 pb-4">{children}</div>
       )}
-    </Section>
+    </Surface>
   );
 }
 

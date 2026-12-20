@@ -34,6 +34,12 @@ Common to all:
   0.04em tracking; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are
   remembered per account.
+- Layers follow the elevation ladder (`docs/DESIGN.md` §2): canvas, then
+  `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
+  or modal shadow). Higher is lighter in dark and
+  darker or shadowed in light; fields sit on the canvas rung, chips and hover
+  washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
+  hairline.
 - Tables, lists and workspaces take the whole width (`PageLayout
   width="workspace"`); forms and prose keep their maximum.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
@@ -141,7 +147,8 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
   is the only titled section.
 - `Surface` is the only bordered box, for an independent object (a judging
-  pane, a ticket, a scanner, a chart). No box inside a box.
+  pane, a ticket, a scanner, a chart). Prefer not to nest a box in a box; it is
+  advice, not a hard rule, and sometimes nesting helps.
 
 **Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
 

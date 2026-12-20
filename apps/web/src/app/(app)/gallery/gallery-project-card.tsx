@@ -10,11 +10,14 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
+
+/** The catalog grid, shared with its loading placeholder. */
+export const GALLERY_GRID = "grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
 /** H18/H60: catalog cards keep real content compact and disclosures out of the grid flow. */
 export function GalleryProjectCard({ project }: { project: NativeProject }) {
@@ -30,7 +33,12 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (
-    <Section padding="none" aria-labelledby={titleId} className="flex min-w-0 flex-col">
+    <Surface
+      as="section"
+      padding="none"
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-col"
+    >
       <h2
         id={titleId}
         className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"
@@ -143,6 +151,6 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           </Link>
         </Button>
       </div>
-    </Section>
+    </Surface>
   );
 }

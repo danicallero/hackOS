@@ -28,10 +28,13 @@ function Alert({
   variant,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+  // Only failures and cautions interrupt a screen reader; informational and
+  // success notes are announced politely.
+  const role = variant === "destructive" || variant === "warning" ? "alert" : "status"
   return (
     <div
       data-slot="alert"
-      role="alert"
+      role={role}
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />
@@ -43,7 +46,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="alert-title"
       className={cn(
-        "col-start-2 line-clamp-1 min-h-4 font-medium",
+        "col-start-2 min-h-4 font-medium",
         className
       )}
       {...props}

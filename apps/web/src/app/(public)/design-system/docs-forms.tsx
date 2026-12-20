@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { LocalizedField, type LocalizedValue } from "@/components/common/localized-field";
 import { SegmentedControl } from "@/components/common/segmented-control";
+import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,9 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -224,6 +227,46 @@ function SelectStates() {
   );
 }
 
+function SelectVariants() {
+  return (
+    <div className="w-full space-y-3">
+      {(["default", "lg", "content"] as const).map((size) => (
+        <MatrixRow key={size} label={size}>
+          <Select defaultValue="long">
+            <SelectTrigger aria-label={size} size={size} className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="long">
+                {"A value long enough to need more than one line"}
+              </SelectItem>
+              <SelectItem value="short">{"Short"}</SelectItem>
+            </SelectContent>
+          </Select>
+        </MatrixRow>
+      ))}
+      <MatrixRow label="SelectGroup · SelectLabel">
+        <Select defaultValue="mentor">
+          <SelectTrigger aria-label="Grouped" className="w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectLabel>{"Staff"}</SelectLabel>
+              <SelectItem value="mentor">{"Mentor"}</SelectItem>
+              <SelectItem value="judge">{"Judge"}</SelectItem>
+            </SelectGroup>
+            <SelectGroup>
+              <SelectLabel>{"Guests"}</SelectLabel>
+              <SelectItem value="sponsor">{"Sponsor"}</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </MatrixRow>
+    </div>
+  );
+}
+
 export const SELECT_DOC: ComponentDoc = {
   purpose: "dsDocSelectPurpose",
   usage: "dsDocSelectUsage",
@@ -232,6 +275,11 @@ export const SELECT_DOC: ComponentDoc = {
   preview: (
     <Preview>
       <SelectStates />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <SelectVariants />
     </Preview>
   ),
   states: <SelectStates />,
@@ -244,7 +292,7 @@ export const SELECT_DOC: ComponentDoc = {
     },
     {
       name: "SelectTrigger size",
-      type: '"default" | "lg"',
+      type: '"default" | "lg" | "content"',
       default: '"default"',
       description: "dsPropSelectSelecttriggerSize",
     },
@@ -265,6 +313,12 @@ function CheckboxStates() {
           </Label>
         </div>
       ))}
+      <div className="flex items-center gap-2">
+        <Checkbox id={`${id}-indeterminate`} checked="indeterminate" />
+        <Label htmlFor={`${id}-indeterminate`} className="font-normal">
+          {t("designSystemSampleCheckbox")} · indeterminate
+        </Label>
+      </div>
     </div>
   );
 }
@@ -301,9 +355,9 @@ function SwitchStates() {
   const id = useId();
   return (
     <div className="flex flex-wrap items-center gap-6">
-      {FIELD_STATES.filter((state) => state !== "invalid").map((state) => (
+      {FIELD_STATES.map((state) => (
         <div key={state} className="flex items-center gap-2">
-          <Switch id={`${id}-${state}`} defaultChecked disabled={state === "disabled"} />
+          <Switch id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
           <Label htmlFor={`${id}-${state}`} className="font-normal">
             {t("designSystemSampleSwitch")} · {state}
           </Label>
@@ -364,6 +418,32 @@ function UnderlineNavDemo() {
   );
 }
 
+function UnderlineNavLinks() {
+  const items = ["Overview", "Applications", "Schedule", "Logistics", "Sponsors", "Settings"].map(
+    (label, index) => ({
+      label,
+      href: `#${label.toLowerCase()}`,
+      current: index === 0,
+      count: index === 1 ? 24 : undefined,
+      badge: index === 3 ? <StatusBadge tone="warning">{"2"}</StatusBadge> : undefined,
+    }),
+  );
+  return (
+    <div className="w-full space-y-3">
+      <MatrixRow label="href · count · badge">
+        <div className="w-full min-w-0">
+          <UnderlineNav label="Event" items={items} />
+        </div>
+      </MatrixRow>
+      <MatrixRow label="overflow">
+        <div className="w-72 max-w-full">
+          <UnderlineNav label="Event, folded" items={items} />
+        </div>
+      </MatrixRow>
+    </div>
+  );
+}
+
 export const UNDERLINE_NAV_DOC: ComponentDoc = {
   purpose: "dsDocUnderlineNavPurpose",
   usage: "dsDocUnderlineNavUsage",
@@ -372,6 +452,11 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
   preview: (
     <Preview className="block">
       <UnderlineNavDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <UnderlineNavLinks />
     </Preview>
   ),
   props: [
@@ -391,7 +476,16 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
       type: "in-page tabs only",
       description: "dsPropUnderlineNavValueOnvaluechange",
     },
-    { name: "item.count", type: "number", description: "dsPropUnderlineNavItemCount" },
+    {
+      name: "item.count / item.badge",
+      type: "number / ReactNode",
+      description: "dsPropUnderlineNavItemCount",
+    },
+    {
+      name: "item.href / item.current",
+      type: "string / boolean",
+      description: "dsPropUnderlineNavItemHref",
+    },
     { name: "item.unsaved", type: "boolean", description: "dsPropUnderlineNavItemUnsaved" },
   ],
   guidelines: [{ do: { text: "dsDocUnderlineNavDo1" }, dont: { text: "dsDocUnderlineNavDont1" } }],

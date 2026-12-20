@@ -29,6 +29,9 @@ describe("PropertyList (H55 T2)", () => {
   let root: Root;
 
   beforeEach(() => {
+    HTMLElement.prototype.hasPointerCapture ??= () => false;
+    HTMLElement.prototype.releasePointerCapture ??= () => undefined;
+    HTMLElement.prototype.scrollIntoView ??= () => undefined;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -58,6 +61,42 @@ describe("PropertyList (H55 T2)", () => {
     const [, options] = vi.mocked(toast.success).mock.calls[0];
     (options as { action: { onClick: () => void } }).action.onClick();
     expect(onSave).toHaveBeenLastCalledWith("S");
+  });
+
+  it("clears a clearable value through the Not set choice", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await act(async () =>
+      root.render(
+        <PropertyList title="Details">
+          <SelectProperty label="Shirt" value="S" options={sizes} onSave={onSave} clearable />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () => user.click(container.querySelector("button[aria-label='Shirt: S']")!));
+    const clear = [...document.querySelectorAll('[role="option"]')].find(
+      (option) => option.textContent === "notSet",
+    ) as HTMLElement;
+    await act(async () => user.click(clear));
+    expect(onSave).toHaveBeenCalledWith(null);
+  });
+
+  it("closes an open text editor when a select opens in the same list", async () => {
+    await act(async () =>
+      root.render(
+        <PropertyList title="Details">
+          <TextProperty label="Notes" value="first" onSave={vi.fn()} />
+          <SelectProperty label="Shirt" value="S" options={sizes} onSave={vi.fn()} />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(container.querySelector("button[aria-label='Notes: first']")!),
+    );
+    expect(container.querySelector("input")).not.toBeNull();
+    await act(async () => user.click(container.querySelector("button[aria-label='Shirt: S']")!));
+    expect(container.querySelector("form")).toBeNull();
   });
 
   it("reports a failed save and keeps the value", async () => {
@@ -95,9 +134,13 @@ describe("PropertyList (H55 T2)", () => {
     const input = container.querySelector("textarea")!;
     await act(async () => user.type(input, "{Enter}second"));
     expect(onSave).not.toHaveBeenCalled();
-    await act(async () => user.click(container.querySelector("button[aria-label='undo']")!));
-    expect(input.value).toBe("first");
-    await act(async () => user.type(input, "{Enter}second"));
+    await act(async () => user.click(container.querySelector("button[aria-label='cancel']")!));
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+    await act(async () =>
+      user.click(container.querySelector("button[aria-label='Notes: first']")!),
+    );
+    await act(async () => user.type(container.querySelector("textarea")!, "{Enter}second"));
     await act(async () => user.click(container.querySelector("button[aria-label='save']")!));
     expect(onSave).toHaveBeenCalledWith("first\nsecond");
     await act(async () =>
@@ -105,6 +148,24 @@ describe("PropertyList (H55 T2)", () => {
     );
     await act(async () => user.keyboard("{Escape}"));
     expect(container.querySelector("textarea")).toBeNull();
+  });
+
+  it("keeps one editor open per list and gives it the row's height", async () => {
+    await act(async () =>
+      root.render(
+        <PropertyList title="Details">
+          <TextProperty label="First" value="a" onSave={vi.fn()} />
+          <TextProperty label="Second" value="b" onSave={vi.fn()} />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () => user.click(container.querySelector("button[aria-label='First: a']")!));
+    expect(container.querySelectorAll("input")).toHaveLength(1);
+    expect(container.querySelector("form")?.className).toContain("h-8");
+    await act(async () => user.click(container.querySelector("button[aria-label='Second: b']")!));
+    expect(container.querySelectorAll("input")).toHaveLength(1);
+    expect(container.querySelector("button[aria-label='First: a']")).not.toBeNull();
   });
 
   it("shows a locked value as plain text", async () => {

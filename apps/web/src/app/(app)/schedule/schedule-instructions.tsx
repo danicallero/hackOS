@@ -27,5 +27,7 @@ export function useScheduleInstructions(enabled: boolean) {
       onRetry={transient ? () => refetch() : undefined}
     />
   ) : null;
-  return { settings: data, notice, refetch: () => refetch() };
+  // `settled` lets a page hold its content until the notice can sit above it without pushing it down (H72).
+  const settled = !enabled || data !== null || error !== null;
+  return { settings: data, notice, settled, refetch: () => refetch() };
 }

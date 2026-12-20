@@ -1,14 +1,20 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
-import { Children, type ReactNode, useId, useState } from "react";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { Children, createContext, type ReactNode, useContext, useId, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -19,9 +25,19 @@ import { cn } from "@/lib/utils";
 const FOLDED_ROWS = 3;
 const UNDO_MS = 6_000;
 
+/** Row height shared with `SkeletonProperties`. */
+export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
+
+/** The editor open in this list, so opening another closes the first instead of stacking forms. */
+const OpenEditor = createContext<{
+  open: string | null;
+  setOpen: (id: string | null) => void;
+} | null>(null);
+
 /**
  * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
- * 14 px, 32 px rows. The only place a single field is edited in place.
+ * 14 px, 32 px rows. The only place a single field is edited in place, one
+ * field at a time.
  */
 export function PropertyList({
   title,
@@ -41,29 +57,32 @@ export function PropertyList({
 }) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
-      <dl
-        className={cn(
-          "grid gap-x-4",
-          stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
-        )}
-      >
-        {rows.map((row, index) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
-            key={index}
-            className={cn(
-              stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
-              folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
-            )}
-          >
-            {row}
-          </div>
-        ))}
-      </dl>
+      <OpenEditor.Provider value={{ open, setOpen }}>
+        <dl
+          className={cn(
+            "grid gap-x-4",
+            stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
+          )}
+        >
+          {rows.map((row, index) => (
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
+              key={index}
+              className={cn(
+                stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
+                folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
+              )}
+            >
+              {row}
+            </div>
+          ))}
+        </dl>
+      </OpenEditor.Provider>
       {folds && (
         <Button
           type="button"
@@ -81,7 +100,7 @@ export function PropertyList({
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <dt className="text-muted-foreground min-h-8 min-w-28 py-1.5 text-meta leading-5 whitespace-nowrap">
+    <dt className={cn("text-muted-foreground min-w-28 text-meta whitespace-nowrap", PROPERTY_ROW)}>
       {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
     </dt>
   );
@@ -92,7 +111,7 @@ export function Property({ label, children }: { label: string; children?: ReactN
   return (
     <>
       <Label>{label}</Label>
-      <dd className="flex min-h-8 min-w-0 items-start gap-2 py-1.5 text-sm leading-5 wrap-anywhere">
+      <dd className={cn("flex min-w-0 items-start gap-2 text-sm wrap-anywhere", PROPERTY_ROW)}>
         {children}
       </dd>
     </>
@@ -160,6 +179,9 @@ function ValueTrigger({
   );
 }
 
+/** Stands for "not set" in the list: a Radix item cannot hold an empty value. */
+const CLEAR_VALUE = "__clear__";
+
 /** A value picked from a short fixed list; the pick saves at once. */
 export function SelectProperty({
   label,
@@ -167,14 +189,18 @@ export function SelectProperty({
   options,
   onSave,
   disabled,
+  clearable = false,
 }: {
   label: string;
   value: string | null;
   options: readonly Option[];
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
+  /** Adds a "Not set" choice that saves `null`. */
+  clearable?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const { t } = useLocale();
+  const group = useContext(OpenEditor);
   const { pending, save } = useImmediateSave(label, value, onSave);
   const current = options.find((option) => option.value === value)?.label ?? value ?? "";
   if (disabled) return <Property label={label}>{current}</Property>;
@@ -182,33 +208,33 @@ export function SelectProperty({
     <>
       <Label>{label}</Label>
       <dd className="min-w-0">
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <ValueTrigger pending={pending} aria-label={`${label}: ${current}`}>
-              {current}
-            </ValueTrigger>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-56 p-1">
-            <div role="listbox" aria-label={label}>
-              {options.map((option) => (
-                <PlainButton
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={option.value === value}
-                  className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-control px-2 text-left text-sm outline-none"
-                  onClick={() => {
-                    setOpen(false);
-                    void save(option.value);
-                  }}
-                >
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {option.value === value && <CheckIcon aria-hidden="true" className="size-4" />}
-                </PlainButton>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <Select
+          value={value ?? ""}
+          disabled={pending}
+          // Picking from a list closes any text editor open in the same list.
+          onOpenChange={(next) => next && group?.setOpen(null)}
+          onValueChange={(next) => void save(next === CLEAR_VALUE ? null : next)}
+        >
+          <SelectTrigger
+            aria-label={`${label}: ${current}`}
+            aria-busy={pending || undefined}
+            className="button-interaction -mx-1.5 min-h-8 w-[calc(100%+0.75rem)] border-transparent bg-transparent px-1.5 py-1.5 leading-5 shadow-none hover:border-transparent hover:bg-muted/60"
+          >
+            <SelectValue placeholder={t("notSet")} />
+          </SelectTrigger>
+          <SelectContent>
+            {clearable && value !== null && (
+              <SelectItem value={CLEAR_VALUE} className="text-muted-foreground">
+                {t("notSet")}
+              </SelectItem>
+            )}
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </dd>
     </>
   );
@@ -232,7 +258,11 @@ export function TextProperty({
 }) {
   const { t } = useLocale();
   const id = useId();
-  const [editing, setEditing] = useState(false);
+  const group = useContext(OpenEditor);
+  const [soloEditing, setSoloEditing] = useState(false);
+  const editing = group ? group.open === id : soloEditing;
+  const setEditing = (next: boolean) =>
+    group ? group.setOpen(next ? id : group.open === id ? null : group.open) : setSoloEditing(next);
   const [draft, setDraft] = useState(value ?? "");
   const { pending, save } = useImmediateSave(label, value, onSave);
   if (disabled) return <Property label={label}>{value}</Property>;
@@ -257,13 +287,18 @@ export function TextProperty({
       <dd className="min-w-0">
         {editing ? (
           <form
-            className="flex min-w-0 items-start gap-1"
+            // The editor takes the row's own height, so opening it moves nothing below.
+            className={cn("flex min-w-0 gap-1", multiline ? "items-start" : "h-8 items-center")}
             onSubmit={async (event) => {
               event.preventDefault();
               if (await save(draft.trim() || null)) setEditing(false);
             }}
           >
-            {multiline ? <Textarea {...control} rows={3} /> : <Input {...control} />}
+            {multiline ? (
+              <Textarea {...control} rows={3} />
+            ) : (
+              <Input {...control} className="h-control-xs py-0 text-sm" />
+            )}
             <IconButton
               type="submit"
               size="icon-xs"
@@ -278,11 +313,11 @@ export function TextProperty({
               size="icon-xs"
               className="size-control-xs"
               variant="ghost"
-              label={t("undo")}
+              label={t("cancel")}
               disabled={pending}
-              onClick={() => setDraft(value ?? "")}
+              onClick={() => setEditing(false)}
             >
-              <ArrowCounterClockwiseIcon aria-hidden="true" className="size-5" />
+              <XIcon aria-hidden="true" className="size-5" />
             </IconButton>
           </form>
         ) : (
@@ -316,10 +351,12 @@ export function MultiSelectProperty({
   onSave: (next: string[]) => Promise<unknown>;
   disabled?: boolean;
 }) {
+  const group = useContext(OpenEditor);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<string[]>([...value]);
-  const key = [...value].sort((a, b) => a.localeCompare(b)).join(",");
-  const { pending, save } = useImmediateSave(label, key, (next: string) =>
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const key = (values: readonly string[]) =>
+    [...values].sort((a, b) => a.localeCompare(b)).join(",");
+  const { pending, save } = useImmediateSave(label, key(value), (next: string) =>
     onSave(next ? next.split(",") : []),
   );
   const current = options
@@ -331,46 +368,26 @@ export function MultiSelectProperty({
     <>
       <Label>{label}</Label>
       <dd className="min-w-0">
-        <Popover
-          open={open}
+        <MultiSelect
+          aria-label={`${label}: ${current}`}
+          options={[...options]}
+          value={draft ?? [...value]}
+          disabled={pending}
           onOpenChange={(next) => {
-            if (next) setDraft([...value]);
-            else void save([...draft].sort((a, b) => a.localeCompare(b)).join(","));
             setOpen(next);
+            if (next) {
+              group?.setOpen(null);
+              setDraft([...value]);
+            }
           }}
-        >
-          <PopoverTrigger asChild>
-            <ValueTrigger pending={pending} aria-label={`${label}: ${current}`}>
-              {current}
-            </ValueTrigger>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 p-1">
-            <div role="listbox" aria-label={label} aria-multiselectable="true">
-              {options.map((option) => {
-                const selected = draft.includes(option.value);
-                return (
-                  <PlainButton
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-control px-2 text-left text-sm outline-none"
-                    onClick={() =>
-                      setDraft((prev) =>
-                        selected
-                          ? prev.filter((item) => item !== option.value)
-                          : [...prev, option.value],
-                      )
-                    }
-                  >
-                    <span className="min-w-0 flex-1">{option.label}</span>
-                    {selected && <CheckIcon aria-hidden="true" className="size-4" />}
-                  </PlainButton>
-                );
-              })}
-            </div>
-          </PopoverContent>
-        </Popover>
+          onChange={(next) => {
+            setDraft(next);
+            if (!open) void save(key(next)).then(() => setDraft(null));
+          }}
+          onBlur={() => {
+            if (draft) void save(key(draft)).then(() => setDraft(null));
+          }}
+        />
       </dd>
     </>
   );

@@ -9,7 +9,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   Select,
@@ -224,10 +224,9 @@ export function StatsVisibility({
         {t("statisticsVisibilityHint")}
       </p>
       {loading ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
-          <Spinner />
-          {t("loading")}
-        </div>
+        <SkeletonRegion>
+          <SkeletonRows rows={3} compact />
+        </SkeletonRegion>
       ) : error && roles.length === 0 ? (
         <FieldError className="pb-0">{error}</FieldError>
       ) : (
@@ -238,9 +237,7 @@ export function StatsVisibility({
           </p>
           <div className="space-y-2">
             {managedRoles.length === 0 ? (
-              <p className="text-muted-foreground rounded-control border p-4 text-sm">
-                {t("noStatisticsRoles")}
-              </p>
+              <p className="text-muted-foreground py-4 text-sm">{t("noStatisticsRoles")}</p>
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);
@@ -306,7 +303,7 @@ export function StatsVisibility({
                         <p className="text-muted-foreground text-xs">
                           {t("statisticsRolePermissionHint", { position: role.position })}
                         </p>
-                        <div className="space-y-2">
+                        <div className="divide-border/60 divide-y">
                           {panels.map((panel) => {
                             const state =
                               access.find(
@@ -316,7 +313,7 @@ export function StatsVisibility({
                             return (
                               <div
                                 key={panel}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-control border px-3 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
                               >
                                 <span className="min-w-0 flex-1 type-label">
                                   {panelLabel(panel, panelLabels, language, t)}

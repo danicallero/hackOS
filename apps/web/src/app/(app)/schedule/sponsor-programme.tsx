@@ -10,9 +10,9 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -85,21 +85,22 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
     />
   );
 
-  if (!data) {
+  if (!data || !instructions.settled) {
     const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
-        {error ? (
+        {error && !data ? (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
             onRetry={transient ? () => refetch() : undefined}
           />
         ) : (
-          <div className="max-w-3xl space-y-4">
-            <Skeleton className="h-8 w-72" />
-            <Skeleton className="h-64 w-full" />
-          </div>
+          <SkeletonRegion className="max-w-3xl">
+            <SkeletonSection>
+              <SkeletonRows rows={4} meta />
+            </SkeletonSection>
+          </SkeletonRegion>
         )}
       </>
     );

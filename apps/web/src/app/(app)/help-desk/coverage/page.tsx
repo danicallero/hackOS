@@ -9,6 +9,12 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
+import {
+  SkeletonProperties,
+  SkeletonRegion,
+  SkeletonRows,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
@@ -25,7 +31,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { CoverageReport } from "../model";
 import { useDayLabel } from "../schedule-view";
-import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "../shared";
+import { HelpdeskError, useHelpdesk } from "../shared";
 import { coverageDays, type PlacedSlot, type TopicCoverage, topicCoverage } from "./coverage-model";
 import { CoverageTimeline } from "./coverage-timeline";
 
@@ -56,14 +62,14 @@ export default function CoveragePage() {
     <PageLayout>
       <HelpDeskSectionHeader
         meta={
-          report ? (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {[
-                t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
-                ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
-              ].join(", ")}
-            </span>
-          ) : undefined
+          <span className="text-muted-foreground block min-h-5 text-sm tabular-nums">
+            {report
+              ? [
+                  t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
+                  ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
+                ].join(", ")
+              : null}
+          </span>
         }
       />
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
@@ -72,7 +78,16 @@ export default function CoveragePage() {
       ) : resource.error ? (
         <HelpdeskError error={resource.error} retry={resource.refetch} />
       ) : null}
-      {resource.loading && !report ? <HelpdeskLoading /> : null}
+      {resource.loading && !report ? (
+        <SkeletonRegion>
+          <SkeletonSection prominent>
+            <SkeletonProperties rows={2} />
+          </SkeletonSection>
+          <SkeletonSection prominent>
+            <SkeletonRows rows={4} compact />
+          </SkeletonSection>
+        </SkeletonRegion>
+      ) : null}
       {report ? (
         <>
           <NowSection report={report} />

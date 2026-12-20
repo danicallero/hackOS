@@ -15,7 +15,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -515,9 +515,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       )}
 
       {roomsLoading || (activeRoomId !== null && roomView.loading && !roomsError) ? (
-        <div className="flex min-h-90 flex-1 items-center justify-center">
-          <Spinner />
-        </div>
+        <SkeletonRegion>
+          <SkeletonRows rows={5} meta />
+        </SkeletonRegion>
       ) : roomsError ? (
         <ContextualError
           message={roomsError.message}

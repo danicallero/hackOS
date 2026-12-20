@@ -5,6 +5,7 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import {
   DayHeading,
@@ -14,7 +15,6 @@ import {
   timeWindows,
 } from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
-import { Input } from "@/components/ui/input";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -278,12 +278,13 @@ export function ScheduleCalendar({
         {canEdit && (
           <label htmlFor={extraDayId} className="flex items-center gap-2 text-sm">
             {t("scheduleCalendarAddDay")}
-            <Input
+            <DateTimeInput
               id={extraDayId}
               type="date"
+              clearable={false}
               className="w-auto"
               value={extraDay}
-              onChange={(event) => setExtraDay(event.target.value)}
+              onChange={setExtraDay}
             />
           </label>
         )}

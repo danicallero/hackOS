@@ -14,6 +14,9 @@ export function CompanyMark({
   logoNegativeUrl?: string | null;
   compact?: boolean;
 }) {
+  const initialsMark = (
+    <span className="text-xs font-medium text-muted-foreground">{initials(name)}</span>
+  );
   return (
     <span
       aria-hidden="true"
@@ -29,9 +32,10 @@ export function CompanyMark({
           alt=""
           className="max-h-full max-w-full object-contain"
           inset={false}
+          fallback={initialsMark}
         />
       ) : (
-        <span className="text-xs font-medium text-muted-foreground">{initials(name)}</span>
+        initialsMark
       )}
     </span>
   );

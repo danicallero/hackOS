@@ -32,7 +32,7 @@ import {
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -113,9 +113,11 @@ export function QueuesPanel() {
 
   if (groups === null) {
     return (
-      <div className="flex justify-center py-10">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection>
+          <SkeletonRows rows={3} meta />
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
 

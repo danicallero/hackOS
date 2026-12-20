@@ -4,7 +4,7 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { QuestionsCard } from "@/components/forms/questions-card";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -28,7 +28,14 @@ export function ProjectFormSection({ onDirtyChange }: { onDirtyChange: (dirty: b
       />
     );
   }
-  if (!definition) return <Spinner />;
+  if (!definition)
+    return (
+      <SkeletonRegion>
+        <SkeletonSection>
+          <SkeletonRows rows={4} meta />
+        </SkeletonSection>
+      </SkeletonRegion>
+    );
   return (
     <QuestionsCard
       form={{ id: 1, name: t("projects"), ...definition }}

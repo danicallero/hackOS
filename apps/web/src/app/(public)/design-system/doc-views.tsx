@@ -188,8 +188,40 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "inline-select-cell": INLINE_SELECT_CELL_DOC,
   "editable-row-actions": EDITABLE_ROW_ACTIONS_DOC,
   "sortable-item": SORTABLE_ITEM_DOC,
+  avatar: AVATAR_DOC,
+  "entity-combobox": ENTITY_COMBOBOX_DOC,
+  "mobile-row": MOBILE_ROW_DOC,
+  "multilingual-input": MULTILINGUAL_INPUT_DOC,
+  "user-picker": USER_PICKER_DOC,
+  "version-history": VERSION_HISTORY_DOC,
+  collapsible: COLLAPSIBLE_DOC,
+  "contextual-error": CONTEXTUAL_ERROR_DOC,
+  label: LABEL_DOC,
+  "list-toolbar": LIST_TOOLBAR_DOC,
+  "page-header": PAGE_HEADER_DOC,
+  "save-status": SAVE_STATUS_DOC,
+  separator: SEPARATOR_DOC,
+  "sponsor-logo": SPONSOR_LOGO_DOC,
+  tabs: TABS_DOC,
 };
 
+import {
+  AVATAR_DOC,
+  COLLAPSIBLE_DOC,
+  CONTEXTUAL_ERROR_DOC,
+  ENTITY_COMBOBOX_DOC,
+  LABEL_DOC,
+  LIST_TOOLBAR_DOC,
+  MOBILE_ROW_DOC,
+  MULTILINGUAL_INPUT_DOC,
+  PAGE_HEADER_DOC,
+  SAVE_STATUS_DOC,
+  SEPARATOR_DOC,
+  SPONSOR_LOGO_DOC,
+  TABS_DOC,
+  USER_PICKER_DOC,
+  VERSION_HISTORY_DOC,
+} from "./docs-reference";
 import { PRINCIPLE_ANCHORS, PrinciplesPage } from "./foundation-principles";
 
 const FOUNDATION_PURPOSE: Record<string, MessageKey> = {

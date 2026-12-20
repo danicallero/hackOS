@@ -140,7 +140,7 @@ export function PendingRemovalScreen({
         </Alert>
 
         {!processing && (
-          <div aria-live="polite" role="status" className="rounded-control border bg-muted/30 p-4">
+          <div aria-live="polite" role="status" className="rounded-control bg-muted/30 p-4">
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>

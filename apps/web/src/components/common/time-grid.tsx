@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const DAY_MINUTES = 24 * 60;
 /** Size, in the axis's units, a collapsed stretch of hours keeps. */
-const GAP_SIZE = 28;
+export const GAP_SIZE = 28;
 
 /** A stretch of the day, in minutes from midnight, drawn at full scale. */
 export interface TimeWindow {
@@ -161,6 +161,7 @@ export function TimeGrid({
   scrollTo,
   scrollKey,
   above,
+  fill = false,
   className,
   gridClassName,
 }: Shared & {
@@ -171,6 +172,8 @@ export function TimeGrid({
   scrollKey?: string;
   /** Rendered inside the viewport, above the grid. */
   above?: React.ReactNode;
+  /** Always reaches the window's bottom edge, not only when the hours need the room. */
+  fill?: boolean;
   gridClassName?: string;
 }) {
   const { t } = useLocale();
@@ -198,7 +201,10 @@ export function TimeGrid({
     const element = scroller.current;
     if (!element || !mounted) return;
     const resize = () => {
-      element.style.height = `${Math.max(320, Math.min(window.innerHeight - element.getBoundingClientRect().top - 16, element.scrollHeight + 2))}px`;
+      const room = window.innerHeight - element.getBoundingClientRect().top - 16;
+      // A hidden grid (the phone's day agenda) has no hours to stretch, so it keeps its content height.
+      const shown = element.querySelector("[data-time-grid-body]")?.clientHeight !== 0;
+      element.style.height = `${Math.max(320, fill && shown ? room : Math.min(room, element.scrollHeight + 2))}px`;
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -208,7 +214,7 @@ export function TimeGrid({
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [mounted, scroller]);
+  }, [mounted, scroller, fill]);
 
   return (
     <div
@@ -218,6 +224,7 @@ export function TimeGrid({
     >
       {above}
       <div
+        data-time-grid-body=""
         // docs/ui-standard.md T7: from 1280 px the columns share the width; only narrower screens scroll.
         className={cn(
           "grid min-w-(--time-grid-min) [--time-grid-column:10rem] xl:min-w-0 xl:[--time-grid-column:0px]",
