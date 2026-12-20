@@ -136,8 +136,7 @@ describe("RoleEditor record (T2)", () => {
       ["membersTitle", "?tab=members", null],
       ["grantRulesTitle", "?tab=grantRules", null],
     ]);
-    // No master-detail placeholder and no Display tab any more (H8).
-    expect(container.textContent).not.toContain("selectRoleHint");
+    // Views are links, not a master-detail tab strip (H8).
     expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 

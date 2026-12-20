@@ -168,9 +168,12 @@ export function ReviewList({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {target && (
-                      <Button asChild variant="outline">
-                        <Link href={target}>{t("openPersonRecord")}</Link>
-                      </Button>
+                      <Link
+                        href={target}
+                        className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+                      >
+                        {t("openPersonRecord")}
+                      </Link>
                     )}
                     {action(row)}
                   </div>
