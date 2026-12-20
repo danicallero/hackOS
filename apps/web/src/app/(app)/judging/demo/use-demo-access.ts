@@ -1,5 +1,4 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { ApiError } from "@/lib/api";
 import { workspaceAccess } from "@/lib/judging-workspace";
 import { useSessionContext } from "@/lib/session";
 
@@ -24,9 +23,4 @@ export function useCanUseJudgingDemo(): boolean {
     canAny(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE) ||
     Boolean(me?.isSponsorRep)
   );
-}
-
-/** Only a transient failure is worth a Retry: network, rate limit or server. */
-export function canRetry(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 }

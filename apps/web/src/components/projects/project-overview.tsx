@@ -1,95 +1,129 @@
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
-import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
+"use client";
+
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
-import { EmptyState } from "@/components/common/empty-state";
+import { BackLink } from "@/components/common/back-link";
+import { PageHeader } from "@/components/common/page-header";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
+import { textForDisplay } from "@/lib/challenges";
+import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
-import type { Language } from "@/lib/types";
 import { PresentationStatus } from "./presentation-status";
 import { ProjectAnswers } from "./project-answers";
-import { ProjectAsideBlock } from "./project-aside-block";
-import { ProjectDescriptionLinks } from "./project-description-links";
 import { ProjectTeam } from "./project-team";
 
-/** H18/H20/H21: one reading presentation for gallery, team and staff inspection. */
-export function ProjectOverview({
+/**
+ * T2 header of a project record (docs/ui-standard.md §1; H18, H20, H21): the
+ * way back, the name and one state, the edition as a key fact.
+ */
+export function ProjectRecordHeader({
+  name,
+  back,
+  state,
+  edition,
+  primaryAction,
+  secondaryActions,
+}: {
+  name: string;
+  back: { href: string; label: string };
+  state?: React.ReactNode;
+  edition?: string | null;
+  primaryAction?: React.ReactNode;
+  secondaryActions?: React.ReactNode;
+}) {
+  return (
+    <PageHeader
+      context={<BackLink href={back.href} label={back.label} />}
+      title={name}
+      state={state}
+      meta={edition ? <KeyFacts>{edition}</KeyFacts> : undefined}
+      primaryAction={primaryAction}
+      secondaryActions={secondaryActions}
+    />
+  );
+}
+
+/**
+ * H18/H20/H21: one reading record for gallery, team, staff and the judging
+ * demo. The answers fill the main column; team, challenges and links are the
+ * record's properties. `asideExtra` follows the properties; `footer` closes the
+ * main column, so a destructive action never sits above the answers on mobile.
+ */
+export function ProjectRecord({
   project,
-  language,
-  labels,
+  header,
   review,
   showQueue = false,
   asideExtra,
+  footer,
 }: {
   project: NativeProject;
-  language: Language;
-  labels: {
-    team: string;
-    challenge: string;
-    challenges: string;
-    details: string;
-    pending: string;
-    rank: string;
-    noMembers: string;
-    noChallenges: string;
-    description: string;
-  };
+  header: React.ReactNode;
   review?: React.ReactNode;
   showQueue?: boolean;
-  /** Extra content after the team. */
   asideExtra?: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
+  const { t, language } = useLocale();
   return (
-    <div className="grid w-full items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-8">
-        {review}
-        {project.winners?.map((winner) => (
-          <StatusBadge
-            key={winner.challengeId}
-            tone="success"
-            icon={<TrophyIcon aria-hidden="true" />}
-          >
-            {winner.challengeTitle}, {labels.rank.replace("{rank}", String(winner.rank))}
-          </StatusBadge>
-        ))}
-        <ProjectAnswers
-          project={project}
-          language={language}
-          descriptionLabel={labels.description}
-        />
-      </div>
-      <aside className="min-w-0 space-y-8 lg:sticky lg:top-6">
-        {(project.members.length === 0 ||
-          project.members.some((member) => member.status !== "declined" && member.name)) && (
-          <ProjectAsideBlock title={labels.team}>
-            {project.members.length === 0 && <EmptyState inline title={labels.noMembers} />}
-            <ProjectTeam
-              members={project.members.filter(
-                (member) => member.status !== "declined" && member.name,
-              )}
-              pendingLabel={labels.pending}
-            />
-          </ProjectAsideBlock>
-        )}
-        <ProjectAsideBlock
-          title={project.challenges.length === 1 ? labels.challenge : labels.challenges}
-        >
-          {project.challenges.length === 0 && <EmptyState inline title={labels.noChallenges} />}
-          <ul className="divide-y divide-border/60">
+    <RecordLayout
+      header={header}
+      aside={
+        <div className="space-y-6">
+          <ProjectProperties project={project} showQueue={showQueue} />
+          {asideExtra}
+        </div>
+      }
+    >
+      {review}
+      {project.winners?.length ? (
+        <div className="flex flex-wrap gap-2">
+          {project.winners.map((winner) => (
+            <StatusBadge
+              key={winner.challengeId}
+              tone="success"
+              icon={<TrophyIcon aria-hidden="true" />}
+            >
+              {winner.challengeTitle}, {t("rankLabel", { rank: winner.rank })}
+            </StatusBadge>
+          ))}
+        </div>
+      ) : null}
+      <ProjectAnswers
+        project={project}
+        language={language}
+        descriptionLabel={t("projectDescriptionFieldLabel")}
+      />
+      {footer}
+    </RecordLayout>
+  );
+}
+
+function ProjectProperties({ project, showQueue }: { project: NativeProject; showQueue: boolean }) {
+  const { t, language } = useLocale();
+  const members = project.members.filter((member) => member.status !== "declined" && member.name);
+  const links = [
+    { label: t("demoUrlLabel"), href: project.demoUrl },
+    { label: t("githubUrlLabel"), href: project.githubUrl },
+  ].filter((link): link is { label: string; href: string } => Boolean(link.href));
+  return (
+    <PropertyList title={t("projectDetailsTitle")}>
+      <Property label={t("surfaceTeam")}>
+        {members.length > 0 && <ProjectTeam members={members} />}
+      </Property>
+      <Property label={t(project.challenges.length === 1 ? "challenge" : "challenges")}>
+        {project.challenges.length > 0 && (
+          <ul className="min-w-0 flex-1 space-y-2">
             {project.challenges.map((challenge) => (
-              <li key={challenge.id} className="space-y-2 py-2">
+              <li key={challenge.id} className="space-y-1">
                 <Link
                   href={`/challenge/${challenge.id}`}
-                  className="row-link group flex min-h-10 items-center gap-3 py-2 font-medium"
+                  className="font-medium wrap-anywhere hover:underline"
                 >
-                  <span className="min-w-0 flex-1 wrap-anywhere">
-                    {typeof challenge.title === "string"
-                      ? challenge.title
-                      : challenge.title[language] || challenge.title.en}
-                  </span>
-                  <ArrowRightIcon
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                  />
+                  {textForDisplay(challenge.title, language)}
                 </Link>
                 {showQueue && (
                   <PresentationStatus
@@ -102,14 +136,27 @@ export function ProjectOverview({
               </li>
             ))}
           </ul>
-        </ProjectAsideBlock>
-        {asideExtra}
-        {((!asideExtra && project.githubUrl) || project.demoUrl) && (
-          <ProjectDescriptionLinks
-            links={{ githubUrl: asideExtra ? null : project.githubUrl, demoUrl: project.demoUrl }}
-          />
         )}
-      </aside>
-    </div>
+      </Property>
+      {links.length > 0 && (
+        <Property label={t("linksLabel")}>
+          <ul className="space-y-1">
+            {links.map((link) => (
+              <li key={link.label}>
+                <a
+                  href={link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:underline"
+                >
+                  {link.label}
+                  <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Property>
+      )}
+    </PropertyList>
   );
 }

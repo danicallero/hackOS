@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { isFromBuilder, type JudgingDemoForm, readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
@@ -27,7 +27,7 @@ import { buildDemoContent } from "./content";
 import { createDemoSource } from "./demo-source";
 import { JudgingDemoEngine } from "./engine";
 import { JudgingTour } from "./judging-tour";
-import { canRetry, useCanUseJudging, useCanUseJudgingDemo } from "./use-demo-access";
+import { useCanUseJudging, useCanUseJudgingDemo } from "./use-demo-access";
 
 /** Same cadence as the API's queue pump. */
 const TICK_MS = 5_000;

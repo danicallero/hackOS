@@ -21,7 +21,7 @@ import { useCan } from "@/lib/session";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import type { Enterprise } from "../shared";
 import { EnterpriseDialog, type EnterpriseDialogKind } from "./enterprise-dialogs";
-import { EnterpriseHero } from "./enterprise-hero";
+import { EnterpriseAbout, EnterpriseHeader } from "./enterprise-header";
 import { EnterpriseOverview } from "./enterprise-overview";
 import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
@@ -116,9 +116,10 @@ export default function EnterpriseDetailPage() {
 
   return (
     <>
-      <EnterpriseHero enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
       <PageLayout>
+        <EnterpriseHeader enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
         {stale && <StaleDataNotice onRetry={() => refetch()} />}
+        <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}

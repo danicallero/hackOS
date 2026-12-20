@@ -101,6 +101,12 @@ export function PageHeader({
           reserveNavigation && "max-md:pl-(--shell-trigger-room)",
         )}
       >
+        {/* docs/ui-standard.md §1: the way back starts the title row, ahead of a record's picture. */}
+        {leading && context && (
+          <div className="flex min-h-(--control-height-default) shrink-0 items-center">
+            {context}
+          </div>
+        )}
         {leading && <div className={cn("shrink-0")}>{leading}</div>}
         <div className={cn("min-w-0 space-y-1", aside && "flex-1")}>
           <div
@@ -112,7 +118,7 @@ export function PageHeader({
             )}
           >
             {/* docs/ui-standard.md §3: the way back shares the title's row, so no page spends a row on it. */}
-            {context}
+            {!leading && context}
             <Heading className={cn("type-page-title text-balance")}>
               {narrowTitle ? (
                 <>

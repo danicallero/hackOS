@@ -2,6 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useParams } from "next/navigation";
 import { useCallback } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
@@ -9,9 +10,11 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import {
   MultiSelectProperty,
   Property,
@@ -26,15 +29,21 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { errorMessage } from "@/components/logistics/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api, isNotFoundError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
-import type { UserDetail } from "@/lib/types";
+import type { UserCard, UserDetail } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { ApplicationTab } from "./application-tab";
 import { useBadgeActions, usePersonAccreditation } from "./badge-actions";
@@ -67,10 +76,17 @@ export default function UserProfilePage() {
   const { t } = useLocale();
   const userId = Number(useParams<{ id: string }>().id);
   const canRead = useCan(CAPABILITIES.USERS_READ);
+  const canScanActivity = useCan(CAPABILITIES.ACTIVITY_SCAN);
   const accreditation = usePersonAccreditation(userId);
   if (canRead) return <FullRecord userId={userId} accreditation={accreditation} />;
-  if (accreditation.canAccredit || accreditation.canReadPresence)
-    return <AttendanceRecord userId={userId} accreditation={accreditation} />;
+  if (accreditation.canAccredit || canScanActivity || accreditation.canReadPresence)
+    return (
+      <DeskRecord
+        userId={userId}
+        accreditation={accreditation}
+        readsCard={accreditation.canAccredit || canScanActivity}
+      />
+    );
   return <AccessDenied ask={t("presenceDeniedDesc")} />;
 }
 
@@ -312,45 +328,67 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
 }
 
-/** H22-H24: the record as the accreditation desk and door staff may read it. */
-function AttendanceRecord({
+/**
+ * H8, H22-H25: the record as a desk reads it. Scanning volunteers get the
+ * desk card (name, photo, badge, role); the accreditation desk adds what it
+ * checks before handing over a badge and the badge actions.
+ */
+function DeskRecord({
   userId,
   accreditation,
+  readsCard,
 }: {
   userId: number;
   accreditation: Accreditation;
+  readsCard: boolean;
 }) {
   const { t } = useLocale();
-  const { card, timeline } = accreditation;
-  const badge = useBadgeActions(card.data ?? null, accreditation.reload);
-  const person = card.data ?? timeline.data?.person;
+  const { card: lookup, timeline } = accreditation;
+  const desk = useServerResource(
+    ["users", "card", userId],
+    (signal) => api.get<UserCard>(`/api/users/${userId}/card`, { signal }),
+    { enabled: readsCard && Number.isFinite(userId) },
+  );
+  const badge = useBadgeActions(lookup.data ?? null, () => {
+    accreditation.reload();
+    void desk.reload();
+  });
+  const person = desk.data ?? lookup.data ?? timeline.data?.person;
   const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
-  return (
-    <RecordLayout
-      header={
-        <PageHeader
-          context={<BackLink href="/logistics/presence?tab=people" label={t("peopleTab")} />}
-          leading={<UserAvatar name={name} userId={userId} image={null} decorative />}
-          title={name}
-          state={<PresenceState inside={accreditation.inside} />}
-          meta={
-            card.data?.email ? (
-              <KeyFacts>
-                <span key="email">{card.data.email}</span>
-              </KeyFacts>
-            ) : undefined
-          }
-          primaryAction={badge.primary}
-        />
-      }
-      aside={
-        card.data ? (
-          <PropertyList title={t("profileDetails")}>
-            {accreditationProperties(card.data, t)}
-            <Property label={t("dniLabel")}>{card.data.dni}</Property>
-            <Property label={t("shirtSize")}>{card.data.shirtSize}</Property>
+
+  if (desk.error && isNotFoundError(desk.error))
+    return (
+      <PageState
+        title={t("userNotFoundTitle")}
+        description={t("profileNotLoaded")}
+        back={{ href: "/users", label: t("peopleTab") }}
+      />
+    );
+
+  const badgeId = lookup.data ? lookup.data.currentBadge : desk.data?.badgeId;
+  const properties =
+    lookup.data || desk.data ? (
+      <PropertyList title={t("profileDetails")}>
+        {lookup.data
+          ? accreditationProperties(lookup.data, t)
+          : desk.data && [
+              <Property key="badge" label={t("badge")}>
+                {desk.data.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
+              </Property>,
+              <Property key="confirmed" label={t("confirmedSpotProperty")}>
+                {desk.data.confirmedSpot ? (
+                  t("booleanYes")
+                ) : (
+                  <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
+                )}
+              </Property>,
+            ]}
+        {lookup.data && (
+          <>
+            <Property label={t("dniLabel")}>{lookup.data.dni}</Property>
+            <Property label={t("shirtSize")}>{lookup.data.shirtSize}</Property>
             <Property label={t("foodLabel")}>
-              {card.data.intolerances
+              {lookup.data.intolerances
                 .map((item) =>
                   typeof item.label === "string"
                     ? item.label
@@ -362,19 +400,69 @@ function AttendanceRecord({
                 .join(", ")}
             </Property>
             <Property label={t("notesLabel")}>
-              {card.data.foodIntoleranceNotes || card.data.notes}
+              {lookup.data.foodIntoleranceNotes || lookup.data.notes}
             </Property>
-          </PropertyList>
-        ) : undefined
+          </>
+        )}
+      </PropertyList>
+    ) : null;
+  return (
+    <RecordLayout
+      header={
+        <PageHeader
+          context={<BackLink href="/users" label={t("peopleTab")} />}
+          leading={
+            <UserAvatar
+              name={name}
+              userId={userId}
+              image={desk.data?.image ?? null}
+              className="size-10"
+              decorative
+            />
+          }
+          title={name}
+          state={<PresenceState inside={accreditation.inside} />}
+          meta={
+            <KeyFacts>
+              {desk.data?.visibleRoleName && <span key="role">{desk.data.visibleRoleName}</span>}
+              {badgeId && (
+                <span key="badge" className="font-mono">
+                  {badgeId}
+                </span>
+              )}
+            </KeyFacts>
+          }
+          primaryAction={badge.primary}
+          secondaryActions={
+            badge.menuItems ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label={t("moreActions")} variant="outline">
+                    <DotsThreeIcon aria-hidden="true" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">{badge.menuItems}</DropdownMenuContent>
+              </DropdownMenu>
+            ) : undefined
+          }
+        />
       }
+      // Without presence there is nothing else to read, so the properties take the main column.
+      aside={accreditation.canReadPresence ? properties : undefined}
     >
-      {card.error ? (
+      {desk.error ? (
         <ContextualError
-          message={errorMessage(card.error, t, t("userLookupFailed"))}
-          onRetry={card.reload}
+          message={apiErrorText(desk.error, t, t("couldNotLoadUserProfile"))}
+          onRetry={canRetry(desk.error) ? desk.reload : undefined}
         />
       ) : null}
-      {accreditation.canReadPresence && <AttendanceView userId={userId} />}
+      {lookup.error ? (
+        <ContextualError
+          message={errorMessage(lookup.error, t, t("userLookupFailed"))}
+          onRetry={lookup.reload}
+        />
+      ) : null}
+      {accreditation.canReadPresence ? <AttendanceView userId={userId} /> : properties}
       {badge.dialogs}
     </RecordLayout>
   );
