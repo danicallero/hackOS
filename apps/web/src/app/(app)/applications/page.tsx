@@ -115,7 +115,7 @@ export default function ApplicationsPage() {
 
   return (
     // docs/ui-standard.md §1, T1s: a handful of forms reads as a short list, with no search.
-    <PageLayout width="reading">
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
       <PageHeader
         title={t("applications")}

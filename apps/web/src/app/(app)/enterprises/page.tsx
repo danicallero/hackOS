@@ -229,7 +229,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
   const openCreate = () => setCreateOpen(true);
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}

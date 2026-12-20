@@ -1,10 +1,12 @@
 "use client";
 
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { SponsorCollection } from "@/app/(app)/people/company-collection";
+import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
@@ -22,6 +24,7 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CompanyProfile as Company,
+  companyAmbient,
   companyDescription,
   fetchCompanyProfile,
 } from "@/lib/company";
@@ -91,6 +94,7 @@ export function CompanyProfile({ id }: { id: number }) {
 export function CompanyView({ company, context }: { company: Company; context: React.ReactNode }) {
   const { t, language } = useLocale();
   const [expanded, setExpanded] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const { data: event } = useServerResource(["public", "event"], () => getPublicEvent());
   const album = useCompanyAlbum(company.id);
   const description = companyDescription(company, language);
@@ -98,6 +102,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
 
   return (
     <RecordLayout
+      backdrop={{ ambient: companyAmbient(company) }}
       header={
         <CompanyRecordHeader
           company={company}
@@ -117,19 +122,29 @@ export function CompanyView({ company, context }: { company: Company; context: R
           }
           secondaryActions={
             album.entry ? (
-              <IconButton
-                label={t("diaryFavourite")}
-                variant="outline"
-                aria-pressed={album.entry.starred}
-                disabled={album.busy}
-                onClick={() => void album.toggleStar()}
-              >
-                <StarIcon
-                  aria-hidden="true"
-                  weight={album.entry.starred ? "fill" : "regular"}
-                  className={cn(album.entry.starred && "text-warning")}
-                />
-              </IconButton>
+              <>
+                <IconButton
+                  label={t("diaryRemoveTitle")}
+                  variant="outline"
+                  disabled={album.busy}
+                  onClick={() => setRemoving(true)}
+                >
+                  <TrashIcon aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  label={t("diaryFavourite")}
+                  variant="outline"
+                  aria-pressed={album.entry.starred}
+                  disabled={album.busy}
+                  onClick={() => void album.toggleStar()}
+                >
+                  <StarIcon
+                    aria-hidden="true"
+                    weight={album.entry.starred ? "fill" : "regular"}
+                    className={cn(album.entry.starred && "text-warning")}
+                  />
+                </IconButton>
+              </>
             ) : undefined
           }
         />
@@ -180,6 +195,19 @@ export function CompanyView({ company, context }: { company: Company; context: R
         ) : undefined
       }
     >
+      <AlertModal
+        open={removing}
+        onOpenChange={setRemoving}
+        title={t("diaryRemoveTitle")}
+        description={company.name}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("remove")}
+        destructive
+        pending={album.busy}
+        onConfirm={async () => {
+          if (await album.remove()) setRemoving(false);
+        }}
+      />
       {album.error ? (
         <ContextualError
           message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
@@ -251,7 +279,26 @@ function useCompanyAlbum(companyId: number) {
     }
   }
 
+  async function remove() {
+    if (!entry) return false;
+    setBusy(true);
+    try {
+      await api.delete(`/api/me/diary/${entry.id}`);
+      invalidateServerState(DIARY_SPONSORS_KEY);
+      invalidateServerState(DIARY_KEY);
+      reload();
+      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
+      return true;
+    } catch (cause) {
+      toast.error(apiErrorText(cause, t, t("diaryCouldNotSave")), t("diaryRemoveTitle"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return {
+    remove,
     entry,
     uncollected: item !== undefined && entry === null,
     busy,

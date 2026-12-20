@@ -163,6 +163,8 @@ export function emptyColumnIds<T>(
 
 export interface DataTableProps<T> {
   columns: Column<T>[];
+  /** Additional row rendered after the data, including when the list is empty. */
+  appendRow?: React.ReactNode;
   /**
    * Editable table: open on the page under a tinted header, with spreadsheet
    * keyboard navigation between cells. The value is the data-attribute prefix
@@ -498,6 +500,7 @@ export function DataTable<T>({
   onSortChange,
   onVisibleRowsChange,
   renderRow,
+  appendRow,
 }: DataTableProps<T>) {
   const { t } = useLocale();
   const columns = useMemo(() => {
@@ -578,7 +581,10 @@ export function DataTable<T>({
   const allRowActions = rowActions ? data.map(rowActions) : [];
   const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
     ? LABELLED_ACTION_WIDTH
-    : ACTIONS_WIDTH[Math.max(0, ...allRowActions.map(tableRowActionSlots))];
+    : ACTIONS_WIDTH[
+        // A draft row saves and cancels from this column.
+        Math.max(appendRow ? 2 : 0, ...allRowActions.map(tableRowActionSlots))
+      ];
 
   const allSelected =
     selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
@@ -635,7 +641,7 @@ export function DataTable<T>({
         )}
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
-            {isEmpty ? (
+            {isEmpty && !appendRow ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
@@ -894,6 +900,7 @@ export function DataTable<T>({
                       );
                     })
                   )}
+                  {appendRow}
                 </TableBody>
                 {!error && !loading && columns.some((col) => col.footer !== undefined) && (
                   <TableFooter className={TOTALS_ROW}>
@@ -996,6 +1003,13 @@ export function DataTable<T>({
                 </ul>
               </>
             )}
+          </div>
+        )}
+        {renderMobileRow && showMobile && !error && !loading && appendRow && (
+          <div className="@3xl:hidden">
+            <Table>
+              <TableBody>{appendRow}</TableBody>
+            </Table>
           </div>
         )}
         {pageSize && (sorted.length > pageSize || pageSizeOptions) && (

@@ -475,7 +475,7 @@ export default function MyApplicationDetailPage() {
 
   if (loading) {
     return (
-      <PageLayout aria-busy="true" width="reading">
+      <PageLayout aria-busy="true" width="content">
         <PageHeader
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
@@ -495,7 +495,7 @@ export default function MyApplicationDetailPage() {
   // Neither an open form nor an existing response — nothing to show.
   if (!form && !response) {
     return loadError ? (
-      <PageLayout width="reading">
+      <PageLayout width="content">
         <PageHeader
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
@@ -524,7 +524,7 @@ export default function MyApplicationDetailPage() {
   );
 
   return (
-    <PageLayout width="reading">
+    <PageLayout width="content">
       <ApplicationHeader
         title={title}
         description={description}

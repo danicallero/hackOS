@@ -189,7 +189,7 @@ function PermissionsPageContent() {
   );
 
   return (
-    <PageLayout width="reading">
+    <PageLayout width="workspace">
       <PageHeader
         title={t("rolesTitle")}
         primaryAction={

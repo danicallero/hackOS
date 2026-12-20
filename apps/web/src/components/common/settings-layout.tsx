@@ -120,6 +120,7 @@ export function SettingsLayout({
   active,
   indexHref,
   primaryAction,
+  wide = false,
   children,
 }: {
   title: string;
@@ -132,6 +133,7 @@ export function SettingsLayout({
   /** The index's URL, where a narrow section page returns. */
   indexHref: string;
   primaryAction?: ReactNode;
+  wide?: boolean;
   /** The section to show: the requested one, else the first. */
   children: ReactNode;
 }) {
@@ -150,7 +152,7 @@ export function SettingsLayout({
   );
 
   return (
-    <PageLayout width="content">
+    <PageLayout width={wide ? "workspace" : "content"}>
       <PageHeader
         title={title}
         narrowTitle={withNav && active !== null ? section?.label : undefined}
@@ -175,7 +177,11 @@ export function SettingsLayout({
         )}
         <div
           data-settings-content=""
-          className={cn("@container/settings min-w-0 max-w-200", onIndex && "max-lg:hidden")}
+          className={cn(
+            "@container/settings min-w-0",
+            !wide && "max-w-200",
+            onIndex && "max-lg:hidden",
+          )}
         >
           <FormRowsVariant value="settings">
             {section && withNav && (

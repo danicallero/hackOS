@@ -168,7 +168,8 @@ with no view at all the page denies access.
 | --- | --- | --- |
 | People `/users` | All (none) | `users:read`; `accredit:scan` and `activity:scan` read a trimmed list (name, role, badge) from `GET /api/users` (owner decision 1, H22, H25) |
 | | Accreditation (`accreditation`) | `accredit:scan`, `presence:scan` or `logistics:stats` |
-| | Presence and hours (`presence`) | `presence:scan` or `logistics:stats` |
+| | Presence (`presence`) | `presence:scan` or `logistics:stats` |
+| | Hours (`hours`) | `presence:scan` |
 | | Certificates (`certificates`) | `presence:manage` |
 | | Helpers (`helpers`) | `helpdesk:manage` or `helpdesk:coverage` |
 | | Invitations (`invites`) | `invites:manage`; `sponsors:manage` sees sponsor links only (#929) |
@@ -178,8 +179,8 @@ with no view at all the page denies access.
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | `sponsors:manage`; others see the plain list, a representative their companies |
 
-Old addresses redirect to their view: `/logistics/presence?tab=` overview and
-hours to `presence`, people to `accreditation`, certificates to `certificates`;
+Old addresses redirect to their view: `/logistics/presence?tab=` overview to
+`presence`, hours to `hours`, people to `accreditation`, certificates to `certificates`;
 `/logistics/accreditation` to `accreditation`; `/logistics/activities` and
 `/logistics/meals` to `attendance`; `/logistics/rsvps` to `rsvp` (keeping
 `tab=diets`); `/users/invites` to `invites`; `/company-tags` to `stands`;

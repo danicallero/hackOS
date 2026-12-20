@@ -145,6 +145,7 @@ export function MerchSheet({
   return (
     <SponsorSheet<Item, Draft>
       id="merch"
+      inlineEditing
       failure={
         loadError ? (
           <ContextualError

@@ -177,18 +177,23 @@ export default function ReportsPage() {
             />
           }
           empty={
-            query.trim() ? (
+            query.trim() || status !== "all" ? (
               <EmptyState
-                inline
                 title={t("noResultsLabel")}
                 action={
-                  <Button variant="outline" onClick={() => setQuery("")}>
-                    {t("clearSearch")}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setQuery("");
+                      setStatus("all");
+                    }}
+                  >
+                    {t("clearFilters")}
                   </Button>
                 }
               />
             ) : (
-              <EmptyState inline title={t("noReportsTitle")} />
+              <EmptyState title={t("noReportsTitle")} />
             )
           }
           renderItem={(r) => (

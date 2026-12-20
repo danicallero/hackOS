@@ -206,7 +206,7 @@ function DiaryPage() {
         />
         <TabsContent value="people">{peopleView}</TabsContent>
         <TabsContent value="companies">
-          <CompanyCollection nameOf={nameOf} />
+          <CompanyCollection />
         </TabsContent>
         {dialogs}
       </PageLayout>

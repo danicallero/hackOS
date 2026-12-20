@@ -183,32 +183,29 @@ export default function TvControlPage() {
     <PageLayout width="workspace">
       <PageHeader
         title={t("tvControl")}
+        primaryAction={
+          <SubmitButton pending={busy} onClick={requestBroadcast}>
+            {t("showOnTvs")}
+          </SubmitButton>
+        }
         secondaryActions={
-          <Button variant="outline" asChild>
-            <a href="/tv" target="_blank" rel="noreferrer">
-              {t("openTvDisplay")}
-            </a>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <a href="/tv" target="_blank" rel="noreferrer">
+                {t("openTvDisplay")}
+              </a>
+            </Button>
+            {isManuallySelected && (
+              <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
+                {t("resetTvDisplay")}
+              </Button>
+            )}
+          </>
         }
       />
 
       <div className="flex flex-col gap-6">
-        <LiveBar
-          className="flex-wrap"
-          connected={connected}
-          action={
-            <>
-              {isManuallySelected && (
-                <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
-                  {t("resetTvDisplay")}
-                </Button>
-              )}
-              <SubmitButton pending={busy} onClick={requestBroadcast}>
-                {t("showOnTvs")}
-              </SubmitButton>
-            </>
-          }
-        >
+        <LiveBar className="flex-wrap" connected={connected}>
           {current && (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}

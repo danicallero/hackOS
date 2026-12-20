@@ -66,3 +66,23 @@ body {
     right center / 0.75rem 100% no-repeat scroll;
   background-color: var(--card);
 }
+
+/* Tinted heroes reach under the sidebar too (H47, H48). */
+body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
+  background-color: color-mix(in srgb, var(--sidebar) 78%, transparent);
+  backdrop-filter: blur(24px);
+}
+
+/* Muted text cannot reach 4.5:1 over every photo under the veil, so over an
+   ambient backdrop the hero's secondary text uses the foreground. */
+[data-hero-bleed]:has([data-hero-ambient]) > [data-hero-content] {
+  --muted-foreground: var(--foreground);
+  --color-muted-foreground: var(--foreground);
+}
+
+/* The opaque quiet-button fill reads as a gray slab over a tint (H48). */
+@media (hover: hover) and (pointer: fine) {
+  [data-hero-content] .button-interaction:hover {
+    background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+}

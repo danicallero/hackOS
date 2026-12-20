@@ -419,6 +419,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             onValueChange: setQuery,
           }}
           filters={[...filters, sponsorshipFilter]}
+          scrollFilterChips
           actions={
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               {canEdit && selectedIds.size > 0 && (
@@ -529,7 +530,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={visibleColumns.length + 2} className="p-0">
                         <div className="sticky left-0 w-full max-w-[calc(100vw-2rem)]">
-                          <EmptyState title={t("noScheduleItemsYet")} />
+                          <EmptyState title={t("noScheduleItemsYet")} className="px-4 py-8" />
                         </div>
                       </TableCell>
                     </TableRow>

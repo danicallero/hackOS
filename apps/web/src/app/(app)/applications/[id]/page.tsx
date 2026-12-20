@@ -273,7 +273,7 @@ export default function ApplicationDetailPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <Tabs value={tab} onValueChange={changeTab} className="block space-y-(--page-section-gap)">
         <PageHeader
           nav={views}
@@ -374,7 +374,7 @@ export default function ApplicationDetailPage() {
             )}
             {(canManage || canDecide) && (
               <TabsContent value="settings" className="pt-2">
-                <div className="max-w-(--page-width-content) space-y-(--page-section-gap)">
+                <div className="space-y-(--page-section-gap)">
                   {canManage &&
                     (form ? (
                       <MetadataCard

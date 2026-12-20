@@ -1,6 +1,7 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
@@ -26,6 +27,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { precomputeLogoColor } from "@/lib/company";
 import { DIARY_KEY, fetchDiary, invalidateDiary } from "@/lib/diary";
 import {
+  apiAssetUrl,
   type DirectoryEntry,
   personCompanies,
   SOCIAL_LABEL,
@@ -240,8 +242,15 @@ export function PersonProfile({
   );
   const unplaced = [...own, ...mentored];
 
+  const photo = entry.photoUrl ? apiAssetUrl(entry.photoUrl) : null;
+
   return (
     <RecordLayout
+      backdrop={{
+        color: entry.photoColor ?? mascotAvatarChoice(entry.userId).background,
+        // The avatar's own URL and request, so the private photo is cached only as the avatar is (#934).
+        ambient: photo ? { urls: [photo], active: photo } : undefined,
+      }}
       header={
         <PageHeader
           context={context}

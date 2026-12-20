@@ -450,6 +450,7 @@ export function PublicProfileCard({
               disabled={!fieldsOpen}
               className={cn(
                 "min-w-0 space-y-(--space-within-section) transition-opacity",
+                !onboarding && "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-10 @4xl:space-y-0",
                 !fieldsOpen && "opacity-55",
               )}
             >

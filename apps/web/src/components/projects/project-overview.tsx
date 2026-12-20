@@ -11,8 +11,10 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
+import { projectAssetUrl } from "@/lib/project-assets";
 import { PresentationStatus } from "./presentation-status";
 import { ProjectAnswers } from "./project-answers";
+import { projectGallery } from "./project-carousel";
 import { ProjectTeam } from "./project-team";
 
 /**
@@ -68,8 +70,15 @@ export function ProjectRecord({
   footer?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
+  const cover = projectGallery(project.files)?.images[0];
+  const coverUrl = cover && projectAssetUrl(cover.thumbnailUrl ?? cover.url);
+  const ambient = coverUrl
+    ? { urls: [coverUrl], active: coverUrl, crossOrigin: "use-credentials" as const }
+    : undefined;
   return (
     <RecordLayout
+      wide
+      backdrop={{ ambient }}
       header={header}
       aside={
         <div className="space-y-6">

@@ -71,7 +71,9 @@ function HomeNavigation() {
   const { t } = useLocale();
   const { isPureApplicant } = useSessionContext();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const unread = useUnreadCount();
+  const unreadOnly = pathname === "/inbox" && searchParams.get("view") === "unread";
   const items = [
     {
       href: "/event",
@@ -88,13 +90,27 @@ function HomeNavigation() {
           {
             href: "/inbox",
             label: t("inbox"),
-            current: pathname === "/inbox",
+            current: pathname === "/inbox" && !unreadOnly,
             count: unread,
           },
+          ...(pathname === "/inbox"
+            ? [{ href: "/inbox?view=unread", label: t("inboxViewUnread"), current: unreadOnly }]
+            : []),
         ]
       : []),
   ];
-  return <UnderlineNav label={t("home")} items={items} />;
+  return (
+    <div className="flex min-w-0 items-center gap-3 shadow-[inset_0_-1px_0_var(--border)]">
+      <UnderlineNav label={t("home")} items={items} className="flex-1 shadow-none" />
+      {pathname === "/inbox" && (
+        <IconButton asChild label={t("notificationSettings")} variant="ghost">
+          <Link href="/inbox/preferences">
+            <GearSixIcon aria-hidden="true" />
+          </Link>
+        </IconButton>
+      )}
+    </div>
+  );
 }
 
 /** Shared parent headers keep the same title, width and navigation tracks on sibling routes. */

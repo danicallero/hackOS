@@ -11,6 +11,7 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import type { RowAction } from "@/components/common/row-actions";
+import { TableAddRow, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TableCell } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -73,6 +75,8 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   /** Applies the company filter from a link into the page. */
   companyId?: number;
   emptyTitle: string;
+  /** Edit cells and create records directly in the sheet. */
+  inlineEditing?: boolean;
   /** The record's own page, which replaces the detail; null keeps the detail. */
   recordHref?: (row: R, writable: boolean) => string | null;
   children?: React.ReactNode;
@@ -96,6 +100,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   companyId,
   emptyTitle,
   recordHref,
+  inlineEditing = false,
   children,
   ...table
 }: SponsorSheetProps<R, D>) {
@@ -168,8 +173,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     id: column.id,
     header: column.label,
     width: column.width,
+    editable: inlineEditing,
     attribute: column.attribute,
-    cell: column.cell,
+    cell: (row) =>
+      inlineEditing && column.detail
+        ? column.detail(row, { writable: table.writable(row), grid: id })
+        : column.cell(row),
   });
   const named = columns.find((column) => column.name) ?? columns[0];
   const tableColumns: Column<R>[] = [
@@ -177,6 +186,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     {
       id: "company",
       header: table.companyLabel,
+      editable: inlineEditing,
       attribute: (row) => row.enterpriseId,
       cell: (row) => <span className="block truncate">{companyName(companies, row)}</span>,
     },
@@ -264,11 +274,66 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           )}
           <DataTable
             columns={tableColumns}
+            appendRow={
+              inlineEditing && add && !isMobile ? (
+                draft ? (
+                  <TableDraftRow
+                    onSave={() => void create()}
+                    onCancel={() => setDraft(null)}
+                    saving={saving}
+                    ready={add.ready(draft)}
+                  >
+                    {tableColumns.map((tableColumn) => (
+                      <TableCell key={tableColumn.id}>
+                        {tableColumn.id !== "company" ? (
+                          columns
+                            .find((column) => column.id === tableColumn.id)
+                            ?.draft?.({
+                              draft,
+                              autoFocusId: `${id}-draft-item`,
+                              patch: (patch) => setDraft({ ...draft, ...patch }),
+                              onKeyDown: () => {},
+                            })
+                        ) : add.companies.length > 1 ? (
+                          <Select
+                            value={String(draft.enterpriseId)}
+                            onValueChange={(value) =>
+                              setDraft({ ...draft, enterpriseId: Number(value) })
+                            }
+                          >
+                            <SelectTrigger className="w-full" aria-label={table.companyLabel}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {add.companies.map((company) => (
+                                <SelectItem key={company.id} value={String(company.id)}>
+                                  {company.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          add.companies[0]?.name
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableDraftRow>
+                ) : (
+                  <TableAddRow
+                    label={add.label}
+                    colSpan={tableColumns.length + 2}
+                    disabled={!add.companies.length}
+                    empty={rows.length === 0}
+                    onClick={() => insert()}
+                  />
+                )
+              ) : undefined
+            }
             data={rows}
-            hideConstantColumns
+            hideConstantColumns={!inlineEditing}
             getRowId={(row) => String(row.id)}
             getRowHref={recordHref ? hrefOf : undefined}
-            onRowClick={openRow}
+            onRowClick={inlineEditing ? undefined : openRow}
             rowName={table.rowName}
             rowActions={table.rowActions}
             loading={table.loading}
@@ -348,7 +413,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           </dl>
         </Modal>
       )}
-      {draft && add && (
+      {draft && add && (!inlineEditing || isMobile) && (
         <Modal
           open
           onOpenChange={(open) => !open && !saving && setDraft(null)}

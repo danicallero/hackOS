@@ -10,12 +10,14 @@ import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { PageLayout } from "@/components/common/page-layout";
 import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { companyAmbient } from "@/lib/company";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -117,30 +119,40 @@ export default function EnterpriseDetailPage() {
   return (
     <>
       <PageLayout>
-        <EnterpriseHeader enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
-        {stale && <StaleDataNotice onRetry={() => refetch()} />}
-        <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
-        <EnterpriseOverview
-          enterprise={enterprise}
-          canManage={canManage}
-          members={
-            <MembersCard
-              enterpriseId={enterprise.id}
-              canManage={canManage}
-              representativeLimit={enterprise.representative_limit}
-            />
-          }
-          tags={
-            canManage ? (
-              <StandTagsCard
+        <HeroBackdrop
+          ambient={companyAmbient({
+            logoUrl: enterprise.logo_url,
+            logoNegativeUrl: enterprise.logo_negative_url,
+          })}
+          className="space-y-(--page-section-gap)"
+        >
+          <EnterpriseHeader enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
+          {stale && <StaleDataNotice onRetry={() => refetch()} />}
+          <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
+        </HeroBackdrop>
+        <div className="relative z-10">
+          <EnterpriseOverview
+            enterprise={enterprise}
+            canManage={canManage}
+            members={
+              <MembersCard
                 enterpriseId={enterprise.id}
-                enterpriseName={enterprise.name}
-                scannable={enterprise.stand_scannable}
-                onScannableChange={() => refetch()}
+                canManage={canManage}
+                representativeLimit={enterprise.representative_limit}
               />
-            ) : undefined
-          }
-        />
+            }
+            tags={
+              canManage ? (
+                <StandTagsCard
+                  enterpriseId={enterprise.id}
+                  enterpriseName={enterprise.name}
+                  scannable={enterprise.stand_scannable}
+                  onScannableChange={() => refetch()}
+                />
+              ) : undefined
+            }
+          />
+        </div>
       </PageLayout>
       {displayedDialog && (
         <EnterpriseDialog

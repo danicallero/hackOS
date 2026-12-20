@@ -92,7 +92,7 @@ export default async function GalleryPage({
     );
   }
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <GalleryRefresh />
       <ProjectsSectionHeader />
       <GalleryToolbar
@@ -105,7 +105,7 @@ export default async function GalleryPage({
           title: challenge.title[language] ?? Object.values(challenge.title)[0],
         }))}
       />
-      <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {result.items.map((project) => (
           <GalleryProjectCard key={project.id} project={project} />
         ))}

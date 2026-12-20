@@ -72,9 +72,9 @@ export function positionDayItems(
     if (!group.length) return;
     const laneEnds: number[] = [];
     const placed = group.map((entry) => {
-      let lane = laneEnds.findIndex((end) => end <= entry.starts);
+      let lane = laneEnds.findIndex((end) => end <= entry.top);
       if (lane === -1) lane = laneEnds.length;
-      laneEnds[lane] = entry.ends;
+      laneEnds[lane] = entry.top + entry.height;
       return { ...entry, lane };
     });
     const laneCount = laneEnds.length;
@@ -85,7 +85,9 @@ export function positionDayItems(
           if (
             placed.some(
               (other) =>
-                other.lane === candidate && other.starts < entry.ends && other.ends > entry.starts,
+                other.lane === candidate &&
+                other.top < entry.top + entry.height &&
+                other.top + other.height > entry.top,
             )
           )
             break;
@@ -97,13 +99,13 @@ export function positionDayItems(
   };
 
   for (const entry of positioned) {
-    if (group.length && entry.starts >= groupBottom) {
+    if (group.length && entry.top >= groupBottom) {
       placeGroup();
       group = [];
       groupBottom = Number.NEGATIVE_INFINITY;
     }
     group.push(entry);
-    groupBottom = Math.max(groupBottom, entry.ends);
+    groupBottom = Math.max(groupBottom, entry.top + entry.height);
   }
   placeGroup();
   return result;
@@ -449,13 +451,8 @@ export function ScheduleTimeline({
                       <span className="truncate">{item.location}</span>
                     </span>
                   )}
-                  {itemHeight >= 42 && (
-                    <span
-                      className={cn(
-                        "absolute right-1.5 flex max-w-1/2 items-center gap-2",
-                        itemHeight >= 72 ? "bottom-1.5" : "top-1/2 -translate-y-1/2",
-                      )}
-                    >
+                  {itemHeight >= 96 && (
+                    <span className="absolute right-1.5 bottom-1.5 flex max-w-1/2 items-center gap-2">
                       {laneCount === 1 && <CompanyMarks enterprises={item.enterprises ?? []} />}
                       <SpeakerStack
                         speakers={item.speakers ?? []}

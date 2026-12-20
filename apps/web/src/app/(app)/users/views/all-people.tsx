@@ -551,7 +551,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   ];
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("workspacePeople")}
         nav={nav}

@@ -1,38 +1,25 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
+import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { companyDescription } from "@/lib/company";
-import { eventDateFormat } from "@/lib/datetime";
-import { DIARY_KEY, DIARY_SPONSORS_KEY } from "@/lib/diary";
+import { DIARY_SPONSORS_KEY } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import { invalidateServerState, peekServerState, writeServerState } from "@/lib/server-state";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { type DiaryMark, FavouritesToggle, type SponsorCard } from "./diary-actions";
-import { type ChallengeName, Challenges } from "./person-row";
 
 /** One company of `GET /api/me/diary/sponsors` (#935). */
 export interface CollectionItem extends SponsorCard {
@@ -43,23 +30,6 @@ export interface SponsorCollection {
   total: number;
   collected: number;
   items: CollectionItem[];
-}
-
-/** Collected first, newest first; then the rest by name (the API order). */
-function sortItems(items: CollectionItem[]): CollectionItem[] {
-  return [...items].sort((a, b) => {
-    if (a.entry && b.entry) return b.entry.createdAt.localeCompare(a.entry.createdAt);
-    if (a.entry || b.entry) return a.entry ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-}
-
-function withCounts(items: CollectionItem[]): SponsorCollection {
-  return {
-    total: items.length,
-    collected: items.filter((item) => item.entry !== null).length,
-    items,
-  };
 }
 
 function ProgressRing({ collected, total }: { collected: number; total: number }) {
@@ -97,14 +67,14 @@ function ProgressRing({ collected, total }: { collected: number; total: number }
 }
 
 /** The round logo badge; locked stands are a muted, dashed silhouette. */
-function CompanyBadge({ item, size = "md" }: { item: CollectionItem; size?: "md" | "lg" }) {
+function CompanyBadge({ item }: { item: CollectionItem }) {
   const { t } = useLocale();
   const collected = item.entry !== null;
   return (
     <span
       className={cn(
         "relative flex shrink-0 items-center justify-center rounded-full",
-        size === "lg" ? "size-24" : "size-20 sm:size-24",
+        "size-20 sm:size-24",
         collected
           ? "bg-card shadow-sm ring-1 ring-border"
           : "bg-muted/40 border-2 border-dashed border-border",
@@ -153,13 +123,10 @@ function CompanyBadge({ item, size = "md" }: { item: CollectionItem; size?: "md"
  * as an album with progress. Kept apart from People: a stand is a sticker to
  * collect, not a contact.
  */
-export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
-  const { t, language } = useLocale();
+export function CompanyCollection() {
+  const { t } = useLocale();
   const isMobile = useIsMobile();
   const [favouritesOnly, setFavouritesOnly] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<CollectionItem | null>(null);
   const {
     data: collection,
     error,
@@ -171,63 +138,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
     { resourceKey: DIARY_SPONSORS_KEY },
   );
   const loadError = error ? apiErrorText(error, t, t("diaryCompaniesCouldNotLoad")) : null;
-
-  const dateFormat = useMemo(() => eventDateFormat(language, "date"), [language]);
-
-  function updateItem(enterpriseId: number, entry: CollectionItem["entry"]) {
-    invalidateServerState(DIARY_KEY);
-    const current = peekServerState<SponsorCollection>(DIARY_SPONSORS_KEY) ?? collection;
-    if (!current) return;
-    writeServerState(
-      DIARY_SPONSORS_KEY,
-      withCounts(
-        sortItems(
-          current.items.map((item) =>
-            item.enterpriseId === enterpriseId ? { ...item, entry } : item,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /** PATCH answers the whole diary entry; only the owner's marks are kept here. */
-  async function patchEntry(item: CollectionItem, body: { starred: boolean }) {
-    if (!item.entry) return;
-    const entry = item.entry;
-    setBusyId(entry.id);
-    try {
-      const next = await api.patch<DiaryMark & { createdAt: string }>(
-        `/api/me/diary/${entry.id}`,
-        body,
-      );
-      updateItem(item.enterpriseId, {
-        id: entry.id,
-        starred: next.starred,
-        note: next.note,
-        createdAt: entry.createdAt,
-      });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("diaryCouldNotSave")), t("diaryFavourite"));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function confirmRemove() {
-    const item = removeTarget;
-    if (!item?.entry) return;
-    setBusyId(item.entry.id);
-    try {
-      await api.delete(`/api/me/diary/${item.entry.id}`);
-      updateItem(item.enterpriseId, null);
-      setRemoveTarget(null);
-      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("diaryCouldNotSave")), t("diaryRemoveTitle"));
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   if (loadError) {
     return <ContextualError message={loadError} onRetry={refetch} />;
@@ -255,7 +165,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
   const visible = favouritesOnly
     ? collection.items.filter((item) => item.entry?.starred)
     : collection.items;
-  const open = collection.items.find((item) => item.enterpriseId === openId) ?? null;
 
   return (
     <div className="space-y-6">
@@ -286,7 +195,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
       ) : (
         <ul className="grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {visible.map((item) => (
-            <li key={item.enterpriseId} className="relative">
+            <li key={item.enterpriseId}>
               <Link
                 href={`/companies/${item.enterpriseId}`}
                 aria-label={item.entry ? item.name : `${item.name}: ${t("diaryNotCollected")}`}
@@ -302,113 +211,10 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
                   {item.name}
                 </span>
               </Link>
-              {item.entry && (
-                <IconButton
-                  type="button"
-                  variant="ghost"
-                  label={t("moreActions")}
-                  className="absolute top-1 left-1 rounded-full bg-background shadow-sm ring-1 ring-border"
-                  onClick={() => setOpenId(item.enterpriseId)}
-                >
-                  <DotsThreeIcon aria-hidden="true" weight="bold" />
-                </IconButton>
-              )}
             </li>
           ))}
         </ul>
       )}
-
-      <Modal
-        open={open !== null}
-        onOpenChange={(next) => {
-          if (!next) setOpenId(null);
-        }}
-        title={open?.name ?? ""}
-        size="sm"
-        footer={
-          open?.entry ? (
-            <div className="flex w-full flex-wrap items-center gap-2">
-              <IconButton
-                type="button"
-                variant="ghost"
-                label={t("diaryRemoveTitle")}
-                className="text-destructive hover:text-destructive mr-auto"
-                disabled={busyId === open.entry.id}
-                onClick={() => {
-                  setOpenId(null);
-                  setRemoveTarget(open);
-                }}
-              >
-                <TrashIcon aria-hidden="true" />
-              </IconButton>
-              <Button
-                type="button"
-                variant="outline"
-                aria-pressed={open.entry.starred}
-                disabled={busyId === open.entry.id}
-                onClick={() => void patchEntry(open, { starred: !open.entry!.starred })}
-              >
-                <StarIcon
-                  aria-hidden="true"
-                  weight={open.entry.starred ? "fill" : "regular"}
-                  className={cn(open.entry.starred && "text-warning")}
-                />
-                {t("diaryFavourite")}
-              </Button>
-            </div>
-          ) : undefined
-        }
-      >
-        {open && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <CompanyBadge item={open} size="lg" />
-              <div className="min-w-0 space-y-1">
-                <p className="text-muted-foreground text-sm">
-                  {open.entry
-                    ? t("diaryCollectedOn", {
-                        date: dateFormat.format(new Date(open.entry.createdAt)),
-                      })
-                    : t("diaryCollectionHint")}
-                </p>
-                {open.website && (
-                  <a
-                    href={open.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-muted-foreground hover:text-foreground inline-flex max-w-full items-center gap-1 text-sm underline-offset-4 hover:underline"
-                  >
-                    <span className="truncate">
-                      {open.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                    </span>
-                    <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />
-                    <span className="sr-only">{t("diaryOpensInNewTab")}</span>
-                  </a>
-                )}
-              </div>
-            </div>
-            {companyDescription(open, language) && (
-              <p className="text-sm whitespace-pre-line wrap-break-word">
-                {companyDescription(open, language)}
-              </p>
-            )}
-            {open.challenges.length > 0 && <Challenges entry={open} nameOf={nameOf} />}
-          </div>
-        )}
-      </Modal>
-      <AlertModal
-        open={removeTarget !== null}
-        onOpenChange={(next) => {
-          if (!next) setRemoveTarget(null);
-        }}
-        title={t("diaryRemoveTitle")}
-        description={removeTarget?.name ?? ""}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("remove")}
-        destructive
-        pending={removeTarget?.entry != null && busyId === removeTarget.entry.id}
-        onConfirm={() => void confirmRemove()}
-      />
     </div>
   );
 }

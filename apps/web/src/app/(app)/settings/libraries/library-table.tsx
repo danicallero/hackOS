@@ -70,6 +70,7 @@ export function LibraryTable<T extends { id: number }>({
   onEdit,
   rowActions,
   renderMobileRow,
+  appendRow,
 }: {
   columns: Column<T>[];
   entries: T[];
@@ -84,10 +85,12 @@ export function LibraryTable<T extends { id: number }>({
   onEdit?: (row: T) => void;
   rowActions: (row: T) => RowAction[];
   renderMobileRow?: (row: T) => React.ReactNode;
+  appendRow?: React.ReactNode;
 }) {
   return (
     <DataTable
       grid={GRID}
+      appendRow={appendRow}
       tableClassName="min-w-[20rem]"
       columns={columns}
       data={entries}

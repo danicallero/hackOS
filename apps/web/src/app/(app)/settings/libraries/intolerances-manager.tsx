@@ -17,6 +17,7 @@ import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
+import { TableAddRow, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -27,8 +28,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { TableCell } from "@/components/ui/table";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLibraryList } from "@/hooks/use-library-list";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { pickText, useLocale } from "@/lib/i18n";
@@ -134,7 +137,10 @@ export function IntolerancesManager() {
   const { reset } = form;
 
   // Prime the form whenever the create/edit modal opens.
-  const formOpen = editing !== undefined;
+  const isMobile = useIsMobile();
+  // A new entry is written in the table itself; phones have no room for that row.
+  const inRow = editing === null && !isMobile;
+  const formOpen = editing !== undefined && !inRow;
 
   useEffect(() => {
     if (editing === undefined) return;
@@ -209,39 +215,84 @@ export function IntolerancesManager() {
         count={filteredEntries.length}
         add={{ label: t("addIntolerance"), onClick: () => setEditing(null) }}
       />
-      <LibraryTable
-        columns={columns}
-        entries={filteredEntries}
-        getName={(row) => pickText(row.label, "es")}
-        loading={loading}
-        search={search}
-        onClearSearch={() => setSearch("")}
-        error={loadError}
-        onRetry={() => load()}
-        emptyTitle={t("noIntolerancesYetTitle")}
-        onEdit={setEditing}
-        rowActions={menuActions}
-        renderMobileRow={(row) => (
-          <MobileRow
-            title={pickText(row.label, "es")}
-            name={pickText(row.label, "es")}
-            actions={[
-              {
-                id: "edit",
-                label: t("edit"),
-                icon: <PencilIcon aria-hidden="true" />,
-                onSelect: () => setEditing(row),
-              },
-              ...menuActions(row),
-            ]}
-          >
-            <OtherLabels row={row} />
-            {row.description && <p className="w-full">{pickText(row.description, "es")}</p>}
-          </MobileRow>
-        )}
-      />
+      <Form {...form}>
+        <LibraryTable
+          columns={columns}
+          entries={filteredEntries}
+          getName={(row) => pickText(row.label, "es")}
+          loading={loading}
+          search={search}
+          onClearSearch={() => setSearch("")}
+          error={loadError}
+          onRetry={() => load()}
+          emptyTitle={t("noIntolerancesYetTitle")}
+          onEdit={setEditing}
+          rowActions={menuActions}
+          appendRow={
+            inRow ? (
+              <TableDraftRow
+                onSave={() => void form.handleSubmit(onSubmit)()}
+                onCancel={() => setEditing(undefined)}
+                saving={form.formState.isSubmitting}
+              >
+                {(["label", "description"] as const).map((column) => (
+                  <TableCell key={column} className="space-y-1 align-top">
+                    {(["es", "en", "gl"] as const).map((loc) => (
+                      <FormField
+                        key={loc}
+                        control={form.control}
+                        name={`${column}.${loc}` as const}
+                        render={({ field }) => {
+                          const name = `${t(column === "label" ? "labelField" : "descriptionOptionalLabel")} (${loc})`;
+                          return (
+                            <FormItem>
+                              <FormControl>
+                                <Input
+                                  {...field}
+                                  aria-label={name}
+                                  placeholder={name}
+                                  autoFocus={column === "label" && loc === "es"}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          );
+                        }}
+                      />
+                    ))}
+                  </TableCell>
+                ))}
+              </TableDraftRow>
+            ) : (
+              <TableAddRow
+                label={t("addIntolerance")}
+                colSpan={3}
+                empty={filteredEntries.length === 0}
+                onClick={() => setEditing(null)}
+              />
+            )
+          }
+          renderMobileRow={(row) => (
+            <MobileRow
+              title={pickText(row.label, "es")}
+              name={pickText(row.label, "es")}
+              actions={[
+                {
+                  id: "edit",
+                  label: t("edit"),
+                  icon: <PencilIcon aria-hidden="true" />,
+                  onSelect: () => setEditing(row),
+                },
+                ...menuActions(row),
+              ]}
+            >
+              <OtherLabels row={row} />
+              {row.description && <p className="w-full">{pickText(row.description, "es")}</p>}
+            </MobileRow>
+          )}
+        />
+      </Form>
 
-      {/* Create / edit */}
       <SidePanelEditor
         open={formOpen}
         onOpenChange={(o) => !o && setEditing(undefined)}

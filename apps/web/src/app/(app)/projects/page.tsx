@@ -139,7 +139,7 @@ export default function ProjectsPage() {
   ];
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <ProjectsSectionHeader
         management
         secondaryActions={

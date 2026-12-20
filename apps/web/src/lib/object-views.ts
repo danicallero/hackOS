@@ -46,6 +46,7 @@ export const PEOPLE_VIEWS = [
     CAPABILITIES.PRESENCE_SCAN,
     CAPABILITIES.LOGISTICS_STATS,
   ]),
+  view("/users", "hours", "presenceHoursTab", [CAPABILITIES.PRESENCE_SCAN]),
   view("/users", "certificates", "certificates", [CAPABILITIES.PRESENCE_MANAGE]),
   view("/users", "helpers", "peopleViewHelpers", [
     CAPABILITIES.HELPDESK_MANAGE,

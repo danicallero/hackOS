@@ -23,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -257,9 +256,9 @@ export function GrantRulesPanel({
         </div>
       )}
 
-      <Surface padding="none" className="overflow-hidden">
+      <div>
         {(!scopedRole || disabled) && (
-          <div className="space-y-1 px-4 pt-4 sm:px-5 sm:pt-5">
+          <div className="space-y-1">
             {!scopedRole && <h2 className="type-section-title">{t("grantRulesTitle")}</h2>}
             {disabled && (
               <p className="text-muted-foreground text-sm text-pretty">
@@ -275,12 +274,9 @@ export function GrantRulesPanel({
         ) : rules.length === 0 ? (
           <EmptyState title={t("noGrantRulesYetTitle")} />
         ) : (
-          <ul className="divide-border divide-y">
+          <ul className="divide-border/60 border-border/60 divide-y border-y">
             {rules.map((rule) => (
-              <li
-                key={rule.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-              >
+              <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <button
                   type="button"
                   className="button-interaction min-w-0 flex-1 text-left"
@@ -319,7 +315,7 @@ export function GrantRulesPanel({
             ))}
           </ul>
         )}
-      </Surface>
+      </div>
 
       <Modal
         open={modalOpen}

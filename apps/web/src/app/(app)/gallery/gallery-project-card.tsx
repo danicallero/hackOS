@@ -30,7 +30,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (
-    <Section padding="none" aria-labelledby={titleId} className="flex h-full min-w-0 flex-col">
+    <Section padding="none" aria-labelledby={titleId} className="flex min-w-0 flex-col">
       <h2
         id={titleId}
         className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"

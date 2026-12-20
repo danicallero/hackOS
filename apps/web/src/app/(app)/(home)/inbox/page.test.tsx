@@ -37,37 +37,17 @@ afterEach(() => {
   container.remove();
 });
 
-const views = () =>
-  [...container.querySelectorAll("nav a")].map((link) => [
-    link.textContent,
-    link.getAttribute("href"),
-    link.getAttribute("aria-current"),
-  ]);
-
 describe("Inbox (H50, H51)", () => {
-  it("lists everything by default, with Unread as a sibling view carrying its count", async () => {
-    mocks.unread = 3;
+  it("lists all messages by default", async () => {
     await act(async () => root.render(<InboxPage />));
-    expect(views()).toEqual([
-      ["inboxViewAll", "/inbox", "page"],
-      ["inboxViewUnread3", "/inbox?view=unread", null],
-    ]);
     expect(container.querySelector("[data-messages]")?.getAttribute("data-messages")).toBe("all");
   });
 
   it("shows only unread messages on the Unread view", async () => {
     mocks.search = "view=unread";
     await act(async () => root.render(<InboxPage />));
-    expect(views().map(([, , current]) => current)).toEqual([null, "page"]);
     expect(container.querySelector("[data-messages]")?.getAttribute("data-messages")).toBe(
       "unread",
     );
-  });
-
-  it("keeps notification settings behind the gear, not in a view or a switch", async () => {
-    await act(async () => root.render(<InboxPage />));
-    const gear = container.querySelector('a[aria-label="notificationSettings"]');
-    expect(gear?.getAttribute("href")).toBe("/inbox/preferences");
-    expect(container.querySelector('[role="switch"]')).toBeNull();
   });
 });

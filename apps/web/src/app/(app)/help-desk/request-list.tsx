@@ -252,7 +252,6 @@ export function RequestTable({
       empty={
         filtered ? (
           <EmptyState
-            inline
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={clear}>
@@ -261,7 +260,7 @@ export function RequestTable({
             }
           />
         ) : (
-          <EmptyState inline title={t("helpDeskNoRequests")} />
+          <EmptyState title={t("helpDeskNoRequests")} />
         )
       }
       renderItem={(request) => (

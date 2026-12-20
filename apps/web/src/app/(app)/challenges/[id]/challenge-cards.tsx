@@ -311,7 +311,12 @@ export function EditCard({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)}>
-        <RecordLayout header={renderHeader({ preview, menuItems })} views={views} aside={aside}>
+        <RecordLayout
+          wide
+          header={renderHeader({ preview, menuItems })}
+          views={views}
+          aside={aside}
+        >
           {tab === "content" && (
             <div>
               {generalDisabled ? (

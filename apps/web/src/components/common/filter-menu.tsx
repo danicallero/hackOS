@@ -81,9 +81,11 @@ function clearFilter(filter: FilterDefinition) {
 export function FilterMenu({
   filters,
   className,
+  scrollChips = false,
 }: {
   filters: readonly FilterDefinition[];
   className?: string;
+  scrollChips?: boolean;
 }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -111,7 +113,7 @@ export function FilterMenu({
   }
 
   return (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex min-w-0 items-center gap-2", !scrollChips && "flex-wrap", className)}>
       <DropdownMenu
         open={open}
         onOpenChange={(next) => {
@@ -211,7 +213,13 @@ export function FilterMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {active.length > 0 && (
-        <div className="contents">
+        <div
+          className={
+            scrollChips
+              ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
+              : "contents"
+          }
+        >
           {active.flatMap((filter) =>
             activeValues(filter).map((value) => {
               const label = filter.options.find((option) => option.value === value)?.label ?? value;
@@ -221,7 +229,7 @@ export function FilterMenu({
                   type="button"
                   variant="secondary"
                   size="xs"
-                  className="max-w-full font-normal"
+                  className={cn("max-w-full font-normal", scrollChips && "shrink-0")}
                   onClick={() => {
                     if (filter.type === "multiple") {
                       filter.onChange(filter.value.filter((selected) => selected !== value));

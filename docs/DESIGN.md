@@ -1977,8 +1977,8 @@ Event metadata retains the category label; filter options repeat its color marke
 On the compact mobile schedule, each timeline dot uses the leading color of its
 activity detail gradient; the card stays neutral and names the category.
 
-Sibling routes (Home, Projects) and local views (Inbox Messages/Preferences)
-both use `UnderlineNav` under the title. Do not duplicate primary
+Sibling routes (Home, Projects) use `UnderlineNav` under the title. On Inbox,
+the unread view and its settings control share Home's navigation row. Do not duplicate primary
 actions below this navigation: they belong beside the page title in PageHeader.
 
 The schedule current-time marker uses red as a temporal locator (time badge, dot
