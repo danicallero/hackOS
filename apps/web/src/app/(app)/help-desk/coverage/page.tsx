@@ -62,14 +62,14 @@ export default function CoveragePage() {
     <PageLayout>
       <HelpDeskSectionHeader
         meta={
-          report ? (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {[
-                t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
-                ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
-              ].join(", ")}
-            </span>
-          ) : undefined
+          <span className="text-muted-foreground block min-h-5 text-sm tabular-nums">
+            {report
+              ? [
+                  t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
+                  ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
+                ].join(", ")
+              : null}
+          </span>
         }
       />
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}

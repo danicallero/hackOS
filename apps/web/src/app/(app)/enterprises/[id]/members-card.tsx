@@ -126,9 +126,9 @@ export function MembersCard({
         )
       }
     >
-      {data && representativeLimit !== null && (
-        <p className="type-meta text-muted-foreground tabular-nums">
-          {t("representativeCount", { count: representatives, limit: representativeLimit })}
+      {representativeLimit !== null && (
+        <p className="type-meta text-muted-foreground min-h-4 tabular-nums">
+          {data && t("representativeCount", { count: representatives, limit: representativeLimit })}
         </p>
       )}
       <SectionRecords

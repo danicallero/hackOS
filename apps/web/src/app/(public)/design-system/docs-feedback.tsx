@@ -185,7 +185,7 @@ export const STALE_DATA_DOC: ComponentDoc = {
   accessibility: "dsDocStaleDataA11y",
   preview: (
     <Preview>
-      <StaleDataNotice onRetry={() => {}} />
+      <StaleDataNotice inline onRetry={() => {}} />
     </Preview>
   ),
   props: [

@@ -101,11 +101,24 @@ describe("CookieNotice", () => {
     expect(root_.style.getPropertyValue("--cookie-notice-inset")).toBe("");
   });
 
-  it("uses the server snapshot during hydration before applying a saved dismissal", () => {
-    window.localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  it("renders nothing on the server and shows the notice after hydration for new visitors", () => {
     const serverMarkup = renderToString(<CookieNotice />);
 
-    expect(serverMarkup).toContain("cookie-notice-title");
+    expect(serverMarkup).not.toContain("cookie-notice-title");
+
+    act(() => root.unmount());
+    container.innerHTML = serverMarkup;
+    act(() => {
+      root = hydrateRoot(container, <CookieNotice />);
+    });
+
+    expect(container.querySelector("aside")).not.toBeNull();
+  });
+
+  it("never mounts the notice for a returning visitor who dismissed it", () => {
+    window.localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+    const serverMarkup = renderToString(<CookieNotice />);
+    expect(serverMarkup).not.toContain("cookie-notice-title");
 
     act(() => root.unmount());
     container.innerHTML = serverMarkup;

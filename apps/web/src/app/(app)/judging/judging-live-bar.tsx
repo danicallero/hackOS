@@ -287,7 +287,7 @@ export function JudgingLiveBar({
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
@@ -337,17 +337,15 @@ export function JudgingLiveBar({
           {trailing ?? <ConnectionIndicator connected={connected} />}
         </span>
       </div>
-      {progress && total > 0 && (
-        <span
-          aria-hidden="true"
-          className="bg-border block h-1 w-full overflow-hidden rounded-full"
-        >
+      {/* The track is always mounted so figures arriving later do not grow the bar (H72). */}
+      <span aria-hidden="true" className="bg-border block h-1 w-full overflow-hidden rounded-full">
+        {progress && total > 0 && (
           <span
             className="bg-primary block h-full rounded-full"
             style={{ width: `${Math.min(100, (progress.evaluated / total) * 100)}%` }}
           />
-        </span>
-      )}
+        )}
+      </span>
     </LiveBar>
   );
 }

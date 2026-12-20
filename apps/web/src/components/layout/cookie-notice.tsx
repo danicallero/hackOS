@@ -19,10 +19,10 @@ function getDismissalSnapshot() {
   return window.localStorage.getItem(STORAGE_KEY) === "true";
 }
 
-// During hydration, keep the server's visible notice until React can read the
-// browser-only preference. This avoids rendering different trees on either side.
+// The server cannot read the preference, so it renders nothing: returning users
+// who dismissed the notice never see it flash and take the reserved space back (H72).
 function getServerDismissalSnapshot() {
-  return false;
+  return true;
 }
 
 export function CookieNotice() {
