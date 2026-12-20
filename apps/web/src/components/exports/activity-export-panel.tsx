@@ -6,7 +6,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { ExportSensitivityBadge } from "@/components/exports/export-sensitivity-badge";
+import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-note";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -145,7 +145,7 @@ export function ActivityExportPanel({
           {t("refresh")}
         </Button>
       </div>
-      <ExportSensitivityBadge />
+      <ExportSensitivityNote />
       {error && (
         <Alert variant="destructive">
           <AlertTitle>{t("activityExportFailed")}</AlertTitle>

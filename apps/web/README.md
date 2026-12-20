@@ -452,7 +452,7 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `getHours()` on a typed value. When the browser sits in another zone,
 `DateTimeInput` and the schedule's time columns add a terse zone name.
 
-Key components: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`,
+Key components: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `CountChip`,
 `EmptyState`, `DataTable`, `TabBar`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
@@ -520,7 +520,8 @@ icons that merely decorate or repeat a heading are omitted.
 `StatusBadge` uses the shared `StatusDot` presentation: a quiet label with a
 semantic marker (the tone dot, or an `icon` in its place), without pill borders
 or tinted backgrounds. A state always keeps its marker. Static roles,
-identifiers and other metadata remain ordinary text.
+identifiers and other metadata remain ordinary text. A count beside a label
+(nav item, tab) is a `CountChip`.
 
 `SectionCard variant="plain"` keeps the shared section heading/actions without
 card chrome. Section headers use spacing rather than automatic dividers in both

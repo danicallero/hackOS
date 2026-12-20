@@ -21,7 +21,7 @@ import { useSessionContext } from "@/lib/session";
 import type { HelperCard } from "../model";
 import { scheduleDays } from "../schedule";
 import { useDayLabel, useIntervalLabel } from "../schedule-view";
-import { loadHelpers, RolePill, useHelpdesk } from "../shared";
+import { loadHelpers, useHelpdesk } from "../shared";
 
 const NOW_FILTERS = {
   all: "helpDeskFilterAll",
@@ -171,7 +171,7 @@ export default function HelpdeskPage() {
       id: "role",
       header: t("helpDeskRole"),
       align: "right",
-      cell: (helper) => <RolePill role={helper.visibleRoleName} />,
+      cell: (helper) => helper.visibleRoleName,
       sortValue: (helper) => helper.visibleRoleName ?? "",
     },
   ];
@@ -221,7 +221,9 @@ export default function HelpdeskPage() {
             >
               <div className="flex flex-wrap items-start justify-between gap-2.5">
                 {identity(helper)}
-                <RolePill role={helper.visibleRoleName} />
+                {helper.visibleRoleName ? (
+                  <span className="text-muted-foreground text-sm">{helper.visibleRoleName}</span>
+                ) : null}
               </div>
               <p className="text-sm wrap-anywhere">
                 {helper.topics.map((topic) => topic.name).join(", ")}

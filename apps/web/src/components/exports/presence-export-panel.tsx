@@ -3,7 +3,7 @@
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useMemo, useState } from "react";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { ExportSensitivityBadge } from "@/components/exports/export-sensitivity-badge";
+import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,7 +84,7 @@ export function PresenceExportPanel({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
           <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">
-            {t("exportPresenceRegister")} <ExportSensitivityBadge />
+            {t("exportPresenceRegister")} <ExportSensitivityNote />
           </span>
           <Button asChild variant="outline" size="sm">
             <a href={`${API_URL}/api/exports/presence-log.csv`}>
