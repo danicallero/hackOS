@@ -449,6 +449,7 @@ export const AVATAR_DOC: ComponentDoc = {
       {(["sm", "default", "lg"] as const).map((size) => (
         <Avatar key={size} size={size}>
           <AvatarFallback>{"AB"}</AvatarFallback>
+          <AvatarBadge />
         </Avatar>
       ))}
       <Avatar>
