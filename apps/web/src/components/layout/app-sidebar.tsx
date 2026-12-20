@@ -274,7 +274,7 @@ export function AppSidebar() {
   })).filter(({ items }) => items.length > 0);
 
   return (
-    <Sidebar variant="sidebar" collapsible="icon">
+    <Sidebar variant="floating" collapsible="icon">
       {/* `contents` keeps the sidebar's flex layout while exposing it as a landmark (#1177). */}
       <nav aria-label={t("navigationPrimary")} className="contents">
         <SidebarHeader className="h-14 shrink-0 justify-center border-b px-3 group-data-[collapsible=icon]:px-2">

@@ -28,7 +28,8 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
 
 Common to all:
-- Flat 240 px sidebar with a 1 px border; labels of one or two words
+- Floating 240 px sidebar (an 8 px inset card with the frame radius and
+  floating shadow); labels of one or two words
   (`navTitle`), never truncated. Group labels 12 px semibold uppercase,
   0.04em tracking; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are

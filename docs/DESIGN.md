@@ -97,7 +97,7 @@ Each row: value → intent → boundary.
 | Data | `tabular-nums` | Any column of numbers. Monospace only for identifiers and timers — never for prose. |
 | Controls | 28 px inline (`--control-height-inline`), 36 px default, 40 px prominent; rows 48 px; 6 px control radius | Inline is for controls inside a row or chip; prominent is for auth and public pages only (`docs/ui-standard.md` §2). Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the three control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
 | Surfaces | 8 px radius, semantic border + background | **No shadow for inline grouping** — border-only. |
-| App frame | flat, 1 px border | The 240 px desktop sidebar sits flush against the canvas with a hairline; the main content stays on the shared shell canvas without an outer card. |
+| App frame | floating sidebar | The 240 px desktop sidebar floats as one card inset 8 px from the window; the main content stays on the shared shell canvas without an outer card. |
 | Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
 | Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
@@ -219,8 +219,8 @@ never raw brand swatches or chart-series tokens for status.
 Primary buttons use ink/cream in light mode and blue/ink in dark mode.
 Secondary/outline interactions use blue-tinted surfaces. Header and form
 action buttons are pills; inputs, selects and toolbar controls use the 6 px
-control radius, inline surfaces remain lightly framed, and the sidebar is flat
-with a 1 px border. All geometry
+control radius, inline surfaces remain lightly framed, and the sidebar floats
+as one inset card. All geometry
 comes from the edition, with no changes to staff density. Use flat color blocks;
 no decorative gradients, glows or glass on auth/public page surfaces. Keep the
 hackOS product wordmark: an event's logo belongs to its configured event identity.
@@ -419,11 +419,11 @@ content, header and surrounding canvas share one base tone; hierarchy comes
 from spacing, type, borders and the small number of deliberately elevated
 surfaces — never from stacking rounded rectangles around every region.
 
-- **One canvas, one flat navigation column.** `SidebarProvider` and
+- **One canvas, one floating navigation column.** `SidebarProvider` and
   `SidebarInset` use the shell tone; the inset is a plain container and the
   canvas inside it is the page's only `main` (§9). The desktop `AppSidebar` uses the
-  `sidebar` variant: 240 px, flush to the window edge, separated by a 1 px
-  border. Content starts 32 px from it and 24 px from the top, left-aligned
+  `floating` variant: 240 px including an 8 px inset, one card with the frame
+  radius, border and floating shadow. Content starts 32 px from it and 24 px from the top, left-aligned
   (`docs/ui-standard.md` §1). The content canvas has no outer border, shadow or radius. Do not
   turn the page area into a second card beside the sidebar.
 - **The first content surface aligns with navigation.** Every desktop page,
@@ -443,7 +443,7 @@ surfaces — never from stacking rounded rectangles around every region.
   full-bleed band glued to the viewport edge.
 - **Curvature follows ownership.** Fields use the 6 px control radius and
   header and form buttons use the pill radius; a `Surface` uses 8 px; the
-  sidebar is flat; overlays use their token-backed 8 px radius. A rounded edge signals a
+  floating sidebar uses the frame radius; overlays use their token-backed 8 px radius. A rounded edge signals a
   bounded, movable or elevated thing — it is not decorative chrome for the
   page canvas.
 - **Quiet chrome, clear content.** There is no global workspace bar. The page
