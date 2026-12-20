@@ -161,12 +161,12 @@ export const PROGRESS_DOC: ComponentDoc = {
   ),
   variants: (
     <Preview className="block">
-      <div className="max-w-sm space-y-3">
+      <div className="w-full space-y-3">
         <MatrixRow label="value · max">
-          <Progress value={3} max={5} aria-label="3 of 5" />
+          <Progress value={3} max={5} aria-label="3 of 5" className="max-w-sm" />
         </MatrixRow>
         <MatrixRow label="indeterminate">
-          <Progress aria-label="Loading" />
+          <Progress aria-label="Loading" className="max-w-sm" />
         </MatrixRow>
       </div>
     </Preview>

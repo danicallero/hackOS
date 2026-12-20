@@ -156,11 +156,13 @@ export const LIST_TOOLBAR_DOC: ComponentDoc = {
   accessibility: "dsDocListToolbarA11y",
   preview: (
     <Preview className="block">
-      <ListToolbarDemo />
+      <div className="w-full">
+        <ListToolbarDemo />
+      </div>
     </Preview>
   ),
   variants: (
-    <div className="space-y-4">
+    <div className="w-full space-y-4">
       <MatrixRow label="selection">
         <div className="w-full">
           <ListToolbarDemo selected={3} />
@@ -238,7 +240,7 @@ const SAVE_STATES: readonly SaveState[] = ["saved", "saving", "unsaved", "error"
 
 function SaveStatusStates() {
   return (
-    <div className="space-y-3">
+    <div className="w-full space-y-3">
       {SAVE_STATES.map((state) => (
         <MatrixRow key={state} label={state}>
           <SaveStatus key={`icon-${state}`} state={state} />

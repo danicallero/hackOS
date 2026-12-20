@@ -53,7 +53,7 @@ function LayoutDemo() {
 
 function LayoutWidths() {
   return (
-    <div className="space-y-3">
+    <div className="w-full space-y-3">
       {(["workspace", "content", "reading"] as const).map((width) => (
         <MatrixRow key={width} label={width}>
           <PageLayout width={width} className="rounded-surface border border-dashed p-2 text-xs">

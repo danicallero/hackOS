@@ -51,7 +51,7 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     </Preview>
   ),
   variants: (
-    <div className="space-y-3">
+    <div className="w-full space-y-3">
       <MatrixRow label="size-6 · size-8 · size-10">
         {["size-6", "size-8", "size-10"].map((size) => (
           <UserAvatar key={size} name="Ada Lovelace" userId={1} image={null} className={size} />
@@ -97,16 +97,18 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     </Preview>
   ),
   variants: (
-    <Preview>
-      <MatrixRow label="logo">
-        <CompanyMark name="Acme Labs" logoUrl={COMPANY_LOGO} />
-      </MatrixRow>
-      <MatrixRow label="logoNegativeUrl">
-        <CompanyMark name="Acme Labs" logoUrl={COMPANY_LOGO} logoNegativeUrl={COMPANY_LOGO} />
-      </MatrixRow>
-      <MatrixRow label="broken logo">
-        <CompanyMark name="Acme Labs" logoUrl="https://invalid.example/missing-logo.svg" />
-      </MatrixRow>
+    <Preview className="block">
+      <div className="w-full space-y-3">
+        <MatrixRow label="logo">
+          <CompanyMark name="Acme Labs" logoUrl={COMPANY_LOGO} />
+        </MatrixRow>
+        <MatrixRow label="logoNegativeUrl">
+          <CompanyMark name="Acme Labs" logoUrl={COMPANY_LOGO} logoNegativeUrl={COMPANY_LOGO} />
+        </MatrixRow>
+        <MatrixRow label="broken logo">
+          <CompanyMark name="Acme Labs" logoUrl="https://invalid.example/missing-logo.svg" />
+        </MatrixRow>
+      </div>
     </Preview>
   ),
   props: [

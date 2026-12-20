@@ -230,7 +230,7 @@ function SelectStates() {
 
 function SelectVariants() {
   return (
-    <div className="space-y-3">
+    <div className="w-full space-y-3">
       {(["default", "lg", "content"] as const).map((size) => (
         <MatrixRow key={size} label={size}>
           <Select defaultValue="long">
@@ -431,9 +431,9 @@ function UnderlineNavLinks() {
     }),
   );
   return (
-    <div className="space-y-3">
+    <div className="w-full space-y-3">
       <MatrixRow label="href · count · badge">
-        <div className="w-full">
+        <div className="w-full min-w-0">
           <UnderlineNav label="Event" items={items} />
         </div>
       </MatrixRow>
