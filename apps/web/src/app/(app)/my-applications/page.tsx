@@ -16,7 +16,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageSection } from "@/components/common/page-section";
+import { PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,19 +80,20 @@ export default function MyApplicationsPage() {
 
   if (loading) {
     return (
-      <PageLayout aria-busy="true">
+      <PageLayout aria-busy="true" width="reading">
         <PageHeader title={t("myApplications")} />
-        <div role="status" className="space-y-4">
+        <div role="status" className="space-y-3">
           <span className="sr-only">{t("loading")}</span>
-          <Skeleton className="h-28 rounded-lg" />
-          <Skeleton className="h-28 rounded-lg" />
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
         </div>
       </PageLayout>
     );
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="reading">
       <PageHeader title={t("myApplications")} />
       <AlertModal
         open={draftToDelete !== null}
@@ -118,34 +119,29 @@ export default function MyApplicationsPage() {
       </AlertModal>
 
       <PageSection prominent title={t("myResponses")}>
-        <div className="space-y-2">
-          {responsesError ? (
-            <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
-          ) : responses.length === 0 ? (
-            <EmptyState title={t("notAppliedYetTitle")} />
-          ) : (
-            responses.map((r) => (
-              <div
-                key={r.id}
-                className={cn(
-                  "flex min-w-0 flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
-                  r.closed && "bg-muted/50 border-dashed",
-                )}
-              >
+        {responsesError ? (
+          <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
+        ) : responses.length === 0 ? (
+          <EmptyState title={t("notAppliedYetTitle")} />
+        ) : (
+          <RowList>
+            {responses.map((r) => (
+              <div key={r.id} className="flex min-w-0 items-center gap-3">
                 <Link
                   href={`/my-applications/${r.application_id}`}
-                  className="hover:bg-muted/50 flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 rounded-control focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="row-link flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="text-pretty font-medium">{r.application_name}</div>
-                    <div className="text-muted-foreground text-xs">
-                      {r.submitted_at
+                  <RowText
+                    title={r.application_name}
+                    meta={
+                      r.submitted_at
                         ? t("submittedOnPrefix", {
                             date: formatEventDate(r.submitted_at, language, "dateTime"),
                           })
-                        : t("notSubmittedYet")}
-                    </div>
-                  </div>
+                        : t("notSubmittedYet")
+                    }
+                    muted={r.closed}
+                  />
                   {r.closed ? (
                     <StatusBadge className="shrink-0" tone="neutral">
                       {t("applicationClosed")}
@@ -161,6 +157,7 @@ export default function MyApplicationsPage() {
                 {r.can_delete_draft && (
                   <Button
                     variant="outline"
+                    className="shrink-0"
                     onClick={() => {
                       setDeleteError(null);
                       setDraftToDelete(r);
@@ -170,67 +167,71 @@ export default function MyApplicationsPage() {
                   </Button>
                 )}
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </RowList>
+        )}
       </PageSection>
 
       <PageSection prominent title={t("allApplications")}>
-        <div className="space-y-2">
-          {formsError ? (
-            <ContextualError message={formsError} onRetry={() => open.refetch()} />
-          ) : formCount === 0 ? (
-            <EmptyState title={t("noOpenFormsTitle")} />
-          ) : (
-            openToApply.map((f) => (
-              <div
-                key={f.id}
-                className="flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-pretty font-medium">{f.name}</div>
-                  <div className="text-muted-foreground text-xs">
-                    {f.waitlist_enabled && (
-                      <span className="text-foreground font-medium">
-                        {t("waitlistFull")}
-                        {f.granted_role_name ? " · " : ""}
-                      </span>
-                    )}
-                    {f.granted_role_name && <span>{f.granted_role_name}</span>}
-                    {f.close_at && !f.late_grant
+        {formsError ? (
+          <ContextualError message={formsError} onRetry={() => open.refetch()} />
+        ) : formCount === 0 ? (
+          <EmptyState title={t("noOpenFormsTitle")} />
+        ) : (
+          <RowList>
+            {openToApply.map((f) => (
+              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+                <RowText
+                  title={f.name}
+                  meta={[
+                    f.waitlist_enabled ? t("waitlistFull") : null,
+                    f.granted_role_name,
+                    f.close_at && !f.late_grant
                       ? t("closesInline", {
                           date: formatEventDate(f.close_at, language, "dateTime"),
                         })
-                      : ""}
-                  </div>
-                </div>
-                <Button asChild className="w-full sm:w-auto">
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+                <Button asChild className="shrink-0">
                   <Link href={`/my-applications/${f.id}`}>
                     {f.waitlist_enabled ? t("joinWaitlist") : t("apply")}
                   </Link>
                 </Button>
               </div>
-            ))
-          )}
-          {!formsError &&
-            closedForms.map((f) => (
-              <div
-                key={f.id}
-                className="bg-muted/50 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-muted-foreground text-pretty font-medium">{f.name}</div>
-                  {f.granted_role_name && (
-                    <div className="text-muted-foreground text-xs">{f.granted_role_name}</div>
-                  )}
-                </div>
+            ))}
+            {closedForms.map((f) => (
+              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+                <RowText title={f.name} meta={f.granted_role_name} muted />
                 <StatusBadge className="shrink-0" tone="neutral">
                   {t("applicationClosed")}
                 </StatusBadge>
               </div>
             ))}
-        </div>
+          </RowList>
+        )}
       </PageSection>
     </PageLayout>
+  );
+}
+
+function RowText({
+  title,
+  meta,
+  muted = false,
+}: {
+  title: string;
+  meta?: string | null;
+  muted?: boolean;
+}) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className={cn("block font-medium text-pretty", muted && "text-muted-foreground")}>
+        {title}
+      </span>
+      {meta && <span className="block text-[13px] leading-5 text-muted-foreground">{meta}</span>}
+    </span>
   );
 }

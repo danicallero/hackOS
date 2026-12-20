@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { SaveStatus } from "@/components/common/save-status";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
@@ -49,7 +50,12 @@ import {
   seedApplicationValues,
 } from "../lib";
 import { ApplicationHeader } from "./application-header";
-import { ApplicationFields, ApplicationTimeline, ReadOnlyAnswers } from "./application-sections";
+import {
+  ApplicationAnswers,
+  ApplicationFields,
+  ApplicationTimeline,
+  ReadOnlyAnswers,
+} from "./application-sections";
 import { ApplicationStatusActions } from "./application-status-actions";
 import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
@@ -489,27 +495,28 @@ export default function MyApplicationDetailPage() {
 
   // Neither an open form nor an existing response — nothing to show.
   if (!form && !response) {
-    return (
+    return loadError ? (
       <PageLayout width="reading">
         <PageHeader
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        {loadError ? (
-          <ContextualError message={loadError} onRetry={retry} />
-        ) : (
-          <EmptyState
-            align="start"
-            title={t("applicationNotOpenTitle")}
-            description={t("applicationNotOpenDesc")}
-          />
-        )}
+        <ContextualError message={loadError} onRetry={retry} />
       </PageLayout>
+    ) : (
+      <PageState
+        title={t("applicationNotOpenTitle")}
+        description={t("applicationNotOpenDesc")}
+        back={{ href: "/my-applications", label: t("myApplications") }}
+      />
     );
   }
 
   const title = form?.name ?? response?.application_name ?? t("yourApplicationFallback");
-  const description = form?.description ?? response?.application_description ?? undefined;
+  // The form's introduction guides filling it in; once answers are locked it is noise.
+  const description = editable
+    ? (form?.description ?? response?.application_description ?? undefined)
+    : undefined;
   const asksForLogistics = Boolean(
     response?.ask_shirt_size ||
       response?.ask_food_intolerances ||
@@ -532,6 +539,10 @@ export default function MyApplicationDetailPage() {
           await discardDraft();
           router.replace("/my-applications");
         }}
+        submittedAt={response?.submitted_at ?? null}
+        confirmed={status === "confirmed"}
+        releasing={acting}
+        onRelease={() => setReleaseOpen(true)}
       />
 
       {loadError && <ContextualError message={loadError} onRetry={retry} />}
@@ -557,16 +568,20 @@ export default function MyApplicationDetailPage() {
         title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
       >
         <div className="space-y-(--space-within-section)">
-          {!(editable || closed) && (
-            <p className="text-sm text-muted-foreground text-pretty">
-              {t("applicationLockedDesc")}
-            </p>
-          )}
           {actionError && (actionError.action === "save" || actionError.action === "submit") && (
             <ContextualError message={actionError.message} onRetry={retryAction} />
           )}
 
-          {template.length > 0 ? (
+          {template.length > 0 && !editable ? (
+            <ApplicationAnswers
+              template={template}
+              sections={withLogisticsSection(
+                response?.sections ?? form?.sections ?? [],
+                asksForLogistics,
+              )}
+              values={values}
+            />
+          ) : template.length > 0 ? (
             <ApplicationFields
               applicationId={id}
               template={template}
@@ -631,14 +646,6 @@ export default function MyApplicationDetailPage() {
           )}
         </div>
       </PageSection>
-
-      {response?.submitted_at && (
-        <p className="text-muted-foreground text-center text-xs">
-          {t("submittedOnPrefix", {
-            date: formatEventDate(response.submitted_at, language, "dateTime"),
-          })}
-        </p>
-      )}
 
       <AlertModal
         open={releaseOpen}

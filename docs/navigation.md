@@ -87,14 +87,20 @@ where each person decides whether to share a public profile with the people
 who scan their badge. See [`diary.md`](./diary.md).
 
 **My profile** (`/settings/profile`, H28, #1083) holds the Wallet, as the
-mobile Account tab does. Tabs selected by `?tab=` through `useUrlTab`: `public` (Public profile),
-`mentoring`, `attendance` (RSVPs to meals and activities; always available with event access, with an explicit empty state), `wallet` (ticket and badge, Certificates), `preferences` (language, shirt size, dietary) and `account`
-(identity, Account and security, Active devices, Roles, Danger zone). `?tab=personal`
-opens `account`.
-Each section shows only when its API serves the account: passes unless a pure
-applicant, Certificates and Public profile with current event access, Meals
-for sponsor representatives, Roles with at least one role; a tab left empty
-is dropped. Tabs stay mounted while hidden, so drafts survive switching.
+mobile Account tab does. It is a settings page (`docs/ui-standard.md` T4,
+`SettingsLayout`): the section navigation sits beside the open section from
+`lg` up and is the page itself (an index) below it. `?tab=` names the section:
+`public` (Public profile), `mentoring`, `attendance` (RSVPs to meals and
+activities; always available with event access, with an explicit empty
+state), `wallet` (ticket and badge, the share image, Certificates),
+`preferences` (language, shirt size, dietary), `account` (identity, Security,
+Active devices, Roles, Legal) and `danger` (Danger zone, on its own).
+`?tab=personal` opens `account`.
+Each part shows only when its API serves the account: passes unless a pure
+applicant, Certificates and Public profile with current event access, Roles
+with at least one role; a section left empty is dropped. One section is
+mounted at a time: editable ones save from the `ContextualSaveBar`, and
+leaving one with unsaved edits asks first.
 `/wallet` redirects to `?tab=wallet`, keeping the email's `add=apple|google`.
 
 `/event` is the default landing destination after sign-in and verification.

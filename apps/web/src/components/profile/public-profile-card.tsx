@@ -12,7 +12,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -350,7 +350,7 @@ export function PublicProfileCard({
   const _hasCv = profile.cv !== null;
   return (
     <form id={formId} className="@container min-w-0" onSubmit={onSubmit}>
-      <div className={cn("space-y-(--space-within-section)", !onboarding && "pt-4")}>
+      <div className="space-y-(--space-within-section)">
         {saveError && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
@@ -523,13 +523,16 @@ export function PublicProfileCard({
         </fieldset>
       </div>
       {!onboarding && (
-        <div className="form-action-footer">
-          <FormActions
-            pending={pending}
-            disabled={!dirty || photoBusy}
-            state={saveError ? "error" : dirty ? "unsaved" : "saved"}
-          />
-        </div>
+        <ContextualSaveBar
+          dirty={dirty}
+          pending={pending}
+          disabled={photoBusy}
+          onDiscard={() => {
+            idempotencyKey.current = null;
+            setSaveError(null);
+            setEdits(null);
+          }}
+        />
       )}
       {onboarding && phase === "shows" && (
         <JourneyDock

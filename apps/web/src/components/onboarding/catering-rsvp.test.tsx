@@ -18,21 +18,18 @@ vi.mock("@/lib/datetime", () => ({
 vi.mock("@/components/common/contextual-error", () => ({
   ContextualError: ({ message }: { message: string }) => <div role="alert">{message}</div>,
 }));
-vi.mock("@/components/common/form-actions", () => ({
-  FormActions: ({
-    disabled,
-    secondaryActions,
-  }: {
-    disabled?: boolean;
-    secondaryActions?: React.ReactNode;
-  }) => (
-    <div>
-      {secondaryActions}
-      <button type="submit" data-submit disabled={disabled}>
-        save
-      </button>
-    </div>
-  ),
+vi.mock("@/components/common/contextual-save-bar", () => ({
+  ContextualSaveBar: ({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) =>
+    dirty ? (
+      <div>
+        <button type="button" onClick={onDiscard}>
+          discard
+        </button>
+        <button type="submit" data-submit>
+          save
+        </button>
+      </div>
+    ) : null,
 }));
 
 function item(overrides: Partial<RsvpItem>): RsvpItem {
@@ -81,19 +78,6 @@ function render(items: RsvpItem[], save = vi.fn().mockResolvedValue(undefined)) 
 }
 
 describe("CateringRsvpForm", () => {
-  it("puts the host's actions beside Save", () => {
-    act(() =>
-      root.render(
-        <CateringRsvpForm
-          items={[item({})]}
-          save={vi.fn()}
-          actions={<button type="button">later</button>}
-        />,
-      ),
-    );
-    expect(container.textContent).toContain("later");
-  });
-
   it("lets items be skipped and sends only what changed", async () => {
     const save = render([item({ activityId: 1 }), item({ activityId: 2, name: "Dinner" })]);
     click(radio("Dinner", "rsvpUnsure"));
@@ -106,11 +90,23 @@ describe("CateringRsvpForm", () => {
 
   it("always offers unsure and never requires an answer", () => {
     render([item({})]);
-    expect(submit().disabled).toBe(false);
     const labels = [...container.querySelectorAll("[role=radio]")].map((b) => b.textContent);
     expect(labels).toEqual(["rsvpYes", "rsvpNo", "rsvpUnsure"]);
     click(radio("Lunch", "rsvpUnsure"));
     expect(submit().disabled).toBe(false);
+  });
+
+  it("offers Save only once something changed, and Discard restores the stored answers", () => {
+    render([item({ answer: "yes" })]);
+    expect(submit()).toBeNull();
+    click(radio("Lunch", "rsvpNo"));
+    expect(radio("Lunch", "rsvpNo").getAttribute("aria-checked")).toBe("true");
+    const discard = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent === "discard",
+    );
+    click(discard as HTMLButtonElement);
+    expect(radio("Lunch", "rsvpYes").getAttribute("aria-checked")).toBe("true");
+    expect(submit()).toBeNull();
   });
 
   describe("in the journey", () => {
@@ -180,7 +176,7 @@ describe("CateringRsvpForm", () => {
     for (const button of container.querySelectorAll<HTMLButtonElement>("[role=radio]")) {
       expect(button.disabled).toBe(true);
     }
-    expect(submit().disabled).toBe(false);
+    expect(submit()).toBeNull();
     expect(container.textContent).toContain("rsvpClosed");
   });
 });

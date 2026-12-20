@@ -25,6 +25,7 @@ export function MentoringSection({ onDirtyChange }: { onDirtyChange?: (dirty: bo
   }, [published, next, router]);
   return (
     <MentorProfileEditor
+      saveBar
       onDirtyChange={onDirtyChange}
       extra={
         own.data?.eligible ? <AvailabilityEditor profile={own.data} onSaved={own.mutate} /> : null

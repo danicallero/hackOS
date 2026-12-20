@@ -1,15 +1,20 @@
 "use client";
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
+import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
+import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
+import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
+import { KeyFacts } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusTone } from "@/lib/application-workflow";
+import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { statusLabel } from "../lib";
 
@@ -24,6 +29,10 @@ export function ApplicationHeader({
   discarding,
   disabled,
   onDiscard,
+  submittedAt,
+  confirmed,
+  releasing,
+  onRelease,
 }: {
   title: string;
   description?: string;
@@ -36,8 +45,13 @@ export function ApplicationHeader({
   discarding: boolean;
   disabled: boolean;
   onDiscard: () => Promise<void>;
+  submittedAt: string | null;
+  /** H15: a confirmed place leads with its ticket; releasing it asks first. */
+  confirmed: boolean;
+  releasing: boolean;
+  onRelease: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function discard() {
@@ -55,8 +69,32 @@ export function ApplicationHeader({
         title={title}
         className="flex-row items-start justify-between gap-2"
         description={description}
+        meta={
+          submittedAt ? (
+            <KeyFacts>
+              {t("submittedOnPrefix", {
+                date: formatEventDate(submittedAt, language, "dateTime"),
+              })}
+            </KeyFacts>
+          ) : undefined
+        }
+        primaryAction={
+          confirmed ? (
+            <Button asChild>
+              <Link href="/settings/profile?tab=wallet">
+                <WalletIcon aria-hidden="true" />
+                {t("viewTicket")}
+              </Link>
+            </Button>
+          ) : undefined
+        }
         secondaryActions={
-          canDiscard ? (
+          confirmed ? (
+            <Button variant="outline" onClick={onRelease} disabled={releasing}>
+              <XCircleIcon aria-hidden="true" />
+              {t("cantAttendRelease")}
+            </Button>
+          ) : canDiscard ? (
             <Button
               variant="outline"
               disabled={disabled || discarding}

@@ -1,23 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useId } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
-import { UnderlineNav } from "@/components/common/underline-nav";
+import { SettingsLayout, SettingsSections } from "@/components/common/settings-layout";
 import { CateringRsvpSection } from "@/components/onboarding/catering-rsvp";
 import { ShareCard } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { WalletSection } from "@/components/profile/wallet-section";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
+import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useGithubReturn } from "@/lib/github-link";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import type { Me } from "@/lib/types";
-import { useUrlTab } from "@/lib/url-tab";
 import { ActiveDevices } from "./active-devices";
 import { DangerZone } from "./danger-zone";
 import { EmailRow } from "./email-card";
@@ -26,9 +24,9 @@ import { MentoringSection } from "./mentoring-section";
 import { PasswordRow } from "./password-card";
 import { ProfileRoles } from "./profile-roles";
 import {
-  type EditableSection,
   type ProfileSectionId,
-  type SectionDef,
+  type ProfileTabId,
+  type TabDef,
   visibleProfileTabs,
 } from "./profile-sections";
 
@@ -38,61 +36,54 @@ export default function ProfileSettingsPage() {
   return <ProfileSettings me={me} isPureApplicant={isPureApplicant} />;
 }
 
+/** Links saved before the sections were renamed open the same content. */
+const LEGACY_TABS: Record<string, ProfileTabId> = {
+  // The help desk settings live under Mentoring (H61).
+  "help-desk": "mentoring",
+  personal: "account",
+};
+
 /**
- * Profile and account (H28, #1083): one reading column with tabs for what
- * others see (Public profile, Mentoring), what is yours for the event (Wallet)
- * and the account itself (personal details, sign-in, roles). `?tab=` names the tab. Every tab stays mounted while hidden, so switching never discards
- * a draft; a tab holding unsaved edits is marked.
+ * Profile and account (H28, #1083) on the settings template (docs/ui-standard.md
+ * §1 T4): what others see (Public profile, Mentoring), what is yours for the
+ * event (RSVP, Wallet) and the account itself. `?tab=` opens one section beside
+ * the section navigation; each editable section saves from the contextual save
+ * bar, and leaving it with unsaved edits asks first.
  */
 function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boolean }) {
   const { t } = useLocale();
+  const searchParams = useSearchParams();
   const helper = useOwnHelperProfile();
   const tabs = visibleProfileTabs(me, isPureApplicant, helper.data?.eligible === true);
-  const { tab, setTab } = useUrlTab({
-    values: tabs.map((item) => item.id),
-    defaultValue: tabs[0].id,
-    // The help desk settings live under Mentoring (H61).
-    aliases: { "help-desk": "mentoring", personal: "account" },
-  });
-  // A tab mounts when first opened and then stays mounted so a draft survives
-  // switching; tabs never opened do not fetch their data (#1227).
-  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([tab]));
-  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
   useGithubReturn();
-  const [dirty, setDirty] = useState<Record<EditableSection, boolean>>({
-    personal: false,
-    prefs: false,
-    public: false,
-    mentor: false,
-    rsvp: false,
-  });
-  const onPersonalDirty = useDirtySetter(setDirty, "personal");
-  const onPrefsDirty = useDirtySetter(setDirty, "prefs");
-  const onPublicDirty = useDirtySetter(setDirty, "public");
-  const onMentorDirty = useDirtySetter(setDirty, "mentor");
-  const onRsvpDirty = useDirtySetter(setDirty, "rsvp");
+  // The URL is the only source of truth, so there is nothing to write back (R003).
+  const tab = searchParams.get("tab");
+  const requested = (tab && LEGACY_TABS[tab]) ?? tab;
+  const active = tabs.find((item) => item.id === requested) ?? null;
+  const shown = active ?? tabs[0];
+  const { onDirtyChange } = useSectionDirty(shown.id);
 
   function body(id: ProfileSectionId) {
     switch (id) {
       case "personal":
-        return <PersonalDetails part="account" onDirtyChange={onPersonalDirty} />;
+        return <PersonalDetails part="account" onDirtyChange={onDirtyChange} />;
       case "prefs":
-        return <PersonalDetails part="preferences" onDirtyChange={onPrefsDirty} />;
+        return <PersonalDetails part="preferences" onDirtyChange={onDirtyChange} />;
       case "public":
-        return me.hasEventAccess ? <PublicProfileCard onDirtyChange={onPublicDirty} /> : null;
+        return me.hasEventAccess ? <PublicProfileCard onDirtyChange={onDirtyChange} /> : null;
       case "mentor":
-        return <MentoringSection onDirtyChange={onMentorDirty} />;
+        return <MentoringSection onDirtyChange={onDirtyChange} />;
       case "share":
         return <ShareCard hideTitle />;
       case "rsvp":
-        return <CateringRsvpSection userId={me.id} onDirtyChange={onRsvpDirty} />;
+        return <CateringRsvpSection userId={me.id} onDirtyChange={onDirtyChange} />;
       case "passes":
         return <WalletSection />;
       case "certificates":
         return <CertificatesPanel />;
       case "security":
         return (
-          <ul className="divide-y divide-border/60 rounded-surface border">
+          <ul className="divide-y divide-border/60 border-y border-border/60">
             <EmailRow />
             <PasswordRow />
             <GithubRow />
@@ -102,98 +93,75 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
         return <ActiveDevices />;
       case "roles":
         return <ProfileRoles me={me} />;
+      case "legal":
+        return (
+          <nav aria-label={t("legalLinksLabel")} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Link
+              className="inline-flex min-h-(--target-min) items-center underline underline-offset-4"
+              href="/terms"
+            >
+              {t("termsAndConditions")}
+            </Link>
+            <Link
+              className="inline-flex min-h-(--target-min) items-center underline underline-offset-4"
+              href="/privacy"
+            >
+              {t("privacyPolicy")}
+            </Link>
+          </nav>
+        );
       case "danger":
         return <DangerZone />;
     }
   }
 
-  return (
-    <PageLayout width="reading">
-      <PageHeader title={t("myProfile")} />
-      <Tabs value={tab} onValueChange={setTab}>
-        <UnderlineNav
-          label={t("myProfile")}
-          value={tab}
-          onValueChange={setTab}
-          items={tabs.map((item) => ({
-            value: item.id,
-            label: t(item.title),
-            unsaved: item.sections.some((s) => dirty[s.id as EditableSection]),
-          }))}
-        />
-        {tabs.map((item) => (
-          <TabsContent
-            key={item.id}
-            value={item.id}
-            forceMount
-            hidden={item.id !== tab}
-            className="divide-y divide-border/60 pt-2"
-          >
-            {visited.has(item.id) &&
-              item.sections.map((section) => (
-                <ProfileSection key={section.id} section={section} tabTitle={item.title}>
-                  {body(section.id)}
-                </ProfileSection>
-              ))}
-          </TabsContent>
-        ))}
-      </Tabs>
-      <nav
-        aria-label={t("legalLinksLabel")}
-        className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm"
-      >
-        <Link
-          className="inline-flex min-h-(--target-min) items-center underline underline-offset-4 hover:text-foreground"
-          href="/terms"
-        >
-          {t("termsAndConditions")}
-        </Link>
-        <Link
-          className="inline-flex min-h-(--target-min) items-center underline underline-offset-4 hover:text-foreground"
-          href="/privacy"
-        >
-          {t("privacyPolicy")}
-        </Link>
-      </nav>
-    </PageLayout>
-  );
-}
+  const item = (tab: TabDef) => ({
+    id: tab.id,
+    label: t(tab.title),
+    href: `/settings/profile?tab=${tab.id}`,
+  });
+  const groups = [
+    { id: "profile", items: tabs.filter((tab) => tab.id !== "danger").map(item) },
+    { id: "danger", items: tabs.filter((tab) => tab.id === "danger").map(item) },
+  ].filter((group) => group.items.length > 0);
 
-function useDirtySetter(
-  setDirty: React.Dispatch<React.SetStateAction<Record<EditableSection, boolean>>>,
-  id: EditableSection,
-) {
-  return useCallback(
-    (value: boolean) =>
-      setDirty((current) => (current[id] === value ? current : { ...current, [id]: value })),
-    [setDirty, id],
+  return (
+    <SettingsLayout
+      title={t("myProfile")}
+      groups={groups}
+      active={active?.id ?? null}
+      indexHref="/settings/profile"
+    >
+      {/* Keyed so a section's draft never survives into another. */}
+      <SettingsSections key={shown.id}>
+        {shown.sections.map((section) => (
+          <ProfilePart key={section.id} title={section.title && t(section.title)}>
+            {body(section.id)}
+          </ProfilePart>
+        ))}
+      </SettingsSections>
+    </SettingsLayout>
   );
 }
 
 /**
- * An open section: a heading, then its content; hairlines between sections come from the tab.
- * An untitled section is named by its tab, so its h2 repeats the tab label for assistive
- * technology only and its h3s keep a valid heading order (#1176).
+ * One part of a profile section, titled above its content: the parts hold
+ * wide content (passes, the share image, device lists), so they keep the
+ * section's full width and one left edge instead of an annotation column.
  */
-function ProfileSection({
-  section,
-  tabTitle,
-  children,
-}: {
-  section: SectionDef;
-  tabTitle: MessageKey;
-  children: React.ReactNode;
-}) {
-  const { t } = useLocale();
-  const headingId = useId();
+function ProfilePart({ title, children }: { title?: string; children: React.ReactNode }) {
+  const id = useId();
   return (
     <section
-      aria-labelledby={headingId}
-      className="min-w-0 space-y-(--space-within-section) py-8 first:pt-6"
+      aria-labelledby={title ? id : undefined}
+      data-enter=""
+      className="min-w-0 space-y-3 border-t pt-6 first:border-t-0 first:pt-0"
     >
-      <h2 id={headingId} className={section.title ? "type-section-title" : "sr-only"}>
-        {t(section.title ?? tabTitle)}
-      </h2>
+      {title && (
+        <h3 id={id} className="font-semibold text-sm">
+          {title}
+        </h3>
+      )}
       {children}
     </section>
   );
