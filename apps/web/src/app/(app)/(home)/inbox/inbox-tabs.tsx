@@ -42,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
 import { notifyNotificationsRead } from "@/hooks/use-unread-count";
+import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -226,7 +227,14 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           <Spinner className="size-5" />
         </div>
       ) : error ? (
-        <EmptyState title={t("couldNotLoadInboxTitle")} description={t("couldNotLoadInboxDesc")} />
+        <ContextualError
+          message={apiErrorText(error, t, t("couldNotLoadInboxTitle"))}
+          onRetry={
+            !(error instanceof ApiError) || error.status === 429 || error.status >= 500
+              ? () => refetch()
+              : undefined
+          }
+        />
       ) : items.length === 0 ? (
         <EmptyState title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (

@@ -6,10 +6,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -62,6 +62,19 @@ export default function PublicChallengePage() {
   });
   const hasOpenApplications = applicationForms ? applicationForms.applications.length > 0 : null;
   const applicationsFailed = applicationsError != null;
+  const back = {
+    href: authenticated ? "/event" : "/",
+    label: t(authenticated ? "eventInformation" : "home"),
+  };
+
+  if (challenge === null && !challengeError)
+    return (
+      <PageState
+        title={t("challengeNotFoundTitle")}
+        description={t("challengeUnpublishedDesc")}
+        back={back}
+      />
+    );
 
   return (
     <>
@@ -73,10 +86,7 @@ export default function PublicChallengePage() {
           ambient={companyAmbient(challenge.enterprise)}
           contentClassName="max-w-6xl"
         >
-          <BackLink
-            href={authenticated ? "/event" : "/"}
-            label={t(authenticated ? "eventInformation" : "home")}
-          />
+          <BackLink href={back.href} label={back.label} />
           <ChallengeHeading
             title={displayText(challenge.title, language)}
             enterprise={challenge.enterprise}
@@ -88,12 +98,7 @@ export default function PublicChallengePage() {
           <PageHeader
             headingLevel={authenticated ? 2 : 1}
             title={t("challenges")}
-            context={
-              <BackLink
-                href={authenticated ? "/event" : "/"}
-                label={t(authenticated ? "eventInformation" : "home")}
-              />
-            }
+            context={<BackLink href={back.href} label={back.label} />}
           />
         </PageLayout>
       )}
@@ -111,15 +116,6 @@ export default function PublicChallengePage() {
             <Spinner className="size-7" />
             <span className="sr-only">{t("loadingChallenge")}</span>
           </div>
-        )}
-
-        {challenge === null && !challengeError && (
-          // The persistent back link above is the page's stable
-          // escape hatch; a second one here said it twice (#299).
-          <EmptyState
-            title={t("challengeNotFoundTitle")}
-            description={t("challengeUnpublishedDesc")}
-          />
         )}
 
         {challenge && winnersError != null && winners.length === 0 && (

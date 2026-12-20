@@ -59,9 +59,26 @@ const MAX_JOINT_ROOM_COLUMNS = 4;
 /** Matches the `gap-[1.25em]` on the sponsor wall at the 1x scale it is measured against. */
 const SPONSOR_WALL_GAP_PX = 20;
 
+/** How far the rooms grid may grow to fill a wall with few rooms. */
+const ROOMS_MAX_SCALE = 2;
+
 function columnsForWidth(width: number) {
   if (!width) return 4;
   return Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP)));
+}
+
+/**
+ * Outer columns for the rooms that are actually on air: as many as the screen
+ * holds, but never more than the groups can fill, so three rooms on a wide
+ * screen get three equal columns instead of one card stretched over the spare
+ * track (H41).
+ */
+export function roomGridColumns(width: number, roomCounts: number[]) {
+  const wanted = roomCounts.reduce(
+    (sum, count) => sum + Math.min(Math.max(1, Math.floor(count)), MAX_JOINT_ROOM_COLUMNS),
+    0,
+  );
+  return Math.max(1, Math.min(columnsForWidth(width), wanted));
 }
 
 type PackedGroupSegment = {
@@ -275,18 +292,27 @@ function RoomStatus({ paused, t }: { paused: boolean; t: Translate }) {
 
 /** Topmost text level on any card: the sponsoring enterprise in bold (the
  * strongest weight on the card), then the challenge it authored underneath —
- * present but not competing with it, never as thin as a muted label. Long
- * challenge titles marquee-scroll rather than wrap and push the card taller. */
-function ChallengeHeading({ challenge }: { challenge: RoomView["challenge"] }) {
+ * present but not competing with it, never as thin as a muted label. A long
+ * title wraps to two lines and then ends in an ellipsis: a scrolling title was
+ * caught half-way through by anyone glancing at the wall. */
+function ChallengeHeading({
+  challenge,
+  aside,
+}: {
+  challenge: RoomView["challenge"];
+  aside?: React.ReactNode;
+}) {
   if (!challenge) return null;
   return (
     <div className="min-w-0">
-      <p className="text-base font-bold">
-        <MarqueeText text={challenge.enterprise_name} />
-      </p>
-      <h2 className="text-2xl font-medium">
-        <MarqueeText text={challenge.title} />
-      </h2>
+      {/* The status sits beside the enterprise line so the title keeps the card's full width. */}
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-base font-bold">
+          <MarqueeText text={challenge.enterprise_name} />
+        </p>
+        {aside}
+      </div>
+      <h2 className="line-clamp-2 min-h-[2lh] text-2xl font-medium">{challenge.title}</h2>
     </div>
   );
 }
@@ -300,13 +326,9 @@ function RoomHeader({ room }: { room: RoomView }) {
   return (
     <div className="min-w-0">
       {room.room.location && (
-        <p className="text-muted-foreground text-sm font-medium">
-          <MarqueeText text={room.room.location} />
-        </p>
+        <p className="text-muted-foreground truncate text-sm font-medium">{room.room.location}</p>
       )}
-      <h3 className="text-xl font-bold">
-        <MarqueeText text={room.room.name} />
-      </h3>
+      <h3 className="line-clamp-2 text-xl font-bold">{room.room.name}</h3>
     </div>
   );
 }
@@ -402,14 +424,14 @@ function StandaloneRoomCard({ room, t }: { room: RoomView; t: Translate }) {
   const pill = <RoomStatus paused={Boolean(room.state?.is_paused)} t={t} />;
   return (
     <article className="bg-card flex min-w-0 flex-col rounded-2xl border p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        {room.challenge ? (
-          <ChallengeHeading challenge={room.challenge} />
-        ) : (
+      {room.challenge ? (
+        <ChallengeHeading challenge={room.challenge} aside={pill} />
+      ) : (
+        <div className="flex items-start justify-between gap-3">
           <RoomHeader room={room} />
-        )}
-        {pill}
-      </div>
+          {pill}
+        </div>
+      )}
       {room.challenge && (
         <div className="mt-3">
           <RoomHeader room={room} />
@@ -539,13 +561,15 @@ function JointGroupSegments({
                   className="bg-card flex min-w-0 flex-col rounded-xl border p-4"
                   style={{ gridColumn: `span ${metaSpan}` }}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div id={`group-${group.id}-title`} className="min-w-0">
-                      <ChallengeHeading challenge={group.challenge} />
-                    </div>
-                    <span className="text-muted-foreground shrink-0 text-sm">
-                      {t("groupSharedQueue", { count: group.rooms.length })}
-                    </span>
+                  <div id={`group-${group.id}-title`} className="min-w-0">
+                    <ChallengeHeading
+                      challenge={group.challenge}
+                      aside={
+                        <span className="text-muted-foreground shrink-0 text-sm">
+                          {t("groupSharedQueue", { count: group.rooms.length })}
+                        </span>
+                      }
+                    />
                   </div>
                   <NextInQueueFooter entry={shared[0] ?? null} waitingCount={shared.length} t={t} />
                 </div>
@@ -554,10 +578,7 @@ function JointGroupSegments({
                 <div
                   key={room.room.id}
                   data-group-room
-                  className={cn(
-                    "bg-card min-w-0 rounded-xl border p-4",
-                    segment.inlineSummary && "h-full",
-                  )}
+                  className="bg-card flex min-w-0 flex-col rounded-xl border p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <RoomHeader room={room} />
@@ -641,9 +662,13 @@ function RoomsView({
 }) {
   const { t } = useLocale();
   const groups = useMemo(() => groupRoomsByChallenge(rooms), [rooms]);
+  // A wall with few rooms grows its cards until they fill the height; many rooms shrink to fit.
   const { containerRef, contentRef, scale, containerWidth, contentWidthPercent } =
-    useFitToViewport();
-  const columns = columnsForWidth(containerWidth);
+    useFitToViewport(ROOMS_MAX_SCALE);
+  const columns = roomGridColumns(
+    containerWidth,
+    groups.map((group) => group.rooms.length),
+  );
   const groupLayout = useMemo(
     () =>
       packedGroupLayout(
@@ -664,15 +689,16 @@ function RoomsView({
           transform: `scale(${scale})`,
           transformOrigin: "top left",
         }}
-        className="flex min-h-full flex-col"
+        className="flex flex-col"
       >
         <TvHeader compact title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name} />
-        <div className="min-h-0 flex-1 p-8">
+        <div className="p-8">
           {groups.length ? (
             <div
               className="relative grid gap-6"
               style={{
-                gridTemplateColumns: `repeat(${columns}, 1fr)`,
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gridAutoRows: "1fr",
                 gridAutoFlow: "dense",
               }}
             >

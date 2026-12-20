@@ -104,7 +104,7 @@ function VerifyEmailInner() {
   if (token && !errorInfo && !verified) {
     const callback = safeReturnPath(params.get("callback"), "/verify-email?verified=1");
     return (
-      <AuthCard centered title={t("verifyEmail")}>
+      <AuthCard title={t("verifyEmail")}>
         <form method="post" action={`${API_URL}/api/auth/verify-email/confirm`}>
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="callback" value={callback} />
@@ -118,7 +118,7 @@ function VerifyEmailInner() {
 
   if (verified) {
     return (
-      <AuthCard centered title={t("emailVerified")} contentClassName="flex flex-col gap-2">
+      <AuthCard title={t("emailVerified")} contentClassName="flex flex-col gap-2">
         <Button onClick={() => router.push(next)}>
           {next === "/timetable" ? t("continueToSchedule") : t("continueToDestination")}
         </Button>
@@ -134,7 +134,6 @@ function VerifyEmailInner() {
 
   return (
     <AuthCard
-      centered
       title={t("verifyEmail")}
       description={t("verificationInstructions")}
       contentClassName="space-y-4 text-start"
@@ -199,7 +198,6 @@ function PendingVerification({ email, next }: { email: string; next: string }) {
   );
   return (
     <AuthCard
-      centered
       title={t("verifyEmail")}
       description={t("verifyPendingBody", { email })}
       contentClassName="flex flex-col gap-2"

@@ -124,7 +124,16 @@ function scan(file) {
       const children = ts.isJsxElement(node.parent)
         ? node.parent.children.filter((child) => !ts.isJsxText(child) || child.text.trim())
         : [];
+      // `asChild` renders its one child as the control: a link with a text label is not icon-only.
+      const labelledSlot =
+        has("asChild") &&
+        children.length === 1 &&
+        ts.isJsxElement(children[0]) &&
+        children[0].children.some(
+          (child) => (ts.isJsxText(child) && child.text.trim()) || ts.isJsxExpression(child),
+        );
       const iconOnly =
+        !labelledSlot &&
         children.length === 1 &&
         (ts.isJsxSelfClosingElement(children[0]) || ts.isJsxElement(children[0])) &&
         /^[A-Z]/.test(

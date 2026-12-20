@@ -34,7 +34,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/lib/session", () => ({ useCan: () => env.canManage }));
+vi.mock("@/lib/session", () => ({
+  useCan: () => env.canManage,
+  useSessionContext: () => ({ status: "authenticated" }),
+}));
 vi.mock("@/lib/toast", () => ({
   toast: { error: env.toastError, success: env.toastSuccess, info: env.toastInfo },
 }));
@@ -291,5 +294,6 @@ describe("Stands page (#935)", () => {
     env.canManage = false;
     await render();
     expect(get).not.toHaveBeenCalled();
+    expect(document.querySelector("h1")?.textContent).toBe("noAccessTitle");
   });
 });

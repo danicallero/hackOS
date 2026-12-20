@@ -109,7 +109,6 @@ function DuplicateInner() {
   if (outcome) {
     return (
       <AuthCard
-        centered
         title={
           outcome.status === "merged"
             ? t("duplicateMergedTitle")
@@ -128,7 +127,7 @@ function DuplicateInner() {
       >
         {/* The link holder's own account may be the one just deleted. */}
         {(outcome.status === "kept_separate" || outcome.yours) && (
-          <Button asChild variant="outline" className="w-full sm:w-auto">
+          <Button asChild variant="outline" className="w-full">
             <Link href="/my-applications">{t("viewApplications")}</Link>
           </Button>
         )}
@@ -140,10 +139,13 @@ function DuplicateInner() {
   if (error) {
     return (
       <AuthCard
-        centered
         title={t("duplicateLinkProblemTitle")}
         description={<span role="alert">{error}</span>}
-      />
+      >
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">{t("backToSignIn")}</Link>
+        </Button>
+      </AuthCard>
     );
   }
 
@@ -208,6 +210,7 @@ function DuplicateInner() {
   const fields = view.template.filter((field) => view.answers[field.key] !== undefined);
   return (
     <AuthCard
+      wide
       title={t("duplicateMergeTitle")}
       description={
         <>

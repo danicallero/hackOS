@@ -96,13 +96,12 @@ function DeleteAccountInner() {
   }
 
   if (phase.kind === "deleted") {
-    return <AuthCard centered title={t("accountDeleted")} />;
+    return <AuthCard title={t("accountDeleted")} />;
   }
 
   if (phase.kind !== "ready") {
     return (
       <AuthCard
-        centered
         title={
           phase.kind === "verified" ? t("removalLinkVerifiedTitle") : t("removalLinkInvalidTitle")
         }
@@ -116,7 +115,7 @@ function DeleteAccountInner() {
           )
         }
       >
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="w-full">
           <Link href="/login">{t("backToSignIn")}</Link>
         </Button>
       </AuthCard>
@@ -125,7 +124,6 @@ function DeleteAccountInner() {
 
   return (
     <AuthCard
-      centered
       title={t("deleteUnverifiedAccountTitle")}
       description={t("deleteUnverifiedAccountBody", { email: phase.email })}
       contentClassName="text-start"
