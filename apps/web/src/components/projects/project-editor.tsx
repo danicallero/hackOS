@@ -668,19 +668,13 @@ export function ProjectEditor({
           showQueue
           header={header}
           asideExtra={
-            <>
-              {!staff && project.isMember ? (
-                <GithubLink
-                  projectId={project.id}
-                  variant="aside"
-                  locked={status === "submitted"}
-                />
-              ) : staff && can(CAPABILITIES.PROJECTS_READ) ? (
-                <GithubActivity projectId={project.id} />
-              ) : null}
-              {deleteAction}
-            </>
+            !staff && project.isMember ? (
+              <GithubLink projectId={project.id} variant="aside" locked={status === "submitted"} />
+            ) : staff && can(CAPABILITIES.PROJECTS_READ) ? (
+              <GithubActivity projectId={project.id} />
+            ) : null
           }
+          footer={deleteAction}
           review={
             staff && (incomplete.length > 0 || status === "draft") ? (
               <PageSection prominent title={t("projectReviewTitle")}>

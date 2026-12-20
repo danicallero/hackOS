@@ -49,7 +49,8 @@ export function ProjectRecordHeader({
 /**
  * H18/H20/H21: one reading record for gallery, team, staff and the judging
  * demo. The answers fill the main column; team, challenges and links are the
- * record's properties. `asideExtra` follows the properties (GitHub, delete).
+ * record's properties. `asideExtra` follows the properties; `footer` closes the
+ * main column, so a destructive action never sits above the answers on mobile.
  */
 export function ProjectRecord({
   project,
@@ -57,12 +58,14 @@ export function ProjectRecord({
   review,
   showQueue = false,
   asideExtra,
+  footer,
 }: {
   project: NativeProject;
   header: React.ReactNode;
   review?: React.ReactNode;
   showQueue?: boolean;
   asideExtra?: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   return (
@@ -94,6 +97,7 @@ export function ProjectRecord({
         language={language}
         descriptionLabel={t("projectDescriptionFieldLabel")}
       />
+      {footer}
     </RecordLayout>
   );
 }
