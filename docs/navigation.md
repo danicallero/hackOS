@@ -156,7 +156,7 @@ never over-grants access.
 | People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
 | Companies | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
-| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
+| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
@@ -207,7 +207,7 @@ lands on their portal's Challenges view.
 
 #### Sponsor logistics
 
-`/sponsor-logistics` is the company portal: a representative's view of their
+`/sponsor-logistics` is the company portal (labelled Portal in the sidebar): a representative's view of their
 own company (H55, H71, H72). Its views sit beside the title, with the open
 view's actions on the same row.
 
@@ -226,7 +226,7 @@ Merchandising to `/enterprises?view=merch`, Challenges to `/challenges`, RSVP to
 redirects into the portal and from there on the same rule.
 
 The web navigation uses Phosphor concept icons: `Trophy` for Challenges,
-`Lifebuoy` for Coverage, `Flag` for Reports and `Log` for the Audit log.
+`Flag` for Reports and `Log` for the Audit log. Coverage remains in the Help desk gear menu.
 
 Users shows **Invite user** as its header action to holders of `invites:manage`
 (H10).

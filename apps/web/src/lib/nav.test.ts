@@ -631,3 +631,11 @@ describe("a representative's company beside Home (H73)", () => {
     );
   });
 });
+
+it("keeps coverage in Help desk rather than the staff workspace (H61)", () => {
+  const ctx = contextFor([CAPABILITIES.HELPDESK_COVERAGE]);
+  expect(visibleHrefs(ctx)).not.toContain("/help-desk/coverage");
+  expect(
+    PERSONAL_NAV.some((item) => item.href === "/help-desk" && isNavItemVisible(item, ctx)),
+  ).toBe(true);
+});
