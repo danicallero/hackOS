@@ -17,12 +17,12 @@ import { ProjectAnswers } from "@/components/projects/project-answers";
 import { ProjectAsideBlock } from "@/components/projects/project-aside-block";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { nativeProjects } from "@/lib/native-projects";
 import { buildDemoProject } from "../../content";
-import { canRetry, useCanUseJudgingDemo } from "../../use-demo-access";
+import { useCanUseJudgingDemo } from "../../use-demo-access";
 
 export default function DemoProjectPage() {
   const id = Number(useParams<{ id: string }>().id);
