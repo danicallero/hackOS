@@ -150,7 +150,11 @@
   padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
 }
 
-/* The dock's own surface, faded at its top edge so content slides under it instead of being cut. */
+/*
+ * The dock's own surface: the canvas itself, faded at its top edge so content slides
+ * under it instead of being cut. A translucent blur here showed as a lighter
+ * rectangle over the still canvas, so it stays opaque.
+ */
 .journey-dock::before {
   content: "";
   position: absolute;
@@ -159,20 +163,6 @@
   pointer-events: none;
   background-color: var(--journey-canvas);
   mask-image: linear-gradient(to bottom, transparent, black 1.75rem);
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  .journey-dock::before {
-    background-color: color-mix(in srgb, var(--journey-canvas) 82%, transparent);
-    backdrop-filter: blur(16px);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .journey-dock::before {
-    background-color: var(--journey-canvas);
-    backdrop-filter: none;
-  }
 }
 
 /* A route marked `data-immersive-page` owns the window: only the shell's notices stay above it. */

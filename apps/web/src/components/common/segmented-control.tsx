@@ -5,12 +5,16 @@ import { TabsList } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 /**
- * The segmented control for a list's scope (docs/ui-standard.md §3): as wide
- * as its options, never a full-width bar under a header. On a narrow viewport
- * the line scrolls, and the selected tab (including one chosen by a deep link
- * or arrow keys) is brought into view along that line only.
+ * Changes how the same data is shown (Table | Calendar), never which data or
+ * which page: views are an `UnderlineNav` (docs/ui-standard.md §3). 2–4
+ * options, as wide as they are, at the toolbar's end. On a narrow viewport the
+ * line scrolls and the selected option stays in view.
  */
-export function TabBar({ className, ref, ...props }: React.ComponentProps<typeof TabsList>) {
+export function SegmentedControl({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof TabsList>) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDurationMinutes } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { logisticsPersonHref, type PresenceHours } from "@/lib/logistics";
+import { type PresenceHours, personAttendanceHref } from "@/lib/logistics";
 import { normalizeSearchText } from "@/lib/search-text";
 
 // H54: the CSV exports, with the same minimum, live in the page's Export panel.
@@ -96,9 +96,9 @@ export function HoursTab({
         columns={columns}
         data={filtered}
         getRowId={(row) => String(row.userId)}
-        getRowHref={(row) => logisticsPersonHref(row.userId)}
+        getRowHref={(row) => personAttendanceHref(row.userId)}
         renderMobileRow={(row) => (
-          <MobileLinkRow title={<PersonName row={row} />} href={logisticsPersonHref(row.userId)}>
+          <MobileLinkRow title={<PersonName row={row} />} href={personAttendanceHref(row.userId)}>
             <span className="tabular-nums">{duration(row.hours)}</span>
           </MobileLinkRow>
         )}

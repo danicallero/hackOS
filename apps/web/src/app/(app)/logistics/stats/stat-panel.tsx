@@ -34,7 +34,7 @@ export function StatPanel({
             panes with and without it keep their titles level. */}
         <div className="flex min-h-[calc(var(--control-height-default)+0.25rem)] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 id={titleId} className="type-section-title truncate">
+            <h2 id={titleId} className="type-panel-title truncate">
               {title}
             </h2>
             {state && <div className="shrink-0">{state}</div>}

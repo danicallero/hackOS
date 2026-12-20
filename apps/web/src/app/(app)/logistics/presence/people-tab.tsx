@@ -12,7 +12,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi, logisticsPersonHref, type PersonDirectoryEntry } from "@/lib/logistics";
+import { logisticsApi, type PersonDirectoryEntry, personAttendanceHref } from "@/lib/logistics";
 
 // H22/H24: the roster is the way into one person's badge and presence corrections.
 
@@ -43,12 +43,15 @@ export function PeopleTab() {
 
   const fullName = (row: PersonDirectoryEntry) =>
     [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
-  const href = (row: PersonDirectoryEntry) => logisticsPersonHref(row.userId);
+  const href = (row: PersonDirectoryEntry) => personAttendanceHref(row.userId);
   const state = (row: PersonDirectoryEntry) => (
     <span className="flex flex-wrap gap-x-4 gap-y-1.5">
-      <StatusBadge tone={row.present ? "success" : "neutral"}>
-        {row.present ? t("presenceInside") : t("presenceOutside")}
-      </StatusBadge>
+      {/* Outside without event access says the same thing twice: the access state wins. */}
+      {(row.present || row.eventAccess) && (
+        <StatusBadge tone={row.present ? "success" : "neutral"}>
+          {row.present ? t("presenceInside") : t("presenceOutside")}
+        </StatusBadge>
+      )}
       {!row.eventAccess && <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>}
     </span>
   );

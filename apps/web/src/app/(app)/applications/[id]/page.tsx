@@ -42,7 +42,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,7 +51,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
   confirmDiscardUnsavedChanges,
@@ -239,16 +239,24 @@ export default function ApplicationDetailPage() {
   }
 
   const w = form ? windowState(form, t) : null;
-  // The tabs live inside each list's toolbar row (one row: tabs, search, filters),
-  // and above the settings pages so the way back is always visible.
-  const scopeTabs = canSeeDecisions ? (
-    <TabBar aria-label={t("applicationWorkspaces")}>
-      {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
-      {canReview && <TabsTrigger value="waitlist">{t("waitlist")}</TabsTrigger>}
-      <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>
-      <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
-    </TabBar>
-  ) : null;
+  // H57: the day-to-day lists are the page's views; form, late grants and duplicates sit behind the gear.
+  const views = canSeeDecisions ? (
+    <UnderlineNav
+      label={t("applicationWorkspaces")}
+      value={tab}
+      onValueChange={(value) => void changeTab(value)}
+      items={[
+        ...(canReview
+          ? [
+              { value: "review" as const, label: t("review") },
+              { value: "waitlist" as const, label: t("waitlist") },
+            ]
+          : []),
+        { value: "outbox" as const, label: t("workspaceOutbox") },
+        { value: "sent" as const, label: t("workspaceSentDecisions") },
+      ]}
+    />
+  ) : undefined;
   async function deleteForm() {
     setDeleting(true);
     try {
@@ -264,230 +272,230 @@ export default function ApplicationDetailPage() {
 
   return (
     <PageLayout>
-      <PageHeader
-        context={<BackLink href="/applications" label={t("applications")} />}
-        title={form ? form.name : t("applicationNumber", { id })}
-        aside={
-          form && w ? (
-            <>
-              <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
-              {/* Form settings and Questions save independently (two buttons,
+      <Tabs value={tab} onValueChange={changeTab} className="block space-y-(--page-section-gap)">
+        <PageHeader
+          nav={views}
+          context={<BackLink href="/applications" label={t("applications")} />}
+          title={form ? form.name : t("applicationNumber", { id })}
+          aside={
+            form && w ? (
+              <>
+                <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
+                {/* Form settings and Questions save independently (two buttons,
                   two local statuses) — this aggregate keeps either one's
                   unsaved edit visible even while looking at the other card,
                   or after switching away to a different tab. */}
-              {builderDirty && tab !== "builder" && <SaveStatus state="unsaved" />}
-              {(canManage || canReview || canDecide) && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <IconButton
-                      label={t("applicationSettings")}
-                      variant={
-                        tab === "builder" || tab === "late" || tab === "duplicates"
-                          ? "secondary"
-                          : "outline"
-                      }
-                    >
-                      <GearSixIcon aria-hidden="true" />
-                    </IconButton>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {canManage && (
-                      <DropdownMenuItem onSelect={() => void changeTab("builder")}>
-                        <ListChecksIcon aria-hidden="true" />
-                        {t("formTabLabel")}
-                      </DropdownMenuItem>
-                    )}
-                    {canDecide && (
-                      <DropdownMenuItem onSelect={() => void changeTab("late")}>
-                        <ClockCountdownIcon aria-hidden="true" />
-                        {t("lateGrantsTab")}
-                      </DropdownMenuItem>
-                    )}
-                    {canReview && (
-                      <DropdownMenuItem onSelect={() => void changeTab("duplicates")}>
-                        <CopyIcon aria-hidden="true" />
-                        {t("duplicatesTab")}
-                      </DropdownMenuItem>
-                    )}
-                    {canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered && (
-                      <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
-                        <PlusIcon aria-hidden="true" />
-                        {t("newDecisionWave")}
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {canDecide && tab === "outbox" && sendTarget && sendLabel && (
-                <>
-                  <Button
-                    className="hidden sm:inline-flex"
-                    disabled={sendTarget.count === 0}
-                    onClick={() => setSendOpen(true)}
-                  >
-                    <PaperPlaneTiltIcon aria-hidden="true" />
-                    {sendLabel}
-                  </Button>
-                  <IconButton
-                    className="sm:hidden"
-                    label={sendLabel}
-                    disabled={sendTarget.count === 0}
-                    onClick={() => setSendOpen(true)}
-                  >
-                    <PaperPlaneTiltIcon aria-hidden="true" />
-                  </IconButton>
-                </>
-              )}
-            </>
-          ) : undefined
-        }
-      />
-
-      <AlertModal
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={t("deleteApplication")}
-        description={t("deleteApplicationWarning")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("deleteAction")}
-        destructive
-        pending={deleting}
-        onConfirm={() => void deleteForm()}
-      />
-
-      {canDecide && sendTarget && (
-        <SendDecisionsModal
-          id={id}
-          wave={sendTarget.wave}
-          waves={sendTarget.waves}
-          numbered={sendTarget.numbered}
-          open={sendOpen}
-          onOpenChange={setSendOpen}
-          onSent={() => {
-            setResponsesReload((n) => n + 1);
-            void refetchStats();
-          }}
-        />
-      )}
-
-      {canStats && Boolean(statsError) && (
-        <ContextualError
-          message={apiErrorText(statsError, t, t("couldNotLoadStatistics"))}
-          onRetry={() => refetchStats()}
-        />
-      )}
-      {canStats && stats?.counts_by_status && <StatsStrip stats={stats} />}
-
-      {applicationTabs.length > 0 && (
-        <Tabs value={tab} onValueChange={changeTab}>
-          {canManage && (
-            <TabsContent value="builder" className="space-y-4 pt-2">
-              {scopeTabs}
-              <div className="max-w-(--page-width-content) space-y-6">
-                {form ? (
-                  <>
-                    <MetadataCard form={form} onSaved={loadForm} onDirtyChange={setMetadataDirty} />
-                    <QuestionsCard
-                      form={form}
-                      onSaved={loadForm}
-                      onDirtyChange={setQuestionsDirty}
-                    />
-                    <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
-                  </>
-                ) : (
-                  <EmptyState
-                    title={t("metadataUnavailable")}
-                    description={t("metadataUnavailableDesc")}
-                  />
+                {builderDirty && tab !== "builder" && <SaveStatus state="unsaved" />}
+                {(canManage || canReview || canDecide) && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton
+                        label={t("applicationSettings")}
+                        variant={
+                          tab === "builder" || tab === "late" || tab === "duplicates"
+                            ? "secondary"
+                            : "outline"
+                        }
+                      >
+                        <GearSixIcon aria-hidden="true" />
+                      </IconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {canManage && (
+                        <DropdownMenuItem onSelect={() => void changeTab("builder")}>
+                          <ListChecksIcon aria-hidden="true" />
+                          {t("formTabLabel")}
+                        </DropdownMenuItem>
+                      )}
+                      {canDecide && (
+                        <DropdownMenuItem onSelect={() => void changeTab("late")}>
+                          <ClockCountdownIcon aria-hidden="true" />
+                          {t("lateGrantsTab")}
+                        </DropdownMenuItem>
+                      )}
+                      {canReview && (
+                        <DropdownMenuItem onSelect={() => void changeTab("duplicates")}>
+                          <CopyIcon aria-hidden="true" />
+                          {t("duplicatesTab")}
+                        </DropdownMenuItem>
+                      )}
+                      {canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered && (
+                        <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
+                          <PlusIcon aria-hidden="true" />
+                          {t("newDecisionWave")}
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
-              </div>
-            </TabsContent>
-          )}
+                {canDecide && tab === "outbox" && sendTarget && sendLabel && (
+                  <>
+                    <Button
+                      className="hidden sm:inline-flex"
+                      disabled={sendTarget.count === 0}
+                      onClick={() => setSendOpen(true)}
+                    >
+                      <PaperPlaneTiltIcon aria-hidden="true" />
+                      {sendLabel}
+                    </Button>
+                    <IconButton
+                      className="sm:hidden"
+                      label={sendLabel}
+                      disabled={sendTarget.count === 0}
+                      onClick={() => setSendOpen(true)}
+                    >
+                      <PaperPlaneTiltIcon aria-hidden="true" />
+                    </IconButton>
+                  </>
+                )}
+              </>
+            ) : undefined
+          }
+        />
 
-          {canReview && (
-            <TabsContent value="review" className="pt-2">
-              <ResponsesTab
-                id={id}
-                template={form?.template ?? null}
-                sections={form?.sections ?? []}
-                askShirtSize={form?.ask_shirt_size ?? false}
-                askFoodIntolerances={form?.ask_food_intolerances ?? false}
-                reviewHiddenFields={form?.review_hidden_fields ?? []}
-                onStandardViewSaved={loadForm}
-                workspace="review"
-                shared={sharedFilters}
-                scope={scopeTabs}
-              />
-            </TabsContent>
-          )}
-          {canReview && (
-            <TabsContent value="waitlist" className="pt-2">
-              <ResponsesTab
-                id={id}
-                template={form?.template ?? null}
-                sections={form?.sections ?? []}
-                askShirtSize={form?.ask_shirt_size ?? false}
-                askFoodIntolerances={form?.ask_food_intolerances ?? false}
-                reviewHiddenFields={form?.review_hidden_fields ?? []}
-                onStandardViewSaved={loadForm}
-                workspace="waitlist"
-                shared={sharedFilters}
-                scope={scopeTabs}
-              />
-            </TabsContent>
-          )}
-          {canSeeDecisions && (
-            <TabsContent value="outbox" className="pt-2">
-              <ResponsesTab
-                id={id}
-                template={form?.template ?? null}
-                sections={form?.sections ?? []}
-                askShirtSize={form?.ask_shirt_size ?? false}
-                askFoodIntolerances={form?.ask_food_intolerances ?? false}
-                reviewHiddenFields={form?.review_hidden_fields ?? []}
-                onStandardViewSaved={loadForm}
-                workspace="outbox"
-                shared={sharedFilters}
-                scope={scopeTabs}
-                onSendTarget={setSendTarget}
-                reloadToken={responsesReload}
-              />
-            </TabsContent>
-          )}
-          {canSeeDecisions && (
-            <TabsContent value="sent" className="pt-2">
-              <ResponsesTab
-                id={id}
-                template={form?.template ?? null}
-                sections={form?.sections ?? []}
-                askShirtSize={form?.ask_shirt_size ?? false}
-                askFoodIntolerances={form?.ask_food_intolerances ?? false}
-                reviewHiddenFields={form?.review_hidden_fields ?? []}
-                onStandardViewSaved={loadForm}
-                workspace="sent"
-                shared={sharedFilters}
-                scope={scopeTabs}
-              />
-            </TabsContent>
-          )}
-          {canDecide && (
-            <TabsContent value="late" className="space-y-4 pt-2">
-              {scopeTabs}
-              <LateGrantsTab id={id} />
-            </TabsContent>
-          )}
-          {canReview && (
-            <TabsContent value="duplicates" className="space-y-4 pt-2">
-              {scopeTabs}
-              <DuplicatesTab
-                id={id}
-                template={form?.template ?? null}
-                sections={form?.sections ?? []}
-              />
-            </TabsContent>
-          )}
-        </Tabs>
-      )}
+        <AlertModal
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={t("deleteApplication")}
+          description={t("deleteApplicationWarning")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("deleteAction")}
+          destructive
+          pending={deleting}
+          onConfirm={() => void deleteForm()}
+        />
+
+        {canDecide && sendTarget && (
+          <SendDecisionsModal
+            id={id}
+            wave={sendTarget.wave}
+            waves={sendTarget.waves}
+            numbered={sendTarget.numbered}
+            open={sendOpen}
+            onOpenChange={setSendOpen}
+            onSent={() => {
+              setResponsesReload((n) => n + 1);
+              void refetchStats();
+            }}
+          />
+        )}
+
+        {canStats && Boolean(statsError) && (
+          <ContextualError
+            message={apiErrorText(statsError, t, t("couldNotLoadStatistics"))}
+            onRetry={() => refetchStats()}
+          />
+        )}
+        {canStats && stats?.counts_by_status && <StatsStrip stats={stats} />}
+
+        {applicationTabs.length > 0 && (
+          <>
+            {canManage && (
+              <TabsContent value="builder" className="space-y-4 pt-2">
+                <div className="max-w-(--page-width-content) space-y-6">
+                  {form ? (
+                    <>
+                      <MetadataCard
+                        form={form}
+                        onSaved={loadForm}
+                        onDirtyChange={setMetadataDirty}
+                      />
+                      <QuestionsCard
+                        form={form}
+                        onSaved={loadForm}
+                        onDirtyChange={setQuestionsDirty}
+                      />
+                      <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
+                    </>
+                  ) : (
+                    <EmptyState
+                      title={t("metadataUnavailable")}
+                      description={t("metadataUnavailableDesc")}
+                    />
+                  )}
+                </div>
+              </TabsContent>
+            )}
+
+            {canReview && (
+              <TabsContent value="review" className="pt-2">
+                <ResponsesTab
+                  id={id}
+                  template={form?.template ?? null}
+                  sections={form?.sections ?? []}
+                  askShirtSize={form?.ask_shirt_size ?? false}
+                  askFoodIntolerances={form?.ask_food_intolerances ?? false}
+                  reviewHiddenFields={form?.review_hidden_fields ?? []}
+                  onStandardViewSaved={loadForm}
+                  workspace="review"
+                  shared={sharedFilters}
+                />
+              </TabsContent>
+            )}
+            {canReview && (
+              <TabsContent value="waitlist" className="pt-2">
+                <ResponsesTab
+                  id={id}
+                  template={form?.template ?? null}
+                  sections={form?.sections ?? []}
+                  askShirtSize={form?.ask_shirt_size ?? false}
+                  askFoodIntolerances={form?.ask_food_intolerances ?? false}
+                  reviewHiddenFields={form?.review_hidden_fields ?? []}
+                  onStandardViewSaved={loadForm}
+                  workspace="waitlist"
+                  shared={sharedFilters}
+                />
+              </TabsContent>
+            )}
+            {canSeeDecisions && (
+              <TabsContent value="outbox" className="pt-2">
+                <ResponsesTab
+                  id={id}
+                  template={form?.template ?? null}
+                  sections={form?.sections ?? []}
+                  askShirtSize={form?.ask_shirt_size ?? false}
+                  askFoodIntolerances={form?.ask_food_intolerances ?? false}
+                  reviewHiddenFields={form?.review_hidden_fields ?? []}
+                  onStandardViewSaved={loadForm}
+                  workspace="outbox"
+                  shared={sharedFilters}
+                  onSendTarget={setSendTarget}
+                  reloadToken={responsesReload}
+                />
+              </TabsContent>
+            )}
+            {canSeeDecisions && (
+              <TabsContent value="sent" className="pt-2">
+                <ResponsesTab
+                  id={id}
+                  template={form?.template ?? null}
+                  sections={form?.sections ?? []}
+                  askShirtSize={form?.ask_shirt_size ?? false}
+                  askFoodIntolerances={form?.ask_food_intolerances ?? false}
+                  reviewHiddenFields={form?.review_hidden_fields ?? []}
+                  onStandardViewSaved={loadForm}
+                  workspace="sent"
+                  shared={sharedFilters}
+                />
+              </TabsContent>
+            )}
+            {canDecide && (
+              <TabsContent value="late" className="space-y-4 pt-2">
+                <LateGrantsTab id={id} />
+              </TabsContent>
+            )}
+            {canReview && (
+              <TabsContent value="duplicates" className="space-y-4 pt-2">
+                <DuplicatesTab
+                  id={id}
+                  template={form?.template ?? null}
+                  sections={form?.sections ?? []}
+                />
+              </TabsContent>
+            )}
+          </>
+        )}
+      </Tabs>
     </PageLayout>
   );
 }

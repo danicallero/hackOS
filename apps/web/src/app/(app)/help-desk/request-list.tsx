@@ -11,11 +11,11 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
+import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -132,13 +132,10 @@ export function RequestTable({
   onClaimed,
   audience,
   returnHref,
-  scope,
   meId,
 }: {
   /** Helper view: offers to hide what other helpers took or closed. */
   meId?: number;
-  /** The list's scope tabs, placed in the toolbar beside search and filters. */
-  scope?: React.ReactNode;
   requests: HelpRequest[];
   returnHref?: string;
   reload: () => void;
@@ -231,132 +228,85 @@ export function RequestTable({
     setChallenges([]);
     setHandledBy("all");
   };
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // H65: the inbox lists open requests in queue order, oldest first.
-  const columns: Column<HelpRequest>[] = [
-    {
-      id: "request",
-      header: t("helpDeskRequestColumn"),
-      cell: (request) => (
-        <div className="min-w-0 max-w-md space-y-0.5 whitespace-normal">
-          <p className="line-clamp-2 font-medium wrap-anywhere">{request.description}</p>
-          <p className="text-muted-foreground text-xs">{contextLine(request, t)}</p>
-        </div>
-      ),
-    },
-    ...(audience === "helper"
-      ? [
-          {
-            id: "for",
-            header: t("helpDeskFor"),
-            cell: (request: HelpRequest) => requestFor(request, t),
-            sortValue: (request: HelpRequest) => requestFor(request, t),
-          },
-          {
-            id: "where",
-            header: t("helpDeskWhere"),
-            cell: (request: HelpRequest) => (
-              <span className="wrap-anywhere">{request.location}</span>
-            ),
-          },
-        ]
-      : []),
-    {
-      id: "status",
-      header: t("helpDeskStatusColumn"),
-      cell: (request) => (
-        <div className="space-y-0.5 whitespace-normal">
-          <RequestStatus request={request} />
-          {request.status === "open" && request.queuePosition ? (
-            <p className="text-muted-foreground text-xs">
-              {t("helpDeskQueuePosition", { position: request.queuePosition })}
-            </p>
-          ) : null}
-          {audience === "requester" && request.status === "claimed" ? (
-            <p className="text-xs">{meetingText(request, t, true)}</p>
-          ) : null}
-          {audience === "helper" && request.viewer.notified && request.status === "open" ? (
-            <p className="text-muted-foreground text-xs">{t("helpDeskRoutedToYou")}</p>
-          ) : null}
-        </div>
-      ),
-      sortValue: (request) => request.status,
-    },
-    {
-      id: "created",
-      header: t("created"),
-      align: "right",
-      cell: (request) => (
-        <time dateTime={request.createdAt} className="tabular-nums">
-          {formatEventDate(request.createdAt, language, "dayMonthTime")}
-        </time>
-      ),
-      sortValue: (request) => request.createdAt,
-    },
-  ];
   return (
-    <div className="space-y-4">
-      <ListToolbar
-        search={{
-          value: query,
-          onValueChange: setQuery,
-          label: t("helpDeskSearchRequests"),
-          placeholder: t("helpDeskSearchRequests"),
-        }}
-        filters={filters}
-        scope={scope}
-      />
-      <DataTable
-        data={rows}
-        columns={columns}
-        getRowId={(request) => String(request.id)}
-        getRowHref={requestHref}
-        rowControl={
-          audience === "helper"
-            ? {
-                width: "w-32",
-                cell: (request) =>
-                  request.viewer.canClaim ? (
-                    <ClaimAction request={request} reload={reload} onClaimed={onClaimed} />
-                  ) : null,
-              }
-            : undefined
-        }
-        empty={{ title: t("helpDeskNoRequests") }}
-        filteredEmpty={{ active: filtered, onClear: clear }}
-        renderMobileRow={(request) => (
-          <div className="space-y-2 px-2 py-3">
+    <SplitView
+      label={t("helpDeskAllRequests")}
+      storageKey={`help-desk-${audience}`}
+      items={rows}
+      getKey={(request) => String(request.id)}
+      selectedKey={selectedKey}
+      onSelectedKeyChange={setSelectedKey}
+      toolbar={
+        <ListToolbar
+          search={{
+            value: query,
+            onValueChange: setQuery,
+            label: t("helpDeskSearchRequests"),
+            placeholder: t("helpDeskSearchRequests"),
+          }}
+          filters={filters}
+        />
+      }
+      empty={
+        filtered ? (
+          <EmptyState
+            inline
+            title={t("noResultsLabel")}
+            action={
+              <Button variant="outline" onClick={clear}>
+                {t("clearSearch")}
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState inline title={t("helpDeskNoRequests")} />
+        )
+      }
+      renderItem={(request) => (
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex items-start justify-between gap-3">
+            <span className="min-w-0 text-sm font-medium wrap-anywhere">{request.description}</span>
+            <RequestStatus request={request} />
+          </span>
+          <span className="text-muted-foreground text-[13px] wrap-anywhere">
+            {[
+              contextLine(request, t, request.queuePosition ?? undefined),
+              ...(audience === "helper" ? [requestFor(request, t), request.location] : []),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+          <time dateTime={request.createdAt} className="text-muted-foreground text-xs tabular-nums">
+            {formatEventDate(request.createdAt, language, "dayMonthTime")}
+          </time>
+        </span>
+      )}
+      renderDetail={(request) => (
+        <div className="space-y-(--page-section-gap)">
+          <div className="space-y-1">
+            {audience === "helper" && (
+              <h2 className="type-section-title wrap-anywhere">
+                {request.requester?.displayName ?? t("helpDeskRemovedAccount")}
+              </h2>
+            )}
             <Link
               href={requestHref(request)}
-              className="focus-visible:ring-ring block space-y-1 rounded-sm outline-none focus-visible:ring-2"
+              className="text-muted-foreground hover:text-foreground text-[13px] underline-offset-4 hover:underline"
             >
-              <div className="flex items-start justify-between gap-3">
-                <span className="line-clamp-2 min-w-0 font-semibold wrap-anywhere">
-                  {request.description}
-                </span>
-                <RequestStatus request={request} />
-              </div>
-              <p className="text-muted-foreground text-xs">
-                {contextLine(request, t, request.queuePosition ?? undefined)}
-              </p>
-              <p className="text-muted-foreground text-xs wrap-anywhere">
-                {[
-                  ...(audience === "helper" ? [requestFor(request, t), request.location] : []),
-                  formatEventDate(request.createdAt, language, "dayMonthTime"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {audience === "requester" && request.status === "claimed" ? (
-                <p className="text-sm">{meetingText(request, t, true)}</p>
-              ) : null}
+              {t("helpDeskOpenRequestPage")}
             </Link>
-            {audience === "helper" && request.viewer.canClaim ? (
-              <ClaimAction request={request} reload={reload} onClaimed={onClaimed} />
-            ) : null}
           </div>
-        )}
-      />
-    </div>
+          <RequestDetail
+            request={request}
+            reload={reload}
+            onClaimed={onClaimed}
+            source={returnHref}
+          />
+        </div>
+      )}
+    />
   );
 }
 

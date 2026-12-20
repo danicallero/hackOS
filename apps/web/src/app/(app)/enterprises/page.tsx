@@ -15,8 +15,8 @@ import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -232,10 +232,10 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
               ),
             }}
             scope={
-              <TabBar aria-label={t("enterprises")}>
+              <SegmentedControl aria-label={t("enterprises")}>
                 <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
                 <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
-              </TabBar>
+              </SegmentedControl>
             }
             search={{
               label: t("searchEnterprisesPlaceholder"),

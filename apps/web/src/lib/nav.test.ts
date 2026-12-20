@@ -1,5 +1,5 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { LANGS, translateMessage } from "./i18n";
 import {
   isNavItemVisible,
@@ -7,13 +7,12 @@ import {
   type NavVisibilityContext,
   ownCompanyNavItem,
   PERSONAL_NAV,
-  readLastWorkspace,
+  readCollapsedGroups,
   visibleNavGroups,
   visibleSubDestinations,
   WORKSPACES,
   withOwnCompany,
-  workspaceForPath,
-  writeLastWorkspace,
+  writeCollapsedGroups,
 } from "./nav";
 
 /** Mirrors the server-side `*` admin wildcard (apps/api/src/lib/capabilities.ts). */
@@ -369,10 +368,9 @@ describe("route stability (deep links, issue #187)", () => {
   });
 });
 
-describe("last-workspace persistence per device (audit §3.3, issue #187)", () => {
-  const store = new Map<string, string>();
-  beforeEach(() => {
-    store.clear();
+describe("folded sidebar groups (docs/ui-standard.md §1)", () => {
+  it("are remembered per account", () => {
+    const store = new Map<string, string>();
     Object.defineProperty(window, "localStorage", {
       configurable: true,
       value: {
@@ -381,43 +379,23 @@ describe("last-workspace persistence per device (audit §3.3, issue #187)", () =
         setItem: (key: string, value: string) => store.set(key, value),
       },
     });
-  });
-
-  it("returns null before anything was opened", () => {
-    expect(readLastWorkspace()).toBeNull();
-  });
-
-  it("remembers the last workspace opened on this device", () => {
-    writeLastWorkspace("sponsors");
-    expect(readLastWorkspace()).toBe("sponsors");
-  });
-
-  it("overwrites the previous choice when a different workspace opens", () => {
-    writeLastWorkspace("sponsors");
-    writeLastWorkspace("liveJudging");
-    expect(readLastWorkspace()).toBe("liveJudging");
+    expect(readCollapsedGroups(1)).toEqual([]);
+    writeCollapsedGroups(1, ["programme", "sponsors"]);
+    expect(readCollapsedGroups(1)).toEqual(["programme", "sponsors"]);
+    expect(readCollapsedGroups(2)).toEqual([]);
+    expect(readCollapsedGroups(null)).toEqual([]);
   });
 });
 
-describe("workspace resolution for the top bar (issue #297)", () => {
-  it("resolves a workspace route to its workspace", () => {
-    expect(workspaceForPath("/queue/rooms")?.id).toBe("duringEvent");
-    expect(workspaceForPath("/logistics/presence")?.id).toBe("duringEvent");
-  });
-
-  it("resolves a child route to the workspace of its longest matching parent", () => {
-    expect(workspaceForPath("/projects/123")?.id).toBe("people");
-    expect(workspaceForPath("/challenges/12")?.id).toBe("sponsors");
-  });
-
-  it("resolves personal-area routes to no workspace, so the top bar stays empty", () => {
-    for (const item of PERSONAL_NAV) {
-      expect(workspaceForPath(item.href)).toBeNull();
+describe("sidebar labels (docs/ui-standard.md §1)", () => {
+  it("are one or two words in every language, so none is truncated", () => {
+    const items = [...PERSONAL_NAV, ...WORKSPACES.flatMap((workspace) => workspace.items)];
+    for (const language of ["es", "gl", "en"] as const) {
+      for (const item of items) {
+        const label = translateMessage(language, item.navTitle ?? item.title);
+        expect(label.split(/\s+/).length, `${language}: ${label}`).toBeLessThanOrEqual(2);
+      }
     }
-  });
-
-  it("resolves an unknown route to no workspace", () => {
-    expect(workspaceForPath("/nowhere")).toBeNull();
   });
 });
 
@@ -548,7 +526,6 @@ describe("a representative of one company (H73)", () => {
   it("names the destination after their company and opens its page", () => {
     const item = ownCompanyNavItem(enterprises, 7);
     expect(item).toMatchObject({ title: "myEnterprise", href: "/enterprises/7" });
-    expect(workspaceForPath(item.href)?.id).toBe("sponsors");
   });
 
   it("leaves the list destination for everyone else and other items alone", () => {

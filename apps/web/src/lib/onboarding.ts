@@ -115,6 +115,16 @@ export function resetOnboardingOffered(): void {
 }
 
 /** Steps the person still owes an answer to: pending, or put off with Later. Skipped and declined are choices. */
+/** Steps the end screen offers to finish: not answered yet, put off or skipped. */
+export function stillOpen(state: OnboardingState): ResolvedOnboardingStep[] {
+  return state.steps.filter(
+    (step) =>
+      step.step !== "completion" &&
+      step.step !== "welcome" &&
+      (step.status === "pending" || step.status === "deferred" || step.status === "skipped"),
+  );
+}
+
 export function openSteps(state: OnboardingState | null): ResolvedOnboardingStep[] {
   return (
     state?.steps.filter(

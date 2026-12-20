@@ -7,6 +7,7 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { AnnotatedSection } from "@/components/common/settings-layout";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
@@ -41,7 +42,6 @@ import {
   withoutBlanks,
 } from "./dates-model";
 import { useEventConfig } from "./event-config-context";
-import { SettingsSection } from "./settings-section";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -98,9 +98,9 @@ export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
       <div className="max-w-4xl space-y-6" role="status" aria-busy="true" aria-label={t("loading")}>
         {[1, 4, 4].map((rows, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder geometry.
-          <SettingsSection key={index} title={<Skeleton className="h-5 w-36" />}>
+          <AnnotatedSection key={index} title={<Skeleton className="h-5 w-36" />}>
             <Skeleton style={{ height: `${rows * 3.25}rem` }} className="w-full" />
-          </SettingsSection>
+          </AnnotatedSection>
         ))}
       </div>
     );
@@ -123,7 +123,7 @@ function CountdownRow({ values, saved }: { values: Values; saved: EventDatesConf
   if (phase.kind === "none") return null;
   return (
     <Row className="py-3">
-      <EventPhaseDisplay phase={phase} className="type-page-title tabular-nums" />
+      <EventPhaseDisplay phase={phase} className="type-section-title tabular-nums" />
     </Row>
   );
 }
@@ -158,7 +158,7 @@ function DatesForm({
     ...(showStartCountdown !== saved.showStartCountdown ? { showStartCountdown } : {}),
   };
   const dirty = Object.keys(changes).length > 0;
-  const [saveState, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
   const byKey = new Map(moments.map((moment) => [moment.key, moment]));
 
   // A closed row may land on another day: keep it under the pointer, with focus (R004).
@@ -269,9 +269,15 @@ function DatesForm({
   }
 
   return (
-    <ConfigForm onSubmit={submit} noValidate pending={pending} state={saveState}>
+    <ConfigForm
+      onSubmit={submit}
+      noValidate
+      pending={pending}
+      dirty={dirty}
+      onDiscard={() => setEditing(UNEDITED)}
+    >
       {groupByDay(moments, placed).map(({ day, moments: rows }) => (
-        <SettingsSection
+        <AnnotatedSection
           key={day}
           title={
             day ? (
@@ -324,10 +330,10 @@ function DatesForm({
               );
             })}
           </RowGroup>
-        </SettingsSection>
+        </AnnotatedSection>
       ))}
       {access.event && (
-        <SettingsSection title={t("countdownTitle")}>
+        <AnnotatedSection title={t("countdownTitle")}>
           <RowGroup>
             <SwitchRow
               id={countdownId}
@@ -339,7 +345,7 @@ function DatesForm({
             />
             <CountdownRow values={values} saved={{ ...saved, showStartCountdown }} />
           </RowGroup>
-        </SettingsSection>
+        </AnnotatedSection>
       )}
     </ConfigForm>
   );

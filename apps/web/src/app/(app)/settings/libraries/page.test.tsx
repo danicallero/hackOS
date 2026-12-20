@@ -10,12 +10,10 @@ vi.mock("@/lib/session", () => ({
     name === "helpdesk:manage" ? capability.categories : capability.allowed,
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-vi.mock("@/lib/url-tab", () => ({
-  useUrlTab: ({ defaultValue }: { defaultValue: string }) => ({
-    tab: defaultValue,
-    setTab: vi.fn(),
-    hrefFor: (value: string) => `?tab=${value}`,
-  }),
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/settings/libraries",
 }));
 vi.mock("@/components/common/access-denied", () => ({
   AccessDenied: ({ ask }: { ask: string }) => <div data-testid="access-denied">{ask}</div>,

@@ -10,8 +10,9 @@ Web: `apps/web/src/lib/nav.ts` (data) + `apps/web/src/components/layout/app-side
 (rendering). Mobile: `apps/mobile/lib/tabs.ts` (data) +
 `apps/mobile/app/(tabs)/_layout.tsx` (rendering).
 
-Certificate policy (#1083) is available at **Event settings → Certificates**
-(`/settings/event?tab=certificates`) to organizers with `presence:manage`.
+Certificate types, policy (#1083) and presence live in **Certificate settings**
+(`/certificates/settings`), behind the gear on the certificates view, for
+organizers with `presence:manage`; the issued register is `/certificates`.
 The section owns one Save for automatic/review thresholds, presentation
 requirement and issuer name. **Attendance → Certificates**
 (`/logistics/presence?tab=certificates`, `presence:manage`) provides the review
@@ -221,27 +222,26 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
 - Path changes focus the destination main without moving the viewport during
   browser history restoration; forward navigation starts at the top. Initial
   loads, same-page anchors and query-only filters keep their native behavior.
-- Desktop disclosures support Enter/Space, including collapse of the current
-  workspace. Mobile sheets expose every authorized destination, close after
+- Group labels fold with Enter/Space. Mobile sheets expose every authorized destination, close after
   selecting a link, and retain native modal Escape/focus restoration.
 - Safari follows its own keyboard preference: Option-Tab includes native links;
   enabling **Safari → Settings → Advanced → Press Tab to highlight each item on
   a webpage** makes plain Tab include them. Keep destinations as native links.
 
 
-- Each workspace is a collapsible group. Expanding one persists it as the
-  "last workspace" for that device (`localStorage`, key
-  `hackos-last-workspace`, via `readLastWorkspace`/`writeLastWorkspace` in
-  `lib/nav.ts`); on the next visit, the workspace containing the active route
-  wins, and otherwise the persisted last workspace re-opens.
-  Collapsed to the icon rail (`Sidebar collapsible="icon"`) or on the mobile
-  sheet, the accordion is bypassed and every item stays directly reachable.
-- The sticky top bar carries the **workspace**, never the leaf
-  (`components/layout/header-title.tsx`, resolved by `workspaceForPath`): the
-  page already renders its own name in the `h1`, so naming the nav item there
-  would print the same string twice. Personal-area routes and
-  single-destination workspaces render nothing — the sidebar draws no group
-  header for the latter either, so their label names the leaf.
+- The sidebar is flat (`docs/ui-standard.md` §1): each workspace is a group
+  label with every authorized leaf listed under it. A group label folds its
+  group; the group holding the active route is always open. Folded groups are
+  remembered per account (`localStorage` key
+  `hackos-sidebar-collapsed:<userId>`, via
+  `readCollapsedGroups`/`writeCollapsedGroups` in `lib/nav.ts`). The icon rail
+  (`Sidebar collapsible="icon"`) and the mobile sheet never fold, so every item
+  stays directly reachable.
+- Sidebar labels are one or two words in every language. A destination whose
+  page title is longer sets `navTitle` (a shorter message key) on its
+  `NavItem`; `nav.test.ts` enforces the length for es/gl/en.
+- Single-destination workspaces draw no group header, so their label names
+  the leaf.
 - One name per destination: `nav.ts` and the page `h1` reference the same
   message key. `/timetable` is **Schedule** (the read-only program every
   participant uses) and `/schedule` is **Manage schedule** (the editor); no
@@ -493,27 +493,23 @@ despite a working API.
   `GET /api/queue/groups` returns every queue for `queue:admin`/
   `sponsors:manage` and only their own enterprises' for a sponsor rep.
 
-Event settings (`/settings/event`) is a list of the sections the caller's
-capabilities allow, grouped as General (event, dates and times, venue,
-notifications, editions), Participation (onboarding, projects, presence and
-certificates), Access (invites, wallet) and the danger zone, never a second
-sidebar (#932):
-`?tab=event|dates|venue|notifications|editions|onboarding|projects|certificates|invites|wallet|danger`.
-Three sections merge related settings, each part behind its own capability
-(H8):
-
-| Section | Parts |
-| --- | --- |
-| `notifications` | activity reminders and Live Activities (`event:manage`), judging alerts (`queue:admin`), one Save |
-| `projects` | `&view=participation` (`event:manage`), `&view=form` (`projects:edit`) |
-| `certificates` | `&view=issued\|types\|policy\|presence` (`presence:manage`) |
+Event settings (`/settings/event`) is the settings template
+(`docs/ui-standard.md` T4): a section nav grouped as General (event, dates and
+times, venue, notifications, editions), Participation (onboarding), Access
+(invites, wallet) and the danger zone, beside the open section on desktop; on
+mobile the nav is the index and a section opens with a back link to it (#932):
+`?tab=event|dates|venue|notifications|editions|onboarding|invites|wallet|danger`.
+`notifications` merges activity reminders and Live Activities
+(`event:manage`) with judging alerts (`queue:admin`) under one save bar (H8).
+Object settings live with their object: project rules and form at
+`/projects/settings` (gear on Projects), certificate types, policy and
+presence at `/certificates/settings`.
 
 Saved links keep working: `?tab=schedule` opens `dates`, `judging` and
-`liveActivities` open `notifications`, `projectForm` opens the form view and
-`presence` the presence view. Each
-opens one section with a back link (page header context slot) to the list. A
-lone visible section opens directly only when no `?tab=` is requested; a
-`?tab=` the caller cannot manage shows the list. The URL is the only state, so
+`liveActivities` open `notifications`; `projects`/`projectForm` redirect to
+`/projects/settings`, `certificates`/`presence` to the certificates pages.
+With no `?tab=`, or one the caller cannot manage, the first section opens on
+desktop and the index shows on mobile. The URL is the only state, so
 selecting writes nothing back. Dirtiness is tracked for the open section only;
 leaving it with unsaved edits — back link, sidebar, browser Back/swipe-back or
 unload — asks for confirmation (`useUnsavedChangesGuard`; browser Back is
@@ -649,12 +645,15 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/queue/queues/:id` | `/queue?tab=queues` |
 | `/queue/reviews/:entryId` | `/queue/reviews` |
 | `/users/:id` | `/users` |
+| `/permissions/:roleId` | `/permissions` |
 | `/help-desk/requests/:id`, `…/requester`, `/help-desk/helpers/:userId` | the originating list or request (`?from=`) |
 
-`/applications/response/:id` and `/permissions/:roleId` are redirects and have
-no header. `DrilldownBackButton` stays for in-page state (permissions role,
-live-activities settings): it is a state change, not a route, and is styled like
-`BackLink`.
+`/applications/response/:id` and `/logistics/presence/:userId` are redirects
+and have no header; the latter opens the person record's Attendance view
+(`/users/:id?tab=attendance`), the one person record (H22-H24).
+`/permissions/:roleId` is the role record (Permissions, Members and Rules
+views) and returns to `/permissions`, whose views are Roles, Rules and Deleted
+(H8).
 
 ### Dates and times
 

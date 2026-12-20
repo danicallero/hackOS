@@ -49,7 +49,7 @@ export function ListToolbar({
     </div>
   );
   return (
-    <div className="@container space-y-3">
+    <div data-slot="list-toolbar" className="@container space-y-3">
       {selection && selection.count > 0 ? (
         <PageToolbar
           label={t("pageDataControls")}
