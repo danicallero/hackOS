@@ -238,7 +238,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
       ) : items.length === 0 ? (
         <EmptyState title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="-mx-3 divide-y divide-border/60">
           {items.map((item) => {
             const unread = !item.read_at;
             const subject =
@@ -259,27 +259,29 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
             const details = helpLink ? [] : payloadDetails(item.payload);
             const isOpen = expanded.has(item.id);
             return (
-              <li
-                key={item.id}
-                className={`overflow-hidden rounded-surface border ${unread ? "border-primary/40 bg-card" : "bg-card"}`}
-              >
+              <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => toggleExpanded(item)}
                   aria-expanded={isOpen}
                   aria-controls={`message-${item.id}`}
-                  className="button-interaction flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+                  className="button-interaction flex w-full items-start gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
-                  <span
-                    className={`mt-1.5 size-2 shrink-0 rounded-full ${unread ? "bg-primary" : "bg-transparent"}`}
-                    aria-hidden
-                  />
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                       <h2
-                        className={`min-w-0 wrap-break-word text-sm ${unread ? "font-semibold" : "font-medium"}`}
+                        className={cn(
+                          "min-w-0 wrap-break-word text-sm",
+                          unread ? "font-semibold" : "font-medium",
+                        )}
                       >
                         {subject}
+                        {unread && (
+                          <span
+                            aria-hidden
+                            className="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
+                          />
+                        )}
                       </h2>
                       <time
                         dateTime={item.created_at}
@@ -306,10 +308,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                 </button>
 
                 {isOpen && (
-                  <div
-                    id={`message-${item.id}`}
-                    className="mx-4 space-y-5 border-t border-border/60 pb-4 pt-4 ps-5 sm:mx-5"
-                  >
+                  <div id={`message-${item.id}`} className="mx-3 space-y-5 pb-4">
                     {body && (
                       <p className="whitespace-pre-line wrap-break-word text-sm leading-relaxed">
                         {body}
@@ -610,7 +609,7 @@ export function PreferencesTab() {
             return (
               <div
                 key={row.category}
-                className="flex flex-wrap items-center justify-between gap-3 py-4"
+                className="grid gap-x-3 py-2 sm:flex sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
                   <p className="text-sm font-medium">{row.label}</p>
@@ -623,7 +622,7 @@ export function PreferencesTab() {
                     <Button
                       variant="ghost"
                       disabled={busy || pendingRemovalCount > 0}
-                      className="max-w-full justify-between text-muted-foreground"
+                      className="max-w-full justify-between justify-self-start text-muted-foreground max-sm:px-0"
                       aria-label={`${enabledChannels.length > 0 ? enabledChannels.map((channel) => channelLabels[channel]).join(", ") : t("notificationsOff")}: ${t("notificationChannelsFor", { label: row.label })}`}
                     >
                       <span className="min-w-0 whitespace-normal text-end">

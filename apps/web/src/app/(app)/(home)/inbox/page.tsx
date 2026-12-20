@@ -1,48 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { IconButton } from "@/components/common/icon-button";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
-import { useUrlTab } from "@/lib/url-tab";
-import { MessagesTab, PreferencesTab } from "./inbox-tabs";
+import { MessagesTab } from "./inbox-tabs";
 
+/** H50: the inbox's two saved subsets are views; its settings sit behind the gear (H51). */
 export default function InboxPage() {
   const { t } = useLocale();
-  const { tab, setTab } = useUrlTab({
-    values: ["messages", "preferences"] as const,
-    defaultValue: "messages",
-  });
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const unreadOnly = useSearchParams().get("view") === "unread";
+  const unread = useUnreadCount();
   return (
-    <Tabs value={tab} onValueChange={setTab}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
         <UnderlineNav
           label={t("inbox")}
-          value={tab}
-          onValueChange={setTab}
           items={[
-            { value: "messages", label: t("messages") },
-            { value: "preferences", label: t("preferences") },
+            { href: "/inbox", label: t("inboxViewAll"), current: !unreadOnly },
+            {
+              href: "/inbox?view=unread",
+              label: t("inboxViewUnread"),
+              current: unreadOnly,
+              count: unread,
+            },
           ]}
         />
-        {tab === "messages" && (
-          <div className="flex items-center gap-2">
-            <Switch id="unread-only" checked={unreadOnly} onCheckedChange={setUnreadOnly} />
-            <Label htmlFor="unread-only" className="font-normal">
-              {t("unreadOnly")}
-            </Label>
-          </div>
-        )}
+        <IconButton asChild label={t("notificationSettings")} variant="ghost" className="-me-2.5">
+          <Link href="/inbox/preferences">
+            <GearSixIcon aria-hidden="true" />
+          </Link>
+        </IconButton>
       </div>
-      <TabsContent value="messages" className="pt-6">
-        <MessagesTab unreadOnly={unreadOnly} />
-      </TabsContent>
-      <TabsContent value="preferences" className="pt-6">
-        <PreferencesTab />
-      </TabsContent>
-    </Tabs>
+      <MessagesTab unreadOnly={unreadOnly} />
+    </div>
   );
 }
