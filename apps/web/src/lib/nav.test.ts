@@ -214,6 +214,23 @@ describe("participant + judge (H8/H55)", () => {
   });
 });
 
+describe("nav offers only what the page admits (H8)", () => {
+  it("does not offer project management to a judge:panel holder without a room", () => {
+    expect(visibleHrefs(contextFor([CAPABILITIES.JUDGE_PANEL]))).not.toContain("/projects");
+    expect(
+      visibleHrefs(contextFor([CAPABILITIES.JUDGE_PANEL], { isEnterpriseJudge: true })),
+    ).toContain("/projects");
+  });
+
+  it("offers project management to project editors, as the page does", () => {
+    expect(visibleHrefs(contextFor([CAPABILITIES.PROJECTS_EDIT]))).toContain("/projects");
+  });
+
+  it("does not offer event settings for project editing, whose settings live with projects", () => {
+    expect(visibleHrefs(contextFor([CAPABILITIES.PROJECTS_EDIT]))).not.toContain("/settings/event");
+  });
+});
+
 describe("sponsor representative + judge (H8/H55)", () => {
   const ctx = contextFor([], { isEnterpriseJudge: true, isSponsorRep: true });
 

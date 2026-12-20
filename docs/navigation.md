@@ -136,12 +136,12 @@ never over-grants access.
 | Workspace | Items | Visible when |
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | Directory (`/users`, with its views), Applications, Manage projects | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `judge:panel`, or an assigned-judge/sponsor-rep association (the project form lives in Event settings, `projects:edit`) |
+| People | Directory (`/users`, with its views), Applications, Manage projects | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
 | Companies and challenges | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk, Reviews (`/queue/reviews`) | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Reviews: `queue:admin` or a sponsor-rep association |
 | Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log | Reports: `users:write` or `projects:edit`; Audit log: `audit:read` |
-| Configuration | Event settings, Libraries, Roles (`/permissions`) | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
+| Configuration | Event settings, Libraries, Roles (`/permissions`) | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
 
@@ -278,6 +278,14 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
   `readCollapsedGroups`/`writeCollapsedGroups` in `lib/nav.ts`). The icon rail
   (`Sidebar collapsible="icon"`) and the mobile sheet never fold, so every item
   stays directly reachable.
+- On phones the control that opens the sheet starts the page's title row, below
+  any shell notice; `PageHeader` always reserves its width
+  (`--shell-trigger-room`), so no title starts under it.
+- The account row in the sidebar footer shows the full name and email as a
+  tooltip only when the row cuts them (or the rail hides them).
+- A destination is listed only for callers its page admits: the item's gate
+  and the page's gate match (`nav.test.ts`, "nav offers only what the page
+  admits").
 - Sidebar labels are one or two words in every language. A destination whose
   page title is longer sets `navTitle` (a shorter message key) on its
   `NavItem`; `nav.test.ts` enforces the length for es/gl/en.

@@ -492,12 +492,13 @@ export const WORKSPACES: Workspace[] = [
         ],
       },
       {
-        // H8/H55: judges + sponsor reps get a scoped projects view (backend
+        // H8/H55: room judges + sponsor reps get a scoped projects view (backend
         // scopes GET /api/repos by their challenges); full access via projects:*.
+        // judge:panel alone opens nothing here: the page admits room judges only.
         title: "manageProjects",
         href: "/projects",
         icon: FolderSimpleIcon,
-        anyCapability: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.JUDGE_PANEL],
+        anyCapability: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT],
         sponsorVisible: true,
         judgeVisible: true,
       },
@@ -657,7 +658,6 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.PRESENCE_MANAGE,
           CAPABILITIES.INVITES_MANAGE,
           CAPABILITIES.QUEUE_ADMIN,
-          CAPABILITIES.PROJECTS_EDIT,
         ],
       },
       {

@@ -53,6 +53,8 @@
   --control-height-tiny: var(--control-height-inline);
   --control-height-compact: var(--control-height-default);
   --control-height-prominent: 2.5rem;
+  /* On phones the sidebar control opens every page's title row; the title starts after it. */
+  --shell-trigger-room: calc(var(--control-height-compact) + var(--space-related));
   --control-height-textarea: 4rem;
   /* WCAG 2.2 AA minimum pointer target (2.5.8) and the touch target used when the primary pointer is coarse. */
   --target-min: 1.5rem;

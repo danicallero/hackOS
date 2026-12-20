@@ -50,8 +50,15 @@ vi.mock("@/components/ui/avatar", () => ({
   ),
 }));
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { getViewedEdition, resetViewedEdition } from "@/lib/viewed-edition";
 import { UserMenu } from "./user-menu";
+
+const Menu = () => (
+  <TooltipProvider delayDuration={0}>
+    <UserMenu />
+  </TooltipProvider>
+);
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -77,7 +84,7 @@ const trigger = () => container.querySelector("button") as HTMLButtonElement;
 describe("UserMenu account photo (#934)", () => {
   it("shows the account photo beside the name and email", async () => {
     session.me.image = "/api/users/7/photo?v=abc";
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     const image = trigger().querySelector("img");
     expect(image?.getAttribute("src")).toBe("https://api.example/api/users/7/photo?v=abc");
     // The name is visible text, so the photo is decorative here.
@@ -86,14 +93,14 @@ describe("UserMenu account photo (#934)", () => {
   });
 
   it("uses the assigned mascot without a photo", async () => {
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     expect(trigger().querySelector('[data-slot="avatar-fallback"] img')).not.toBeNull();
     // H55: the visible name/email must also occur, with spacing, in the accessible name.
     expect(trigger().textContent).toBe("Lucía lucia@example.com");
     expect(trigger().querySelector("img")?.getAttribute("alt")).toBe("");
 
     session.me.name = null;
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     expect(trigger().getAttribute("aria-label")).toBe("lucia@example.com");
     expect(trigger().textContent).toBe("lucia@example.com");
 
@@ -108,7 +115,7 @@ describe("UserMenu account photo (#934)", () => {
 
   it("repeats the photo with the full name in the open menu", async () => {
     session.me.image = "/api/users/7/photo?v=abc";
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     const user = userEvent.setup();
     await act(async () => user.click(trigger()));
     const menu = document.querySelector('[role="menu"]');
@@ -121,7 +128,7 @@ describe("UserMenu account photo (#934)", () => {
 
 describe("UserMenu app downloads", () => {
   it("links the stores and the APK from the account menu", async () => {
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     const user = userEvent.setup();
     await act(async () => user.click(trigger()));
     await act(async () =>
@@ -155,7 +162,7 @@ describe("UserMenu edition selector", () => {
 
   it("is hidden while there is a single edition", async () => {
     editionState.editions = [two[0]];
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     const user = userEvent.setup();
     await act(async () => user.click(trigger()));
     expect(document.querySelector('[role="menu"]')?.textContent).not.toContain("edition");
@@ -163,7 +170,7 @@ describe("UserMenu edition selector", () => {
 
   it("lists editions newest first with the current one marked, and switching to an older one views it", async () => {
     editionState.editions = two;
-    await act(async () => root.render(<UserMenu />));
+    await act(async () => root.render(<Menu />));
     const user = userEvent.setup();
     await act(async () => user.click(trigger()));
     const sub = [...document.querySelectorAll('[role="menuitem"]')].find(
@@ -185,5 +192,40 @@ describe("UserMenu edition selector", () => {
     expect(getViewedEdition()).toBe("e-2025");
     expect(document.cookie).toContain("hackos-edition=e-2025");
     expect(refreshRoute).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("UserMenu identity tooltip (docs/ui-standard.md §3)", () => {
+  const widths = (scrollWidth: number) => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollWidth);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the full name and email when the row cuts them", async () => {
+    widths(240);
+    await act(async () => root.render(<Menu />));
+    await act(async () => trigger().focus());
+    const tooltip = document.querySelector('[role="tooltip"]');
+    expect(tooltip?.textContent).toContain("lucia@example.com");
+    expect(tooltip?.textContent).toContain("Lucía Fernández Otero");
+  });
+
+  it("adds no tooltip when the row shows everything", async () => {
+    widths(120);
+    await act(async () => root.render(<Menu />));
+    await act(async () => trigger().focus());
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 });
