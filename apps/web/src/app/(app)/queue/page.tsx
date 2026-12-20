@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
@@ -133,9 +133,12 @@ export default function QueueOperationsPage() {
 
   if (canViewRooms && roomViews.loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
+      <PageLayout width="workspace">
+        <PageHeader title={t("queueOperations")} />
+        <SkeletonRegion>
+          <SkeletonRows rows={6} meta />
+        </SkeletonRegion>
+      </PageLayout>
     );
   }
 

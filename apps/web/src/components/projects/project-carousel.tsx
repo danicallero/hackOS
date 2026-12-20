@@ -36,9 +36,6 @@ export function ProjectCarousel({
 }) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
-  // `contain` frames follow the first photo's own shape (clamped), so a single
-  // image fills it edge to edge instead of sitting between flat bands (H18).
-  const [ratio, setRatio] = useState<number | null>(null);
   const current = images[open ? index : 0];
   return (
     <div
@@ -55,18 +52,17 @@ export function ProjectCarousel({
           setIndex(Math.round(el.scrollLeft / el.clientWidth));
         }}
       >
-        {images.map((file, i) => (
+        {images.map((file) => (
           <li
             key={file.objectKey}
             className={cn(
               "relative w-full shrink-0 snap-center overflow-hidden",
-              fit === "contain" ? !ratio && "aspect-video" : "aspect-[4/3]",
+              fit === "contain" ? "aspect-video" : "aspect-[4/3]",
             )}
-            style={fit === "contain" && ratio ? { aspectRatio: ratio } : undefined}
           >
             {fit === "contain" && (
-              // Leftover space around a differently shaped photo shows a soft
-              // copy of it rather than an empty band.
+              // The frame keeps one shape so the page never resizes when a photo loads; leftover
+              // space shows a soft copy of the photo rather than an empty band (H18).
               // biome-ignore lint/performance/noImgElement: authenticated project assets.
               <img
                 src={assetUrl(file.thumbnailUrl ?? file.url)}
@@ -87,14 +83,6 @@ export function ProjectCarousel({
                 src={assetUrl(file.thumbnailUrl ?? file.url)}
                 alt=""
                 crossOrigin="use-credentials"
-                onLoad={
-                  fit === "contain" && i === 0
-                    ? (event) => {
-                        const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
-                        if (w && h) setRatio(Math.min(21 / 9, Math.max(3 / 4, w / h)));
-                      }
-                    : undefined
-                }
                 className={cn(
                   "block size-full",
                   fit === "contain" ? "object-contain" : "object-cover",

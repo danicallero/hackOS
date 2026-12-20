@@ -6,6 +6,25 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { SkeletonQrCode } from "@/components/common/qr-code";
+import {
+  SkeletonCardGrid,
+  SkeletonCell,
+  SkeletonChartPanel,
+  SkeletonForm,
+  SkeletonIdentity,
+  SkeletonInline,
+  SkeletonKpiStrip,
+  SkeletonPage,
+  SkeletonPageHeader,
+  SkeletonProperties,
+  SkeletonRecord,
+  SkeletonRegion,
+  SkeletonRows,
+  SkeletonSection,
+  SkeletonTile,
+  SkeletonToolbar,
+} from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
@@ -219,12 +238,21 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
   guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
 };
 
-function SkeletonRows() {
+function SkeletonPreview() {
   return (
-    <div className="w-full max-w-md space-y-2" aria-hidden="true">
-      {["a", "b", "c"].map((key) => (
-        <Skeleton key={key} className="h-10 w-full" />
-      ))}
+    <div className="w-full max-w-md">
+      <SkeletonRegion delayed={false}>
+        <div className="flex items-center gap-3" aria-hidden="true">
+          <Skeleton className="size-10 rounded-full" />
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <SkeletonPageHeader context />
+        <SkeletonSection>
+          <SkeletonRows rows={2} meta />
+        </SkeletonSection>
+        <SkeletonProperties rows={3} />
+        <SkeletonForm fields={2} />
+      </SkeletonRegion>
     </div>
   );
 }
@@ -241,6 +269,45 @@ function ErrorState() {
   );
 }
 
+function SkeletonDashboardPreview() {
+  return (
+    <div className="w-full max-w-3xl">
+      <SkeletonRegion delayed={false}>
+        <SkeletonToolbar filters={2} />
+        <SkeletonKpiStrip items={4} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SkeletonChartPanel />
+          <SkeletonChartPanel />
+        </div>
+        <SkeletonCardGrid cards={2} className="grid gap-6 sm:grid-cols-2" />
+      </SkeletonRegion>
+    </div>
+  );
+}
+
+function SkeletonPartsPreview() {
+  return (
+    <div className="w-full max-w-md">
+      <SkeletonRegion delayed={false}>
+        <SkeletonIdentity />
+        <SkeletonSection prominent>
+          <SkeletonRows rows={2} compact trailing framed />
+        </SkeletonSection>
+        <p className="text-sm">
+          <SkeletonInline />
+        </p>
+        <div className="flex items-start gap-6">
+          <SkeletonTile avatar="size-16" />
+          <SkeletonQrCode />
+        </div>
+        <div className="h-10 w-48">
+          <SkeletonCell meta />
+        </div>
+      </SkeletonRegion>
+    </div>
+  );
+}
+
 export const SKELETON_DOC: ComponentDoc = {
   purpose: "dsDocSkeletonPurpose",
   usage: "dsDocSkeletonUsage",
@@ -248,16 +315,59 @@ export const SKELETON_DOC: ComponentDoc = {
   accessibility: "dsDocSkeletonA11y",
   preview: (
     <Preview>
-      <SkeletonRows />
+      <SkeletonPreview />
     </Preview>
   ),
   states: (
     <Preview>
       <ErrorState />
+      <div className="w-full max-w-md">
+        <SkeletonRecord aside={false} sections={1} />
+      </div>
+      <SkeletonDashboardPreview />
+      <SkeletonPartsPreview />
+      <div className="w-full max-w-md">
+        <SkeletonPage width="reading" rows={2} />
+      </div>
     </Preview>
   ),
   props: [
     { name: "className", type: "string (sets the shape)", description: "dsPropSkeletonClassname" },
+    {
+      name: "SkeletonRows rows / meta / compact",
+      type: "number / boolean / boolean",
+      description: "dsPropSkeletonRows",
+    },
+    {
+      name: "SkeletonRows trailing / framed",
+      type: "boolean / boolean",
+      description: "dsPropSkeletonRowsEnds",
+    },
+    {
+      name: "SkeletonSection prominent",
+      type: "boolean",
+      description: "dsPropSkeletonSectionProminent",
+    },
+    {
+      name: "SkeletonKpiStrip items / SkeletonCardGrid cards",
+      type: "number / number",
+      description: "dsPropSkeletonDashboard",
+    },
+    {
+      name: "SkeletonPage width / context / toolbar / rows / meta",
+      type: "layout width / boolean / boolean / number / boolean",
+      description: "dsPropSkeletonPage",
+    },
+    {
+      name: "SkeletonIdentity avatar / lines, SkeletonTile avatar",
+      type: "string (the real avatar's size classes) / 2 | 3",
+      description: "dsPropSkeletonIdentity",
+    },
+    {
+      name: "SkeletonRegion delayed",
+      type: "boolean (default true)",
+      description: "dsPropSkeletonDelayed",
+    },
   ],
   guidelines: [{ do: { text: "dsDocSkeletonDo1" }, dont: { text: "dsDocSkeletonDont1" } }],
 };

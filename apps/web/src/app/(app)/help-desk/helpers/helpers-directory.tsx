@@ -201,6 +201,7 @@ export function HelpersDirectory({
           getRowId={(helper) => String(helper.userId)}
           getRowHref={helperHref}
           hideConstantColumns
+          skeletonMeta
           loading={helpers.loading}
           error={
             helpers.error

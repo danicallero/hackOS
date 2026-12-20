@@ -24,7 +24,7 @@ import {
   TextProperty,
 } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -179,7 +179,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   const badge = useBadgeActions(card, accreditation.reload);
   const changeEmail = useChangeEmail(user, load);
 
-  if (validId && loading && !error) return <Spinner className="size-5" />;
+  if (validId && loading && !error) return <SkeletonRecord />;
 
   if (!validId || !user || (error && isNotFoundError(error))) {
     if (validId && error && !isNotFoundError(error)) {
@@ -308,8 +308,12 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <div className="col-span-full border-t my-2" />
-          {card && accreditationProperties(card, t)}
-          <div className="col-span-full border-t my-2" />
+          {card && (
+            <>
+              {accreditationProperties(card, t)}
+              <div className="col-span-full border-t my-2" />
+            </>
+          )}
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}

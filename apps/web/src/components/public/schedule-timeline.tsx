@@ -14,6 +14,7 @@ import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import {
   DayHeading,
+  GAP_SIZE,
   TimeGrid,
   timeAxis,
   timeBlockClass,
@@ -43,6 +44,8 @@ interface PositionedItem {
 }
 /** An hour fits a block's title, time, place and speakers. */
 const HOUR_PX = 72;
+/** The sticky day-heading row above the hours (`DayHeading`, h-11) and its rule. */
+const HEADING_PX = 45;
 
 export function positionDayItems(
   items: PublicScheduleItem[],
@@ -165,6 +168,22 @@ export function ScheduleTimeline({
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<PublicScheduleItem | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [fitHeight, setFitHeight] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const top = frame.current?.getBoundingClientRect().top ?? 0;
+      setFitHeight(Math.max(320, window.innerHeight - top - 16));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (frame.current?.parentElement) observer.observe(frame.current.parentElement);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
   const today = instantToWallClock(new Date(now).toISOString(), timezone).slice(0, 10);
   const source = rangeItems ?? items;
   const visibleIds = new Set(items.map((item) => item.id));
@@ -221,19 +240,24 @@ export function ScheduleTimeline({
   // T7: hours with nothing on any shown day fold away.
   const minuteIn = (key: string, instant: string) =>
     instantToWallClock(instant, timezone).slice(0, 10) > key ? 24 * 60 : hour(instant) * 60;
-  const axis = timeAxis(
-    timeWindows(
-      visible.flatMap(([key, entries]) =>
-        entries
-          .filter((item) => visibleIds.has(item.id))
-          .map((item) => ({
-            start: hour(item.startsAt) * 60,
-            end: minuteIn(key, item.endsAt),
-          })),
-      ),
+  const windows = timeWindows(
+    visible.flatMap(([key, entries]) =>
+      entries
+        .filter((item) => visibleIds.has(item.id))
+        .map((item) => ({
+          start: hour(item.startsAt) * 60,
+          end: minuteIn(key, item.endsAt),
+        })),
     ),
-    HOUR_PX,
   );
+  // The hours stretch so the calendar always uses the window's full height.
+  const shownHours = windows.reduce((sum, window) => sum + (window.to - window.from) / 60, 0);
+  const gapPx = Math.max(0, windows.length - 1) * GAP_SIZE;
+  const hourPx = Math.max(
+    HOUR_PX,
+    Math.floor((fitHeight - HEADING_PX - gapPx) / Math.max(1, shownHours)),
+  );
+  const axis = timeAxis(windows, hourPx);
   const nowHour = hour(new Date(now).toISOString());
   const openItem = (item: PublicScheduleItem) =>
     setSelectedItem(items.find((original) => original.id === item.id) ?? item);
@@ -332,8 +356,9 @@ export function ScheduleTimeline({
   return (
     <div className={cn("space-y-4", className)}>
       {renderToolbar ? renderToolbar(controls) : controls}
-      <div>
+      <div ref={frame}>
         <TimeGrid
+          fill
           resources={visible.map(([key]) => ({ key, label: key }))}
           axis={axis}
           now={{

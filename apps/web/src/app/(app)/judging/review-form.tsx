@@ -15,7 +15,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -492,7 +492,9 @@ export function ReviewForm({
         )}
       >
         {loading ? (
-          <Spinner />
+          <SkeletonRegion>
+            <SkeletonForm fields={3} />
+          </SkeletonRegion>
         ) : panel.length === 0 ? (
           <JudgingEmptyState
             className="flex-1"
@@ -599,7 +601,7 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="rounded-control border p-3">
+              <details className="border-t pt-3">
                 <summary className="cursor-pointer type-label">
                   {t("evaluationVersionHistory")}
                 </summary>

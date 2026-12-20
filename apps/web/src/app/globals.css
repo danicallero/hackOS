@@ -75,6 +75,11 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-shell: var(--hackos-shell);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-inset: var(--surface-inset);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
   --color-scrim: var(--scrim);
@@ -295,7 +300,13 @@
     gap: var(--space-related);
   }
 
-  .heading-pair > h2 {
+  /* The digits' centre (0.3635 of the chip's 12 px, Inter) meets the centre of the title's
+     lowercase band (0.506 / 2 of its size, Arvo): the chip moves by the difference. */
+  .heading-pair-count {
+    translate: 0 calc(0.3635 * 0.75rem - 0.253 * var(--font-size-page-title));
+  }
+
+  .heading-pair > :is(h1, h2) {
     text-box: trim-both cap alphabetic;
   }
 
@@ -748,8 +759,21 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* Placeholder blocks breathe only where motion is welcome; otherwise they stay static. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shimmer {
+    animation: skeleton-breathe 1.6s var(--ease-out) infinite;
+  }
+}
+
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
 /*
- * Route skeletons stay invisible for the first 400 ms: a fast navigation lands
+ * Route skeletons stay invisible for the first 300 ms: a fast navigation lands
  * its content before anything flashes; only a slow one shows the placeholder.
  */
 .loading-delayed {

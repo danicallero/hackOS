@@ -13,12 +13,17 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
+import {
+  SkeletonPageHeader,
+  SkeletonRegion,
+  SkeletonRows,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -80,10 +85,12 @@ export function CompanyProfile({ id }: { id: number }) {
             onRetry={reload}
           />
         ) : (
-          <div className="space-y-4" aria-busy="true">
-            <Skeleton className="h-40 w-full rounded-surface" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
+          <SkeletonRegion>
+            <SkeletonPageHeader />
+            <SkeletonSection>
+              <SkeletonRows rows={2} meta />
+            </SkeletonSection>
+          </SkeletonRegion>
         )}
       </PageLayout>
     );

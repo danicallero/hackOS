@@ -14,7 +14,6 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -257,7 +256,6 @@ function SelectVariants() {
               <SelectItem value="mentor">{"Mentor"}</SelectItem>
               <SelectItem value="judge">{"Judge"}</SelectItem>
             </SelectGroup>
-            <SelectSeparator />
             <SelectGroup>
               <SelectLabel>{"Guests"}</SelectLabel>
               <SelectItem value="sponsor">{"Sponsor"}</SelectItem>

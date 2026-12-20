@@ -18,6 +18,14 @@ export interface Kpi {
   href?: string;
 }
 
+/** Cell geometry shared with `SkeletonKpiStrip`. */
+export const KPI_STRIP =
+  "grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1";
+export const KPI_CELL = "relative flex flex-col gap-0.5 py-3 pr-4 sm:pl-4 sm:first:pl-0";
+export const KPI_LABEL = "min-h-10 sm:min-h-5";
+export const KPI_VALUE = "h-8";
+export const KPI_CONTEXT = "min-h-4";
+
 /**
  * T5 dashboard figures: 3–5 numbers in one band, divided by hairlines, with no
  * boxes or decorative icons. The band opens a dashboard under its views, whose
@@ -35,24 +43,15 @@ export function KpiStrip({
   className?: string;
 }) {
   return (
-    <dl
-      aria-label={label}
-      data-slot="kpi-strip"
-      className={cn(
-        "grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1",
-        className,
-      )}
-    >
+    <dl aria-label={label} data-slot="kpi-strip" className={cn(KPI_STRIP, className)}>
       {items.map((item) => (
-        <div
-          key={item.id}
-          data-kpi={item.id}
-          className={cn(
-            "relative flex flex-col gap-0.5 py-3 pr-4 sm:pl-4 sm:first:pl-0",
-            item.href && "group",
-          )}
-        >
-          <dt className="text-muted-foreground line-clamp-2 min-h-10 text-meta leading-5 text-pretty sm:min-h-5">
+        <div key={item.id} data-kpi={item.id} className={cn(KPI_CELL, item.href && "group")}>
+          <dt
+            className={cn(
+              "text-muted-foreground line-clamp-2 text-meta leading-5 text-pretty",
+              KPI_LABEL,
+            )}
+          >
             {item.href ? (
               <Link
                 href={item.href}
@@ -69,7 +68,7 @@ export function KpiStrip({
           ) : (
             <dd className="text-2xl leading-8 font-semibold tabular-nums">{item.value}</dd>
           )}
-          <dd className="text-muted-foreground min-h-4 truncate text-xs leading-4">
+          <dd className={cn("text-muted-foreground truncate text-xs leading-4", KPI_CONTEXT)}>
             {item.meter !== undefined ? (
               // biome-ignore lint/a11y/useSemanticElements: a native <meter> cannot take the hairline bar's rounded track and fill
               <span

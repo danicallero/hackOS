@@ -23,10 +23,10 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { IconButton } from "@/components/common/icon-button";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -102,10 +102,9 @@ export function ShirtSizesManager() {
 
   if (loading) {
     return (
-      <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
-        <Skeleton className="h-control w-full" />
-        <Skeleton className="h-control w-2/3" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={3} compact />
+      </SkeletonRegion>
     );
   }
   if (error || !config) {

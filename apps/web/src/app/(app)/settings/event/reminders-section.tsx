@@ -11,6 +11,7 @@ import {
 } from "@hackos/shared/notification-automation";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -90,7 +91,9 @@ export function RemindersSection({ state }: { state: ReturnType<typeof useRemind
           error={state.error}
           errorKey="couldNotLoadNotificationSettings"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={3} compact />
+        </SettingsLoadState>
       )}
     </AnnotatedSection>
   );

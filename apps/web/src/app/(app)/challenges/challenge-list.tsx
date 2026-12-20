@@ -191,6 +191,7 @@ export function StaffChallengeList({
             </MobileLinkRow>
           )}
           pageSize={50}
+          skeletonMeta
           loading={loading && data === null}
           error={
             error && data === null

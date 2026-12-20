@@ -10,7 +10,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,7 +123,11 @@ export function MyProjectsView() {
           }}
         />
       )}
-      {!projects && !error && <Spinner />}
+      {!projects && !error && (
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
+      )}
       {invites.length > 0 && (
         <PageSection prominent title={t("pendingInvitesTitle")}>
           <ul className="divide-y divide-border/60">

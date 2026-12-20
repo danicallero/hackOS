@@ -6,7 +6,7 @@ export function CountChip({ children, className, ...props }: React.ComponentProp
     <span
       data-slot="count-chip"
       className={cn(
-        "bg-muted text-muted-foreground inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-full px-1.5 text-xs font-medium tabular-nums",
+        "bg-surface-inset text-muted-foreground border-border inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-full border px-1.5 text-xs leading-none font-medium tabular-nums",
         className,
       )}
       {...props}

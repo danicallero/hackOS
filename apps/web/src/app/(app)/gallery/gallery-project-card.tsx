@@ -16,6 +16,9 @@ import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 
+/** The catalog grid, shared with its loading placeholder. */
+export const GALLERY_GRID = "grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+
 /** H18/H60: catalog cards keep real content compact and disclosures out of the grid flow. */
 export function GalleryProjectCard({ project }: { project: NativeProject }) {
   const { language, t } = useLocale();

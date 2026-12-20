@@ -16,7 +16,7 @@ import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
-import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
@@ -449,13 +449,11 @@ export const AVATAR_DOC: ComponentDoc = {
       {(["sm", "default", "lg"] as const).map((size) => (
         <Avatar key={size} size={size}>
           <AvatarFallback>{"AB"}</AvatarFallback>
-          <AvatarBadge />
         </Avatar>
       ))}
       <Avatar>
         <AvatarImage src="https://invalid.example/missing.png" alt="" />
         <AvatarFallback>{"AB"}</AvatarFallback>
-        <AvatarBadge />
       </Avatar>
     </Preview>
   ),
@@ -467,7 +465,6 @@ export const AVATAR_DOC: ComponentDoc = {
       description: "dsPropAvatarSize",
     },
     { name: "AvatarFallback", type: "ReactNode", description: "dsPropAvatarFallback" },
-    { name: "AvatarBadge", type: "ReactNode", description: "dsPropAvatarBadge" },
   ],
   related: ["user-avatar", "company-mark"],
 };

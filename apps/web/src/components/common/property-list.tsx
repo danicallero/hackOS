@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
-import { Children, type ReactNode, useId, useState } from "react";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { Children, createContext, type ReactNode, useContext, useId, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
@@ -25,9 +25,19 @@ import { cn } from "@/lib/utils";
 const FOLDED_ROWS = 3;
 const UNDO_MS = 6_000;
 
+/** Row height shared with `SkeletonProperties`. */
+export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
+
+/** The editor open in this list, so opening another closes the first instead of stacking forms. */
+const OpenEditor = createContext<{
+  open: string | null;
+  setOpen: (id: string | null) => void;
+} | null>(null);
+
 /**
  * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
- * 14 px, 32 px rows. The only place a single field is edited in place.
+ * 14 px, 32 px rows. The only place a single field is edited in place, one
+ * field at a time.
  */
 export function PropertyList({
   title,
@@ -47,29 +57,32 @@ export function PropertyList({
 }) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const rows = Children.toArray(children).filter(Boolean);
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
-      <dl
-        className={cn(
-          "grid gap-x-4",
-          stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
-        )}
-      >
-        {rows.map((row, index) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
-            key={index}
-            className={cn(
-              stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
-              folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
-            )}
-          >
-            {row}
-          </div>
-        ))}
-      </dl>
+      <OpenEditor.Provider value={{ open, setOpen }}>
+        <dl
+          className={cn(
+            "grid gap-x-4",
+            stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
+          )}
+        >
+          {rows.map((row, index) => (
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
+              key={index}
+              className={cn(
+                stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
+                folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
+              )}
+            >
+              {row}
+            </div>
+          ))}
+        </dl>
+      </OpenEditor.Provider>
       {folds && (
         <Button
           type="button"
@@ -87,7 +100,7 @@ export function PropertyList({
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <dt className="text-muted-foreground min-h-8 min-w-28 py-1.5 text-meta leading-5 whitespace-nowrap">
+    <dt className={cn("text-muted-foreground min-w-28 text-meta whitespace-nowrap", PROPERTY_ROW)}>
       {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
     </dt>
   );
@@ -98,7 +111,7 @@ export function Property({ label, children }: { label: string; children?: ReactN
   return (
     <>
       <Label>{label}</Label>
-      <dd className="flex min-h-8 min-w-0 items-start gap-2 py-1.5 text-sm leading-5 wrap-anywhere">
+      <dd className={cn("flex min-w-0 items-start gap-2 text-sm wrap-anywhere", PROPERTY_ROW)}>
         {children}
       </dd>
     </>
@@ -187,6 +200,7 @@ export function SelectProperty({
   clearable?: boolean;
 }) {
   const { t } = useLocale();
+  const group = useContext(OpenEditor);
   const { pending, save } = useImmediateSave(label, value, onSave);
   const current = options.find((option) => option.value === value)?.label ?? value ?? "";
   if (disabled) return <Property label={label}>{current}</Property>;
@@ -197,6 +211,8 @@ export function SelectProperty({
         <Select
           value={value ?? ""}
           disabled={pending}
+          // Picking from a list closes any text editor open in the same list.
+          onOpenChange={(next) => next && group?.setOpen(null)}
           onValueChange={(next) => void save(next === CLEAR_VALUE ? null : next)}
         >
           <SelectTrigger
@@ -242,7 +258,11 @@ export function TextProperty({
 }) {
   const { t } = useLocale();
   const id = useId();
-  const [editing, setEditing] = useState(false);
+  const group = useContext(OpenEditor);
+  const [soloEditing, setSoloEditing] = useState(false);
+  const editing = group ? group.open === id : soloEditing;
+  const setEditing = (next: boolean) =>
+    group ? group.setOpen(next ? id : group.open === id ? null : group.open) : setSoloEditing(next);
   const [draft, setDraft] = useState(value ?? "");
   const { pending, save } = useImmediateSave(label, value, onSave);
   if (disabled) return <Property label={label}>{value}</Property>;
@@ -267,13 +287,18 @@ export function TextProperty({
       <dd className="min-w-0">
         {editing ? (
           <form
-            className="flex min-w-0 items-start gap-1"
+            // The editor takes the row's own height, so opening it moves nothing below.
+            className={cn("flex min-w-0 gap-1", multiline ? "items-start" : "h-8 items-center")}
             onSubmit={async (event) => {
               event.preventDefault();
               if (await save(draft.trim() || null)) setEditing(false);
             }}
           >
-            {multiline ? <Textarea {...control} rows={3} /> : <Input {...control} />}
+            {multiline ? (
+              <Textarea {...control} rows={3} />
+            ) : (
+              <Input {...control} className="h-control-xs py-0 text-sm" />
+            )}
             <IconButton
               type="submit"
               size="icon-xs"
@@ -288,11 +313,11 @@ export function TextProperty({
               size="icon-xs"
               className="size-control-xs"
               variant="ghost"
-              label={t("undo")}
+              label={t("cancel")}
               disabled={pending}
-              onClick={() => setDraft(value ?? "")}
+              onClick={() => setEditing(false)}
             >
-              <ArrowCounterClockwiseIcon aria-hidden="true" className="size-5" />
+              <XIcon aria-hidden="true" className="size-5" />
             </IconButton>
           </form>
         ) : (
@@ -326,6 +351,7 @@ export function MultiSelectProperty({
   onSave: (next: string[]) => Promise<unknown>;
   disabled?: boolean;
 }) {
+  const group = useContext(OpenEditor);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[] | null>(null);
   const key = (values: readonly string[]) =>
@@ -349,7 +375,10 @@ export function MultiSelectProperty({
           disabled={pending}
           onOpenChange={(next) => {
             setOpen(next);
-            if (next) setDraft([...value]);
+            if (next) {
+              group?.setOpen(null);
+              setDraft([...value]);
+            }
           }}
           onChange={(next) => {
             setDraft(next);

@@ -102,7 +102,7 @@ export function ValidationEditor({
     const needsTextValue = v.text_condition === "contains" || v.text_condition === "not_contains";
 
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor={`validation-${uid}-category`} className="text-xs">
             {t("validationCategoryLabel")}
@@ -206,7 +206,7 @@ export function ValidationEditor({
     };
 
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={`validation-${uid}-select-condition`} className="text-xs">
@@ -247,7 +247,7 @@ export function ValidationEditor({
 
   if (field.kind === "birth_year") {
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         {numberField(t("minAgeLabel"), "min_age")}
         {errorMessageField}
       </div>
@@ -255,7 +255,7 @@ export function ValidationEditor({
   }
 
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         {numberField(t("minValueLabel"), "min")}
         {numberField(t("maxValueLabel"), "max")}

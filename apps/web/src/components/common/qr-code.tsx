@@ -1,9 +1,18 @@
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** Shared with the loading placeholder of the screens that show a code. */
+export const QR_SIZE = 220;
+
+/** A code's placeholder at the size the real one draws. */
+export function SkeletonQrCode() {
+  return <Skeleton style={{ width: QR_SIZE }} className="aspect-square max-w-full" />;
+}
 
 /** QR code card with the encoded value shown as text and a copy button. */
 export function QrCode({
@@ -46,7 +55,7 @@ export function QrCode({
           marginSize={2}
           bgColor="#ffffff"
           fgColor="#000000"
-          size={220}
+          size={QR_SIZE}
           className="h-auto max-w-full rounded-control border bg-print p-2"
         />
         {(showLabel || showValue) && (

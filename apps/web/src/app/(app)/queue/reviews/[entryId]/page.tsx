@@ -21,7 +21,7 @@ import { PageSection } from "@/components/common/page-section";
 import { QuestionField } from "@/components/common/question-field";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -59,23 +59,27 @@ export default function ReviewDetailPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!Number.isFinite(entryId)) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await getReviewDetail(entryId);
-      setDetail(data);
-      setAnswers(normalizeAnswers(data.challenge.criteria, data.review.scores));
-      setNotes(data.review.notes ?? "");
-      setDirty(false);
-    } catch (err) {
-      setLoadError(apiErrorText(err, t, t("couldNotLoadReviews")));
-      setDetail(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [entryId, t]);
+  // Only the first load replaces the page with a spinner; a reload after saving keeps the form (and scroll) in place.
+  const load = useCallback(
+    async (initial = true) => {
+      if (!Number.isFinite(entryId)) return;
+      if (initial) setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await getReviewDetail(entryId);
+        setDetail(data);
+        setAnswers(normalizeAnswers(data.challenge.criteria, data.review.scores));
+        setNotes(data.review.notes ?? "");
+        setDirty(false);
+      } catch (err) {
+        setLoadError(apiErrorText(err, t, t("couldNotLoadReviews")));
+        setDetail(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [entryId, t],
+  );
 
   useEffect(() => {
     void load();
@@ -101,7 +105,7 @@ export default function ReviewDetailPage() {
             error: { title: t("couldNotSaveReview") },
           },
         );
-        await load();
+        await load(false);
       } catch {
         // The promise toast already reports the failure.
       } finally {
@@ -135,11 +139,7 @@ export default function ReviewDetailPage() {
   const reviewsBack = <BackLink href="/projects" label={t("projects")} />;
 
   if (loading) {
-    return (
-      <div className="flex min-h-80 items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!detail) {
