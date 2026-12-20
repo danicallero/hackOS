@@ -281,7 +281,7 @@ export function JudgingLiveBar({
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="scrollbar-none flex min-w-0 items-baseline gap-x-5 gap-y-1 overflow-x-auto text-sm whitespace-nowrap lg:flex-wrap">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
@@ -327,7 +327,7 @@ export function JudgingLiveBar({
             {t("judgingTimeShortfall", { count: shortfall })}
           </span>
         )}
-        <span className="ml-auto inline-flex items-center gap-x-4">
+        <span className="ml-auto inline-flex flex-wrap items-center gap-x-4 gap-y-1">
           {trailing ?? <ConnectionIndicator connected={connected} />}
         </span>
       </div>

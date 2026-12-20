@@ -184,7 +184,7 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
   return (
     <div
       {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
-      className="flex items-center gap-x-4 text-sm whitespace-nowrap"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap"
     >
       <span
         role="note"

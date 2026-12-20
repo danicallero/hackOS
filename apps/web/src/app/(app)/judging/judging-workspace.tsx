@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -61,6 +62,7 @@ function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
 }
 
 export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactNode }) {
+  const isMobile = useIsMobile();
   const { can, me } = useSessionContext();
   const { t } = useLocale();
   const source = useJudgingSource();
@@ -169,6 +171,12 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     () => challenges.find((c) => c.id === effectiveChallengeId) ?? null,
     [challenges, effectiveChallengeId],
   );
+
+  // On a phone the team that just came in is what to look at next.
+  const activeId = roomView.data?.active?.id ?? null;
+  useEffect(() => {
+    if (activeId !== null) setMobileTab("stage");
+  }, [activeId]);
 
   const loadRooms = useCallback(async () => {
     if (!canUse) {
@@ -404,49 +412,55 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     />
   );
 
+  const headerActions = (
+    <JudgingHeaderActions
+      hasRoom={activeRoomId !== null && view != null}
+      isPaused={isPaused}
+      canPause={canPause}
+      canJudge={canJudge}
+      canExport={canExport}
+      challengeId={effectiveChallengeId}
+      judgingForm={
+        view?.challenge
+          ? {
+              title: view.challenge.title,
+              questions: view.challenge.judging_panel_criteria ?? [],
+            }
+          : null
+      }
+      focusMode={focusMode}
+      onFocusModeChange={changeFocusMode}
+      windowOnLinks={windowOnLinks}
+      onWindowOnLinksChange={changeWindowOnLinks}
+      busy={busy}
+      onPause={() =>
+        activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
+      }
+      onResume={resumeRoom}
+    />
+  );
+
   return (
     // App-like layout at xl: the header and live bar stay put, and the stage and the
     // rail each scroll on their own, so the outer page never does.
     <div className="flex min-h-0 flex-col gap-4 xl:flex-1" data-wide data-judging-page>
       <PageHeader
         title={t(demo ? "judgingDemoTitle" : "judging")}
+        // Phones keep the room, its state and its menu on one row under the title.
         nav={
-          <JudgingRoomSelect
-            rooms={rooms}
-            activeRoomId={activeRoomId}
-            roomsLoading={roomsLoading}
-            onSelectRoom={async (id) => {
-              if (await selectReviewEntry(null)) setRoomId(id);
-            }}
-          />
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <JudgingRoomSelect
+              rooms={rooms}
+              activeRoomId={activeRoomId}
+              roomsLoading={roomsLoading}
+              onSelectRoom={async (id) => {
+                if (await selectReviewEntry(null)) setRoomId(id);
+              }}
+            />
+            {isMobile && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
+          </div>
         }
-        secondaryActions={
-          <JudgingHeaderActions
-            hasRoom={activeRoomId !== null && view != null}
-            isPaused={isPaused}
-            canPause={canPause}
-            canJudge={canJudge}
-            canExport={canExport}
-            challengeId={effectiveChallengeId}
-            judgingForm={
-              view?.challenge
-                ? {
-                    title: view.challenge.title,
-                    questions: view.challenge.judging_panel_criteria ?? [],
-                  }
-                : null
-            }
-            focusMode={focusMode}
-            onFocusModeChange={changeFocusMode}
-            windowOnLinks={windowOnLinks}
-            onWindowOnLinksChange={changeWindowOnLinks}
-            busy={busy}
-            onPause={() =>
-              activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
-            }
-            onResume={resumeRoom}
-          />
-        }
+        secondaryActions={isMobile ? undefined : headerActions}
       />
       {view && (
         <JudgingLiveBar
