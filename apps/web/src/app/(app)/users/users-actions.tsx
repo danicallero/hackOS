@@ -19,7 +19,6 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { UserListItem } from "@/lib/types";
-import { InviteUserDialog } from "./invite-dialog";
 import { ReviewFixturesDialog } from "./review-fixtures-dialog";
 
 // H8/H10: directory actions are separate from search, filters and display fields.
@@ -68,7 +67,6 @@ export function UsersActions({ users }: { users: UserListItem[] }) {
       {canExport && (
         <UserRosterExportPanel users={users} open={exportOpen} onOpenChange={setExportOpen} />
       )}
-      {canInvite && <InviteUserDialog />}
       {canReview && <ReviewFixturesDialog open={reviewOpen} onOpenChange={setReviewOpen} />}
     </>
   );

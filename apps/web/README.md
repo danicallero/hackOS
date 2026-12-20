@@ -482,10 +482,15 @@ surfaces (sidebar account row, user tables) render it only when a photo exists;
 (896 px) for focused form/text workflows, and `workspace` only for genuinely
 wide operational data. Users, application management and user/enterprise detail
 use the 1280 px content canvas. Event settings and profile use the 1280 px content canvas; compact Libraries
-catalogs use the 896 px reading canvas. A full route does not
+catalogs use the 896 px reading canvas. The reading canvas starts on the content
+canvas's left edge; nothing is centred. A full route does not
 imply unlimited width. Mixed record pages keep their table tabs in this canvas;
 constrain only their text/form blocks when needed.
 Use one `PageHeader`, then optional `TabBar`, `PageToolbar`, and content.
+`PageHeader` takes `primaryAction` (the page's create action, never in the
+toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
+`BackLink` is its `context`; every destination reserves that row, so the `h1`
+sits at the same height on every page.
 `ListToolbar` provides the Users composition: a broad `SearchField`, shared
 `FilterMenu`, trailing actions and a horizontally scrollable row of applied filter chips
 below search. `SearchField` owns

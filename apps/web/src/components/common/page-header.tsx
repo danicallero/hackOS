@@ -22,12 +22,12 @@ export function PageHeader({
   primaryAction,
   mobileAction,
   secondaryActions,
-  actions,
   nav,
   className,
   headingLevel = 1,
   reserveNavigation = true,
 }: {
+  /** The record's way back (a `BackLink`). Its row is kept empty on every page so the title never moves. */
   context?: React.ReactNode;
   /**
    * Visual identity for record pages (an avatar, a logo). Never a page action;
@@ -54,28 +54,28 @@ export function PageHeader({
   primaryAction?: React.ReactNode;
   /** Optional trailing action in the narrow title row, aligned with the sidebar control. */
   mobileAction?: React.ReactNode;
+  /** At most two; the rest go in a `⋯` menu passed here as the last one. */
   secondaryActions?: React.ReactNode;
   /**
    * Sibling-route navigation of the section. Sits on the title's row from md up
    * (and below it on narrow screens) so it does not cost a row of its own.
    */
   nav?: React.ReactNode;
-  /** @deprecated Prefer primaryAction and secondaryActions to make priority explicit. */
-  actions?: React.ReactNode;
   className?: string;
 }) {
   const hosted = useContext(HeaderHostContext) !== undefined;
   const contextBelowTitle = Boolean(context && reserveNavigation);
+  // docs/ui-standard.md §3: every destination keeps the context row so the h1 sits at one height.
+  const reserveContext = headingLevel === 1;
   const Heading = headingLevel === 1 ? "h1" : "h2";
-  const actionContent =
-    primaryAction || secondaryActions ? (
-      <>
-        {secondaryActions}
-        {primaryAction}
-      </>
-    ) : (
-      actions
-    );
+  const actionContent = (primaryAction || secondaryActions) && (
+    <>
+      {secondaryActions}
+      {primaryAction}
+    </>
+  );
+  // Beside the title from md up, controls line up with the title row, not the context row above it.
+  const besideTitle = reserveContext && "md:mt-[calc(var(--line-height-meta)+0.25rem)]";
 
   // Under a shared header this is one of its views: that header already names the page.
   if (hosted) {
@@ -92,7 +92,7 @@ export function PageHeader({
       className={cn(
         "flex min-h-(--control-height-default) flex-col gap-(--space-within-section) md:flex-row md:justify-between",
         // A narrow content column gives the navigation its own row instead of squeezing the title.
-        nav ? "@container md:flex-wrap md:items-center" : "md:items-start",
+        nav ? "@container md:flex-wrap md:items-start" : "md:items-start",
         className,
       )}
     >
@@ -125,10 +125,12 @@ export function PageHeader({
             contextBelowTitle && "max-md:contents",
           )}
         >
-          {context && (
+          {(context || reserveContext) && (
             <div
+              aria-hidden={context ? undefined : true}
               className={cn(
-                "type-meta",
+                "type-meta flex min-h-(--line-height-meta) items-center",
+                !context && reserveNavigation && "max-md:hidden",
                 contextBelowTitle &&
                   "max-md:col-span-full max-md:row-start-2 max-md:-ml-13 max-md:sm:-ml-15 max-md:group-has-[[data-shell-notice]]/shell:-ml-1 max-md:sm:group-has-[[data-shell-notice]]/shell:-ml-3",
               )}
@@ -144,6 +146,7 @@ export function PageHeader({
               // Centre the title on the floating sidebar control beside it (a touch-sized target on phones).
               reserveNavigation &&
                 "max-md:min-h-(--control-height-compact) max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title)",
+              reserveContext && "md:min-h-(--control-height-default)",
             )}
           >
             <Heading
@@ -199,12 +202,20 @@ export function PageHeader({
         )}
       </div>
       {nav && (
-        <div className="min-w-0 md:mr-auto md:ml-4 md:@max-4xl:order-last md:@max-4xl:ml-0 md:@max-4xl:basis-full">
+        <div
+          className={cn(
+            "min-w-0 md:mr-auto md:ml-4 md:@max-4xl:order-last md:@max-4xl:ml-0 md:@max-4xl:basis-full",
+            besideTitle,
+            "md:@max-4xl:mt-0",
+          )}
+        >
           {nav}
         </div>
       )}
       {actionContent && (
-        <ActionGroup className="md:shrink-0 md:justify-end">{actionContent}</ActionGroup>
+        <ActionGroup className={cn("md:shrink-0 md:justify-end", besideTitle)}>
+          {actionContent}
+        </ActionGroup>
       )}
     </header>
   );

@@ -8,7 +8,7 @@ import { editableTableControlProps } from "@/components/common/editable-table-gr
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -123,8 +123,8 @@ export function CertificateTypesManager() {
   ];
   return (
     <>
-      <SectionCard
-        variant="plain"
+      <PageSection
+        prominent
         title={t("certificateTypes")}
         action={
           <Button onClick={() => setEditing(null)}>
@@ -159,7 +159,7 @@ export function CertificateTypesManager() {
             </MobileRow>
           )}
         />
-      </SectionCard>
+      </PageSection>
       <Modal
         open={editorOpen}
         onOpenChange={(open) => !open && setEditing(undefined)}

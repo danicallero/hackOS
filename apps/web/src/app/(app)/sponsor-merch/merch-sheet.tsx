@@ -33,7 +33,7 @@ export function MerchSheet({
 }: {
   scope: SheetScope;
   companyId?: number;
-  header?: (actions: React.ReactNode) => React.ReactNode;
+  header?: (actions: React.ReactNode, create: React.ReactNode) => React.ReactNode;
 }) {
   const { t } = useLocale();
   const me = useMe();
@@ -75,7 +75,7 @@ export function MerchSheet({
   if (!canView)
     return (
       <>
-        {header?.(null)}
+        {header?.(null, null)}
         <AccessDenied ask={t("sponsorMerch")} />
       </>
     );

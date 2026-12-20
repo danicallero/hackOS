@@ -18,7 +18,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -400,15 +400,15 @@ function PermissionsPageContent() {
   const showHeader = !isMobile || (!showTrash && selectedRole === null);
 
   const trashPanel = (
-    <SectionCard icon={TrashIcon} title={t("trashTitle")} bodyClassName="p-0">
+    <PageSection prominent title={t("trashTitle")}>
       {trashLoading ? (
-        <p className="text-muted-foreground p-6 text-sm">…</p>
+        <p className="text-muted-foreground py-3 text-sm">…</p>
       ) : deletedRoles.length === 0 ? (
         <EmptyState inline title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border divide-y">
           {deletedRoles.map((r) => (
-            <li key={r.id} className="flex items-center justify-between gap-3 px-6 py-3">
+            <li key={r.id} className="flex items-center justify-between gap-3 py-3">
               <span className="truncate text-sm font-medium">{r.name}</span>
               <Button
                 variant="outline"
@@ -422,7 +422,7 @@ function PermissionsPageContent() {
           ))}
         </ul>
       )}
-    </SectionCard>
+    </PageSection>
   );
 
   const rolesListBody = loading ? (

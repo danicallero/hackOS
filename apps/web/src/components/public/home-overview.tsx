@@ -2,7 +2,7 @@
 
 import { ClockCountdownIcon } from "@phosphor-icons/react/dist/csr/ClockCountdown";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
 import { useLocale } from "@/lib/i18n";
@@ -48,7 +48,7 @@ export function HomeOverview({
         </section>
       )}
       {screenAnnouncements.length > 0 && (
-        <SectionCard variant="plain" title={t("publicAnnouncements")}>
+        <PageSection prominent title={t("publicAnnouncements")}>
           <div className="grid gap-4 md:grid-cols-2">
             {screenAnnouncements.map((item) => (
               <article
@@ -62,9 +62,9 @@ export function HomeOverview({
               </article>
             ))}
           </div>
-        </SectionCard>
+        </PageSection>
       )}
-      <SectionCard variant="plain" title={t("challengesAndPrizes")}>
+      <PageSection prominent title={t("challengesAndPrizes")}>
         {challenges.length ? (
           <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {challenges.map((challenge) => (
@@ -74,18 +74,18 @@ export function HomeOverview({
         ) : (
           <EmptyState inline title={t("challengesPending")} />
         )}
-      </SectionCard>
-      <SectionCard variant="plain" title={t("sponsors")}>
+      </PageSection>
+      <PageSection prominent title={t("sponsors")}>
         {sponsors.length ? (
           <SponsorGrid sponsors={sponsors} />
         ) : (
           <EmptyState inline title={t("sponsorsPending")} />
         )}
-      </SectionCard>
+      </PageSection>
       {collaborators.length > 0 && (
-        <SectionCard variant="plain" title={t("collaborators")}>
+        <PageSection prominent title={t("collaborators")}>
           <SponsorGrid sponsors={collaborators} />
-        </SectionCard>
+        </PageSection>
       )}
     </div>
   );

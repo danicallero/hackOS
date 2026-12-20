@@ -30,8 +30,7 @@ import {
 } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { SectionCard } from "@/components/common/section-card";
-import { type StatTone, statToneSurfaceClass } from "@/components/common/stat-card";
+import type { StatTone } from "@/components/common/stat-card";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,6 +50,7 @@ import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
 import { FunnelSummary } from "./funnel-summary";
 import type { ApplicationStats } from "./model";
+import { StatPanel } from "./stat-panel";
 import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
   defaultStatsChartType,
@@ -675,10 +675,7 @@ function OverviewPanel({
   const rate =
     overview?.confirmation_rate != null ? Math.round(overview.confirmation_rate * 100) : null;
   return (
-    <SectionCard
-      title={t("statisticsOverviewPanel")}
-      className={cn("@container h-full", statToneSurfaceClass[tone])}
-    >
+    <StatPanel title={t("statisticsOverviewPanel")} tone={tone} className="@container">
       {loading && !stats ? (
         <Skeleton className="h-48 rounded-lg" role="status" aria-label={t("loading")} />
       ) : error && !stats ? (
@@ -711,7 +708,7 @@ function OverviewPanel({
           </p>
         </div>
       )}
-    </SectionCard>
+    </StatPanel>
   );
 }
 

@@ -10,7 +10,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -149,9 +149,9 @@ export function SponsorProgramme() {
           />
         )}
         {talks.length > 0 && (
-          <SectionCard variant="plain" title={t("sponsorScheduleTab")}>
+          <PageSection prominent title={t("sponsorScheduleTab")}>
             <SponsorTalks talks={talks} />
-          </SectionCard>
+          </PageSection>
         )}
       </div>
       {assigned && (

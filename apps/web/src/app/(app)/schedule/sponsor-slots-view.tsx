@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -190,7 +190,7 @@ export function SponsorScheduleTab({
     <div ref={top} className="max-w-3xl space-y-10">
       {instructions.notice}
       {talks.length > 0 && (
-        <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
+        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
           <SponsorTalks
             talks={talks}
             actions={(next) => {
@@ -224,16 +224,16 @@ export function SponsorScheduleTab({
               );
             }}
           />
-        </SectionCard>
+        </PageSection>
       )}
 
       {slots.length === 0 ? (
         <EmptyState title={t("sponsorNoHours")} />
       ) : (
-        <SectionCard
-          variant="plain"
+        <PageSection
+          prominent
           title={t(talks.length === 0 && claimsLeft > 0 ? "sponsorPickHour" : "sponsorAllHours")}
-          state={
+          action={
             <span className="text-muted-foreground text-sm">
               {claimsLeft > 0
                 ? t("sponsorClaimsLeft", { count: claimsLeft })
@@ -242,7 +242,7 @@ export function SponsorScheduleTab({
           }
         >
           <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
-        </SectionCard>
+        </PageSection>
       )}
 
       {shared && others.error && !others.data ? (

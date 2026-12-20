@@ -7,7 +7,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -88,10 +88,10 @@ export function NowSection({ report }: { report: CoverageReport }) {
   const { t, language } = useLocale();
   const { scheduled, present } = report.now;
   return (
-    <SectionCard
-      variant="plain"
+    <PageSection
+      prominent
       title={t("helpDeskNowTitle")}
-      state={
+      action={
         <time dateTime={report.now.at} className="text-muted-foreground text-sm tabular-nums">
           {formatEventClock(report.now.at, language)}
         </time>
@@ -107,7 +107,7 @@ export function NowSection({ report }: { report: CoverageReport }) {
           <dd className="text-2xl font-semibold tabular-nums">{present}</dd>
         </div>
       </dl>
-    </SectionCard>
+    </PageSection>
   );
 }
 
@@ -136,8 +136,8 @@ function TimelineSection({
   const [selectedAt, setSelectedAt] = useState<string | null>(null);
   const selected = slots.find((slot) => slot.startsAt === selectedAt) ?? fallback;
   return (
-    <SectionCard
-      variant="plain"
+    <PageSection
+      prominent
       title={t("helpDeskTimelineTitle")}
       action={
         <Select value={String(step)} onValueChange={(value) => onStepChange(Number(value))}>
@@ -210,7 +210,7 @@ function TimelineSection({
       ) : (
         <EmptyState inline title={t("helpDeskNoCoverage")} />
       )}
-    </SectionCard>
+    </PageSection>
   );
 }
 
@@ -264,7 +264,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
     { id: "gap", header: t("helpDeskGapColumn"), cell: (topic) => gap(topic) },
   ];
   return (
-    <SectionCard variant="plain" title={t("helpDeskCategory")}>
+    <PageSection prominent title={t("helpDeskCategory")}>
       <DataTable
         data={topics}
         columns={columns}
@@ -289,6 +289,6 @@ function TopicsSection({ report }: { report: CoverageReport }) {
           </div>
         )}
       />
-    </SectionCard>
+    </PageSection>
   );
 }

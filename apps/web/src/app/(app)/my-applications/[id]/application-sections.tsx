@@ -2,7 +2,7 @@
 
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { TemplateFieldControl } from "@/components/common/template-field-control";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { applicantTimelineState } from "@/lib/application-workflow";
@@ -26,8 +26,8 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
   const currentStep = currentIndex === -1 ? steps.length - 1 : currentIndex;
 
   return (
-    <SectionCard title={t("applicantTimeline")} bodyClassName="p-4 sm:p-5">
-      <ol className="mt-3 grid gap-2 sm:grid-cols-5">
+    <PageSection prominent title={t("applicantTimeline")}>
+      <ol className="grid gap-2 sm:grid-cols-5">
         {steps.map((step, index) => (
           <li
             key={step.label}
@@ -51,7 +51,7 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
           </li>
         ))}
       </ol>
-    </SectionCard>
+    </PageSection>
   );
 }
 

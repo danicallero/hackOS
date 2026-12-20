@@ -14,7 +14,7 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { SubmitButton } from "@/components/common/submit-button";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { errorMessage, InlineError } from "@/components/logistics/ui";
@@ -125,9 +125,8 @@ export function PresenceSection({ userId }: { userId: number }) {
   const provisional = provisionalMinutes(timeline.windows);
 
   return (
-    <SectionCard
-      variant="plain"
-      bodyClassName="space-y-4"
+    <PageSection
+      prominent
       title={t("presence")}
       action={
         canEdit || canExport ? (
@@ -150,137 +149,139 @@ export function PresenceSection({ userId }: { userId: number }) {
         ) : undefined
       }
     >
-      <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <dt className="sr-only">{t("columnHours")}</dt>
-        <dd className="text-2xl font-semibold tabular-nums">
-          {formatDurationMinutes(guaranteed + provisional, t)}
-        </dd>
-        {provisional > 0 && (
-          <dd className="text-muted-foreground text-sm tabular-nums">
-            {t("presenceProvisionalTotal", {
-              duration: formatDurationMinutes(provisional, t),
-            })}
+      <div className="space-y-4">
+        <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <dt className="sr-only">{t("columnHours")}</dt>
+          <dd className="text-2xl font-semibold tabular-nums">
+            {formatDurationMinutes(guaranteed + provisional, t)}
           </dd>
-        )}
-      </dl>
-      <PresenceTimeline
-        data={timeline}
-        canEdit={canEdit}
-        onEdit={(signal) => {
-          if (signal.source === "door") {
-            setEditing({
-              id: signal.id,
-              kind: signal.kind as "in" | "out",
-              scannedAt: signal.occurredAt,
-              notes: signal.notes,
-              scannedBy: signal.recordedBy,
-            });
-          } else {
-            setEditingActivity(signal);
-          }
-        }}
-        onDelete={(signal) => {
-          if (signal.source === "door") {
+          {provisional > 0 && (
+            <dd className="text-muted-foreground text-sm tabular-nums">
+              {t("presenceProvisionalTotal", {
+                duration: formatDurationMinutes(provisional, t),
+              })}
+            </dd>
+          )}
+        </dl>
+        <PresenceTimeline
+          data={timeline}
+          canEdit={canEdit}
+          onEdit={(signal) => {
+            if (signal.source === "door") {
+              setEditing({
+                id: signal.id,
+                kind: signal.kind as "in" | "out",
+                scannedAt: signal.occurredAt,
+                notes: signal.notes,
+                scannedBy: signal.recordedBy,
+              });
+            } else {
+              setEditingActivity(signal);
+            }
+          }}
+          onDelete={(signal) => {
+            if (signal.source === "door") {
+              setDeleting({
+                id: signal.id,
+                kind: signal.kind as "in" | "out",
+                scannedAt: signal.occurredAt,
+                notes: signal.notes,
+                scannedBy: signal.recordedBy,
+              });
+            } else {
+              setDeletingActivity(signal);
+            }
+          }}
+          onAddExit={setResolvingConflict}
+          onDeleteSecondEntry={(conflict) =>
             setDeleting({
-              id: signal.id,
-              kind: signal.kind as "in" | "out",
-              scannedAt: signal.occurredAt,
-              notes: signal.notes,
-              scannedBy: signal.recordedBy,
-            });
-          } else {
-            setDeletingActivity(signal);
+              id: conflict.secondLogId,
+              kind: "in",
+              scannedAt: conflict.to,
+              notes: null,
+              scannedBy: null,
+            })
           }
-        }}
-        onAddExit={setResolvingConflict}
-        onDeleteSecondEntry={(conflict) =>
-          setDeleting({
-            id: conflict.secondLogId,
-            kind: "in",
-            scannedAt: conflict.to,
-            notes: null,
-            scannedBy: null,
-          })
-        }
-      />
-      {added.value && (
-        <PresenceSignalModal
-          key={added.key}
-          open={added.open}
-          userId={userId}
-          activities={timeline.activities}
-          onClose={() => setAddingSignal(false)}
-          onSaved={() => {
-            setAddingSignal(false);
-            void load();
-          }}
         />
-      )}
-      {resolved.value && (
-        <PresenceSignalModal
-          key={resolved.key}
-          open={resolved.open}
-          userId={userId}
-          activities={timeline.activities}
-          conflict={resolved.value}
-          onClose={() => setResolvingConflict(null)}
-          onSaved={() => {
-            setResolvingConflict(null);
-            void load();
-          }}
-        />
-      )}
-      {editedActivity.value && (
-        <PresenceSignalModal
-          key={editedActivity.key}
-          open={editedActivity.open}
-          userId={userId}
-          activities={timeline.activities}
-          signal={editedActivity.value}
-          onClose={() => setEditingActivity(null)}
-          onSaved={() => {
-            setEditingActivity(null);
-            void load();
-          }}
-        />
-      )}
-      {edited.value && (
-        <EditTimeLogModal
-          key={edited.key}
-          open={edited.open}
-          log={edited.value}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            void load();
-          }}
-        />
-      )}
-      {deleted.value && (
-        <DeleteTimeLogModal
-          key={deleted.key}
-          open={deleted.open}
-          log={deleted.value}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null);
-            void load();
-          }}
-        />
-      )}
-      {deletedActivity.value && (
-        <DeletePresenceActivityModal
-          key={deletedActivity.key}
-          open={deletedActivity.open}
-          signal={deletedActivity.value}
-          onClose={() => setDeletingActivity(null)}
-          onDeleted={() => {
-            setDeletingActivity(null);
-            void load();
-          }}
-        />
-      )}
-    </SectionCard>
+        {added.value && (
+          <PresenceSignalModal
+            key={added.key}
+            open={added.open}
+            userId={userId}
+            activities={timeline.activities}
+            onClose={() => setAddingSignal(false)}
+            onSaved={() => {
+              setAddingSignal(false);
+              void load();
+            }}
+          />
+        )}
+        {resolved.value && (
+          <PresenceSignalModal
+            key={resolved.key}
+            open={resolved.open}
+            userId={userId}
+            activities={timeline.activities}
+            conflict={resolved.value}
+            onClose={() => setResolvingConflict(null)}
+            onSaved={() => {
+              setResolvingConflict(null);
+              void load();
+            }}
+          />
+        )}
+        {editedActivity.value && (
+          <PresenceSignalModal
+            key={editedActivity.key}
+            open={editedActivity.open}
+            userId={userId}
+            activities={timeline.activities}
+            signal={editedActivity.value}
+            onClose={() => setEditingActivity(null)}
+            onSaved={() => {
+              setEditingActivity(null);
+              void load();
+            }}
+          />
+        )}
+        {edited.value && (
+          <EditTimeLogModal
+            key={edited.key}
+            open={edited.open}
+            log={edited.value}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              void load();
+            }}
+          />
+        )}
+        {deleted.value && (
+          <DeleteTimeLogModal
+            key={deleted.key}
+            open={deleted.open}
+            log={deleted.value}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => {
+              setDeleting(null);
+              void load();
+            }}
+          />
+        )}
+        {deletedActivity.value && (
+          <DeletePresenceActivityModal
+            key={deletedActivity.key}
+            open={deletedActivity.open}
+            signal={deletedActivity.value}
+            onClose={() => setDeletingActivity(null)}
+            onDeleted={() => {
+              setDeletingActivity(null);
+              void load();
+            }}
+          />
+        )}
+      </div>
+    </PageSection>
   );
 }
 

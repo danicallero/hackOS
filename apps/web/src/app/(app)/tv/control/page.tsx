@@ -7,7 +7,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -190,7 +190,8 @@ export default function TvControlPage() {
         }
       />
 
-      <SectionCard
+      <PageSection
+        prominent
         title={t("currentBroadcast")}
         action={
           isManuallySelected ? (
@@ -237,17 +238,14 @@ export default function TvControlPage() {
             </div>
           </div>
         )}
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard
-        title={t("displayMode")}
-        description={isDraftUnbroadcast ? t("draftNotYetBroadcastDesc") : undefined}
-        footer={
-          <SubmitButton pending={busy} onClick={requestBroadcast}>
-            {t("showOnTvs")}
-          </SubmitButton>
-        }
-      >
+      <PageSection prominent title={t("displayMode")}>
+        {isDraftUnbroadcast && (
+          <p className="pb-2 text-sm text-muted-foreground text-pretty">
+            {t("draftNotYetBroadcastDesc")}
+          </p>
+        )}
         <fieldset>
           <legend className="sr-only">{t("displayMode")}</legend>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -278,9 +276,17 @@ export default function TvControlPage() {
             <LiveModePreview config={liveConfig} />
           </div>
         )}
-      </SectionCard>
+        <div className="flex justify-end pt-4">
+          <SubmitButton pending={busy} onClick={requestBroadcast}>
+            {t("showOnTvs")}
+          </SubmitButton>
+        </div>
+      </PageSection>
 
-      <SectionCard title={t("tvDisplayLanguage")} description={t("tvDisplayLanguageDesc")}>
+      <PageSection prominent title={t("tvDisplayLanguage")}>
+        <p className="pb-2 text-sm text-muted-foreground text-pretty">
+          {t("tvDisplayLanguageDesc")}
+        </p>
         <div className="grid gap-2 sm:max-w-xs">
           <Select
             value={tvLanguage ?? "default"}
@@ -302,7 +308,7 @@ export default function TvControlPage() {
             </SelectContent>
           </Select>
         </div>
-      </SectionCard>
+      </PageSection>
     </PageLayout>
   );
 }

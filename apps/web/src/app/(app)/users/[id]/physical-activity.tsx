@@ -6,7 +6,7 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
@@ -81,8 +81,8 @@ export function PhysicalActivity({
   if (embedded) return table;
 
   return (
-    <SectionCard title={t("activityPasses")} bodyClassName="p-0">
+    <PageSection prominent title={t("activityPasses")}>
       {table}
-    </SectionCard>
+    </PageSection>
   );
 }
