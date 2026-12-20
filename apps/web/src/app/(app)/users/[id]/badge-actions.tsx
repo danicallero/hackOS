@@ -1,40 +1,66 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { errorMessage, Field, InlineError } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, logisticsApi, personName } from "@/lib/logistics";
+import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
 /**
- * H22/H23: fix a badge from the record by typing its code; reading it by camera
- * or RFID is done in the mobile app.
+ * H22-H24: what the accreditation desk reads about a person (badge, event
+ * access) and the last door pass, each behind its own capability.
  */
-export function BadgeActions({
-  person,
-  onChanged,
-}: {
-  person: AccreditationLookup;
-  onChanged: () => void;
-}) {
+export function usePersonAccreditation(userId: number) {
+  const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
+  const canScanDoor = useCan(CAPABILITIES.PRESENCE_SCAN);
+  const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
+  const canReadPresence = canScanDoor || canStats;
+  const card = useServerResource(
+    ["logistics", "person", userId],
+    () => logisticsApi.lookupUser(userId),
+    { enabled: canAccredit && Number.isFinite(userId) },
+  );
+  const timeline = useServerResource(
+    ["users", userId, "presence-timeline"],
+    (signal) => logisticsApi.presenceTimeline(userId, signal),
+    { enabled: canReadPresence && Number.isFinite(userId) },
+  );
+  const lastPass = timeline.data?.signals.findLast(
+    (signal) => signal.kind === "in" || signal.kind === "out",
+  );
+  return {
+    canAccredit,
+    canReadPresence,
+    card,
+    timeline,
+    inside: lastPass ? lastPass.kind === "in" : null,
+    reload: () => {
+      void card.reload();
+      void timeline.reload();
+    },
+  };
+}
+
+/**
+ * H22/H23: assign a badge (the record's primary action), or rotate and remove
+ * it from the record's menu. Reading it by camera or RFID is done in the
+ * mobile app.
+ */
+export function useBadgeActions(person: AccreditationLookup | null, onChanged: () => void) {
   const { t } = useLocale();
   const [dialog, setDialog] = useState<"save" | "remove" | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const accredited = person.alreadyAccredited;
+  const accredited = person?.alreadyAccredited ?? false;
   const badgeId = code.trim();
 
   const open = (next: "save" | "remove") => {
@@ -56,6 +82,8 @@ export function BadgeActions({
       setBusy(false);
     }
   };
+
+  if (!person) return { primary: null, menuItems: null, dialogs: null };
 
   const save = () =>
     accredited
@@ -82,77 +110,71 @@ export function BadgeActions({
     );
   const saveLabel = accredited ? t("rotateBadge") : t("assignBadgeAction");
 
-  return (
-    <>
-      {accredited ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton label={t("badge")} variant="outline">
-              <DotsThreeIcon aria-hidden="true" />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => open("save")}>{saveLabel}</DropdownMenuItem>
-            {person.currentBadge && (
-              <DropdownMenuItem variant="destructive" onSelect={() => open("remove")}>
-                {t("removeBadge")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        <Button onClick={() => open("save")}>{saveLabel}</Button>
-      )}
-      <Modal
-        open={dialog === "save"}
-        onOpenChange={(next) => !next && setDialog(null)}
-        size="sm"
-        title={saveLabel}
-        description={
-          accredited ? t("badgeStopsWorking", { badge: person.currentBadge ?? "" }) : undefined
-        }
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>
-              {t("cancel")}
-            </Button>
-            <Button onClick={() => void save()} disabled={busy || !badgeId} loading={busy}>
-              {saveLabel}
-            </Button>
-          </>
-        }
-      >
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (badgeId && !busy) void save();
-          }}
+  return {
+    primary: accredited ? null : <Button onClick={() => open("save")}>{saveLabel}</Button>,
+    menuItems: accredited ? (
+      <>
+        <DropdownMenuItem onSelect={() => open("save")}>{saveLabel}</DropdownMenuItem>
+        {person.currentBadge && (
+          <DropdownMenuItem variant="destructive" onSelect={() => open("remove")}>
+            {t("removeBadge")}
+          </DropdownMenuItem>
+        )}
+      </>
+    ) : null,
+    dialogs: (
+      <>
+        <Modal
+          open={dialog === "save"}
+          onOpenChange={(next) => !next && setDialog(null)}
+          size="sm"
+          title={saveLabel}
+          description={
+            accredited ? t("badgeStopsWorking", { badge: person.currentBadge ?? "" }) : undefined
+          }
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>
+                {t("cancel")}
+              </Button>
+              <Button onClick={() => void save()} disabled={busy || !badgeId} loading={busy}>
+                {saveLabel}
+              </Button>
+            </>
+          }
         >
-          <Field id="person-badge" label={t("badgeIdLabel")}>
-            <Input
-              id="person-badge"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              autoComplete="off"
-            />
-          </Field>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (badgeId && !busy) void save();
+            }}
+          >
+            <Field id="person-badge" label={t("badgeIdLabel")}>
+              <Input
+                id="person-badge"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                autoComplete="off"
+              />
+            </Field>
+            {error && <InlineError message={error} />}
+          </form>
+        </Modal>
+        <AlertModal
+          open={dialog === "remove"}
+          onOpenChange={(next) => !next && setDialog(null)}
+          title={t("removeBadge")}
+          description={t("removeBadgeConfirm", { badge: person.currentBadge ?? "" })}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("removeBadge")}
+          destructive
+          pending={busy}
+          onConfirm={() => void remove()}
+        >
           {error && <InlineError message={error} />}
-        </form>
-      </Modal>
-      <AlertModal
-        open={dialog === "remove"}
-        onOpenChange={(next) => !next && setDialog(null)}
-        title={t("removeBadge")}
-        description={t("removeBadgeConfirm", { badge: person.currentBadge ?? "" })}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("removeBadge")}
-        destructive
-        pending={busy}
-        onConfirm={() => void remove()}
-      >
-        {error && <InlineError message={error} />}
-      </AlertModal>
-    </>
-  );
+        </AlertModal>
+      </>
+    ),
+  };
 }

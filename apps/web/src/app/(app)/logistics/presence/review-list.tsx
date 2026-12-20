@@ -12,9 +12,9 @@ import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import {
-  logisticsPersonHref,
   type OpenPresenceSession,
   type PresenceRepair,
+  personAttendanceHref,
 } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -95,7 +95,7 @@ export function ReviewList({
         {t("registerExit")}
       </Button>
     ) : null;
-  const href = (row: ReviewItem) => (row.userId == null ? null : logisticsPersonHref(row.userId));
+  const href = (row: ReviewItem) => (row.userId == null ? null : personAttendanceHref(row.userId));
 
   const columns: Column<ReviewItem>[] = [
     { id: "user", header: t("columnUser"), className: "font-medium", cell: (row) => row.name },
