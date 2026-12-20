@@ -59,7 +59,6 @@ import {
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { loadStaffProjectPage } from "@/lib/native-projects";
-import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -67,6 +66,7 @@ import { cn } from "@/lib/utils";
 import { EditorSection } from "../editor-section";
 import { JudgingPanelSection } from "../judging-panel-section";
 import { MandatoryField } from "../mandatory-field";
+import { ChallengeQueueSection, ChallengeReviewsSection } from "./challenge-judging-record";
 import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
@@ -83,7 +83,7 @@ const editSchema = z.object({
 });
 type EditValues = z.infer<typeof editSchema>;
 const CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
-const CHALLENGE_TABS = ["content", "judging", "winners", "publish"] as const;
+const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
 /** Links to the tabs this editor used to have. */
 const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
 
@@ -109,10 +109,13 @@ export function EditCard({
   challenge,
   canAdmin,
   canEditTiming,
+  showJudgingRecord,
   onSaved,
   renderHeader,
 }: {
   challenge: Challenge;
+  /** Its queue and reviews, for whoever may read them (queue admins, the company, H40, H46). */
+  showJudgingRecord: boolean;
   /** The page hero; the preview action reads the unsaved values held here. */
   renderHeader: (preview: React.ReactNode) => React.ReactNode;
   canAdmin: boolean;
@@ -128,7 +131,10 @@ export function EditCard({
     aliases: CHALLENGE_TAB_ALIASES,
   });
   const showWinners = useWinnersRelevant(challenge.id, canAdmin);
-  const tab = requestedTab === "winners" && !showWinners ? "content" : requestedTab;
+  const hiddenTab =
+    (requestedTab === "winners" && !showWinners) ||
+    ((requestedTab === "queue" || requestedTab === "reviews") && !showJudgingRecord);
+  const tab = hiddenTab ? "content" : requestedTab;
   const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
   const [questions, setQuestions] = useState<Question[]>(
     asQuestions(challenge.judging_panel_criteria),
@@ -292,6 +298,12 @@ export function EditCard({
                 </span>
               )}
             </TabsTrigger>
+            {showJudgingRecord && (
+              <>
+                <TabsTrigger value="queue">{t("challengeQueueTab")}</TabsTrigger>
+                <TabsTrigger value="reviews">{t("navReviews")}</TabsTrigger>
+              </>
+            )}
             {showWinners && <TabsTrigger value="winners">{t("winnersTabLabel")}</TabsTrigger>}
             <TabsTrigger value="publish" className="gap-2">
               {t("publishTabLabel")}
@@ -404,6 +416,17 @@ export function EditCard({
             </EditorSection>
           </TabsContent>
 
+          {showJudgingRecord && (
+            <>
+              <TabsContent value="queue" className="pt-2">
+                <ChallengeQueueSection challengeId={challenge.id} />
+              </TabsContent>
+              <TabsContent value="reviews" className="pt-2">
+                <ChallengeReviewsSection challengeId={challenge.id} />
+              </TabsContent>
+            </>
+          )}
+
           <TabsContent value="winners" className="pt-2">
             <WinnersCard challengeId={challenge.id} />
             {canAdmin && <WinnerPublication challengeId={challenge.id} />}
@@ -467,7 +490,7 @@ export function EditCard({
                         toast.success(t("challengeDeleted"), {
                           compactTitle: t("deleteChallenge"),
                         });
-                        router.push(sponsorLogisticsHref("challenges"));
+                        router.push("/challenges");
                       } catch (err) {
                         toast.error(
                           apiErrorText(err, t, t("couldNotDeleteChallenge")),
@@ -488,7 +511,8 @@ export function EditCard({
         <div
           className={cn(
             "form-action-footer flex flex-wrap items-center justify-end gap-3",
-            tab === "winners" && "hidden",
+            // Winners, queue and reviews own their data; the form saves the rest.
+            (tab === "winners" || tab === "queue" || tab === "reviews") && "hidden",
           )}
         >
           <SaveStatus
