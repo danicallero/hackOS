@@ -929,7 +929,7 @@ export function DataTable<T>({
                 )}
               </div>
             ) : rows.length === 0 ? (
-              <div className="p-4">{renderEmptyState()}</div>
+              <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <>
                 {sortableColumns.length > 0 && (
