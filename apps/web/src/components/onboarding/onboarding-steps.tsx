@@ -472,7 +472,7 @@ export function StoreLinks({ className }: { className?: string }) {
           href={store.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="button-interaction inline-flex rounded-md"
+          className="button-interaction inline-flex rounded-control"
         >
           {/* biome-ignore lint/performance/noImgElement: official store badge, must not be re-processed by next/image */}
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />

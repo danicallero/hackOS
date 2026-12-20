@@ -230,14 +230,14 @@ export function RejectionReasonCard({
   if (!editable) {
     return (
       <div className="space-y-1">
-        <p className="text-sm font-medium">{t("rejectionReason")}</p>
+        <p className="type-label">{t("rejectionReason")}</p>
         <p className="whitespace-pre-line text-sm text-muted-foreground">{reason}</p>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      <Label htmlFor="rejection-reason" className="text-sm font-medium">
+      <Label htmlFor="rejection-reason" className="type-label">
         {t("rejectionReason")}
       </Label>
       <Textarea
@@ -276,7 +276,7 @@ export function StaffNotesCard({
   const { t } = useLocale();
   return (
     <div className="space-y-2">
-      <Label htmlFor="review-internal-notes" className="text-sm font-medium">
+      <Label htmlFor="review-internal-notes" className="type-label">
         {t("internalNotesLabel")}
       </Label>
       <Textarea
@@ -345,12 +345,12 @@ export function ReviewsPage({
 function ReviewBubble({ review }: { review: ReviewEntry }) {
   const { t, language } = useLocale();
   return (
-    <li className="border-border bg-muted/20 space-y-2 rounded-lg border p-4">
+    <li className="border-border bg-muted/20 space-y-2 rounded-surface border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">{review.author_name ?? t("unknownReviewer")}</p>
+        <p className="type-label">{review.author_name ?? t("unknownReviewer")}</p>
         <div className="flex items-center gap-2">
           {review.score != null && (
-            <span className="text-sm font-medium tabular-nums">{review.score}/5</span>
+            <span className="type-label tabular-nums">{review.score}/5</span>
           )}
           <span className="text-muted-foreground text-xs">
             {formatEventDate(review.updated_at, language, "date")}

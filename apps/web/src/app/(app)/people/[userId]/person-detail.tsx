@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { PlainButton } from "@/components/common/plain-button";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -303,9 +304,9 @@ export function PersonProfile({
                   path={entry.cvUrl}
                   name={entry.displayName}
                   trigger={
-                    <button type="button" className="text-left hover:underline">
+                    <PlainButton type="button" className="text-left hover:underline">
                       {t("viewCv")}
-                    </button>
+                    </PlainButton>
                   }
                 />
               </Property>
@@ -350,12 +351,7 @@ export function PersonProfile({
             {!allTopics && topics.length > TOPICS_SHOWN && (
               <>
                 {" "}
-                <Button
-                  type="button"
-                  variant="link"
-                  className="p-0"
-                  onClick={() => setAllTopics(true)}
-                >
+                <Button type="button" variant="link" onClick={() => setAllTopics(true)}>
                   {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
                 </Button>
               </>

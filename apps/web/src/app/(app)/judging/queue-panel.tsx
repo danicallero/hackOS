@@ -430,7 +430,7 @@ function QueueList({
               <li key={entry.id} className="py-2.5">
                 <div className="flex min-h-8 items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
+                    <p className="truncate type-label">
                       {numbered && (
                         <span className="text-muted-foreground mr-2 tabular-nums">
                           {entry.position ?? index + 1}

@@ -44,9 +44,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
                 <span className="min-w-0 wrap-anywhere">{name}</span>
               )}
               {member.status === "invited" && (
-                <span className="text-muted-foreground text-[13px]">
-                  {t("pendingInvitesTitle")}
-                </span>
+                <span className="text-muted-foreground text-meta">{t("pendingInvitesTitle")}</span>
               )}
             </li>
           );

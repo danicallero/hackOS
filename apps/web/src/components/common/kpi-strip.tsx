@@ -52,11 +52,11 @@ export function KpiStrip({
             item.href && "group",
           )}
         >
-          <dt className="text-muted-foreground line-clamp-2 min-h-10 text-[0.8125rem] leading-5 text-pretty sm:min-h-5">
+          <dt className="text-muted-foreground line-clamp-2 min-h-10 text-meta leading-5 text-pretty sm:min-h-5">
             {item.href ? (
               <Link
                 href={item.href}
-                className="focus-visible:outline-ring rounded-sm group-hover:text-foreground group-hover:underline after:absolute after:inset-0 focus-visible:outline-2"
+                className="focus-visible:outline-ring rounded-control group-hover:text-foreground group-hover:underline after:absolute after:inset-0 focus-visible:outline-2"
               >
                 {item.label}
               </Link>
@@ -67,7 +67,7 @@ export function KpiStrip({
           {item.value === null ? (
             <NoData />
           ) : (
-            <dd className="text-[1.75rem] leading-8 font-semibold tabular-nums">{item.value}</dd>
+            <dd className="text-2xl leading-8 font-semibold tabular-nums">{item.value}</dd>
           )}
           <dd className="text-muted-foreground min-h-4 truncate text-xs leading-4">
             {item.meter !== undefined ? (

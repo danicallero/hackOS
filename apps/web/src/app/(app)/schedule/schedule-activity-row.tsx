@@ -14,6 +14,7 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { StatusDot } from "@/components/common/status-dot";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -374,14 +375,14 @@ export function ActivityRow({
         );
       case "item":
         return (
-          <button
+          <PlainButton
             type="button"
             onClick={canEdit ? onOpenEdit : undefined}
             disabled={!canEdit}
             className={cn(
               "button-interaction",
               canEdit
-                ? "hover:bg-muted -mx-1 w-full rounded px-1 py-0.5 text-left disabled:cursor-default"
+                ? "hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left disabled:cursor-default"
                 : "-mx-1 w-full px-1 py-0.5 text-left",
             )}
           >
@@ -399,7 +400,7 @@ export function ActivityRow({
                 ))}
               </span>
             )}
-          </button>
+          </PlainButton>
         );
       case "owners":
         return canEdit ? (
@@ -444,7 +445,7 @@ export function ActivityRow({
           : undefined
       }
       className={cn(
-        isDragging && "z-10 opacity-60 shadow-lg",
+        isDragging && "z-raised opacity-60 shadow-overlay",
         isOver && !isDragging && "bg-muted/50",
       )}
     >

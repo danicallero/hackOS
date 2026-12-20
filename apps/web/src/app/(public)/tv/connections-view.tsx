@@ -82,7 +82,7 @@ export function ConnectionsView({
 
   return (
     // Always the dark wall look: this view paints its own flat canvas, header included.
-    <TvScreen className="dark bg-[#0b0c14] text-foreground">
+    <TvScreen className="dark bg-background text-foreground">
       {() => (
         <>
           <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name} />
@@ -124,7 +124,7 @@ export function ConnectionsView({
               <div
                 data-testid="connections-announcement"
                 role="status"
-                className="bg-[#0b0c14] absolute right-[1.5em] bottom-[1.5em] z-10 w-[26em] max-w-[45%] rounded-[0.6em] shadow-[0_0.4em_1.6em_rgba(0,0,0,0.6)]"
+                className="bg-background absolute right-[1.5em] bottom-[1.5em] z-raised w-[26em] max-w-[45%] rounded-[0.6em] shadow-[0_0.4em_1.6em_rgba(0,0,0,0.6)]"
               >
                 <EmbeddedAnnouncement announcement={announcement} compact />
               </div>

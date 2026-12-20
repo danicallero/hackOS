@@ -150,7 +150,7 @@ export function merchColumns(
         <Textarea
           rows={1}
           maxLength={5000}
-          className="min-h-[var(--control-height-compact)] py-1"
+          className="min-h-control py-1"
           aria-label={t("merchObservations")}
           placeholder={t("merchObservations")}
           value={draft.observations}

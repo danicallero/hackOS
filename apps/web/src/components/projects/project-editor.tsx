@@ -370,7 +370,7 @@ export function ProjectEditor({
         pending={busy}
         onConfirm={() => void leave()}
       >
-        <p className="wrap-anywhere text-sm font-medium">{project.name}</p>
+        <p className="wrap-anywhere type-label">{project.name}</p>
       </AlertModal>
       <AlertModal
         open={removeUser !== null}
@@ -383,7 +383,7 @@ export function ProjectEditor({
         pending={busy}
         onConfirm={() => void changeMember(removeUser!)}
       >
-        <p className="wrap-anywhere text-sm font-medium">
+        <p className="wrap-anywhere type-label">
           {members.find((member) => member.userId === removeUser)?.name}
         </p>
       </AlertModal>

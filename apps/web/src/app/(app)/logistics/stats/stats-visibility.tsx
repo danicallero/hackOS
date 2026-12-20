@@ -8,6 +8,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
+import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   Select,
@@ -242,16 +243,16 @@ export function StatsVisibility({
           </p>
           <div className="space-y-2">
             {managedRoles.length === 0 ? (
-              <p className="text-muted-foreground rounded-md border p-4 text-sm">
+              <p className="text-muted-foreground rounded-control border p-4 text-sm">
                 {t("noStatisticsRoles")}
               </p>
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);
                 return (
-                  <div key={role.id} className="overflow-hidden rounded-lg border">
+                  <div key={role.id} className="overflow-hidden rounded-surface border">
                     <div className="flex min-h-12 items-center">
-                      <button
+                      <PlainButton
                         type="button"
                         className="button-interaction flex min-h-12 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
                         aria-expanded={expanded}
@@ -289,7 +290,7 @@ export function StatsVisibility({
                                 : "statisticsGeneralInherited",
                           )}
                         </StatusBadge>
-                      </button>
+                      </PlainButton>
                       {role.general_state !== "allow" && (
                         <IconButton
                           label={t("removeStatisticsRole", { name: role.name })}
@@ -320,9 +321,9 @@ export function StatsVisibility({
                             return (
                               <div
                                 key={panel}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-control border px-3 py-3"
                               >
-                                <span className="min-w-0 flex-1 text-sm font-medium">
+                                <span className="min-w-0 flex-1 type-label">
                                   {panelLabel(panel, panelLabels, language, t)}
                                 </span>
                                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -353,7 +354,7 @@ export function StatsVisibility({
             )}
           </div>
           {addableRoles.length > 0 && (
-            <div className="bg-muted/30 flex flex-wrap items-center gap-3 rounded-lg border p-3">
+            <div className="bg-muted/30 flex flex-wrap items-center gap-3 rounded-surface border p-3">
               <Select value={additionalRoleId} onValueChange={addRole}>
                 <SelectTrigger className="min-w-52" aria-label={t("addStatisticsRole")}>
                   <SelectValue placeholder={t("selectRoleToAdd")} />

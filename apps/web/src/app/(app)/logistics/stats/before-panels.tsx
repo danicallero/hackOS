@@ -327,7 +327,7 @@ export function BeforePanels({
     <div className="@container space-y-5">
       <FunnelKpis stats={stats} loading={loading} error={error} onRetry={onRetry} />
       {editMode && (
-        <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+        <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-surface border p-3">
           <p className="text-muted-foreground min-w-0 flex-1 text-pretty text-sm" role="status">
             {t("statisticsEditModeHint")}
           </p>
@@ -373,7 +373,7 @@ export function BeforePanels({
             <div
               inert
               aria-hidden="true"
-              className="bg-background overflow-hidden rounded-lg shadow-lg outline-2 outline-primary"
+              className="bg-background overflow-hidden rounded-surface shadow-overlay outline-2 outline-primary"
               style={activePanelSize ?? undefined}
             >
               {renderPanel(activePanel)}
@@ -425,7 +425,7 @@ function SortablePanel({
         "relative flex min-w-0 flex-col motion-reduce:transition-none!",
         width === 2 && "@3xl:col-span-2",
         height === 2 && "min-h-[38rem]",
-        editMode && "rounded-lg outline outline-1 outline-dashed outline-border",
+        editMode && "rounded-surface outline outline-1 outline-dashed outline-border",
         hidden && "opacity-60",
         isDragging && "[&>*]:opacity-0 bg-primary/5 outline-2 outline-dashed outline-primary",
       )}
@@ -674,7 +674,7 @@ function FunnelKpis({
 }) {
   const { t } = useLocale();
   if (loading && !stats)
-    return <Skeleton className="h-21 rounded-lg" role="status" aria-label={t("loading")} />;
+    return <Skeleton className="h-21 rounded-surface" role="status" aria-label={t("loading")} />;
   if (!stats)
     return error ? (
       <ContextualError message={error} onRetry={onRetry} />

@@ -245,7 +245,7 @@ export default function TvControlPage() {
                         />
                         <span className="min-w-0">
                           <span className="block text-sm leading-5 font-medium">{item.label}</span>
-                          <span className="text-muted-foreground block text-[0.8125rem] leading-[1.125rem] text-pretty">
+                          <span className="text-muted-foreground block text-meta leading-[1.125rem] text-pretty">
                             {item.detail}
                           </span>
                         </span>
@@ -291,7 +291,7 @@ export default function TvControlPage() {
                 {loadError && !current ? (
                   <ContextualError message={loadError} onRetry={() => void load()} />
                 ) : (
-                  <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+                  <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
                     <iframe
                       src="/tv"
                       title={t("liveTvPreview")}

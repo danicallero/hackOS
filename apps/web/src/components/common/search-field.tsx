@@ -74,7 +74,7 @@ export function SearchField({
         />
       )}
       {value && (
-        <div className="absolute inset-y-0 right-0.5 z-10 flex items-center">
+        <div className="absolute inset-y-0 right-0.5 z-raised flex items-center">
           <IconButton
             variant="ghost"
             label={t("clearSearch")}

@@ -106,7 +106,7 @@ function ArtworkSlotEditor({
   return (
     <div className="space-y-3 border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-medium">{t(assetLabels[slot])}</p>
+        <p className="type-label">{t(assetLabels[slot])}</p>
         <p className="text-muted-foreground text-xs">
           {custom
             ? t("walletArtworkCustom")
@@ -127,7 +127,7 @@ function ArtworkSlotEditor({
                   height={dimensions.height * scale}
                   src={url}
                   alt={`${t(assetLabels[slot])} ${scale}×`}
-                  className="h-16 max-w-40 rounded-md border object-contain"
+                  className="h-16 max-w-40 rounded-control border object-contain"
                 />
                 <figcaption className="text-muted-foreground text-xs">{scale}×</figcaption>
               </figure>
@@ -467,9 +467,7 @@ export function WalletRuntimeEditor({
               />
             </fieldset>
             <details className="space-y-4">
-              <summary className="cursor-pointer text-sm font-medium">
-                {t("walletNativeOptions")}
-              </summary>
+              <summary className="cursor-pointer type-label">{t("walletNativeOptions")}</summary>
               <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
               <Label htmlFor={`${id}-appleOptions`}>{t("walletAppleOptions")}</Label>
               <Textarea
@@ -509,9 +507,7 @@ export function WalletRuntimeEditor({
               />
             </fieldset>
             <details className="space-y-4">
-              <summary className="cursor-pointer text-sm font-medium">
-                {t("walletNativeOptions")}
-              </summary>
+              <summary className="cursor-pointer type-label">{t("walletNativeOptions")}</summary>
               <p className="text-muted-foreground text-sm">{t("walletNativeOptionsHelp")}</p>
               {(
                 [
@@ -599,7 +595,7 @@ export function WalletRuntimeEditor({
             <div className="grid gap-4 sm:grid-cols-3">
               {(["es", "gl", "en"] as const).map((language) => (
                 <fieldset key={language} disabled={busy} className="space-y-3">
-                  <legend className="mb-2 text-sm font-medium">{language.toUpperCase()}</legend>
+                  <legend className="mb-2 type-label">{language.toUpperCase()}</legend>
                   <div className="space-y-2">
                     <Label htmlFor={`${id}-alert-title-${language}`}>{t("walletAlertTitle")}</Label>
                     <Input

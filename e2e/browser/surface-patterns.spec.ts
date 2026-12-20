@@ -23,7 +23,10 @@ test("every template view is a link and none overflows the viewport", async ({ p
     "Settings",
     "Dashboard",
     "Live console",
-    "Components",
+    "Colour",
+    "Button",
+    "Modal",
+    "Toast",
   ]) {
     await views(page).getByRole("link", { name, exact: true }).click();
     await expect(views(page).getByRole("link", { name, exact: true })).toHaveAttribute(
@@ -36,7 +39,17 @@ test("every template view is a link and none overflows the viewport", async ({ p
   }
 });
 
+test("the sidebar filters entries and the open page lists its sections", async ({ page }) => {
+  await page.goto("/design-system?view=button");
+  await expect(
+    page.getByRole("navigation", { name: "On this page" }).getByRole("link"),
+  ).not.toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search" }).fill("switch");
+  await expect(views(page).getByRole("link")).toHaveText(["Switch"]);
+});
+
 test("the index searches its table and offers a way back from no results", async ({ page }) => {
+  await page.goto("/design-system?view=index");
   const specimen = page.locator('[data-specimen="index"]');
   await specimen.getByRole("searchbox").fill("Grace");
   await expect(specimen).toContainText("Grace Hopper");
@@ -76,7 +89,7 @@ test("settings show the save bar only with changes and keep input after a failed
 test("side editor keeps actions visible while its body scrolls and protects dirty input", async ({
   page,
 }) => {
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=side-panel-editor");
   const trigger = page.getByRole("button", { name: "Open record editor", exact: true }).first();
   await trigger.click();
   const dialog = page.getByRole("dialog");
@@ -115,12 +128,13 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
 });
 
 test("short decisions fit and actionable feedback is available without hover", async ({ page }) => {
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=modal");
   await page.getByRole("button", { name: "Open short decision" }).click();
   const dialog = page.getByRole("dialog");
   const width = await dialog.evaluate((element) => element.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(384);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.goto("/design-system?view=toast");
   await page.getByRole("button", { name: "Show feedback with an action" }).click();
   await expect(page.locator("[data-preview-notice]")).toHaveCount(0);
   const undo = page
@@ -134,17 +148,17 @@ test("short decisions fit and actionable feedback is available without hover", a
 test("outside dismisses both a regular decision and an alert without confirming", async ({
   page,
 }) => {
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=modal");
   await page.getByRole("button", { name: "Open short decision", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 2, y: 2 } });
   await expect(page.getByRole("dialog")).toBeHidden();
+  await page.goto("/design-system?view=alert-modal");
   const trigger = page.getByRole("button", { name: "Open confirmation", exact: true });
   await trigger.click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.mouse.click(2, 2);
   await expect(page.getByRole("alertdialog")).toBeHidden();
-  await expect(page.locator("[data-preview-notice]")).toBeVisible();
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toBeHidden();

@@ -313,7 +313,7 @@ export function IntolerancesManager() {
           <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
             {(["label", "description"] as const).map((field) => (
               <div key={field} className="space-y-3">
-                <p className="text-sm font-medium">
+                <p className="type-label">
                   {t(field === "label" ? "labelField" : "descriptionOptionalLabel")}
                 </p>
                 {(["es", "en", "gl"] as const).map((loc) => (

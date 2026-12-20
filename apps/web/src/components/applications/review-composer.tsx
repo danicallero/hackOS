@@ -99,13 +99,13 @@ export function ReviewPanelCard({
   return (
     <div
       className={cn(
-        "border-border bg-popover space-y-3 rounded-lg border p-4 shadow-floating",
+        "border-border bg-popover space-y-3 rounded-surface border p-4 shadow-floating",
         className,
       )}
     >
       <div className="flex items-center gap-1">
         {dragHandle}
-        <p className="min-w-0 flex-1 text-sm font-medium">{t("yourReview")}</p>
+        <p className="min-w-0 flex-1 type-label">{t("yourReview")}</p>
         {props.onWindowOnLinksChange && (
           <IconButton
             type="button"
@@ -294,7 +294,7 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
     <div
       ref={panelRef}
       data-dialog-floating
-      className="pointer-events-auto fixed z-[70] w-[min(24rem,calc(100vw-2rem))] rounded-lg"
+      className="pointer-events-auto fixed z-composer w-[min(24rem,calc(100vw-2rem))] rounded-surface"
       style={panelStyle}
     >
       <ReviewPanelCard {...props} dragHandle={dragHandle} />

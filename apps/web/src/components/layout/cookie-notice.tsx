@@ -68,7 +68,7 @@ export function CookieNotice() {
     <aside
       ref={asideRef}
       aria-labelledby="cookie-notice-title"
-      className="bg-card text-card-foreground fixed z-50 w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-xl"
+      className="bg-card text-card-foreground fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-overlay"
       style={{
         bottom: "max(1rem, env(safe-area-inset-bottom))",
         right: "max(1rem, env(safe-area-inset-right))",

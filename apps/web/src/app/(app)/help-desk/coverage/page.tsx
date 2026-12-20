@@ -99,11 +99,11 @@ export function NowSection({ report }: { report: CoverageReport }) {
     >
       <dl className="grid items-start gap-x-8 gap-y-5 sm:grid-cols-2">
         <div className="space-y-1">
-          <dt className="text-sm font-medium">{t("helpDeskScheduledCount")}</dt>
+          <dt className="type-label">{t("helpDeskScheduledCount")}</dt>
           <dd className="text-2xl font-semibold tabular-nums">{scheduled}</dd>
         </div>
         <div className="space-y-1">
-          <dt className="text-sm font-medium">{t("helpDeskPresent")}</dt>
+          <dt className="type-label">{t("helpDeskPresent")}</dt>
           <dd className="text-2xl font-semibold tabular-nums">{present}</dd>
         </div>
       </dl>
@@ -172,7 +172,7 @@ function TimelineSection({
           {selected ? (
             <div aria-live="polite" className="min-w-0 space-y-3 lg:border-l lg:pl-6">
               <div>
-                <p className="text-sm font-medium">{dayLabel(selected.day)}</p>
+                <p className="type-label">{dayLabel(selected.day)}</p>
                 <p className="text-muted-foreground text-sm tabular-nums">
                   {[
                     `${formatEventClock(selected.startsAt, language)}–${formatEventClock(

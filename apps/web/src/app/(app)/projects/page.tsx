@@ -162,7 +162,7 @@ export default function ProjectsPage() {
               return (
                 <div className="min-w-0">
                   {href ? (
-                    <Link href={href} className="inline-block rounded-sm">
+                    <Link href={href} className="inline-block rounded-control">
                       {badge}
                     </Link>
                   ) : (

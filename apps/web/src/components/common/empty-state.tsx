@@ -62,7 +62,7 @@ export function EmptyState({
     >
       {art && <EmptyArt kind={art} />}
       <div className="w-full min-w-0 space-y-1">
-        <p className="text-sm font-medium text-balance">{title}</p>
+        <p className="type-label text-balance">{title}</p>
         {description && (
           <p
             className={cn(

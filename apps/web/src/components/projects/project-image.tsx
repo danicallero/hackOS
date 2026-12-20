@@ -3,6 +3,7 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { useState } from "react";
 import { Modal } from "@/components/common/modal";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
@@ -20,7 +21,7 @@ export function ProjectImage({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
+      <PlainButton
         type="button"
         onClick={() => setOpen(true)}
         aria-label={alt}
@@ -33,7 +34,7 @@ export function ProjectImage({
           className="aspect-video w-full object-contain"
           loading="lazy"
         />
-      </button>
+      </PlainButton>
       <Modal open={open} onOpenChange={setOpen} title={alt}>
         <div className="flex flex-col items-center gap-3">
           {/* biome-ignore lint/performance/noImgElement: policy-checked project images bypass shared optimizer caches. */}

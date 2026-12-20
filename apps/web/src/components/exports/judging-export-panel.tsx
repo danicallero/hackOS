@@ -72,7 +72,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
         </Alert>
       )}
       <div className="space-y-2">
-        <label htmlFor="judging-export-challenge" className="text-sm font-medium">
+        <label htmlFor="judging-export-challenge" className="type-label">
           {t("selectChallengeToExport")}
         </label>
         <EntityCombobox
@@ -92,7 +92,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
         {challengeId > 0 && (
           <>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium">{t("judgingQueue")}</span>
+              <span className="type-label">{t("judgingQueue")}</span>
               <Button asChild variant="outline">
                 <a href={`${API_URL}/api/queue/challenges/${challengeId}/export/queue.csv`}>
                   <DownloadSimpleIcon aria-hidden="true" />
@@ -101,7 +101,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
               </Button>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium">{t("judgingEvaluations")}</span>
+              <span className="type-label">{t("judgingEvaluations")}</span>
               <Button asChild variant="outline">
                 <a href={`${API_URL}/api/queue/challenges/${challengeId}/export/evaluations.csv`}>
                   <DownloadSimpleIcon aria-hidden="true" />

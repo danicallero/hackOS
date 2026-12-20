@@ -67,7 +67,7 @@ export interface AskedActivity {
   totals: Record<AnswerState, number>;
 }
 
-export const STICKY = "sticky left-0 z-10 bg-shell";
+export const STICKY = "sticky left-0 z-raised bg-shell";
 
 export const ownFirst = <M extends Member>(members: readonly M[], ownId: number | undefined) =>
   [...members].sort((a, b) => Number(b.userId === ownId) - Number(a.userId === ownId));

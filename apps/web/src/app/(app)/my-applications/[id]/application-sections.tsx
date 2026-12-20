@@ -60,7 +60,7 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
             <span
               aria-hidden="true"
               className={cn(
-                "relative z-10 inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                "relative z-raised inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
                 current && "border-primary bg-primary text-primary-foreground",
                 done && "border-primary bg-background text-primary",
                 !current && !done && "bg-background text-muted-foreground",
@@ -98,7 +98,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
     <dl className="divide-y divide-border/60">
       {entries.map(([key, value], index) => (
         <div key={key} className="min-w-0 space-y-0.5 py-2.5">
-          <dt className="text-[13px] leading-5 text-muted-foreground">
+          <dt className="text-meta leading-5 text-muted-foreground">
             {t("savedAnswerLabel", { number: index + 1 })}
           </dt>
           <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
@@ -144,7 +144,7 @@ export function ApplicationAnswers({
           <dl className="grid gap-x-10 lg:grid-cols-2">
             {group.fields.map((field) => (
               <div key={field.key} className="border-border/60 min-w-0 space-y-0.5 border-b py-2.5">
-                <dt className="text-[13px] leading-5 text-muted-foreground text-pretty">
+                <dt className="text-meta leading-5 text-muted-foreground text-pretty">
                   {pickText(field.label, language)}
                 </dt>
                 <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
@@ -208,7 +208,7 @@ function AnswerValue({
         <span className="block space-y-0.5">
           <FileLink value={String(value)} />
           {shared && (
-            <span className="block text-[13px] leading-5 text-muted-foreground">
+            <span className="block text-meta leading-5 text-muted-foreground">
               {t("fileSharedWithSponsors")}
             </span>
           )}

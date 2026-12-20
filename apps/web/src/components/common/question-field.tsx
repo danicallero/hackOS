@@ -63,7 +63,7 @@ export function QuestionField({
   };
 
   return (
-    <fieldset aria-labelledby={labelId} className="min-w-0 space-y-2 rounded-md border p-4">
+    <fieldset aria-labelledby={labelId} className="min-w-0 space-y-2 rounded-control border p-4">
       <Label
         id={labelId}
         htmlFor={
@@ -72,7 +72,7 @@ export function QuestionField({
             ? undefined
             : id
         }
-        className="text-sm font-medium"
+        className="type-label"
       >
         {label}
         {question.required ? (

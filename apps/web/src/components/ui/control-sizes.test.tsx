@@ -46,17 +46,17 @@ describe("shared control sizing", () => {
         </div>,
       );
     });
-    const tokenOf = (id: string) =>
-      /--control-height-(\w+)/.exec(
+    const heightOf = (id: string) =>
+      /\bh-control(-\w+)?\b/.exec(
         container.querySelector(`[data-testid="${id}"]`)?.className ?? "",
-      )?.[1];
-    expect(tokenOf("button-default")).toBe("default");
+      )?.[0];
+    expect(heightOf("button-default")).toBe("h-control");
     expect(container.querySelector('[data-testid="input-default"]')?.getAttribute("data-size")).toBe(
       "default",
     );
-    expect(tokenOf("button-lg")).toBe("prominent");
+    expect(heightOf("button-lg")).toBe("h-control-lg");
     expect(container.querySelector('[data-testid="input-lg"]')?.className).toContain(
-      "--control-height-prominent",
+      "h-control-lg",
     );
   });
 

@@ -49,7 +49,7 @@ test("dragging an enterprise by keyboard saves the tier's order (H45)", async ({
     return route.fulfill({ json: { ids: [2, 1] } });
   });
   await page.goto("/enterprises");
-  await page.getByRole("tab", { name: "By priority" }).click();
+  await page.getByRole("radio", { name: "By priority" }).check({ force: true });
   const handle = page.getByRole("button", { name: "Drag to reorder Globex" });
   await handle.press("Space");
   await expect(page.getByText(/Draggable item 2 was moved over/)).toBeAttached();

@@ -404,7 +404,7 @@ function PresentationTimer({
         {cueText && (
           <span
             className={cn(
-              "text-sm font-medium",
+              "type-label",
               timerTone === "warning" && "text-warning",
               timerTone === "danger" && "text-destructive",
             )}

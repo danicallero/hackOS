@@ -30,6 +30,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import {
@@ -260,7 +261,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
             const isOpen = expanded.has(item.id);
             return (
               <li key={item.id}>
-                <button
+                <PlainButton
                   type="button"
                   onClick={() => toggleExpanded(item)}
                   aria-expanded={isOpen}
@@ -305,7 +306,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                       aria-hidden
                     />
                   )}
-                </button>
+                </PlainButton>
 
                 {isOpen && (
                   <div id={`message-${item.id}`} className="mx-3 space-y-5 pb-4">
@@ -617,7 +618,7 @@ export function PreferencesTab() {
                 className="grid gap-x-3 py-2 sm:flex sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
-                  <p className="text-sm font-medium">{row.label}</p>
+                  <p className="type-label">{row.label}</p>
                   {row.mandatory && (
                     <span className="text-xs text-muted-foreground">{t("alwaysOn")}</span>
                   )}
@@ -737,7 +738,7 @@ export function PreferencesTab() {
         <div className="space-y-4">
           {pendingRemovalCount > 0 && (
             <div
-              className="bg-muted flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
+              className="bg-muted flex items-center gap-2 rounded-control border px-3 py-2 text-sm"
               role="status"
               aria-live="polite"
             >

@@ -117,7 +117,7 @@ export function MembersCard({
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-            <Button type="button" variant="link" className="px-0" onClick={() => setAdding(true)}>
+            <Button type="button" variant="link" onClick={() => setAdding(true)}>
               {addLabel}
             </Button>
           </>
@@ -148,7 +148,7 @@ export function MembersCard({
                   className="size-9"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
+                  <p className="truncate type-label">{fullName(person) || person.email}</p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>
                 {(canManage || person.external) && (

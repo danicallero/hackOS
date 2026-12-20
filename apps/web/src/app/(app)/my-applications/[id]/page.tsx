@@ -483,8 +483,8 @@ export default function MyApplicationDetailPage() {
         <div role="status" className="space-y-4">
           <span className="sr-only">{t("loading")}</span>
           <Skeleton className="h-5 w-2/3 max-w-md" />
-          <Skeleton className="h-28 rounded-lg" />
-          <Skeleton className="h-52 rounded-lg" />
+          <Skeleton className="h-28 rounded-surface" />
+          <Skeleton className="h-52 rounded-surface" />
         </div>
       </PageLayout>
     );

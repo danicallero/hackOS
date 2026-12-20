@@ -23,7 +23,7 @@ export function ShellBanner({
   children: React.ReactNode;
 }) {
   return (
-    <div data-shell-notice className="relative z-10 px-4 pt-2 md:px-8">
+    <div data-shell-notice className="relative z-raised px-4 pt-2 md:px-8">
       <div
         role="status"
         className={cn(

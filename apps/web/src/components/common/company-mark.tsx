@@ -18,7 +18,7 @@ export function CompanyMark({
     <span
       aria-hidden="true"
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1 dark:bg-card",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-surface bg-print p-1 dark:bg-card",
         compact ? "size-7" : "size-10",
       )}
     >

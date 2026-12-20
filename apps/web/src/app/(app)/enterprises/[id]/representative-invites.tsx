@@ -62,7 +62,7 @@ export function RepresentativeInvites({
   }
   return (
     <>
-      <Button type="button" variant="link" className="px-0" onClick={() => setOpen(true)}>
+      <Button type="button" variant="link" onClick={() => setOpen(true)}>
         {t("inviteLink")}
       </Button>
       <Modal open={open} onOpenChange={setOpen} title={t("inviteLink")} size="sm">

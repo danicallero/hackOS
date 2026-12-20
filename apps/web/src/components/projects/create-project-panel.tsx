@@ -263,12 +263,7 @@ export function CreateProjectPanel({
                         ),
                       )
                       .map((project) => (
-                        <Button
-                          key={project.id}
-                          asChild
-                          variant="link"
-                          className="block px-0 text-left"
-                        >
+                        <Button key={project.id} asChild variant="link" className="block text-left">
                           <Link href={`/projects/${project.id}`}>{project.name}</Link>
                         </Button>
                       ))}

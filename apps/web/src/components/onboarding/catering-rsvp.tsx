@@ -248,7 +248,7 @@ function RsvpRow({
   return (
     <li data-activity={item.activityId} className="space-y-2 py-3">
       <div className="flex items-baseline justify-between gap-x-3">
-        <span className="min-w-0 font-medium text-sm wrap-anywhere">{item.name}</span>
+        <span className="min-w-0 type-label wrap-anywhere">{item.name}</span>
         <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
           {formatEventDate(item.date, language, "clock")}
         </span>
