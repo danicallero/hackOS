@@ -135,6 +135,30 @@ export function constantColumnIds<T>(
   return hidden;
 }
 
+/** A cell that renders nothing: blank cells are blank, never a dash (docs/ui-standard.md §3). */
+function isBlank(node: React.ReactNode): boolean {
+  if (node === null || node === undefined || node === false || node === "") return true;
+  return Array.isArray(node) && node.every(isBlank);
+}
+
+/**
+ * Columns blank on every row say nothing about any record, so they take no room
+ * (docs/ui-standard.md §3). The first column names the record and always stays,
+ * as do columns that close the table with a total or edit in place.
+ */
+export function emptyColumnIds<T>(
+  columns: readonly Pick<Column<T>, "id" | "cell" | "footer" | "editable">[],
+  data: readonly T[],
+): Set<string> {
+  const hidden = new Set<string>();
+  if (data.length === 0) return hidden;
+  for (const col of columns.slice(1)) {
+    if (col.footer !== undefined || col.editable) continue;
+    if (data.every((row) => isBlank(col.cell(row)))) hidden.add(col.id);
+  }
+  return hidden;
+}
+
 export interface DataTableProps<T> {
   columns: Column<T>[];
   /**
@@ -469,8 +493,8 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const { t } = useLocale();
   const columns = useMemo(() => {
-    if (!hideConstantColumns) return allColumns;
-    const hidden = constantColumnIds(allColumns, data);
+    const hidden = emptyColumnIds(allColumns, data);
+    if (hideConstantColumns) for (const id of constantColumnIds(allColumns, data)) hidden.add(id);
     return hidden.size ? allColumns.filter((col) => !hidden.has(col.id)) : allColumns;
   }, [allColumns, data, hideConstantColumns]);
   const { ref: frameRef, wide } = useTableLayout(Boolean(renderMobileRow));
