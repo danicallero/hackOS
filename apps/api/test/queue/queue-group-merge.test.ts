@@ -151,6 +151,12 @@ describe("merging challenges into a shared queue", () => {
     });
     expect(update.statusCode).toBe(200);
     expect(update.json().maxInWaitingArea).toBe(3);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      "SELECT max_in_waiting_area FROM challenges WHERE id = ANY($1::int[])",
+      [challengeIds],
+    );
+    expect(rows.map((row) => row.max_in_waiting_area)).toEqual([3, 3]);
 
     const split = await app.inject({
       method: "POST",

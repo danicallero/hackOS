@@ -616,6 +616,16 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
                       t("teamReentered"),
                     )
                   }
+                  onSaveQuota={
+                    canAdmin && activeRoomId
+                      ? (quota) =>
+                          mutate(
+                            "room-capacity",
+                            () => api.setRoomWaitingQuota(activeRoomId, quota),
+                            t("roomCapacitySaved"),
+                          )
+                      : undefined
+                  }
                   onOpenReview={selectReviewEntry}
                 />
               </div>

@@ -466,6 +466,9 @@ export const getQueueSettings = () => api.get<QueueSettings>("/api/queue/setting
 // Without a caller key `apiFetch` mints an intent-stable one for every mutation (#995).
 const idem = (key?: string) => (key ? { headers: { "Idempotency-Key": key } } : undefined);
 
+export const setRoomWaitingQuota = (roomId: number, maxInWaitingArea: number) =>
+  api.patch(`/api/queue/rooms/${roomId}/state`, { maxInWaitingArea });
+
 export const pauseRoom = (roomId: number, idempotencyKey?: string) =>
   api.post(`/api/queue/rooms/${roomId}/pause`, {}, idem(idempotencyKey));
 export const resumeRoom = (roomId: number, idempotencyKey?: string) =>

@@ -640,6 +640,15 @@ export async function updateQueueGroup(input: {
         queueGroupId,
       ],
     );
+    // H46: every challenge of the queue takes the value, so a later split keeps it.
+    if (maxInWaitingArea != null) {
+      await client.query(
+        `UPDATE challenges
+            SET max_in_waiting_area = $1
+          WHERE id IN (SELECT challenge_id FROM queue_group_challenges WHERE queue_group_id = $2)`,
+        [maxInWaitingArea, queueGroupId],
+      );
+    }
 
     const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
       .rows[0];

@@ -23,6 +23,7 @@ type QueueApi = Pick<
   | "searchTeams"
   | "moveQueueEntryToPosition"
   | "pauseRoom"
+  | "setRoomWaitingQuota"
   | "resumeRoom"
   | "getReview"
   | "saveReview"
@@ -87,6 +88,7 @@ export const liveJudgingSource: JudgingSource = {
     entryAction: (...args) => queue.entryAction(...args),
     moveQueueEntryToPosition: (...args) => queue.moveQueueEntryToPosition(...args),
     pauseRoom: (...args) => queue.pauseRoom(...args),
+    setRoomWaitingQuota: (...args) => queue.setRoomWaitingQuota(...args),
     resumeRoom: (...args) => queue.resumeRoom(...args),
     getReview: (...args) => queue.getReview(...args),
     saveReview: (...args) => queue.saveReview(...args),

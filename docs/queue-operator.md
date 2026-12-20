@@ -38,6 +38,12 @@ waiting list, and the numbered **Next in queue** list. The active/paused group
 provides room state, and the list headings show their counts. Location is
 intentionally omitted from this operational view.
 
+Waiting capacity has two homes (H46). A challenge's own capacity is its default,
+set on the challenge page. A queue with several challenges has one limit on its
+page: saving it writes that value to every challenge of the queue and to each
+room serving it, so a later split keeps it. A queue admin changes one room's
+capacity with the pencil beside **At the door** in the judging desk.
+
 **Remind waiting room** stays visible on a called team row and repeats the
 original “come to room X and wait” notification without asking the team to
 enter. **Notify room entry** is the separate participant notification for
