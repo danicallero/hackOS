@@ -205,7 +205,7 @@
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-cream));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-cream));
   /* Subtle neutral framing follows shadcn's low-contrast dark border treatment. */
-  --border: #2b3140;
+  --border: #343b4d;
   --input: var(--button-outline-border);
   --ring: var(--brand-blue);
   --info: var(--brand-blue);

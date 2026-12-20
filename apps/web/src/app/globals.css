@@ -291,7 +291,7 @@
     gap: var(--space-related);
   }
 
-  .heading-pair > h2 {
+  .heading-pair > :is(h1, h2) {
     text-box: trim-both cap alphabetic;
   }
 

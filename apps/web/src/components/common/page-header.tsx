@@ -89,6 +89,18 @@ export function PageHeader({
     );
   }
 
+  const heading = (
+    <Heading className={cn("type-page-title min-w-0 text-balance max-md:wrap-anywhere")}>
+      {narrowTitle ? (
+        <>
+          <span className="lg:hidden">{narrowTitle}</span>
+          <span className="max-lg:hidden">{title}</span>
+        </>
+      ) : (
+        title
+      )}
+    </Heading>
+  );
   const titleRow = (
     <div
       className={cn(
@@ -120,18 +132,16 @@ export function PageHeader({
           >
             {/* docs/ui-standard.md §3: the way back shares the title's row, so no page spends a row on it. */}
             {!leading && context}
-            <Heading className={cn("type-page-title min-w-0 text-balance max-md:wrap-anywhere")}>
-              {narrowTitle ? (
-                <>
-                  <span className="lg:hidden">{narrowTitle}</span>
-                  <span className="max-lg:hidden">{title}</span>
-                </>
-              ) : (
-                title
-              )}
-            </Heading>
+            {count !== undefined ? (
+              <div className="heading-pair">
+                {heading}
+                {/* Digits share the title's baseline; the pill hangs below it so the pair keeps the title's height. */}
+                <CountChip className="-mb-1.5">{count}</CountChip>
+              </div>
+            ) : (
+              heading
+            )}
             {titleState}
-            {count !== undefined && <CountChip>{count}</CountChip>}
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
           {(state || meta) && (

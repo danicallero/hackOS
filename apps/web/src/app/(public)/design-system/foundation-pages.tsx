@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { CountChip } from "@/components/common/count-chip";
 import { EMPTY_ART_KINDS, EmptyArt } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
@@ -104,7 +105,10 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
   radius: [{ id: "radius", title: "designSystemRadiusTitle" }],
   shadow: [{ id: "shadow", title: "designSystemShadowTitle" }],
   "z-index": [{ id: "z-index", title: "designSystemZTitle" }],
-  typography: [{ id: "typography", title: "designSystemTypeTitle" }],
+  typography: [
+    { id: "typography", title: "designSystemTypeTitle" },
+    { id: "pill-baseline", title: "designSystemPillBaselineTitle" },
+  ],
   opacity: [{ id: "opacity", title: "designSystemOpacityTitle" }],
   motion: [
     { id: "duration", title: "designSystemMotionDuration" },
@@ -326,24 +330,52 @@ const TYPES = [
 
 export function TypographyPage() {
   return (
-    <DocSection id="typography" title="designSystemTypeTitle">
-      <TokenTable columns={["designSystemColSample", "designSystemColUtility"]}>
-        {TYPES.map((name) => (
-          <TableRow key={name}>
-            <TableCell>
-              <Sample
-                prop={["fontSize", "lineHeight", "fontWeight"]}
-                className={`${name} min-w-40`}
-              >
-                {name}
-              </Sample>
-            </TableCell>
-            <TableCell>
-              <Code>{name}</Code>
-            </TableCell>
-          </TableRow>
+    <>
+      <DocSection id="typography" title="designSystemTypeTitle">
+        <TokenTable columns={["designSystemColSample", "designSystemColUtility"]}>
+          {TYPES.map((name) => (
+            <TableRow key={name}>
+              <TableCell>
+                <Sample
+                  prop={["fontSize", "lineHeight", "fontWeight"]}
+                  className={`${name} min-w-40`}
+                >
+                  {name}
+                </Sample>
+              </TableCell>
+              <TableCell>
+                <Code>{name}</Code>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TokenTable>
+      </DocSection>
+      <PillBaselines />
+    </>
+  );
+}
+
+const PILL_TEXT = ["type-page-title", "type-section-title", "text-sm", "type-meta"] as const;
+
+function PillBaselines() {
+  return (
+    <DocSection id="pill-baseline" title="designSystemPillBaselineTitle">
+      <div className="space-y-4">
+        {PILL_TEXT.map((name) => (
+          <div key={name} className="relative flex items-center gap-4">
+            <div className="heading-pair relative">
+              <span className={`${name} text-foreground`}>People</span>
+              <CountChip className="-mb-1.5">18</CountChip>
+              {/* The guide marks the shared baseline: the digits rest on it, the pill hangs below. */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-destructive"
+              />
+            </div>
+            <Code>{name}</Code>
+          </div>
         ))}
-      </TokenTable>
+      </div>
     </DocSection>
   );
 }
