@@ -5,7 +5,7 @@ import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SearchField } from "@/components/common/search-field";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import type { QueueSearchResult } from "@/lib/queue";
@@ -56,9 +56,9 @@ export function TeamSearch({
         onValueChange={onQuery}
       />
       {!trimmed ? null : searching && results.length === 0 ? (
-        <div className="flex justify-center py-4">
-          <Spinner />
-        </div>
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
       ) : results.length === 0 ? (
         <p className="text-muted-foreground py-2 text-sm">{t("noResultsLabel")}</p>
       ) : (

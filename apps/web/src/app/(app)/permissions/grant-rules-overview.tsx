@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { SearchField } from "@/components/common/search-field";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -64,7 +64,9 @@ export function GrantRulesOverview() {
         />
       </div>
       {loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={4} meta framed />
+        </SkeletonRegion>
       ) : filtered.length === 0 ? (
         <EmptyState art="shield" inline title={t("noGrantRulesYetTitle")} />
       ) : (

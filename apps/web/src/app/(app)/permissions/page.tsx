@@ -15,7 +15,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
@@ -165,7 +165,9 @@ function PermissionsPageContent() {
   const trashPanel = (
     <>
       {trashLoading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={3} trailing framed />
+        </SkeletonRegion>
       ) : deletedRoles.length === 0 ? (
         <EmptyState art="shield" inline title={t("noDeletedRoles")} />
       ) : (
@@ -215,7 +217,9 @@ function PermissionsPageContent() {
       {tab !== "roles" ? null : loadError ? (
         <ContextualError message={loadError} onRetry={() => void load()} />
       ) : loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={5} meta trailing framed />
+        </SkeletonRegion>
       ) : roles.length === 0 ? (
         <EmptyState
           art="people"

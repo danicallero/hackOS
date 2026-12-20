@@ -16,7 +16,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import {
   type FaqItem,
   FaqItemsDisplay,
@@ -76,7 +76,18 @@ export default function SponsorFaqPage() {
 
   if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorFaq")} />;
   if (error) return <ContextualError message={error} onRetry={load} />;
-  if (items === null) return <Spinner className="size-5" />;
+  if (items === null)
+    return (
+      <PageLayout>
+        <PageHeader
+          context={<BackLink href="/enterprises" label={t("enterprises")} />}
+          title={t("sponsorPortalSettings")}
+        />
+        <SkeletonRegion>
+          <SkeletonRows rows={4} meta />
+        </SkeletonRegion>
+      </PageLayout>
+    );
 
   async function save() {
     setSaving(true);

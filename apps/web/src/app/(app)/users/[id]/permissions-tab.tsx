@@ -16,7 +16,7 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -259,7 +259,9 @@ function EnterpriseMemberships({
           onRetry={loadMemberships}
         />
       ) : enterprises === null ? (
-        <Spinner className="size-4" />
+        <SkeletonRegion>
+          <SkeletonRows rows={2} compact />
+        </SkeletonRegion>
       ) : enterprises.length === 0 ? (
         <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
       ) : (

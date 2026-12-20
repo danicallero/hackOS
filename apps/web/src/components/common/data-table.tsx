@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
+import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -26,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -794,10 +794,7 @@ export function DataTable<T>({
                           {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
                             (cellKey) => (
                               <TableCell key={cellKey} className={ROW_CELL}>
-                                <Skeleton className="h-4 w-full max-w-32" />
-                                {skeletonMeta && (
-                                  <Skeleton data-row-meta className="mt-1 h-3 w-2/3 max-w-24" />
-                                )}
+                                <SkeletonCell meta={skeletonMeta} />
                               </TableCell>
                             ),
                           )}
@@ -949,17 +946,7 @@ export function DataTable<T>({
                 <ContextualError message={error.message} onRetry={error.onRetry} />
               </div>
             ) : loading ? (
-              <div className="divide-border divide-y">
-                {Array.from({ length: SKELETON_ROWS }, (_, i) => `mobile-skeleton-${i}`).map(
-                  (rowKey) => (
-                    <div key={rowKey} className="space-y-2 px-2 py-3">
-                      <Skeleton className="h-4 w-3/4" />
-                      <Skeleton className="h-3 w-full max-w-56" />
-                      <Skeleton className="h-3 w-2/3" />
-                    </div>
-                  ),
-                )}
-              </div>
+              <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
             ) : rows.length === 0 ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (

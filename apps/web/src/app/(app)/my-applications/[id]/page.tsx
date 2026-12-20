@@ -22,10 +22,15 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import { SaveStatus } from "@/components/common/save-status";
+import {
+  SkeletonForm,
+  SkeletonProperties,
+  SkeletonRegion,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -475,17 +480,19 @@ export default function MyApplicationDetailPage() {
 
   if (loading) {
     return (
-      <PageLayout aria-busy="true" width="content">
+      <PageLayout width="content">
         <PageHeader
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        <div role="status" className="space-y-4">
-          <span className="sr-only">{t("loading")}</span>
-          <Skeleton className="h-5 w-2/3 max-w-md" />
-          <Skeleton className="h-28 rounded-surface" />
-          <Skeleton className="h-52 rounded-surface" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonProperties rows={3} />
+          </SkeletonSection>
+          <SkeletonSection>
+            <SkeletonForm fields={4} />
+          </SkeletonSection>
+        </SkeletonRegion>
       </PageLayout>
     );
   }

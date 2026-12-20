@@ -45,7 +45,6 @@ vi.mock("@/components/common/section-navigation", () => ({
   ),
 }));
 vi.mock("./shared", () => ({
-  HelpdeskLoading: () => <span>Loading</span>,
   HelpdeskError: ({ retry }: { retry: () => void }) => (
     <button type="button" onClick={retry}>
       Retry profile

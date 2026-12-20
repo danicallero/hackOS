@@ -1,9 +1,8 @@
 "use client";
 
 import { PublicPage } from "@/app/(public)/public-page";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { useNextSteps } from "@/hooks/use-next-steps";
-import { useLocale } from "@/lib/i18n";
 import { ForYouSection } from "./company-step";
 import { ScheduleNowSection, useViewerSchedule } from "./schedule-now-section";
 
@@ -12,17 +11,20 @@ import { ScheduleNowSection, useViewerSchedule } from "./schedule-now-section";
  * program's current and next activities, then the event information.
  */
 export function EventHome() {
-  const { t } = useLocale();
   const next = useNextSteps();
   const schedule = useViewerSchedule();
   const settling = next.loading || (schedule.loading && !schedule.data && !schedule.error);
   return (
     <div className="space-y-8">
       {settling ? (
-        <div className="grid py-24" role="status" aria-busy="true">
-          <Spinner className="mx-auto size-7" />
-          <span className="sr-only">{t("loading")}</span>
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta />
+          </SkeletonSection>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta />
+          </SkeletonSection>
+        </SkeletonRegion>
       ) : (
         <>
           <ForYouSection next={next} />

@@ -33,6 +33,11 @@ import {
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { KpiStrip } from "@/components/common/kpi-strip";
+import {
+  SkeletonChartPanel,
+  SkeletonKpiStrip,
+  SkeletonRegion,
+} from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,7 +47,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
@@ -349,6 +353,12 @@ export function BeforePanels({
       >
         <SortableContext items={renderedKeys} strategy={sizePreservingRectSortingStrategy}>
           <div className="grid items-start gap-4 empty:hidden @3xl:grid-cols-2">
+            {loading && !stats && (
+              <>
+                <SkeletonChartPanel className="loading-delayed" />
+                <SkeletonChartPanel className="loading-delayed" />
+              </>
+            )}
             {renderedKeys.map((key) => (
               <SortablePanel
                 key={key}
@@ -674,7 +684,11 @@ function FunnelKpis({
 }) {
   const { t } = useLocale();
   if (loading && !stats)
-    return <Skeleton className="h-21 rounded-surface" role="status" aria-label={t("loading")} />;
+    return (
+      <SkeletonRegion>
+        <SkeletonKpiStrip />
+      </SkeletonRegion>
+    );
   if (!stats)
     return error ? (
       <ContextualError message={error} onRetry={onRetry} />

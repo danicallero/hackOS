@@ -9,13 +9,13 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { FieldError } from "@/components/common/form-rows";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { Room, RoomAssignments } from "@/lib/queue";
@@ -196,10 +196,9 @@ export function RoomFormPanel({
                 onClearEnterprise={onClearEnterprise}
               />
             ) : (
-              <div aria-busy="true" className="space-y-3">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-full" />
-              </div>
+              <SkeletonRegion>
+                <SkeletonForm fields={1} />
+              </SkeletonRegion>
             )}
           </div>
         )}

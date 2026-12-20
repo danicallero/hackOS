@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import {
   DirectoryCard,
@@ -127,7 +127,9 @@ export function PublicProfileTab({
         onRetry={() => refetch("retry")}
       />
     ) : (
-      <Spinner />
+      <SkeletonRegion>
+        <SkeletonForm fields={4} />
+      </SkeletonRegion>
     );
   }
 

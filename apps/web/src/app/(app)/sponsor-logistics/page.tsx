@@ -6,6 +6,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
 import {
   Select,
@@ -14,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError } from "@/lib/api";
@@ -57,7 +57,12 @@ function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
   const { data, error, refetch } = useMyEnterprises();
 
   if (!data) {
-    if (!error) return <Skeleton className="h-24 w-full" />;
+    if (!error)
+      return (
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
+      );
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
       <ContextualError

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageLayout } from "@/components/common/page-layout";
 import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useLocale } from "@/lib/i18n";
@@ -13,7 +14,7 @@ import { useUrlTab } from "@/lib/url-tab";
 import type { HelpRequest } from "./model";
 import { PublishProfileNotice } from "./publish-profile-notice";
 import { RequestTable } from "./request-list";
-import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "./shared";
+import { HelpdeskError, useHelpdesk } from "./shared";
 
 type RequestView = "help" | "mine";
 const MINE_PATH = "/api/helpdesk/requests/mine";
@@ -89,7 +90,7 @@ export default function HelpdeskPage() {
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
       {resource.loading ? (
-        <HelpdeskLoading />
+        <RequestListLoading />
       ) : resource.data && view ? (
         <RequestTable
           key={view}
@@ -107,7 +108,15 @@ export default function HelpdeskPage() {
     <PageLayout>
       <HelpDeskSectionHeader actions={view === "help" ? <PublishProfileNotice compact /> : null} />
       {profile.error ? <HelpdeskError error={profile.error} retry={profile.reload} /> : null}
-      {view ? content : profile.loading ? <HelpdeskLoading /> : null}
+      {view ? content : profile.loading ? <RequestListLoading /> : null}
     </PageLayout>
+  );
+}
+
+function RequestListLoading() {
+  return (
+    <SkeletonRegion>
+      <SkeletonRows rows={5} meta />
+    </SkeletonRegion>
   );
 }

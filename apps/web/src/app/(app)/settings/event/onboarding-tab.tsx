@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,7 +68,12 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         onRetry={settings.reload}
       />
     );
-  if (!form || !stored) return <Spinner className="size-5" />;
+  if (!form || !stored)
+    return (
+      <SkeletonRegion>
+        <SkeletonRows rows={5} meta />
+      </SkeletonRegion>
+    );
 
   function patchStep(step: OnboardingStep, patch: Partial<SettingsForm["steps"][OnboardingStep]>) {
     setForm((current) => {

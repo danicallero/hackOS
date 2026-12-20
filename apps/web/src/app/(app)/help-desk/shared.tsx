@@ -4,7 +4,6 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -78,21 +77,6 @@ export function HelpdeskError({
 }) {
   const { t } = useLocale();
   return <ContextualError message={apiErrorText(error, t, t(fallback))} onRetry={retry} />;
-}
-export function HelpdeskLoading() {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), 300);
-    return () => window.clearTimeout(timer);
-  }, []);
-  if (!visible) return null;
-  return (
-    <div className="space-y-4" aria-busy="true">
-      {[1, 2, 3].map((n) => (
-        <Skeleton key={n} className="h-24 w-full" />
-      ))}
-    </div>
-  );
 }
 export function TopicsPicker({
   value,

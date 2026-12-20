@@ -6,7 +6,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { KeyFacts } from "@/components/common/record-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/common/skeletons";
 import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -112,7 +112,10 @@ export function ReviewList({
         <ContextualError key={error.message} {...error} />
       ))}
       {loading && items.length === 0 ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonToolbar filters={0} />
+          <SkeletonRows rows={4} meta />
+        </SkeletonRegion>
       ) : items.length === 0 ? (
         failed.length === 0 && <EmptyState art="list" inline title={t("nothingToReview")} />
       ) : (
