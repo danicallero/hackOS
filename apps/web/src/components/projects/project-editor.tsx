@@ -38,6 +38,7 @@ import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 import { projectsTitle } from "@/lib/nav";
+import { projectCoverUrl } from "@/lib/project-assets";
 import { useSessionContext } from "@/lib/session";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
@@ -49,9 +50,11 @@ import { ProjectVideo } from "./project-video";
 export function ProjectEditor({
   project: initialProject,
   staff = false,
+  reviewAction,
 }: {
   project: NativeProject;
   staff?: boolean;
+  reviewAction?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const { can, canAny } = useSessionContext();
@@ -295,6 +298,7 @@ export function ProjectEditor({
   const header = (
     <ProjectRecordHeader
       name={name || project.name}
+      image={projectCoverUrl(project.files)}
       back={
         staff
           ? {
@@ -312,8 +316,9 @@ export function ProjectEditor({
       }
       primaryAction={submitAction ?? editAction}
       secondaryActions={
-        returnAction || (submitAction && editAction) ? (
+        reviewAction || returnAction || (submitAction && editAction) ? (
           <>
+            {reviewAction}
             {returnAction}
             {submitAction && editAction}
           </>

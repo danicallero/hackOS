@@ -29,6 +29,7 @@ export default function ChallengesPage() {
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("challenges", companyId));
     return <AccessDenied ask={t("challenges")} />;
   }
+
   return (
     <PageLayout>
       <StaffChallengeList
@@ -46,7 +47,11 @@ function useLinkedCompany(): number | undefined {
   const requested = Number(useSearchParams().get("company")) || undefined;
   const [companyId] = useState(requested);
   useEffect(() => {
-    if (requested) router.replace("/challenges", { scroll: false });
+    if (requested) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("company");
+      router.replace(`/challenges${params.size ? `?${params}` : ""}`, { scroll: false });
+    }
   }, [requested, router]);
   return companyId;
 }

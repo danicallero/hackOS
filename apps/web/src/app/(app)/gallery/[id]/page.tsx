@@ -4,7 +4,7 @@ import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/projec
 import { ProjectRecordActions } from "@/components/projects/project-record-actions";
 import { ApiError } from "@/lib/api";
 import { INDEXABLE_ROBOTS, SITE_URL } from "@/lib/metadata";
-import { projectAssetUrl } from "@/lib/project-assets";
+import { projectAssetUrl, projectCoverUrl } from "@/lib/project-assets";
 import { shareMetadata } from "@/lib/share-card";
 import { galleryProject } from "../data";
 import { GalleryRefresh } from "../gallery-refresh";
@@ -60,6 +60,7 @@ export default async function ProjectGalleryPage({ params }: { params: Promise<{
         header={
           <ProjectRecordHeader
             name={project.name}
+            image={projectCoverUrl(project.files)}
             back={{ href: "/gallery", label: copy.projectGallery }}
             edition={project.edition?.name}
             primaryAction={

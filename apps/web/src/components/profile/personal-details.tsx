@@ -75,15 +75,13 @@ function valuesFromMe(me: Me): Values {
  * silently clobbered back to "" by Radix's hidden native-select sync.
  */
 /** Onboarding shows the identity fields and the dietary answer as separate steps. */
-export type PersonalDetailsPart = "all" | "identity" | "dietary" | "account" | "preferences";
+export type PersonalDetailsPart = "all" | "identity" | "dietary";
 
 /** Which blocks a part shows: the photo and names, language and shirt size, the dietary answer. */
 const SHOWS = {
   all: { who: true, prefs: true, dietary: true },
   identity: { who: true, prefs: true, dietary: false },
   dietary: { who: false, prefs: false, dietary: true },
-  account: { who: true, prefs: false, dietary: false },
-  preferences: { who: false, prefs: true, dietary: true },
 } as const;
 
 export function PersonalDetails({

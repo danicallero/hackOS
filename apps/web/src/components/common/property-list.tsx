@@ -1,11 +1,15 @@
 "use client";
 
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { Children, type ReactNode, useId, useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/textarea";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -22,6 +26,7 @@ const UNDO_MS = 6_000;
 export function PropertyList({
   title,
   fold = true,
+  stacked = false,
   className,
   children,
 }: {
@@ -29,6 +34,8 @@ export function PropertyList({
   title: string;
   /** Narrow screens show the first three rows and a "Show all" control. */
   fold?: boolean;
+  /** Stack labels above values when a property contains rich content. */
+  stacked?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -38,13 +45,18 @@ export function PropertyList({
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
-      <dl className="grid grid-cols-[fit-content(160px)_minmax(0,1fr)] gap-x-4">
+      <dl
+        className={cn(
+          "grid gap-x-4",
+          stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
+        )}
+      >
         {rows.map((row, index) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
             key={index}
             className={cn(
-              "col-span-2 grid grid-cols-subgrid",
+              stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
               folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
             )}
           >
@@ -202,72 +214,89 @@ export function SelectProperty({
   );
 }
 
-/** A one-line text value edited in a popover: Enter saves, Esc cancels. */
+/** Text values are edited in their row; Enter saves a single line and Escape cancels. */
 export function TextProperty({
   label,
   value,
   onSave,
   disabled,
   maxLength,
+  multiline = false,
 }: {
   label: string;
   value: string | null;
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
   maxLength?: number;
+  multiline?: boolean;
 }) {
   const { t } = useLocale();
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
   const { pending, save } = useImmediateSave(label, value, onSave);
   if (disabled) return <Property label={label}>{value}</Property>;
+  const control = {
+    id,
+    value: draft,
+    maxLength,
+    autoFocus: true,
+    disabled: pending,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setDraft(event.target.value),
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setEditing(false);
+      }
+    },
+  };
   return (
     <>
-      <Label>{label}</Label>
+      <Label htmlFor={editing ? id : undefined}>{label}</Label>
       <dd className="min-w-0">
-        <Popover
-          open={open}
-          onOpenChange={(next) => {
-            if (next) setDraft(value ?? "");
-            setOpen(next);
-          }}
-        >
-          <PopoverTrigger asChild>
-            <ValueTrigger pending={pending} aria-label={`${label}: ${value ?? ""}`}>
-              {value}
-            </ValueTrigger>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-72 space-y-2 p-3">
-            <form
-              className="space-y-2"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const next = draft.trim() || null;
-                if (await save(next)) setOpen(false);
-              }}
+        {editing ? (
+          <form
+            className="flex min-w-0 items-start gap-1"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (await save(draft.trim() || null)) setEditing(false);
+            }}
+          >
+            {multiline ? <Textarea {...control} rows={3} /> : <Input {...control} />}
+            <IconButton
+              type="submit"
+              size="icon-xs"
+              className="size-control-xs"
+              variant="ghost"
+              label={t("save")}
+              loading={pending}
             >
-              <label htmlFor={id} className="text-muted-foreground text-meta">
-                {label}
-              </label>
-              <Input
-                id={id}
-                value={draft}
-                maxLength={maxLength}
-                autoFocus
-                onChange={(event) => setDraft(event.target.value)}
-              />
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                  {t("cancel")}
-                </Button>
-                <Button type="submit" loading={pending}>
-                  {t("save")}
-                </Button>
-              </div>
-            </form>
-          </PopoverContent>
-        </Popover>
+              <FloppyDiskIcon aria-hidden="true" className="size-5" />
+            </IconButton>
+            <IconButton
+              size="icon-xs"
+              className="size-control-xs"
+              variant="ghost"
+              label={t("undo")}
+              disabled={pending}
+              onClick={() => setDraft(value ?? "")}
+            >
+              <ArrowCounterClockwiseIcon aria-hidden="true" className="size-5" />
+            </IconButton>
+          </form>
+        ) : (
+          <ValueTrigger
+            pending={pending}
+            aria-label={`${label}: ${value ?? ""}`}
+            onClick={() => {
+              setDraft(value ?? "");
+              setEditing(true);
+            }}
+          >
+            {multiline && value ? <span className="whitespace-pre-wrap">{value}</span> : value}
+          </ValueTrigger>
+        )}
       </dd>
     </>
   );

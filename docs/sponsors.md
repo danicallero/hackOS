@@ -79,8 +79,10 @@ makes only those companies' rows editable. A host passes `header` to put the ins
 (secondary actions) and the add button (primary action) in its heading (without it they sit in the toolbar). Everyone
 uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
 (`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside
-the title. `?company=<id>` opens either sheet filtered by a company, linked from
-the company summary for sponsor managers.
+the title. Staff do not get redirected out of the Challenges view: holders of
+`sponsors:manage`, `queue:admin` or `challenges:manage` use the shared sheet
+there, as do sponsor managers. `?company=<id>` opens either sheet filtered by
+a company, linked from the company summary for sponsor managers.
 
 | Spreadsheet column | Field | Edited |
 |---|---|---|

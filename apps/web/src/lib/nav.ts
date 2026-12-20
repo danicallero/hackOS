@@ -15,7 +15,6 @@ import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
-import { LifebuoyIcon } from "@phosphor-icons/react/dist/ssr/Lifebuoy";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
@@ -552,6 +551,7 @@ export const WORKSPACES: Workspace[] = [
         // Owner decision 2: a representative keeps one portal scoped to their
         // company (H55, H71, H72); staff reach each view from its object.
         title: "sponsorLogistics",
+        navTitle: "navCompanyPortal",
         href: "/sponsor-logistics",
         icon: PackageIcon,
         anyCapability: [],
@@ -626,13 +626,6 @@ export const WORKSPACES: Workspace[] = [
         href: "/tv/control",
         icon: TelevisionSimpleIcon,
         capability: CAPABILITIES.TV_CONTROL,
-      },
-      {
-        title: "navHelpCoverage",
-        href: "/help-desk/coverage",
-        icon: LifebuoyIcon,
-        activePaths: ["/help-desk/hours"],
-        capability: CAPABILITIES.HELPDESK_COVERAGE,
       },
     ],
   },

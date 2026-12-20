@@ -665,7 +665,7 @@ specimens are `/design-system`: a documentation site with a left sidebar
 page" list. Patterns holds one view per template (T1 Index to T6 Live console);
 geometry lives in `styles/surfaces.css`. Below `lg`, navigation starts collapsed behind a Browse disclosure; its search and links open on demand and a selection closes it.
 
-`/design-system` is the single reference for tokens and components. Foundations
+Application records place their open or closed state immediately beside the title through `PageHeader`’s `titleState`. Record properties edit text in place using `TextProperty`; save and revert icons stay visible during editing, Enter saves single-line text and Escape cancels. Multiline text keeps Enter for newlines. `/design-system` is the single reference for tokens and components. Foundations
 list every token with its swatch, name, utility class and the value the browser
 resolves, light and dark side by side, so a token changed in CSS needs no edit
 here. Foundations opens with Principles: the product rules from this document

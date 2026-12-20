@@ -294,3 +294,45 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   await expect.poll(() => submissions).toBe(1);
   await expect(submit).toHaveCount(0);
 });
+
+test("a review reader chooses the challenge from the project record", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    if (path === "/api/me")
+      return route.fulfill({
+        json: {
+          ...shellUser,
+          capabilities: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.QUEUE_ADMIN],
+        },
+      });
+    if (path === "/api/repos/10") return route.fulfill({ json: { ...base, canEdit: false } });
+    if (path === "/api/projects/form")
+      return route.fulfill({ json: { version: 1, template: fields, sections: [] } });
+    if (path === "/api/queue/reviews")
+      return route.fulfill({
+        json: {
+          reviews: [
+            { entryId: 7, repoId: 10, challengeTitle: "Best hack" },
+            { entryId: 8, repoId: 10, challengeTitle: "Sustainability" },
+            { entryId: 9, repoId: 11, challengeTitle: "Another project" },
+          ],
+          total: 3,
+        },
+      });
+    return route.fulfill({ json: { items: [], unreadCount: 0 } });
+  });
+  await page.goto("/projects/10");
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Best hack" })).toHaveAttribute(
+    "href",
+    "/queue/reviews/7",
+  );
+  await expect(page.getByRole("menuitem", { name: "Sustainability" })).toHaveAttribute(
+    "href",
+    "/queue/reviews/8",
+  );
+  await expect(page.getByRole("menuitem", { name: "Another project" })).toHaveCount(0);
+  await page.screenshot({ path: ".screenshots/project-reviews.png" });
+});

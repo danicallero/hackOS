@@ -60,7 +60,7 @@ export function QrCode({
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full"
+                  className="w-fit min-w-32"
                   onClick={() => {
                     void copyToClipboard(value);
                   }}

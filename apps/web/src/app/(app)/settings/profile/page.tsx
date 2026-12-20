@@ -41,6 +41,7 @@ const LEGACY_TABS: Record<string, ProfileTabId> = {
   // The help desk settings live under Mentoring (H61).
   "help-desk": "mentoring",
   personal: "account",
+  preferences: "account",
 };
 
 /**
@@ -66,9 +67,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
   function body(id: ProfileSectionId) {
     switch (id) {
       case "personal":
-        return <PersonalDetails part="account" onDirtyChange={onDirtyChange} />;
-      case "prefs":
-        return <PersonalDetails part="preferences" onDirtyChange={onDirtyChange} />;
+        return <PersonalDetails part="all" onDirtyChange={onDirtyChange} />;
       case "public":
         return me.hasEventAccess ? <PublicProfileCard onDirtyChange={onDirtyChange} /> : null;
       case "mentor":
@@ -127,16 +126,27 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
 
   return (
     <SettingsLayout
-      wide={shown.id === "public"}
+      wide={shown.id === "public" || shown.id === "account" || shown.id === "wallet"}
       title={t("myProfile")}
       groups={groups}
       active={active?.id ?? null}
       indexHref="/settings/profile"
     >
       {/* Keyed so a section's draft never survives into another. */}
-      <SettingsSections key={shown.id}>
-        {shown.sections.map((section) => (
-          <ProfilePart key={section.id} title={section.title && t(section.title)}>
+      <SettingsSections
+        key={shown.id}
+        className={
+          shown.id === "account" || shown.id === "wallet"
+            ? "@3xl/settings:grid @3xl/settings:grid-cols-2 @3xl/settings:gap-6 @3xl/settings:space-y-0"
+            : undefined
+        }
+      >
+        {shown.sections.map((section, index) => (
+          <ProfilePart
+            key={section.id}
+            wide={index === 0 && (shown.id === "account" || shown.id === "wallet")}
+            title={section.title && t(section.title)}
+          >
             {body(section.id)}
           </ProfilePart>
         ))}
@@ -150,13 +160,25 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
  * wide content (passes, the share image, device lists), so they keep the
  * section's full width and one left edge instead of an annotation column.
  */
-function ProfilePart({ title, children }: { title?: string; children: React.ReactNode }) {
+function ProfilePart({
+  title,
+  children,
+  wide = false,
+}: {
+  title?: string;
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
   const id = useId();
   return (
     <section
       aria-labelledby={title ? id : undefined}
       data-enter=""
-      className="min-w-0 space-y-3 border-t pt-6 first:border-t-0 first:pt-0"
+      className={
+        wide
+          ? "min-w-0 space-y-3 border-t pt-6 first:border-t-0 first:pt-0 @3xl/settings:col-span-2"
+          : "min-w-0 space-y-3 border-t pt-6 first:border-t-0 first:pt-0"
+      }
     >
       {title && (
         <h3 id={id} className="font-semibold text-sm">

@@ -10,8 +10,8 @@ const holding =
 describe("object views (object-first IA, H8)", () => {
   it("opens the requested view only when the caller holds one of its capabilities", () => {
     const views = allowedViews(PEOPLE_VIEWS, holding(CAPABILITIES.ACCREDIT_SCAN));
-    expect(views.map((view) => view.id)).toEqual(["all", "accreditation"]);
-    expect(resolveView(views, "accreditation")?.id).toBe("accreditation");
+    expect(views.map((view) => view.id)).toEqual(["all"]);
+    expect(resolveView(views, "accreditation")?.id).toBe("all");
     expect(resolveView(views, "certificates")?.id).toBe("all");
   });
 
@@ -24,7 +24,6 @@ describe("object views (object-first IA, H8)", () => {
   it("gives each view its own address, the first one bare", () => {
     expect(PEOPLE_VIEWS.map((view) => view.href)).toEqual([
       "/users",
-      "/users?view=accreditation",
       "/users?view=presence",
       "/users?view=hours",
       "/users?view=certificates",

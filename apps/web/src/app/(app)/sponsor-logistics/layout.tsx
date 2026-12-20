@@ -27,8 +27,8 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
   );
 
   if (me && !current) return <AccessDenied ask={t("sponsorLogistics")} />;
-  // Staff work on each object in its own home (object-first IA); the portal is the company's.
-  if (current?.scope === "all") redirect(staffHomeHref(current.tab, companyParam));
+  if (current?.scope === "all" && current.tab !== "challenges")
+    redirect(staffHomeHref(current.tab, companyParam));
 
   return (
     <PageLayout>
