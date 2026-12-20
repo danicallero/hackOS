@@ -540,7 +540,7 @@ readable at 500 px wide, with no description paragraph, feature list or domain.
 **Summary: components are defined in [`docs/ui-standard.md`](./ui-standard.md)
 (the contract) §3. In short: `PageSection` is the only titled section,
 `Surface` the only bordered box (an independent object), overlays the only
-elevated layer; no box inside a box.**
+elevated layer; a box inside a box is rarely needed.**
 
 Choose layout and spacing first; a box needs a bounded unit to justify it.
 Never put a bordered box around every member or challenge inside another
@@ -748,11 +748,14 @@ change its height.
 - **A background failure is not a layout event.** An error that arrives
   without user action is reported where it does not move content (toast, or a
   slot reserved for it), not inserted above the page.
-- **One boundary between neighbours.** A bordered box is never inside another
-  bordered box (§3). Two adjacent elements share one hairline: a `divide-y`
-  list or a last row inside a frame does not also carry `border-b`, and a
-  section's `border-t` does not stack on the previous section's `border-b`.
-  A disclosure inside a card is open with a top hairline, not a second box.
+- **One boundary between neighbours (hard rule).** Two adjacent elements share
+  one hairline: a `divide-y` list or a last row inside a frame does not also
+  carry `border-b`, and a section's `border-t` does not stack on the previous
+  section's `border-b`.
+- **Box inside a box (advice).** Prefer spacing and one hairline to a second
+  frame (§3), for example a disclosure inside a card open with a top hairline.
+  A nested box is fine when it marks an independent or selectable object (a
+  preview, a code sample, a chosen option) and removing it would lose that.
 
 ### Form builders and selection groups
 
