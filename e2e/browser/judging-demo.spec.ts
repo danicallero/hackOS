@@ -41,7 +41,8 @@ for (const fields of [template, []]) {
       page.locator(judgingAnchorSelector(anchor, entryId)).filter({ visible: true });
 
     await page.goto("/judging");
-    await page.getByRole("link", { name: "Practice with a demo" }).click();
+    await at(JUDGING_ANCHORS.viewProject).click();
+    await page.getByRole("menuitem", { name: "Practice with a demo" }).click();
     // The first visit compiles the route.
     await expect(page).toHaveURL(/\/judging\/demo\?form=room$/, { timeout: 20_000 });
     await expect(at(JUDGING_ANCHORS.demoBanner)).toBeVisible();
@@ -63,6 +64,7 @@ for (const fields of [template, []]) {
     await at(JUDGING_ANCHORS.start, 1).click();
     await next("viewProject");
     await at(JUDGING_ANCHORS.viewProject).click();
+    await page.getByRole("menuitemcheckbox", { name: "View project", exact: true }).click();
     await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Orballo reads the rain gauges");
     if (fields.length > 0)
       await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("What did you learn?");

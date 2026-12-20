@@ -1,8 +1,8 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H22/H24: the narrow directory must expose every operational state before drill-down.
-test("logistics directory keeps mixed states visible on narrow screens", async ({ page }) => {
+// H22/H24: the narrow directory must expose each person's operational state before drill-down.
+test("logistics directory keeps each state visible on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
@@ -35,11 +35,34 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
               eventAccess: false,
               present: true,
             },
+            {
+              userId: 23,
+              name: "Sam",
+              surname: "Okafor",
+              email: "sam@example.test",
+              badgeId: "B-1025",
+              confirmed: true,
+              eventAccess: true,
+              present: true,
+            },
           ],
         },
       });
     }
     if (path === "/api/presence/hours") return route.fulfill({ json: [] });
+    if (path === "/api/users/22/card") {
+      return route.fulfill({
+        json: {
+          id: 22,
+          name: "Alex",
+          surname: "Rivera",
+          image: null,
+          badgeId: "B-1024",
+          visibleRoleName: null,
+          confirmedSpot: false,
+        },
+      });
+    }
     if (path === "/api/presence/timeline/22") {
       return route.fulfill({
         json: {
@@ -72,8 +95,12 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
   await page.goto("/users?view=accreditation");
   const person = page.getByRole("link", { name: /Alex Rivera/ });
   await expect(person).toBeVisible();
-  for (const label of ["No event access", "Inside"]) {
-    const state = person.getByText(label, { exact: true });
+  // One state per row: missing event access outranks being inside.
+  for (const [name, label] of [
+    [/Alex Rivera/, "No event access"],
+    [/Sam Okafor/, "Inside"],
+  ] as const) {
+    const state = page.getByRole("link", { name }).getByText(label, { exact: true });
     await expect(state).toBeVisible();
     const bounds = await state.boundingBox();
     expect(bounds).not.toBeNull();
@@ -81,6 +108,6 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390);
   }
   await person.click();
-  await expect(page).toHaveURL(/\/logistics\/presence\/22$/);
+  await expect(page).toHaveURL(/\/users\/22\?tab=attendance$/);
   await expect(page.getByRole("heading", { name: "Alex Rivera", exact: true })).toBeVisible();
 });

@@ -43,7 +43,7 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
   await cookies.locator("button").first().click();
   const header = page
     .locator("header")
-    .filter({ has: page.getByRole("heading", { name: "Users", exact: true }) });
+    .filter({ has: page.getByRole("heading", { name: "People", exact: true }) });
   const actions = header.locator('[data-slot="action-group"]');
   const more = actions.getByRole("button", { name: "More actions", exact: true });
   await expect(actions.getByRole("button")).toHaveCount(2);

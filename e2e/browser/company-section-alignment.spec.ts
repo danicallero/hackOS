@@ -71,6 +71,15 @@ for (const state of ["ready", "error", "loading"] as const) {
   test(`company headings share one rule while ${state} (H73)`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openCompany(page, state);
+    // Sections rise 4 px once as they arrive (docs/ui-standard.md §5); measure the settled layout.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+          .map((animation) => animation.finished),
+      ),
+    );
     const rules = await page.evaluate(() =>
       [document.querySelector("main section h2")?.textContent ?? "", "Members"].map((title) => {
         const heading = [...document.querySelectorAll("main section h2")].find(
