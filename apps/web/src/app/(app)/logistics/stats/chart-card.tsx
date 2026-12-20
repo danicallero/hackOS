@@ -1,6 +1,7 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSimple";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { ChartLineIcon } from "@phosphor-icons/react/dist/csr/ChartLine";
@@ -9,11 +10,11 @@ import { GlobeHemisphereWestIcon } from "@phosphor-icons/react/dist/csr/GlobeHem
 import { useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
-import { type StatTone, statToneSurfaceClass } from "@/components/common/stat-card";
+import type { StatTone } from "@/components/common/stat-card";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { CityGlobe } from "./city-globe";
+import { StatPanel } from "./stat-panel";
 import { StatsChart, type StatsChartDatum, type StatsChartType } from "./stats-chart";
 
 const FULLSCREEN_CHART_HEIGHT = "clamp(320px, calc(100dvh - 12rem), 900px)";
@@ -69,9 +70,7 @@ export function ChartCard({
   chartType,
   onChartTypeChange,
   tone = "neutral",
-  icon,
   state,
-  className,
   allowGlobe = false,
 }: {
   title: string;
@@ -80,9 +79,7 @@ export function ChartCard({
   onChartTypeChange?: (chartType: StatsChartType) => void;
   allowGlobe?: boolean;
   tone?: StatTone;
-  icon?: PhosphorIcon;
   state?: React.ReactNode;
-  className?: string;
 }) {
   const { t } = useLocale();
   const [expanded, setExpanded] = useState(false);
@@ -109,11 +106,10 @@ export function ChartCard({
   );
   return (
     <>
-      <SectionCard
+      <StatPanel
         title={title}
-        icon={icon}
         state={state}
-        className={cn("h-full", statToneSurfaceClass[tone], className)}
+        tone={tone}
         action={
           <div className="flex items-center gap-2">
             {typeSelect}
@@ -135,7 +131,7 @@ export function ChartCard({
         ) : (
           <StatsChart data={plotted} type={shownType} title={title} note={singlesNote} />
         )}
-      </SectionCard>
+      </StatPanel>
       <Modal
         open={expanded}
         onOpenChange={setExpanded}
