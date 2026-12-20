@@ -12,6 +12,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
@@ -461,9 +462,9 @@ export function FieldEditor({
               </div>
               {field.retention_mode === "anonymous_audit" && (
                 <>
-                  <p role="alert" className="text-destructive text-pretty text-sm">
+                  <FieldError className="pb-0 text-pretty">
                     {t("anonymousAuditRetentionWarning")}
-                  </p>
+                  </FieldError>
                   <div className="space-y-1.5">
                     <Label htmlFor={`audit-dimension-${uid}`}>
                       {t("anonymousAuditDimensionLabel")}

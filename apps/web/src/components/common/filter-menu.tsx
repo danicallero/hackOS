@@ -24,6 +24,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -321,7 +322,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           aria-hidden="true"
           className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
         />
-        <input
+        <Input
           data-filter-search
           type="search"
           value={query}
@@ -343,7 +344,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
               event.stopPropagation();
             }
           }}
-          className="border-input bg-background placeholder:text-muted-foreground h-control w-full rounded-control border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pr-2 pl-8 text-sm [&::-webkit-search-cancel-button]:appearance-none"
         />
       </div>
     </div>

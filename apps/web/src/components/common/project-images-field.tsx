@@ -11,6 +11,7 @@ import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
@@ -231,11 +232,7 @@ export function ProjectImagesField({
           if (event.target.files?.length) void upload(event.target.files);
         }}
       />
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="pb-0">{error}</FieldError>}
     </div>
   );
 }

@@ -3,12 +3,15 @@
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
+import { StatsChart } from "@/app/(app)/logistics/stats/stats-chart";
+import { ChartPanel, type PanelTone } from "@/components/common/chart-panel";
 import { CompanyMark } from "@/components/common/company-mark";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { Markdown } from "@/components/common/markdown";
 import { QrCode } from "@/components/common/qr-code";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
+import { StatusBadge } from "@/components/common/status-badge";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -24,7 +27,8 @@ import {
 } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { type ComponentDoc, Preview } from "./doc-kit";
-import { SAMPLE_PEOPLE } from "./samples";
+import { PANEL_TONES, union } from "./doc-props";
+import { SAMPLE_BY_ROLE, SAMPLE_PEOPLE } from "./samples";
 
 export const USER_AVATAR_DOC: ComponentDoc = {
   purpose: "dsDocUserAvatarPurpose",
@@ -325,4 +329,82 @@ export const SECTION_RECORDS_DOC: ComponentDoc = {
     { do: { text: "dsDocSectionRecordsDo1" }, dont: { text: "dsDocSectionRecordsDont1" } },
   ],
   related: ["skeleton", "empty-state", "stale-data-notice"],
+};
+
+function ChartPanelDemo({ empty = false, tone }: { empty?: boolean; tone?: PanelTone }) {
+  const { t } = useLocale();
+  const [type, setType] = useState<"bar" | "pie" | "line">("bar");
+  const title = t("designSystemSampleByRole");
+  return (
+    <ChartPanel
+      title={title}
+      tone={tone}
+      state={
+        tone && tone !== "neutral" ? (
+          <StatusBadge tone={tone}>{t("designSystemSampleStatus")}</StatusBadge>
+        ) : undefined
+      }
+      empty={empty ? t("noDistributionData") : null}
+      types={[
+        { value: "bar", label: t("chartTypeBar") },
+        { value: "pie", label: t("chartTypePie") },
+        { value: "line", label: t("chartTypeLine") },
+      ]}
+      type={type}
+      onTypeChange={(next) => setType(next as typeof type)}
+      onExport={() => {}}
+      className="w-full max-w-md"
+    >
+      <StatsChart data={SAMPLE_BY_ROLE} type={type} title={title} />
+    </ChartPanel>
+  );
+}
+
+export const CHART_PANEL_DOC: ComponentDoc = {
+  purpose: "dsDocChartPanelPurpose",
+  usage: "dsDocChartPanelUsage",
+  accessibility: "dsDocChartPanelA11y",
+  preview: (
+    <Preview>
+      <ChartPanelDemo />
+    </Preview>
+  ),
+  variantNotes: [
+    { label: "neutral", text: "dsDocChartPanelToneNeutral" },
+    {
+      label: PANEL_TONES.filter((tone) => tone !== "neutral").join(" · "),
+      text: "dsDocChartPanelTone",
+    },
+  ],
+  variants: (
+    <Preview>
+      <ChartPanelDemo tone="warning" />
+    </Preview>
+  ),
+  states: (
+    <Preview>
+      <ChartPanelDemo empty />
+    </Preview>
+  ),
+  props: [
+    { name: "title", type: "string", description: "dsPropChartPanelTitle", required: true },
+    { name: "state", type: "ReactNode", description: "dsPropChartPanelState" },
+    {
+      name: "tone",
+      type: union(PANEL_TONES.map((tone) => `"${tone}"`)),
+      default: '"neutral"',
+      description: "dsPropChartPanelTone",
+    },
+    {
+      name: "types, type, onTypeChange",
+      type: "ChartPanelType[]",
+      description: "dsPropChartPanelTypes",
+    },
+    { name: "series", type: "{ name; shown; toggle }[]", description: "dsPropChartPanelSeries" },
+    { name: "onExport", type: "() => void", description: "dsPropChartPanelExport" },
+    { name: "empty", type: "string | null", description: "dsPropChartPanelEmpty" },
+    { name: "children", type: "ReactNode", description: "dsPropChartPanelChildren" },
+  ],
+  guidelines: [{ do: { text: "dsDocChartPanelDo1" }, dont: { text: "dsDocChartPanelDont1" } }],
+  related: ["dropdown-menu", "empty-state", "status-badge"],
 };

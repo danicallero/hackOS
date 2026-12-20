@@ -7,6 +7,7 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { FieldError } from "@/components/common/form-rows";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -145,9 +146,9 @@ export function RoomFormPanel({
             }}
           />
           {nameError && (
-            <p id="room-form-name-error" className="text-destructive text-sm" role="alert">
+            <FieldError id="room-form-name-error" className="pb-0">
               {t("roomNameRequired")}
-            </p>
+            </FieldError>
           )}
         </div>
 
