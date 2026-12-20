@@ -124,20 +124,20 @@ return to the public landing.
 
 ### Work workspaces (`WORKSPACES`)
 
-Eight capability-gated groups. A workspace renders only when at least one of
+Six capability-gated groups, ordered by when organisers need them: people,
+the live event, programme, sponsors, oversight and, last, configuration. Each
+nav item and its page `h1` share one name. A workspace renders only when at least one of
 its items is visible; each visible item still checks its own capability so a
 workspace never over-grants access.
 
 | Workspace | Items | Visible when |
 | --- | --- | --- |
-| Applications | Applications | `applications:review`, `applications:decide`, or `applications:manage` |
-| Projects | Projects, Project form | Projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association; Project form: `projects:edit` |
-| Live judging | Queue operations (tabs: All rooms overview · Judging queues · Room configuration), Judging, Reviews | `queue:operate`, `queue:admin`, `judge:panel`, an assigned-judge association (Judging); The Room configuration tab is `queue:admin` only — a sponsor rep routes their queues to their pooled rooms from Queue operations' Queues tab, not from room administration |
-| Logistics | Accreditations (tabs: Overview · People · Attendance hours · Certificates), Activities, RSVP and diets, Logistics stats | Accreditations: `accredit:scan`, `presence:scan`, `presence:manage` or `logistics:stats`; Activities: `activity:scan` or `logistics:stats`; RSVP and diets: `logistics:stats` or `meal-plans:export`; Logistics stats: `logistics:stats`. Scanning lives in the mobile app ([logistics-web.md](./logistics-web.md)) |
+| People | Users, Applications, Manage projects | Users: `users:read`; Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `judge:panel`, or an assigned-judge/sponsor-rep association (the project form lives in Event settings, `projects:edit`) |
+| During the event | Accreditations (tabs: Overview, People, Attendance hours, Certificates), Activities, RSVP and diets, Queue operations (tabs: All rooms overview, Judging queues, Room configuration), Judging desk, Results | Accreditations: `accredit:scan`, `presence:scan`, `presence:manage` or `logistics:stats`; Activities: `activity:scan` or `logistics:stats`; RSVP and diets: `logistics:stats` or `meal-plans:export`; Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only; a sponsor rep routes their queues to their pooled rooms from the Queues tab); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Results: `queue:admin` or a sponsor-rep association. Scanning lives in the mobile app ([logistics-web.md](./logistics-web.md)) |
 | Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage`. Representatives without the staff view book their hours from Logistics; `/schedule` takes them there (H68) |
 | Sponsors | Enterprises, Logistics (`/sponsor-logistics`), Company tags (`/company-tags`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Logistics: any of the three; see [Sponsor logistics](#sponsor-logistics); Company tags: `sponsors:manage` only — reps see their company's tags in its Tags section, #935; Sponsor FAQ: the `sponsors:manage` editor; reps read it on their company's page, H58, and `/sponsor-faq` sends them there) |
-| Event setup (`Configuración` in es/gl) | Event settings, Libraries | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab |
-| Access and audit | Users, Permissions, Reports, Audit log | `users:read`, `permissions:manage`, `users:write` or `projects:edit` (Reports), `audit:read` |
+| Oversight | Stats, Reports, Audit log | Stats: `logistics:stats`, `statistics:manage` or a shared Statistics panel; Reports: `users:write` or `projects:edit`; Audit log: `audit:read` |
+| Event setup (`Configuración` in es/gl) | Event settings, Libraries, Roles | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles (`/permissions`): `permissions:manage` |
 
 #### Sponsor logistics
 

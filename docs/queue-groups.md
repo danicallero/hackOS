@@ -330,7 +330,7 @@ rooms working one shared queue are a single card.
 Per `docs/DESIGN.md` §7 (additive capability-gated workspaces, no new
 top-level areas) and §5 (sub-views are a `TabBar`, not another nav item),
 queue management is **not** a new destination. Queue operations (`/queue`,
-Live judging workspace) carries a two-tab `TabBar` — two projections of one
+During the event workspace) carries a two-tab `TabBar` — two projections of one
 thing:
 
 - **Rooms** — the room-keyed cards that were already there: live queue,

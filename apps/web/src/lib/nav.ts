@@ -15,6 +15,7 @@ import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
+import { LightningIcon } from "@phosphor-icons/react/dist/ssr/Lightning";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
@@ -447,16 +448,23 @@ export const PERSONAL_NAV: NavItem[] = [
 ];
 
 /**
- * Additive work area (audit §3.2). Each workspace groups pages that belong
- * to one domain instead of listing them as globally weighted sidebar items;
- * a workspace is visible whenever at least one of its items is.
+ * Additive work area (audit §3.2), ordered by when organisers need it: people
+ * first, the live event next, configuration last. A workspace is visible
+ * whenever at least one of its items is.
  */
 export const WORKSPACES: Workspace[] = [
   {
-    id: "applications",
-    label: "workspaceApplications",
-    icon: ClipboardTextIcon,
+    id: "people",
+    label: "workspacePeople",
+    icon: UsersIcon,
     items: [
+      {
+        title: "users",
+        href: "/users",
+        icon: UsersIcon,
+        capability: CAPABILITIES.USERS_READ,
+      },
+
       {
         title: "applications",
         href: "/applications",
@@ -467,13 +475,7 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.APPLICATIONS_DECIDE,
         ],
       },
-    ],
-  },
-  {
-    id: "projects",
-    label: "workspaceProjects",
-    icon: FolderSimpleIcon,
-    items: [
+
       {
         // H8/H55: judges + sponsor reps get a scoped projects view (backend
         // scopes GET /api/repos by their challenges); full access via projects:*.
@@ -487,53 +489,9 @@ export const WORKSPACES: Workspace[] = [
     ],
   },
   {
-    id: "liveJudging",
-    label: "workspaceLiveJudging",
-    icon: GavelIcon,
-    items: [
-      {
-        title: "queueOperations",
-        href: "/queue",
-        icon: ListNumbersIcon,
-        subItems: [
-          sub("allRoomsOverview", "/queue?tab=rooms", ListNumbersIcon),
-          sub("judgingQueues", "/queue?tab=queues", ListNumbersIcon),
-          sub("roomConfigurationTitle", "/queue?tab=configuration", ListNumbersIcon, {
-            capability: CAPABILITIES.QUEUE_ADMIN,
-          }),
-        ],
-        anyCapability: [
-          CAPABILITIES.QUEUE_OPERATE,
-          CAPABILITIES.QUEUE_ADMIN,
-          CAPABILITIES.JUDGE_PANEL,
-          CAPABILITIES.SPONSORS_MANAGE,
-        ],
-        sponsorVisible: true,
-      },
-      {
-        title: "judging",
-        href: "/judging",
-        icon: GavelIcon,
-        anyCapability: [
-          CAPABILITIES.QUEUE_OPERATE,
-          CAPABILITIES.QUEUE_ADMIN,
-          CAPABILITIES.JUDGE_PANEL,
-        ],
-        judgeVisible: true,
-      },
-      {
-        title: "reviewsOverview",
-        href: "/queue/reviews",
-        icon: ClipboardTextIcon,
-        anyCapability: [CAPABILITIES.QUEUE_ADMIN],
-        sponsorVisible: true,
-      },
-    ],
-  },
-  {
-    id: "logistics",
-    label: "workspaceLogistics",
-    icon: PackageIcon,
+    id: "duringEvent",
+    label: "workspaceDuringEvent",
+    icon: LightningIcon,
     items: [
       // Each entry shows only for operators who hold its capability (H55);
       // scanning itself lives in the mobile app (H22-H26).
@@ -558,24 +516,59 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.LOGISTICS_STATS,
         ],
       },
+
       {
         title: "mealsAndActivities",
         href: "/logistics/activities",
         icon: ClipboardTextIcon,
         anyCapability: [CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.LOGISTICS_STATS],
       },
+
       {
         title: "rsvpAndDiets",
         href: "/logistics/rsvps",
         icon: UserCheckIcon,
         anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
       },
+
       {
-        title: "logisticsStats",
-        href: "/logistics/stats",
-        icon: ChartBarIcon,
-        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.STATISTICS_MANAGE],
-        statisticsVisible: true,
+        title: "queueOperations",
+        href: "/queue",
+        icon: ListNumbersIcon,
+        subItems: [
+          sub("allRoomsOverview", "/queue?tab=rooms", ListNumbersIcon),
+          sub("judgingQueues", "/queue?tab=queues", ListNumbersIcon),
+          sub("roomConfigurationTitle", "/queue?tab=configuration", ListNumbersIcon, {
+            capability: CAPABILITIES.QUEUE_ADMIN,
+          }),
+        ],
+        anyCapability: [
+          CAPABILITIES.QUEUE_OPERATE,
+          CAPABILITIES.QUEUE_ADMIN,
+          CAPABILITIES.JUDGE_PANEL,
+          CAPABILITIES.SPONSORS_MANAGE,
+        ],
+        sponsorVisible: true,
+      },
+
+      {
+        title: "judging",
+        href: "/judging",
+        icon: GavelIcon,
+        anyCapability: [
+          CAPABILITIES.QUEUE_OPERATE,
+          CAPABILITIES.QUEUE_ADMIN,
+          CAPABILITIES.JUDGE_PANEL,
+        ],
+        judgeVisible: true,
+      },
+
+      {
+        title: "reviewsOverview",
+        href: "/queue/reviews",
+        icon: ClipboardTextIcon,
+        anyCapability: [CAPABILITIES.QUEUE_ADMIN],
+        sponsorVisible: true,
       },
     ],
   },
@@ -590,12 +583,14 @@ export const WORKSPACES: Workspace[] = [
         icon: ListNumbersIcon,
         anyCapability: [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE],
       },
+
       {
         title: "announcements",
         href: "/announcements",
         icon: MegaphoneIcon,
         capability: CAPABILITIES.ANNOUNCEMENTS_MANAGE,
       },
+
       {
         title: "tvControl",
         href: "/tv/control",
@@ -616,6 +611,7 @@ export const WORKSPACES: Workspace[] = [
         capability: CAPABILITIES.SPONSORS_MANAGE,
         sponsorVisible: true,
       },
+
       {
         // H55/H71/H72: the same page for a company member and for staff, who
         // see every company. Each view keeps its own gate.
@@ -632,6 +628,7 @@ export const WORKSPACES: Workspace[] = [
           }),
         ),
       },
+
       {
         // #935: which companies attendees can collect by scanning, and the
         // company tags (NFC tags or wristbands, QR codes) staff define for
@@ -641,11 +638,40 @@ export const WORKSPACES: Workspace[] = [
         icon: StorefrontIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
       },
+
       {
         title: "sponsorFaq",
         href: "/sponsor-faq",
         icon: QuestionIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
+      },
+    ],
+  },
+  {
+    id: "oversight",
+    label: "workspaceOversight",
+    icon: ChartBarIcon,
+    items: [
+      {
+        title: "logisticsStats",
+        href: "/logistics/stats",
+        icon: ChartBarIcon,
+        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.STATISTICS_MANAGE],
+        statisticsVisible: true,
+      },
+
+      {
+        title: "contentReports",
+        href: "/reports",
+        icon: FlagIcon,
+        anyCapability: [CAPABILITIES.USERS_WRITE, CAPABILITIES.PROJECTS_EDIT],
+      },
+
+      {
+        title: "auditLog",
+        href: "/audit",
+        icon: LogIcon,
+        capability: CAPABILITIES.AUDIT_READ,
       },
     ],
   },
@@ -669,6 +695,7 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.PROJECTS_EDIT,
         ],
       },
+
       {
         title: "libraries",
         href: "/settings/libraries",
@@ -692,36 +719,12 @@ export const WORKSPACES: Workspace[] = [
           }),
         ],
       },
-    ],
-  },
-  {
-    id: "accessAudit",
-    label: "workspaceAccessAudit",
-    icon: ShieldCheckIcon,
-    items: [
+
       {
-        title: "users",
-        href: "/users",
-        icon: UsersIcon,
-        capability: CAPABILITIES.USERS_READ,
-      },
-      {
-        title: "permissions",
+        title: "rolesTitle",
         href: "/permissions",
         icon: ShieldCheckIcon,
         capability: CAPABILITIES.PERMISSIONS_MANAGE,
-      },
-      {
-        title: "contentReports",
-        href: "/reports",
-        icon: FlagIcon,
-        anyCapability: [CAPABILITIES.USERS_WRITE, CAPABILITIES.PROJECTS_EDIT],
-      },
-      {
-        title: "auditLog",
-        href: "/audit",
-        icon: LogIcon,
-        capability: CAPABILITIES.AUDIT_READ,
       },
     ],
   },

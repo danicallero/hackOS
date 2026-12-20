@@ -133,7 +133,7 @@ describe("accounts without current role-derived event access", () => {
     ]);
     // A representative without an application of their own is not sent to apply (H55).
     expect(visible(sponsor)).toEqual(["/event", "/my-project", "/settings/profile"]);
-    expect(visibleWorkspaceIds(judge)).toContain("liveJudging");
+    expect(visibleWorkspaceIds(judge)).toContain("duringEvent");
     expect(visibleWorkspaceIds(sponsor)).toContain("sponsors");
   });
 });
@@ -201,16 +201,16 @@ describe("participant + judge (H8/H55)", () => {
   const ctx = contextFor([], { isEnterpriseJudge: true });
 
   it("keeps the personal queue and gains Live judging without any capability grant", () => {
-    expect(visibleWorkspaceIds(ctx)).toEqual(expect.arrayContaining(["projects", "liveJudging"]));
+    expect(visibleWorkspaceIds(ctx)).toEqual(expect.arrayContaining(["people", "duringEvent"]));
   });
 
   it("does not unlock queue operations, which requires an actual capability, not the judge association alone", () => {
     expect(visibleHrefs(ctx)).not.toContain("/queue");
   });
 
-  it("does not unlock unrelated workspaces (sponsors, logistics, access/audit)", () => {
+  it("does not unlock unrelated workspaces (sponsors, oversight, configuration)", () => {
     expect(visibleWorkspaceIds(ctx)).not.toEqual(
-      expect.arrayContaining(["sponsors", "logistics", "accessAudit"]),
+      expect.arrayContaining(["sponsors", "oversight", "eventSetup"]),
     );
   });
 });
@@ -220,7 +220,7 @@ describe("sponsor representative + judge (H8/H55)", () => {
 
   it("sees the union of the sponsor and judging workspaces, not just one", () => {
     const ids = visibleWorkspaceIds(ctx);
-    expect(ids).toEqual(expect.arrayContaining(["sponsors", "liveJudging", "projects"]));
+    expect(ids).toEqual(expect.arrayContaining(["sponsors", "duringEvent", "people"]));
   });
 
   it("does not gain rooms via the sponsor association alone (queue:admin only)", () => {
@@ -288,13 +288,13 @@ describe("admin wildcard (H8)", () => {
 describe("capability-gated workspace, no association or wildcard", () => {
   it("does not expose Manage schedule to an unrelated capability holder", () => {
     const ctx = contextFor([CAPABILITIES.APPLICATIONS_DECIDE]);
-    expect(visibleWorkspaceIds(ctx)).toEqual(["applications"]);
+    expect(visibleWorkspaceIds(ctx)).toEqual(["people"]);
     expect(visibleHrefs(ctx)).toEqual(["/applications"]);
   });
 
   it("does not expose Manage schedule to a logistics scanner", () => {
     const ctx = contextFor([CAPABILITIES.ACCREDIT_SCAN]);
-    expect(visibleWorkspaceIds(ctx)).toEqual(["logistics"]);
+    expect(visibleWorkspaceIds(ctx)).toEqual(["duringEvent"]);
     expect(visibleHrefs(ctx)).toEqual(["/logistics/presence"]);
   });
 
@@ -401,12 +401,12 @@ describe("last-workspace persistence per device (audit §3.3, issue #187)", () =
 
 describe("workspace resolution for the top bar (issue #297)", () => {
   it("resolves a workspace route to its workspace", () => {
-    expect(workspaceForPath("/queue/rooms")?.id).toBe("liveJudging");
-    expect(workspaceForPath("/logistics/presence")?.id).toBe("logistics");
+    expect(workspaceForPath("/queue/rooms")?.id).toBe("duringEvent");
+    expect(workspaceForPath("/logistics/presence")?.id).toBe("duringEvent");
   });
 
   it("resolves a child route to the workspace of its longest matching parent", () => {
-    expect(workspaceForPath("/projects/123")?.id).toBe("projects");
+    expect(workspaceForPath("/projects/123")?.id).toBe("people");
     expect(workspaceForPath("/challenges/12")?.id).toBe("sponsors");
   });
 
@@ -489,7 +489,7 @@ describe("visibleNavGroups (quick search, #1182)", () => {
 
   it("adds exactly the workspaces and items the capabilities grant", () => {
     const groups = groupsFor(contextFor([CAPABILITIES.USERS_READ]));
-    expect(groups.map((group) => group.id)).toEqual(["personal", "accessAudit"]);
+    expect(groups.map((group) => group.id)).toEqual(["personal", "people"]);
     expect(groups[1].hrefs).toEqual(["/users"]);
   });
 

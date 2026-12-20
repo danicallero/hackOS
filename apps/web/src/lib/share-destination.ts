@@ -52,7 +52,7 @@ const PAGES: [string, MessageKey][] = [
   ["/my-project", "myProject"],
   ["/my-queue", "myQueue"],
   ["/people", "diary"],
-  ["/permissions", "permissions"],
+  ["/permissions", "rolesTitle"],
   ["/privacy", "privacyPolicy"],
   ["/projects", "manageProjects"],
   ["/queue/reviews", "reviewsOverview"],

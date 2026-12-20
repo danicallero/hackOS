@@ -1345,10 +1345,11 @@ capability→workspace mapping: [`navigation.md`](./navigation.md).**
 - Personal area (always, for any authenticated account): Home, Schedule, My
   applications, My project, My queue, Inbox, Profile (with the Wallet inside). Concepts that
   aren't available yet don't become permanent empty nav items.
-- Work area: capability-gated workspaces — Applications, Projects, Live
-  judging, Logistics, Program, Sponsors, Event setup,
-  Access and audit. A participant who also judges keeps their personal queue
-  *and* gains Live judging.
+- Work area: capability-gated workspaces in the order organisers need them —
+  People, During the event, Program, Sponsors, Oversight, Event setup. Each
+  destination has one name, shared by its nav item and page `h1`. A
+  participant who also judges keeps their personal queue *and* gains During
+  the event.
 - Keep the last workspace per device; order time-critical work above
   configuration during the event.
 - Sidebar workspaces share one list with 4 px between destinations, matching
