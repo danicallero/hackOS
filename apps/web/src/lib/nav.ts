@@ -86,6 +86,30 @@ interface Workspace {
   items: NavItem[];
 }
 
+const COLLAPSED_GROUPS_KEY = "hackos-sidebar-collapsed";
+
+/** Sidebar groups this person folded away, remembered per account on this device. */
+export function readCollapsedGroups(userId: number | null): string[] {
+  if (typeof window === "undefined" || userId === null) return [];
+  try {
+    const stored = JSON.parse(
+      window.localStorage.getItem(`${COLLAPSED_GROUPS_KEY}:${userId}`) ?? "[]",
+    );
+    return Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeCollapsedGroups(userId: number | null, ids: readonly string[]) {
+  if (typeof window === "undefined" || userId === null) return;
+  try {
+    window.localStorage.setItem(`${COLLAPSED_GROUPS_KEY}:${userId}`, JSON.stringify(ids));
+  } catch {
+    // Storage disabled: the folding still works for this visit.
+  }
+}
+
 export interface NavVisibilityContext {
   can: (capability: Capability) => boolean;
   canAny: (...capabilities: Capability[]) => boolean;

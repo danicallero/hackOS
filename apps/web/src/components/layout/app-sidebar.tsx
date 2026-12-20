@@ -1,9 +1,11 @@
 "use client";
 
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentProps } from "react";
+import { Collapsible as CollapsiblePrimitive } from "radix-ui";
+import { type ComponentProps, useEffect, useState } from "react";
 import { BrandMark } from "@/components/common/brand";
 import { ShortcutKbd, ShortcutTooltip } from "@/components/common/shortcut-hint";
 import { ThemeToggle } from "@/components/common/theme-toggle";
@@ -31,8 +33,10 @@ import {
   isOwnCompanyMoved,
   type NavItem,
   PERSONAL_NAV,
+  readCollapsedGroups,
   WORKSPACES,
   withOwnCompany,
+  writeCollapsedGroups,
 } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
 import { setCommandPaletteOpen } from "@/lib/shortcuts";
@@ -153,18 +157,27 @@ function QuickSearchButton() {
   );
 }
 
-/** A titled group of destinations: a quiet uppercase label over flat 32 px rows. */
+/**
+ * A titled group of destinations: a quiet uppercase label over flat 32 px rows.
+ * The label folds the group (chevron on hover); the group holding the current
+ * page always stays open. The icon rail and the mobile sheet show every row.
+ */
 function NavGroup({
   label,
   items,
   pathname,
   unreadCount = 0,
+  collapsed,
+  onCollapsedChange,
 }: {
   label: string;
   items: NavItem[];
   pathname: string;
   unreadCount?: number;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
 }) {
+  const { state: railState, isMobile } = useSidebar();
   const matchedLength = (item: NavItem) =>
     Math.max(
       0,
@@ -178,22 +191,44 @@ function NavGroup({
       matchedLength(item) > (closest ? matchedLength(closest) : 0) ? item : closest,
     null,
   );
+  const foldable = !activeItem && !isMobile && railState !== "collapsed";
+  const open = !foldable || !collapsed;
   return (
-    <SidebarGroup className="p-0">
-      <SidebarGroupLabel className="h-7 px-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase group-data-[collapsible=icon]:sr-only">
-        {label}
-      </SidebarGroupLabel>
-      <SidebarMenu className="gap-0">
-        {items.map((item) => (
-          <NavLink
-            key={item.href}
-            item={item}
-            showUnreadDot={item.href === "/event" && unreadCount > 0}
-            isActive={item.href === activeItem?.href}
-          />
-        ))}
-      </SidebarMenu>
-    </SidebarGroup>
+    <CollapsiblePrimitive.Root
+      open={open}
+      onOpenChange={(next) => foldable && onCollapsedChange(!next)}
+    >
+      <SidebarGroup className="p-0">
+        <CollapsiblePrimitive.Trigger asChild disabled={!foldable}>
+          <SidebarGroupLabel
+            asChild
+            className="group/label h-7 cursor-pointer px-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-muted-foreground group-data-[collapsible=icon]:sr-only"
+          >
+            <button type="button" className="button-interaction">
+              <span className="flex-1 text-left">{label}</span>
+              {foldable && (
+                <CaretRightIcon
+                  aria-hidden
+                  className={`size-3 transition-[opacity,transform] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none ${open ? "rotate-90 opacity-0 group-hover/label:opacity-100 group-focus-visible/label:opacity-100" : ""}`}
+                />
+              )}
+            </button>
+          </SidebarGroupLabel>
+        </CollapsiblePrimitive.Trigger>
+        <CollapsiblePrimitive.Content className="overflow-hidden data-[state=closed]:animate-sidebar-group-collapse data-[state=open]:animate-sidebar-group-expand motion-reduce:animate-none">
+          <SidebarMenu className="gap-0">
+            {items.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                showUnreadDot={item.href === "/event" && unreadCount > 0}
+                isActive={item.href === activeItem?.href}
+              />
+            ))}
+          </SidebarMenu>
+        </CollapsiblePrimitive.Content>
+      </SidebarGroup>
+    </CollapsiblePrimitive.Root>
   );
 }
 
@@ -201,10 +236,9 @@ function NavGroup({
  * Operator-console-style left navigation (docs/ui-standard.md §1): a flat
  * 240 px rail with a stable personal area (`PERSONAL_NAV`) and additive,
  * capability-gated workspaces (`WORKSPACES`) from `lib/nav.ts` (H55: "al
- * cambiar los permisos, sus pestañas cambian"). Every group stays open: no
- * workspace holds more than six destinations, so a disclosure would only
- * cost a click. Collapses to an icon rail where each item keeps its label as
- * a tooltip.
+ * cambiar los permisos, sus pestañas cambian"). Groups fold, and the folding
+ * is remembered per account. Collapses to an icon rail where each item keeps
+ * its label as a tooltip.
  */
 export function AppSidebar() {
   const pathname = usePathname();
@@ -213,6 +247,19 @@ export function AppSidebar() {
   const ownCompanyId = useOwnCompanyId();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
+  const userId = useSessionContext().me?.id ?? null;
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  useEffect(() => setCollapsedGroups(readCollapsedGroups(userId)), [userId]);
+  const groupProps = (id: string) => ({
+    collapsed: collapsedGroups.includes(id),
+    onCollapsedChange: (collapsed: boolean) => {
+      const next = collapsed
+        ? [...collapsedGroups, id]
+        : collapsedGroups.filter((group) => group !== id);
+      setCollapsedGroups(next);
+      writeCollapsedGroups(userId, next);
+    },
+  });
 
   const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanyId);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
@@ -261,6 +308,7 @@ export function AppSidebar() {
             items={personalItems}
             pathname={pathname}
             unreadCount={unreadCount}
+            {...groupProps("personal")}
           />
           {visibleWorkspaces.map(({ workspace, items }) => (
             <NavGroup
@@ -268,6 +316,7 @@ export function AppSidebar() {
               label={t(workspace.label)}
               items={items}
               pathname={pathname}
+              {...groupProps(workspace.id)}
             />
           ))}
         </SidebarContent>

@@ -78,6 +78,8 @@
   --animate-accordion-down: accordion-down var(--motion-base) var(--ease-out);
   --animate-accordion-up: accordion-up var(--motion-fast) var(--ease-in);
   --animate-tab-panel-in: tab-panel-in var(--motion-base) var(--ease-out);
+  --animate-sidebar-group-expand: sidebar-group-expand var(--motion-base) var(--ease-out);
+  --animate-sidebar-group-collapse: sidebar-group-collapse var(--motion-fast) var(--ease-in);
   @keyframes tab-panel-in {
     from {
       opacity: 0;
@@ -102,6 +104,30 @@
     }
     to {
       height: 0;
+    }
+  }
+  @keyframes sidebar-group-expand {
+    from {
+      height: 0;
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+    to {
+      height: var(--radix-collapsible-content-height);
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes sidebar-group-collapse {
+    from {
+      height: var(--radix-collapsible-content-height);
+      opacity: 1;
+      transform: translateY(0);
+    }
+    to {
+      height: 0;
+      opacity: 0;
+      transform: translateY(-2px);
     }
   }
 }

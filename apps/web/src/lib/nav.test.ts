@@ -7,10 +7,12 @@ import {
   type NavVisibilityContext,
   ownCompanyNavItem,
   PERSONAL_NAV,
+  readCollapsedGroups,
   visibleNavGroups,
   visibleSubDestinations,
   WORKSPACES,
   withOwnCompany,
+  writeCollapsedGroups,
 } from "./nav";
 
 /** Mirrors the server-side `*` admin wildcard (apps/api/src/lib/capabilities.ts). */
@@ -363,6 +365,25 @@ describe("route stability (deep links, issue #187)", () => {
   it("has no duplicate hrefs across the personal area and workspaces", () => {
     const hrefs = [...PERSONAL_NAV, ...WORKSPACES.flatMap((w) => w.items)].map((i) => i.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+});
+
+describe("folded sidebar groups (docs/ui-standard.md §1)", () => {
+  it("are remembered per account", () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        removeItem: (key: string) => store.delete(key),
+        setItem: (key: string, value: string) => store.set(key, value),
+      },
+    });
+    expect(readCollapsedGroups(1)).toEqual([]);
+    writeCollapsedGroups(1, ["programme", "sponsors"]);
+    expect(readCollapsedGroups(1)).toEqual(["programme", "sponsors"]);
+    expect(readCollapsedGroups(2)).toEqual([]);
+    expect(readCollapsedGroups(null)).toEqual([]);
   });
 });
 
