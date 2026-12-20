@@ -5,13 +5,13 @@ import { useCallback, useId, useState } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { CateringRsvpSection } from "@/components/onboarding/catering-rsvp";
 import { ShareCard } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { WalletSection } from "@/components/profile/wallet-section";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useGithubReturn } from "@/lib/github-link";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -111,18 +111,16 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
     <PageLayout width="reading">
       <PageHeader title={t("myProfile")} />
       <Tabs value={tab} onValueChange={setTab}>
-        <TabBar>
-          {tabs.map((item) => (
-            <TabsTrigger key={item.id} value={item.id} className="gap-2">
-              {t(item.title)}
-              {item.sections.some((s) => dirty[s.id as EditableSection]) && (
-                <span className="bg-primary size-1.5 shrink-0 rounded-full">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabBar>
+        <UnderlineNav
+          label={t("myProfile")}
+          value={tab}
+          onValueChange={setTab}
+          items={tabs.map((item) => ({
+            value: item.id,
+            label: t(item.title),
+            unsaved: item.sections.some((s) => dirty[s.id as EditableSection]),
+          }))}
+        />
         {tabs.map((item) => (
           <TabsContent
             key={item.id}

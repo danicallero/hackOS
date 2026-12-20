@@ -29,6 +29,7 @@ export interface JourneySegment<Id extends string = string> {
   label: string;
   /** What the person already answered, e.g. "done"; read after the label. */
   status?: string;
+  /** Answered (done, skipped or declined): what the bar fills. Put off is still open. */
   done: boolean;
 }
 
@@ -174,7 +175,7 @@ function JourneyProgress<Id extends string>({
                 className={cn(
                   "block w-full rounded-full",
                   index === position ? "h-2" : "h-1",
-                  item.done || index <= position ? "journey-hue-fill" : "journey-track",
+                  item.done ? "journey-hue-fill" : "journey-track",
                 )}
               />
             </button>

@@ -135,8 +135,8 @@ export interface PresenceRepair extends PresenceConflict {
   surname: string | null;
 }
 
-/** The person's record, opened on their badge and presence (H22-H24). */
-export function logisticsPersonHref(userId: number): string {
+/** H22-H24: badge and presence live on the one person record. */
+export function personAttendanceHref(userId: number): string {
   return `/users/${userId}?tab=attendance`;
 }
 

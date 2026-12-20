@@ -369,6 +369,10 @@ describe("claiming help (H66)", () => {
   });
 });
 
+/** The list column of the inbox, without the open request beside it. */
+const listText = () =>
+  container.querySelector(`ul[aria-label="helpDeskAllRequests"]`)?.textContent ?? "";
+
 describe("request list parity (H64-H66)", () => {
   const resolved = {
     ...request,
@@ -384,15 +388,15 @@ describe("request list parity (H64-H66)", () => {
         <RequestTable requests={[request, resolved]} audience="requester" reload={vi.fn()} />,
       ),
     );
-    expect(container.textContent).not.toContain("Ana");
-    expect(container.textContent).not.toContain("Table 12");
-    expect(container.textContent).not.toContain("helpDeskMyself");
-    expect(container.textContent).toContain("helpDeskWaiting");
+    expect(listText()).not.toContain("Ana");
+    expect(listText()).not.toContain("Table 12");
+    expect(listText()).not.toContain("helpDeskMyself");
+    expect(listText()).toContain("helpDeskWaiting");
     await act(async () =>
       root.render(<RequestTable requests={[request]} audience="helper" reload={vi.fn()} />),
     );
-    expect(container.textContent).toContain("Ana");
-    expect(container.textContent).toContain("Table 12");
+    expect(listText()).toContain("Ana");
+    expect(listText()).toContain("Table 12");
   });
   it("combines multiple statuses, challenge and search, then clears without losing menu focus", async () => {
     const user = userEvent.setup();
@@ -409,7 +413,7 @@ describe("request list parity (H64-H66)", () => {
         />,
       ),
     );
-    const tableText = () => container.querySelector("tbody")?.textContent ?? "";
+    const tableText = listText;
     await act(async () => user.click(getByRole(document.body, "button", { name: "filtersLabel" })));
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: "helpDeskStatusColumn" })),

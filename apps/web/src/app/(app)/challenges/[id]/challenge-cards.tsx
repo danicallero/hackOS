@@ -6,11 +6,12 @@ import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
@@ -20,11 +21,10 @@ import {
   normalizeQuestions,
   PrizeBuilder,
 } from "@/components/common/questionnaire-builder";
-import { SaveStatus } from "@/components/common/save-status";
+import { RecordLayout } from "@/components/common/record-layout";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
-import { SubmitButton } from "@/components/common/submit-button";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
 import {
@@ -33,6 +33,7 @@ import {
 } from "@/components/public/challenge-view";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import {
   Form,
   FormControl,
@@ -43,7 +44,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -62,7 +62,6 @@ import { loadStaffProjectPage } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { cn } from "@/lib/utils";
 import { EditorSection } from "../editor-section";
 import { JudgingPanelSection } from "../judging-panel-section";
 import { MandatoryField } from "../mandatory-field";
@@ -82,7 +81,7 @@ const editSchema = z.object({
   mandatory: z.boolean(),
 });
 type EditValues = z.infer<typeof editSchema>;
-const CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
+const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
 const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
 /** Links to the tabs this editor used to have. */
 const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
@@ -112,12 +111,20 @@ export function EditCard({
   showJudgingRecord,
   onSaved,
   renderHeader,
+  aside,
 }: {
   challenge: Challenge;
   /** Its queue and reviews, for whoever may read them (queue admins, the company, H40, H46). */
   showJudgingRecord: boolean;
-  /** The page hero; the preview action reads the unsaved values held here. */
-  renderHeader: (preview: React.ReactNode) => React.ReactNode;
+  /**
+   * The record header. `preview` reads the unsaved values held here; `menuItems`
+   * are this record's rare actions for the header's menu.
+   */
+  renderHeader: (actions: {
+    preview: React.ReactNode;
+    menuItems: React.ReactNode;
+  }) => React.ReactNode;
+  aside?: React.ReactNode;
   canAdmin: boolean;
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
@@ -125,7 +132,8 @@ export function EditCard({
   const { t, language } = useLocale();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
-  const { tab: requestedTab, setTab } = useUrlTab({
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const { tab: requestedTab, hrefFor } = useUrlTab({
     values: CHALLENGE_TABS,
     defaultValue: "content",
     aliases: CHALLENGE_TAB_ALIASES,
@@ -135,6 +143,7 @@ export function EditCard({
     (requestedTab === "winners" && !showWinners) ||
     ((requestedTab === "queue" || requestedTab === "reviews") && !showJudgingRecord);
   const tab = hiddenTab ? "content" : requestedTab;
+  const ownsData = tab === "winners" || tab === "queue" || tab === "reviews";
   const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
   const [questions, setQuestions] = useState<Question[]>(
     asQuestions(challenge.judging_panel_criteria),
@@ -158,18 +167,17 @@ export function EditCard({
     resolver: zodResolver(editSchema),
     defaultValues: toFormValues(challenge),
   });
-  const [saveError, setSaveError] = useState(false);
   const [scheduledPublish, setScheduledPublish] = useState(
     challenge.visibility === "hidden" && Boolean(challenge.available_from),
   );
   const { reset } = form;
   const _visibility = form.watch("visibility");
 
-  // Resync local edit state from the freshly reloaded challenge after a save.
-  useEffect(() => {
+  // Resync local edit state from the freshly reloaded challenge after a save,
+  // and on Discard.
+  const resetEdits = useCallback(() => {
     reset(toFormValues(challenge));
     setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
-    setSaveError(false);
     setPrizes(asPrizes(challenge.prizes));
     setObservations(challenge.observations ?? "");
     setQuestions(asQuestions(challenge.judging_panel_criteria));
@@ -184,6 +192,7 @@ export function EditCard({
       asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
     );
   }, [challenge, reset]);
+  useEffect(resetEdits, [resetEdits]);
 
   async function onSubmit(values: EditValues) {
     const canEditGeneral = canAdmin || challenge.visibility !== "visible";
@@ -195,7 +204,6 @@ export function EditCard({
     const descriptionEn = descriptionI18n.en.trim();
     const criteriaEn = criteriaI18n.en.trim();
     try {
-      setSaveError(false);
       const originalQuestions = asQuestions(challenge.judging_panel_criteria);
       const questionsChanged = JSON.stringify(questions) !== JSON.stringify(originalQuestions);
       await api.patch<Challenge>(`/api/challenges/${challenge.id}`, {
@@ -232,7 +240,6 @@ export function EditCard({
       await onSaved();
       toast.success(t("challengeUpdated"), { compactTitle: t("toastSaveChallenge") });
     } catch (err) {
-      setSaveError(true);
       toast.error(errorText(err, t, t("checkBuilderFields")), t("toastSaveChallenge"));
     }
   }
@@ -276,262 +283,224 @@ export function EditCard({
     />
   );
 
+  const views = (
+    <UnderlineNav
+      label={t("challengeSections")}
+      items={[
+        { value: "content" as const, label: t("contentTabLabel"), unsaved: dirtyTabs.content },
+        { value: "judging" as const, label: t("judgingTabLabel"), unsaved: dirtyTabs.judging },
+        ...(showJudgingRecord
+          ? [
+              { value: "queue" as const, label: t("challengeQueueTab") },
+              { value: "reviews" as const, label: t("navReviews") },
+            ]
+          : []),
+        ...(showWinners ? [{ value: "winners" as const, label: t("winnersTabLabel") }] : []),
+        { value: "publish" as const, label: t("publishTabLabel"), unsaved: dirtyTabs.publish },
+      ].map(({ value, ...item }) => ({ ...item, href: hrefFor(value), current: tab === value }))}
+    />
+  );
+
+  const menuItems = canAdmin && (
+    <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+      <TrashIcon aria-hidden="true" />
+      {t("deleteChallenge")}
+    </DropdownMenuItem>
+  );
+
   return (
     <Form {...form}>
-      {renderHeader(preview)}
-      <form onSubmit={form.handleSubmit(onSubmit)} className={CHALLENGE_BODY}>
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabBar aria-label={t("challengeSections")}>
-            <TabsTrigger value="content" className="gap-2">
-              {t("contentTabLabel")}
-              {dirtyTabs.content && (
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="judging" className="gap-2">
-              {t("judgingTabLabel")}
-              {dirtyTabs.judging && (
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-            {showJudgingRecord && (
-              <>
-                <TabsTrigger value="queue">{t("challengeQueueTab")}</TabsTrigger>
-                <TabsTrigger value="reviews">{t("navReviews")}</TabsTrigger>
-              </>
-            )}
-            {showWinners && <TabsTrigger value="winners">{t("winnersTabLabel")}</TabsTrigger>}
-            <TabsTrigger value="publish" className="gap-2">
-              {t("publishTabLabel")}
-              {dirtyTabs.publish && (
-                <span className="size-1.5 shrink-0 rounded-full bg-primary">
-                  <span className="sr-only">{t("unsavedChanges")}</span>
-                </span>
-              )}
-            </TabsTrigger>
-          </TabBar>
-
-          <TabsContent value="content" className="pt-2">
-            {generalDisabled ? (
-              <div className="space-y-8 py-6">
-                <Alert>
-                  <InfoIcon aria-hidden="true" />
-                  <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
-                </Alert>
-                <ChallengeContent
-                  description={textForDisplay(descriptionI18n, language)}
-                  criteria={textForDisplay(criteriaI18n, language)}
-                  prizes={asChallengePrizes(prizes)}
-                />
-                {notes}
-              </div>
-            ) : (
-              <>
-                <EditorSection title={t("challengeTextsTitle")}>
-                  <div className="space-y-5">
-                    <MultilingualInput
-                      label={t("titleLabel")}
-                      value={titleI18n}
-                      onChange={setTitleI18n}
-                    />
-                    <MultilingualInput
-                      label={t("descriptionLabel")}
-                      optional
-                      textarea
-                      value={descriptionI18n}
-                      onChange={setDescriptionI18n}
-                    />
-                    <MultilingualInput
-                      label={t("publicCriteria")}
-                      hint={
-                        <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
-                      }
-                      optional
-                      textarea
-                      value={criteriaI18n}
-                      onChange={setCriteriaI18n}
-                    />
-                  </div>
+      <form onSubmit={form.handleSubmit(onSubmit)}>
+        <RecordLayout header={renderHeader({ preview, menuItems })} views={views} aside={aside}>
+          {tab === "content" && (
+            <div>
+              {generalDisabled ? (
+                <div className="space-y-8 py-6">
+                  <Alert>
+                    <InfoIcon aria-hidden="true" />
+                    <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
+                  </Alert>
+                  <ChallengeContent
+                    description={textForDisplay(descriptionI18n, language)}
+                    criteria={textForDisplay(criteriaI18n, language)}
+                    prizes={asChallengePrizes(prizes)}
+                  />
                   {notes}
-                </EditorSection>
+                </div>
+              ) : (
+                <>
+                  <EditorSection title={t("challengeTextsTitle")}>
+                    <div className="space-y-5">
+                      <MultilingualInput
+                        label={t("titleLabel")}
+                        value={titleI18n}
+                        onChange={setTitleI18n}
+                      />
+                      <MultilingualInput
+                        label={t("descriptionLabel")}
+                        optional
+                        textarea
+                        value={descriptionI18n}
+                        onChange={setDescriptionI18n}
+                      />
+                      <MultilingualInput
+                        label={t("publicCriteria")}
+                        hint={
+                          <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
+                        }
+                        optional
+                        textarea
+                        value={criteriaI18n}
+                        onChange={setCriteriaI18n}
+                      />
+                    </div>
+                    {notes}
+                  </EditorSection>
 
-                <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
-                  <PrizeBuilder value={prizes} onChange={setPrizes} />
-                </EditorSection>
-              </>
-            )}
-          </TabsContent>
+                  <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
+                    <PrizeBuilder value={prizes} onChange={setPrizes} />
+                  </EditorSection>
+                </>
+              )}
+            </div>
+          )}
 
-          <TabsContent value="judging" className="pt-2">
-            <JudgingPanelSection title={titleI18n} questions={questions} onChange={setQuestions} />
-            <EditorSection title={t("judgingTimingTitle")}>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-1">
-                    <p className="type-label">{t("presentationTimePerTeam")}</p>
-                    <InfoHint label={t("presentationTimePerTeam")}>
-                      {t("hintPresentationTime")}
-                    </InfoHint>
+          {tab === "judging" && (
+            <div>
+              <JudgingPanelSection
+                title={titleI18n}
+                questions={questions}
+                onChange={setQuestions}
+              />
+              <EditorSection title={t("judgingTimingTitle")}>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1">
+                      <p className="type-label">{t("presentationTimePerTeam")}</p>
+                      <InfoHint label={t("presentationTimePerTeam")}>
+                        {t("hintPresentationTime")}
+                      </InfoHint>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm tabular-nums">
+                        {t("judgingMinutes", {
+                          // 8 minutes is the queue's default for an unset track (H39).
+                          minutes: String((challenge.target_seconds_per_team ?? 480) / 60),
+                        })}
+                      </span>
+                      {canEditTiming && (
+                        <TrackTiming iconOnly challengeId={challenge.id} onSaved={onSaved} />
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm tabular-nums">
-                      {t("judgingMinutes", {
-                        // 8 minutes is the queue's default for an unset track (H39).
-                        minutes: String((challenge.target_seconds_per_team ?? 480) / 60),
-                      })}
-                    </span>
-                    {canEditTiming && (
-                      <TrackTiming iconOnly challengeId={challenge.id} onSaved={onSaved} />
+                  <FormField
+                    control={form.control}
+                    name="maxInWaitingArea"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center gap-1">
+                          <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                          <InfoHint label={t("waitingRoomCapacity")}>
+                            {t("hintWaitingCapacity")}
+                          </InfoHint>
+                        </div>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            value={field.value}
+                            onChange={(e) => field.onChange(e.target.value)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
                     )}
+                  />
+                </div>
+              </EditorSection>
+            </div>
+          )}
+
+          {tab === "queue" && <ChallengeQueueSection challengeId={challenge.id} />}
+
+          {tab === "reviews" && <ChallengeReviewsSection challengeId={challenge.id} />}
+
+          {tab === "winners" && (
+            <div>
+              <WinnersCard challengeId={challenge.id} />
+              {canAdmin && <WinnerPublication challengeId={challenge.id} />}
+            </div>
+          )}
+
+          {tab === "publish" && (
+            <div>
+              {canAdmin ? (
+                <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
+                  <div className="space-y-5">
+                    <PublicationFormFields
+                      id="challenge-publication"
+                      form={form}
+                      scheduled={scheduledPublish}
+                      setScheduled={setScheduledPublish}
+                    />
                   </div>
-                </div>
-                <FormField
-                  control={form.control}
-                  name="maxInWaitingArea"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center gap-1">
-                        <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
-                        <InfoHint label={t("waitingRoomCapacity")}>
-                          {t("hintWaitingCapacity")}
-                        </InfoHint>
-                      </div>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={0}
-                          value={field.value}
-                          onChange={(e) => field.onChange(e.target.value)}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </EditorSection>
-          </TabsContent>
-
-          {showJudgingRecord && (
-            <>
-              <TabsContent value="queue" className="pt-2">
-                <ChallengeQueueSection challengeId={challenge.id} />
-              </TabsContent>
-              <TabsContent value="reviews" className="pt-2">
-                <ChallengeReviewsSection challengeId={challenge.id} />
-              </TabsContent>
-            </>
-          )}
-
-          <TabsContent value="winners" className="pt-2">
-            <WinnersCard challengeId={challenge.id} />
-            {canAdmin && <WinnerPublication challengeId={challenge.id} />}
-          </TabsContent>
-
-          <TabsContent value="publish" className="pt-2">
-            {canAdmin ? (
-              <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
-                <div className="space-y-5">
-                  <PublicationFormFields
-                    id="challenge-publication"
-                    form={form}
-                    scheduled={scheduledPublish}
-                    setScheduled={setScheduledPublish}
+                </EditorSection>
+              ) : challenge.visibility === "hidden" ? (
+                <EditorSection title={t("publicationTitle")}>
+                  <RevealNotice challenge={challenge} />
+                </EditorSection>
+              ) : null}
+              {canAdmin && (
+                <EditorSection title={t("participationTitle")}>
+                  <MandatoryField control={form.control} />
+                  <BulkEnrollment challengeId={challenge.id} />
+                </EditorSection>
+              )}
+              <EditorSection
+                title={t("historyTabLabel")}
+                action={
+                  <VersionHistory
+                    challengeId={challenge.id}
+                    challengeName={textForDisplay(challenge.title, language)}
+                    onRestored={onSaved}
                   />
-                </div>
+                }
+              >
+                {null}
               </EditorSection>
-            ) : challenge.visibility === "hidden" ? (
-              <EditorSection title={t("publicationTitle")}>
-                <RevealNotice challenge={challenge} />
-              </EditorSection>
-            ) : null}
-            {canAdmin && (
-              <EditorSection title={t("participationTitle")}>
-                <MandatoryField control={form.control} />
-                <BulkEnrollment challengeId={challenge.id} />
-              </EditorSection>
-            )}
-            <EditorSection
-              title={t("historyTabLabel")}
-              action={
-                <VersionHistory
-                  challengeId={challenge.id}
-                  challengeName={textForDisplay(challenge.title, language)}
-                  onRestored={onSaved}
-                />
-              }
-            >
-              {null}
-            </EditorSection>
-            {canAdmin && (
-              <EditorSection title={t("dangerZoneTitle")}>
-                <div className="flex items-center justify-between gap-4">
-                  <p className="text-muted-foreground text-sm">{t("deleteChallengeDesc")}</p>
-                  <AlertModal
-                    title={t("deleteChallengeConfirmTitle")}
-                    description={t("deleteChallengeConfirmDesc")}
-                    cancelLabel={t("cancel")}
-                    confirmLabel={t("deleteChallenge")}
-                    destructive
-                    pending={deleting}
-                    trigger={
-                      <Button variant="destructive" disabled={deleting}>
-                        {t("deleteChallenge")}
-                      </Button>
-                    }
-                    onConfirm={async () => {
-                      setDeleting(true);
-                      try {
-                        await api.delete(`/api/challenges/${challenge.id}`);
-                        toast.success(t("challengeDeleted"), {
-                          compactTitle: t("deleteChallenge"),
-                        });
-                        router.push("/challenges");
-                      } catch (err) {
-                        toast.error(
-                          apiErrorText(err, t, t("couldNotDeleteChallenge")),
-                          t("deleteChallenge"),
-                        );
-                      } finally {
-                        setDeleting(false);
-                      }
-                    }}
-                  />
-                </div>
-              </EditorSection>
-            )}
-          </TabsContent>
-        </Tabs>
-
-        {/* Winners owns its data; the form's save owner serves the other tabs. */}
-        <div
-          className={cn(
-            "form-action-footer flex flex-wrap items-center justify-end gap-3",
-            // Winners, queue and reviews own their data; the form saves the rest.
-            (tab === "winners" || tab === "queue" || tab === "reviews") && "hidden",
+            </div>
           )}
-        >
-          <SaveStatus
-            showIcon={!form.formState.isSubmitting}
-            state={
-              form.formState.isSubmitting
-                ? "saving"
-                : saveError && !hasUnsavedChanges
-                  ? "error"
-                  : hasUnsavedChanges
-                    ? "unsaved"
-                    : "saved"
-            }
-            className="mr-auto"
+        </RecordLayout>
+        {/* Winners, queue and reviews own their data; the bar saves the other views' edits. */}
+        {!ownsData && (
+          <ContextualSaveBar
+            dirty={hasUnsavedChanges}
+            pending={form.formState.isSubmitting}
+            onDiscard={resetEdits}
           />
-          <SubmitButton pending={form.formState.isSubmitting} disabled={!hasUnsavedChanges}>
-            {t("saveChanges")}
-          </SubmitButton>
-        </div>
+        )}
+        <AlertModal
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={t("deleteChallengeConfirmTitle")}
+          description={t("deleteChallengeConfirmDesc")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("deleteChallenge")}
+          destructive
+          pending={deleting}
+          onConfirm={async () => {
+            setDeleting(true);
+            try {
+              await api.delete(`/api/challenges/${challenge.id}`);
+              toast.success(t("challengeDeleted"), { compactTitle: t("deleteChallenge") });
+              router.push("/challenges");
+            } catch (err) {
+              toast.error(apiErrorText(err, t, t("couldNotDeleteChallenge")), t("deleteChallenge"));
+            } finally {
+              setDeleting(false);
+            }
+          }}
+        />
       </form>
     </Form>
   );

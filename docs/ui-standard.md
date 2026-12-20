@@ -28,12 +28,19 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
 
 Common to all:
-- Flat 240 px sidebar; labels of one or two words, never truncated.
+- Flat 240 px sidebar with a 1 px border; labels of one or two words
+  (`navTitle`), never truncated. Group labels 12 px semibold uppercase,
+  0.04em tracking; items 14/20, 32 px high. A group header folds its group;
+  the group holding the current page stays open, and folded groups are
+  remembered per account.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
-  every width; nothing is centred.
+  every width; nothing is centred. The `h1` top is the same on every page.
+- Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
+  12 → content (`globals.css`, by `data-slot`; pages add no margins).
 - Title row 36 px. The way back is an arrow at the start of the title row.
-- `h1` uses the display face; everything below is sans: section 16/24
-  semibold, panel 14/20 semibold.
+- `h1` uses the display face; nothing below it does: section 16/24
+  semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
+  muted, status text regular.
 - Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)
   under the title. It is the ONLY view switcher. A segmented control only
   changes the representation of the same data (Table | Calendar) and sits at
@@ -53,6 +60,12 @@ Common to all:
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
 
+| Radius | px | Used for |
+| --- | --- | --- |
+| control | 6 | Inputs, selects, search, filter and every toolbar button |
+| surface | 8 | `Surface`, menus, popovers |
+| full | pill | Chips, avatars, and the brand pill buttons in headers and form actions only; never mixed with control radius in one row |
+
 ## 3. Components
 
 **Header.** `PageHeader` only: way back (arrow), title, optional count, then
@@ -64,6 +77,14 @@ subtitle unless it states a policy or consequence.
 subsets of one list ("All / Open / Mine") are `UnderlineNav` views of that
 list, not filters and not separate pages. An object's `?view=` set is
 `ObjectViewsNav`.
+
+**Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
+section it switches): 40 px row, hairline across the canvas, 2 px indicator
+under the current view, optional count or unsaved dot. Views that do not fit
+fold into "More ▾" (the current view always stays in the row); below 768 px
+the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
+and `current`; in-page panels pass `value`/`onValueChange` inside a `Tabs`
+root and get the ARIA tabs pattern.
 
 **Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
 all on one row. `SearchField` debounces 250 ms, writes `?q=`, clears with ✕ or
@@ -91,9 +112,14 @@ buttons are outline, never primary.
 - Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
 - Loading shows 8 skeleton rows.
 
-**Records.** `PropertyList` (label 112 px muted, value 14 px; rows 32) is the
+**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px; rows 32) is the
 only place a single field is edited in place: click → popover or select, save
 at once, toast with Undo. Main column sections are `PageSection`s.
+Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
+views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
+`MultiSelectProperty`.
+
+**Inboxes.** `SplitView`.
 
 **Sections.**
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
@@ -107,14 +133,14 @@ at once, toast with Undo. Main column sections are `PageSection`s.
 **Status.**
 - `StatusBadge` for state that changes: regular weight, coloured dot, from
   one tone map per domain.
-- The neutral tone has no dot. Static metadata is plain text.
+- The neutral tone has no dot and muted text. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
 
 **Controls.**
 - Switch applies immediately (optimistic, rolls back with a toast on error).
 - Checkbox is committed by Save or selects rows.
-- Segmented control: 2–4 options that change representation, never
+- `SegmentedControl`: 2–4 options that change representation, never
   navigation, never on/off.
 
 **Overlays.**
@@ -192,5 +218,8 @@ In `apps/web/src/app` and domain components:
 - Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
   controls, and `duration-*` / `ease-*` utilities.
 - `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in
-  `DataTable` cells (except `TimeGrid` and the RSVP matrix); `SectionNavigation`
-  pills or `TabBar` used as navigation; "Select a …" placeholders in split views.
+  `DataTable` cells (except `TimeGrid` and the RSVP matrix); "Select a …"
+  placeholders in split views.
+- Any view switcher but `UnderlineNav`: `SectionNavigation`, bare `TabsList`,
+  `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
+  more than four options, or one passed as `PageHeader nav`.

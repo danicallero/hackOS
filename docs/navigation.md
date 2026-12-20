@@ -136,12 +136,12 @@ never over-grants access.
 | Workspace | Items | Visible when |
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | People (`/users`, with its views), Applications, Projects | People: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Projects: `projects:read`, `judge:panel`, or an assigned-judge/sponsor-rep association (the project form lives in Event settings, `projects:edit`) |
+| People | Directory (`/users`, with its views), Applications, Manage projects | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `judge:panel`, or an assigned-judge/sponsor-rep association (the project form lives in Event settings, `projects:edit`) |
 | Companies and challenges | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
-| Judging | Rooms and queues (`/queue`), Judging desk, Reviews (`/queue/reviews`) | Rooms and queues: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Reviews: `queue:admin` or a sponsor-rep association |
-| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Help coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Help coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
+| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk, Reviews (`/queue/reviews`) | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Reviews: `queue:admin` or a sponsor-rep association |
+| Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log | Reports: `users:write` or `projects:edit`; Audit log: `audit:read` |
-| Configuration | Event settings, Libraries, Roles and permissions (`/permissions`) | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles and permissions: `permissions:manage` |
+| Configuration | Event settings, Libraries, Roles (`/permissions`) | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
 
@@ -207,7 +207,7 @@ Merchandising to `/enterprises?view=merch`, Challenges to `/challenges`, RSVP to
 redirects into the portal and from there on the same rule.
 
 The web navigation uses Phosphor concept icons: `Trophy` for Challenges,
-`Lifebuoy` for Help coverage, `Flag` for Reports and `Log` for the Audit log.
+`Lifebuoy` for Coverage, `Flag` for Reports and `Log` for the Audit log.
 
 Users shows **Invite user** as its header action to holders of `invites:manage`
 (H10).
@@ -261,27 +261,26 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
 - Path changes focus the destination main without moving the viewport during
   browser history restoration; forward navigation starts at the top. Initial
   loads, same-page anchors and query-only filters keep their native behavior.
-- Desktop disclosures support Enter/Space, including collapse of the current
-  workspace. Mobile sheets expose every authorized destination, close after
+- Group labels fold with Enter/Space. Mobile sheets expose every authorized destination, close after
   selecting a link, and retain native modal Escape/focus restoration.
 - Safari follows its own keyboard preference: Option-Tab includes native links;
   enabling **Safari → Settings → Advanced → Press Tab to highlight each item on
   a webpage** makes plain Tab include them. Keep destinations as native links.
 
 
-- Each workspace is a collapsible group. Expanding one persists it as the
-  "last workspace" for that device (`localStorage`, key
-  `hackos-last-workspace`, via `readLastWorkspace`/`writeLastWorkspace` in
-  `lib/nav.ts`); on the next visit, the workspace containing the active route
-  wins, and otherwise the persisted last workspace re-opens.
-  Collapsed to the icon rail (`Sidebar collapsible="icon"`) or on the mobile
-  sheet, the accordion is bypassed and every item stays directly reachable.
-- The sticky top bar carries the **workspace**, never the leaf
-  (`components/layout/header-title.tsx`, resolved by `workspaceForPath`): the
-  page already renders its own name in the `h1`, so naming the nav item there
-  would print the same string twice. Personal-area routes and
-  single-destination workspaces render nothing — the sidebar draws no group
-  header for the latter either, so their label names the leaf.
+- The sidebar is flat (`docs/ui-standard.md` §1): each workspace is a group
+  label with every authorized leaf listed under it. A group label folds its
+  group; the group holding the active route is always open. Folded groups are
+  remembered per account (`localStorage` key
+  `hackos-sidebar-collapsed:<userId>`, via
+  `readCollapsedGroups`/`writeCollapsedGroups` in `lib/nav.ts`). The icon rail
+  (`Sidebar collapsible="icon"`) and the mobile sheet never fold, so every item
+  stays directly reachable.
+- Sidebar labels are one or two words in every language. A destination whose
+  page title is longer sets `navTitle` (a shorter message key) on its
+  `NavItem`; `nav.test.ts` enforces the length for es/gl/en.
+- Single-destination workspaces draw no group header, so their label names
+  the leaf.
 - One name per destination: `nav.ts` and the page `h1` reference the same
   message key. `/timetable` is **Schedule** (the read-only program every
   participant uses) and `/schedule` is **Manage schedule** (the editor); no
@@ -685,12 +684,15 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/queue/queues/:id` | `/queue?tab=queues` |
 | `/queue/reviews/:entryId` | `/queue/reviews` |
 | `/users/:id` | `/users` |
+| `/permissions/:roleId` | `/permissions` |
 | `/help-desk/requests/:id`, `…/requester`, `/help-desk/helpers/:userId` | the originating list or request (`?from=`) |
 
-`/applications/response/:id` and `/permissions/:roleId` are redirects and have
-no header. `DrilldownBackButton` stays for in-page state (permissions role,
-live-activities settings): it is a state change, not a route, and is styled like
-`BackLink`.
+`/applications/response/:id` and `/logistics/presence/:userId` are redirects
+and have no header; the latter opens the person record's Attendance view
+(`/users/:id?tab=attendance`), the one person record (H22-H24).
+`/permissions/:roleId` is the role record (Permissions, Members and Rules
+views) and returns to `/permissions`, whose views are Roles, Rules and Deleted
+(H8).
 
 ### Dates and times
 

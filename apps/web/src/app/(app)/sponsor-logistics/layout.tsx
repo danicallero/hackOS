@@ -6,10 +6,8 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { HeaderHostContext } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import {
-  SECTION_HEADER_TRANSITION,
-  SectionNavigation,
-} from "@/components/common/section-navigation";
+import { SECTION_HEADER_TRANSITION } from "@/components/common/section-navigation";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -41,14 +39,11 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
           primaryAction={isMobile ? undefined : actionSlot}
           mobileAction={isMobile ? actionSlot : undefined}
           nav={
-            <SectionNavigation
+            <UnderlineNav
               label={t("sponsorLogisticsSections")}
-              // Four views must fit a phone without one hiding off the edge.
-              className="-m-1 flex-nowrap overflow-x-auto p-1 scrollbar-none max-sm:gap-0 max-sm:[&_a]:px-2.5 max-sm:[&_svg]:hidden"
               items={views.map((view) => ({
                 href: sponsorLogisticsHref(view.tab),
                 label: t(view.title),
-                icon: view.icon,
                 current: view.tab === current?.tab,
               }))}
             />

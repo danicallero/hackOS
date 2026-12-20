@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { logisticsPersonHref } from "@/lib/logistics";
+import { personAttendanceHref } from "@/lib/logistics";
 
-/** Kept for shared links: badge and presence live in the person's record (H22-H24). */
-export default async function LogisticsPersonPage({
+/** H22-H24: the person record owns badge and presence; this published URL forwards there. */
+export default async function LogisticsPersonRedirect({
   params,
 }: {
   params: Promise<{ userId: string }>;
 }) {
   const { userId } = await params;
-  redirect(logisticsPersonHref(Number(userId)));
+  redirect(personAttendanceHref(Number(userId)));
 }

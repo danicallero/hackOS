@@ -43,6 +43,8 @@ import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logisti
 
 export interface NavItem {
   title: import("./i18n").MessageKey;
+  /** One or two words for the sidebar when `title` is longer; the page and quick search keep `title`. */
+  navTitle?: import("./i18n").MessageKey;
   href: string;
   icon: PhosphorIcon;
   activePaths?: readonly string[];
@@ -89,47 +91,30 @@ export interface NavItem {
 interface Workspace {
   id: string;
   label: import("./i18n").MessageKey;
-  icon: PhosphorIcon;
   items: NavItem[];
 }
 
-/**
- * Workspace containing the route, resolved by longest matching item href so a
- * child route (`/projects/123`) lands in its parent's workspace (issue
- * #297). Personal-area routes belong to no workspace and resolve to null.
- */
-export function workspaceForPath(pathname: string): Workspace | null {
-  let best: { workspace: Workspace; length: number } | null = null;
-  for (const workspace of WORKSPACES) {
-    for (const path of workspace.items.flatMap((item) => [
-      item.href,
-      ...(item.activePaths ?? []),
-    ])) {
-      if (pathname !== path && !pathname.startsWith(`${path}/`)) continue;
-      if (!best || path.length > best.length) best = { workspace, length: path.length };
-    }
-  }
-  return best?.workspace ?? null;
-}
+const COLLAPSED_GROUPS_KEY = "hackos-sidebar-collapsed";
 
-const LAST_WORKSPACE_KEY = "hackos-last-workspace";
-
-/** Per-device last-open workspace (audit §3.3: "keep the last workspace ... per device"). */
-export function readLastWorkspace(): string | null {
-  if (typeof window === "undefined") return null;
+/** Sidebar groups this person folded away, remembered per account on this device. */
+export function readCollapsedGroups(userId: number | null): string[] {
+  if (typeof window === "undefined" || userId === null) return [];
   try {
-    return window.localStorage.getItem(LAST_WORKSPACE_KEY);
+    const stored = JSON.parse(
+      window.localStorage.getItem(`${COLLAPSED_GROUPS_KEY}:${userId}`) ?? "[]",
+    );
+    return Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function writeLastWorkspace(id: string) {
-  if (typeof window === "undefined") return;
+export function writeCollapsedGroups(userId: number | null, ids: readonly string[]) {
+  if (typeof window === "undefined" || userId === null) return;
   try {
-    window.localStorage.setItem(LAST_WORKSPACE_KEY, id);
+    window.localStorage.setItem(`${COLLAPSED_GROUPS_KEY}:${userId}`, JSON.stringify(ids));
   } catch {
-    // Private browsing or storage disabled — expansion just won't persist.
+    // Storage disabled: the folding still works for this visit.
   }
 }
 
@@ -418,6 +403,7 @@ export const PERSONAL_NAV: NavItem[] = [
   },
   {
     title: "helpDeskTitle",
+    navTitle: "navHelpDesk",
     href: "/help-desk",
     icon: QuestionIcon,
     anyCapability: [
@@ -428,7 +414,7 @@ export const PERSONAL_NAV: NavItem[] = [
   },
   // H19: admitted participants create and manage their own project drafts.
   {
-    title: "myProjects",
+    title: "projects",
     href: "/my-project",
     icon: FolderSimpleIcon,
     activePaths: ["/gallery"],
@@ -442,18 +428,25 @@ export const PERSONAL_NAV: NavItem[] = [
   // a sponsor representative attends through their company instead.
   {
     title: "myApplications",
+    navTitle: "navMyApplications",
     href: "/my-applications",
     icon: FileTextIcon,
     hideForSponsorRepWithout: "application",
   },
   {
     title: "myProfile",
+    navTitle: "navProfile",
     href: "/settings/profile",
     icon: UserIcon,
     subItems: PROFILE_SUBITEMS,
   },
 ];
 
+/**
+ * Additive work area (audit §3.2), ordered by when organisers need it: people
+ * first, the live event next, configuration last. A workspace is visible
+ * whenever at least one of its items is.
+ */
 const viewItems = (views: readonly ObjectView[], icon: PhosphorIcon): NavItem[] =>
   views.map((view) => sub(view.title, view.href, icon, { anyCapability: view.anyCapability }));
 
@@ -466,7 +459,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "overview",
     label: "logisticsOverview",
-    icon: ChartBarIcon,
     items: [
       {
         title: "logisticsOverview",
@@ -480,7 +472,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "people",
     label: "workspacePeople",
-    icon: UsersIcon,
     items: [
       {
         // A group's first item names what it lists, never the group again.
@@ -503,7 +494,7 @@ export const WORKSPACES: Workspace[] = [
       {
         // H8/H55: judges + sponsor reps get a scoped projects view (backend
         // scopes GET /api/repos by their challenges); full access via projects:*.
-        title: "projects",
+        title: "manageProjects",
         href: "/projects",
         icon: FolderSimpleIcon,
         anyCapability: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.JUDGE_PANEL],
@@ -515,7 +506,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "companies",
     label: "workspaceCompanies",
-    icon: HandshakeIcon,
     items: [
       {
         title: "enterprises",
@@ -556,10 +546,10 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "judging",
     label: "workspaceJudging",
-    icon: GavelIcon,
     items: [
       {
-        title: "navRoomsAndQueues",
+        title: "queueOperations",
+        navTitle: "navQueues",
         href: "/queue",
         icon: ListNumbersIcon,
         subItems: [
@@ -579,6 +569,7 @@ export const WORKSPACES: Workspace[] = [
       },
       {
         title: "judging",
+        navTitle: "navJudging",
         href: "/judging",
         icon: GavelIcon,
         anyCapability: [
@@ -600,7 +591,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "programme",
     label: "workspaceProgramme",
-    icon: CalendarDotsIcon,
     items: [
       {
         title: "navActivities",
@@ -616,7 +606,8 @@ export const WORKSPACES: Workspace[] = [
         capability: CAPABILITIES.ANNOUNCEMENTS_MANAGE,
       },
       {
-        title: "navScreens",
+        title: "tvControl",
+        navTitle: "navScreens",
         href: "/tv/control",
         icon: TelevisionSimpleIcon,
         capability: CAPABILITIES.TV_CONTROL,
@@ -633,7 +624,6 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "control",
     label: "workspaceControl",
-    icon: FlagIcon,
     items: [
       {
         title: "contentReports",
@@ -643,6 +633,7 @@ export const WORKSPACES: Workspace[] = [
       },
       {
         title: "auditLog",
+        navTitle: "navAudit",
         href: "/audit",
         icon: LogIcon,
         capability: CAPABILITIES.AUDIT_READ,
@@ -652,10 +643,10 @@ export const WORKSPACES: Workspace[] = [
   {
     id: "eventSetup",
     label: "workspaceEventSetup",
-    icon: GearIcon,
     items: [
       {
-        title: "eventTitle",
+        title: "eventSettings",
+        navTitle: "navEventSettings",
         href: "/settings/event",
         icon: GearIcon,
         subItems: EVENT_SETTINGS_SUBITEMS,
@@ -694,7 +685,7 @@ export const WORKSPACES: Workspace[] = [
       },
 
       {
-        title: "navRolesAndPermissions",
+        title: "rolesTitle",
         href: "/permissions",
         icon: ShieldCheckIcon,
         capability: CAPABILITIES.PERMISSIONS_MANAGE,

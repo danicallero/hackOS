@@ -6,10 +6,11 @@ import type { Challenge } from "@/lib/challenges";
 import { resetServerStateForTests } from "@/lib/server-state";
 import { EditCard } from "./[id]/challenge-cards";
 
+let search = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => "/challenges/1",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => search,
 }));
 vi.mock("@/lib/i18n", () => {
   const value = { t: (key: string) => key, language: "es" };
@@ -59,6 +60,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(() => {
+  search = new URLSearchParams();
   act(() => root.unmount());
   container.remove();
 });
@@ -76,7 +78,8 @@ const render = (visibility: "visible" | "hidden", canAdmin = false) =>
       />,
     ),
   );
-const save = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+/** The save bar only exists while something is unsaved. */
+const saveBar = () => container.querySelector("[data-contextual-save-bar]");
 
 describe("a company's published challenge (H44)", () => {
   it("reads as text in the active language, with how to change it", async () => {
@@ -85,22 +88,22 @@ describe("a company's published challenge (H44)", () => {
     expect(container.textContent).toContain("Construye un robot");
     expect(container.textContent).toContain("Kit");
     expect(container.querySelector("fieldset")).toBeNull();
-    // The notes to the organisation are the only field left on this tab.
-    expect(
-      [...container.querySelectorAll('[role="tabpanel"] :is(input, textarea)')].map((f) => f.id),
-    ).toEqual(["challenge-observations"]);
-    expect(save().disabled).toBe(true);
+    // The notes to the organisation are the only field left in this view.
+    expect([...container.querySelectorAll("input, textarea")].map((f) => f.id)).toEqual([
+      "challenge-observations",
+    ]);
+    expect(saveBar()).toBeNull();
   });
 
   it("stays editable before publication, with Save off until something changes", async () => {
     await render("hidden");
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(save().disabled).toBe(true);
+    expect(saveBar()).toBeNull();
   });
 });
 
 describe("the challenge editor for a representative (H44, H45, H46)", () => {
-  const tabs = () => [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+  const tabs = () => [...container.querySelectorAll("nav a")].map((view) => view.textContent);
 
   it("hides Winners until there is something to award", async () => {
     await render("hidden");
@@ -119,14 +122,8 @@ describe("the challenge editor for a representative (H44, H45, H46)", () => {
   });
 
   it("explains the reveal instead of showing publication controls it cannot use", async () => {
+    search = new URLSearchParams("tab=publish");
     await render("hidden");
-    const publish = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) =>
-      tab.textContent?.startsWith("publishTabLabel"),
-    )!;
-    await act(async () => {
-      publish.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-      publish.click();
-    });
     expect(container.textContent).toContain("challengeRevealedByOrganisation");
     expect(container.querySelector("#challenge-publication")).toBeNull();
   });

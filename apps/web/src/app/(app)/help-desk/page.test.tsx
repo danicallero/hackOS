@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { getByRole, queryByRole } from "@testing-library/dom";
+import { getByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -58,15 +58,12 @@ vi.mock("./request-list", () => ({
     audience,
     onClaimed,
     returnHref,
-    scope,
   }: {
     audience: string;
     onClaimed: () => void;
     returnHref: string;
-    scope?: React.ReactNode;
   }) => (
     <div>
-      {scope}
       <span>{audience}</span>
       <a href={returnHref}>Return context</a>
       <button type="button" onClick={onClaimed}>
@@ -109,17 +106,12 @@ describe("unified Help desk (H64-H66)", () => {
         "/api/helpdesk/inbox?scope=team",
       ]),
     );
-    expect(container.querySelectorAll("[role=tab]")).toHaveLength(2);
-    expect(
-      getByRole(container, "tab", { name: "helpDeskHelpView" }).getAttribute("aria-selected"),
-    ).toBe("true");
+    // The views themselves live in the section header (help-desk-navigation.test.tsx).
     expect(container.textContent).toContain("helper");
     expect(window.location.search).toBe("");
     expect(container.textContent).toContain("publish-notice");
-    await act(async () =>
-      userEvent.click(getByRole(container, "tab", { name: "helpDeskRequests" })),
-    );
-    expect(window.location.search).toBe("?tab=mine");
+    env.search = "tab=mine";
+    await render();
     expect(container.textContent).toContain("requester");
     expect(container.textContent).not.toContain("publish-notice");
   });
@@ -128,9 +120,7 @@ describe("unified Help desk (H64-H66)", () => {
     await render();
     await act(async () => userEvent.click(getByRole(container, "button", { name: "Claim" })));
     expect(env.reload).toHaveBeenCalled();
-    expect(
-      getByRole(container, "tab", { name: "helpDeskHelpView" }).getAttribute("aria-selected"),
-    ).toBe("true");
+    expect(container.textContent).toContain("helper");
   });
   it.each([
     "/help-desk",
@@ -141,26 +131,23 @@ describe("unified Help desk (H64-H66)", () => {
     env.path = path;
     env.search = "tab=claims";
     await render();
-    expect(
-      getByRole(container, "tab", { name: "helpDeskHelpView" }).getAttribute("aria-selected"),
-    ).toBe("true");
+    expect(container.textContent).toContain("helper");
     expect(window.location.search).toBe("");
   });
   it("follows external URL changes", async () => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
     await render();
+    expect(container.textContent).toContain("helper");
     env.search = "tab=mine";
     await render();
-    expect(
-      getByRole(container, "tab", { name: "helpDeskRequests" }).getAttribute("aria-selected"),
-    ).toBe("true");
+    expect(container.textContent).toContain("requester");
   });
   it("requires eligibility as well as offer capability, and recovers when eligibility loads", async () => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
     env.eligible = false;
     env.search = "tab=claims";
     await render();
-    expect(queryByRole(container, "tab", { name: "helpDeskHelpView" })).toBeNull();
+    expect(container.textContent).toContain("requester");
     expect(env.reads).toEqual(["/api/helpdesk/requests/mine"]);
     env.eligible = true;
     await render();
