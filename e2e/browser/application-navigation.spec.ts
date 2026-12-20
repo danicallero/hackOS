@@ -267,7 +267,8 @@ test("staff views stay responsive when the public profile stalls", async ({ page
   await page.clock.install();
   const viewRouteRequests: string[] = [];
   await page.route("**/users/20?*", (route) => {
-    if (route.request().headers().rsc === "1") {
+    const headers = route.request().headers();
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) {
       viewRouteRequests.push(route.request().url());
       return route.abort();
     }

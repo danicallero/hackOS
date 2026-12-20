@@ -87,6 +87,11 @@ function switchInPlace(event: MouseEvent<HTMLAnchorElement>) {
   if (target.href !== window.location.href) window.history.replaceState(null, "", target);
 }
 
+/** Same-route views switch in place, so prefetching their payload is wasted. */
+const sameRoute = (href: string) =>
+  href.startsWith("?") ||
+  (typeof window !== "undefined" && href.split("?")[0] === window.location.pathname);
+
 const keyOf = (item: UnderlineNavLink | UnderlineNavTab) =>
   "href" in item ? item.href : item.value;
 
@@ -166,6 +171,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
         href={item.href}
         aria-current={item.current ? "page" : undefined}
         className={ITEM}
+        prefetch={sameRoute(item.href) ? false : undefined}
         onClick={switchInPlace}
       >
         <ItemContent item={item} />
@@ -187,7 +193,11 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
         {hidden.map((item) =>
           "href" in item ? (
             <DropdownMenuItem key={item.href} asChild>
-              <Link href={item.href} onClick={switchInPlace}>
+              <Link
+                href={item.href}
+                prefetch={sameRoute(item.href) ? false : undefined}
+                onClick={switchInPlace}
+              >
                 <ItemContent item={item} />
               </Link>
             </DropdownMenuItem>
