@@ -39,6 +39,7 @@ import { peekServerState } from "@/lib/server-state";
 import { useCan, useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
 import { ScheduleCreateModal, useScheduleView } from "./schedule-calendar-controls";
@@ -149,6 +150,8 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
   }, []);
 
   const [moveToDateItem, setMoveToDateItem] = useState<PublicScheduleItem | null>(null);
+  const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deletingItem);
+  const { open: moveOpen, value: moved, key: moveKey } = useOverlayPresence(moveToDateItem);
 
   // H59: shift both ends in one PATCH to preserve duration and satisfy date validation.
   const moveItemToDate = useCallback(
@@ -618,9 +621,10 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
         onSaved={load}
       />
 
-      {deletingItem && (
+      {deleted && (
         <AlertModal
-          open
+          key={deleteKey}
+          open={deleteOpen}
           onOpenChange={(open) => {
             if (!open) setDeletingItem(null);
           }}
@@ -630,18 +634,20 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
           confirmLabel={t("deleteAction")}
           destructive
           pending={busy}
-          onConfirm={() => void remove(deletingItem)}
+          onConfirm={() => void remove(deleted)}
         />
       )}
 
-      {moveToDateItem && (
+      {moved && (
         <MoveToDateModal
-          item={moveToDateItem}
+          key={moveKey}
+          open={moveOpen}
+          item={moved}
           onOpenChange={(open) => {
             if (!open) setMoveToDateItem(null);
           }}
           onConfirm={async (targetDateIso) => {
-            await moveItemToDate(moveToDateItem, targetDateIso);
+            await moveItemToDate(moved, targetDateIso);
             setMoveToDateItem(null);
           }}
         />

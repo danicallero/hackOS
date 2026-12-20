@@ -175,30 +175,28 @@ export function MembersCard({
           </RowList>
         )}
       </SectionRecords>
-      {adding && (
-        <Modal
-          open
-          onOpenChange={(open) => !open && !busy && setAdding(false)}
-          title={addLabel}
-          size="sm"
-          footer={
-            <Button
-              disabled={busy || !selectedUserId}
-              onClick={() => add(Number(selectedUserId))}
-              loading={busy}
-            >
-              {t("addAction")}
-            </Button>
-          }
-        >
-          <UserPicker
-            id={`enterprise-member-${enterpriseId}`}
-            value={selectedUserId}
-            onChange={setSelectedUserId}
-            search={searchCandidates}
-          />
-        </Modal>
-      )}
+      <Modal
+        open={adding}
+        onOpenChange={(open) => !open && !busy && setAdding(false)}
+        title={addLabel}
+        size="sm"
+        footer={
+          <Button
+            disabled={busy || !selectedUserId}
+            onClick={() => add(Number(selectedUserId))}
+            loading={busy}
+          >
+            {t("addAction")}
+          </Button>
+        }
+      >
+        <UserPicker
+          id={`enterprise-member-${enterpriseId}`}
+          value={selectedUserId}
+          onChange={setSelectedUserId}
+          search={searchCandidates}
+        />
+      </Modal>
     </PageSection>
   );
 }

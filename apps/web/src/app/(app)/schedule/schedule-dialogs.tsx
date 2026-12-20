@@ -77,10 +77,12 @@ export function useScheduleFilters({
 }
 
 export function MoveToDateModal({
+  open,
   item,
   onOpenChange,
   onConfirm,
 }: {
+  open: boolean;
   item: PublicScheduleItem;
   onOpenChange: (open: boolean) => void;
   onConfirm: (targetDate: string) => Promise<void>;
@@ -101,7 +103,7 @@ export function MoveToDateModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={onOpenChange}
       title={t("moveToDateTitle")}
       icon={CalendarPlusIcon}

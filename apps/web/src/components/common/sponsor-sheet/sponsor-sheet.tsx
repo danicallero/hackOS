@@ -16,6 +16,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
 import { companyName, SheetTable, type SheetTableProps } from "./sheet-table";
 import type { SheetDraft, SheetRow } from "./types";
@@ -132,6 +133,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   const hasFilters =
     Boolean(needle) || activeCompanies.length > 0 || filters.some((f) => f.value.length > 0);
   const opened = allRows.find((row) => row.id === openId);
+  const { open: detailOpen, value: detailRow, key: detailKey } = useOverlayPresence(opened);
 
   function clearFilters() {
     setQuery("");
@@ -255,17 +257,20 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           />
         </div>
       )}
-      {opened && (
+      {detailRow && (
         <Modal
-          open
+          key={detailKey}
+          open={detailOpen}
           onOpenChange={(open) => !open && setOpenId(null)}
-          title={table.rowName(opened)}
+          title={table.rowName(detailRow)}
           size="lg"
         >
           <dl className="divide-y divide-border/60">
             <div className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
               <dt className="text-muted-foreground type-meta py-1">{table.companyLabel}</dt>
-              <dd className="py-1 font-medium wrap-anywhere">{companyName(companies, opened)}</dd>
+              <dd className="py-1 font-medium wrap-anywhere">
+                {companyName(companies, detailRow)}
+              </dd>
             </div>
             {columns.map((column) => (
               <div
@@ -277,12 +282,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                   className="relative min-w-0 wrap-anywhere"
                   {...{
                     [`data-${id}-detail-cell`]: "true",
-                    [`data-${id}-detail-row`]: opened.id,
+                    [`data-${id}-detail-row`]: detailRow.id,
                     [`data-${id}-detail-column`]: column.id,
                   }}
                 >
-                  {(column.detail ?? column.cell)(opened, {
-                    writable: table.writable(opened),
+                  {(column.detail ?? column.cell)(detailRow, {
+                    writable: table.writable(detailRow),
                     grid: `${id}-detail`,
                   })}
                 </dd>

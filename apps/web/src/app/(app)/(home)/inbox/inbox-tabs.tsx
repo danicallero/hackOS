@@ -55,6 +55,7 @@ import {
   STATIC_CATEGORIES,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
 const LIMIT = 20;
@@ -159,6 +160,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
   // Which items are expanded to show the full body + every other payload field.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [deleting, setDeleting] = useState<InboxItem | null>(null);
+  const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -371,9 +373,10 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
         </div>
       )}
 
-      {deleting && (
+      {deleted && (
         <AlertModal
-          open={Boolean(deleting)}
+          key={deleteKey}
+          open={deleteOpen}
           onOpenChange={(open) => {
             if (!open) {
               setDeleteError(null);
@@ -386,7 +389,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           confirmLabel={t("deleteAction")}
           destructive
           pending={deleteBusy}
-          onConfirm={() => remove(deleting)}
+          onConfirm={() => remove(deleted)}
         >
           {deleteError && <ContextualError message={deleteError} />}
         </AlertModal>
