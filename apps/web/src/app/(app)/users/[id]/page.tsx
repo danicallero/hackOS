@@ -308,8 +308,12 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <div className="col-span-full border-t my-2" />
-          {card && accreditationProperties(card, t)}
-          <div className="col-span-full border-t my-2" />
+          {card && (
+            <>
+              {accreditationProperties(card, t)}
+              <div className="col-span-full border-t my-2" />
+            </>
+          )}
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}

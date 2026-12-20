@@ -616,7 +616,6 @@ export function QuestionsCard({
 
   return (
     <PageSection
-      prominent
       title={t("formFields")}
       action={
         <div className="flex flex-wrap gap-2">

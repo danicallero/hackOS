@@ -599,7 +599,7 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="rounded-control border p-3">
+              <details className="border-t pt-3">
                 <summary className="cursor-pointer type-label">
                   {t("evaluationVersionHistory")}
                 </summary>
