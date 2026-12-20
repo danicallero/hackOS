@@ -415,7 +415,9 @@ html[data-locale-ready="false"] body {
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  width: auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   min-height: var(--control-height-default);
   border-radius: var(--hackos-toast-radius);
   font-family: inherit;
