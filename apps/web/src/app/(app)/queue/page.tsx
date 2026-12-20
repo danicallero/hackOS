@@ -9,12 +9,11 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { SectionNavigation } from "@/components/common/section-navigation";
 import { Spinner } from "@/components/common/spinner";
-import { TabBar } from "@/components/common/tab-bar";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import type { SseEnvelope } from "@/hooks/use-event-source";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -43,17 +42,16 @@ export default function QueueOperationsPage() {
     canManageSponsors: can(CAPABILITIES.SPONSORS_MANAGE),
     isSponsorRep: Boolean(me?.isSponsorRep),
   });
-  // Two projections of the same thing (DESIGN §5: sub-views are a TabBar, not
-  // another nav item): rooms working queues, and the queues themselves. A
-  // queue no room serves is only reachable from the second.
-  const { tab: requestedTab, setTab } = useUrlTab({
+  // Two projections of the same thing, as header views (docs/ui-standard.md §3):
+  // rooms working queues, and the queues themselves. A queue no room serves is
+  // only reachable from the second.
+  const { tab: requestedTab, hrefFor } = useUrlTab({
     values: canAdmin
       ? (["rooms", "queues", "configuration"] as const)
       : (["rooms", "queues"] as const),
     defaultValue: defaultTab,
   });
   const tab = canViewRooms ? requestedTab : "queues";
-  const tabsRef = useRef<HTMLDivElement>(null);
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
   const isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
@@ -113,17 +111,6 @@ export default function QueueOperationsPage() {
 
   const rooms = useMemo(() => roomViews.data ?? [], [roomViews.data]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tab and loading only retrigger keeping the active tab visible.
-  useEffect(() => {
-    const bar = tabsRef.current;
-    const selected = bar?.querySelector<HTMLElement>('[data-state="active"]');
-    if (!bar || !selected) return;
-    const bounds = bar.getBoundingClientRect();
-    const active = selected.getBoundingClientRect();
-    if (active.right > bounds.right) bar.scrollLeft += active.right - bounds.right;
-    else if (active.left < bounds.left) bar.scrollLeft -= bounds.left - active.left;
-  }, [tab, roomViews.loading]);
-
   const onGenerate = useCallback(async () => {
     setBusy(true);
     try {
@@ -172,6 +159,24 @@ export default function QueueOperationsPage() {
     <PageLayout width="workspace">
       <PageHeader
         title={t("queueOperations")}
+        nav={
+          canViewRooms && (
+            <SectionNavigation
+              label={t("queueOperations")}
+              items={[
+                { value: "rooms" as const, label: t("allRoomsOverview") },
+                { value: "queues" as const, label: t("judgingQueues") },
+                ...(canAdmin
+                  ? [{ value: "configuration" as const, label: t("roomConfigurationTitle") }]
+                  : []),
+              ].map(({ value, label }) => ({
+                href: hrefFor(value),
+                label,
+                current: tab === value,
+              }))}
+            />
+          )
+        }
         mobileAction={isMobile && roomCreateHost}
         primaryAction={
           canAdmin && tab === "queues" ? (
@@ -198,73 +203,50 @@ export default function QueueOperationsPage() {
                 </label>
               </div>
             )}
+            {canViewRooms && tab !== "configuration" && (
+              <IconButton
+                variant={searchOpen ? "secondary" : "outline"}
+                label={t("queueOpenSearch")}
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <MagnifyingGlassIcon aria-hidden="true" />
+              </IconButton>
+            )}
             {canExport && <JudgingExportPanel />}
           </div>
         }
       />
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <div className="flex items-center gap-2">
-          <TabBar
-            ref={tabsRef}
-            aria-label={t("queueOperations")}
-            className="min-w-0 flex-1 justify-start max-sm:group-data-[orientation=horizontal]/tabs:h-auto max-sm:items-stretch max-sm:[&_[role=tab]]:h-auto max-sm:[&_[role=tab]]:min-w-0 max-sm:[&_[role=tab]]:px-1 max-sm:[&_[role=tab]]:py-2 max-sm:[&_[role=tab]]:text-center max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:whitespace-normal"
-          >
-            {canViewRooms && <TabsTrigger value="rooms">{t("allRoomsOverview")}</TabsTrigger>}
-            <TabsTrigger value="queues">{t("judgingQueues")}</TabsTrigger>
-            {canAdmin && (
-              <TabsTrigger value="configuration">{t("roomConfigurationTitle")}</TabsTrigger>
-            )}
-          </TabBar>
-          {canViewRooms && tab !== "configuration" && (
-            <IconButton
-              variant={searchOpen ? "secondary" : "outline"}
-              label={t("queueOpenSearch")}
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((open) => !open)}
-            >
-              <MagnifyingGlassIcon aria-hidden="true" className="size-4" />
-            </IconButton>
-          )}
-        </div>
+      {canViewRooms && searchOpen && (
+        <TeamQueueSearch
+          rooms={rooms}
+          canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
+          canAdmin={canAdmin}
+          onClose={() => setSearchOpen(false)}
+          onChanged={() => {
+            roomViews.refetch();
+          }}
+        />
+      )}
 
-        {canViewRooms && searchOpen && (
-          <TeamQueueSearch
+      {canViewRooms &&
+        tab === "rooms" &&
+        (rooms.length === 0 ? (
+          <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
+        ) : (
+          <QueueOperatorConsole
             rooms={rooms}
             canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
-            canAdmin={canAdmin}
-            onClose={() => setSearchOpen(false)}
             onChanged={() => {
               roomViews.refetch();
             }}
           />
-        )}
-
-        {canViewRooms && (
-          <TabsContent value="rooms" className="pt-2">
-            {rooms.length === 0 ? (
-              <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
-            ) : (
-              <QueueOperatorConsole
-                rooms={rooms}
-                canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
-                onChanged={() => {
-                  roomViews.refetch();
-                }}
-              />
-            )}
-          </TabsContent>
-        )}
-
-        <TabsContent value="queues" className="pt-2">
-          <QueuesPanel />
-        </TabsContent>
-        {canAdmin && (
-          <TabsContent value="configuration" className="pt-2">
-            <RoomManagement embedded actionHost={roomActionHost} />
-          </TabsContent>
-        )}
-      </Tabs>
+        ))}
+      {tab === "queues" && <QueuesPanel />}
+      {canAdmin && tab === "configuration" && (
+        <RoomManagement embedded actionHost={roomActionHost} />
+      )}
     </PageLayout>
   );
 }

@@ -45,9 +45,11 @@ import { UserPhoto } from "./user-photo";
 export function ProfileHeader({
   user,
   onPhotoChanged,
+  nav,
 }: {
   user: UserDetail;
   onPhotoChanged: () => unknown;
+  nav?: React.ReactNode;
 }) {
   const { t } = useLocale();
   // R017: at narrow width the actions stay beside the title instead of
@@ -95,9 +97,11 @@ export function ProfileHeader({
     <>
       <PageHeader
         context={<BackLink href="/users" label={t("users")} />}
-        className="flex-row items-start justify-between gap-2 [&>[data-slot=action-group]]:shrink-0"
+        // Narrow screens keep the actions beside the title and give the view nav its own row.
+        className="flex-row flex-wrap items-start justify-between gap-2 [&>[data-slot=action-group]]:shrink-0 max-md:[&>div:has(>[role=navigation])]:order-last max-md:[&>div:has(>[role=navigation])]:basis-full"
         leading={<UserPhoto user={user} onChanged={onPhotoChanged} />}
         title={fullName(user)}
+        nav={nav}
         meta={
           <>
             <span className="text-muted-foreground truncate text-sm">{user.email}</span>

@@ -194,7 +194,7 @@ function DiaryPage() {
         <PageHeader
           title={t("diary")}
           nav={
-            <TabBar width="content" aria-label={t("diary")}>
+            <TabBar aria-label={t("diary")}>
               <TabsTrigger value="people">{t("diaryPeopleTab")}</TabsTrigger>
               <TabsTrigger value="companies">{t("diaryCompaniesTab")}</TabsTrigger>
             </TabBar>

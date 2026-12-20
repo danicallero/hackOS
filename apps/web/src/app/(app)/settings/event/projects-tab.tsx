@@ -47,7 +47,7 @@ export function ProjectsTab({
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="gap-6">
-      <TabBar width="content">
+      <TabBar>
         <TabsTrigger value="participation">{t("settingsGroupParticipation")}</TabsTrigger>
         <TabsTrigger value="form">{t("projectFormTitle")}</TabsTrigger>
       </TabBar>

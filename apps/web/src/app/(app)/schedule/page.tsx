@@ -42,7 +42,11 @@ import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
-import { ScheduleCreateModal, useScheduleView } from "./schedule-calendar-controls";
+import {
+  ScheduleCreateModal,
+  ScheduleViewSwitch,
+  useScheduleView,
+} from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
 import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
 import { ScheduleHeader } from "./schedule-header";
@@ -385,8 +389,6 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
   return (
     <PageLayout width="workspace">
       <ScheduleHeader
-        view={view}
-        onViewChange={chooseView}
         canEdit={canEdit}
         onCreate={openCreate}
         items={groups.flatMap((group) => group.items)}
@@ -395,6 +397,7 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
 
       <div className="space-y-4">
         <ListToolbar
+          scope={<ScheduleViewSwitch view={view} onChange={chooseView} />}
           search={{
             id: "schedule-search",
             label: t("searchSchedulePlaceholder"),

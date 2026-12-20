@@ -13,6 +13,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageToolbar } from "@/components/common/page-toolbar";
 import { SectionNavigation } from "@/components/common/section-navigation";
 import { StatisticsExportPanel } from "@/components/exports/statistics-export-panel";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import {
 } from "./model";
 import { StatisticsToolbar } from "./statistics-toolbar";
 import { StatsVisibility } from "./stats-visibility";
+import { PHASE_TOPICS, TopicSwitch } from "./topic-tabs";
 
 const PHASE_VIEWS = [
   { phase: "before", label: "phaseBefore", icon: CalendarDotsIcon },
@@ -102,6 +104,8 @@ export default function LogisticsStatsPage() {
   const [beforeError, setBeforeError] = useState<string | null>(null);
   const beforeRequest = useRef(0);
   const [editMode, setEditMode] = useState(false);
+  const [topicByPhase, setTopicByPhase] = useState<Partial<Record<DataPhase, string>>>({});
+  const topic = topicByPhase[activePhase] ?? PHASE_TOPICS[activePhase][0]?.value ?? "";
   const [hours, setHours] = useState<PresenceHours[]>([]);
   const [afterLoading, setAfterLoading] = useState(false);
   const [afterError, setAfterError] = useState<string | null>(null);
@@ -288,19 +292,26 @@ export default function LogisticsStatsPage() {
             ) : undefined
           }
         />
-        <StatisticsToolbar
-          activePhase={activePhase}
-          scopes={scopes}
-          selectedScopeKeys={activeScopeFilters}
-          participantStatusesByApplication={activeParticipantStatusFilters}
-          onScopeChange={setSelectedScopeKeys}
-          onParticipantStatusesChange={(scopeKey, statuses) =>
-            setParticipantStatusesByApplication((current) => ({
-              ...(current ?? {}),
-              [scopeKey]: statuses,
-            }))
-          }
-        />
+        <PageToolbar label={t("pageDataControls")}>
+          <TopicSwitch
+            phase={activePhase}
+            value={topic}
+            onChange={(next) => setTopicByPhase((current) => ({ ...current, [activePhase]: next }))}
+          />
+          <StatisticsToolbar
+            activePhase={activePhase}
+            scopes={scopes}
+            selectedScopeKeys={activeScopeFilters}
+            participantStatusesByApplication={activeParticipantStatusFilters}
+            onScopeChange={setSelectedScopeKeys}
+            onParticipantStatusesChange={(scopeKey, statuses) =>
+              setParticipantStatusesByApplication((current) => ({
+                ...(current ?? {}),
+                [scopeKey]: statuses,
+              }))
+            }
+          />
+        </PageToolbar>
         <div className="space-y-4">
           {activePhase === "before" && (
             <>
@@ -319,10 +330,11 @@ export default function LogisticsStatsPage() {
             </>
           )}
           {activePhase === "during" && (
-            <DuringPanel stats={liveStats} mealPlans={mealPlans.data?.meals ?? []} />
+            <DuringPanel stats={liveStats} mealPlans={mealPlans.data?.meals ?? []} topic={topic} />
           )}
           {activePhase === "after" && (
             <AfterPanel
+              topic={topic}
               stats={liveStats.data}
               applicationStats={applicationStats}
               hours={hours}

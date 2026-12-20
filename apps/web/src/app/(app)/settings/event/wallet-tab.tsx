@@ -453,7 +453,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
   return (
     <Tabs value={view} onValueChange={changeView}>
-      <TabBar className="[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] sm:[mask-image:none] flex-row! h-(--control-height-default)! [&_[data-slot=tabs-trigger]]:w-auto! [&_[data-slot=tabs-trigger]]:justify-center!">
+      <TabBar aria-label={t("wallet")}>
         <TabsTrigger value="fields">{t("walletFieldsTab")}</TabsTrigger>
         <TabsTrigger value="appearance">{t("walletAppearanceTab")}</TabsTrigger>
         <TabsTrigger value="artwork">{t("walletArtworkTab")}</TabsTrigger>

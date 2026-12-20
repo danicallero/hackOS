@@ -4,15 +4,19 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
+import { useListSearch } from "@/hooks/use-list-search";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
+import { matchesSearch } from "@/lib/search-text";
 import { errorMessage } from "./model";
 
 export function StaffRankingSection() {
   const { t } = useLocale();
+  const search = useListSearch();
   const [rows, setRows] = useState<StaffScanRankingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -95,18 +99,25 @@ export function StaffRankingSection() {
         </div>
       }
     >
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => String(row.staffId)}
-        loading={loading}
-        error={error ? { message: error, onRetry: load } : undefined}
-        searchable={(row) => `${row.name} ${row.surname}`}
-        searchPlaceholder={t("searchStaffMember")}
-        searchLabel={t("searchStaffMember")}
-        pageSize={10}
-        empty={{ title: t("noStaffScansYet") }}
-      />
+      <div className="space-y-4">
+        <ListToolbar
+          search={{
+            label: t("searchStaffMember"),
+            value: search.value,
+            onValueChange: search.setValue,
+          }}
+        />
+        <DataTable
+          columns={columns}
+          data={rows.filter((row) => matchesSearch(`${row.name} ${row.surname}`, search.query))}
+          getRowId={(row) => String(row.staffId)}
+          loading={loading}
+          error={error ? { message: error, onRetry: load } : undefined}
+          filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
+          pageSize={10}
+          empty={{ title: t("noStaffScansYet") }}
+        />
+      </div>
     </PageSection>
   );
 }

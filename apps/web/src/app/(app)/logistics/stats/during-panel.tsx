@@ -19,7 +19,7 @@ import { Freshness } from "./freshness";
 import { errorMessage, FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
 import { StatPanel } from "./stat-panel";
 import { StatsChart, type StatsChartType } from "./stats-chart";
-import { TopicTabs } from "./topic-tabs";
+import { TopicContent } from "./topic-tabs";
 
 interface LiveStatsState {
   data: LogisticsStats | null;
@@ -31,8 +31,10 @@ interface LiveStatsState {
 export function DuringPanel({
   stats,
   mealPlans = [],
+  topic,
 }: {
   stats: LiveStatsState;
+  topic: string;
   /** #933: planned sponsor headcounts, keyed into the meal rows by activity. */
   mealPlans?: MealPlanSummary[];
 }) {
@@ -186,120 +188,104 @@ export function DuringPanel({
           icon={FolderIcon}
         />
       </div>
-      <TopicTabs
-        label={t("statisticsTopics")}
-        topics={[
-          {
-            value: "people",
-            label: t("topicPeople"),
-            content: (
-              <>
-                <DataTable
-                  columns={roleColumns}
-                  data={roles}
-                  getRowId={(row) => row.role}
-                  loading={stats.loading}
-                  error={error}
-                  empty={{ title: t("noAttendanceData") }}
-                  renderMobileRow={(row) => (
-                    <div className="space-y-1">
-                      <p className="font-medium">{row.role}</p>
-                      <p className="text-muted-foreground text-sm">
-                        {t("columnExpected")}: {row.eligible}
-                      </p>
-                      <p className="text-muted-foreground text-sm">
-                        {t("accredited")}: {row.accredited} ({share(row.accredited, row.eligible)})
-                      </p>
-                      <p className="text-muted-foreground text-sm">
-                        {t("columnInside")}: {row.inside} ({share(row.inside, row.accredited)})
-                      </p>
-                    </div>
-                  )}
-                />
-                <ChartCard
-                  title={t("hourlyFlow")}
-                  rows={charts.hourly}
-                  chartType={hourlyChart}
-                  onChartTypeChange={setHourlyChart}
-                  state={<Freshness kind={freshness} />}
-                />
-              </>
-            ),
-          },
-          {
-            value: "meals",
-            label: t("meals"),
-            content: (
+      <TopicContent
+        active={topic}
+        topics={{
+          people: (
+            <>
               <DataTable
-                columns={mealColumns}
-                data={data?.meals ?? []}
-                getRowId={(row) => String(row.activityId)}
-                onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: true })}
+                columns={roleColumns}
+                data={roles}
+                getRowId={(row) => row.role}
                 loading={stats.loading}
                 error={error}
-                empty={{ title: t("noMealScansYet") }}
+                empty={{ title: t("noAttendanceData") }}
                 renderMobileRow={(row) => (
-                  <MobileLinkRow
-                    title={row.name}
-                    onOpen={() => setSelectedActivity({ id: row.activityId, meal: true })}
-                  >
-                    <span>
-                      {t("columnAte")}: {row.distinctPeople}
-                    </span>
-                    <span>
-                      {t("columnInsideNotEaten")}: {Math.max(0, present - row.presentAttendees)}
-                    </span>
-                  </MobileLinkRow>
+                  <div className="space-y-1">
+                    <p className="font-medium">{row.role}</p>
+                    <p className="text-muted-foreground text-sm">
+                      {t("columnExpected")}: {row.eligible}
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      {t("accredited")}: {row.accredited} ({share(row.accredited, row.eligible)})
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      {t("columnInside")}: {row.inside} ({share(row.inside, row.accredited)})
+                    </p>
+                  </div>
                 )}
               />
-            ),
-          },
-          {
-            value: "activities",
-            label: t("topicActivities"),
-            content: (
-              <DataTable
-                columns={activityColumns}
-                data={data?.activities ?? []}
-                getRowId={(row) => String(row.activityId)}
-                loading={stats.loading}
-                error={error}
-                empty={{ title: t("noActivityScansYet") }}
-                onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: false })}
-                renderMobileRow={(row) => (
-                  <MobileLinkRow
-                    title={row.name}
-                    onOpen={() => setSelectedActivity({ id: row.activityId, meal: false })}
-                  >
-                    <span>
-                      {t("columnPeople")}: {row.attendees}
-                    </span>
-                    <span>
-                      {t("columnShareOfInside")}: {share(row.presentAttendees, present)}
-                    </span>
-                  </MobileLinkRow>
-                )}
+              <ChartCard
+                title={t("hourlyFlow")}
+                rows={charts.hourly}
+                chartType={hourlyChart}
+                onChartTypeChange={setHourlyChart}
+                state={<Freshness kind={freshness} />}
               />
-            ),
-          },
-          {
-            value: "projects",
-            label: t("topicProjects"),
-            content: (
-              <StatPanel title={t("projectsByChallenge")}>
-                {challenges.length > 0 ? (
-                  <StatsChart
-                    type="flow"
-                    title={t("projectCount", { count: data?.projects?.total ?? 0 })}
-                    data={challenges}
-                  />
-                ) : (
-                  <EmptyState inline title={t("noChallengesYet")} />
-                )}
-              </StatPanel>
-            ),
-          },
-        ]}
+            </>
+          ),
+          meals: (
+            <DataTable
+              columns={mealColumns}
+              data={data?.meals ?? []}
+              getRowId={(row) => String(row.activityId)}
+              onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: true })}
+              loading={stats.loading}
+              error={error}
+              empty={{ title: t("noMealScansYet") }}
+              renderMobileRow={(row) => (
+                <MobileLinkRow
+                  title={row.name}
+                  onOpen={() => setSelectedActivity({ id: row.activityId, meal: true })}
+                >
+                  <span>
+                    {t("columnAte")}: {row.distinctPeople}
+                  </span>
+                  <span>
+                    {t("columnInsideNotEaten")}: {Math.max(0, present - row.presentAttendees)}
+                  </span>
+                </MobileLinkRow>
+              )}
+            />
+          ),
+          activities: (
+            <DataTable
+              columns={activityColumns}
+              data={data?.activities ?? []}
+              getRowId={(row) => String(row.activityId)}
+              loading={stats.loading}
+              error={error}
+              empty={{ title: t("noActivityScansYet") }}
+              onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: false })}
+              renderMobileRow={(row) => (
+                <MobileLinkRow
+                  title={row.name}
+                  onOpen={() => setSelectedActivity({ id: row.activityId, meal: false })}
+                >
+                  <span>
+                    {t("columnPeople")}: {row.attendees}
+                  </span>
+                  <span>
+                    {t("columnShareOfInside")}: {share(row.presentAttendees, present)}
+                  </span>
+                </MobileLinkRow>
+              )}
+            />
+          ),
+          projects: (
+            <StatPanel title={t("projectsByChallenge")}>
+              {challenges.length > 0 ? (
+                <StatsChart
+                  type="flow"
+                  title={t("projectCount", { count: data?.projects?.total ?? 0 })}
+                  data={challenges}
+                />
+              ) : (
+                <EmptyState inline title={t("noChallengesYet")} />
+              )}
+            </StatPanel>
+          ),
+        }}
       />
       <ActivityStatisticsDetail
         selected={selectedActivity}

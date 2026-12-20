@@ -95,7 +95,7 @@ export function SectionNavigation({
   items: ReadonlyArray<{
     href: string;
     label: string;
-    icon: Icon;
+    icon?: Icon;
     current: boolean;
     count?: number;
   }>;
@@ -112,11 +112,19 @@ export function SectionNavigation({
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [currentHref]);
   return (
-    <ActionGroup ref={list} role="navigation" aria-label={label} className={className}>
+    <ActionGroup
+      ref={list}
+      role="navigation"
+      aria-label={label}
+      className={cn(
+        "max-w-full flex-nowrap overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden [&>*]:shrink-0",
+        className,
+      )}
+    >
       {items.map(({ href, label, icon: Icon, current, count = 0 }) => (
         <Button key={href} asChild variant={current ? "secondary" : "ghost"}>
           <Link href={href} aria-current={current ? "page" : undefined}>
-            <Icon aria-hidden="true" />
+            {Icon && <Icon aria-hidden="true" />}
             {label}
             {count > 0 && <CountChip>{count}</CountChip>}
           </Link>

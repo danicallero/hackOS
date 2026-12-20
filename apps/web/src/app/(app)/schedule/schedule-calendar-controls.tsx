@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
@@ -37,18 +39,12 @@ export function ScheduleViewSwitch({
 }) {
   const { t } = useLocale();
   return (
-    <fieldset aria-label={t("scheduleView")} className="flex rounded-full border p-0.5">
-      {(["list", "calendar"] as const).map((value) => (
-        <Button
-          key={value}
-          variant={view === value ? "secondary" : "ghost"}
-          aria-pressed={view === value}
-          onClick={() => onChange(value)}
-        >
-          {t(value === "list" ? "scheduleList" : "scheduleCalendar")}
-        </Button>
-      ))}
-    </fieldset>
+    <Tabs value={view} onValueChange={(value) => onChange(value as ScheduleView)}>
+      <TabBar aria-label={t("scheduleView")}>
+        <TabsTrigger value="list">{t("scheduleList")}</TabsTrigger>
+        <TabsTrigger value="calendar">{t("scheduleCalendar")}</TabsTrigger>
+      </TabBar>
+    </Tabs>
   );
 }
 export function ScheduleCreateModal({

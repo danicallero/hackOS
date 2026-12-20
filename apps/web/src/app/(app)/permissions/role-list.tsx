@@ -4,12 +4,11 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { useMemo, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import type { RoleSummary } from "@/lib/types";
@@ -74,18 +73,8 @@ export function RoleList({
 
   return (
     <div className="flex flex-col">
-      <div className="relative border-b p-2">
-        <MagnifyingGlassIcon
-          aria-hidden="true"
-          className="text-muted-foreground absolute top-1/2 left-5 size-4 -translate-y-1/2"
-        />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("filterRolesPlaceholder")}
-          className="pl-8"
-          aria-label={t("filterRolesPlaceholder")}
-        />
+      <div className="border-b p-2">
+        <SearchField label={t("filterRolesPlaceholder")} value={query} onValueChange={setQuery} />
       </div>
       <ul className="divide-border divide-y">
         {protectedRoles.map((role) => (

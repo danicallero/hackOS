@@ -242,7 +242,7 @@ export default function ApplicationDetailPage() {
   // The tabs live inside each list's toolbar row (one row: tabs, search, filters),
   // and above the settings pages so the way back is always visible.
   const scopeTabs = canSeeDecisions ? (
-    <TabBar width="content" aria-label={t("applicationWorkspaces")}>
+    <TabBar aria-label={t("applicationWorkspaces")}>
       {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
       {canReview && <TabsTrigger value="waitlist">{t("waitlist")}</TabsTrigger>}
       <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>

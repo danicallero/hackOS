@@ -1,10 +1,13 @@
 "use client";
 
 import { type Column, DataTable } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
+import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsPersonHref, type OpenPresenceSession } from "@/lib/logistics";
+import { matchesSearch } from "@/lib/search-text";
 import { hoursSince } from "./shared";
 
 const sessionName = (row: OpenPresenceSession) =>
@@ -22,6 +25,7 @@ export function OpenSessions({
 }) {
   const { language, t } = useLocale();
   const timeFmt = eventDateFormat(language, "dayMonthTime");
+  const search = useListSearch();
   const href = (row: OpenPresenceSession) =>
     row.userId == null ? null : logisticsPersonHref(row.userId);
   const lastSignal = (row: OpenPresenceSession) =>
@@ -53,10 +57,15 @@ export function OpenSessions({
   return (
     <section className="space-y-3">
       <h2 className="type-section-title">{t("openSessions")}</h2>
+      <ListToolbar
+        search={{ label: t("filterUsers"), value: search.value, onValueChange: search.setValue }}
+      />
       <DataTable
         grid="open-session"
         columns={columns}
-        data={sessions}
+        data={sessions.filter((row) =>
+          matchesSearch(`${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`, search.query),
+        )}
         getRowId={(row) => `user:${row.userId}`}
         getRowHref={href}
         getRowLabel={sessionName}
@@ -66,8 +75,7 @@ export function OpenSessions({
           </MobileLinkRow>
         )}
         loading={loading}
-        searchable={(row) => `${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`}
-        searchPlaceholder={t("filterUsers")}
+        filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
         error={sessionsError}
         empty={{ title: t("noOpenSessions") }}

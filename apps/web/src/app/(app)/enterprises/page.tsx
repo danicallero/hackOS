@@ -215,7 +215,7 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
       <Tabs value={view} onValueChange={setView} className="gap-4">
         <ListToolbar
           scope={
-            <TabBar width="content" aria-label={t("enterprises")}>
+            <TabBar aria-label={t("enterprises")}>
               <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
               <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
             </TabBar>

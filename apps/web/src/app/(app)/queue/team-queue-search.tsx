@@ -3,13 +3,13 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -224,30 +224,19 @@ export function TeamQueueSearch({
         </IconButton>
       </div>
 
-      <div>
-        <Label htmlFor="queue-team-search-input" className="sr-only">
-          {t("queueTeamSearch")}
-        </Label>
-        <div className="relative">
-          <MagnifyingGlassIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            id="queue-team-search-input"
-            autoFocus
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setSelectedRepoId(null);
-              setMemberships([]);
-              setError(null);
-            }}
-            placeholder={t("queueTeamSearchPlaceholder")}
-            className="pl-8"
-          />
-        </div>
-      </div>
+      <SearchField
+        id="queue-team-search-input"
+        autoFocus
+        label={t("queueTeamSearch")}
+        placeholder={t("queueTeamSearchPlaceholder")}
+        value={query}
+        onValueChange={(value) => {
+          setQuery(value);
+          setSelectedRepoId(null);
+          setMemberships([]);
+          setError(null);
+        }}
+      />
 
       {selectedTeam === null && query.trim() && (
         <div className="space-y-1" aria-live="polite">

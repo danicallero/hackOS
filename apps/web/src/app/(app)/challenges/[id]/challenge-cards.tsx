@@ -275,7 +275,7 @@ export function EditCard({
       {renderHeader(preview)}
       <form onSubmit={form.handleSubmit(onSubmit)} className={CHALLENGE_BODY}>
         <Tabs value={tab} onValueChange={setTab}>
-          <TabBar width="content" aria-label={t("challengeSections")}>
+          <TabBar aria-label={t("challengeSections")}>
             <TabsTrigger value="content" className="gap-2">
               {t("contentTabLabel")}
               {dirtyTabs.content && (

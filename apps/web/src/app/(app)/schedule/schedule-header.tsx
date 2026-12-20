@@ -16,21 +16,16 @@ import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { ClaimLimitDialog } from "./claim-limit-dialog";
-import { type ScheduleView, ScheduleViewSwitch } from "./schedule-calendar-controls";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
 import type { TableConfig } from "./schedule-table-config";
 
-/** Title, view switch and page actions on one row, so the programme starts higher (H59, H70). */
+/** Title and page actions on one row, so the programme starts higher (H59, H70). */
 export function ScheduleHeader({
-  view,
-  onViewChange,
   canEdit,
   onCreate,
   items,
   config,
 }: {
-  view: ScheduleView;
-  onViewChange: (view: ScheduleView) => void;
   canEdit: boolean;
   onCreate: () => void;
   /** The rows currently shown, which is what the export holds. */
@@ -72,7 +67,6 @@ export function ScheduleHeader({
     <>
       <PageHeader
         title={t("manageSchedule")}
-        nav={<ScheduleViewSwitch view={view} onChange={onViewChange} />}
         mobileAction={
           <div className="flex gap-2">
             {create}

@@ -7,6 +7,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DataTable } from "@/components/common/data-table";
 import { FormActions } from "@/components/common/form-actions";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -31,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
+import { matchesSearch } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 
 const queueProjects = [
@@ -62,7 +64,7 @@ export function SurfacesPreview() {
   const [noticeVisible, setNoticeVisible] = useState(true);
   const [tab, setTab] = useState("dense");
   const [readingDirty, setReadingDirty] = useState(false);
-  const [tabWidth, setTabWidth] = useState<"full" | "content">("full");
+  const [query, setQuery] = useState("");
   return (
     <>
       <PageSection prominent title={t("surfacePatterns")}>
@@ -77,29 +79,11 @@ export function SurfacesPreview() {
               }
             }}
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <TabBar width={tabWidth} aria-label={t("surfacePatterns")}>
-                <TabsTrigger value="dense">{t("surfaceDense")}</TabsTrigger>
-                <TabsTrigger value="reading">{t("surfaceReading")}</TabsTrigger>
-                <TabsTrigger value="workspace">{t("surfaceWorkspace")}</TabsTrigger>
-              </TabBar>
-              <ActionGroup aria-label={t("surfaceTabsWidth")}>
-                <Button
-                  variant="outline"
-                  aria-pressed={tabWidth === "full"}
-                  onClick={() => setTabWidth("full")}
-                >
-                  {t("surfaceTabsFull")}
-                </Button>
-                <Button
-                  variant="outline"
-                  aria-pressed={tabWidth === "content"}
-                  onClick={() => setTabWidth("content")}
-                >
-                  {t("surfaceTabsContent")}
-                </Button>
-              </ActionGroup>
-            </div>
+            <TabBar aria-label={t("surfacePatterns")}>
+              <TabsTrigger value="dense">{t("surfaceDense")}</TabsTrigger>
+              <TabsTrigger value="reading">{t("surfaceReading")}</TabsTrigger>
+              <TabsTrigger value="workspace">{t("surfaceWorkspace")}</TabsTrigger>
+            </TabBar>
             <TabsContent value="dense" className="pt-6">
               <PageLayout>
                 <PageHeader
@@ -110,6 +94,9 @@ export function SurfacesPreview() {
                   }
                 />
                 <p className="type-meta">{t("surfaceDenseHelp")}</p>
+                <ListToolbar
+                  search={{ label: t("searchTable"), value: query, onValueChange: setQuery }}
+                />
                 <DataTable
                   columns={[
                     {
@@ -128,9 +115,9 @@ export function SurfacesPreview() {
                       ),
                     },
                   ]}
-                  data={records}
+                  data={records.filter((row) => matchesSearch(row.name, query))}
                   getRowId={(row) => row.id}
-                  searchable={(row) => row.name}
+                  filteredEmpty={{ active: Boolean(query.trim()), onClear: () => setQuery("") }}
                   pageSize={6}
                   rowActions={() => [
                     {

@@ -10,8 +10,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { TabBar } from "@/components/common/tab-bar";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { SectionNavigation } from "@/components/common/section-navigation";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
@@ -39,51 +38,44 @@ function LibrariesSettingsContent({
   categories: boolean;
 }) {
   const { t } = useLocale();
-  const { tab, setTab } = useUrlTab({
+  const { tab, hrefFor } = useUrlTab({
     values: [
       ...(catalogues ? (["intolerances", "shirt-sizes", "universities", "degrees"] as const) : []),
       ...(categories ? (["categories"] as const) : []),
     ],
     defaultValue: catalogues ? "intolerances" : "categories",
   });
+  const views = [
+    ...(catalogues
+      ? ([
+          ["intolerances", t("foodIntolerances")],
+          ["shirt-sizes", t("shirtSizesGroup")],
+          ["universities", t("universitiesTab")],
+          ["degrees", t("degreesTab")],
+        ] as const)
+      : []),
+    ...(categories ? ([["categories", t("categoriesTab")]] as const) : []),
+  ];
   return (
     <PageLayout width="reading">
-      <PageHeader title={t("libraries")} />
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabBar>
-          {catalogues && (
-            <>
-              <TabsTrigger value="intolerances">{t("foodIntolerances")}</TabsTrigger>
-              <TabsTrigger value="shirt-sizes">{t("shirtSizesGroup")}</TabsTrigger>
-              <TabsTrigger value="universities">{t("universitiesTab")}</TabsTrigger>
-              <TabsTrigger value="degrees">{t("degreesTab")}</TabsTrigger>
-            </>
-          )}
-          {categories && <TabsTrigger value="categories">{t("categoriesTab")}</TabsTrigger>}
-        </TabBar>
-        {catalogues && (
-          <>
-            <TabsContent value="intolerances" className="pt-2">
-              <IntolerancesManager />
-            </TabsContent>
-            <TabsContent value="shirt-sizes" className="pt-2">
-              <ShirtSizesManager />
-            </TabsContent>
-            <TabsContent value="universities" className="pt-2">
-              <UniversitiesManager />
-            </TabsContent>
-            <TabsContent value="degrees" className="pt-2">
-              <DegreesManager />
-            </TabsContent>
-          </>
-        )}
-        {categories && (
-          <TabsContent value="categories" className="pt-2">
-            <CategoryManager />
-          </TabsContent>
-        )}
-      </Tabs>
+      <PageHeader
+        title={t("libraries")}
+        nav={
+          <SectionNavigation
+            label={t("libraries")}
+            items={views.map(([value, label]) => ({
+              href: hrefFor(value),
+              label,
+              current: tab === value,
+            }))}
+          />
+        }
+      />
+      {tab === "intolerances" && <IntolerancesManager />}
+      {tab === "shirt-sizes" && <ShirtSizesManager />}
+      {tab === "universities" && <UniversitiesManager />}
+      {tab === "degrees" && <DegreesManager />}
+      {tab === "categories" && <CategoryManager />}
     </PageLayout>
   );
 }

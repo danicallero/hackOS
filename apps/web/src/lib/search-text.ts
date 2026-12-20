@@ -7,3 +7,9 @@ export function normalizeSearchText(text: string): string {
     .trim()
     .replace(/\s+/g, " ");
 }
+
+/** Whether `text` contains `query`, ignoring case, accents and spacing; an empty query matches everything. */
+export function matchesSearch(text: string, query: string): boolean {
+  const folded = normalizeSearchText(query);
+  return !folded || normalizeSearchText(text).includes(folded);
+}
