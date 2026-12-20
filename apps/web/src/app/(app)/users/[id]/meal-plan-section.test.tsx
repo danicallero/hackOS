@@ -37,14 +37,6 @@ vi.mock("@/components/common/contextual-error", () => ({
     </div>
   ),
 }));
-vi.mock("@/components/common/section-card", () => ({
-  SectionCard: ({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) => (
-    <div>
-      {footer}
-      {children}
-    </div>
-  ),
-}));
 
 const PLAN: MealPlan = {
   confirmedAt: null,

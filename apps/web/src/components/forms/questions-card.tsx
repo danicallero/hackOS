@@ -18,11 +18,12 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { dragOverlayDropAnimation, useReducedDragMotion } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
+import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { FieldEditor } from "@/components/forms/field-editor/field-editor";
@@ -598,9 +599,8 @@ export function QuestionsCard({
   }
 
   return (
-    <SectionCard
-      variant="plain"
-      stickyFooter
+    <PageSection
+      prominent
       title={t("formFields")}
       action={
         <div className="flex flex-wrap gap-2">
@@ -637,252 +637,253 @@ export function QuestionsCard({
           />
         </div>
       }
-      footer={
-        <>
-          <SaveStatus
-            state={saving ? "saving" : saveState}
-            showIcon={!saving}
-            className="mr-auto"
-          />
-          {libraryDirty && (
-            <span className="text-sm text-muted-foreground">{t("saveLibraryBeforeForm")}</span>
-          )}
-          <SubmitButton type="button" pending={saving} disabled={libraryDirty} onClick={save}>
-            {t("saveQuestions")}
-          </SubmitButton>
-        </>
-      }
     >
-      <AlertModal
-        open={discardLibraryEdits !== null}
-        onOpenChange={(open) => !open && setDiscardLibraryEdits(null)}
-        title={t("unsavedChanges")}
-        description={t("unsavedChangesConfirm")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("discardLibraryChanges")}
-        destructive
-        onConfirm={() => {
-          const element = document.querySelector(`[data-field-id="${activeFieldId}"]`);
-          const top = element?.getBoundingClientRect().top;
-          flushSync(() => discardLibraryEdits?.());
-          if (top !== undefined && element?.isConnected)
-            window.scrollBy({ top: element.getBoundingClientRect().top - top });
-          setDiscardLibraryEdits(null);
-        }}
-      />
-      <AlertModal
-        open={libraryRemoval !== null}
-        onOpenChange={(open) => !open && setLibraryRemoval(null)}
-        title={t("deleteFieldLibraryTitle")}
-        description={t("deleteFieldLibraryDescription")}
-        confirmLabel={t("remove")}
-        cancelLabel={t("cancel")}
-        destructive
-        onConfirm={() => {
-          if (!libraryRemoval) return;
-          const field = fields.find((item) => item._id === libraryRemoval.id);
-          if (field?.library_id)
-            setLibraryDeletions((ids) => [...new Set([...ids, field.library_id!])]);
-          if (libraryRemoval.kind) setKind(libraryRemoval.id, libraryRemoval.kind);
-          else applyRemove(libraryRemoval.id);
-          setLibraryRemoval(null);
-        }}
-      />
-      {!saveDefinition && (
-        <Collapsible>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2">
-              <CaretDownIcon aria-hidden="true" className="size-4" />
-              {t("reservedKeysToggle")}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="text-muted-foreground space-y-2 pt-2 pb-2 text-sm text-pretty">
-            <p>{t("reservedKeysDesc")}</p>
-            <ul className="list-disc space-y-1 pl-5">
-              {RESERVED_FIELD_KEYS.map((r) => (
-                <li key={r.key}>
-                  <code className="bg-muted rounded px-1 py-0.5 text-xs">{r.key}</code>:{" "}
-                  {t(RESERVED_KEY_DESC[r.key])}
-                </li>
-              ))}
-            </ul>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-      <AlertModal
-        open={missingReservedKeys !== null}
-        onOpenChange={(open) => !open && setMissingReservedKeys(null)}
-        title={t("missingReservedKeyTitle")}
-        description={t("missingReservedKeyDesc", {
-          keys: missingReservedKeys?.join(", ") ?? "",
-        })}
-        cancelLabel={t("back")}
-        confirmLabel={t("saveAnyway")}
-        onConfirm={() => void doSave()}
-      />
-      {fields.length === 0 && sections.length === 0 ? (
-        <EmptyState
-          title={t("noQuestionsYet")}
-          description={t("noQuestionsYetDesc")}
-          action={
-            <AddFieldMenu
-              projectMode={Boolean(saveDefinition)}
-              onSelect={(kind) => requestLibraryAction(() => add(kind))}
-              size="sm"
-            />
-          }
+      <div className="space-y-(--space-within-section) pt-2">
+        <AlertModal
+          open={discardLibraryEdits !== null}
+          onOpenChange={(open) => !open && setDiscardLibraryEdits(null)}
+          title={t("unsavedChanges")}
+          description={t("unsavedChangesConfirm")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("discardLibraryChanges")}
+          destructive
+          onConfirm={() => {
+            const element = document.querySelector(`[data-field-id="${activeFieldId}"]`);
+            const top = element?.getBoundingClientRect().top;
+            flushSync(() => discardLibraryEdits?.());
+            if (top !== undefined && element?.isConnected)
+              window.scrollBy({ top: element.getBoundingClientRect().top - top });
+            setDiscardLibraryEdits(null);
+          }}
         />
-      ) : (
-        <DndContext
-          sensors={dndSensors}
-          collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={() => setDragActive(null)}
-        >
-          {
-            // biome-ignore lint/a11y/noStaticElementInteractions: click-outside-to-collapse convenience only, every field stays reachable via its own controls
-            // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
-            <div
-              className="@container space-y-4"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) requestFieldChange(null);
-              }}
-            >
-              {(ungroupedBlock.fields.length > 0 || dragging) && (
-                <div className="space-y-4">
-                  {sections.length > 0 && ungroupedBlock.fields.length > 0 && (
-                    <p className="text-muted-foreground text-xs font-medium">{t("noSection")}</p>
-                  )}
-                  {renderFields(ungroupedBlock)}
-                  <DroppableBlock
-                    id="ungrouped"
-                    className={dragging ? "min-h-6 rounded-lg" : undefined}
-                  >
-                    {dragging && <EmptyBlockHint />}
-                  </DroppableBlock>
-                </div>
-              )}
-
-              <SortableContext
-                items={sections.map((s) => s._id)}
-                strategy={verticalListSortingStrategy}
+        <AlertModal
+          open={libraryRemoval !== null}
+          onOpenChange={(open) => !open && setLibraryRemoval(null)}
+          title={t("deleteFieldLibraryTitle")}
+          description={t("deleteFieldLibraryDescription")}
+          confirmLabel={t("remove")}
+          cancelLabel={t("cancel")}
+          destructive
+          onConfirm={() => {
+            if (!libraryRemoval) return;
+            const field = fields.find((item) => item._id === libraryRemoval.id);
+            if (field?.library_id)
+              setLibraryDeletions((ids) => [...new Set([...ids, field.library_id!])]);
+            if (libraryRemoval.kind) setKind(libraryRemoval.id, libraryRemoval.kind);
+            else applyRemove(libraryRemoval.id);
+            setLibraryRemoval(null);
+          }}
+        />
+        {!saveDefinition && (
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground -ml-2"
               >
-                {sections.map((section, sectionIdx) => {
-                  const block = blocks.find((b) => b.id === `section:${section.key}`);
-                  const blockFields = block?.fields ?? [];
-                  return (
-                    <SortableSection key={section._id} id={section._id}>
-                      {(sectionDrag) => (
-                        <div className="space-y-4">
-                          <section
-                            aria-label={section.title[language] || section.key}
-                            className={cn(
-                              "space-y-4",
-                              sectionIdx > 0 && "border-t border-border/60 pt-6",
-                            )}
-                          >
-                            <SectionEditor
-                              section={section}
-                              index={sectionIdx}
-                              count={sections.length}
-                              primaryLocale={language}
-                              existingKeys={sections
-                                .filter((s) => s._id !== section._id)
-                                .map((s) => s.key)}
-                              dragHandle={
-                                <DragHandle {...sectionDrag} label={t("dragSectionToReorder")} />
-                              }
-                              onChange={(patch) => updateSection(section._id, patch)}
-                              onMove={(dir) => moveSection(section._id, dir)}
-                              onRemove={() => removeSection(section._id)}
-                            />
-                            {block && renderFields(block)}
-                            <DroppableBlock
-                              id={`section:${section.key}`}
-                              className={dragging ? "min-h-6 rounded-lg" : undefined}
-                            >
-                              {(blockFields.length === 0 || dragging) && <EmptyBlockHint />}
-                            </DroppableBlock>
-                            <AddFieldMenu
-                              projectMode={Boolean(saveDefinition)}
-                              onSelect={(kind) =>
-                                requestLibraryAction(() => addToSection(section.key, kind))
-                              }
-                              size="sm"
-                              variant="ghost"
-                              className="text-muted-foreground"
-                            />
-                          </section>
-                          {renderFields(
-                            blocks.find((b) => b.id === `after-section:${section.key}`)!,
-                          )}
-                          <DroppableBlock
-                            id={`after-section:${section.key}`}
-                            className={dragging ? "min-h-12 rounded-lg" : undefined}
-                          >
-                            {dragging && (
-                              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-                                {t("applicationDropAfterSection", {
-                                  name: section.title[language] || section.key,
-                                })}
-                              </p>
-                            )}
-                          </DroppableBlock>
-                        </div>
-                      )}
-                    </SortableSection>
-                  );
-                })}
-              </SortableContext>
-              {sections.length > 0 && (
-                <DroppableBlock id="sections-end" className={dragging ? "min-h-6" : undefined} />
-              )}
+                <CaretDownIcon aria-hidden="true" className="size-4" />
+                {t("reservedKeysToggle")}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="text-muted-foreground space-y-2 pt-2 pb-2 text-sm text-pretty">
+              <p>{t("reservedKeysDesc")}</p>
+              <ul className="list-disc space-y-1 pl-5">
+                {RESERVED_FIELD_KEYS.map((r) => (
+                  <li key={r.key}>
+                    <code className="bg-muted rounded px-1 py-0.5 text-xs">{r.key}</code>:{" "}
+                    {t(RESERVED_KEY_DESC[r.key])}
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+        <AlertModal
+          open={missingReservedKeys !== null}
+          onOpenChange={(open) => !open && setMissingReservedKeys(null)}
+          title={t("missingReservedKeyTitle")}
+          description={t("missingReservedKeyDesc", {
+            keys: missingReservedKeys?.join(", ") ?? "",
+          })}
+          cancelLabel={t("back")}
+          confirmLabel={t("saveAnyway")}
+          onConfirm={() => void doSave()}
+        />
+        {fields.length === 0 && sections.length === 0 ? (
+          <EmptyState
+            title={t("noQuestionsYet")}
+            description={t("noQuestionsYetDesc")}
+            action={
+              <AddFieldMenu
+                projectMode={Boolean(saveDefinition)}
+                onSelect={(kind) => requestLibraryAction(() => add(kind))}
+                size="sm"
+              />
+            }
+          />
+        ) : (
+          <DndContext
+            sensors={dndSensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setDragActive(null)}
+          >
+            {
+              // biome-ignore lint/a11y/noStaticElementInteractions: click-outside-to-collapse convenience only, every field stays reachable via its own controls
+              // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
+              <div
+                className="@container space-y-4"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) requestFieldChange(null);
+                }}
+              >
+                {(ungroupedBlock.fields.length > 0 || dragging) && (
+                  <div className="space-y-4">
+                    {sections.length > 0 && ungroupedBlock.fields.length > 0 && (
+                      <p className="text-muted-foreground text-xs font-medium">{t("noSection")}</p>
+                    )}
+                    {renderFields(ungroupedBlock)}
+                    <DroppableBlock
+                      id="ungrouped"
+                      className={dragging ? "min-h-6 rounded-lg" : undefined}
+                    >
+                      {dragging && <EmptyBlockHint />}
+                    </DroppableBlock>
+                  </div>
+                )}
 
-              <div className="flex flex-wrap gap-2">
-                <AddFieldMenu
-                  projectMode={Boolean(saveDefinition)}
-                  onSelect={(kind) => requestLibraryAction(() => add(kind))}
-                  className="flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => requestLibraryAction(addSection)}
-                  className="flex-1"
+                <SortableContext
+                  items={sections.map((s) => s._id)}
+                  strategy={verticalListSortingStrategy}
                 >
-                  <PlusIcon aria-hidden="true" />
-                  {t("addSection")}
-                </Button>
+                  {sections.map((section, sectionIdx) => {
+                    const block = blocks.find((b) => b.id === `section:${section.key}`);
+                    const blockFields = block?.fields ?? [];
+                    return (
+                      <SortableSection key={section._id} id={section._id}>
+                        {(sectionDrag) => (
+                          <div className="space-y-4">
+                            <section
+                              aria-label={section.title[language] || section.key}
+                              className={cn(
+                                "space-y-4",
+                                sectionIdx > 0 && "border-t border-border/60 pt-6",
+                              )}
+                            >
+                              <SectionEditor
+                                section={section}
+                                index={sectionIdx}
+                                count={sections.length}
+                                primaryLocale={language}
+                                existingKeys={sections
+                                  .filter((s) => s._id !== section._id)
+                                  .map((s) => s.key)}
+                                dragHandle={
+                                  <DragHandle {...sectionDrag} label={t("dragSectionToReorder")} />
+                                }
+                                onChange={(patch) => updateSection(section._id, patch)}
+                                onMove={(dir) => moveSection(section._id, dir)}
+                                onRemove={() => removeSection(section._id)}
+                              />
+                              {block && renderFields(block)}
+                              <DroppableBlock
+                                id={`section:${section.key}`}
+                                className={dragging ? "min-h-6 rounded-lg" : undefined}
+                              >
+                                {(blockFields.length === 0 || dragging) && <EmptyBlockHint />}
+                              </DroppableBlock>
+                              <AddFieldMenu
+                                projectMode={Boolean(saveDefinition)}
+                                onSelect={(kind) =>
+                                  requestLibraryAction(() => addToSection(section.key, kind))
+                                }
+                                size="sm"
+                                variant="ghost"
+                                className="text-muted-foreground"
+                              />
+                            </section>
+                            {renderFields(
+                              blocks.find((b) => b.id === `after-section:${section.key}`)!,
+                            )}
+                            <DroppableBlock
+                              id={`after-section:${section.key}`}
+                              className={dragging ? "min-h-12 rounded-lg" : undefined}
+                            >
+                              {dragging && (
+                                <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+                                  {t("applicationDropAfterSection", {
+                                    name: section.title[language] || section.key,
+                                  })}
+                                </p>
+                              )}
+                            </DroppableBlock>
+                          </div>
+                        )}
+                      </SortableSection>
+                    );
+                  })}
+                </SortableContext>
+                {sections.length > 0 && (
+                  <DroppableBlock id="sections-end" className={dragging ? "min-h-6" : undefined} />
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <AddFieldMenu
+                    projectMode={Boolean(saveDefinition)}
+                    onSelect={(kind) => requestLibraryAction(() => add(kind))}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => requestLibraryAction(addSection)}
+                    className="flex-1"
+                  >
+                    <PlusIcon aria-hidden="true" />
+                    {t("addSection")}
+                  </Button>
+                </div>
               </div>
-            </div>
-          }
-          <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
-            {dragActive?.type === "field" &&
-              (() => {
-                const field = fields.find((f) => f._id === dragActive.id);
-                return (
-                  field && (
-                    <Surface padding="compact" className="shadow-floating">
-                      <FieldPreviewRow field={field} locale={language} />
-                    </Surface>
-                  )
-                );
-              })()}
-            {dragActive?.type === "section" &&
-              (() => {
-                const section = sections.find((s) => s._id === dragActive.id);
-                return (
-                  section && (
-                    <Surface padding="compact" className="border-primary/60 shadow-floating">
-                      <div className="font-medium">{section.title[language] || section.key}</div>
-                    </Surface>
-                  )
-                );
-              })()}
-          </DragOverlay>
-        </DndContext>
-      )}
-    </SectionCard>
+            }
+            <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
+              {dragActive?.type === "field" &&
+                (() => {
+                  const field = fields.find((f) => f._id === dragActive.id);
+                  return (
+                    field && (
+                      <Surface padding="compact" className="shadow-floating">
+                        <FieldPreviewRow field={field} locale={language} />
+                      </Surface>
+                    )
+                  );
+                })()}
+              {dragActive?.type === "section" &&
+                (() => {
+                  const section = sections.find((s) => s._id === dragActive.id);
+                  return (
+                    section && (
+                      <Surface padding="compact" className="border-primary/60 shadow-floating">
+                        <div className="font-medium">{section.title[language] || section.key}</div>
+                      </Surface>
+                    )
+                  );
+                })()}
+            </DragOverlay>
+          </DndContext>
+        )}
+      </div>
+      <ActionGroup className="form-action-footer justify-end">
+        <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} className="mr-auto" />
+        {libraryDirty && (
+          <span className="text-sm text-muted-foreground">{t("saveLibraryBeforeForm")}</span>
+        )}
+        <SubmitButton type="button" pending={saving} disabled={libraryDirty} onClick={save}>
+          {t("saveQuestions")}
+        </SubmitButton>
+      </ActionGroup>
+    </PageSection>
   );
 }

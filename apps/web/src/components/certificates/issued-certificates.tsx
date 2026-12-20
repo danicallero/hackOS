@@ -11,9 +11,9 @@ import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-act
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
-import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -142,8 +142,8 @@ export function IssuedCertificates() {
     },
   ];
   return (
-    <SectionCard
-      variant="plain"
+    <PageSection
+      prominent
       title={t("certificateIssuedRegister")}
       action={<IssueCertificateDialog onIssued={issued.reload} />}
     >
@@ -257,6 +257,6 @@ export function IssuedCertificates() {
           disabled={pending}
         />
       </Modal>
-    </SectionCard>
+    </PageSection>
   );
 }

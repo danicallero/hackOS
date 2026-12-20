@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -77,7 +77,7 @@ export function ProjectChallenges({
       ? challenge.title
       : challenge.title[language] || challenge.title.en;
   return (
-    <SectionCard title={t("challenges")} variant="plain">
+    <PageSection prominent title={t("challenges")}>
       {Boolean(error || catalogueResource.error) && (
         <ContextualError
           message={error ?? apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
@@ -133,6 +133,6 @@ export function ProjectChallenges({
         </div>
       )}
       {children}
-    </SectionCard>
+    </PageSection>
   );
 }

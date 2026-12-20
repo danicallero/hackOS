@@ -9,7 +9,6 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Surface } from "@/components/ui/surface";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
@@ -193,12 +193,14 @@ function RoomOperatorCard({
   const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
-    <SectionCard
-      title={room.room.name}
-      icon={DoorOpenIcon}
-      action={<span className="text-muted-foreground text-sm font-medium">{queueName}</span>}
-      bodyClassName="p-0"
-    >
+    <Surface padding="none" className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-4 sm:px-5 sm:pt-5">
+        <h2 className="type-section-title flex min-w-0 items-center gap-2 wrap-break-word">
+          <DoorOpenIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {room.room.name}
+        </h2>
+        <span className="text-muted-foreground text-sm font-medium">{queueName}</span>
+      </div>
       <div className="border-b px-4 py-3.5 sm:px-5">
         <h3 className="type-subheading mb-3">{t("queueWaitingRoomTeams")}</h3>
         {called.length > 0 ? (
@@ -242,7 +244,7 @@ function RoomOperatorCard({
           </p>
         )}
       </div>
-    </SectionCard>
+    </Surface>
   );
 }
 

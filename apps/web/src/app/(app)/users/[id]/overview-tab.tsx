@@ -11,7 +11,7 @@ import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -109,7 +109,7 @@ function ReadOnlyOverview({
   const { t } = useLocale();
   const lang = (LANGS.includes(user.language as Language) ? user.language : "es") as Language;
   return (
-    <SectionCard variant="plain" title={t("profileDetails")} bodyClassName="space-y-4">
+    <PageSection prominent title={t("profileDetails")}>
       <dl className="space-y-4">
         <Field
           label={t("language")}
@@ -123,7 +123,7 @@ function ReadOnlyOverview({
         <Field label={t("dietaryNotesLabel")} value={user.foodIntoleranceNotes} />
         <Field label={t("dniLabel")} value={user.dni} />
       </dl>
-    </SectionCard>
+    </PageSection>
   );
 }
 
@@ -218,192 +218,191 @@ function StaffEditForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)}>
-        <SectionCard
-          variant="plain"
-          title={t("profileDetails")}
-          footer={
-            <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
-          }
-        >
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("firstName")}</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="surname"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("lastName")}</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="language"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("language")}</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value}>
+        <PageSection prominent title={t("profileDetails")}>
+          <div className="space-y-(--space-within-section)">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("firstName")}</FormLabel>
                   <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
+                    <Input {...field} />
                   </FormControl>
-                  <SelectContent>
-                    {LANGS.map((l) => (
-                      <SelectItem key={l} value={l}>
-                        {languageName(l)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="shirtSize"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("shirtSize")}</FormLabel>
-                {shirtSizesError ? (
-                  <ContextualError
-                    message={t("couldNotLoadDictionary")}
-                    onRetry={reloadShirtSizes}
-                  />
-                ) : null}
-                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="surname"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("lastName")}</FormLabel>
                   <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder={t("notSet")} />
-                    </SelectTrigger>
+                    <Input {...field} />
                   </FormControl>
-                  <SelectContent>
-                    <SelectItem value={NONE}>{t("notSet")}</SelectItem>
-                    {shirtSizes.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="dni"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("dniLabel")}</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="foodIntolerances"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("foodIntolerances")}</FormLabel>
-                <FormControl>
-                  <MultiSelect
-                    options={intoleranceOptions}
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t("selectIntolerances")}
-                    searchPlaceholder={t("searchIntolerances")}
-                    emptyText={t("noIntolerances")}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="language"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("language")}</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {LANGS.map((l) => (
+                        <SelectItem key={l} value={l}>
+                          {languageName(l)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="shirtSize"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("shirtSize")}</FormLabel>
+                  {shirtSizesError ? (
+                    <ContextualError
+                      message={t("couldNotLoadDictionary")}
+                      onRetry={reloadShirtSizes}
+                    />
+                  ) : null}
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder={t("notSet")} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={NONE}>{t("notSet")}</SelectItem>
+                      {shirtSizes.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="dni"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("dniLabel")}</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="foodIntolerances"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("foodIntolerances")}</FormLabel>
+                  <FormControl>
+                    <MultiSelect
+                      options={intoleranceOptions}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder={t("selectIntolerances")}
+                      searchPlaceholder={t("searchIntolerances")}
+                      emptyText={t("noIntolerances")}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="foodIntoleranceNotes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("dietaryNotesLabel")}</FormLabel>
+                  <FormControl>
+                    <Textarea rows={3} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("staffNotesLabel")}</FormLabel>
+                  <FormControl>
+                    <Textarea rows={3} placeholder={t("internalNotesPlaceholder")} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <Separator className="my-4" />
+            <div className="space-y-4">
+              <h4 className="type-subheading">{t("primaryEmailLabel")}</h4>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">
+                  {t("currentEmailInline", { email: user.email })}
+                </span>
+                <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
+                  {user.emailVerified ? t("verified") : t("unverified")}
+                </StatusBadge>
+              </div>
+              <div className="flex items-end gap-2">
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="admin-primary-email">{t("changePrimaryEmailLabel")}</Label>
+                  <Input
+                    id="admin-primary-email"
+                    type="email"
+                    value={primaryEmail}
+                    onChange={(e) => setPrimaryEmail(e.target.value)}
+                    placeholder="email@example.com"
                   />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="foodIntoleranceNotes"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("dietaryNotesLabel")}</FormLabel>
-                <FormControl>
-                  <Textarea rows={3} {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="notes"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("staffNotesLabel")}</FormLabel>
-                <FormControl>
-                  <Textarea rows={3} placeholder={t("internalNotesPlaceholder")} {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Separator className="my-4" />
-          <div className="space-y-4">
-            <h4 className="type-subheading">{t("primaryEmailLabel")}</h4>
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">
-                {t("currentEmailInline", { email: user.email })}
-              </span>
-              <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
-                {user.emailVerified ? t("verified") : t("unverified")}
-              </StatusBadge>
-            </div>
-            <div className="flex items-end gap-2">
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="admin-primary-email">{t("changePrimaryEmailLabel")}</Label>
-                <Input
-                  id="admin-primary-email"
-                  type="email"
-                  value={primaryEmail}
-                  onChange={(e) => setPrimaryEmail(e.target.value)}
-                  placeholder="email@example.com"
+                </div>
+                <AlertModal
+                  title={t("changePrimaryEmailTitle")}
+                  description={t("changePrimaryEmailStaffDesc", { email: primaryEmail.trim() })}
+                  cancelLabel={t("cancel")}
+                  confirmLabel={t("change")}
+                  autoClose
+                  pending={primarySending}
+                  trigger={
+                    <Button variant="outline" disabled={!primaryEmail.includes("@")}>
+                      {t("change")}
+                    </Button>
+                  }
+                  onConfirm={handleChangePrimaryEmail}
                 />
               </div>
-              <AlertModal
-                title={t("changePrimaryEmailTitle")}
-                description={t("changePrimaryEmailStaffDesc", { email: primaryEmail.trim() })}
-                cancelLabel={t("cancel")}
-                confirmLabel={t("change")}
-                autoClose
-                pending={primarySending}
-                trigger={
-                  <Button variant="outline" disabled={!primaryEmail.includes("@")}>
-                    {t("change")}
-                  </Button>
-                }
-                onConfirm={handleChangePrimaryEmail}
-              />
             </div>
           </div>
-        </SectionCard>
+          <div className="flex justify-end pt-4">
+            <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
+          </div>
+        </PageSection>
       </form>
     </Form>
   );

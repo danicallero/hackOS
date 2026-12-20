@@ -23,7 +23,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
 import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -469,7 +468,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         >
           <button type="submit" hidden />
           <fieldset disabled={submitting}>
-            <SectionCard variant="plain">
+            <div className="space-y-(--space-within-section) pt-4">
               <div className="space-y-2">
                 <p className="text-sm font-medium">{t("passFrontFieldsLabel")}</p>
                 <PassFrontFieldsEditor
@@ -550,7 +549,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                   </div>
                 </CollapsibleContent>
               </Collapsible>
-            </SectionCard>
+            </div>
           </fieldset>
         </form>
       </TabsContent>

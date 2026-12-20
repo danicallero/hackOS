@@ -11,7 +11,6 @@ import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -256,11 +256,17 @@ export function GrantRulesPanel({
         </div>
       )}
 
-      <SectionCard
-        title={scopedRole ? undefined : t("grantRulesTitle")}
-        description={disabled ? t("superadminLockedDesc") : undefined}
-        bodyClassName="p-0"
-      >
+      <Surface padding="none" className="overflow-hidden">
+        {(!scopedRole || disabled) && (
+          <div className="space-y-1 px-4 pt-4 sm:px-5 sm:pt-5">
+            {!scopedRole && <h2 className="type-section-title">{t("grantRulesTitle")}</h2>}
+            {disabled && (
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t("superadminLockedDesc")}
+              </p>
+            )}
+          </div>
+        )}
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <Spinner className="size-6" />
@@ -313,7 +319,7 @@ export function GrantRulesPanel({
             ))}
           </ul>
         )}
-      </SectionCard>
+      </Surface>
 
       <Modal
         open={modalOpen}

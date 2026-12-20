@@ -112,7 +112,7 @@ const SECTIONS: Record<Category, (props: SectionProps) => ReactNode> = {
   invites: ({ onDirtyChange }) => <InvitesTab onDirtyChange={onDirtyChange} />,
   notifications: ({ onDirtyChange }) => <NotificationsTab onDirtyChange={onDirtyChange} />,
   onboarding: ({ onDirtyChange }) => <OnboardingTab onDirtyChange={onDirtyChange} />,
-  danger: () => <ResetJudgingDataTab icon={WarningIcon} />,
+  danger: () => <ResetJudgingDataTab />,
 };
 
 export default function EventSettingsPage() {
