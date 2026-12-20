@@ -15,6 +15,7 @@ export function PageHeader({
   leading,
   title,
   tabTitle,
+  narrowTitle,
   state,
   aside,
   meta,
@@ -37,6 +38,8 @@ export function PageHeader({
   title: string;
   /** Use the active destination when sibling screens share a visible heading. */
   tabTitle?: string;
+  /** Replaces the title below lg, where a settings section page names the open section. */
+  narrowTitle?: string;
   /** Embedded design specimens use h2; destinations always keep the default h1. */
   headingLevel?: 1 | 2;
   /** Narrow screens leave room for the app's sidebar trigger; public pages have none. */
@@ -114,7 +117,16 @@ export function PageHeader({
           >
             {/* docs/ui-standard.md §3: the way back shares the title's row, so no page spends a row on it. */}
             {context}
-            <Heading className={cn("type-page-title text-balance")}>{title}</Heading>
+            <Heading className={cn("type-page-title text-balance")}>
+              {narrowTitle ? (
+                <>
+                  <span className="lg:hidden">{narrowTitle}</span>
+                  <span className="max-lg:hidden">{title}</span>
+                </>
+              ) : (
+                title
+              )}
+            </Heading>
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
           {(state || meta) && (

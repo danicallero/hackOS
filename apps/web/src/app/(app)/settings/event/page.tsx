@@ -1,38 +1,20 @@
 "use client";
 
-// Event configuration navigation (H19, H24, H28, H42, H45, H47-H50, #932, #966):
-// `/settings/event` is a plain list of the sections the caller may manage;
-// `?tab=<section>` opens one section with a back control. The app sidebar is
-// the only vertical navigation, and a section's own views stay horizontal.
+// Event configuration (H19, H24, H28, H42, H45, H47-H50, #932, #966), on the
+// settings template (docs/ui-standard.md §1 T4): `?tab=<section>` opens one
+// section beside the section navigation. Only event-wide configuration lives
+// here; an object's own settings sit behind its gear (projects, certificates).
 //
 // Each category retains its own capability and save scope (H8, H39).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
-import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
-import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
-import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
-import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
-import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { redirect, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { useCallback, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { BackLink } from "@/components/common/back-link";
-import { Row, RowGroup } from "@/components/common/form-rows";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { SettingsLayout } from "@/components/common/settings-layout";
+import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import { CertificatesTab } from "./certificates-tab";
 import { DatesTab } from "./dates-tab";
 import { EditionsTab } from "./editions-tab";
 import { EventConfigProvider } from "./event-config-context";
@@ -40,9 +22,7 @@ import { EventTab } from "./event-tab";
 import { InvitesTab } from "./invites-tab";
 import { NotificationsTab } from "./notifications-tab";
 import { OnboardingTab } from "./onboarding-tab";
-import { ProjectsTab } from "./projects-tab";
 import { ResetJudgingDataTab } from "./reset-judging-data-tab";
-import { SettingsSection } from "./settings-section";
 import { VenueTab } from "./venue-tab";
 import { WalletTab } from "./wallet-tab";
 
@@ -54,62 +34,45 @@ const GROUPS = [
     label: "settingsGroupGeneral",
     categories: ["event", "dates", "venue", "notifications", "editions"],
   },
-  {
-    id: "participation",
-    label: "settingsGroupParticipation",
-    categories: ["onboarding", "projects", "certificates"],
-  },
+  { id: "participation", label: "settingsGroupParticipation", categories: ["onboarding"] },
   { id: "access", label: "settingsGroupAccess", categories: ["invites", "wallet"] },
-  { id: "danger", label: "dangerZone", categories: ["danger"] },
+  { id: "danger", label: undefined, categories: ["danger"] },
 ] as const;
 type Category = (typeof GROUPS)[number]["categories"][number];
 const CATEGORIES = GROUPS.flatMap((g) => g.categories) as Category[];
 
 /** Links saved before sections were merged open the same content. */
-const LEGACY_TABS: Record<string, { category: Category; view?: "form" | "presence" }> = {
-  schedule: { category: "dates" },
-  judging: { category: "notifications" },
-  liveActivities: { category: "notifications" },
-  projectForm: { category: "projects", view: "form" },
-  presence: { category: "certificates", view: "presence" },
+const LEGACY_TABS: Record<string, Category> = {
+  schedule: "dates",
+  judging: "notifications",
+  liveActivities: "notifications",
 };
 
-const CATEGORY_ICONS = {
-  event: TagIcon,
-  editions: StackIcon,
-  dates: CalendarDotsIcon,
-  projects: FolderSimpleIcon,
-  venue: MapPinIcon,
-  wallet: WalletIcon,
-  certificates: SealCheckIcon,
-  invites: EnvelopeSimpleIcon,
-  notifications: BellIcon,
-  onboarding: ListChecksIcon,
-  danger: WarningIcon,
-} as const;
+/** Sections that moved to their object (owner decision 3): old links land there. */
+function movedSection(tab: string | null, view: string | null): string | null {
+  if (tab === "projects" || tab === "projectForm")
+    return tab === "projectForm" || view === "form"
+      ? "/projects/settings?tab=form"
+      : "/projects/settings";
+  if (tab === "presence") return "/certificates/settings?tab=presence";
+  if (tab === "certificates") {
+    if (view === null) return "/logistics/presence?tab=certificates";
+    if (view === "issued") return "/certificates";
+    return `/certificates/settings?tab=${view}`;
+  }
+  return null;
+}
 
-type SectionProps = {
-  onDirtyChange: (dirty: boolean) => void;
-  view?: "form" | "presence";
-};
+type SectionProps = { onDirtyChange: (dirty: boolean) => void };
 
 // One renderer per category: the section body, wired to the shared dirty report.
 const SECTIONS: Record<Category, (props: SectionProps) => ReactNode> = {
   event: ({ onDirtyChange }) => <EventTab view="general" onDirtyChange={onDirtyChange} />,
   editions: () => <EditionsTab />,
   dates: ({ onDirtyChange }) => <DatesTab onDirtyChange={onDirtyChange} />,
-  projects: ({ onDirtyChange, view }) => (
-    <ProjectsTab onDirtyChange={onDirtyChange} initialView={view === "form" ? "form" : undefined} />
-  ),
   venue: ({ onDirtyChange }) => <VenueTab onDirtyChange={onDirtyChange} />,
   wallet: ({ onDirtyChange }) => <WalletTab onDirtyChange={onDirtyChange} />,
-  certificates: ({ onDirtyChange, view }) => (
-    <CertificatesTab
-      onDirtyChange={onDirtyChange}
-      initialView={view === "presence" ? "presence" : undefined}
-    />
-  ),
-  invites: ({ onDirtyChange }) => <InvitesTab onDirtyChange={onDirtyChange} />,
+  invites: () => <InvitesTab />,
   notifications: ({ onDirtyChange }) => <NotificationsTab onDirtyChange={onDirtyChange} />,
   onboarding: ({ onDirtyChange }) => <OnboardingTab onDirtyChange={onDirtyChange} />,
   danger: () => <ResetJudgingDataTab />,
@@ -124,35 +87,26 @@ export default function EventSettingsPage() {
   const canPresence = useCan(CAPABILITIES.PRESENCE_MANAGE);
   const canInvites = useCan(CAPABILITIES.INVITES_MANAGE);
   const canJudging = useCan(CAPABILITIES.QUEUE_ADMIN);
-  const canProjectForm = useCan(CAPABILITIES.PROJECTS_EDIT);
   const canDanger = useCan(CAPABILITIES.ADMIN_ALL);
   const canReadEventConfig = canEvent || canVenue || canWallet || canPresence || canInvites;
   const canByCategory: Record<Category, boolean> = {
     event: canEvent,
     editions: canEvent,
     dates: canEvent || canPresence || canJudging,
-    projects: canEvent || canProjectForm,
     venue: canVenue,
     wallet: canWallet,
-    certificates: canPresence,
     invites: canInvites,
     notifications: canEvent || canJudging,
     onboarding: canEvent,
     danger: canDanger,
   };
   const visibleCategories = CATEGORIES.filter((c) => canByCategory[c]);
-  const visibleGroups = GROUPS.map((g) => ({
-    ...g,
-    categories: g.categories.filter((c): c is Category => canByCategory[c]),
-  })).filter((g) => g.categories.length > 0);
   const labels: Record<Category, string> = {
     event: t("eventTitle"),
     editions: t("editions"),
     dates: t("datesSettingsTitle"),
-    projects: t("projectParticipationTitle"),
     venue: t("venueSectionTitle"),
     wallet: t("walletPassSectionTitle"),
-    certificates: t("attendanceSettingsTitle"),
     invites: t("invitesSectionTitle"),
     notifications: t("notificationsAutomationTitle"),
     onboarding: t("onboardingSettingsTitle"),
@@ -161,85 +115,36 @@ export default function EventSettingsPage() {
 
   // The URL is the only source of truth: no local mirror, so there is nothing
   // to write back and nothing to loop on (R003). A `?tab=` the caller cannot
-  // manage shows the list; a lone visible section opens directly when no tab
-  // is requested, since there is no list to return to.
+  // manage falls back to the index.
   const tab = searchParams.get("tab");
-  const legacy = tab ? LEGACY_TABS[tab] : undefined;
-  const requested = legacy?.category ?? tab;
-  const active: Category | null = requested
-    ? (visibleCategories.find((c) => c === requested) ?? null)
-    : visibleCategories.length === 1
-      ? visibleCategories[0]
-      : null;
+  const moved = movedSection(tab, searchParams.get("view"));
+  const requested = (tab && LEGACY_TABS[tab]) ?? tab;
+  const active = visibleCategories.find((c) => c === requested) ?? null;
+  const shown = active ?? visibleCategories[0] ?? null;
+  const { onDirtyChange } = useSectionDirty(shown);
 
-  // Dirtiness belongs to the open section only (keyed by `active`), so it is
-  // dropped in the same render the section unmounts and a back/sidebar exit can
-  // never leave a stale flag behind (R011). Re-keying on `active` resets it
-  // during render, before the next form mounts.
-  const [dirtyState, setDirtyState] = useState<{ category: Category | null; dirty: boolean }>({
-    category: null,
-    dirty: false,
-  });
-  const [trackedActive, setTrackedActive] = useState(active);
-  if (trackedActive !== active) {
-    setTrackedActive(active);
-    setDirtyState({ category: null, dirty: false });
-  }
-  const onDirtyChange = useCallback(
-    (dirty: boolean) =>
-      setDirtyState((prev) =>
-        prev.category === active && prev.dirty === dirty ? prev : { category: active, dirty },
-      ),
-    [active],
-  );
-  const activeDirty = active !== null && dirtyState.category === active && dirtyState.dirty;
+  if (moved) redirect(moved);
+  if (!shown) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
 
-  // Links, browser Back and unload out of a dirty section are confirmed here.
-  useUnsavedChangesGuard(activeDirty, { guardBrowserBack: true });
-
-  if (visibleCategories.length === 0) {
-    return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
-  }
-
-  const showBack = active !== null && visibleCategories.length > 1;
+  const groups = GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label && t(group.label),
+    items: group.categories
+      .filter((c) => canByCategory[c])
+      .map((c) => ({ id: c, label: labels[c], href: `/settings/event?tab=${c}` })),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <EventConfigProvider enabled={canReadEventConfig}>
-      <PageLayout width="content">
-        <PageHeader
-          title={active ? labels[active] : t("eventSettings")}
-          context={
-            showBack ? <BackLink href="/settings/event" label={t("eventSettings")} /> : undefined
-          }
-        />
-
-        {active === null ? (
-          <div className="max-w-4xl space-y-6">
-            {visibleGroups.map((group) => (
-              <SettingsSection key={group.id} title={t(group.label)}>
-                <RowGroup>
-                  {group.categories.map((category) => (
-                    <Row key={category} icon={CATEGORY_ICONS[category]}>
-                      <Link
-                        href={`/settings/event?tab=${category}`}
-                        className="flex min-h-13 min-w-0 flex-1 items-center gap-3 rounded-control font-medium text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{labels[category]}</span>
-                        <CaretRightIcon
-                          aria-hidden="true"
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
-                      </Link>
-                    </Row>
-                  ))}
-                </RowGroup>
-              </SettingsSection>
-            ))}
-          </div>
-        ) : (
-          SECTIONS[active]({ onDirtyChange, view: legacy?.view })
-        )}
-      </PageLayout>
+      <SettingsLayout
+        title={t("eventSettings")}
+        groups={groups}
+        active={active}
+        indexHref="/settings/event"
+      >
+        {/* Keyed so a section's draft never survives into another. */}
+        <div key={shown}>{SECTIONS[shown]({ onDirtyChange })}</div>
+      </SettingsLayout>
     </EventConfigProvider>
   );
 }

@@ -207,10 +207,9 @@ export function IntolerancesManager() {
         onSearchChange={setSearch}
         searchLabel={t("searchIntolerances")}
         count={filteredEntries.length}
-        addLabel={t("addIntolerance")}
-        onAdd={() => setEditing(null)}
       />
       <LibraryTable
+        add={{ label: t("addIntolerance"), onClick: () => setEditing(null) }}
         columns={columns}
         entries={filteredEntries}
         getName={(row) => pickText(row.label, "es")}

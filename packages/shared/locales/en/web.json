@@ -4902,5 +4902,7 @@
   "deletedRolesView": "Deleted",
   "roleMembersCount": "{count} members",
   "roleAllowedCount": "{count} permissions allowed",
-  "intolerancesProperty": "Intolerances"
+  "intolerancesProperty": "Intolerances",
+  "projectSettingsTitle": "Project settings",
+  "certificateSettingsTitle": "Certificate settings"
 }

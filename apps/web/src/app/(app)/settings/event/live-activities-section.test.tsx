@@ -126,7 +126,7 @@ describe("LiveActivitiesTab", () => {
     expect(section.container.textContent).not.toContain("liveActivityRequiredPermission");
     await act(async () => userEvent.click(rowButton("liveActivityKindActivity")));
     expect(section.container.textContent).toContain("liveActivityRequiredPermission");
-    expect(button("saveChanges").disabled).toBe(true);
+    expect(section.container.querySelector("[data-contextual-save-bar]")).toBeNull();
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
@@ -152,7 +152,7 @@ describe("LiveActivitiesTab", () => {
       "deadline",
     ]);
     expect(body.kinds[1]).toEqual({ kind: "activity", enabled: true, roleIds: [1] });
-    expect(button("saveChanges").disabled).toBe(true);
+    expect(section.container.querySelector("[data-contextual-save-bar]")).toBeNull();
   });
 
   it("disables a kind from its row switch", async () => {
@@ -260,7 +260,7 @@ describe("LiveActivitiesTab", () => {
     await act(async () => user.click(rowButton("liveActivityKindActivity")));
     await act(async () => user.click(button("moveDown")));
     await act(async () => user.click(button("saveChanges")));
-    expect(section.container.textContent).toContain("saveStateError");
+    expect(section.container.querySelector("[data-contextual-save-bar]")).not.toBeNull();
     expect(rowNames()[0]).toBe("liveActivityKindAttendeeActivity");
     expect(button("saveChanges").disabled).toBe(false);
   });
