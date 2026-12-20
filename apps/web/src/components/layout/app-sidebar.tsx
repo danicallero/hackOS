@@ -65,7 +65,8 @@ function UnreadLabelDot() {
 }
 
 function matchesPath(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const path = href.split("?")[0] ?? href;
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 function NavLink({

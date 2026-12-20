@@ -57,48 +57,50 @@ export function LogoSlot({
   return (
     <fieldset className="min-w-0 space-y-2">
       <legend className="mb-2 type-label">{label}</legend>
-      <div
-        className={cn(
-          "flex h-40 items-center justify-center rounded-surface border p-4",
-          dark ? "bg-print-dark" : "bg-print",
-        )}
-      >
-        {preview && (
-          // biome-ignore lint/performance/noImgElement: stored logos live on arbitrary hosts
-          <img src={preview} alt={label} className="max-h-full max-w-full object-contain" />
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || pending !== null}
-          loading={pending === "upload"}
-          onClick={() => input.current?.click()}
+      <div className="flex items-start gap-4">
+        <div
+          className={cn(
+            "flex h-28 w-44 shrink-0 items-center justify-center rounded-surface border p-3",
+            dark ? "bg-print-dark" : "bg-print",
+          )}
         >
-          <UploadSimpleIcon aria-hidden="true" className="size-4" />
-          <span className="sr-only">{`${hasLogo ? t("replaceLogo") : t("uploadLogo")}: ${label}`}</span>
-          <span aria-hidden="true">{hasLogo ? t("replaceLogo") : t("uploadLogo")}</span>
-        </Button>
-        {hasLogo && (
+          {preview && (
+            // biome-ignore lint/performance/noImgElement: stored logos live on arbitrary hosts
+            <img src={preview} alt={label} className="max-h-full max-w-full object-contain" />
+          )}
+        </div>
+        <div className="flex flex-col items-start gap-1">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             disabled={disabled || pending !== null}
-            loading={pending === "remove"}
-            onClick={onRemove}
+            loading={pending === "upload"}
+            onClick={() => input.current?.click()}
           >
-            {t("logoRemove")}
+            <UploadSimpleIcon aria-hidden="true" className="size-4" />
+            <span className="sr-only">{`${hasLogo ? t("replaceLogo") : t("uploadLogo")}: ${label}`}</span>
+            <span aria-hidden="true">{hasLogo ? t("replaceLogo") : t("uploadLogo")}</span>
           </Button>
-        )}
-        <Button
-          type="button"
-          variant="link"
-          aria-expanded={urlOpen}
-          onClick={() => setUrlOpen((open) => !open)}
-        >
-          {t("logoUseUrl")}
-        </Button>
+          {hasLogo && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={disabled || pending !== null}
+              loading={pending === "remove"}
+              onClick={onRemove}
+            >
+              {t("logoRemove")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="link"
+            aria-expanded={urlOpen}
+            onClick={() => setUrlOpen((open) => !open)}
+          >
+            {t("logoUseUrl")}
+          </Button>
+        </div>
       </div>
       <FormField
         control={form.control}

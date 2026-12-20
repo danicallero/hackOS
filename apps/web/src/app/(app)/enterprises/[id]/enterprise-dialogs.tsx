@@ -4,10 +4,8 @@
 // edits everything, a representative only their own presentation fields.
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { useEffect, useState } from "react";
-import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
-import { CompanyMark } from "@/components/common/company-mark";
+import { useForm } from "react-hook-form";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -18,9 +16,8 @@ import {
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { asI18n, textForDisplay } from "@/lib/challenges";
+import { asI18n } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
-import { socialLinkText } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -164,7 +161,6 @@ export function EnterpriseDialog({
           {kind === "details" && (
             <>
               <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
-              <EnterpriseProfilePreview form={form} />
               {canManage && (
                 <>
                   <div className="grid items-start gap-5 sm:grid-cols-2">
@@ -187,60 +183,5 @@ export function EnterpriseDialog({
         </form>
       </Form>
     </SidePanelEditor>
-  );
-}
-
-function EnterpriseProfilePreview({ form }: { form: UseFormReturn<EnterpriseFormValues> }) {
-  const { t, language } = useLocale();
-  const name = useWatch({ control: form.control, name: "name" });
-  const website = useWatch({ control: form.control, name: "website" });
-  const logoUrl = useWatch({ control: form.control, name: "logoUrl" });
-  const logoNegativeUrl = useWatch({ control: form.control, name: "logoNegativeUrl" });
-  const description = useWatch({ control: form.control, name: "description" });
-  let websiteHref: string | null = null;
-  try {
-    const url = new URL(website);
-    if (url.protocol === "http:" || url.protocol === "https:") websiteHref = url.href;
-  } catch {
-    websiteHref = null;
-  }
-  const displayedDescription = textForDisplay(description, language).trim();
-
-  return (
-    <section className="space-y-3 rounded-surface border p-4">
-      <h3 className="type-subheading">{t("enterpriseProfilePreview")}</h3>
-      <div className="flex min-w-0 items-center gap-4">
-        <CompanyMark
-          name={name}
-          logoUrl={logoUrl || null}
-          logoNegativeUrl={logoNegativeUrl || null}
-          size="large"
-        />
-        <div className="min-w-0 space-y-1">
-          <h4 className="type-subheading wrap-anywhere">{name || t("name")}</h4>
-          {website &&
-            (websiteHref ? (
-              <div className="inline-flex min-w-0 items-center gap-1 text-sm wrap-anywhere">
-                <a
-                  href={websiteHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-foreground hover:underline"
-                >
-                  {socialLinkText(website)}
-                </a>
-                <ArrowSquareOutIcon aria-hidden="true" className="size-3.5" />
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-sm wrap-anywhere">{website}</p>
-            ))}
-        </div>
-      </div>
-      {displayedDescription && (
-        <p className="max-w-prose whitespace-pre-line text-sm text-pretty wrap-anywhere">
-          {displayedDescription}
-        </p>
-      )}
-    </section>
   );
 }
