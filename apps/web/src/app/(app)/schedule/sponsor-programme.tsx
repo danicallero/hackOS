@@ -4,7 +4,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -54,9 +53,9 @@ export function programmeTalks({ slots, activities }: SponsorProgrammeData): Spo
 }
 
 /** H68/H69: every company's hours and talks; whoever manages the schedule assigns from here. */
-export function SponsorProgramme() {
+export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
-  const { can, canAny } = useSessionContext();
+  const { can } = useSessionContext();
   const canAssign = can(CAPABILITIES.SCHEDULE_MANAGE);
   const { data, error, refetch } = useLiveQuery(
     (signal) => sponsorSlotsApi.programme(signal),
@@ -71,23 +70,17 @@ export function SponsorProgramme() {
 
   const header = (
     <PageHeader
-      title={t("sponsorScheduleTab")}
+      title={t("workspaceProgramme")}
+      nav={nav}
       secondaryActions={
-        <>
-          {instructions.settings && (
-            <SponsorPageSettings
-              page="schedule"
-              settings={instructions.settings}
-              canManage={canInstruct}
-              onChange={instructions.refetch}
-            />
-          )}
-          {canAny(CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE) && (
-            <Button asChild variant="outline">
-              <Link href="/schedule">{t("manageSchedule")}</Link>
-            </Button>
-          )}
-        </>
+        instructions.settings && (
+          <SponsorPageSettings
+            page="schedule"
+            settings={instructions.settings}
+            canManage={canInstruct}
+            onChange={instructions.refetch}
+          />
+        )
       }
     />
   );

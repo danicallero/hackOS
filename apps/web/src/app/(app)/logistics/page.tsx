@@ -8,13 +8,13 @@ import { Spinner } from "@/components/common/spinner";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/** First logistics screen a user can open, in priority order. */
+/** Kept for shared links: the first People or Programme view the caller can open. */
 const SCREENS: { href: string; capability: Capability }[] = [
-  { href: "/logistics/presence", capability: CAPABILITIES.ACCREDIT_SCAN },
-  { href: "/logistics/presence", capability: CAPABILITIES.PRESENCE_SCAN },
-  { href: "/logistics/presence", capability: CAPABILITIES.LOGISTICS_STATS },
-  { href: "/logistics/activities", capability: CAPABILITIES.ACTIVITY_SCAN },
-  { href: "/logistics/rsvps", capability: CAPABILITIES.MEAL_PLANS_EXPORT },
+  { href: "/users?view=accreditation", capability: CAPABILITIES.ACCREDIT_SCAN },
+  { href: "/users?view=presence", capability: CAPABILITIES.PRESENCE_SCAN },
+  { href: "/users?view=presence", capability: CAPABILITIES.LOGISTICS_STATS },
+  { href: "/schedule?view=attendance", capability: CAPABILITIES.ACTIVITY_SCAN },
+  { href: "/schedule?view=rsvp", capability: CAPABILITIES.MEAL_PLANS_EXPORT },
 ];
 
 export default function LogisticsIndexPage() {

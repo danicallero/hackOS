@@ -28,7 +28,6 @@
   "apps/web/src/app/(app)/judging/demo/judging-demo.tsx: icon-only Button": 1,
   "apps/web/src/app/(app)/judging/presentation-panel.tsx: icon-only Button": 1,
   "apps/web/src/app/(app)/judging/queue-panel.tsx: icon-only Button": 1,
-  "apps/web/src/app/(app)/logistics/activities/activity-records.tsx: icon-only Button": 1,
   "apps/web/src/app/(app)/logistics/stats/before-panels.tsx: banned component import": 1,
   "apps/web/src/app/(app)/logistics/stats/before-panels.tsx: control height utility": 1,
   "apps/web/src/app/(app)/logistics/stats/chart-card.tsx: banned component import": 1,

@@ -41,7 +41,7 @@ function useOldTabLinks(loaded: boolean, canManage: boolean, openDetails: () => 
     if (!loaded || !tab || handled.current) return;
     handled.current = true;
     if (tab === "invitations" && canManage) {
-      router.replace("/users/invites");
+      router.replace("/users?view=invites");
       return;
     }
     if (tab === "profile" || tab === "overview") openDetails();

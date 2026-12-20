@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Meals and activities merged into one station (H22-H27) — this route stays
-// as a redirect for existing bookmarks/deep links.
+// Kept for bookmarks: meal and activity scans are the Programme's Attendance view (H25).
 export default function MealsPage() {
-  redirect("/logistics/activities");
+  redirect("/schedule?view=attendance");
 }

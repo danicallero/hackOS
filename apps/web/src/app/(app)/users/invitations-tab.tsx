@@ -67,7 +67,13 @@ function statusLabel(status: InvitationStatus, t: Translate): string {
 }
 
 /** The persistent invitation workspace (#777): one composer, one list, one inspector. */
-export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boolean }) {
+export function InvitationsScreen({
+  sponsorOnly = false,
+  nav,
+}: {
+  sponsorOnly?: boolean;
+  nav?: React.ReactNode;
+}) {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
   const copy = useCopyToClipboard();
@@ -224,7 +230,8 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("invitationManagement")}
+        title={t("workspacePeople")}
+        nav={nav}
         mobileAction={isMobile && inviteDialog}
         primaryAction={!isMobile && inviteDialog}
       />

@@ -44,20 +44,17 @@ export function PeopleTab() {
   const fullName = (row: PersonDirectoryEntry) =>
     [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
   const href = (row: PersonDirectoryEntry) => logisticsPersonHref(row.userId);
-  const state = (row: PersonDirectoryEntry) => (
-    <span className="flex flex-wrap gap-x-4 gap-y-1.5">
+  // One state per row: no event access outranks being inside or outside.
+  const state = (row: PersonDirectoryEntry) =>
+    !row.eventAccess ? (
+      <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
+    ) : (
       <StatusBadge tone={row.present ? "success" : "neutral"}>
         {row.present ? t("presenceInside") : t("presenceOutside")}
       </StatusBadge>
-      {!row.eventAccess && <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>}
-    </span>
-  );
-  const badge = (row: PersonDirectoryEntry) =>
-    row.badgeId ? (
-      <span className="font-mono text-sm">{row.badgeId}</span>
-    ) : (
-      <span className="text-muted-foreground">{t("noBadge")}</span>
     );
+  const badge = (row: PersonDirectoryEntry) =>
+    row.badgeId && <span className="font-mono text-sm">{row.badgeId}</span>;
 
   const columns: Column<PersonDirectoryEntry>[] = [
     {
@@ -75,7 +72,7 @@ export function PeopleTab() {
         </span>
       ),
     },
-    { id: "role", header: t("columnRole"), cell: (row) => row.role ?? "—" },
+    { id: "role", header: t("columnRole"), cell: (row) => row.role ?? "" },
     { id: "badge", header: t("badge"), cell: badge },
     { id: "status", header: t("statusColumn"), cell: state },
   ];

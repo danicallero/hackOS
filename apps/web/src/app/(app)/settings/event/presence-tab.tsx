@@ -85,9 +85,7 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
         <AttendanceEvidenceExports />
         {canReview && (
           <Button asChild variant="outline">
-            <Link href="/logistics/presence?tab=certificates">
-              {t("certificateReviewAttendance")}
-            </Link>
+            <Link href="/users?view=certificates">{t("certificateReviewAttendance")}</Link>
           </Button>
         )}
       </div>

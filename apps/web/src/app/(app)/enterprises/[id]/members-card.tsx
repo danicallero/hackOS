@@ -113,7 +113,7 @@ export function MembersCard({
         canManage ? (
           <>
             <IconButton variant="ghost" label={t("invitationManagement")} asChild>
-              <Link href="/users/invites" aria-label={t("invitationManagement")}>
+              <Link href="/users?view=invites" aria-label={t("invitationManagement")}>
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>

@@ -10,7 +10,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
-import { redirect } from "next/navigation";
+import { redirect, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -18,6 +18,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { InsertRowDivider } from "@/components/common/insert-row-divider";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { ObjectViewsNav } from "@/components/common/object-views-nav";
 import { PageLayout } from "@/components/common/page-layout";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
@@ -35,11 +36,13 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
+import { allowedViews, PROGRAMME_VIEWS, resolveView } from "@/lib/object-views";
 import { peekServerState } from "@/lib/server-state";
 import { useCan, useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { ProgrammeView } from "./programme-views";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
 import {
@@ -81,19 +84,23 @@ import { useScheduleLoader } from "./use-schedule-loader";
 export default function SchedulePage() {
   const { t } = useLocale();
   const canEdit = useCan(CAPABILITIES.SCHEDULE_MANAGE);
-  // schedule:manage implies read; read-only holders get the staff table.
-  const canRead = useCan(CAPABILITIES.SCHEDULE_READ) || canEdit;
-  const { me } = useSessionContext();
+  const { me, canAny } = useSessionContext();
+  const requested = useSearchParams().get("view");
+  const current = resolveView(allowedViews(PROGRAMME_VIEWS, canAny), requested);
 
-  if (!canRead) {
-    // H68: a company representative without the staff view books hours from Logistics.
+  if (!current) {
+    // H68: a company representative without a staff view books hours from their portal.
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("schedule"));
-    return <AccessDenied ask={t("manageSchedule")} />;
+    return <AccessDenied ask={t("workspaceProgramme")} />;
   }
-  return <ManageSchedule canEdit={canEdit} />;
+  const nav = (
+    <ObjectViewsNav views={PROGRAMME_VIEWS} current={current.id} label={t("programmeViews")} />
+  );
+  if (current.id === "all") return <ManageSchedule canEdit={canEdit} nav={nav} />;
+  return <ProgrammeView key={current.id} view={current.id} nav={nav} />;
 }
 
-function ManageSchedule({ canEdit }: { canEdit: boolean }) {
+function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNode }) {
   const { t, language } = useLocale();
 
   // Stale-while-revalidate: a remount paints the last schedule at once.
@@ -389,6 +396,7 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
   return (
     <PageLayout width="workspace">
       <ScheduleHeader
+        nav={nav}
         canEdit={canEdit}
         onCreate={openCreate}
         items={groups.flatMap((group) => group.items)}
