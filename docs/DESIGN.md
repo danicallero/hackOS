@@ -95,14 +95,44 @@ Each row: value → intent → boundary.
 | Meta | 13/18 muted (`type-meta`) | Timestamps, counts, secondary facts. **No artificial tracking** — never add `tracking-*` to shared headings or metadata. |
 | Data | `tabular-nums` | Any column of numbers. Monospace only for identifiers and timers — never for prose. |
 | Controls | 28 px inline (`--control-height-inline`), 36 px default, 40 px prominent; rows 48 px; 6 px control radius | Inline is for controls inside a row or chip; prominent is for auth and public pages only (`docs/ui-standard.md` §2). Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the three control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
-| Surfaces | 8 px radius, semantic border + background | **No shadow for inline grouping** — border-only. |
+| Surfaces | 8 px radius, semantic border + background | Elevation ladder below. **No shadow for inline grouping** — border-only. |
 | App frame | floating sidebar | The 240 px desktop sidebar floats as one card inset 8 px from the window; the main content stays on the shared shell canvas without an outer card. |
 | Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
 | Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
+### Elevation ladder (H72, H55)
+
+**Rule: higher is lighter in dark, and higher is darker or shadowed in light.**
+Each layer is separated from the one below by a surface step, a hairline and a
+shadow, never by one of them alone. Dark follows Material 3 tonal elevation
+(the higher the layer, the lighter its surface; canvas never pure black,
+ink never pure white). Light follows Apple HIG materials and the Radix/Linear
+scales: the canvas is the brightest layer, each rung is a deeper blue-grey
+tint of the brand blue, and the shadow carries the lift. Components use the
+shadcn variables; the ladder tokens exist so a new surface picks a rung
+instead of a colour.
+
+| Token | Light | Dark | Mapped to | Use | Pairing |
+| --- | --- | --- | --- | --- | --- |
+| `--surface-canvas` | `#fafafa` (brand cream) | `#0b0d14` | `--background`, `--hackos-shell` | Page, fields (a lit or sunken well inside a surface) | none |
+| `--surface-1` | `#e7eff7` | `#151923` | `--card`, `--sidebar` | `Surface`/`Section`, sidebar | `border` |
+| `--surface-2` | `#e0eaf5` | `#1b202c` | none (utility `bg-surface-2`) | Raised bars inside a surface | `border` |
+| `--surface-overlay` | `#dde7f3` | `#222837` | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
+| `--surface-inset` | `#d1deee` | `#2a3040` | `--muted`, dark `--secondary` | Count chips, tracks, selected and hover washes | `border` when it is a chip |
+
+`--surface-inset` is the fill that stands apart from whatever holds it: a
+deeper tint in light, one step lighter in dark, so a chip or hover wash never
+disappears into its container. Dark shadows are black based and barely read, so
+the lighter surface carries the lift there. `prefers-contrast:
+more` strengthens `--border` and `--muted-foreground` and
+leaves the rungs alone. `styles/surface-ladder.test.ts` fails when a rung stops
+stepping in its theme's direction, when `--foreground` or `--muted-foreground`
+drops under 4.5:1 on any surface, or when `--input` drops under 3:1.
+
 - **Radius roles.** Only named radii exist: `rounded-control` (6 px) for inputs, selects, search, filter, toolbar buttons and menu items; `rounded-surface` (8 px) for content surfaces, row washes and bubbles; `rounded-overlay` (8 px) for popovers, menus and dialogs; `rounded-frame` (12 px) for framed media; `rounded-mark` (3 px) for tiny marks such as chart bars and checkbox corners; `rounded-full` for chips, avatars, dots and pill buttons. The t-shirt scale (`rounded-md`, `-lg`, bare `rounded`) is removed from the theme.
 - **Scroll regions.** Chrome (top bar, sidebar, toolbars) never scrolls with the page. On screens that are a workspace, with a sidebar, a list or a long content pane, the shell is `h-dvh` with `overflow-hidden` and only the pane that has content scrolls (`min-h-0 overflow-y-auto`), each pane on its own. The design-system docs follow this at `lg` and up; below it the page scrolls normally.
 - **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the design-system docs: z-index numbers above 2 (use `z-raised/sticky/pinned/nav/overlay/docked`; `z-composer`, `z-drag` for the review windows), arbitrary `text-[Npx]`, generic `shadow-sm/md/lg` (use `shadow-floating` for anything that rests above the page, `shadow-overlay` for dialogs), palette colours and `bg-white/black` (use `bg-scrim`/`text-on-scrim` for photo overlays, `bg-print` for QR and logo plates), opacity steps outside 5, 10, 20…90, and `h-[var(--control-height-*)]` (use `h-control-xs/control/control-lg`). Text under 12 px does not exist; `text-meta` is 13 px.
+- **Pill digits centre on the title's lowercase band.** In a title pair (`heading-pair`: title, then `CountChip`) the digits' vertical centre meets the centre of the title's x-height band, computed from the fonts (Arvo x-height 0.506 em, Inter digits 0.3635 of the chip's 12 px) and expressed in `globals.css` against `--font-size-page-title`. The pill stays symmetric around its digits and hangs below the baseline. Pills beside body-sized text (tabs, nav, filter counts) are centred in their row, which lands their digits within 1 px of the label's baseline; they do not take the title shift. Specimen: Typography, "Pills on the baseline".
 - **Buttons.** Anything that looks like a button is a `Button`/`IconButton`. A row, cell or card that is also an action uses `PlainButton` (never a bare `<button>`). `link` buttons carry no horizontal padding, so call sites never override it.
 - **Segmented control.** A native radio group (`fieldset` + radios), not tabs: it owns no panels.
 - **Big numbers.** Dashboard metrics are a `KpiStrip` (one band of 3–5 figures, no boxes). Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
