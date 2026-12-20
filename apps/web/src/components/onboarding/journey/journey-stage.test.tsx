@@ -81,6 +81,23 @@ describe("JourneyStage", () => {
     act(() => first.click());
     expect(onOpen).toHaveBeenCalledWith("dietary");
   });
+
+  it("fills only answered steps, wherever the person stands", () => {
+    const fills = () =>
+      [...container.querySelectorAll("ol button > span")].map((bar) =>
+        bar.classList.contains("journey-hue-fill"),
+      );
+    const segments = [
+      { id: "profile", label: "Profile", done: false },
+      { id: "dietary", label: "Food", done: true },
+      { id: "notifications", label: "Notifications", done: false },
+    ];
+    show({ ...alerts, current: "notifications", segments });
+    expect(fills()).toEqual([false, true, false]);
+    // The overview and the end stand on no step: the bar still shows what was answered.
+    show({ ...food, segments });
+    expect(fills()).toEqual([false, true, false]);
+  });
 });
 
 describe("JourneyDock", () => {
@@ -122,18 +139,21 @@ describe("JourneyDock", () => {
     expect(names()).toEqual(["onboardingBack"]);
   });
 
-  it("puts a quiet way out beside the primary where one is offered", () => {
-    const onLeave = vi.fn();
+  it("leads with a secondary answer, then the ways out, as on every step", () => {
+    const onChange = vi.fn();
     show(
-      { ...food },
+      { ...food, onBack: vi.fn(), exits: [{ label: "Later", onClick: vi.fn() }] },
       <JourneyDock
-        secondary={{ label: "Later", onClick: onLeave, quiet: true }}
-        primary={{ label: "Start", onClick: vi.fn() }}
+        secondary={{ label: "Change", onClick: onChange }}
+        primary={{ label: "Continue", onClick: vi.fn() }}
       />,
     );
-    expect(names()).toEqual(["Later", "Start"]);
-    act(() => dockButtons()[0].click());
-    expect(onLeave).toHaveBeenCalledOnce();
+    expect(names()).toEqual(["Change", "Later", "onboardingBack", "Continue"]);
+    const [change, later] = dockButtons();
+    expect(change.dataset.variant).toBe("ghost");
+    expect(later.dataset.variant).toBe("ghost");
+    act(() => change.click());
+    expect(onChange).toHaveBeenCalledOnce();
   });
 
   it("shows a forward action that cannot be used yet as disabled", () => {
