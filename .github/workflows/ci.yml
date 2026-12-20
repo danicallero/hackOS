@@ -35,14 +35,20 @@ jobs:
       - name: Run lint
         env:
           CI_PROGRESS_LABEL: "Run lint"
-          CI_PROGRESS_REMAINING: "Run shared contract tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Run shared contract tests -> Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: pnpm lint
 
       - name: Run shared contract tests
         env:
           CI_PROGRESS_LABEL: "Run shared contract tests"
-          CI_PROGRESS_REMAINING: "Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Run render tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: pnpm --filter @hackos/shared test
+
+      - name: Run render tests
+        env:
+          CI_PROGRESS_LABEL: "Run render tests"
+          CI_PROGRESS_REMAINING: "Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
+        run: pnpm --filter @hackos/render test
 
       - name: Test memory collector
         env:
@@ -95,7 +101,7 @@ jobs:
         env:
           CI_PROGRESS_LABEL: "Type-check every workspace"
           CI_PROGRESS_REMAINING: "job cleanup"
-        run: pnpm --parallel --filter @hackos/api --filter @hackos/web --filter @hackos/mobile typecheck
+        run: pnpm --parallel --filter @hackos/api --filter @hackos/web --filter @hackos/mobile --filter @hackos/render typecheck
 
   api-test:
     name: API integration shard ${{ matrix.shard }}/6

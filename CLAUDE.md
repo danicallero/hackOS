@@ -12,6 +12,7 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 - `apps/api` — Fastify 5 + BullMQ + Postgres + Valkey.
 - `apps/web` — Next.js 16; conventions in `apps/web/README.md`.
 - `apps/mobile` — Expo Router; `docs/mobile.md`, `docs/mobile-release.md`.
+- `apps/render` — campaign render command line (HyperFrames); `docs/campaign-render.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
 - `plan/` — normative docs. Read-only.

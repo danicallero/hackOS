@@ -183,6 +183,7 @@ pnpm --filter @hackos/api test:serial test/<file>.test.ts   # one API test file
 pnpm --filter @hackos/web test        # web unit tests
 pnpm --filter @hackos/mobile test     # mobile Jest tests
 pnpm --filter @hackos/shared test     # shared contracts
+pnpm --filter @hackos/render test     # campaign render contract (no Chrome needed)
 pnpm test:ui:install                  # install Playwright browsers once
 pnpm test:ui                          # Playwright + fast native screen tests
 pnpm test:ui:native                   # Detox on a simulator or device
