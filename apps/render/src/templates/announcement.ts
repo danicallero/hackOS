@@ -578,6 +578,8 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #light-clip img { position: absolute; }
       #emilia-wrap img { position: absolute; }
       /* Motion: the poster settles in the first second, Emilia sways and the stamp spins in. */
+      /* Whatever has no entrance of its own fades in, so the first frame is the empty sky. */
+      :where(#stage > *) { animation: fade 600ms linear 300ms both; }
       .in { animation: rise 800ms ${EASE_OUT} 500ms both; }
       .rise { animation: rise 800ms ${EASE_OUT} 300ms both; }
       .pop { animation: pop 700ms ${POP} 250ms both; transform-origin: 80% 100%; }
@@ -588,7 +590,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #lead { animation-delay: 550ms; }
       #facts { animation-delay: 700ms; }
       #shrimp { animation: perch 800ms ${POP} 900ms both; }
-      #emilia-wrap { animation: sway 2.8s ease-in-out 1.6s 2; }
+      #emilia-wrap { animation: fade 600ms linear 300ms both, sway 2.8s ease-in-out 1.6s 2; }
       #stamp { animation: spin 900ms ${POP} 1s both; }
       #stage { animation: out 600ms ease-in ${EXIT_AT}s forwards; }
       @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }

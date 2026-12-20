@@ -181,6 +181,10 @@ describe("announcement template", () => {
     const { html } = compose("screen");
     expect(html).toContain("#stage { animation: out 600ms ease-in 7.2s forwards; }");
     // Emilia's sway ends where it started.
-    expect(html).toContain("animation: sway 2.8s ease-in-out 1.6s 2;");
+    expect(html).toContain(
+      "animation: fade 600ms linear 300ms both, sway 2.8s ease-in-out 1.6s 2;",
+    );
+    // Whatever has no entrance of its own fades in, so the first frame is the empty sky.
+    expect(html).toContain(":where(#stage > *) { animation: fade 600ms linear 300ms both; }");
   });
 });
