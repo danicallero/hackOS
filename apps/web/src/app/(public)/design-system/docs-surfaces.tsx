@@ -7,7 +7,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section, Surface } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -337,9 +337,9 @@ export const SURFACE_DOC: ComponentDoc = {
   accessibility: "dsDocSurfaceA11y",
   preview: (
     <Preview>
-      <Section padding="default" className="text-sm">
-        {"Section"}
-      </Section>
+      <Surface as="section" aria-label="Section" className="text-sm">
+        {'as="section"'}
+      </Surface>
       <Surface className="text-sm">{"Surface"}</Surface>
     </Preview>
   ),
@@ -351,8 +351,7 @@ export const SURFACE_DOC: ComponentDoc = {
       default: '"default"',
       description: "dsPropSurfacePadding",
     },
-    { name: "Section", type: "<section> landmark", description: "dsPropSurfaceSection" },
-    { name: "Surface", type: "<div>", description: "dsPropSurfaceSurface" },
+    { name: "as", type: '"div" | "section"', default: '"div"', description: "dsPropSurfaceAs" },
   ],
   guidelines: [{ do: { text: "dsDocSurfaceDo1" }, dont: { text: "dsDocSurfaceDont1" } }],
 };

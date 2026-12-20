@@ -5067,7 +5067,7 @@
   "dsDocPageSectionDo1": "Apila as seccións co espazo entre seccións.",
   "dsDocPageSectionDont1": "Unha tarxeta arredor de cada sección agocha que filas van xuntas.",
   "dsDocSurfacePurpose": "Surface úsase para enmarcar contido que é unha unidade en si mesma.",
-  "dsDocSurfaceA11y": "Section é un landmark: dálle un aria-label ou un título para que apareza con nome na lista de landmarks.",
+  "dsDocSurfaceA11y": "Con as=\"section\" é un landmark: dálle un aria-label ou un título para que apareza con nome na lista de landmarks.",
   "dsDocSurfaceDo1": "Úsao para unha unidade independente.",
   "dsDocSurfaceDont1": "Unha superficie dentro doutra duplica o bordo.",
   "dsDocLocalizedPurpose": "LocalizedField úsase para escribir un texto en español, galego e inglés.",
@@ -5143,8 +5143,6 @@
   "dsPropPageSectionAnchor": "Id ao que se desprazan as ligazóns directas.",
   "dsPropPageSectionProminent": "Título maior para a sección principal dunha páxina.",
   "dsPropSurfacePadding": "Recheo interior; ningún se o contido trae o seu.",
-  "dsPropSurfaceSection": "Landmark: necesita nome con aria-label ou un título.",
-  "dsPropSurfaceSurface": "Contedor simple co mesmo bordo.",
   "dsPropLocalizedFieldValueOnchange": "Un texto por idioma e a función que recibe os tres.",
   "dsPropLocalizedFieldMultiline": "Usa un Textarea en lugar dun Input.",
   "dsPropLocalizedFieldInitiallanguage": "Idioma que se mostra primeiro.",
@@ -5173,7 +5171,7 @@
   "dsDocTooltipUsage": "Úsao en botóns de icona e texto truncado. Usa InfoHint para unha explicación máis longa que un nome.",
   "dsDocToastUsage": "Nomea a acción no título e engade Desfacer só se de verdade se pode revertir. Usa Alert para unha mensaxe que debe quedar e AlertModal antes da acción.",
   "dsDocPageSectionUsage": "Un título gris, unha lista con liñas finas e filas: nunca unha tarxeta. Deixa que o espazo e os títulos leven a xerarquía primeiro, e usa Surface só para unha unidade independente.",
-  "dsDocSurfaceUsage": "Usa Section cando precisa un landmark e Surface cando non. Usa PageSection para listas de filas, e táboas densas ou overlays como outros obxectos delimitados.",
+  "dsDocSurfaceUsage": "Usa as=\"section\" cando precisa un landmark e o valor por defecto cando non. Usa PageSection para listas de filas, e táboas densas ou overlays como outros obxectos delimitados.",
   "dsVariantButtonDefault": "Acción de maior prioridade; unha por vista.",
   "dsVariantButtonSecondary": "Acción tinguida de marca canda a principal; pouco necesaria.",
   "dsVariantButtonOutline": "Opción por defecto para o resto de accións, incluídas as barras.",
@@ -5600,5 +5598,6 @@
   "dsPropSortableHide": "Marca o destino cun bordo descontinuo mentres un DragOverlay amosa a fila.",
   "dsPropSortableLabel": "Nome accesible da asa.",
   "dsPropSortableHandle": "Os atributos e listeners que SortableItem lle dá aos seus fillos.",
-  "dsPropSortableDisabled": "Impide arrastrar."
+  "dsPropSortableDisabled": "Impide arrastrar.",
+  "dsPropSurfaceAs": "Landmark con \"section\": necesita nome con aria-label ou un título."
 }

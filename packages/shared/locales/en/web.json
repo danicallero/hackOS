@@ -5067,7 +5067,7 @@
   "dsDocPageSectionDo1": "Stack sections with the page section gap.",
   "dsDocPageSectionDont1": "A card around every section hides which rows belong together.",
   "dsDocSurfacePurpose": "Surface is used to frame content that is a unit on its own.",
-  "dsDocSurfaceA11y": "Section is a landmark: give it an aria-label or a heading so it appears named in the landmark list.",
+  "dsDocSurfaceA11y": "With as=\"section\" it is a landmark: give it an aria-label or a heading so it appears named in the landmark list.",
   "dsDocSurfaceDo1": "Use it for a unit that stands alone.",
   "dsDocSurfaceDont1": "A surface inside a surface doubles the border.",
   "dsDocLocalizedPurpose": "LocalizedField is used to write one text in Spanish, Galician and English.",
@@ -5143,8 +5143,6 @@
   "dsPropPageSectionAnchor": "Id that deep links scroll to.",
   "dsPropPageSectionProminent": "Larger heading for the main section of a page.",
   "dsPropSurfacePadding": "Inner spacing; none when the content brings its own.",
-  "dsPropSurfaceSection": "Landmark: needs a name through aria-label or a heading.",
-  "dsPropSurfaceSurface": "Plain container with the same border.",
   "dsPropLocalizedFieldValueOnchange": "One text per language, and the callback with all three.",
   "dsPropLocalizedFieldMultiline": "Renders a Textarea instead of an Input.",
   "dsPropLocalizedFieldInitiallanguage": "Language shown first.",
@@ -5173,7 +5171,7 @@
   "dsDocTooltipUsage": "Use it on icon buttons and truncated text. Use InfoHint for an explanation longer than a name.",
   "dsDocToastUsage": "Name the action in the heading and add Undo only when it can really be reverted. Use Alert for a message that must stay and AlertModal before the action.",
   "dsDocPageSectionUsage": "A grey heading, a hairline list and rows: never a card. Let spacing and headings carry the hierarchy first, and use Surface only for a unit that stands alone.",
-  "dsDocSurfaceUsage": "Use Section when it needs a landmark and Surface when it does not. Use PageSection for lists of rows, and dense tables or overlays as the other bounded objects.",
+  "dsDocSurfaceUsage": "Use as=\"section\" when it needs a landmark and the default when it does not. Use PageSection for lists of rows, and dense tables or overlays as the other bounded objects.",
   "dsVariantButtonDefault": "Highest-priority action; use once per view.",
   "dsVariantButtonSecondary": "Brand-tinted action beside the primary; rarely needed.",
   "dsVariantButtonOutline": "Default for every other action, including toolbars.",
@@ -5600,5 +5598,6 @@
   "dsPropSortableHide": "Marks the destination with a dashed outline while a DragOverlay shows the row.",
   "dsPropSortableLabel": "Accessible name of the handle.",
   "dsPropSortableHandle": "The attributes and listeners SortableItem hands to its children.",
-  "dsPropSortableDisabled": "Blocks dragging."
+  "dsPropSortableDisabled": "Blocks dragging.",
+  "dsPropSurfaceAs": "Landmark with \"section\": needs a name through aria-label or a heading."
 }

@@ -45,8 +45,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
+  title,
+  description,
   children,
   className,
   showCloseButton = true,
@@ -54,8 +54,8 @@ function CommandDialog({
   ...props
 }: React.ComponentProps<typeof Dialog> & {
   filter?: React.ComponentProps<typeof CommandPrimitive>["filter"]
-  title?: string
-  description?: string
+  title: string
+  description: string
   className?: string
   showCloseButton?: boolean
 }) {

@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
@@ -75,14 +75,15 @@ function DesignSystemViews() {
         </header>
         {Specimen ? (
           // A screen shown inside the page: the frame bounds the specimen's own canvas.
-          <Section
+          <Surface
+            as="section"
             padding="none"
             aria-label={name}
             data-specimen={entry.id}
             className="bg-shell px-4 py-6 md:px-8"
           >
             <Specimen />
-          </Section>
+          </Surface>
         ) : (
           view?.body
         )}

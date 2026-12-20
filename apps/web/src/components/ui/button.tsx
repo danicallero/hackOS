@@ -4,8 +4,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
-import { SpinnerGapIcon } from "@phosphor-icons/react/dist/csr/SpinnerGap"
-
+import { Spinner } from "@/components/common/spinner"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -64,7 +63,7 @@ function Button({
   const unavailable = Boolean(disabled || loading || props["aria-disabled"] === true || props["aria-disabled"] === "true")
   const content = (contentChildren: React.ReactNode) => (
     <>
-      {loading && <SpinnerGapIcon data-slot="button-spinner" className="size-4 motion-safe:animate-spin" aria-hidden="true" />}
+      {loading && <Spinner data-slot="button-spinner" />}
       {contentChildren}
     </>
   )
@@ -78,7 +77,7 @@ function Button({
       data-variant={variant}
       data-size={size}
       data-loading={loading || undefined}
-      title={title ?? labelTitle}
+      title={title ?? (props["data-tooltip-trigger" as keyof typeof props] === undefined ? labelTitle : undefined)}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
       disabled={asChild ? undefined : disabled || loading}

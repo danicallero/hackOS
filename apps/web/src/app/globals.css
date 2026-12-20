@@ -89,6 +89,15 @@
   --animate-tab-panel-in: tab-panel-in var(--motion-base) var(--ease-out);
   --animate-sidebar-group-expand: sidebar-group-expand var(--motion-base) var(--ease-out);
   --animate-sidebar-group-collapse: sidebar-group-collapse var(--motion-fast) var(--ease-in);
+  --animate-progress-indeterminate: progress-indeterminate 1.4s var(--ease-out) infinite;
+  @keyframes progress-indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
   @keyframes tab-panel-in {
     from {
       opacity: 0;

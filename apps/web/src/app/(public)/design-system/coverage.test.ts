@@ -77,6 +77,7 @@ const INTERNAL: Record<string, string> = {
   HeroBackdrop: "fixed to the window top; shown by the Record pattern",
   AmbientBackdrop: "fixed to the window top; shown by the Record pattern",
   SponsorLogo: "image element of CompanyMark",
+  OverlayClose: "close button of Dialog and Sheet, shown by them",
 };
 
 function sources(dir: string): string[] {

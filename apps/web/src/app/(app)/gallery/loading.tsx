@@ -3,7 +3,7 @@
 import { PageLayout } from "@/components/common/page-layout";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 
 /** H18: immediate navigation feedback mirrors the final catalog geometry. */
@@ -20,7 +20,7 @@ export default function GalleryLoading() {
         </div>
         <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
           {["one", "two", "three", "four", "five", "six"].map((key) => (
-            <Section key={key} padding="none" className="flex min-h-64 flex-col">
+            <Surface as="section" key={key} padding="none" className="flex min-h-64 flex-col">
               <div className="border-b p-5">
                 <Skeleton className="h-6 w-3/5" />
               </div>
@@ -37,7 +37,7 @@ export default function GalleryLoading() {
                   <Skeleton className="h-8 w-28 rounded-full" />
                 </div>
               </div>
-            </Section>
+            </Surface>
           ))}
         </div>
       </div>

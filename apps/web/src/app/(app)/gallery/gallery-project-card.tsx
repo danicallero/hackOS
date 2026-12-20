@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Section } from "@/components/ui/surface";
+import { Surface } from "@/components/ui/surface";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -30,7 +30,12 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (
-    <Section padding="none" aria-labelledby={titleId} className="flex min-w-0 flex-col">
+    <Surface
+      as="section"
+      padding="none"
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-col"
+    >
       <h2
         id={titleId}
         className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"
@@ -143,6 +148,6 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           </Link>
         </Button>
       </div>
-    </Section>
+    </Surface>
   );
 }
