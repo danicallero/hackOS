@@ -27,6 +27,7 @@ import { useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -333,7 +334,7 @@ function KindRow({
             <span className="w-4 shrink-0 text-center text-muted-foreground text-xs tabular-nums">
               {index + 1}
             </span>
-            <button
+            <PlainButton
               type="button"
               onClick={onToggleOpen}
               aria-expanded={open}
@@ -343,7 +344,7 @@ function KindRow({
               <span className="min-w-0">
                 <span
                   className={cn(
-                    "block truncate font-medium text-sm",
+                    "block truncate type-label",
                     !setting.enabled && "text-muted-foreground",
                   )}
                 >
@@ -357,7 +358,7 @@ function KindRow({
                 aria-hidden="true"
                 className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
               />
-            </button>
+            </PlainButton>
             <Switch
               checked={setting.enabled}
               onCheckedChange={(enabled) => onChange({ enabled })}
@@ -394,9 +395,7 @@ function KindRow({
                   <p className="type-label text-muted-foreground">
                     {t("liveActivityRequiredPermission")}
                   </p>
-                  <p className="font-medium text-sm">
-                    {capabilityTitle(setting.requiredCapability, t)}
-                  </p>
+                  <p className="type-label">{capabilityTitle(setting.requiredCapability, t)}</p>
                 </div>
               )}
               <fieldset className="px-4">

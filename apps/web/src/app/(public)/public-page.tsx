@@ -316,7 +316,7 @@ function PublicPageContent({
               <li key={item.id}>
                 <Link
                   href={`/timetable?activity=${item.id}`}
-                  className="grid gap-1 rounded-sm py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[12rem_1fr_auto] sm:gap-4"
+                  className="grid gap-1 rounded-control py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[12rem_1fr_auto] sm:gap-4"
                 >
                   <time className="text-muted-foreground text-sm tabular-nums">
                     {dateTime(item.startsAt, event.timezone, language)}
@@ -379,7 +379,7 @@ function PublicPageContent({
         {sponsors.length ? (
           <SponsorGrid
             sponsors={sponsors}
-            className="mt-6 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
+            className="mt-6 h-auto min-h-control max-w-full whitespace-normal"
           />
         ) : (
           <EmptyState art="shop" inline className="mt-6" title={t("sponsorsPending")} />
@@ -397,7 +397,7 @@ function PublicPageContent({
           </h2>
           <SponsorGrid
             sponsors={collaborators}
-            className="mt-6 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
+            className="mt-6 h-auto min-h-control max-w-full whitespace-normal"
           />
         </section>
       )}

@@ -31,6 +31,32 @@ const editableGrids = [
 ];
 const cellControl =
   /^(?:Select|SelectTrigger|Switch|Input|Textarea|Checkbox|InlineSelectCell|InlineTextCell|input|select|textarea)$/;
+// Design-token guardrail: classes that bypass the token scale (docs/DESIGN.md § Tokens).
+// The TV wall display scales in em on its own canvas and the design-system docs
+// demonstrate raw values on purpose, so both are exempt.
+const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
+const tokenRules = [
+  [
+    /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
+    "z-index outside the scale (z-raised/sticky/pinned/nav/overlay/docked)",
+  ],
+  [/^text-\[[\d.]+(?:px|rem)\]$/, "arbitrary text size (type-* or text-xs/meta)"],
+  [
+    /^rounded(?:-(?:xs|sm|md|lg|xl|2xl|3xl|t|b|l|r|tl|tr|bl|br)(?:-(?:xs|sm|md|lg|xl|2xl))?)?$/,
+    "generic radius (rounded-control/surface/overlay/frame)",
+  ],
+  [/^rounded(?:-[a-z]{1,2})?-\[.+\]$/, "arbitrary radius"],
+  [/^shadow(?:-(?:xs|sm|md|lg|xl|2xl))?$/, "generic shadow (shadow-floating/overlay)"],
+  [/^h-\[var\(--control-height-.+\)\]$/, "control height (h-control/-xs/-lg)"],
+  [
+    /^(?:bg|text|border|ring|fill|stroke)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?:\/\d+)?$/,
+    "palette colour (use a token)",
+  ],
+  [
+    /^(?:bg|text|border|ring|fill|stroke|from|via|to)-[\w-]+\/(?!(?:0|5|10|20|30|40|50|60|70|80|90|100)$)\d+$/,
+    "opacity outside 5/10…90",
+  ],
+];
 const violations = [];
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -179,6 +205,24 @@ function scan(file) {
       /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
     )
       report(node, "motion utility");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
+      /\s|^[a-z-]+/.test(node.text) &&
+      node.text.length < 600
+    ) {
+      for (const word of node.text.split(/\s+/)) {
+        const utility = word
+          .replace(/^(?:[\w-]+|\[[^\]]+\]):+/, "")
+          .replace(/^(?:[\w@[\]&>*().:=-]+:)+/, "");
+        const rule = tokenRules.find(([pattern]) => pattern.test(utility));
+        if (rule) report(node, rule[1]);
+      }
+    }
     ts.forEachChild(node, visit);
   }
   visit(source);

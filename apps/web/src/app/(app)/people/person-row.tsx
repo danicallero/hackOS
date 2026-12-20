@@ -192,7 +192,7 @@ export function PersonMobileRow({
         ) : (
           <Unavailable t={t} />
         )}
-        <div className="relative z-10 shrink-0">{row.actions}</div>
+        <div className="relative z-raised shrink-0">{row.actions}</div>
       </div>
       {(details || row.note) && (
         <div className="space-y-1.5 pl-13 text-sm">

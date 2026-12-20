@@ -12,6 +12,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -277,20 +278,20 @@ export function GrantRulesPanel({
           <ul className="divide-border/60 border-border/60 divide-y border-y">
             {rules.map((rule) => (
               <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <button
+                <PlainButton
                   type="button"
                   className="button-interaction min-w-0 flex-1 text-left"
                   disabled={disabled}
                   onClick={() => openEdit(rule)}
                 >
-                  <p className="truncate text-sm font-medium">{ruleTriggerLabel(rule, t)}</p>
+                  <p className="truncate type-label">{ruleTriggerLabel(rule, t)}</p>
                   <p className="text-muted-foreground truncate text-xs">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}
                     {/* The role is redundant once the panel is already scoped to it. */}
                     {scopedRole ? "" : ` · ${rule.roleName}`}
                     {rule.enterpriseName ? ` · ${rule.enterpriseName}` : ""}
                   </p>
-                </button>
+                </PlainButton>
                 {!disabled && (
                   <div className="flex shrink-0 items-center gap-2">
                     <Switch

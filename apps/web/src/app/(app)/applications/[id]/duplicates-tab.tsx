@@ -578,7 +578,7 @@ function ChoiceRow({
               <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
             );
             const className = cn(
-              "flex min-w-0 items-start gap-2 rounded-md border p-2.5 text-sm",
+              "flex min-w-0 items-start gap-2 rounded-control border p-2.5 text-sm",
               checked ? "border-primary bg-primary/5" : "border-border",
               option.disabled && "text-muted-foreground",
             );

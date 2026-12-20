@@ -33,7 +33,7 @@ export function LiveBar({
       {...props}
       data-slot="live-bar"
       className={cn(
-        "bg-shell sticky top-0 z-20 flex min-h-14 items-center sm:flex-wrap gap-x-5 gap-y-2 border-b py-2",
+        "bg-shell sticky top-0 z-sticky flex min-h-14 items-center sm:flex-wrap gap-x-5 gap-y-2 border-b py-2",
         className,
       )}
     >

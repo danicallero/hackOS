@@ -6,6 +6,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { ChoiceRow, Row } from "@/components/common/form-rows";
+import { PlainButton } from "@/components/common/plain-button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { FOLLOW, isFollowing, type Moment, type Values } from "./dates-model";
@@ -76,7 +77,7 @@ export function DateRow({
       errorId={`${id}-error`}
       className="flex-col items-stretch justify-center gap-0"
     >
-      <button
+      <PlainButton
         type="button"
         id={id}
         aria-expanded={open}
@@ -104,7 +105,7 @@ export function DateRow({
           aria-hidden="true"
           className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
         />
-      </button>
+      </PlainButton>
       {open && (
         // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be named by the row's own button.
         <div

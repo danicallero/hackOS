@@ -417,7 +417,7 @@ export default function QueueDetailPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/projects/${entry.repo_id}`}
-                        className="truncate text-sm font-medium hover:underline"
+                        className="truncate type-label hover:underline"
                       >
                         {entry.repo_name}
                       </Link>
@@ -513,7 +513,7 @@ export default function QueueDetailPage() {
               </p>
               <ul className="space-y-2">
                 {criteria.map((question) => (
-                  <li key={question.key} className="rounded-md border px-3 py-2 text-sm">
+                  <li key={question.key} className="rounded-control border px-3 py-2 text-sm">
                     {textForDisplay(question.label, language) || question.key}
                   </li>
                 ))}

@@ -27,7 +27,7 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
       className="button-interaction group flex h-full flex-col gap-3 rounded-surface border border-border/60 bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1.5 ring-1 ring-border/60 dark:bg-card">
+        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-surface bg-print p-1.5 ring-1 ring-border/60 dark:bg-card">
           {challenge.enterprise.logoUrl ? (
             <SponsorLogo
               logoUrl={challenge.enterprise.logoUrl}
@@ -51,7 +51,7 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
         </span>
       </span>
       {hasPrizes && (
-        <span className="mt-auto flex items-center gap-1.5 pt-1 text-sm font-medium text-primary">
+        <span className="mt-auto flex items-center gap-1.5 pt-1 type-label text-primary">
           <TrophyIcon aria-hidden="true" weight="fill" className="size-4" />
           {t("prizesAvailable")}
         </span>

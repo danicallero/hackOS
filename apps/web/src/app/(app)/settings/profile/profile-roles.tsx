@@ -46,7 +46,7 @@ export function ProfileRoles({ me }: { me: Me }) {
           <dl className="grid gap-x-8 gap-y-4 @xl:grid-cols-2">
             {heldGroups.map((group) => (
               <div key={group.label} className="min-w-0 space-y-0.5">
-                <dt className="text-sm font-medium">{t(group.label)}</dt>
+                <dt className="type-label">{t(group.label)}</dt>
                 <dd>
                   <ul className="text-muted-foreground space-y-0.5 text-sm text-pretty">
                     {group.capabilities.map((capability) => (

@@ -8,6 +8,7 @@ import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
+import { PlainButton } from "@/components/common/plain-button";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
@@ -98,9 +99,9 @@ export function RoomsTable({
       renderMobileRow={(room) => (
         <MobileRow
           title={
-            <button type="button" className="text-left" onClick={() => onOpenEdit(room.id)}>
+            <PlainButton type="button" className="text-left" onClick={() => onOpenEdit(room.id)}>
               {room.name}
-            </button>
+            </PlainButton>
           }
           name={room.name}
           actions={[deleteAction(room)]}

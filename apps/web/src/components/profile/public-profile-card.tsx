@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { PlainButton } from "@/components/common/plain-button";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -617,7 +618,7 @@ function CvField({
 
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
-      <span id={headingId} className="block text-sm font-medium">
+      <span id={headingId} className="block type-label">
         {t("publicProfileCv")}
       </span>
       {locked ? null : (
@@ -642,7 +643,7 @@ function CvField({
               name={ownerName}
               notFoundTitle={t("noFileUploadedPeriod")}
               trigger={
-                <button
+                <PlainButton
                   type="button"
                   className="button-interaction inline-flex min-h-(--target-min) min-w-0 max-w-full items-center gap-2 text-sm underline-offset-4 hover:underline"
                 >
@@ -651,7 +652,7 @@ function CvField({
                     className="text-muted-foreground size-4 shrink-0"
                   />
                   <span className="min-w-0 truncate">{cv.filename}</span>
-                </button>
+                </PlainButton>
               }
             />
             {locked ? null : (

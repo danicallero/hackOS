@@ -13,6 +13,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import { apiUpload } from "@/lib/api";
@@ -125,9 +126,9 @@ export function ProjectImagesField({
         {photos.map((photo, index) => (
           <figure
             key={photo.objectKey}
-            className="bg-muted relative h-36 w-48 shrink-0 snap-start overflow-hidden rounded-lg"
+            className="bg-muted relative h-36 w-48 shrink-0 snap-start overflow-hidden rounded-surface"
           >
-            <button
+            <PlainButton
               type="button"
               className="focus-visible:ring-ring size-full cursor-zoom-in focus-visible:ring-2 focus-visible:outline-none"
               aria-label={photo.fileName}
@@ -139,7 +140,7 @@ export function ProjectImagesField({
                 alt=""
                 className="size-full object-cover transition-opacity hover:opacity-90"
               />
-            </button>
+            </PlainButton>
             {!disabled && (
               <IconButton
                 type="button"
@@ -154,7 +155,7 @@ export function ProjectImagesField({
           </figure>
         ))}
         {canAdd && photos.length > 0 && (
-          <button
+          <PlainButton
             id={id}
             type="button"
             disabled={uploading}
@@ -163,14 +164,14 @@ export function ProjectImagesField({
             aria-label={t("addPhotos")}
             title={t("addPhotos")}
             onClick={() => inputRef.current?.click()}
-            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-lg border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-surface border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
           >
             {uploading ? (
               <Spinner className="size-5" />
             ) : (
               <PlusIcon aria-hidden="true" className="size-5" />
             )}
-          </button>
+          </PlainButton>
         )}
       </div>
       <Modal
@@ -211,7 +212,7 @@ export function ProjectImagesField({
               >
                 <CaretRightIcon aria-hidden="true" />
               </IconButton>
-              <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs text-white tabular-nums">
+              <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-scrim px-3 py-1 text-xs text-on-scrim tabular-nums">
                 {(viewing ?? 0) + 1} / {photos.length}
               </p>
             </>

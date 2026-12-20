@@ -41,7 +41,7 @@ type Props<V extends string> = { label: string; className?: string } & (
 );
 
 const ITEM =
-  "relative inline-flex h-10 shrink-0 items-center gap-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground [&_svg]:size-4 [&_svg]:shrink-0";
+  "relative inline-flex h-10 shrink-0 items-center gap-1.5 type-label whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground [&_svg]:size-4 [&_svg]:shrink-0";
 const GAP = 24;
 /** Below this width the row scrolls instead of folding views into More. */
 const NARROW = 768;

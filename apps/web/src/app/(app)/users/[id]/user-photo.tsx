@@ -52,11 +52,11 @@ export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: ()
           {avatar}
           <span
             aria-hidden="true"
-            className="bg-foreground/0 absolute inset-0 rounded-full transition-colors group-hover/photo:bg-foreground/10 group-data-[state=open]/photo:bg-foreground/10"
+            className="bg-transparent absolute inset-0 rounded-full transition-colors group-hover/photo:bg-foreground/10 group-data-[state=open]/photo:bg-foreground/10"
           />
           <span
             aria-hidden="true"
-            className="bg-background text-foreground border-border absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border shadow-xs"
+            className="bg-background text-foreground border-border absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border shadow-floating"
           >
             {pending ? <Spinner className="size-3.5" /> : <CameraIcon className="size-3.5" />}
           </span>

@@ -88,7 +88,6 @@ Each row: value → intent → boundary.
 | Status colors | via `tones.ts` | Reserved for actual state (queue, decision, sync). Never used to make neutral UI "more colorful". |
 | Page title | 24/32 Arvo regular (`type-page-title`) | One per page, in `PageHeader`. Every `<h1>` uses it, including auth, public and system pages (maintenance, pending removal, legal, company tag). Never inside cards. |
 | Section title | 16/24 semibold sans (`type-section-title`) | Titles a prominent `PageSection`. Not a substitute for the page title. The display face is for the `h1` only. |
-| Panel title | 14/20 semibold sans (`type-panel-title`) | Titles a chart or stat panel inside a section. |
 | Body | 14/20 regular | Default text. |
 | Subheading | 14/20 semibold sans (`type-subheading`) | The h2-h4 inside a card, panel or dialog that groups related fields or rows under a Section title. Not for page or section titles, and not on landing headings. |
 | Label | 13/18 medium (`type-label`) | Form labels, control captions and table headings (muted). |
@@ -101,7 +100,10 @@ Each row: value → intent → boundary.
 | Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
 | Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
-- **Radius roles.** `rounded-md` (6 px, `--radius-control`) for inputs, selects, search, filter and every toolbar button, and menu items; `rounded-lg` (8 px) for every content surface, row wash and bubble; `rounded-full` for chips, avatars, dots and the pill buttons of headers and form actions. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
+- **Radius roles.** Only named radii exist: `rounded-control` (6 px) for inputs, selects, search, filter, toolbar buttons and menu items; `rounded-surface` (8 px) for content surfaces, row washes and bubbles; `rounded-overlay` (8 px) for popovers, menus and dialogs; `rounded-frame` (12 px) for framed media; `rounded-mark` (3 px) for tiny marks such as chart bars and checkbox corners; `rounded-full` for chips, avatars, dots and pill buttons. The t-shirt scale (`rounded-md`, `-lg`, bare `rounded`) is removed from the theme.
+- **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the design-system docs: z-index numbers above 2 (use `z-raised/sticky/pinned/nav/overlay/docked`; `z-composer`, `z-drag` for the review windows), arbitrary `text-[Npx]`, generic `shadow-sm/md/lg` (use `shadow-floating` for anything that rests above the page, `shadow-overlay` for dialogs), palette colours and `bg-white/black` (use `bg-scrim`/`text-on-scrim` for photo overlays, `bg-print` for QR and logo plates), opacity steps outside 5, 10, 20…90, and `h-[var(--control-height-*)]` (use `h-control-xs/control/control-lg`). Text under 12 px does not exist; `text-meta` is 13 px.
+- **Buttons.** Anything that looks like a button is a `Button`/`IconButton`. A row, cell or card that is also an action uses `PlainButton` (never a bare `<button>`). `link` buttons carry no horizontal padding, so call sites never override it.
+- **Segmented control.** A native radio group (`fieldset` + radios), not tabs: it owns no panels.
 - **Big numbers.** Dashboard metrics are a `KpiStrip` (one band of 3–5 figures, no boxes). Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
 - **Selected editor.** The question or field currently being edited is marked by `border-primary/60` plus `ring-1 ring-primary/30`, never a colored left stripe (`border-l-*`). Loading placeholders use `Skeleton`, never hand-rolled `animate-pulse` blocks.
 

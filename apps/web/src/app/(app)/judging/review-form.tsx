@@ -430,7 +430,7 @@ export function ReviewForm({
         floating
           ? [
               overlayVariants({ elevation: "modal" }),
-              "fixed top-[5vh] bottom-[5vh] left-[calc(50%+12rem)] z-50 w-[min(26rem,calc(50vw-12rem-1rem))] border border-border/60 bg-popover",
+              "fixed top-[5vh] bottom-[5vh] left-[calc(50%+12rem)] z-overlay w-[min(26rem,calc(50vw-12rem-1rem))] border border-border/60 bg-popover",
             ]
           : fill
             ? "h-dvh"
@@ -599,8 +599,8 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="rounded-md border p-3">
-                <summary className="cursor-pointer text-sm font-medium">
+              <details className="rounded-control border p-3">
+                <summary className="cursor-pointer type-label">
                   {t("evaluationVersionHistory")}
                 </summary>
                 <ol className="mt-3 space-y-2">

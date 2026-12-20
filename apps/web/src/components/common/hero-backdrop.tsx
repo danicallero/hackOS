@@ -11,7 +11,7 @@ export interface HeroBackdropProps {
 
 /**
  * The tinted top of a record page: edge to edge, from the top of the window,
- * behind the sidebar. Siblings after it need `relative z-10`.
+ * behind the sidebar. Siblings after it need `relative z-raised`.
  */
 export function HeroBackdrop({
   color,

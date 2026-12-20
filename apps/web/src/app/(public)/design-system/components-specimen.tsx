@@ -30,7 +30,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -154,12 +153,15 @@ function ControlsSection() {
   return (
     <PageSection prominent title={t("designSystemControls")}>
       <div className="max-w-132 space-y-6 pt-3">
-        <Tabs value={representation} onValueChange={setRepresentation}>
-          <SegmentedControl aria-label={t("scheduleView")}>
-            <TabsTrigger value="list">{t("scheduleList")}</TabsTrigger>
-            <TabsTrigger value="calendar">{t("scheduleCalendar")}</TabsTrigger>
-          </SegmentedControl>
-        </Tabs>
+        <SegmentedControl
+          label={t("scheduleView")}
+          value={representation}
+          onValueChange={setRepresentation}
+          items={[
+            { value: "list", label: t("scheduleList") },
+            { value: "calendar", label: t("scheduleCalendar") },
+          ]}
+        />
         <FormRowsVariant value="settings">
           <FieldRow id="preview-name" label={t("name")}>
             <Input id="preview-name" defaultValue="Ada Lovelace" className="w-full" />

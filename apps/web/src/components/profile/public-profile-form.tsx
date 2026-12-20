@@ -453,7 +453,7 @@ function LinksEditor({
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
       <div className="flex items-baseline justify-between gap-3">
-        <span id={headingId} className="block text-sm font-medium">
+        <span id={headingId} className="block type-label">
           {t("publicProfileLinks")}
         </span>
         <span className="text-muted-foreground text-xs tabular-nums">

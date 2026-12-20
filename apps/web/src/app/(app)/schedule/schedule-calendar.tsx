@@ -251,7 +251,7 @@ export function ScheduleCalendar({
     return (
       <span
         data-calendar-preview=""
-        className="pointer-events-none absolute inset-x-1 z-20 rounded-sm bg-chart-1/40 px-2 text-xs font-medium"
+        className="pointer-events-none absolute inset-x-1 z-sticky rounded-control bg-chart-1/40 px-2 text-xs font-medium"
         style={blockBox(axis, start, end)}
       >
         {drag.item?.title}
@@ -267,7 +267,7 @@ export function ScheduleCalendar({
             <li key={kind} className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className={cn("size-3 rounded-sm border-l-4", SCHEDULE_CATEGORY_STYLES[kind])}
+                className={cn("size-3 rounded-control border-l-4", SCHEDULE_CATEGORY_STYLES[kind])}
               />
               {scheduleTypeLabel(kind, t)}
             </li>

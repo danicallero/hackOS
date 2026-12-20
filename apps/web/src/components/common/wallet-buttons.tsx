@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { api } from "@/lib/api";
 import { API_URL } from "@/lib/env";
@@ -100,14 +101,14 @@ export function WalletButtons({ purpose, accessToken, className }: WalletButtons
 
   return (
     <div className={cn("flex flex-wrap items-center gap-3", className)}>
-      <a href={appleHref} className="button-interaction inline-flex w-fit rounded-md">
+      <a href={appleHref} className="button-interaction inline-flex w-fit rounded-control">
         {/* biome-ignore lint/performance/noImgElement: official Apple badge, must not be re-processed by next/image */}
         <img src={appleBadgeSrc} alt={t("addToAppleWallet")} className="h-12 w-auto" />
       </a>
 
-      <button
+      <PlainButton
         type="button"
-        className="button-interaction inline-flex w-fit rounded-md disabled:cursor-not-allowed disabled:opacity-50"
+        className="button-interaction inline-flex w-fit rounded-control disabled:cursor-not-allowed disabled:opacity-50"
         disabled={googleLoading}
         aria-busy={googleLoading}
         onClick={() => void openGoogleWallet()}
@@ -115,7 +116,7 @@ export function WalletButtons({ purpose, accessToken, className }: WalletButtons
         {/* biome-ignore lint/performance/noImgElement: official Google button, must not be re-processed by next/image */}
         <img src={googleButtonSrc} alt={t("addToGoogleWallet")} className="h-12 w-auto" />
         {googleLoading && <Spinner className="ml-2" />}
-      </button>
+      </PlainButton>
     </div>
   );
 }

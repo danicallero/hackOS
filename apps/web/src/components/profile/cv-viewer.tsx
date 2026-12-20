@@ -180,7 +180,7 @@ export function CvViewer({
             className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-hidden rounded-control border border-border/60 p-4 sm:p-8"
           >
             {/* One page outline, the shape the PDF will take. */}
-            <Skeleton className="aspect-[1/1.414] h-full max-w-full rounded-sm max-sm:h-auto max-sm:w-full max-sm:self-start" />
+            <Skeleton className="aspect-[1/1.414] h-full max-w-full rounded-control max-sm:h-auto max-sm:w-full max-sm:self-start" />
           </div>
         ) : state.status === "ready" ? (
           inlinePdfSupported() ? (

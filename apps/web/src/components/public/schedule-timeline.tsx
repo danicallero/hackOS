@@ -9,6 +9,7 @@ import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import {
@@ -24,9 +25,7 @@ import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { CompanyMarks, SpeakerStack } from "@/components/public/schedule-links";
 import { currentAndNext } from "@/components/public/schedule-now";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useNow } from "@/hooks/use-now";
-
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -116,7 +115,7 @@ function NowBadge({ live }: { live: boolean }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full px-1.5 py-px text-[0.625rem] leading-4 font-semibold uppercase",
+        "shrink-0 rounded-full px-1.5 py-px text-xs leading-4 font-semibold uppercase",
         live ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary",
       )}
     >
@@ -302,10 +301,7 @@ export function ScheduleTimeline({
           </IconButton>
         </>
       )}
-      <span
-        aria-live="polite"
-        className="flex min-w-0 items-center gap-1.5 ps-1 text-sm font-medium"
-      >
+      <span aria-live="polite" className="flex min-w-0 items-center gap-1.5 ps-1 type-label">
         <span className="block truncate first-letter:uppercase">
           {dateFormatter.format(new Date(activeDay[1][0].startsAt))}
         </span>
@@ -322,20 +318,21 @@ export function ScheduleTimeline({
           {t("today")}
         </Button>
       )}
-      <SegmentedControl aria-label={t("schedule")}>
-        <TabsTrigger value="day">{t("calendarDay")}</TabsTrigger>
-        <TabsTrigger value="week">{t("calendarWeek")}</TabsTrigger>
-      </SegmentedControl>
+      <SegmentedControl
+        label={t("schedule")}
+        value={view}
+        onValueChange={setView}
+        items={[
+          { value: "day", label: t("calendarDay") },
+          { value: "week", label: t("calendarWeek") },
+        ]}
+      />
     </div>
   );
   return (
-    <Tabs
-      value={view}
-      onValueChange={(value) => setView(value as "day" | "week")}
-      className={cn("gap-0 space-y-4", className)}
-    >
+    <div className={cn("space-y-4", className)}>
       {renderToolbar ? renderToolbar(controls) : controls}
-      <TabsContent value={view}>
+      <div>
         <TimeGrid
           resources={visible.map(([key]) => ({ key, label: key }))}
           axis={axis}
@@ -350,7 +347,7 @@ export function ScheduleTimeline({
           above={
             view === "day" && (
               <div className="pb-2 sm:hidden">
-                <div className="sticky top-0 z-10 bg-shell">{dayHeader}</div>
+                <div className="sticky top-0 z-raised bg-shell">{dayHeader}</div>
                 {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
                   activeDay[1]
                     .filter((item) => visibleIds.has(item.id))
@@ -406,7 +403,7 @@ export function ScheduleTimeline({
             );
             return positioned.map(
               ({ item, top, height: itemHeight, lane, laneCount, laneSpan }) => (
-                <button
+                <PlainButton
                   key={item.id}
                   type="button"
                   onClick={() => openItem(item)}
@@ -466,12 +463,12 @@ export function ScheduleTimeline({
                       />
                     </span>
                   )}
-                </button>
+                </PlainButton>
               ),
             );
           }}
         />
-      </TabsContent>
+      </div>
       <SidePanelEditor
         open={selectedItem !== null}
         onOpenChange={(open) => {
@@ -487,6 +484,6 @@ export function ScheduleTimeline({
       >
         {selectedItem && <ActivityDetail item={selectedItem} showResponsible={showResponsible} />}
       </SidePanelEditor>
-    </Tabs>
+    </div>
   );
 }

@@ -28,14 +28,16 @@ export function QrCode({
   const copyToClipboard = useCopyToClipboard();
   if (!value) {
     return (
-      <div className={cn(variant === "card" && "rounded-lg border p-4 text-center", className)}>
+      <div
+        className={cn(variant === "card" && "rounded-surface border p-4 text-center", className)}
+      >
         <p className="text-muted-foreground text-sm">{t("qrNotAvailable", { item: label })}</p>
       </div>
     );
   }
 
   return (
-    <div className={cn(variant === "card" && "rounded-lg border p-4", className)}>
+    <div className={cn(variant === "card" && "rounded-surface border p-4", className)}>
       <div className="flex flex-col items-center gap-3">
         <QRCodeSVG
           value={value}
@@ -45,14 +47,14 @@ export function QrCode({
           bgColor="#ffffff"
           fgColor="#000000"
           size={220}
-          className="h-auto max-w-full rounded-md border bg-white p-2"
+          className="h-auto max-w-full rounded-control border bg-print p-2"
         />
         {(showLabel || showValue) && (
           <div className="w-full space-y-2">
             {showLabel && <p className="text-muted-foreground text-xs">{label}</p>}
             {showValue && (
               <>
-                <code className="bg-muted block rounded-md px-2 py-1 font-mono text-xs break-all">
+                <code className="bg-muted block rounded-control px-2 py-1 font-mono text-xs break-all">
                   {value}
                 </code>
                 <Button

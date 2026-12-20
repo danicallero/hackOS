@@ -38,7 +38,7 @@ function SortableEnterpriseRow({
       <DataTableRow
         ref={setNodeRef}
         style={{ transform: CSS.Transform.toString(transform), transition }}
-        className={cn(props.className, isDragging && "relative z-10 bg-muted opacity-70")}
+        className={cn(props.className, isDragging && "relative z-raised bg-muted opacity-70")}
         onClick={props.onClick}
       >
         {children}
@@ -73,7 +73,10 @@ function DropSection({
   return (
     <section
       ref={setNodeRef}
-      className={cn("space-y-2 rounded-lg", isOver && "outline-2 outline-dashed outline-primary")}
+      className={cn(
+        "space-y-2 rounded-surface",
+        isOver && "outline-2 outline-dashed outline-primary",
+      )}
     >
       <h2 className="type-subheading">{title}</h2>
       {children}
@@ -170,7 +173,7 @@ export function GroupedEnterprises({
           id={`${GROUP_PREFIX}${nextPriority}`}
           title={t("newPriorityGroup", { priority: nextPriority })}
         >
-          <div className="h-12 rounded-lg border border-dashed" />
+          <div className="h-12 rounded-surface border border-dashed" />
         </DropSection>
       </div>
     </DndContext>

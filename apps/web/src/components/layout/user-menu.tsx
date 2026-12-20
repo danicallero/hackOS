@@ -90,7 +90,7 @@ export function UserMenu({ className }: { className?: string }) {
                 ref={identityRef}
                 className="min-w-0 flex-1 group-data-[collapsible=icon]:sr-only"
               >
-                <span className="block truncate text-sm font-medium">{me.name || me.email}</span>
+                <span className="block truncate type-label">{me.name || me.email}</span>
                 {me.name && (
                   <>
                     {" "}

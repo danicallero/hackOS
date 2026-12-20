@@ -8,19 +8,24 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Five radii, one job each; Tailwind's t-shirt radii, shadows and the spacing keys below are the only scale. */
+  --radius-*: initial;
+  --shadow-*: initial;
 
   --radius-button: var(--hackos-radius-button);
   --radius-frame: var(--hackos-radius-frame);
+  --radius-mark: 3px;
   --radius-control: var(--hackos-radius-control);
   --radius-surface: var(--hackos-radius-surface);
   --radius-overlay: var(--hackos-radius-overlay);
 
   --shadow-floating: var(--hackos-shadow-floating);
   --shadow-overlay: var(--hackos-shadow-overlay);
+
+  /* Control heights as utilities: h-control, min-h-control, size-control-xs ... */
+  --spacing-control-xs: var(--control-height-inline);
+  --spacing-control: var(--control-height-default);
+  --spacing-control-lg: var(--control-height-prominent);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -70,6 +75,10 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-shell: var(--hackos-shell);
+  --color-print: var(--print);
+  --color-print-dark: var(--print-dark);
+  --color-scrim: var(--scrim);
+  --color-on-scrim: var(--on-scrim);
 
   --font-sans: var(--brand-sans);
   --font-display: var(--brand-display);
@@ -132,6 +141,45 @@
   }
 }
 
+/* One stacking scale; a component asks for a layer, never a number. */
+@utility z-raised {
+  z-index: 10;
+}
+@utility z-sticky {
+  z-index: 20;
+}
+@utility z-pinned {
+  z-index: 30;
+}
+@utility z-nav {
+  z-index: 40;
+}
+@utility z-overlay {
+  z-index: 50;
+}
+@utility z-docked {
+  z-index: 60;
+}
+
+/* Meta size without meta colour, for text that keeps its own colour. */
+@utility z-composer {
+  z-index: 70;
+}
+@utility z-drag {
+  z-index: 80;
+}
+@utility z-1 {
+  z-index: 1;
+}
+@utility z-2 {
+  z-index: 2;
+}
+
+@utility text-meta {
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -189,12 +237,6 @@
     font-size: var(--font-size-section-title);
     font-weight: var(--font-weight-section-title);
     line-height: var(--line-height-section-title);
-  }
-
-  .type-panel-title {
-    font-size: var(--font-size-panel-title);
-    font-weight: 600;
-    line-height: var(--line-height-panel-title);
   }
 
   .type-subheading {
@@ -367,15 +409,19 @@ html[data-locale-ready="false"] body {
   text-transform: none;
 }
 
+/* The action fills the toast's width and shares its corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
-  align-self: flex-end;
-  min-height: var(--control-height-compact);
-  min-width: 4.5rem;
-  width: fit-content;
-  border-radius: var(--hackos-radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: auto;
+  min-height: var(--control-height-default);
+  border-radius: var(--hackos-toast-radius);
   font-family: inherit;
   font-size: var(--font-size-label);
   line-height: var(--line-height-label);
+  text-align: center;
 }
 
 [data-sileo-viewport][data-position] [data-sileo-description] {
@@ -409,7 +455,7 @@ html[data-locale-ready="false"] body {
 }
 
 [data-sileo-viewport][data-position] [data-sileo-header] {
-  padding-inline-end: calc(0.5rem + var(--control-height-compact));
+  padding-inline-end: calc(0.5rem + var(--control-height-default));
 }
 
 [data-sileo-viewport][data-position] [data-sileo-title] {
@@ -446,8 +492,8 @@ html[data-locale-ready="false"] body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height-compact);
-  height: var(--control-height-compact);
+  width: var(--control-height-default);
+  height: var(--control-height-default);
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -571,7 +617,7 @@ html[data-locale-ready="false"] body {
   [data-hackos-toast-boundary] [data-sileo-viewport][data-position] [data-sileo-header] {
     left: auto;
     right: 0;
-    padding-inline-end: calc((0.5rem + var(--control-height-compact)) * 350px / (100vw - 2rem));
+    padding-inline-end: calc((0.5rem + var(--control-height-default)) * 350px / (100vw - 2rem));
     transform-origin: top right;
     /* biome-ignore lint/complexity/noImportantStyles: match Sileo's fixed 350px SVG coordinates on narrow screens */
     transform: scaleX(calc((100vw - 2rem) / 350px)) !important;

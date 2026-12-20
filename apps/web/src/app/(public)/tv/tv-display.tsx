@@ -326,7 +326,7 @@ function RoomHeader({ room }: { room: RoomView }) {
   return (
     <div className="min-w-0">
       {room.room.location && (
-        <p className="text-muted-foreground truncate text-sm font-medium">{room.room.location}</p>
+        <p className="text-muted-foreground truncate type-label">{room.room.location}</p>
       )}
       <h3 className="line-clamp-2 text-xl font-bold">{room.room.name}</h3>
     </div>
@@ -343,7 +343,7 @@ function PresentingBlock({ active, t }: { active: QueueEntry | null; t: Translat
         ? t("inTheRoom")
         : t("roomEmptyLabel");
   return (
-    <div className="bg-muted/60 mt-4 rounded-xl p-4">
+    <div className="bg-muted/60 mt-4 rounded-surface p-4">
       <p className="text-muted-foreground text-xs font-medium">{label}</p>
       <p className="mt-1 text-3xl font-semibold">
         <MarqueeText text={active?.repo_name ?? "—"} />
@@ -363,7 +363,7 @@ function WaitingRoomList({ room, t }: { room: RoomView; t: Translate }) {
   const entries = room.called;
   const rowSize = waitingRoomRowSize(entries.length);
   return (
-    <div className="bg-warning/20 mt-4 rounded-xl p-4">
+    <div className="bg-warning/20 mt-4 rounded-surface p-4">
       <p className="text-muted-foreground text-xs font-medium">{t("waitingRoomButton")}</p>
       <ol className="mt-1.5 space-y-1">
         {entries.length ? (
@@ -423,7 +423,7 @@ function NextInQueueFooter({
 function StandaloneRoomCard({ room, t }: { room: RoomView; t: Translate }) {
   const pill = <RoomStatus paused={Boolean(room.state?.is_paused)} t={t} />;
   return (
-    <article className="bg-card flex min-w-0 flex-col rounded-2xl border p-5 shadow-sm">
+    <article className="bg-card flex min-w-0 flex-col rounded-frame border p-5 shadow-floating">
       {room.challenge ? (
         <ChallengeHeading challenge={room.challenge} aside={pill} />
       ) : (
@@ -546,9 +546,9 @@ function JointGroupSegments({
               segmentRefs.current[segment.roomOffset] = node;
             }}
             className={cn(
-              "relative z-10 min-w-0 p-4",
+              "relative z-raised min-w-0 p-4",
               segment.inlineSummary && "pb-0",
-              !isConnected && "bg-card/60 rounded-2xl border shadow-sm",
+              !isConnected && "bg-card/60 rounded-frame border shadow-floating",
             )}
             style={{ gridColumn: `span ${segment.span}` }}
           >
@@ -558,7 +558,7 @@ function JointGroupSegments({
             >
               {segment.showSummary && (
                 <div
-                  className="bg-card flex min-w-0 flex-col rounded-xl border p-4"
+                  className="bg-card flex min-w-0 flex-col rounded-surface border p-4"
                   style={{ gridColumn: `span ${metaSpan}` }}
                 >
                   <div id={`group-${group.id}-title`} className="min-w-0">
@@ -578,7 +578,7 @@ function JointGroupSegments({
                 <div
                   key={room.room.id}
                   data-group-room
-                  className="bg-card flex min-w-0 flex-col rounded-xl border p-4"
+                  className="bg-card flex min-w-0 flex-col rounded-surface border p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <RoomHeader room={room} />
@@ -632,7 +632,7 @@ function AnnouncementRoomCard({ announcement }: { announcement: PublicAnnounceme
   const { language, t } = useLocale();
   const content = announcementContent(announcement, language);
   return (
-    <article className="border-primary/35 bg-primary/5 flex min-w-0 flex-col rounded-2xl border p-5 shadow-sm">
+    <article className="border-primary/30 bg-primary/5 flex min-w-0 flex-col rounded-frame border p-5 shadow-floating">
       <div className="flex items-start gap-3">
         <MegaphoneIcon className="text-primary mt-1 size-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0">
@@ -714,7 +714,7 @@ function RoomsView({
                   <div
                     key={group.id}
                     style={{ gridColumn: `span ${groupLayout[index][0].span}` }}
-                    className="relative z-10 grid"
+                    className="relative z-raised grid"
                   >
                     <StandaloneRoomCard room={group.rooms[0]} t={t} />
                   </div>
@@ -729,7 +729,7 @@ function RoomsView({
           ) : (
             <div className="grid min-h-80 grid-cols-1 gap-6">
               {announcement && <AnnouncementRoomCard announcement={announcement} />}
-              <div className="grid place-items-center rounded-2xl border text-center text-2xl text-muted-foreground">
+              <div className="grid place-items-center rounded-frame border text-center text-2xl text-muted-foreground">
                 {t("judgingRoomsEmptyDesc")}
               </div>
             </div>
@@ -801,7 +801,7 @@ function SponsorsView({
             {sponsors.map((sponsor) => (
               <li
                 key={sponsor.enterpriseId}
-                className="bg-card flex aspect-3/2 items-center justify-center overflow-hidden rounded-[0.75em] border p-[2em] shadow-sm"
+                className="bg-card flex aspect-3/2 items-center justify-center overflow-hidden rounded-[0.75em] border p-[2em] shadow-floating"
               >
                 <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
               </li>

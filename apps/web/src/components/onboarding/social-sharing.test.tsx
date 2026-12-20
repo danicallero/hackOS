@@ -435,10 +435,8 @@ describe("<SocialSharing />", () => {
   const button = (name: RegExp) =>
     [...container.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""));
   const chooseFormat = async (format: string) => {
-    const tab = [...container.querySelectorAll('[role="tab"]')].find((item) =>
-      item.getAttribute("id")?.endsWith(`-trigger-${format}`),
-    ) as HTMLElement;
-    await act(async () => userEvent.setup().click(tab));
+    const radio = container.querySelector(`input[type="radio"][value="${format}"]`) as HTMLElement;
+    await act(async () => userEvent.setup().click(radio));
   };
 
   it("hides the redundant visible title when the surrounding Wallet section names it", async () => {

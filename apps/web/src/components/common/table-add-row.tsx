@@ -4,6 +4,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,19 +32,19 @@ export function TableAddRow({
   return (
     <TableRow className="border-b-0 hover:bg-transparent">
       <TableCell colSpan={colSpan} className="p-0">
-        <button
+        <PlainButton
           type="button"
           disabled={disabled}
           onClick={onClick}
           className={cn(
-            "button-interaction text-muted-foreground flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-sm font-medium",
+            "button-interaction text-muted-foreground flex min-h-10 w-full items-center gap-2 rounded-control px-2 type-label",
             "opacity-0 hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
             empty && "opacity-100",
           )}
         >
           <PlusIcon aria-hidden="true" className="size-4" />
           {label}
-        </button>
+        </PlainButton>
       </TableCell>
     </TableRow>
   );

@@ -315,7 +315,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
   }
 
   const search = searchable && (
-    <div className="bg-popover sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b p-2">
+    <div className="bg-popover sticky top-0 z-raised -mx-1 -mt-1 mb-1 border-b p-2">
       <div className="relative">
         <MagnifyingGlassIcon
           aria-hidden="true"
@@ -343,7 +343,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
               event.stopPropagation();
             }
           }}
-          className="border-input bg-background placeholder:text-muted-foreground h-[var(--control-height-default)] w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="border-input bg-background placeholder:text-muted-foreground h-control w-full rounded-control border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
     </div>
@@ -393,7 +393,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
+                "flex size-4 shrink-0 items-center justify-center rounded-mark border",
                 checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
               )}
             >

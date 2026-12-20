@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/common/modal";
+import { PlainButton } from "@/components/common/plain-button";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl as assetUrl } from "@/lib/project-assets";
 import { cn } from "@/lib/utils";
@@ -42,8 +43,8 @@ export function ProjectCarousel({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl",
-        fit === "contain" ? "bg-muted" : "bg-card shadow-lg",
+        "relative overflow-hidden rounded-frame",
+        fit === "contain" ? "bg-muted" : "bg-card shadow-overlay",
         className,
       )}
     >
@@ -75,7 +76,7 @@ export function ProjectCarousel({
                 className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-2xl"
               />
             )}
-            <button
+            <PlainButton
               type="button"
               onClick={() => setOpen(true)}
               className="relative block size-full cursor-zoom-in"
@@ -99,7 +100,7 @@ export function ProjectCarousel({
                   fit === "contain" ? "object-contain" : "object-cover",
                 )}
               />
-            </button>
+            </PlainButton>
           </li>
         ))}
       </ul>
@@ -108,13 +109,13 @@ export function ProjectCarousel({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center"
         >
-          <span className="flex gap-1.5 rounded-full bg-black/35 px-2 py-1 backdrop-blur-sm">
+          <span className="flex gap-1.5 rounded-full bg-scrim px-2 py-1 backdrop-blur-sm">
             {images.map((file, i) => (
               <span
                 key={file.objectKey}
                 className={cn(
-                  "size-1.5 rounded-full bg-white/60 shadow-sm",
-                  i === index && "bg-white",
+                  "size-1.5 rounded-full bg-on-scrim/60 shadow-floating",
+                  i === index && "bg-on-scrim",
                 )}
               />
             ))}

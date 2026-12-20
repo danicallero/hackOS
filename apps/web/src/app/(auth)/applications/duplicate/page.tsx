@@ -183,7 +183,7 @@ function DuplicateInner() {
             <li
               key={account.side}
               className={cn(
-                "space-y-0.5 rounded-md border p-3 text-sm",
+                "space-y-0.5 rounded-control border p-3 text-sm",
                 account.side === view.kept ? "border-primary bg-primary/5" : "border-border",
               )}
             >
@@ -242,7 +242,7 @@ function DuplicateInner() {
               {group.fields.map((field) =>
                 field.kind === "file" ? (
                   <div key={field.key} className="space-y-1.5">
-                    <p className="text-sm font-medium">{pickText(field.label, language)}</p>
+                    <p className="type-label">{pickText(field.label, language)}</p>
                     <p className="text-muted-foreground text-sm break-all">
                       {String(view.answers[field.key])}
                     </p>
@@ -297,7 +297,7 @@ function AccountChoice({
   const { t } = useLocale();
   return (
     <fieldset className={cn("space-y-2", className)}>
-      <legend className="float-left mb-2 w-full text-sm font-medium">
+      <legend className="float-left mb-2 w-full type-label">
         {t("duplicateKeepAccountLabel")}
       </legend>
       <div className="clear-both grid gap-2">
@@ -305,7 +305,7 @@ function AccountChoice({
           <label
             key={account.side}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-md border p-3 text-sm",
+              "flex cursor-pointer items-center gap-2 rounded-control border p-3 text-sm",
               keep === account.side ? "border-primary bg-primary/5" : "border-border",
             )}
           >

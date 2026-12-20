@@ -130,7 +130,7 @@ function ReviewPopupInner() {
   return (
     <div className="min-h-dvh p-3">
       <div className="mb-2 min-w-0">
-        <p className="truncate text-sm font-medium" title={applicant.name ?? applicant.email}>
+        <p className="truncate type-label" title={applicant.name ?? applicant.email}>
           {applicant.name ?? applicant.email}
         </p>
         {applicant.name && (

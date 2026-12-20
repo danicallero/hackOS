@@ -110,9 +110,7 @@ export function SectionEditor({
       </div>
 
       <details className="border-t pt-4">
-        <summary className="cursor-pointer text-sm font-medium">
-          {t("translationsAndSettings")}
-        </summary>
+        <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (

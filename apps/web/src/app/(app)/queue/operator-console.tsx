@@ -219,10 +219,7 @@ function RoomLane({
           <h2 className="truncate text-base leading-6 font-semibold" title={room.room.name}>
             {room.room.name}
           </h2>
-          <p
-            className="text-muted-foreground truncate text-[0.8125rem] leading-5"
-            title={queueName}
-          >
+          <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
             {queueName}
           </p>
         </div>
@@ -290,7 +287,7 @@ function LaneRows({
         return (
           <li key={entry.id} className="py-2.5">
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate text-sm font-medium" title={name}>
+              <p className="min-w-0 truncate type-label" title={name}>
                 {numbered && (
                   <span className="text-muted-foreground mr-2 tabular-nums">
                     {entry.position ?? index + 1}

@@ -21,7 +21,6 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -257,7 +256,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         }
       />
 
-      <Tabs value={view} onValueChange={setView} className="gap-4">
+      <div className="flex flex-col gap-4">
         {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
         {(loading || loadError || enterprises.length > 0) && (
           <ListToolbar
@@ -288,10 +287,15 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
               ),
             }}
             scope={
-              <SegmentedControl aria-label={t("enterprises")}>
-                <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
-                <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
-              </SegmentedControl>
+              <SegmentedControl
+                label={t("enterprises")}
+                value={view}
+                onValueChange={setView}
+                items={[
+                  { value: "table", label: t("viewTable") },
+                  { value: "priority", label: t("viewByPriority") },
+                ]}
+              />
             }
             search={{
               label: t("searchEnterprisesPlaceholder"),
@@ -332,7 +336,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
           />
         )}
 
-        <TabsContent value={view}>
+        <div>
           {view === "priority" && visible.length > 0 ? (
             <GroupedEnterprises
               enterprises={enterprises}
@@ -369,8 +373,8 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
               }}
             />
           )}
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
 
       <CreateEnterpriseModal
         open={createOpen}

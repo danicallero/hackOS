@@ -75,7 +75,7 @@ async function setup(page: import("@playwright/test").Page, canManage: boolean) 
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  await page.getByRole("tab", { name: "Calendar", exact: true }).click();
+  await page.getByRole("radio", { name: "Calendar", exact: true }).check({ force: true });
   return { items, updates };
 }
 
@@ -125,7 +125,7 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(3);
-  await page.getByRole("tab", { name: "List", exact: true }).click();
+  await page.getByRole("radio", { name: "List", exact: true }).check({ force: true });
   await expect(page.getByRole("table")).toBeVisible();
   await page.screenshot({
     path: "artifacts/schedule-list.png",

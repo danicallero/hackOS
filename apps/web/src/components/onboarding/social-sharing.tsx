@@ -19,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { apiAssetUrl } from "@/lib/directory";
 import { saveBlob } from "@/lib/download";
 import { useLocale } from "@/lib/i18n";
@@ -1143,15 +1142,12 @@ export function SocialSharing({
     </>
   );
   const formatPicker = (
-    <Tabs value={format} onValueChange={(value) => setFormat(value as ShareFormat)}>
-      <SegmentedControl aria-label={copy.format}>
-        {formats.map(({ value, label }) => (
-          <TabsTrigger key={value} value={value}>
-            {label}
-          </TabsTrigger>
-        ))}
-      </SegmentedControl>
-    </Tabs>
+    <SegmentedControl
+      label={copy.format}
+      value={format}
+      onValueChange={setFormat}
+      items={formats}
+    />
   );
   const shareMenu = (
     <DropdownMenu>

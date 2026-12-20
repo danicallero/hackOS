@@ -14,6 +14,7 @@ import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -37,7 +38,6 @@ import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-
 import { queueErrorToastContent } from "./helpers";
 import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
@@ -533,14 +533,14 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             className="flex h-10 gap-6 border-b lg:hidden"
           >
             {(["queue", "stage"] as const).map((tab) => (
-              <button
+              <PlainButton
                 key={tab}
                 type="button"
                 role="tab"
                 aria-selected={mobileTab === tab}
                 onClick={() => setMobileTab(tab)}
                 className={cn(
-                  "-mb-px flex items-center gap-2 border-b-2 text-sm font-medium",
+                  "-mb-px flex items-center gap-2 border-b-2 type-label",
                   mobileTab === tab
                     ? "border-foreground text-foreground"
                     : "text-muted-foreground border-transparent",
@@ -548,7 +548,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
               >
                 {tab === "stage" ? t("judgingTeamTab") : t("judgingQueue")}
                 {tab === "queue" && <CountChip>{queueCount}</CountChip>}
-              </button>
+              </PlainButton>
             ))}
           </div>
           <div

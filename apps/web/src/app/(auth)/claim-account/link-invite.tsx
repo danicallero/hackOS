@@ -119,7 +119,7 @@ export function LinkInvite({
       )}
       {!wrongAccount && needsShirtSize && (
         <div className="space-y-2">
-          <label htmlFor="link-shirt-size" className="text-sm font-medium">
+          <label htmlFor="link-shirt-size" className="type-label">
             {t("shirtSize")}
           </label>
           <ShirtSizeSelect id="link-shirt-size" value={shirtSize} onValueChange={setShirtSize} />

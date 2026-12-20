@@ -76,7 +76,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
         "relative flex shrink-0 items-center justify-center rounded-full",
         "size-20 sm:size-24",
         collected
-          ? "bg-card shadow-sm ring-1 ring-border"
+          ? "bg-card shadow-floating ring-1 ring-border"
           : "bg-muted/40 border-2 border-dashed border-border",
       )}
     >
@@ -98,7 +98,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
         )}
       </span>
       {collected && item.entry?.starred && (
-        <span className="bg-background absolute -top-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full shadow-sm ring-1 ring-border">
+        <span className="bg-background absolute -top-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full shadow-floating ring-1 ring-border">
           <StarIcon
             weight="fill"
             className="text-warning size-3.5"
@@ -145,7 +145,7 @@ export function CompanyCollection() {
   if (!collection) {
     return (
       <div className="space-y-6" aria-busy="true">
-        <Skeleton className="h-20 w-full max-w-md rounded-lg" />
+        <Skeleton className="h-20 w-full max-w-md rounded-surface" />
         <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => `skeleton-${index}`).map((key) => (
             <div key={key} className="flex flex-col items-center gap-2">
@@ -199,7 +199,7 @@ export function CompanyCollection() {
               <Link
                 href={`/companies/${item.enterpriseId}`}
                 aria-label={item.entry ? item.name : `${item.name}: ${t("diaryNotCollected")}`}
-                className="button-interaction hover:bg-muted/60 focus-visible:ring-ring flex w-full flex-col items-center gap-2 rounded-lg px-1 py-3 outline-none transition-colors focus-visible:ring-2 active:bg-muted"
+                className="button-interaction hover:bg-muted/60 focus-visible:ring-ring flex w-full flex-col items-center gap-2 rounded-surface px-1 py-3 outline-none transition-colors focus-visible:ring-2 active:bg-muted"
               >
                 <CompanyBadge item={item} />
                 <span

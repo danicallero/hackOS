@@ -476,5 +476,5 @@ export default function ApplicationDetailPage() {
 }
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
-  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-xl border p-5" />;
+  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
 }

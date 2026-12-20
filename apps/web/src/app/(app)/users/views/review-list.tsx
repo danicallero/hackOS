@@ -146,8 +146,8 @@ export function ReviewList({
           }
           renderItem={(row) => (
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-sm font-medium wrap-anywhere">{row.name}</span>
-              <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-[13px]">
+              <span className="type-label wrap-anywhere">{row.name}</span>
+              <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-meta">
                 {problem(row)}
                 <span className="tabular-nums">{since(row)}</span>
               </span>

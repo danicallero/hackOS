@@ -15,7 +15,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
   return (
     <ul
       className={cn(
-        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] leading-5",
+        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-meta leading-5",
         className,
       )}
     >
@@ -71,7 +71,7 @@ export function RecordLayout({
       )}
       <div
         className={cn(
-          "relative z-10 grid min-w-0 items-start gap-(--page-section-gap)",
+          "relative z-raised grid min-w-0 items-start gap-(--page-section-gap)",
           aside &&
             (wide
               ? "lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10"

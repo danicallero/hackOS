@@ -7,6 +7,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { useId, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Command,
@@ -97,7 +98,7 @@ export function MultiSelect({
       sideOffset={4}
       collisionPadding={8}
       id={listboxId}
-      className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
+      className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden"
     >
       <Command>
         <CommandInput
@@ -127,7 +128,7 @@ export function MultiSelect({
               <CommandItem key={opt.value} value={opt.label} onSelect={() => toggle(opt.value)}>
                 <div
                   className={cn(
-                    "border-primary flex size-4 items-center justify-center rounded-sm border",
+                    "border-primary flex size-4 items-center justify-center rounded-control border",
                     selected.has(opt.value) ? "bg-primary text-primary-foreground" : "opacity-60",
                   )}
                 >
@@ -163,7 +164,7 @@ export function MultiSelect({
         <div
           ref={boxRef}
           className={cn(
-            "relative flex min-h-[var(--control-height-default)] w-full min-w-0 items-center gap-2 rounded-control border bg-background",
+            "relative flex min-h-control w-full min-w-0 items-center gap-2 rounded-control border bg-background",
             value.length > 0 && "px-2 py-1",
             disabled && "opacity-50",
             className,
@@ -173,7 +174,7 @@ export function MultiSelect({
               eat half the control and push the trigger (and its placeholder) into
               the middle of the box instead of leaving it left-aligned. */}
           {value.length > 0 && (
-            <span className="pointer-events-none relative z-10 flex min-w-0 flex-wrap gap-1 pr-9">
+            <span className="pointer-events-none relative z-raised flex min-w-0 flex-wrap gap-1 pr-9">
               {visibleValues.map((v) => (
                 <span
                   key={v}
@@ -197,7 +198,7 @@ export function MultiSelect({
             </span>
           )}
           <PopoverPrimitive.Trigger asChild>
-            <button
+            <PlainButton
               id={id}
               name={name}
               type="button"
@@ -240,7 +241,7 @@ export function MultiSelect({
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-            </button>
+            </PlainButton>
           </PopoverPrimitive.Trigger>
         </div>
       </PopoverPrimitive.Anchor>

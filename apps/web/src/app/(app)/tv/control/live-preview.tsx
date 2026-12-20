@@ -34,9 +34,9 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">{t("draftPreviewLabel")}</span>
+        <span className="type-label">{t("draftPreviewLabel")}</span>
       </div>
-      <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+      <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
         {data ? (
           <div className="pointer-events-none h-full w-full">
             <LiveScreen

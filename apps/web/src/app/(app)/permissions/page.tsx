@@ -172,7 +172,7 @@ function PermissionsPageContent() {
         <ul className="divide-border/60 divide-y border-y">
           {deletedRoles.map((r) => (
             <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 pl-1">
-              <span className="truncate text-sm font-medium">{r.name}</span>
+              <span className="truncate type-label">{r.name}</span>
               <Button
                 variant="outline"
                 disabled={restoringId === r.id}

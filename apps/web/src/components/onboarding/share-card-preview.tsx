@@ -120,14 +120,14 @@ function ShareCardPreviewImage({
         <img
           src={back.url}
           alt=""
-          className="absolute top-1 right-0 h-[calc(100%-0.5rem)] rotate-[8deg] rounded-surface object-contain opacity-90 shadow-lg motion-safe:transition-transform motion-safe:duration-(--motion-base) group-hover:translate-x-2 group-hover:rotate-[12deg]"
+          className="absolute top-1 right-0 h-[calc(100%-0.5rem)] rotate-[8deg] rounded-surface object-contain opacity-90 shadow-overlay motion-safe:transition-transform motion-safe:duration-(--motion-base) group-hover:translate-x-2 group-hover:rotate-[12deg]"
         />
       )}
       {/* biome-ignore lint/performance/noImgElement: a generated blob URL, not an optimisable asset. */}
       <img
         src={front.url}
         alt=""
-        className="relative aspect-[1200/630] w-full -rotate-3 rounded-surface object-contain shadow-2xl ring-1 ring-foreground/10 motion-safe:transition-transform motion-safe:duration-(--motion-base) group-hover:-translate-y-1 group-hover:rotate-0 group-hover:scale-[1.02]"
+        className="relative aspect-[1200/630] w-full -rotate-3 rounded-surface object-contain shadow-overlay ring-1 ring-foreground/10 motion-safe:transition-transform motion-safe:duration-(--motion-base) group-hover:-translate-y-1 group-hover:rotate-0 group-hover:scale-[1.02]"
       />
     </div>
   );

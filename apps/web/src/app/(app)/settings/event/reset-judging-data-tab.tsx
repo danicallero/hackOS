@@ -85,7 +85,7 @@ export function ResetJudgingDataTab() {
           </p>
           <Alert variant="destructive" role="none">
             <AlertDescription>
-              <p className="text-destructive text-sm font-medium">{t("resetJudgingDataWarning")}</p>
+              <p className="text-destructive type-label">{t("resetJudgingDataWarning")}</p>
               <p className="text-muted-foreground text-pretty text-sm">
                 {t("resetJudgingDataUseOnlyWhenNeeded")}
               </p>
@@ -121,7 +121,7 @@ export function ResetJudgingDataTab() {
             <li>{t("resetJudgingDataClearsChallengeMappings")}</li>
             <li>{t("resetJudgingDataPreservesEventSetup")}</li>
           </ul>
-          <p className="text-destructive text-sm font-medium">{t("resetJudgingDataLastWarning")}</p>
+          <p className="text-destructive type-label">{t("resetJudgingDataLastWarning")}</p>
         </div>
       </AlertModal>
 
@@ -202,7 +202,7 @@ export function ResetJudgingDataTab() {
         reverseActions
         onConfirm={wipeJudgingData}
       >
-        <p className="text-destructive text-pretty text-sm font-medium">
+        <p className="text-destructive text-pretty type-label">
           {t("resetJudgingDataFinalWarning")}
         </p>
       </AlertModal>

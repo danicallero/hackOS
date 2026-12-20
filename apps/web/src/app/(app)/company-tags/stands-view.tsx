@@ -204,7 +204,7 @@ function StandMobileRow({
       title={
         <Link
           href={standHref(stand)}
-          className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring rounded-control outline-none focus-visible:ring-2"
         >
           {stand.name}
         </Link>
@@ -547,7 +547,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         {generated && (
           <div
             role="status"
-            className="bg-card flex items-start gap-3 rounded-lg border px-4 py-3 text-sm"
+            className="bg-card flex items-start gap-3 rounded-surface border px-4 py-3 text-sm"
           >
             <QrCodeIcon aria-hidden="true" className="text-primary mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">

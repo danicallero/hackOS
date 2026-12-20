@@ -120,7 +120,7 @@ export function MoveToDateModal({
       }
     >
       <div className="space-y-2">
-        <label htmlFor="move-to-date" className="text-sm font-medium">
+        <label htmlFor="move-to-date" className="type-label">
           {t("moveToDateLabel")}
         </label>
         <DateTimeInput id="move-to-date" type="date" value={value} onChange={setValue} />

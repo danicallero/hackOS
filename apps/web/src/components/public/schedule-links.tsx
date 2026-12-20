@@ -54,7 +54,7 @@ export function SpeakerStack({
       title={names}
       className={cn(
         "inline-flex items-center -space-x-1.5",
-        large && "relative z-20 rounded-full bg-background p-0.5",
+        large && "relative z-sticky rounded-full bg-background p-0.5",
         className,
       )}
     >
@@ -72,7 +72,7 @@ export function SpeakerStack({
       {rest > 0 && (
         <span
           aria-hidden="true"
-          className="relative z-[1] flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-secondary pl-2 text-[0.625rem] leading-none font-semibold text-foreground tabular-nums ring-2 ring-background"
+          className="relative z-1 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-secondary pl-2 text-xs leading-none font-semibold text-foreground tabular-nums ring-2 ring-background"
         >
           +{rest}
         </span>

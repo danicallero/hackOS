@@ -162,7 +162,7 @@ export function FileUploadField({
         }}
       />
       {value ? (
-        <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+        <div className="flex items-center gap-2 rounded-control border px-3 py-2 text-sm">
           <FileIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
           <FileLink value={uploadedUrl ?? downloadUrl ?? value} className="min-w-0 flex-1 truncate">
             <span className="truncate">{fileName}</span>

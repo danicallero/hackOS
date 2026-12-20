@@ -131,7 +131,7 @@ export default function EnterpriseDetailPage() {
           {stale && <StaleDataNotice onRetry={() => refetch()} />}
           <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
         </HeroBackdrop>
-        <div className="relative z-10">
+        <div className="relative z-raised">
           <EnterpriseOverview
             enterprise={enterprise}
             canManage={canManage}

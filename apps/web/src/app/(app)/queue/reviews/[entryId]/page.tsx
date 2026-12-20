@@ -215,7 +215,7 @@ export default function ReviewDetailPage() {
             </p>
           </div>
           <div>
-            <p className="flex items-center gap-2 text-sm font-medium">
+            <p className="flex items-center gap-2 type-label">
               <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
               {t("teamMembersLabel")}
             </p>

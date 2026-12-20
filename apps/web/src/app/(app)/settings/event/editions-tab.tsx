@@ -94,7 +94,7 @@ export function EditionsTab() {
           return (
             <li key={edition.eventKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{edition.name}</p>
+                <p className="truncate type-label">{edition.name}</p>
                 <p className="text-muted-foreground truncate text-xs">
                   {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>

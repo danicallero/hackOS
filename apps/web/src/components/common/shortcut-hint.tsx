@@ -26,8 +26,8 @@ export function ShortcutKbd({
     <kbd
       data-slot="kbd"
       className={cn(
-        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm border bg-muted px-1 font-sans text-[11px] leading-none font-medium text-foreground select-none",
-        "in-data-[slot=tooltip-content]:border-background/25 in-data-[slot=tooltip-content]:bg-background/15 in-data-[slot=tooltip-content]:text-background",
+        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-control border bg-muted px-1 font-sans text-xs leading-none font-medium text-foreground select-none",
+        "in-data-[slot=tooltip-content]:border-background/20 in-data-[slot=tooltip-content]:bg-background/10 in-data-[slot=tooltip-content]:text-background",
         className,
       )}
       {...props}

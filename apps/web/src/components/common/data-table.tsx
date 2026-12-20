@@ -14,6 +14,7 @@ import {
 import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -304,10 +305,10 @@ const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
 /** The muted line under a row's name; makes the row an identity row. */
 export const ROW_META = {
   "data-row-meta": "",
-  className: "text-muted-foreground block truncate text-[13px]",
+  className: "text-muted-foreground block truncate text-meta",
 } as const;
 const ROW_LINK =
-  "block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "block w-full min-w-0 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
 /** Loading keeps the table's geometry with this many placeholder rows. */
 const SKELETON_ROWS = 8;
 const INTERACTIVE =
@@ -687,7 +688,7 @@ export function DataTable<T>({
                         const level = sort.findIndex((key) => key.id === col.id);
                         const key = level >= 0 ? sort[level] : null;
                         const button = (
-                          <button
+                          <PlainButton
                             type="button"
                             onClick={(event) => toggleSort(col.id, event.shiftKey)}
                             className={cn(
@@ -722,11 +723,11 @@ export function DataTable<T>({
                               />
                             )}
                             {key && sort.length > 1 && (
-                              <span aria-hidden="true" className="text-[11px] tabular-nums">
+                              <span aria-hidden="true" className="text-xs tabular-nums">
                                 {level + 1}
                               </span>
                             )}
-                          </button>
+                          </PlainButton>
                         );
                         return (
                           <TableHead
@@ -742,7 +743,7 @@ export function DataTable<T>({
                                   : undefined
                             }
                             className={cn(
-                              "text-muted-foreground text-[13px]",
+                              "text-muted-foreground text-meta",
                               alignClass[col.align ?? "left"],
                               col.width,
                               followsNumbers(columns, index) && "pl-6",
@@ -829,13 +830,13 @@ export function DataTable<T>({
                             {content}
                           </Link>
                         ) : (
-                          <button
+                          <PlainButton
                             type="button"
                             className={ROW_LINK}
                             onClick={() => onRowClick?.(row)}
                           >
                             {content}
-                          </button>
+                          </PlainButton>
                         );
                       const gridCell = (column: string) =>
                         grid ? editableTableCellProps(grid, rowId, column) : undefined;

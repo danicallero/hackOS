@@ -28,7 +28,7 @@ export function WifiQr({
 }) {
   const { t } = useLocale();
   return (
-    <div className={cn("rounded-[0.75em] bg-white p-[0.75em] shadow-sm", className)}>
+    <div className={cn("rounded-[0.75em] bg-print p-[0.75em] shadow-floating", className)}>
       <QRCodeSVG
         value={wifiJoinCode(wifi)}
         // Read from meters away by phones held at an angle: the stronger error

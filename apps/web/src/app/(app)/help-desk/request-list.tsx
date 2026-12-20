@@ -267,10 +267,10 @@ export function RequestTable({
       renderItem={(request) => (
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex items-start justify-between gap-3">
-            <span className="min-w-0 text-sm font-medium wrap-anywhere">{request.description}</span>
+            <span className="min-w-0 type-label wrap-anywhere">{request.description}</span>
             <RequestStatus request={request} />
           </span>
-          <span className="text-muted-foreground text-[13px] wrap-anywhere">
+          <span className="text-muted-foreground text-meta wrap-anywhere">
             {[
               contextLine(request, t, request.queuePosition ?? undefined),
               ...(audience === "helper" ? [requestFor(request, t), request.location] : []),
@@ -293,7 +293,7 @@ export function RequestTable({
             )}
             <Link
               href={requestHref(request)}
-              className="text-muted-foreground hover:text-foreground text-[13px] underline-offset-4 hover:underline"
+              className="text-muted-foreground hover:text-foreground text-meta underline-offset-4 hover:underline"
             >
               {t("helpDeskOpenRequestPage")}
             </Link>
@@ -412,7 +412,7 @@ export function RequestDetail({
           {helper ? (
             <Link
               href={helperHref}
-              className="focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-sm py-2 outline-none hover:underline focus-visible:ring-2"
+              className="focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-control py-2 outline-none hover:underline focus-visible:ring-2"
             >
               <UserAvatar
                 userId={helper.userId}

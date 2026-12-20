@@ -4,6 +4,7 @@ import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { useState } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
@@ -27,7 +28,7 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
             referrerPolicy="strict-origin-when-cross-origin"
           />
         ) : (
-          <button
+          <PlainButton
             type="button"
             className="group relative flex size-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onClick={() => setLoaded(true)}
@@ -43,10 +44,10 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
             <span className="relative flex size-14 items-center justify-center rounded-full border border-border bg-background text-foreground group-hover:bg-accent">
               <PlayIcon className="size-6" weight="fill" aria-hidden="true" />
             </span>
-          </button>
+          </PlainButton>
         )}
       </div>
-      <Button asChild variant="link" className="px-0">
+      <Button asChild variant="link">
         <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer">
           {t("watchOnYoutube")}
           <ArrowSquareOutIcon aria-hidden="true" />

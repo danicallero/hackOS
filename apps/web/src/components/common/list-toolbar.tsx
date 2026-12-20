@@ -56,9 +56,9 @@ export function ListToolbar({
         <PageToolbar
           label={t("pageDataControls")}
           data-selection-bar=""
-          className="min-h-(--control-height-default) gap-2"
+          className="min-h-control gap-2"
         >
-          <span role="status" className="text-sm font-medium tabular-nums">
+          <span role="status" className="type-label tabular-nums">
             {t("selectedCount", { count: selection.count })}
           </span>
           {selection.actions}

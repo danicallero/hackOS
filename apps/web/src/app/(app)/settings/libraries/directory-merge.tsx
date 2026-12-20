@@ -63,7 +63,7 @@ export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () 
         onConfirm={merge}
       >
         <div className="space-y-2">
-          <label htmlFor={pickerId} className="text-sm font-medium">
+          <label htmlFor={pickerId} className="type-label">
             {t(copy.toKeep)}
           </label>
           <Picker

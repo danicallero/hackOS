@@ -30,7 +30,7 @@ export function PublishProfileNotice({ compact = false }: { compact?: boolean })
   }
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <p className="text-sm font-medium">{t("helpDeskPublishToClaim")}</p>
+      <p className="type-label">{t("helpDeskPublishToClaim")}</p>
       <Button asChild>
         <Link href={href}>{t("helpDeskPublishProfile")}</Link>
       </Button>

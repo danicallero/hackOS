@@ -21,13 +21,17 @@ const buttonVariants = cva(
         link: "button-link",
       },
       size: {
-        default: "h-[var(--control-height-default)] px-5 py-2 has-[>svg:first-child]:pl-4",
-        xs: "h-[var(--control-height-tiny)] gap-1 px-3 text-xs has-[>svg:first-child]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
-        lg: "h-[var(--control-height-prominent)] px-7 has-[>svg:first-child]:pl-6",
-        icon: "size-[var(--control-height-default)]",
-        "icon-xs": "size-[var(--control-height-tiny)] [&_svg:not([class*='size-'])]:size-3",
+        default: "h-control px-5 py-2 has-[>svg:first-child]:pl-4",
+        xs: "h-control-xs gap-1 px-3 text-xs has-[>svg:first-child]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
+        lg: "h-control-lg px-7 has-[>svg:first-child]:pl-6",
+        icon: "size-control",
+        "icon-xs": "size-control-xs [&_svg:not([class*='size-'])]:size-3",
       },
     },
+    compoundVariants: [
+      // A link is text: it has no horizontal padding of its own to cancel per call site.
+      { variant: "link", size: ["default", "xs", "lg"], class: "px-0 has-[>svg:first-child]:pl-0" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

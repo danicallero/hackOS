@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -48,18 +49,18 @@ export function DayGroupHeaderRow({
         className="bg-muted/50 text-muted-foreground py-1.5 text-xs font-medium"
       >
         {onToggle ? (
-          <button
+          <PlainButton
             type="button"
             aria-expanded={!collapsed}
             onClick={onToggle}
-            className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded"
+            className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded-control"
           >
             <CaretDownIcon
               aria-hidden="true"
               className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
             />
             <span>{group.label}</span>
-          </button>
+          </PlainButton>
         ) : (
           group.label
         )}

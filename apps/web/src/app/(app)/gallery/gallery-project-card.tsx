@@ -37,14 +37,14 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
       >
         <Link
           href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-ring"
         >
           {project.name}
         </Link>
       </h2>
       <div className="flex-1 space-y-3 p-4 sm:p-5">
         {cover && (
-          <div className="aspect-video overflow-hidden rounded-md bg-muted">
+          <div className="aspect-video overflow-hidden rounded-control bg-muted">
             {/* biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches. */}
             <img
               src={apiAssetUrl(cover.thumbnailUrl ?? cover.url)}

@@ -76,7 +76,7 @@ export function AlertModal({
       {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
         <AlertDialog.Overlay
-          className="fixed inset-0 z-50 bg-black/50"
+          className="fixed inset-0 z-overlay bg-scrim"
           onPointerDown={(event) => {
             if (event.button === 0 && event.target === event.currentTarget) changeOpen(false);
           }}
@@ -86,12 +86,12 @@ export function AlertModal({
           data-slot="alert-dialog-content"
           className={cn(
             overlayVariants({ elevation: "modal" }),
-            "fixed inset-0 z-50 m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border/60 sm:max-w-(--modal-width-md)",
+            "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border/60 sm:max-w-(--modal-width-md)",
           )}
         >
           <div
             data-slot="alert-dialog-portal-container"
-            className="pointer-events-none fixed inset-0 z-50"
+            className="pointer-events-none fixed inset-0 z-overlay"
           />
           <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
             <div className="space-y-2">

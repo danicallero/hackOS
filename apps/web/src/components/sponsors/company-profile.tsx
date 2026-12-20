@@ -177,7 +177,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
       </HeroBackdrop>
       <div
         className={cn(
-          "relative z-10 min-w-0",
+          "relative z-raised min-w-0",
           showTwoColumns
             ? "grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
             : "space-y-10",
@@ -218,7 +218,6 @@ export function CompanyView({ company, context }: { company: Company; context: R
                 <Button
                   type="button"
                   variant="link"
-                  className="p-0"
                   aria-expanded={expanded}
                   onClick={() => setExpanded((v) => !v)}
                 >
