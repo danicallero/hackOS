@@ -2,13 +2,11 @@
 
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
+import { SearchField } from "@/components/common/search-field";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 import type { QueueSearchResult } from "@/lib/queue";
 import { entryLabel } from "./helpers";
@@ -50,22 +48,13 @@ export function TeamSearch({
   const { t } = useLocale();
   return (
     <div className="bg-muted/30 space-y-3 rounded-md border p-3">
-      <div className="relative">
-        <Label htmlFor="judging-team-search" className="sr-only">
-          {t("searchTeamsAria")}
-        </Label>
-        <MagnifyingGlassIcon
-          aria-hidden="true"
-          className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-        />
-        <Input
-          id="judging-team-search"
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          placeholder={t("searchProjectPlaceholder")}
-          className="pl-9"
-        />
-      </div>
+      <SearchField
+        id="judging-team-search"
+        label={t("searchTeamsAria")}
+        placeholder={t("searchProjectPlaceholder")}
+        value={query}
+        onValueChange={onQuery}
+      />
       {!trimmed ? (
         <p className="text-muted-foreground py-2 text-center text-xs">{t("startTypingFindTeam")}</p>
       ) : searching && results.length === 0 ? (

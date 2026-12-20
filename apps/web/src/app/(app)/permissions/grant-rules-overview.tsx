@@ -2,13 +2,12 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
+import { SearchField } from "@/components/common/search-field";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Input } from "@/components/ui/input";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -93,19 +92,11 @@ export function GrantRulesOverviewModal({
       size="lg"
     >
       <div className="space-y-4">
-        <div className="relative">
-          <MagnifyingGlassIcon
-            aria-hidden="true"
-            className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("allGrantRulesSearchPlaceholder")}
-            aria-label={t("allGrantRulesSearchPlaceholder")}
-            className="pl-8"
-          />
-        </div>
+        <SearchField
+          label={t("allGrantRulesSearchPlaceholder")}
+          value={query}
+          onValueChange={setQuery}
+        />
 
         {loading ? (
           <div className="flex items-center justify-center py-12">

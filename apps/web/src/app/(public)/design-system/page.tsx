@@ -6,6 +6,7 @@ import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { DataTable } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
 import { PageTitle } from "@/components/common/page-title";
 import { SectionCard } from "@/components/common/section-card";
@@ -20,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-
+import { matchesSearch } from "@/lib/search-text";
 import { SurfacesPreview } from "./surfaces-preview";
 
 const actions = [
@@ -54,6 +55,7 @@ const sampleRows = [
 /** Public component preview using synthetic data; no operational mutations. */
 export default function DesignSystemPage() {
   const { t } = useLocale();
+  const [query, setQuery] = useState("");
   return (
     <div className="min-h-dvh bg-shell">
       <PublicTopBar />
@@ -186,6 +188,9 @@ export default function DesignSystemPage() {
           </SectionCard>
         </div>
         <SectionCard title={t("designSystemTable")}>
+          <ListToolbar
+            search={{ label: t("searchTable"), value: query, onValueChange: setQuery }}
+          />
           <DataTable
             columns={[
               {
@@ -206,9 +211,9 @@ export default function DesignSystemPage() {
                 ),
               },
             ]}
-            data={sampleRows}
+            data={sampleRows.filter((row) => matchesSearch(`${row.name} ${row.email}`, query))}
             getRowId={(row) => row.id}
-            searchable={(row) => `${row.name} ${row.email}`}
+            filteredEmpty={{ active: Boolean(query.trim()), onClear: () => setQuery("") }}
           />
         </SectionCard>
       </main>

@@ -22,6 +22,7 @@ import {
   EditableRowActions,
 } from "@/components/common/editable-row-actions";
 import { IconButton } from "@/components/common/icon-button";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -30,6 +31,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { UserOption } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -38,6 +40,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { Announcement, AnnouncementInput } from "@/lib/notifications";
 import { notificationsApi } from "@/lib/notifications";
+import { matchesSearch } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
@@ -118,6 +121,7 @@ export default function AnnouncementsPage() {
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
   const isMobile = useIsMobile();
+  const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -239,12 +243,21 @@ export default function AnnouncementsPage() {
     },
   });
   const openCreate = () => setCreateOpen(true);
+  const visible = items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query));
 
   return (
     <PageLayout>
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("announcements")}
+        primaryAction={
+          !isMobile && (
+            <Button onClick={openCreate}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              {t("newAnnouncement")}
+            </Button>
+          )
+        }
         secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
         mobileAction={
           <IconButton label={t("newAnnouncement")} onClick={openCreate}>
@@ -253,76 +266,76 @@ export default function AnnouncementsPage() {
         }
       />
 
-      <DataTable
-        grid={GRID}
-        tableClassName="min-w-[48rem]"
-        columns={columns}
-        data={items}
-        getRowId={(a) => String(a.id)}
-        loading={loading}
-        error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
-        searchable={(a) => `${a.title} ${a.body}`}
-        searchPlaceholder={t("searchAnnouncementsPlaceholder")}
-        pageSize={15}
-        toolbar={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newAnnouncement")}
-            </Button>
-          )
-        }
-        rowControl={{
-          width: EDITABLE_ROW_ACTIONS_WIDTH,
-          cell: (a) => (
-            <EditableRowActions
-              icons
-              grid={GRID}
-              name={a.title}
-              onEdit={editAction(a)}
-              actions={[deleteAction(a)]}
-            />
-          ),
-        }}
-        renderMobileRow={(a) => {
-          const edit = editAction(a);
-          return (
-            <MobileRow
-              title={a.title}
-              name={a.title}
-              actions={[
-                ...(edit
-                  ? [
-                      {
-                        id: "edit",
-                        label: t("editAnnouncement"),
-                        icon: <PencilIcon aria-hidden="true" />,
-                        onSelect: edit,
-                      },
-                    ]
-                  : []),
-                deleteAction(a),
-              ]}
-            >
-              <p className="line-clamp-2 w-full text-sm">{a.body}</p>
-              <AnnouncementStatusBadge announcement={a} />
-              <span className="tabular-nums">
-                {formatEventDate(publishedAt(a), language, "dateTime")}
-              </span>
-              {a.expires_at && (
+      <div className="space-y-4">
+        <ListToolbar
+          search={{
+            label: t("searchAnnouncementsPlaceholder"),
+            value: search.value,
+            onValueChange: search.setValue,
+          }}
+        />
+        <DataTable
+          grid={GRID}
+          tableClassName="min-w-[48rem]"
+          columns={columns}
+          data={visible}
+          getRowId={(a) => String(a.id)}
+          loading={loading}
+          error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+          filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
+          pageSize={15}
+          rowControl={{
+            width: EDITABLE_ROW_ACTIONS_WIDTH,
+            cell: (a) => (
+              <EditableRowActions
+                icons
+                grid={GRID}
+                name={a.title}
+                onEdit={editAction(a)}
+                actions={[deleteAction(a)]}
+              />
+            ),
+          }}
+          renderMobileRow={(a) => {
+            const edit = editAction(a);
+            return (
+              <MobileRow
+                title={a.title}
+                name={a.title}
+                actions={[
+                  ...(edit
+                    ? [
+                        {
+                          id: "edit",
+                          label: t("editAnnouncement"),
+                          icon: <PencilIcon aria-hidden="true" />,
+                          onSelect: edit,
+                        },
+                      ]
+                    : []),
+                  deleteAction(a),
+                ]}
+              >
+                <p className="line-clamp-2 w-full text-sm">{a.body}</p>
+                <AnnouncementStatusBadge announcement={a} />
                 <span className="tabular-nums">
-                  {t("endsLabel")}: {formatEventDate(a.expires_at, language, "dateTime")}
+                  {formatEventDate(publishedAt(a), language, "dateTime")}
                 </span>
-              )}
-              <Delivery announcement={a} />
-            </MobileRow>
-          );
-        }}
-        empty={{
-          title: t("noAnnouncementsYet"),
-          description: t("publishFirstOne"),
-        }}
-      />
+                {a.expires_at && (
+                  <span className="tabular-nums">
+                    {t("endsLabel")}: {formatEventDate(a.expires_at, language, "dateTime")}
+                  </span>
+                )}
+                <Delivery announcement={a} />
+              </MobileRow>
+            );
+          }}
+          empty={{
+            title: t("noAnnouncementsYet"),
+            description: t("publishFirstOne"),
+          }}
+        />
+      </div>
 
       {deleting && (
         <AlertModal

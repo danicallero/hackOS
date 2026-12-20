@@ -5,7 +5,6 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
@@ -20,6 +19,7 @@ import {
   PermissionStateControl,
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
+import { SearchField } from "@/components/common/search-field";
 import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -385,17 +385,11 @@ export function RoleEditor({
             {t("capabilityInheritRule")}
           </p>
         )}
-        <div className="relative border-b p-4">
-          <MagnifyingGlassIcon
-            aria-hidden="true"
-            className="text-muted-foreground absolute top-1/2 left-7 size-4 -translate-y-1/2"
-          />
-          <Input
+        <div className="border-b p-4">
+          <SearchField
+            label={t("searchCapabilitiesPlaceholder")}
             value={capQuery}
-            onChange={(e) => setCapQuery(e.target.value)}
-            placeholder={t("searchCapabilitiesPlaceholder")}
-            aria-label={t("searchCapabilitiesPlaceholder")}
-            className="pl-8"
+            onValueChange={setCapQuery}
           />
         </div>
         {groups.length === 0 ? (

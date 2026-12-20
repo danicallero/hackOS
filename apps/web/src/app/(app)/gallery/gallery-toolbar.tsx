@@ -72,7 +72,7 @@ export function GalleryToolbar({
           ]}
           actionsBeforeFilters
           actions={
-            <Button type="submit" loading={pending}>
+            <Button type="submit" variant="outline" loading={pending}>
               <MagnifyingGlassIcon aria-hidden="true" />
               {t("search")}
             </Button>

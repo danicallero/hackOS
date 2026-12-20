@@ -10,7 +10,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -27,6 +26,7 @@ import {
   TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
+import { SearchField } from "@/components/common/search-field";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
@@ -286,35 +286,14 @@ export default function QueueDetailPage() {
           title={t("queueTeams")}
           action={
             queue.entries.length > 0 ? (
-              <div className="relative w-full sm:w-72">
-                <Label htmlFor="queue-team-search" className="sr-only">
-                  {t("searchQueueTeams")}
-                </Label>
-                <MagnifyingGlassIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground pointer-events-none absolute inset-y-0 start-3 my-auto size-4"
-                />
-                <Input
-                  id="queue-team-search"
-                  type="text"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t("searchQueueTeamsPlaceholder")}
-                  className="pe-10 ps-9"
-                />
-                {search && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="text-muted-foreground hover:text-foreground absolute end-1 top-1/2 -translate-y-1/2"
-                    aria-label={t("clearSearch")}
-                    onClick={() => setSearch("")}
-                  >
-                    <XIcon aria-hidden="true" className="size-4" />
-                  </Button>
-                )}
-              </div>
+              <SearchField
+                id="queue-team-search"
+                label={t("searchQueueTeams")}
+                placeholder={t("searchQueueTeamsPlaceholder")}
+                value={search}
+                onValueChange={setSearch}
+                className="w-full sm:w-72"
+              />
             ) : undefined
           }
           bodyClassName="p-0"

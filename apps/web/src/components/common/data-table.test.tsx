@@ -502,75 +502,6 @@ describe("DataTable accessibility and interactions", () => {
     expect(activate).toHaveBeenCalledWith(rows[0]);
   });
 
-  it("labels search, reports results, clears search, and distinguishes filtered zero", () => {
-    render(
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        searchable={(row) => row.name}
-        searchLabel="Search people"
-        empty={{ title: "No people yet" }}
-      />,
-    );
-
-    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
-    expect(input?.labels?.[0]?.textContent).toBe("Search people");
-    act(() => {
-      if (!input) return;
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      valueSetter?.call(input, "missing");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(container.textContent).toContain("0 results");
-    expect(container.textContent).toContain("No results");
-    expect(container.querySelector('button[aria-label="Clear search"]')).not.toBeNull();
-    const clearSearch = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Clear search"]',
-    );
-    act(() => clearSearch?.click());
-    expect(input?.value).toBe("");
-    expect(document.activeElement).toBe(input);
-
-    act(() => {
-      if (!input) return;
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      valueSetter?.call(input, "missing");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    const clearFilters = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Clear filters",
-    );
-    act(() => clearFilters?.click());
-    expect(input?.value).toBe("");
-    expect(container.textContent).not.toContain("No results");
-  });
-
-  it("filters searchable rows without case or accent sensitivity", () => {
-    render(
-      <DataTable
-        columns={columns}
-        data={[
-          { id: "1", name: "José Núñez" },
-          { id: "2", name: "A Coruña" },
-          { id: "3", name: "Other" },
-        ]}
-        getRowId={(row) => row.id}
-        searchable={(row) => row.name}
-      />,
-    );
-
-    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
-    act(() => {
-      if (!input) return;
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      valueSetter?.call(input, "JOSE nunez");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(container.textContent).toContain("José Núñez");
-    expect(container.textContent).not.toContain("A Coruña");
-  });
-
   it("supports externally filtered zero states and their clear action", () => {
     const clear = vi.fn();
     render(
@@ -599,7 +530,6 @@ describe("DataTable accessibility and interactions", () => {
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        searchable={(row) => row.name}
         empty={{
           title: "No people yet",
           action: (

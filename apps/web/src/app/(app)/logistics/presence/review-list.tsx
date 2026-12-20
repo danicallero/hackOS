@@ -4,9 +4,11 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -14,6 +16,7 @@ import {
   type OpenPresenceSession,
   type PresenceRepair,
 } from "@/lib/logistics";
+import { matchesSearch } from "@/lib/search-text";
 import { RecordExitModal } from "./record-exit-modal";
 
 type LoadError = { message: string; onRetry: () => void } | undefined;
@@ -77,6 +80,8 @@ export function ReviewList({
   const { language, t } = useLocale();
   const timeFmt = eventDateFormat(language, "dayMonthTime");
   const [recordingExit, setRecordingExit] = useState(false);
+  // A second list shares this page with open sessions, so it keeps its own URL key.
+  const search = useListSearch("review");
   const failed = errors.filter((error) => error !== undefined);
   const since = (row: ReviewItem) => timeFmt.format(new Date(row.since));
   const problem = (row: ReviewItem) => (
@@ -105,37 +110,47 @@ export function ReviewList({
       {!loading && items.length === 0 ? (
         failed.length === 0 && <EmptyState inline title={t("nothingToReview")} />
       ) : (
-        <DataTable
-          grid="presence-review"
-          columns={columns}
-          data={items}
-          getRowId={(row) => row.id}
-          getRowHref={href}
-          getRowLabel={(row) => row.name}
-          rowControl={{ width: "w-40", cell: action }}
-          renderMobileRow={(row) => {
-            const target = href(row);
-            const facts = (
-              <>
-                {problem(row)}
-                <span className="tabular-nums">{since(row)}</span>
-              </>
-            );
-            return target ? (
-              <MobileLinkRow title={row.name} href={target}>
-                {facts}
-              </MobileLinkRow>
-            ) : (
-              <MobileRow title={row.name} name={row.name} control={action(row)}>
-                {facts}
-              </MobileRow>
-            );
-          }}
-          loading={loading}
-          searchable={(row) => `${row.userId ?? ""} ${row.name}`}
-          searchPlaceholder={t("filterUsers")}
-          pageSize={10}
-        />
+        <>
+          <ListToolbar
+            search={{
+              label: t("filterUsers"),
+              value: search.value,
+              onValueChange: search.setValue,
+            }}
+          />
+          <DataTable
+            grid="presence-review"
+            columns={columns}
+            data={items.filter((row) =>
+              matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),
+            )}
+            getRowId={(row) => row.id}
+            getRowHref={href}
+            getRowLabel={(row) => row.name}
+            rowControl={{ width: "w-40", cell: action }}
+            renderMobileRow={(row) => {
+              const target = href(row);
+              const facts = (
+                <>
+                  {problem(row)}
+                  <span className="tabular-nums">{since(row)}</span>
+                </>
+              );
+              return target ? (
+                <MobileLinkRow title={row.name} href={target}>
+                  {facts}
+                </MobileLinkRow>
+              ) : (
+                <MobileRow title={row.name} name={row.name} control={action(row)}>
+                  {facts}
+                </MobileRow>
+              );
+            }}
+            loading={loading}
+            filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
+            pageSize={10}
+          />
+        </>
       )}
       {recordingExit && (
         <RecordExitModal

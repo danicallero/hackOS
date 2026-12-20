@@ -17,7 +17,6 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageToolbar } from "@/components/common/page-toolbar";
 import { type RowAction, RowActions, rowActionSlots } from "@/components/common/row-actions";
-import { SearchField } from "@/components/common/search-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,7 +42,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
-import { normalizeSearchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_SORT = "__default";
@@ -141,10 +139,6 @@ export interface DataTableProps<T> {
   getRowLabel?: (row: T) => string;
   /** Render a drill-down row for narrow screens instead of the table. */
   renderMobileRow?: (row: T) => React.ReactNode;
-  /** Provide searchable text per row to show a filter box. */
-  searchable?: (row: T) => string;
-  searchPlaceholder?: string;
-  searchLabel?: string;
   /** Extra toolbar content, right-aligned (e.g. a Columns toggle, a button). */
   toolbar?: React.ReactNode;
   /** Enable client-side pagination at this page size. */
@@ -386,10 +380,11 @@ function useTableLayout(enabled: boolean) {
 
 /**
  * One table for the whole app. Columns are described declaratively (header +
- * cell renderer + optional sortValue), and search, sorting, pagination, row
- * actions, loading and empty states are all built in and prop-driven — so
- * every list (containers, users, applications, queue…) looks and behaves the
- * same. It never assumes a data shape: `cell`/`sortValue`/`searchable` are
+ * cell renderer + optional sortValue), and sorting, pagination, row actions,
+ * loading and empty states are all built in and prop-driven — so every list
+ * (containers, users, applications, queue…) looks and behaves the same. Search
+ * belongs to `ListToolbar` above the table. It never assumes a data shape:
+ * `cell`/`sortValue` are
  * callbacks over your row type. Routes can provide `renderMobileRow` for a
  * narrow-screen drill-down list while keeping the sortable table on wider
  * screens.
@@ -405,9 +400,6 @@ export function DataTable<T>({
   getRowHref,
   getRowLabel,
   renderMobileRow,
-  searchable,
-  searchPlaceholder,
-  searchLabel,
   toolbar,
   pageSize: initialPageSize,
   pageSizeOptions,
@@ -434,7 +426,6 @@ export function DataTable<T>({
   // A custom row (sortable) registers its id on mount, so the two layouts must
   // never coexist: until measured, only the table is emitted.
   const showMobile = Boolean(renderMobileRow) && (renderRow ? wide === false : wide !== true);
-  const [query, setQuery] = usePersistedState(stateKey ? `${stateKey}:query` : null, "");
   const [storedSort, setStoredSort] = usePersistedState<SortKey[]>(
     stateKey ? `${stateKey}:sorts` : null,
     [],
@@ -449,23 +440,6 @@ export function DataTable<T>({
   const pageSizeId = useId();
   const [page, setPage] = usePersistedState(stateKey ? `${stateKey}:page` : null, 0);
   useScrollRestoration(stateKey ? `${stateKey}:scroll` : null, !loading);
-  const searchId = useId();
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const restoreSearchFocus = useRef(false);
-
-  useEffect(() => {
-    if (!query && restoreSearchFocus.current) {
-      restoreSearchFocus.current = false;
-      searchInputRef.current?.focus();
-    }
-  }, [query]);
-
-  const filtered = useMemo(() => {
-    if (!searchable || !query.trim()) return data;
-    const q = normalizeSearchText(query);
-    return data.filter((row) => normalizeSearchText(searchable(row)).includes(q));
-  }, [data, searchable, query]);
-
   const serverSorted = controlledSort !== undefined;
   const setSort = (next: SortKey[]) => (serverSorted ? onSortChange?.(next) : setStoredSort(next));
   // Keys for columns that are hidden or no longer sortable drop out.
@@ -478,8 +452,8 @@ export function DataTable<T>({
   );
 
   const sorted = useMemo(
-    () => (sort.length && !serverSorted ? sortRows(filtered, sort, columns) : filtered),
-    [filtered, sort, serverSorted, columns],
+    () => (sort.length && !serverSorted ? sortRows(data, sort, columns) : data),
+    [data, sort, serverSorted, columns],
   );
 
   const reportedRows = useRef<T[] | null>(null);
@@ -512,7 +486,6 @@ export function DataTable<T>({
   };
 
   const router = useRouter();
-  const showToolbar = Boolean(searchable || toolbar);
   const checkboxCol = selectable ? 1 : 0;
   const rowInteractionCol = onRowClick || getRowHref ? 1 : 0;
   const trailingCols = rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
@@ -543,26 +516,15 @@ export function DataTable<T>({
     onSelectionChange(next);
   };
 
-  const clearSearch = () => {
-    restoreSearchFocus.current = true;
-    setQuery("");
-    setPage(0);
-  };
-
   const selectedCount = selectedIds?.size ?? 0;
   const isEmpty = !error && !loading && rows.length === 0;
 
   function renderEmptyState() {
-    return query.trim() || filteredEmpty?.active ? (
+    return filteredEmpty?.active ? (
       <EmptyState
         title={filteredEmpty?.title ?? t("noFilteredResults")}
         action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={filteredEmpty?.active ? filteredEmpty.onClear : clearSearch}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={filteredEmpty.onClear}>
             {t("clearFilters")}
           </Button>
         }
@@ -578,33 +540,9 @@ export function DataTable<T>({
 
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
-      {showToolbar && (
+      {toolbar && (
         <PageToolbar label={t("pageDataControls")}>
-          {searchable && (
-            <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
-              <SearchField
-                inputRef={searchInputRef}
-                id={searchId}
-                label={searchLabel ?? t("searchTable")}
-                placeholder={searchPlaceholder ?? t("filterPlaceholder")}
-                value={query}
-                onValueChange={(value) => {
-                  setQuery(value);
-                  setPage(0);
-                }}
-                className="flex-1"
-              />
-              <span
-                role="status"
-                aria-live="polite"
-                className="text-muted-foreground text-xs tabular-nums"
-              >
-                {(query.trim() || filteredEmpty?.active) &&
-                  t("tableResultCount", { count: filtered.length })}
-              </span>
-            </div>
-          )}
-          {toolbar && <ActionGroup className="ml-auto">{toolbar}</ActionGroup>}
+          <ActionGroup className="ml-auto">{toolbar}</ActionGroup>
         </PageToolbar>
       )}
       <Card

@@ -114,15 +114,12 @@ describe("GrantRulesOverviewModal row navigation", () => {
   });
 
   it("names the grant-rule search independently of its placeholder", () => {
-    expect(
-      document.querySelector('input[aria-label="allGrantRulesSearchPlaceholder"]'),
-    ).not.toBeNull();
+    const input = document.querySelector<HTMLInputElement>('input[type="search"]');
+    expect(input?.labels?.[0]?.textContent).toBe("allGrantRulesSearchPlaceholder");
   });
 
   it("searches rule fields without case or accent sensitivity", async () => {
-    const input = document.querySelector<HTMLInputElement>(
-      'input[aria-label="allGrantRulesSearchPlaceholder"]',
-    )!;
+    const input = document.querySelector<HTMLInputElement>('input[type="search"]')!;
     const user = userEvent.setup();
     await act(async () => user.type(input, "JOSE"));
     expect(document.body.textContent).toContain("José Labs");
