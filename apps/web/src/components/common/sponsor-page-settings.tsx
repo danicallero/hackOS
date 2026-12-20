@@ -4,6 +4,7 @@ import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
@@ -133,9 +134,9 @@ export function SponsorPageSettings({
             />
           </div>
           {error ? (
-            <p role="alert" className="text-destructive text-sm">
+            <FieldError className="pb-0">
               {apiErrorText(error, t, t("sponsorPageSaveError"))}
-            </p>
+            </FieldError>
           ) : null}
         </div>
       </Modal>

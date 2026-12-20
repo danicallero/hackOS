@@ -3,6 +3,7 @@
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -183,9 +184,9 @@ export function ResetJudgingDataTab() {
           </div>
 
           {validationError && (
-            <p id={errorId} role="alert" className="text-destructive text-sm">
+            <FieldError id={errorId} className="pb-0">
               {t("resetJudgingDataValidation")}
-            </p>
+            </FieldError>
           )}
         </div>
       </Modal>

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { FieldError } from "@/components/common/form-rows";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -157,13 +158,9 @@ function DeleteAccountInner() {
               }}
             />
             {passwordError ? (
-              <p
-                id="unverified-removal-password-error"
-                role="alert"
-                className="text-destructive text-sm"
-              >
+              <FieldError id="unverified-removal-password-error" className="pb-0">
                 {passwordError}
-              </p>
+              </FieldError>
             ) : null}
           </div>
         ) : null}

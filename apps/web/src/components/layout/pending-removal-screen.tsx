@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
@@ -147,9 +148,7 @@ export function PendingRemovalScreen({
         )}
 
         {(error || refreshError || refreshFailure) && (
-          <p role="alert" className="text-destructive text-sm">
-            {error ?? t("accountRemovalRefreshError")}
-          </p>
+          <FieldError className="pb-0">{error ?? t("accountRemovalRefreshError")}</FieldError>
         )}
 
         {(refreshError || refreshFailure) && (

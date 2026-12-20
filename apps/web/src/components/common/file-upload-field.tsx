@@ -12,6 +12,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef, useState } from "react";
 import { FileLink } from "@/components/common/file-link";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { apiUpload } from "@/lib/api";
@@ -207,9 +208,9 @@ export function FileUploadField({
         </span>
       )}
       {uploadError && (
-        <p id={uploadErrorId} role="alert" className="text-destructive text-sm">
+        <FieldError id={uploadErrorId} className="pb-0">
           {uploadError}
-        </p>
+        </FieldError>
       )}
       <p className="text-muted-foreground flex items-center gap-1 text-xs">
         <PaperclipIcon aria-hidden="true" className="size-3" />

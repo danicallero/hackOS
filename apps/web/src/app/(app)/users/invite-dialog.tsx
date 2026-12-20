@@ -8,6 +8,7 @@ import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import { useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { FieldError } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -471,11 +472,7 @@ export function InviteUserDialog({
               </div>
             </section>
           )}
-          {error && (
-            <p className="text-destructive text-sm" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError className="pb-0">{error}</FieldError>}
         </div>
       )}
     </SidePanelEditor>

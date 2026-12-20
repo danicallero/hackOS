@@ -2,6 +2,7 @@
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { SwitchRow } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -130,9 +131,7 @@ export function RequestForm({
             {t("helpDeskCategoriesPresentOnly")}
           </p>
           {topics.length > 5 ? (
-            <p role="alert" className="text-destructive text-sm">
-              {t("helpDeskMaxCategories")}
-            </p>
+            <FieldError className="pb-0">{t("helpDeskMaxCategories")}</FieldError>
           ) : null}
         </div>
         <div className="space-y-2">
