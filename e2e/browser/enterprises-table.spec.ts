@@ -65,11 +65,7 @@ test("the enterprises table never scrolls sideways (H43)", async ({ page }) => {
     await page.goto("/enterprises");
     const name = page.getByRole("link", { name: "Globex", exact: true });
     await expect(name).toBeVisible();
-    const row = page.getByRole("row").filter({ has: name });
-    const actions =
-      width < 768
-        ? page.getByRole("button", { name: "Actions for Globex" })
-        : row.getByRole("button", { name: "More actions" });
+    const actions = page.getByRole("button", { name: "Actions for Globex" });
     await expect(actions).toBeInViewport({ ratio: 1 });
   }
 });

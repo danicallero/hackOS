@@ -148,11 +148,8 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
     await route.fulfill({ json: { ok: true } });
   });
   await page.goto("/queue?tab=configuration");
-  const narrow = test.info().project.name === "mobile-chromium";
   const opener = page.getByRole("button", { name: "North room", exact: true });
-  const actions = narrow
-    ? page.getByRole("button", { name: "Actions for North room" })
-    : page.getByRole("row").filter({ has: opener }).getByRole("button", { name: "More actions" });
+  const actions = page.getByRole("button", { name: "Actions for North room" });
   await opener.press("Enter");
   const panel = page.getByRole("dialog", { name: "North room" });
   await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("North room");
