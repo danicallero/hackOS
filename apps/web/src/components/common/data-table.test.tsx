@@ -862,6 +862,16 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
     unmount();
   });
 
+  it("holds the pagination footer while rows load so they do not push the page down", () => {
+    const { container, unmount } = mount(
+      <DataTable columns={columns} data={[]} getRowId={(row) => row.id} loading pageSize={50} />,
+    );
+    const nav = container.querySelector("nav");
+    expect(nav).not.toBeNull();
+    expect(nav?.querySelectorAll("button:disabled")).toHaveLength(2);
+    unmount();
+  });
+
   it("hides the row menu until the row is hovered or focused, except on touch", () => {
     const { container, unmount } = mount(
       <DataTable

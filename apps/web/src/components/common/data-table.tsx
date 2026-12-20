@@ -944,6 +944,11 @@ export function DataTable<T>({
               </div>
             ) : loading ? (
               <div className="divide-border divide-y">
+                {sortableColumns.length > 0 && (
+                  <div className="border-b pb-2">
+                    <Skeleton className="h-control w-40 max-w-full" />
+                  </div>
+                )}
                 {Array.from({ length: SKELETON_ROWS }, (_, i) => `mobile-skeleton-${i}`).map(
                   (rowKey) => (
                     <div key={rowKey} className="space-y-2 px-2 py-3">
@@ -1021,7 +1026,8 @@ export function DataTable<T>({
             </Table>
           </div>
         )}
-        {pageSize && (sorted.length > pageSize || pageSizeOptions) && (
+        {/* While loading, the footer is held so rows arriving never push the page down (H72). */}
+        {pageSize && (sorted.length > pageSize || pageSizeOptions || loading) && (
           <nav
             className={cn(
               "flex flex-wrap items-center justify-between gap-3 border-t p-3",
@@ -1060,7 +1066,7 @@ export function DataTable<T>({
             <span
               role="status"
               aria-live="polite"
-              className="text-muted-foreground text-xs tabular-nums"
+              className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
             >
               {t("paginationSummary", {
                 start: sorted.length ? current * pageSize + 1 : 0,
@@ -1073,14 +1079,14 @@ export function DataTable<T>({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                disabled={current === 0}
+                disabled={loading || current === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
               >
                 {t("previous")}
               </Button>
               <Button
                 variant="outline"
-                disabled={current >= pageCount - 1}
+                disabled={loading || current >= pageCount - 1}
                 onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               >
                 {t("next")}
