@@ -289,6 +289,7 @@
   "category": "Category",
   "alwaysOn": "always on",
   "turnOff": "Turn off",
+  "formSettingsView": "Settings",
   "formSettings": "Form settings",
   "formUpdated": "Form updated",
   "couldNotSaveForm": "Could not save the form.",

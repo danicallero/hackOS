@@ -289,6 +289,7 @@
   "category": "Categoría",
   "alwaysOn": "siempre activo",
   "turnOff": "Desactivar",
+  "formSettingsView": "Configuración",
   "formSettings": "Configuración del formulario",
   "formUpdated": "Formulario actualizado",
   "couldNotSaveForm": "No se ha podido guardar el formulario.",
