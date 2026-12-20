@@ -266,10 +266,10 @@ function PublicPageContent({
               <Link
                 key={form.id}
                 href={withReturnPath("/signup", `/my-applications/${form.id}`)}
-                className="hover:border-primary/30 focus-visible:outline-ring flex items-center justify-between gap-4 rounded-surface border p-5 transition-colors focus-visible:outline-2"
+                className="hover:border-primary/30 focus-visible:outline-ring flex min-w-0 items-center justify-between gap-4 rounded-surface border p-5 transition-colors focus-visible:outline-2"
               >
                 <div className="min-w-0">
-                  <h3 className="type-subheading">{form.name}</h3>
+                  <h3 className="type-subheading wrap-anywhere">{form.name}</h3>
                   <p className="text-muted-foreground mt-1 text-sm">
                     {[
                       form.waitlist_enabled ? t("waitlistFull") : null,

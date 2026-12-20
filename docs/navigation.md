@@ -64,7 +64,9 @@ its notification settings live behind the gear at the end of that row, on
 Schedule opens on today, else the next day with activities, else the event's
 first day; a day stepper in the grid header moves between days, and phones
 show the day as a list.
-Projects groups My projects (`/my-project`), Gallery (`/gallery`) and, for authorized staff, Manage projects (`/projects`). All record routes share the reading presentation and expose editing explicitly. The sidebar
+Projects groups My projects (`/my-project`), Gallery (`/gallery`) and the project list (`/projects`): Manage projects for staff with
+`projects:read` or `projects:edit`, plain Projects for representatives and room
+judges who only read it (`projectsTitle` in `lib/nav.ts`, H55). All record routes share the reading presentation and expose editing explicitly. The sidebar
 keeps the parent selected on every grouped route, including records, and Home
 retains the unread indicator. Existing URLs and bookmarks remain valid. Sibling views share the same
 PageLayout content width and parent header/navigation tracks, including loading
@@ -148,7 +150,7 @@ never over-grants access.
 | Workspace | Items | Visible when |
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | Directory (`/users`, with its views), Applications, Manage projects | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
+| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
 | Companies and challenges | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk, Reviews (`/queue/reviews`) | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Reviews: `queue:admin` or a sponsor-rep association |
 | Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |

@@ -91,7 +91,8 @@ all on one row. `SearchField` debounces 250 ms, writes `?q=`, clears with ✕ or
 Esc, `/` focuses it. `Filter` is a labelled button with a count. Toolbar
 buttons are outline, never primary.
 
-**Table.** `DataTable` only, open (no frame).
+**Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
+`DataTableRow`.
 - The whole row opens the record; the first cell is a real link. No chevron.
 - Nothing is editable inside a row: no selects, inputs or switches in cells.
   Change a field in the record (`PropertyList`) or a `SidePanelEditor`.

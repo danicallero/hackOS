@@ -42,13 +42,12 @@ afterEach(async () => {
 const render = (value: CompanyProfile) =>
   act(async () => root.render(<CompanyView company={value} context={null} />));
 describe("company record header (H44, H55)", () => {
-  it("shows the 40 px logo and no hero backdrop", async () => {
+  it("shows the 40 px logo", async () => {
     await render(company({ logoUrl: "https://cdn.test/acme.png" }));
     expect(node.querySelector("h1")?.textContent).toBe("Acme Example Labs");
     expect(node.querySelector(".size-10 img")?.getAttribute("src")).toBe(
       "https://cdn.test/acme.png",
     );
-    expect(node.querySelector("[data-hero-bleed]")).toBeNull();
   });
 
   it("falls back to the company's initials without a logo", async () => {

@@ -602,6 +602,10 @@ export function PreferencesTab() {
             const enabledChannels = prefs.channels.filter((channel) =>
               enabledFor(row.category, channel),
             );
+            const channelSummary =
+              enabledChannels.length > 0
+                ? enabledChannels.map((channel) => channelLabels[channel]).join(", ")
+                : t("notificationsOff");
             // Queue notices keep in-app and push; only their email can change.
             const choosableChannels = row.mandatory
               ? prefs.channels.filter((channel) => channel === "email")
@@ -624,13 +628,11 @@ export function PreferencesTab() {
                       disabled={busy || pendingRemovalCount > 0}
                       className="max-w-full justify-between justify-self-start text-muted-foreground max-sm:px-0"
                     >
-                      <span className="min-w-0 whitespace-normal text-end">
-                        {enabledChannels.length > 0
-                          ? enabledChannels.map((channel) => channelLabels[channel]).join(", ")
-                          : t("notificationsOff")}
+                      <span aria-hidden className="min-w-0 whitespace-normal text-end">
+                        {channelSummary}
                       </span>
                       <span className="sr-only">
-                        : {t("notificationChannelsFor", { label: row.label })}
+                        {`${channelSummary}: ${t("notificationChannelsFor", { label: row.label })}`}
                       </span>
                       <CaretDownIcon className="size-4 shrink-0" aria-hidden="true" />
                     </Button>
@@ -777,8 +779,10 @@ export function PreferencesTab() {
                         onClick={() => enqueueReminderRemoval(category, prefs.channels)}
                         loading={busy}
                       >
-                        {removalState === "failed" ? t("retry") : t("turnOff")}
-                        <span className="sr-only">: {label}</span>
+                        <span aria-hidden>
+                          {removalState === "failed" ? t("retry") : t("turnOff")}
+                        </span>
+                        <span className="sr-only">{`${removalState === "failed" ? t("retry") : t("turnOff")}: ${label}`}</span>
                       </Button>
                     </div>
                   </li>
