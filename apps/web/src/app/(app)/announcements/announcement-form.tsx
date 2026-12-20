@@ -18,6 +18,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { BARE_FIELD, FieldError, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -501,15 +502,14 @@ export function AnnouncementFormModal({
                               {[user.name, user.surname].filter(Boolean).join(" ").trim() ||
                                 user.email}
                             </span>
-                            <Button
+                            <IconButton
                               type="button"
                               variant="ghost"
-                              size="icon"
-                              aria-label={t("remove")}
+                              label={t("remove")}
                               onClick={() => removeRecipient(user.id)}
                             >
                               <XIcon aria-hidden="true" className="size-4" />
-                            </Button>
+                            </IconButton>
                           </li>
                         ))}
                       </ul>

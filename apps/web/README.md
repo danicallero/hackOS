@@ -586,9 +586,9 @@ sizes. Full rules and brand adaptations: [`docs/DESIGN.md`](../../docs/DESIGN.md
 ### Control sizing — one geometry contract
 
 Buttons, inputs, selects, command inputs, and tabs use the same token-backed
-scale: `sm` is compact (32 px), the default is 36 px, and `lg` is prominent
-(40 px). Icon buttons use the matching `icon-xs` (24 px), `icon-sm`, default,
-or `icon-lg` variants. Use the component's `size` prop; do not add `h-*`,
+scale: inline controls use 28 px, the default is 36 px, and `lg` is prominent
+(40 px) for auth and public pages. Icon buttons use `icon-xs` inside rows and
+chips and the default size elsewhere. Use the component's `size` prop; do not add `h-*`,
 `min-h-*`, `size-*`, or vertical padding to override a control's geometry.
 `Textarea` keeps its multiline minimum in the shared textarea token rather than
 using a control-height override.

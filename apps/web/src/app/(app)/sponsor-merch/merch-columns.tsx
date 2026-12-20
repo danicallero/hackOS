@@ -74,7 +74,7 @@ export function merchColumns(
           value={draft.location}
           onValueChange={(location) => patch({ location: location as Location })}
         >
-          <SelectTrigger size="sm" className="w-full" aria-label={t("merchLocation")}>
+          <SelectTrigger className="w-full" aria-label={t("merchLocation")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -111,7 +111,6 @@ export function merchColumns(
         ),
       draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
         <Input
-          size="sm"
           autoFocus
           id={autoFocusId}
           maxLength={500}

@@ -21,7 +21,6 @@ export function PasswordInput({ className, ...props }: React.ComponentProps<type
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         onClick={() => setVisible((v) => !v)}
         className="text-muted-foreground absolute inset-y-0 right-1 my-auto active:translate-y-0"
         label={visible ? t("hidePassword") : t("showPassword")}

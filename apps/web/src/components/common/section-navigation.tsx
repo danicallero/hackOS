@@ -52,11 +52,7 @@ function ProjectsNavigation() {
   return (
     <ActionGroup role="navigation" aria-label={t("projects")}>
       {!isPureApplicant && (
-        <Button
-          asChild
-          variant={pathname.startsWith("/my-project") ? "secondary" : "ghost"}
-          size="sm"
-        >
+        <Button asChild variant={pathname.startsWith("/my-project") ? "secondary" : "ghost"}>
           <Link
             href={pathname.startsWith("/my-project/") ? "/my-project?view=all" : "/my-project"}
             aria-current={pathname.startsWith("/my-project") ? "page" : undefined}
@@ -66,7 +62,7 @@ function ProjectsNavigation() {
           </Link>
         </Button>
       )}
-      <Button asChild variant={pathname.startsWith("/gallery") ? "secondary" : "ghost"} size="sm">
+      <Button asChild variant={pathname.startsWith("/gallery") ? "secondary" : "ghost"}>
         <Link href="/gallery" aria-current={pathname.startsWith("/gallery") ? "page" : undefined}>
           <ImagesIcon aria-hidden="true" />
           {t("projectGallery")}
@@ -75,11 +71,7 @@ function ProjectsNavigation() {
       {(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
         me?.isEnterpriseJudge ||
         me?.isSponsorRep) && (
-        <Button
-          asChild
-          variant={pathname.startsWith("/projects") ? "secondary" : "ghost"}
-          size="sm"
-        >
+        <Button asChild variant={pathname.startsWith("/projects") ? "secondary" : "ghost"}>
           <Link
             href="/projects"
             aria-current={pathname.startsWith("/projects") ? "page" : undefined}
@@ -122,7 +114,7 @@ export function SectionNavigation({
   return (
     <ActionGroup ref={list} role="navigation" aria-label={label} className={className}>
       {items.map(({ href, label, icon: Icon, current, count = 0 }) => (
-        <Button key={href} asChild variant={current ? "secondary" : "ghost"} size="sm">
+        <Button key={href} asChild variant={current ? "secondary" : "ghost"}>
           <Link href={href} aria-current={current ? "page" : undefined}>
             <Icon aria-hidden="true" />
             {label}
@@ -285,7 +277,7 @@ function HelpDeskNavigation() {
       {items
         .filter((item) => item.visible)
         .map(({ href, label, icon: Icon, active }) => (
-          <Button key={href} asChild variant={active ? "secondary" : "ghost"} size="sm">
+          <Button key={href} asChild variant={active ? "secondary" : "ghost"}>
             <Link href={`${href}${suffix}`} aria-current={active ? "page" : undefined}>
               <Icon aria-hidden="true" />
               {label}

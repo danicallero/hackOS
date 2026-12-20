@@ -162,7 +162,6 @@ export default function MyApplicationsPage() {
               {r.can_delete_draft && (
                 <Button
                   variant="outline"
-                  size="sm"
                   onClick={() => {
                     setDeleteError(null);
                     setDraftToDelete(r);
@@ -205,7 +204,7 @@ export default function MyApplicationsPage() {
                     : ""}
                 </div>
               </div>
-              <Button asChild size="sm" className="w-full sm:w-auto">
+              <Button asChild className="w-full sm:w-auto">
                 <Link href={`/my-applications/${f.id}`}>
                   {f.waitlist_enabled ? t("joinWaitlist") : t("apply")}
                 </Link>

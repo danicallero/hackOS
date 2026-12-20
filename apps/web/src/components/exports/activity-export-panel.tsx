@@ -134,13 +134,7 @@ export function ActivityExportPanel({
       }
     >
       <div className="flex justify-end">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-          loading={loading}
-        >
+        <Button variant="ghost" onClick={() => void load()} disabled={loading} loading={loading}>
           <ArrowsClockwiseIcon aria-hidden="true" />
           {t("refresh")}
         </Button>
@@ -160,7 +154,6 @@ export function ActivityExportPanel({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               onClick={() => setSelectedIds(activities.map((activity) => String(activity.id)))}
               disabled={loading || activities.length === 0}
             >
@@ -169,7 +162,6 @@ export function ActivityExportPanel({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               onClick={() => setSelectedIds([])}
               disabled={loading || activities.length === 0}
             >

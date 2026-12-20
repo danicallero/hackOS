@@ -125,7 +125,7 @@ function SettingsForm({
       {draft.enabled && (
         <Collapsible>
           <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="-ml-2">
+            <Button type="button" variant="ghost" className="-ml-2">
               {t("rsvpCustomize")}
             </Button>
           </CollapsibleTrigger>

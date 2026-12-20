@@ -292,7 +292,6 @@ export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
                         <IconButton
                           label={t("removeStatisticsRole", { name: role.name })}
                           variant="ghost"
-                          size="icon-sm"
                           className="mr-3 shrink-0 text-muted-foreground hover:text-destructive"
                           disabled={pending !== null}
                           onClick={() => setRoleToRemove(role)}

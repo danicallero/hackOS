@@ -169,7 +169,7 @@ export default function ReviewDetailPage() {
         }
         primaryAction={
           canMessage ? (
-            <Button size="sm" onClick={() => setMessageOpen(true)}>
+            <Button onClick={() => setMessageOpen(true)}>
               <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
               {t("messageTeam")}
             </Button>

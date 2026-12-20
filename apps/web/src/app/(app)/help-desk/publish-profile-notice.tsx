@@ -22,7 +22,7 @@ export function PublishProfileNotice() {
     <Alert role="status">
       <AlertTitle className="line-clamp-none">{t("helpDeskPublishToClaim")}</AlertTitle>
       <AlertDescription className="pt-2">
-        <Button asChild size="sm">
+        <Button asChild>
           <Link
             href={withReturnPath(
               "/settings/profile?tab=mentoring",

@@ -80,7 +80,6 @@ function StarButton({
   return (
     <IconButton
       variant="ghost"
-      size="icon-sm"
       label={`${t("diaryFavourite")}: ${name}`}
       aria-pressed={mark.starred}
       disabled={handlers.busyId === mark.id}
@@ -112,7 +111,6 @@ function DiaryMenu({
       <DropdownMenuTrigger asChild>
         <IconButton
           variant="ghost"
-          size="icon-sm"
           label={`${t("openMenuAria")}: ${name}`}
           disabled={handlers.busyId === mark.id}
         >
@@ -170,12 +168,12 @@ export function FavouritesToggle({
 }) {
   const { t } = useLocale();
   return (
-    <Button
+    <IconButton
       type="button"
       variant={pressed ? "secondary" : "outline"}
       size={compact ? "icon" : "default"}
       aria-pressed={pressed}
-      aria-label={t("diaryFavourites")}
+      label={t("diaryFavourites")}
       onClick={() => onPressedChange(!pressed)}
     >
       <StarIcon
@@ -184,7 +182,7 @@ export function FavouritesToggle({
         className={cn("size-4", pressed && "text-warning")}
       />
       {!compact && t("diaryFavourites")}
-    </Button>
+    </IconButton>
   );
 }
 

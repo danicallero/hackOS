@@ -80,7 +80,7 @@ export function PublicTopBar({
         </Link>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-3">
           {access && status !== "loading" && (
-            <Button size="sm" className="max-sm:px-2.5" asChild>
+            <Button className="max-sm:px-2.5" asChild>
               {status === "authenticated" ? (
                 <Link href="/event">
                   <span className="max-sm:sr-only">{t("goToApp")}</span>

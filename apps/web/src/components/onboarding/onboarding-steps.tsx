@@ -467,7 +467,7 @@ export function StoreLinks({ className }: { className?: string }) {
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
         </a>
       ))}
-      <Button asChild variant="link" size="sm">
+      <Button asChild variant="link">
         <a href={APP_STORE_LINKS.apk}>
           <GithubLogoIcon aria-hidden="true" />
           {t("onboardingDownloadApk")}
@@ -558,12 +558,7 @@ export function CompletionStep({
           <ul className="flex flex-wrap gap-2">
             {open.map((step) => (
               <li key={step.step}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onOpenStep(step.step)}
-                >
+                <Button type="button" variant="outline" onClick={() => onOpenStep(step.step)}>
                   {t(STEP_TITLES[step.step])}
                   <ArrowRightIcon aria-hidden="true" />
                 </Button>

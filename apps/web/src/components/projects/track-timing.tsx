@@ -80,19 +80,12 @@ export function TrackTiming({
           label={t("judgingTrackTiming")}
           title={t("judgingTrackTiming")}
           variant="ghost"
-          size="icon-sm"
           onClick={() => setOpen(true)}
         >
           <PencilSimpleIcon aria-hidden="true" className="size-4" />
         </IconButton>
       ) : (
-        <Button
-          type="button"
-          ref={triggerRef}
-          variant="outline"
-          size="sm"
-          onClick={() => setOpen(true)}
-        >
+        <Button type="button" ref={triggerRef} variant="outline" onClick={() => setOpen(true)}>
           {t("judgingTrackTiming")}
         </Button>
       )}

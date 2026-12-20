@@ -65,7 +65,6 @@ export function RowActions({
               key={action.id}
               type="button"
               variant="outline"
-              size="sm"
               className={cn(action.destructive && "text-destructive")}
               disabled={action.disabled}
               loading={action.loading}
@@ -77,7 +76,7 @@ export function RowActions({
         }
         const shared = {
           variant: "ghost" as const,
-          size: "icon-sm" as const,
+          size: "icon-xs" as const,
           label: action.label,
           className: cn(action.destructive && "text-destructive"),
           disabled: action.disabled,
@@ -100,7 +99,7 @@ export function RowActions({
           <DropdownMenuTrigger asChild>
             <IconButton
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               label={menuLabel ?? t("moreActions")}
               loading={menuBusy}
             >

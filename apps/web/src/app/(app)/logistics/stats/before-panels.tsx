@@ -332,7 +332,6 @@ export function BeforePanels({
           </p>
           <Button
             variant="outline"
-            size="sm"
             onClick={() => saveLayout(sanitizeStatsLayout(null, availablePanelKeys))}
           >
             <ArrowCounterClockwiseIcon aria-hidden="true" />
@@ -441,7 +440,6 @@ function SortablePanel({
           <IconButton
             label={hidden ? t("showStatisticsPanel") : t("hideStatisticsPanel")}
             variant="ghost"
-            size="icon-sm"
             onClick={onToggleVisibility}
           >
             {hidden ? <EyeIcon aria-hidden="true" /> : <EyeSlashIcon aria-hidden="true" />}
@@ -449,7 +447,6 @@ function SortablePanel({
           <IconButton
             label={t("decreasePanelWidth")}
             variant="ghost"
-            size="icon-sm"
             disabled={width === 1}
             onClick={() => onResize("width", -1)}
           >
@@ -458,7 +455,6 @@ function SortablePanel({
           <IconButton
             label={t("increasePanelWidth")}
             variant="ghost"
-            size="icon-sm"
             disabled={width === 2}
             onClick={() => onResize("width", 1)}
           >
@@ -467,7 +463,6 @@ function SortablePanel({
           <IconButton
             label={t("decreasePanelHeight")}
             variant="ghost"
-            size="icon-sm"
             disabled={height === 1}
             onClick={() => onResize("height", -1)}
           >
@@ -476,7 +471,6 @@ function SortablePanel({
           <IconButton
             label={t("increasePanelHeight")}
             variant="ghost"
-            size="icon-sm"
             disabled={height === 2}
             onClick={() => onResize("height", 1)}
           >
@@ -516,8 +510,7 @@ function ToneSelect({
   return (
     <Select value={value} onValueChange={(next) => onChange(next as StatTone)}>
       <SelectTrigger
-        size="sm"
-        className="h-7 w-9 gap-0 px-1.5"
+        className="w-9 gap-0 px-1.5"
         aria-label={t("statisticsColorFor", { name: label })}
       >
         <span className={cn("size-3 rounded-full", dotClass[value])} aria-hidden="true" />
@@ -691,7 +684,7 @@ function OverviewPanel({
       ) : error && !stats ? (
         <div className="space-y-3 rounded-lg border border-destructive/30 p-5" role="alert">
           <p className="text-destructive text-pretty text-sm">{error}</p>
-          <Button variant="outline" size="sm" onClick={onRetry}>
+          <Button variant="outline" onClick={onRetry}>
             {t("retry")}
           </Button>
         </div>
@@ -699,7 +692,7 @@ function OverviewPanel({
         <EmptyState
           title={t("noApplicationStatistics")}
           action={
-            <Button variant="outline" size="sm" onClick={onRetry}>
+            <Button variant="outline" onClick={onRetry}>
               {t("retry")}
             </Button>
           }

@@ -51,7 +51,6 @@ export function GithubRow() {
         {login && (
           <Button
             variant="outline"
-            size="sm"
             disabled={busy}
             onClick={() => run(() => api.delete("/api/me/github"), t("githubRepoUnlinked"))}
           >
@@ -60,7 +59,6 @@ export function GithubRow() {
         )}
         <Button
           variant="outline"
-          size="sm"
           disabled={busy}
           onClick={() => run(() => openGithubLink("account", true))}
         >

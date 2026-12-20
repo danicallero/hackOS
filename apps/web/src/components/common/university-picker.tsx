@@ -206,7 +206,7 @@ export function UniversityPicker({
               className="text-destructive flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
             >
               {t("couldNotLoadUniversities")}
-              <Button type="button" size="sm" variant="outline" onClick={retrySearch}>
+              <Button type="button" variant="outline" onClick={retrySearch}>
                 {t("retry")}
               </Button>
             </div>

@@ -94,7 +94,6 @@ export function TeamSearch({
               ) : null}
               {entry.has_review ? (
                 <Button
-                  size="sm"
                   className="mt-2 w-full"
                   disabled={busy != null || !canJudge}
                   onClick={() => onOpenReview(entry)}
@@ -104,7 +103,6 @@ export function TeamSearch({
               ) : ["completed", "cancelled", "disqualified"].includes(entry.status) ? (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
                     onClick={() => onReEnter(entry, "top")}
@@ -113,7 +111,6 @@ export function TeamSearch({
                     {t("reenterTop")}
                   </Button>
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
                     onClick={() => onReEnter(entry, "bottom")}
@@ -125,7 +122,6 @@ export function TeamSearch({
               ) : (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={
                       busy != null ||
@@ -139,7 +135,6 @@ export function TeamSearch({
                     {t("topOfQueue")}
                   </Button>
                   <Button
-                    size="sm"
                     disabled={
                       busy != null ||
                       (!canOperate && !canJudge) ||
@@ -152,7 +147,6 @@ export function TeamSearch({
                     {t("waitingRoomButton")}
                   </Button>
                   <Button
-                    size="sm"
                     className="col-span-2"
                     disabled={busy != null || !canJudge || Boolean(entry.blocked_by_room_name)}
                     onClick={() => onBringIn(entry)}

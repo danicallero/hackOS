@@ -159,7 +159,6 @@ export function ApplicationTab({ userId }: { userId: number }) {
             </StatusBadge>
             <Button
               type="button"
-              size="sm"
               variant="outline"
               disabled={openingId === r.id}
               onClick={() => openResponse(r.id)}

@@ -188,7 +188,6 @@ export default function ReportsPage() {
   const handleButton = (r: Report) =>
     r.status === "open" && (
       <Button
-        size="sm"
         variant="outline"
         disabled={busy === r.id}
         onClick={() => void close(r, "actioned")}

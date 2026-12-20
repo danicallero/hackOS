@@ -164,7 +164,7 @@ export function PublicProfileTab({
               path={`${path}/cv`}
               name={profile.preview.displayName}
               trigger={
-                <Button type="button" variant="outline" size="sm">
+                <Button type="button" variant="outline">
                   {t("viewCv")}
                 </Button>
               }
@@ -255,7 +255,7 @@ function ModerationAction({
       destructive
       pending={pending}
       trigger={
-        <Button type="button" variant="outline" size="sm" disabled={pending}>
+        <Button type="button" variant="outline" disabled={pending}>
           {label}
         </Button>
       }

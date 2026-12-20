@@ -63,7 +63,7 @@ function RoomEnterpriseCell({
         aria-labelledby={labelId}
         searchPlaceholder={t("searchEnterprisesPlaceholder")}
         disabled={pending}
-        className="h-8 border-transparent bg-transparent px-2 hover:border-border"
+        className="border-transparent bg-transparent px-2 hover:border-border"
         onChange={async (value) => {
           const enterpriseId = value ? Number(value) : null;
           if (enterpriseId === (room.enterprise_id ?? null) || pending) return;

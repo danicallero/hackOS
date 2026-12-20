@@ -297,7 +297,6 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
                     </span>
                     <Button
                       variant="outline"
-                      size="sm"
                       disabled={bulkBusy}
                       onClick={() => bulkVisibility(true)}
                       loading={bulkBusy}
@@ -307,7 +306,6 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
                     </Button>
                     <Button
                       variant="outline"
-                      size="sm"
                       disabled={bulkBusy}
                       onClick={() => bulkVisibility(false)}
                       loading={bulkBusy}

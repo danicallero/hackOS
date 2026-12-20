@@ -212,7 +212,6 @@ export function DangerZone() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             className="text-destructive"
             onClick={() => setConfirmOpen(true)}
           >
@@ -237,7 +236,6 @@ export function DangerZone() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             className="text-destructive"
             disabled={!canConfirm}
             onClick={() => setConfirmOpen(true)}

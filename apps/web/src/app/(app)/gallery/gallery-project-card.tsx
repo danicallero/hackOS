@@ -4,6 +4,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
+import { IconButton } from "@/components/common/icon-button";
 import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -59,7 +60,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                 .join(", ")}
             </p>
           </div>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline">
             <Link
               href={`/gallery/${project.id}`}
               aria-label={`${t("openProject")}: ${project.name}`}
@@ -104,7 +105,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           {challenges.length > 2 && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" className="shrink-0">
+                <Button variant="ghost" className="shrink-0">
                   <TrophyIcon aria-hidden="true" />
                   {t("projectChallengesCount", { count: challenges.length })}
                   <CaretDownIcon aria-hidden="true" />
@@ -119,11 +120,11 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
                   {challenges.map((challenge) => (
                     <li key={challenge.id} className="flex items-start justify-between gap-3">
                       <span className="min-w-0 wrap-anywhere text-sm">{challenge.title}</span>
-                      <Button asChild variant="ghost" size="icon-sm">
+                      <IconButton asChild variant="ghost" label={challenge.title}>
                         <Link href={`/challenge/${challenge.id}`} aria-label={challenge.title}>
                           <ArrowRightIcon aria-hidden="true" />
                         </Link>
-                      </Button>
+                      </IconButton>
                     </li>
                   ))}
                 </ul>

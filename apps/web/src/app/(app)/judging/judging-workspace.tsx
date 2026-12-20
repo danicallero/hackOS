@@ -449,7 +449,6 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
             {canPause && (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                size="sm"
                 className="sm:hidden"
                 disabled={busy != null}
                 loading={busy === "pause"}

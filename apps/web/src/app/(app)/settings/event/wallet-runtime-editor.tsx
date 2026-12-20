@@ -171,7 +171,6 @@ function ArtworkSlotEditor({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            size="sm"
             disabled={busy || !Object.keys(selected).length}
             onClick={() => void apply()}
           >
@@ -183,13 +182,7 @@ function ArtworkSlotEditor({
         </div>
       )}
       {custom && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => void onReset(slot)}
-        >
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void onReset(slot)}>
           {t("walletResetArtwork")}
         </Button>
       )}

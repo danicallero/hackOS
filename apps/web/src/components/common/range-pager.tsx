@@ -26,7 +26,6 @@ export function RangePager({
       <div className="flex gap-2">
         <Button
           variant="outline"
-          size="sm"
           disabled={offset === 0}
           onClick={() => onOffsetChange(Math.max(0, offset - pageSize))}
         >
@@ -34,7 +33,6 @@ export function RangePager({
         </Button>
         <Button
           variant="outline"
-          size="sm"
           disabled={rangeEnd >= total}
           onClick={() => onOffsetChange(offset + pageSize)}
         >

@@ -317,13 +317,12 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       {helpLink && (
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline">
                           <Link href={helpLink}>{t("helpDeskViewRequest")}</Link>
                         </Button>
                       )}
                       <Button
                         variant="ghost"
-                        size="sm"
                         className={cn(
                           "text-muted-foreground hover:text-destructive",
                           !helpLink && "-ms-3.5",
@@ -353,7 +352,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={offset === 0}
               onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
             >
@@ -361,7 +359,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={rangeEnd >= total}
               onClick={() => setOffset((o) => o + LIMIT)}
             >
@@ -658,7 +655,7 @@ export function PreferencesTab() {
             trigger={
               <Button
                 variant="outline"
-                className="h-auto min-h-(--control-height-default) max-w-full whitespace-normal"
+                className="max-w-full whitespace-normal"
                 disabled={busy || pendingRemovalCount > 0}
               >
                 <PlusIcon className="size-4" aria-hidden="true" />
@@ -764,7 +761,6 @@ export function PreferencesTab() {
                       )}
                       <Button
                         variant="ghost"
-                        size="sm"
                         disabled={busy || removalState === "queued" || removalState === "removing"}
                         onClick={() => enqueueReminderRemoval(category, prefs.channels)}
                         aria-label={`${removalState === "failed" ? t("retry") : t("turnOff")}: ${label}`}

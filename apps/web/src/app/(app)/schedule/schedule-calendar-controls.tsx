@@ -41,7 +41,6 @@ export function ScheduleViewSwitch({
       {(["list", "calendar"] as const).map((value) => (
         <Button
           key={value}
-          size="sm"
           variant={view === value ? "secondary" : "ghost"}
           aria-pressed={view === value}
           onClick={() => onChange(value)}

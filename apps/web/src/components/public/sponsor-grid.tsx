@@ -40,13 +40,13 @@ export function SponsorGrid({
         return (
           <li key={sponsor.enterpriseId}>
             {signedIn ? (
-              <Button asChild variant="ghost" className="h-24 w-full rounded-surface p-4">
+              <Button asChild variant="ghost" className="w-full rounded-surface p-4">
                 <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
                   {mark}
                 </Link>
               </Button>
             ) : sponsor.website ? (
-              <Button asChild variant="ghost" className="h-24 w-full rounded-surface p-4">
+              <Button asChild variant="ghost" className="w-full rounded-surface p-4">
                 <a
                   href={sponsor.website}
                   target="_blank"

@@ -31,7 +31,6 @@ export function CompanyTagChip({ tag, className }: { tag: StandTag; className?: 
       <span className="text-muted-foreground font-mono tabular-nums">{displayCode(tag)}</span>
       <IconButton
         variant="ghost"
-        size="icon-sm"
         className="size-6"
         label={t("standTagCopyCodeOf", { code: tag.label ?? displayCode(tag) })}
         onClick={(event) => {

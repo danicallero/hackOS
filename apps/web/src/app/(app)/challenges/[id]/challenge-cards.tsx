@@ -581,7 +581,6 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={busy !== null}
           onClick={() => setConfirming("add")}
         >
@@ -590,7 +589,6 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={busy !== null}
           onClick={() => setConfirming("remove")}
         >
@@ -698,7 +696,6 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     disabled={busy}
                     onClick={() => removeWinner(winner.rank)}
                     loading={busy}

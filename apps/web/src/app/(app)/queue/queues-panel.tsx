@@ -26,6 +26,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import {
   JudgingPanelBuilder,
@@ -259,7 +260,6 @@ function EnterpriseQueuesCard({
         canAddSharedQueue ? (
           <Button
             variant="outline"
-            size="sm"
             onClick={startConfiguring}
             disabled={busy || queueActionBusyId !== null}
           >
@@ -318,7 +318,6 @@ function EnterpriseQueuesCard({
                 {queue.shared && (
                   <Button
                     variant="outline"
-                    size="sm"
                     disabled={busy || queueActionBusyId !== null || queue.evaluationStarted}
                     onClick={() => setSplitQueueId(queue.id)}
                   >
@@ -327,14 +326,13 @@ function EnterpriseQueuesCard({
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
+                    <IconButton
                       variant="ghost"
-                      size="icon-sm"
                       disabled={busy || queueActionBusyId !== null}
-                      aria-label={t("queueActions")}
+                      label={t("queueActions")}
                     >
                       <DotsThreeIcon className="size-4" aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>

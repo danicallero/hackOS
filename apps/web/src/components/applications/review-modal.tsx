@@ -156,13 +156,7 @@ function StatusPillsRow({
         </span>
       )}
       {canRevealReviews && response.review_count > 0 && (
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          className="ms-auto sm:ms-0"
-          onClick={onShowReviews}
-        >
+        <Button type="button" variant="ghost" className="ms-auto sm:ms-0" onClick={onShowReviews}>
           {t("viewReviews", { count: response.review_count })}
         </Button>
       )}
@@ -573,7 +567,6 @@ export function ReviewModal({
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         className="text-muted-foreground"
         disabled={!canGoPrev}
         onClick={() => onNavigate("prev")}
@@ -584,7 +577,6 @@ export function ReviewModal({
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         className="text-muted-foreground"
         disabled={!canGoNext}
         onClick={() => onNavigate("next")}
@@ -763,7 +755,6 @@ export function ReviewModal({
             {editing && (
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
                 loading={savingEdit}
                 onClick={() => void saveEdit()}
@@ -774,7 +765,7 @@ export function ReviewModal({
             )}
             <DropdownMenu dir="ltr">
               <DropdownMenuTrigger asChild>
-                <IconButton type="button" variant="ghost" size="icon-sm" label={t("moreActions")}>
+                <IconButton type="button" variant="ghost" label={t("moreActions")}>
                   <DotsThreeIcon aria-hidden="true" />
                 </IconButton>
               </DropdownMenuTrigger>

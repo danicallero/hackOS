@@ -46,7 +46,7 @@ export function ProjectVideo({ value, title }: { value: unknown; title: string }
           </button>
         )}
       </div>
-      <Button asChild variant="link" size="sm" className="h-auto px-0">
+      <Button asChild variant="link" className="px-0">
         <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer">
           {t("watchOnYoutube")}
           <ArrowSquareOutIcon aria-hidden="true" />

@@ -365,8 +365,7 @@ export function PersonProfile({
                   <Button
                     type="button"
                     variant="link"
-                    size="sm"
-                    className="h-auto p-0"
+                    className="p-0"
                     onClick={() => setAllTopics(true)}
                   >
                     {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}

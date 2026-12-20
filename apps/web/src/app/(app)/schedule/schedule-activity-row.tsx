@@ -461,7 +461,6 @@ export function ActivityRow({
           <div className="flex items-center gap-0.5">
             <IconButton
               variant="ghost"
-              size="icon-sm"
               label={t("dragItemAria")}
               className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
               {...attributes}
@@ -503,7 +502,6 @@ export function ActivityRow({
           <div className="flex justify-end gap-0.5">
             <IconButton
               variant="ghost"
-              size="icon-sm"
               label={t("editItemAria")}
               data-schedule-focusable="true"
               onKeyDown={(event) => {
@@ -514,12 +512,11 @@ export function ActivityRow({
             >
               <PencilIcon className="size-4" aria-hidden="true" />
             </IconButton>
-            <IconButton variant="ghost" size="icon-sm" label={t("duplicate")} onClick={onDuplicate}>
+            <IconButton variant="ghost" label={t("duplicate")} onClick={onDuplicate}>
               <CopyIcon className="size-4" aria-hidden="true" />
             </IconButton>
             <IconButton
               variant="ghost"
-              size="icon-sm"
               label={t("deleteItemAria")}
               className="text-destructive"
               onClick={onDelete}

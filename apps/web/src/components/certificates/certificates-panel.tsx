@@ -207,7 +207,6 @@ export function CertificatesPanel({
                   </div>
                   <Button
                     variant="outline"
-                    size="sm"
                     loading={pending === `cert-${cert.id}`}
                     disabled={pending !== null}
                     onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
@@ -247,7 +246,6 @@ export function CertificatesPanel({
                   {cert?.outdated && (
                     <Button
                       variant="outline"
-                      size="sm"
                       loading={pending === `update-${type.id}`}
                       disabled={pending !== null}
                       onClick={() =>
@@ -261,7 +259,6 @@ export function CertificatesPanel({
                   )}
                   <Button
                     variant="outline"
-                    size="sm"
                     loading={pending === `type-${type.id}`}
                     disabled={pending !== null || blocked}
                     onClick={() =>
@@ -310,7 +307,6 @@ export function CertificatesPanel({
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
                       variant="outline"
-                      size="sm"
                       loading={pending === `cert-${cert.id}`}
                       disabled={pending !== null}
                       onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}

@@ -146,17 +146,11 @@ export function PresenceTimeline({
             </p>
             {canEdit && onAddExit && onDeleteSecondEntry && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onAddExit(conflict)}
-                >
+                <Button type="button" variant="outline" onClick={() => onAddExit(conflict)}>
                   {t("presenceAddExit")}
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   onClick={() => onDeleteSecondEntry(conflict)}
                 >

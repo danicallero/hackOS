@@ -23,7 +23,7 @@ export function ContextualError({
       <AlertDescription className="min-w-0 gap-3">
         <p className="text-pretty">{message}</p>
         {onRetry && (
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry}>
             {t("retry")}
           </Button>
         )}
