@@ -70,7 +70,7 @@ export function KpiStrip({
           )}
           <dd className="text-muted-foreground min-h-4 truncate text-xs leading-4">
             {item.meter !== undefined ? (
-              <span className="bg-muted mt-1.5 block h-1 overflow-hidden rounded-full">
+              <span className="bg-border mt-1.5 block h-1 w-full overflow-hidden rounded-full">
                 <span
                   className="bg-primary block h-full rounded-full"
                   style={{ width: `${Math.min(100, Math.max(0, item.meter * 100))}%` }}

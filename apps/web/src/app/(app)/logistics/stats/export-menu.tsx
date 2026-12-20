@@ -22,7 +22,7 @@ export function StatsExportMenu({
 }: {
   /** The aggregated statistics export (`exports:run`). */
   statistics: boolean;
-  /** The after phase's attendance CSV. */
+  /** The after phase's attendance and staff scan CSVs. */
   attendance: boolean;
   /** An icon trigger for narrow headers. */
   compact: boolean;
@@ -64,6 +64,9 @@ export function StatsExportMenu({
           )}
           <DropdownMenuItem asChild>
             <a href={`${API_URL}/api/exports/attendance.csv`}>{t("exportAttendance")}</a>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <a href={`${API_URL}/api/exports/staff-scan-stats.csv`}>{t("exportStaffScanStats")}</a>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

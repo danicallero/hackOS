@@ -47,7 +47,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
 import { cn } from "@/lib/utils";
-import { ChartCard, chartEmptyReason } from "./chart-card";
+import { ChartCard, chartEmptyReason, NoDataYet } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
 import type { ApplicationStats } from "./model";
@@ -257,10 +257,11 @@ export function BeforePanels({
         null
     );
   };
-  // Outside edit mode, one-line empty panels gather after the charts so no pair is ragged (R57).
-  const renderedKeys = editMode
-    ? gridKeys
-    : [...visibleKeys.filter((key) => !isEmptyPanel(key)), ...visibleKeys.filter(isEmptyPanel)];
+  // Outside edit mode a panel without data has no box; NoDataYet names it after the grid.
+  const renderedKeys = editMode ? gridKeys : visibleKeys.filter((key) => !isEmptyPanel(key));
+  const emptyTitles = editMode
+    ? []
+    : visibleKeys.filter(isEmptyPanel).map((key) => panelTitle(key, labels, t));
 
   const sensors = useSortableSensors();
 
@@ -347,7 +348,7 @@ export function BeforePanels({
         onDragCancel={cancelPanelDrag}
       >
         <SortableContext items={renderedKeys} strategy={sizePreservingRectSortingStrategy}>
-          <div className="grid items-start gap-4 @3xl:grid-cols-2">
+          <div className="grid items-start gap-4 empty:hidden @3xl:grid-cols-2">
             {renderedKeys.map((key) => (
               <SortablePanel
                 key={key}
@@ -380,6 +381,7 @@ export function BeforePanels({
           )}
         </DragOverlay>
       </DndContext>
+      <NoDataYet titles={emptyTitles} />
     </div>
   );
 }

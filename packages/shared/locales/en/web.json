@@ -2681,7 +2681,6 @@
   "noApplicationStatistics": "No application statistics",
   "includeInStatistics": "Integrate into Logistics statistics",
   "applicationData": "Form data",
-  "manageStatisticsVisibility": "Manage visibility",
   "statisticsRoles": "Roles with Stats access",
   "addStatisticsRole": "Add role",
   "panelVisibility": "Panel visibility",
@@ -3128,7 +3127,6 @@
   "confirmationLifecycle": "Confirmation status",
   "confirmationLifecycleHint": "What happened after applicants became eligible to confirm.",
   "statisticsVisibilityHint": "General access is configured in Permissions; these controls add panel-specific exceptions.",
-  "closeStatisticsVisibility": "Close access settings",
   "couldNotSaveStatisticsVisibility": "Could not save panel access.",
   "rolePosition": "Position {position}",
   "statisticsGeneralAllowed": "General access",
@@ -4823,7 +4821,6 @@
   "topicTeam": "Team",
   "projectsByChallenge": "Projects per challenge",
   "projectCount": "{count} projects",
-  "noChallengesYet": "No challenges yet",
   "shareDeclinePlace": "Give up your place",
   "shareClaimAccount": "Activate your account",
   "shareDuplicate": "Duplicate application",
@@ -4892,5 +4889,6 @@
   "judgingChallenges": "Challenges",
   "judgingNobodyInRoom": "Nobody in the room",
   "projectLinks": "Project links",
-  "judgingInRoom": "In the room"
+  "judgingInRoom": "In the room",
+  "statsNoDataYet": "No data yet: {titles}"
 }

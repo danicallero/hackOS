@@ -1,13 +1,9 @@
 "use client";
 
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { ListToolbar } from "@/components/common/list-toolbar";
-import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/common/search-field";
 import { useListSearch } from "@/hooks/use-list-search";
-import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
@@ -47,6 +43,7 @@ export function StaffRanking() {
     },
     {
       id: "accreditation",
+      width: "w-32",
       header: t("columnAccreditations"),
       align: "right",
       cell: (row) => row.accreditationCount,
@@ -54,6 +51,7 @@ export function StaffRanking() {
     },
     {
       id: "presence",
+      width: "w-32",
       header: t("columnDoorScans"),
       align: "right",
       cell: (row) => row.presenceCount,
@@ -61,6 +59,7 @@ export function StaffRanking() {
     },
     {
       id: "activity",
+      width: "w-32",
       header: t("columnActivityScans"),
       align: "right",
       cell: (row) => row.activityCount,
@@ -68,6 +67,7 @@ export function StaffRanking() {
     },
     {
       id: "total",
+      width: "w-32",
       header: t("columnTotal"),
       align: "right",
       cell: (row) => row.total,
@@ -75,33 +75,16 @@ export function StaffRanking() {
     },
   ];
 
+  if (!loading && !error && rows.length === 0)
+    return <p className="text-muted-foreground text-sm">{t("noStaffScansYet")}</p>;
+
   return (
     <div className="space-y-4">
-      <ListToolbar
-        search={{
-          label: t("searchStaffMember"),
-          value: search.value,
-          onValueChange: search.setValue,
-        }}
-        actions={
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => void load()}
-              disabled={loading}
-              loading={loading}
-            >
-              <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
-              {t("refresh")}
-            </Button>
-            <Button asChild variant="outline">
-              <a href={`${API_URL}/api/exports/staff-scan-stats.csv`}>
-                <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-                {t("exportStaffScanStats")}
-              </a>
-            </Button>
-          </div>
-        }
+      <SearchField
+        label={t("searchStaffMember")}
+        value={search.value}
+        onValueChange={search.setValue}
+        className="w-full sm:w-80"
       />
       <DataTable
         columns={columns}
@@ -111,7 +94,6 @@ export function StaffRanking() {
         error={error ? { message: error, onRetry: load } : undefined}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
-        empty={{ title: t("noStaffScansYet") }}
       />
     </div>
   );

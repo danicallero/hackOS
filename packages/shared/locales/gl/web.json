@@ -2681,10 +2681,9 @@
   "noApplicationStatistics": "Non hai estatísticas de solicitudes",
   "includeInStatistics": "Integrar nas estatísticas de Logistics",
   "applicationData": "Datos do formulario",
-  "manageStatisticsVisibility": "Xestionar visibilidade",
   "statisticsRoles": "Roles con acceso a Stats",
   "addStatisticsRole": "Engadir rol",
-  "panelVisibility": "Visibilidade por panel",
+  "panelVisibility": "Visibilidade dos paneis",
   "panelAccessAllow": "Permitir",
   "panelAccessInherit": "Herdar",
   "panelAccessDeny": "Denegar",
@@ -3128,7 +3127,6 @@
   "confirmationLifecycle": "Estado de confirmación",
   "confirmationLifecycleHint": "Que ocorreu despois de que as persoas puidesen confirmar.",
   "statisticsVisibilityHint": "O acceso xeral configúrase en Permisos; estes controis engaden excepcións por panel.",
-  "closeStatisticsVisibility": "Pechar permisos",
   "couldNotSaveStatisticsVisibility": "Non se puido gardar o acceso ao panel.",
   "rolePosition": "Posición {position}",
   "statisticsGeneralAllowed": "Acceso xeral",
@@ -4823,7 +4821,6 @@
   "topicTeam": "Equipo",
   "projectsByChallenge": "Proxectos por reto",
   "projectCount": "{count} proxectos",
-  "noChallengesYet": "Aínda non hai retos",
   "shareDeclinePlace": "Renuncia á túa praza",
   "shareClaimAccount": "Activa a túa conta",
   "shareDuplicate": "Solicitude duplicada",
@@ -4892,5 +4889,6 @@
   "judgingChallenges": "Retos",
   "judgingNobodyInRoom": "Ninguén na sala",
   "projectLinks": "Ligazóns do proxecto",
-  "judgingInRoom": "Na sala"
+  "judgingInRoom": "Na sala",
+  "statsNoDataYet": "Aínda sen datos: {titles}"
 }

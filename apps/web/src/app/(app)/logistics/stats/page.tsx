@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -76,6 +77,7 @@ export default function LogisticsStatsPage() {
   const me = useMe();
   const canLogisticsStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canManageStatistics = useCan(CAPABILITIES.STATISTICS_MANAGE);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
   const canGeneralStats = canLogisticsStats;
   const canStats = canGeneralStats || canManageStatistics || Boolean(me?.hasStatisticsPanels);
@@ -97,6 +99,8 @@ export default function LogisticsStatsPage() {
     null,
   );
   const activeScopeFilters = selectedScopeKeys ?? EMPTY_SCOPE_FILTERS;
+  // H27: visibility is set per scope, so it needs exactly one scope in view.
+  const canManageVisibility = canManageStatistics && activeScopeFilters.length === 1;
   const [participantStatusesByApplication, setParticipantStatusesByApplication] =
     usePersistedState<Record<string, StatisticsParticipantStatus[]> | null>(
       "logistics-stats:participant-status-filters",
@@ -264,6 +268,12 @@ export default function LogisticsStatsPage() {
                           <SquaresFourIcon aria-hidden="true" />
                           {t("customizePanel")}
                         </DropdownMenuItem>
+                        {canManageVisibility && (
+                          <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
+                            <EyeIcon aria-hidden="true" />
+                            {t("panelVisibility")}
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ))}
@@ -331,8 +341,12 @@ export default function LogisticsStatsPage() {
                 editMode={editMode}
                 onRetry={loadBefore}
               />
-              {canManageStatistics && activeScopeFilters.length === 1 && (
-                <StatsVisibility scopeKey={activeScopeFilters[0]} />
+              {canManageVisibility && (
+                <StatsVisibility
+                  scopeKey={activeScopeFilters[0]}
+                  open={visibilityOpen}
+                  onOpenChange={setVisibilityOpen}
+                />
               )}
             </>
           )}

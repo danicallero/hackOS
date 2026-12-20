@@ -9,7 +9,7 @@ import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
 import { ActivityStatisticsDetail } from "./activity-statistics-detail";
 import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
-import { ChartCard } from "./chart-card";
+import { ChartCard, hasData, NoDataYet } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
 import { errorMessage, FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
@@ -52,10 +52,18 @@ export function DuringPanel({
     const value = percent(part, whole);
     return value === null ? "" : `${value}%`;
   };
+  // The API groups people without a role under its own key, not a role name.
+  const roleName = (role: string) => (role === "Unassigned" ? t("roleUnassigned") : role);
   const roleColumns: Column<RoleAttendance>[] = [
-    { id: "role", header: t("columnRole"), cell: (row) => row.role, sortValue: (row) => row.role },
+    {
+      id: "role",
+      header: t("columnRole"),
+      cell: (row) => roleName(row.role),
+      sortValue: (row) => roleName(row.role),
+    },
     {
       id: "expected",
+      width: "w-28",
       header: t("columnExpected"),
       align: "right",
       cell: (row) => row.eligible,
@@ -63,6 +71,7 @@ export function DuringPanel({
     },
     {
       id: "accredited",
+      width: "w-28",
       header: t("accredited"),
       align: "right",
       cell: (row) => <Count value={row.accredited} of={share(row.accredited, row.eligible)} />,
@@ -70,6 +79,7 @@ export function DuringPanel({
     },
     {
       id: "inside",
+      width: "w-28",
       header: t("columnInside"),
       align: "right",
       cell: (row) => <Count value={row.inside} of={share(row.inside, row.accredited)} />,
@@ -80,6 +90,7 @@ export function DuringPanel({
     { id: "name", header: t("columnMeal"), cell: (row) => row.name, sortValue: (row) => row.name },
     {
       id: "people",
+      width: "w-32",
       header: t("columnAte"),
       align: "right",
       cell: (row) => row.distinctPeople,
@@ -87,6 +98,7 @@ export function DuringPanel({
     },
     {
       id: "waiting",
+      width: "w-32",
       header: t("columnInsideNotEaten"),
       align: "right",
       cell: (row) => Math.max(0, present - row.presentAttendees),
@@ -94,6 +106,7 @@ export function DuringPanel({
     },
     {
       id: "planned",
+      width: "w-32",
       header: t("columnPlanned"),
       align: "right",
       cell: (row) => planByMeal.get(row.activityId)?.attending ?? "",
@@ -101,6 +114,7 @@ export function DuringPanel({
     },
     {
       id: "repeat",
+      width: "w-32",
       header: t("columnRepeats"),
       align: "right",
       cell: (row) => row.repeats,
@@ -116,6 +130,7 @@ export function DuringPanel({
     },
     {
       id: "scans",
+      width: "w-32",
       header: t("columnScans"),
       align: "right",
       cell: (row) => row.scans,
@@ -123,6 +138,7 @@ export function DuringPanel({
     },
     {
       id: "attendees",
+      width: "w-32",
       header: t("columnPeople"),
       align: "right",
       cell: (row) => row.attendees,
@@ -199,7 +215,7 @@ export function DuringPanel({
                 empty={{ title: t("noAttendanceData") }}
                 renderMobileRow={(row) => (
                   <div className="space-y-1">
-                    <p className="font-medium">{row.role}</p>
+                    <p className="font-medium">{roleName(row.role)}</p>
                     <p className="text-muted-foreground text-sm">
                       {t("columnExpected")}: {row.eligible}
                     </p>
@@ -212,13 +228,17 @@ export function DuringPanel({
                   </div>
                 )}
               />
-              <ChartCard
-                title={t("hourlyFlow")}
-                rows={charts.hourly}
-                chartType={hourlyChart}
-                onChartTypeChange={setHourlyChart}
-                state={<Freshness kind={freshness} />}
-              />
+              {hasData({ rows: charts.hourly, chartType: hourlyChart }) ? (
+                <ChartCard
+                  title={t("hourlyFlow")}
+                  rows={charts.hourly}
+                  chartType={hourlyChart}
+                  onChartTypeChange={setHourlyChart}
+                  state={<Freshness kind={freshness} />}
+                />
+              ) : (
+                <NoDataYet titles={[t("hourlyFlow")]} />
+              )}
             </div>
           ),
           meals: (
@@ -245,42 +265,44 @@ export function DuringPanel({
               )}
             />
           ),
-          activities: (
-            <DataTable
-              columns={activityColumns}
-              data={data?.activities ?? []}
-              getRowId={(row) => String(row.activityId)}
-              loading={stats.loading}
-              error={error}
-              empty={{ title: t("noActivityScansYet") }}
-              onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: false })}
-              renderMobileRow={(row) => (
-                <MobileLinkRow
-                  title={row.name}
-                  onOpen={() => setSelectedActivity({ id: row.activityId, meal: false })}
-                >
-                  <span>
-                    {t("columnPeople")}: {row.attendees}
-                  </span>
-                  <span>
-                    {t("columnShareOfInside")}: {share(row.presentAttendees, present)}
-                  </span>
-                </MobileLinkRow>
-              )}
-            />
-          ),
-          projects: (
-            <ChartPanel
-              title={t("projectsByChallenge")}
-              empty={challenges.length > 0 ? null : t("noChallengesYet")}
-            >
-              <StatsChart
-                type="flow"
-                title={t("projectCount", { count: data?.projects?.total ?? 0 })}
-                data={challenges}
+          activities:
+            !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
+              <p className="text-muted-foreground text-sm">{t("noActivityScansYet")}</p>
+            ) : (
+              <DataTable
+                columns={activityColumns}
+                data={data?.activities ?? []}
+                getRowId={(row) => String(row.activityId)}
+                loading={stats.loading}
+                error={error}
+                onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: false })}
+                renderMobileRow={(row) => (
+                  <MobileLinkRow
+                    title={row.name}
+                    onOpen={() => setSelectedActivity({ id: row.activityId, meal: false })}
+                  >
+                    <span>
+                      {t("columnPeople")}: {row.attendees}
+                    </span>
+                    <span>
+                      {t("columnShareOfInside")}: {share(row.presentAttendees, present)}
+                    </span>
+                  </MobileLinkRow>
+                )}
               />
-            </ChartPanel>
-          ),
+            ),
+          projects:
+            challenges.length > 0 ? (
+              <ChartPanel title={t("projectsByChallenge")}>
+                <StatsChart
+                  type="flow"
+                  title={t("projectCount", { count: data?.projects?.total ?? 0 })}
+                  data={challenges}
+                />
+              </ChartPanel>
+            ) : (
+              <NoDataYet titles={[t("projectsByChallenge")]} />
+            ),
         }}
       />
       <ActivityStatisticsDetail
@@ -295,10 +317,12 @@ export function DuringPanel({
   );
 }
 
+/** A count with its share muted beside it; a zero or a share of nothing shows the count alone. */
 function Count({ value, of }: { value: number; of: string }) {
   return (
     <span className="tabular-nums">
-      {value} <span className="text-muted-foreground text-xs">{of}</span>
+      {value}
+      {value > 0 && of && <span className="text-muted-foreground ml-1.5 text-xs">{of}</span>}
     </span>
   );
 }

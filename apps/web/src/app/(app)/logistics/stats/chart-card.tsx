@@ -32,29 +32,39 @@ export function chartEmptyReason(
   return null;
 }
 
-const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartType }) =>
+export const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartType }) =>
   chartEmptyReason(chart.rows, chart.chartType) === null;
 
 type ChartCardProps = React.ComponentProps<typeof ChartCard>;
 
 /**
- * Charts two to a row: those with data first, then the empty ones, so an empty
- * one-line pane never sits beside a full chart and leaves a ragged pair (R57).
+ * A panel with nothing to draw gets no box: its title joins one muted line at
+ * the section's end, so empty frames never outnumber the charts.
  */
+export function NoDataYet({ titles }: { titles: string[] }) {
+  const { t } = useLocale();
+  if (titles.length === 0) return null;
+  return (
+    <p className="text-muted-foreground text-sm text-pretty">
+      {t("statsNoDataYet", { titles: titles.join(", ") })}
+    </p>
+  );
+}
+
+/** Charts two to a row; those without data are named in one line after them. */
 export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
   const full = charts.filter(hasData);
   const empty = charts.filter((chart) => !hasData(chart));
   return (
     <div className="space-y-4">
-      {[full, empty]
-        .filter((group) => group.length > 0)
-        .map((group) => (
-          <div key={group === full ? "full" : "empty"} className="grid gap-4 lg:grid-cols-2">
-            {group.map((chart) => (
-              <ChartCard key={chart.title} {...chart} />
-            ))}
-          </div>
-        ))}
+      {full.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {full.map((chart) => (
+            <ChartCard key={chart.title} {...chart} />
+          ))}
+        </div>
+      )}
+      <NoDataYet titles={empty.map((chart) => chart.title)} />
     </div>
   );
 }
