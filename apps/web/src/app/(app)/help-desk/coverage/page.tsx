@@ -76,7 +76,7 @@ export default function CoveragePage() {
       {report ? (
         <>
           <NowSection report={report} />
-          <TimelineSection report={report} step={step} onStepChange={setStep} />
+          <TimelineSection report={report} onStepChange={setStep} />
           <TopicsSection report={report} />
         </>
       ) : null}
@@ -113,11 +113,9 @@ export function NowSection({ report }: { report: CoverageReport }) {
 
 function TimelineSection({
   report,
-  step,
   onStepChange,
 }: {
   report: CoverageReport;
-  step: number;
   onStepChange: (step: number) => void;
 }) {
   const { t, language } = useLocale();
@@ -140,11 +138,19 @@ function TimelineSection({
       prominent
       title={t("helpDeskTimelineTitle")}
       action={
-        <Select value={String(step)} onValueChange={(value) => onStepChange(Number(value))}>
+        <Select
+          value={String(report.stepMinutes)}
+          onValueChange={(value) => onStepChange(Number(value))}
+        >
           <SelectTrigger aria-label={t("helpDeskSlotSize")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
+            {!STEPS.some((minutes) => minutes === report.stepMinutes) ? (
+              <SelectItem value={String(report.stepMinutes)}>
+                {formatDurationMinutes(report.stepMinutes, t)}
+              </SelectItem>
+            ) : null}
             {STEPS.map((minutes) => (
               <SelectItem key={minutes} value={String(minutes)}>
                 {formatDurationMinutes(minutes, t)}

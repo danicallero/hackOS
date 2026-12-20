@@ -75,18 +75,30 @@ function resolveWindow(
 ): { from: number; to: number; stepMs: number; slotCount: number } {
   const allStarts = parsed.flatMap((h) => h.intervals.map((i) => i.s));
   const allEnds = parsed.flatMap((h) => h.intervals.map((i) => i.e));
-  const stepMs = opts.stepMinutes * 60_000;
-  const floorStep = (t: number) => t - (((t % stepMs) + stepMs) % stepMs);
-  const ceilStep = (t: number) => floorStep(t + stepMs - 1);
   const defaultFrom =
     meta?.event_starts_at?.getTime() ?? (allStarts.length ? Math.min(...allStarts) : now);
-  const from = opts.from ? Date.parse(opts.from) : floorStep(defaultFrom);
   const defaultTo =
-    meta?.event_ends_at?.getTime() ??
-    (allEnds.length ? Math.max(...allEnds) : from + 24 * 3_600_000);
-  const to = opts.to ? Date.parse(opts.to) : ceilStep(defaultTo);
+    meta?.event_ends_at?.getTime() ?? (allEnds.length ? Math.max(...allEnds) : undefined);
+  const resolve = (stepMinutes: number) => {
+    const stepMs = stepMinutes * 60_000;
+    const floorStep = (t: number) => t - (((t % stepMs) + stepMs) % stepMs);
+    const from = opts.from ? Date.parse(opts.from) : floorStep(defaultFrom);
+    const to = opts.to
+      ? Date.parse(opts.to)
+      : floorStep((defaultTo ?? from + 24 * 3_600_000) + stepMs - 1);
+    return { from, to, stepMs, slotCount: Math.ceil((to - from) / stepMs) };
+  };
+  let { from, to, stepMs, slotCount } = resolve(opts.stepMinutes);
   if (!(to > from)) throw new BadRequestError("`to` must be after `from`");
-  const slotCount = Math.ceil((to - from) / stepMs);
+  if (slotCount > MAX_SLOTS && !opts.from && !opts.to) {
+    const choices = [30, 60, 120].filter((step) => step > opts.stepMinutes);
+    const effective = choices.find((step) => resolve(step).slotCount <= MAX_SLOTS);
+    const fallback = Math.max(
+      opts.stepMinutes + 1,
+      Math.ceil(((defaultTo ?? defaultFrom + 24 * 3_600_000) - defaultFrom) / (499 * 60_000)),
+    );
+    ({ from, to, stepMs, slotCount } = resolve(effective ?? fallback));
+  }
   if (slotCount > MAX_SLOTS) {
     throw new BadRequestError(`At most ${MAX_SLOTS} slots; use a larger step or a shorter range`);
   }
@@ -202,7 +214,7 @@ export async function coverageReport(opts: {
   return {
     from: new Date(from).toISOString(),
     to: new Date(to).toISOString(),
-    stepMinutes: opts.stepMinutes,
+    stepMinutes: stepMs / 60_000,
     totals,
     slots,
     now: {

@@ -839,6 +839,34 @@ describe("H67 coverage", () => {
     }
   });
 
+  it("widens oversized default windows but rejects oversized explicit ranges", async () => {
+    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
+    await pool.query(`UPDATE event_config SET event_starts_at = '2030-01-01T00:00:00Z',
+      event_ends_at = '2030-01-26T00:00:00Z' WHERE id = 1`);
+    const cov = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
+    const result = await call("GET", "/api/helpdesk/coverage?stepMinutes=60", cov);
+    expect(result.statusCode).toBe(200);
+    expect(result.json().stepMinutes).toBe(120);
+    expect(result.json().slots).toHaveLength(300);
+    const explicit = await call(
+      "GET",
+      "/api/helpdesk/coverage?from=2030-01-01T00:00:00Z&to=2030-01-26T00:00:00Z&stepMinutes=60",
+      cov,
+    );
+    expect(explicit.statusCode).toBe(400);
+  });
+
+  it("handles default windows longer than the largest offered step", async () => {
+    await pool.query(`INSERT INTO event_config (id) VALUES (1) ON CONFLICT DO NOTHING`);
+    await pool.query(`UPDATE event_config SET event_starts_at = '2030-01-01T00:00:00Z',
+      event_ends_at = '2031-01-01T00:00:00Z' WHERE id = 1`);
+    const cov = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
+    const result = await call("GET", "/api/helpdesk/coverage?stepMinutes=60", cov);
+    expect(result.statusCode).toBe(200);
+    expect(result.json().stepMinutes).toBeGreaterThan(120);
+    expect(result.json().slots.length).toBeLessThanOrEqual(500);
+  });
+
   it("counts scheduled helpers per slot and separates presence now", async () => {
     const organizer = await createUserWithCapabilities([
       CAPABILITIES.HELPDESK_COVERAGE,
