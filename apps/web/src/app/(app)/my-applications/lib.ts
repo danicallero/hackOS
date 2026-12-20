@@ -9,7 +9,6 @@
 import { ApiError } from "@/lib/api";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import type { Translate } from "@/lib/i18n";
-import type { Tone } from "@/lib/tones";
 
 /** GET /api/public/applications[/:id] — an open form the applicant can render. */
 export interface PublicForm {
@@ -172,22 +171,8 @@ export function missingRequiredFields(
     .map((f) => f.key);
 }
 
-// ── status presentation (the masked applicant-visible set) ────────────────────
-
-const STATUS_TONE: Record<string, Tone> = {
-  draft: "neutral",
-  review: "info",
-  waitlist: "warning",
-  accepted: "success",
-  confirmed: "success",
-  rejected: "danger",
-  declined: "danger",
-  expired: "warning",
-};
-
-export function statusTone(status: string): Tone {
-  return STATUS_TONE[status] ?? "neutral";
-}
+// ── status presentation (the masked applicant-visible set; tones come from
+// `applicationStatusTone`, the one application status map) ──────────────────
 
 export function statusLabel(status: string, t: Translate): string {
   const map: Record<string, string> = {

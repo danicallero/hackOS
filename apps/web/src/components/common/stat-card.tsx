@@ -1,7 +1,7 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ArrowDownRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowDownRight";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
-import { Card } from "@/components/ui/card";
+import { Surface } from "@/components/ui/surface";
 import { cn } from "@/lib/utils";
 
 export type StatTone = "neutral" | "success" | "danger" | "warning" | "info";
@@ -52,7 +52,10 @@ export function StatCard({
     info: "text-info",
   }[tone];
   return (
-    <Card className={cn("gap-0 p-5", statToneSurfaceClass[tone], className)}>
+    <Surface
+      padding="none"
+      className={cn("flex flex-col p-5", statToneSurfaceClass[tone], className)}
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="text-muted-foreground text-sm font-medium">{label}</span>
         <span className="flex shrink-0 items-center gap-1">
@@ -82,6 +85,6 @@ export function StatCard({
         <p className="text-muted-foreground mt-1 wrap-break-word text-pretty text-xs">{hint}</p>
       )}
       {footer && <div className="mt-3">{footer}</div>}
-    </Card>
+    </Surface>
   );
 }

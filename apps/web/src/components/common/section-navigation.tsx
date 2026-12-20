@@ -21,9 +21,9 @@ import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-a
 import { loadHelpers, useHelpdesk } from "@/app/(app)/help-desk/shared";
 import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
+import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -126,7 +126,7 @@ export function SectionNavigation({
           <Link href={href} aria-current={current ? "page" : undefined}>
             <Icon aria-hidden="true" />
             {label}
-            {count > 0 && <Badge className="min-w-5 px-1.5 tabular-nums">{count}</Badge>}
+            {count > 0 && <CountChip>{count}</CountChip>}
           </Link>
         </Button>
       ))}
@@ -290,11 +290,7 @@ function HelpDeskNavigation() {
               <Icon aria-hidden="true" />
               {label}
               {href === "/help-desk/helpers" && directory.data ? (
-                <Badge
-                  variant="secondary"
-                  className="gap-1 tabular-nums"
-                  title={t("helpDeskAvailableCount", { count: available })}
-                >
+                <CountChip title={t("helpDeskAvailableCount", { count: available })}>
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -306,7 +302,7 @@ function HelpDeskNavigation() {
                   <span className="sr-only">
                     {t("helpDeskAvailableCount", { count: available })}
                   </span>
-                </Badge>
+                </CountChip>
               ) : null}
             </Link>
           </Button>

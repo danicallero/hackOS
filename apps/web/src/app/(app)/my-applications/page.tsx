@@ -23,11 +23,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
-import { type MyResponseSummary, type PublicForm, statusLabel, statusTone } from "./lib";
+import { type MyResponseSummary, type PublicForm, statusLabel } from "./lib";
 
 export default function MyApplicationsPage() {
   const { t, language } = useLocale();
@@ -153,7 +154,7 @@ export default function MyApplicationsPage() {
                   </StatusBadge>
                 ) : (
                   !r.can_delete_draft && (
-                    <StatusBadge className="shrink-0" tone={statusTone(r.status)}>
+                    <StatusBadge className="shrink-0" tone={applicationStatusTone(r.status)}>
                       {statusLabel(r.status, t)}
                     </StatusBadge>
                   )

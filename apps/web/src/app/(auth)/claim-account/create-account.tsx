@@ -7,14 +7,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { accountShape, CredentialFields, passwordsMatch } from "@/components/auth/account-fields";
-import { AuthCard, AuthCardFooter, OrDivider } from "@/components/auth/auth-card";
+import { AuthCard, AuthCardFooter, AuthFooter, OrDivider } from "@/components/auth/auth-card";
 import { AuthLanguageSelect, AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SubmitButton } from "@/components/common/submit-button";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { NO_SHIRT_SIZE, ShirtSizeField } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
-import { CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
@@ -234,18 +233,18 @@ export function CreateAccount({
       }
       footer={
         index > 0 ? (
-          <CardFooter className="flex-col">
+          <AuthFooter className="items-center">
             <Button variant="link" onClick={() => goTo(index - 1)}>
               {t("back")}
             </Button>
-          </CardFooter>
+          </AuthFooter>
         ) : signedIn ? (
-          <CardFooter className="text-muted-foreground flex-col items-stretch gap-3 text-sm">
+          <AuthFooter className="text-muted-foreground items-stretch gap-3 text-sm">
             <OrDivider />
             <Button variant="link" onClick={onLinkInstead}>
               {t("addToThisAccount")}
             </Button>
-          </CardFooter>
+          </AuthFooter>
         ) : (
           <AuthCardFooter divided href={loginHref}>
             {t("useExistingAccountInstead")}
