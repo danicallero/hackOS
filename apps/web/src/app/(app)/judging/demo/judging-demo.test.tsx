@@ -1,4 +1,11 @@
-import { findByRole, findByText, fireEvent, queryByText, waitFor } from "@testing-library/dom";
+import {
+  findAllByText,
+  findByRole,
+  findByText,
+  fireEvent,
+  queryByText,
+  waitFor,
+} from "@testing-library/dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -116,7 +123,7 @@ async function mount() {
 
 async function render() {
   await mount();
-  await findByText(container, "Orballo");
+  await findAllByText(container, "Orballo");
 }
 
 const anchor = (name: Parameters<typeof judgingAnchorSelector>[0], entryId?: number) =>

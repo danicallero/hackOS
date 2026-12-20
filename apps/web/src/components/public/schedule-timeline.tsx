@@ -8,14 +8,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { ActivityDetail } from "@/components/public/activity-detail";
 import {
-  DayColumns,
   DayHeading,
-  HOUR_HEIGHT,
+  TimeGrid,
+  timeAxis,
   timeBlockClass,
   timeBlockTitleClass,
-} from "@/components/public/day-columns";
+  timeWindows,
+} from "@/components/common/time-grid";
+import { ActivityDetail } from "@/components/public/activity-detail";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { CompanyMarks, SpeakerStack } from "@/components/public/schedule-links";
 import { currentAndNext } from "@/components/public/schedule-now";
@@ -38,6 +39,9 @@ interface PositionedItem {
   laneCount: number;
   laneSpan: number;
 }
+/** An hour fits a block's title, time, place and speakers. */
+const HOUR_PX = 96;
+
 export function positionDayItems(
   items: PublicScheduleItem[],
   toY: (t: number) => number,
@@ -184,8 +188,22 @@ export function ScheduleTimeline({
     const wall = instantToWallClock(instant, timezone);
     return Number(wall.slice(11, 13)) + Number(wall.slice(14, 16)) / 60;
   };
-  const startHour = 0;
-  const endHour = 24;
+  // T7: hours with nothing on any shown day fold away.
+  const minuteIn = (key: string, instant: string) =>
+    instantToWallClock(instant, timezone).slice(0, 10) > key ? 24 * 60 : hour(instant) * 60;
+  const axis = timeAxis(
+    timeWindows(
+      visible.flatMap(([key, entries]) =>
+        entries
+          .filter((item) => visibleIds.has(item.id))
+          .map((item) => ({
+            start: hour(item.startsAt) * 60,
+            end: minuteIn(key, item.endsAt),
+          })),
+      ),
+    ),
+    HOUR_PX,
+  );
   const nowHour = hour(new Date(now).toISOString());
   const openItem = (item: PublicScheduleItem) =>
     setSelectedItem(items.find((original) => original.id === item.id) ?? item);
@@ -205,7 +223,7 @@ export function ScheduleTimeline({
     if (scroller.current)
       scroller.current.scrollTop = Math.max(
         0,
-        (hour(new Date(now).toISOString()) - startHour) * HOUR_HEIGHT - 80,
+        axis.offset(hour(new Date(now).toISOString()) * 60) - 80,
       );
   }
   const activeKey = activeDay?.[0];
@@ -213,22 +231,16 @@ export function ScheduleTimeline({
     .flatMap(([, entries]) => entries)
     .find((item) => visibleIds.has(item.id));
   const focusHour = firstMatch ? hour(firstMatch.startsAt) : 8;
+  const focusOffset = axis.offset((focusHour >= 6 ? Math.floor(focusHour) : 8) * 60);
   useEffect(() => {
     if (scroller.current && activeKey && view) {
       // H47: position the calendar's own viewport at daytime without moving the page.
       scroller.current.scrollTop = Math.max(
         0,
-        window.matchMedia("(max-width: 639px)").matches && view === "day"
-          ? 0
-          : (Math.min(
-              Math.max(focusHour >= 6 ? Math.floor(focusHour) : 8, startHour),
-              endHour - 2,
-            ) -
-              startHour) *
-              HOUR_HEIGHT,
+        window.matchMedia("(max-width: 639px)").matches && view === "day" ? 0 : focusOffset,
       );
     }
-  }, [activeKey, view, focusHour]);
+  }, [activeKey, view, focusOffset]);
   if (!activeDay || items.length === 0)
     return (
       <div className="space-y-3">
@@ -280,12 +292,15 @@ export function ScheduleTimeline({
     >
       {renderToolbar ? renderToolbar(controls) : controls}
       <TabsContent value={view}>
-        <DayColumns
-          days={visible.map(([key]) => key)}
-          today={today}
-          nowHour={nowHour}
-          nowLabel={timeFormatter.format(new Date(now))}
-          nowIso={new Date(now).toISOString()}
+        <TimeGrid
+          resources={visible.map(([key]) => ({ key, label: key }))}
+          axis={axis}
+          now={{
+            resource: today,
+            minute: nowHour * 60,
+            label: timeFormatter.format(new Date(now)),
+            iso: new Date(now).toISOString(),
+          }}
           scrollerRef={scroller}
           gridClassName={cn(view === "day" && "hidden sm:grid")}
           above={
@@ -320,7 +335,7 @@ export function ScheduleTimeline({
               </div>
             )
           }
-          renderHeader={(key, index) =>
+          renderHeader={({ key }, index) =>
             view === "day" ? (
               dayHeader
             ) : (
@@ -330,12 +345,12 @@ export function ScheduleTimeline({
               />
             )
           }
-          renderColumn={(key, index) => {
+          renderResource={({ key }, index) => {
             const entries = visible[index][1];
             const toY = (instant: number) => {
               const iso = new Date(instant).toISOString();
               const wall = instantToWallClock(iso, timezone);
-              return ((wall.slice(0, 10) > key ? 24 : hour(iso)) - startHour) * HOUR_HEIGHT;
+              return axis.offset(wall.slice(0, 10) > key ? 24 * 60 : hour(iso) * 60);
             };
             const positioned = positionDayItems(
               entries.filter((item) => visibleIds.has(item.id)),

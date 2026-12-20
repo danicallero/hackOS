@@ -102,7 +102,7 @@ Each row: value → intent → boundary.
 | Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
 - **Radius roles.** `rounded-md` (6 px, `--radius-control`) for inputs, selects, search, filter and every toolbar button, and menu items; `rounded-lg` (8 px) for every content surface, row wash and bubble; `rounded-full` for chips, avatars, dots and the pill buttons of headers and form actions. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
-- **Big numbers.** A metric is a `StatCard`. Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses the StatCard treatment: `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
+- **Big numbers.** Dashboard metrics are a `KpiStrip` (one band of 3–5 figures, no boxes). Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
 - **Selected editor.** The question or field currently being edited is marked by `border-primary/60` plus `ring-1 ring-primary/30`, never a colored left stripe (`border-l-*`). Loading placeholders use `Skeleton`, never hand-rolled `animate-pulse` blocks.
 
 Shared page and section title rows align icons and counters to the visible
@@ -905,7 +905,7 @@ anything else.
 | Inline notice about the surrounding content (error, warning, success) | `Alert` with `variant` `destructive`, `warning` or `success`, plus `AlertTitle`/`AlertDescription`; one tint (`/40` border, `/10` fill) for every tone. Keep the role the situation needs (`role="status"` for non-urgent updates) | Hand-rolled `border-warning/40 bg-warning/10` boxes with their own opacities |
 | Confirm a completed action | Toast (Sileo) | A modal interrupting the flow |
 | Communicate entity status | `StatusBadge` with a `tone` and its dot, or an `icon` replacing the dot (queue states: `QueueStatusBadge`); `StatusDot` is the shared quiet dot/label presentation. Neither needs a pill or outline. | Colored prose, custom pills, badges for static metadata |
-| A dashboard metric | `StatCard` (delta/footer slots for meters/sparklines); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
+| A dashboard metric | `KpiStrip` (each figure links to its filtered list); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
 | Comparative data, sorting, bulk selection | `DataTable<T>` | Custom table markup |
 | Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills, a `SegmentedControl` or bare `TabsList` |
 | Another representation of the same data (Table, Calendar) | `SegmentedControl`, 2–4 options at the toolbar's end | Navigation, on/off settings |

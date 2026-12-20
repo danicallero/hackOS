@@ -460,7 +460,7 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../../docs/ui-
 (the contract; `pnpm check:patterns` enforces its bans). Key components:
 `PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
-`StatCard`, `StatusBadge`, `CountChip`,
+`KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
 `EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,

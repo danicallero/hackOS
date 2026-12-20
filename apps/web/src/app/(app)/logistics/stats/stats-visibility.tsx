@@ -6,10 +6,9 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
-import { PageSection } from "@/components/common/page-section";
+import { Modal } from "@/components/common/modal";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -63,9 +62,17 @@ function panelLabel(
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
+/** H27: which roles see this scope's panels, opened from the page's ⋯ menu. */
+export function StatsVisibility({
+  scopeKey,
+  open,
+  onOpenChange,
+}: {
+  scopeKey: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { language, t } = useLocale();
-  const [open, setOpen] = useState(false);
   const [access, setAccess] = useState<Access[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [panels, setPanels] = useState<string[]>([]);
@@ -210,17 +217,11 @@ export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
   );
 
   return (
-    <PageSection
-      prominent
-      title={t("manageStatisticsVisibility")}
-      action={
-        <Button variant="outline" onClick={() => setOpen((value) => !value)}>
-          {t(open ? "closeStatisticsVisibility" : "manageStatisticsVisibility")}
-        </Button>
-      }
-    >
-      <p className="text-muted-foreground text-pretty text-sm">{t("statisticsVisibilityHint")}</p>
-      {!open ? null : loading ? (
+    <Modal open={open} onOpenChange={onOpenChange} title={t("panelVisibility")} size="lg">
+      <p className="text-muted-foreground mb-4 text-pretty text-sm">
+        {t("statisticsVisibilityHint")}
+      </p>
+      {loading ? (
         <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
           <SpinnerGapIcon className="size-4 animate-spin" aria-hidden="true" />
           {t("loading")}
@@ -385,6 +386,6 @@ export function StatsVisibility({ scopeKey }: { scopeKey: string }) {
           if (roleToRemove) void removeRoleAccess(roleToRemove);
         }}
       />
-    </PageSection>
+    </Modal>
   );
 }

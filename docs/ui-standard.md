@@ -127,6 +127,12 @@ views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
 - `Surface` is the only bordered box, for an independent object (a judging
   pane, a ticket, a scanner, a chart). No box inside a box.
 
+**Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
+
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+
+**Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
+
 **Settings.** `SettingsLayout` (with `SettingsNav`), `AnnotatedSection`,
 `ContextualSaveBar`.
 

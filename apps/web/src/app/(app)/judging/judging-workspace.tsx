@@ -6,20 +6,17 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
-import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
-import { PageState } from "@/components/common/page-state";
-import { PageTitle } from "@/components/common/page-title";
+import { PageHeader } from "@/components/common/page-header";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -41,13 +38,13 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 import { queueErrorToastContent } from "./helpers";
-import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
+import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
-import { JudgingTopBar } from "./judging-top-bar";
+import { IdleStage } from "./judging-stage";
 import { PresentationPanel } from "./presentation-panel";
 import { QueuePanel } from "./queue-panel";
 import { ReviewForm } from "./review-form";
-import { useExpandedTransition, useFocusPreference, useReviewWindow } from "./use-judging-layout";
+import { useFocusPreference, useFocusSidebar, useReviewWindow } from "./use-judging-layout";
 
 function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
   const copy = queueErrorToastContent(
@@ -64,7 +61,8 @@ function showQueueError(t: Translate, err: unknown, fallbackTitle: string) {
   return copy.message;
 }
 
-export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
+export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactNode }) {
+  const isMobile = useIsMobile();
   const { can, me } = useSessionContext();
   const { t } = useLocale();
   const source = useJudgingSource();
@@ -88,8 +86,6 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   const [roomsError, setRoomsError] = useState<{ message: string; retryable: boolean } | null>(
     null,
   );
-  // The API answers 403 to a judge no room or challenge is linked to yet (H36).
-  const [unassigned, setUnassigned] = useState(false);
   const [roomId, setRoomId] = useState<number | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -108,6 +104,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     return true;
   };
   const [actionError, setActionError] = useState<string | null>(null);
+  const [mobileTab, setMobileTab] = useState<"stage" | "queue">("queue");
 
   const activeRoomId = rooms.find((room) => room.id === roomId)?.id ?? rooms[0]?.id ?? null;
 
@@ -175,6 +172,12 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     [challenges, effectiveChallengeId],
   );
 
+  // On a phone the team that just came in is what to look at next.
+  const activeId = roomView.data?.active?.id ?? null;
+  useEffect(() => {
+    if (activeId !== null) setMobileTab("stage");
+  }, [activeId]);
+
   const loadRooms = useCallback(async () => {
     if (!canUse) {
       setRoomsLoading(false);
@@ -182,16 +185,11 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     }
     setRoomsLoading(true);
     setRoomsError(null);
-    setUnassigned(false);
     try {
       const [roomRows, challengeRows] = await Promise.all([api.listRooms(), api.listChallenges()]);
       setRooms(roomRows);
       setChallenges(challengeRows);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setUnassigned(true);
-        return;
-      }
       setRoomsError({
         message: apiErrorText(err, t, t("couldNotLoadQueueSetup")),
         retryable: !(err instanceof ApiError) || err.status === 429 || err.status >= 500,
@@ -320,24 +318,10 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   const focusing = focusMode && canJudge && reviewTarget != null && !windowOpen;
   const lastReviewEntryRef = useRef<QueueEntry | null>(null);
   if (reviewTarget && !windowOpen) lastReviewEntryRef.current = reviewTarget;
-  const formMounted = useExpandedTransition(focusing);
+  useFocusSidebar(focusing);
 
   if (!canUse) {
     return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
-  }
-
-  if (unassigned) {
-    return (
-      <PageState
-        title={t("judgingNoRoomTitle")}
-        description={t("judgingNoRoomDesc")}
-        action={
-          <Button asChild variant="outline">
-            <Link href="/judging/demo">{t("judgingDemoTitle")}</Link>
-          </Button>
-        }
-      />
-    );
   }
 
   const view = roomView.data;
@@ -353,8 +337,6 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     !active &&
     view.called.length + view.next.length === 0 &&
     progressData.waiting + progressData.called + progressData.inProgress === 0;
-  // Beside the queue the project column already says it; stacked, it sits below the fold.
-  const pausedInProject = !active && !isFinished;
   const resumeRoom = () =>
     activeRoomId && mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed"));
 
@@ -363,27 +345,29 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   const closeReview = async () => {
     if (await confirmDiscardUnsavedChanges(reviewEditsAtRisk)) setSelectedReviewEntry(null);
   };
-  const projectPanel = (
+  const entryAction = (
+    entry: QueueEntry,
+    action: Parameters<typeof api.entryAction>[1],
+    body: Record<string, unknown> | undefined,
+    label: string,
+  ) => mutate(`${action}-${entry.id}`, () => api.entryAction(entry.id, action, body), label);
+  const moveToPosition = (entry: QueueEntry, position: number) =>
+    mutate(
+      `move-position-${entry.id}`,
+      () =>
+        api.moveQueueEntryToPosition(entry.id, position, "Judging panel: moved team to position"),
+      t("queueTeamMoved"),
+    );
+  const projectPanel = active && (
     <PresentationPanel
       entry={active}
       challenge={activeChallenge}
-      waitingRoomCount={view?.called.length ?? 0}
-      firstCalledEntry={view?.called[0] ?? null}
-      isPaused={isPaused}
-      isFinished={isFinished}
-      canViewResults={!demo && (canAdmin || Boolean(me?.isSponsorRep))}
       canJudge={canJudge}
-      canOperate={canOperate}
-      canPause={canPause}
       busy={busy}
       preparationSeconds={pace.data?.configuredPreparationSeconds ?? null}
-      presentationSeconds={pace.data?.configuredPresentationSeconds ?? null}
       detailsOpen={focusing}
       onExternalOpen={() => void moveReviewToWindow()}
-      onResume={resumeRoom}
-      onEntryAction={(entry, action, body, label) =>
-        mutate(`${action}-${entry.id}`, () => api.entryAction(entry.id, action, body), label)
-      }
+      onEntryAction={entryAction}
     />
   );
   const renderForm = (entry: QueueEntry) => (
@@ -405,84 +389,88 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   );
   const formEntry = reviewEntry ?? lastReviewEntryRef.current;
 
-  return (
-    // App-like layout: the room selector pins to the top, the queue panel stays
-    // put on the left, and only the right column (project + scoring) scrolls.
-    // At xl we fill the shell from an 8px top inset to the
-    // viewport bottom so the outer page never scrolls. Keep the explicit height
-    // from shrinking inside the flex parent; otherwise the main's bottom padding
-    // leaves a gap below the panels. The negative margin bridges the main's 1.5rem
-    // page padding to that top inset.
-    <div
-      className="flex min-h-0 flex-col gap-5 xl:-mt-4 xl:h-[calc(100svh-1rem)] xl:shrink-0 xl:overflow-hidden"
-      data-wide
-      data-judging-page
-    >
-      {/* The fixed workspace has no room for a PageHeader; the destination still needs its h1
-          (#1176). Below md it shows, beside the sidebar trigger, unless a banner is there. */}
-      <PageTitle title={t(demo ? "judgingDemoTitle" : "judging")} />
-      <h1
-        className={cn(
-          "type-page-title sr-only",
-          !banner &&
-            "max-md:not-sr-only max-md:flex max-md:min-h-(--control-height-compact) max-md:items-center max-md:pl-12 max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title) max-md:group-has-[[data-shell-notice]]/shell:pl-0",
-        )}
-      >
-        {t(demo ? "judgingDemoTitle" : "judging")}
-      </h1>
-      {banner}
-      <JudgingTopBar
-        rooms={rooms}
-        activeRoomId={activeRoomId}
-        roomsLoading={roomsLoading}
-        onSelectRoom={async (id) => {
-          if (await selectReviewEntry(null)) setRoomId(id);
-        }}
-        progress={progress.data}
-        pace={pace.data}
-        challengeId={effectiveChallengeId}
-        judgingForm={
-          view?.challenge
-            ? {
-                title: view.challenge.title,
-                questions: view.challenge.judging_panel_criteria ?? [],
-              }
-            : null
-        }
-        onTimingSaved={refreshLive}
-        canJudge={canJudge}
-        canPause={canPause}
-        canExport={canExport}
-        focusMode={focusMode}
-        onFocusModeChange={changeFocusMode}
-        windowOnLinks={windowOnLinks}
-        onWindowOnLinksChange={changeWindowOnLinks}
-        isPaused={isPaused}
-        busy={busy}
-        onPause={() =>
-          activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
-        }
-        onResume={resumeRoom}
-      />
+  const queueCount = view?.next.length ?? 0;
+  const stage = !view ? null : active ? (
+    focusing && formEntry ? (
+      <div className="grid min-h-0 gap-6 xl:h-full xl:grid-cols-2">
+        <div className="min-h-0 xl:overflow-y-auto">{projectPanel}</div>
+        <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
+      </div>
+    ) : (
+      <div className="space-y-6">
+        {projectPanel}
+        {showForm && formEntry && <div className="min-h-96">{renderForm(formEntry)}</div>}
+      </div>
+    )
+  ) : showForm && reviewEntry ? (
+    <div className="min-h-96 xl:h-full">{renderForm(reviewEntry)}</div>
+  ) : (
+    <IdleStage
+      isPaused={isPaused}
+      isFinished={isFinished}
+      canViewResults={!demo && (canAdmin || Boolean(me?.isSponsorRep))}
+    />
+  );
 
-      {activeRoomId !== null && view && isPaused && (
-        <Alert variant="warning" role="status" className={cn(pausedInProject && "xl:hidden")}>
-          <AlertDescription className="flex items-center justify-between gap-3">
-            {t("roomIsPaused")}
-            {canPause && (
-              <Button
-                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                className="sm:hidden"
-                disabled={busy != null}
-                loading={busy === "pause"}
-                onClick={resumeRoom}
-              >
-                <PlayIcon aria-hidden="true" className="size-4" />
-                {t("resume")}
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
+  const headerActions = (
+    <JudgingHeaderActions
+      hasRoom={activeRoomId !== null && view != null}
+      isPaused={isPaused}
+      canPause={canPause}
+      canJudge={canJudge}
+      canExport={canExport}
+      challengeId={effectiveChallengeId}
+      judgingForm={
+        view?.challenge
+          ? {
+              title: view.challenge.title,
+              questions: view.challenge.judging_panel_criteria ?? [],
+            }
+          : null
+      }
+      focusMode={focusMode}
+      onFocusModeChange={changeFocusMode}
+      windowOnLinks={windowOnLinks}
+      onWindowOnLinksChange={changeWindowOnLinks}
+      busy={busy}
+      onPause={() =>
+        activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
+      }
+      onResume={resumeRoom}
+    />
+  );
+
+  return (
+    // App-like layout at xl: the header and live bar stay put, and the stage and the
+    // rail each scroll on their own, so the outer page never does.
+    <div className="flex min-h-0 flex-col gap-4 xl:flex-1" data-wide data-judging-page>
+      <PageHeader
+        title={t(demo ? "judgingDemoTitle" : "judging")}
+        // Phones keep the room, its state and its menu on one row under the title.
+        nav={
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <JudgingRoomSelect
+              rooms={rooms}
+              activeRoomId={activeRoomId}
+              roomsLoading={roomsLoading}
+              onSelectRoom={async (id) => {
+                if (await selectReviewEntry(null)) setRoomId(id);
+              }}
+            />
+            {isMobile && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
+          </div>
+        }
+        secondaryActions={isMobile ? undefined : headerActions}
+      />
+      {view && (
+        <JudgingLiveBar
+          trailing={demoControls}
+          connected={roomView.connected}
+          progress={progress.data}
+          pace={pace.data}
+          challengeId={effectiveChallengeId}
+          onTimingSaved={refreshLive}
+        />
       )}
 
       {actionError && (
@@ -513,143 +501,113 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
           onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
         />
       ) : activeRoomId === null ? (
-        <div className="flex flex-1 items-center justify-center">
-          <EmptyState title={t("noJudgingRoomsAvailable")} />
-        </div>
+        <p className="text-muted-foreground text-sm">{t("noJudgingRoomsAvailable")}</p>
       ) : !view ? (
-        <div className="flex flex-1 items-center justify-center">
-          <EmptyState title={t("noRoomSelected")} description={t("noRoomSelectedDesc")} />
-        </div>
+        <p className="text-muted-foreground text-sm">{t("noRoomSelected")}</p>
       ) : (
-        // Two-column region fills the remaining height. Left column is a fixed
-        // container whose internal queue list scrolls; right column is the scroll area.
-        <div
-          className={cn(
-            "grid min-h-0 gap-y-5 xl:h-0 xl:flex-1 xl:gap-y-0",
-            "xl:grid-cols-[var(--queue-col)_minmax(0,1fr)_var(--form-col)]",
-            "xl:transition-[grid-template-columns] xl:duration-(--motion-base) xl:ease-(--ease-out) motion-reduce:transition-none",
-          )}
-          style={
-            {
-              "--queue-col": focusing ? "0px" : "380px",
-              "--form-col": focusing ? "35rem" : "0px",
-            } as React.CSSProperties
-          }
-        >
+        <>
+          <div
+            role="tablist"
+            aria-label={t("judging")}
+            className="flex h-10 gap-6 border-b lg:hidden"
+          >
+            {(["queue", "stage"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === tab}
+                onClick={() => setMobileTab(tab)}
+                className={cn(
+                  "-mb-px flex items-center gap-2 border-b-2 text-sm font-medium",
+                  mobileTab === tab
+                    ? "border-foreground text-foreground"
+                    : "text-muted-foreground border-transparent",
+                )}
+              >
+                {tab === "stage" ? t("judgingTeamTab") : t("judgingQueue")}
+                {tab === "queue" && <CountChip>{queueCount}</CountChip>}
+              </button>
+            ))}
+          </div>
           <div
             className={cn(
-              "min-w-0 xl:h-full xl:min-h-0 xl:overflow-hidden",
-              focusing && "max-xl:hidden",
+              "grid min-h-0 gap-8 xl:h-0 xl:flex-1",
+              focusing ? "lg:grid-cols-1" : "lg:grid-cols-[22.5rem_minmax(0,1fr)]",
             )}
           >
-            <div
-              className={cn(
-                "h-full xl:w-[360px] transition-opacity duration-(--motion-base) motion-reduce:transition-none",
-                focusing && "pointer-events-none opacity-0",
-              )}
-            >
-              <QueuePanel
-                view={view}
-                pace={pace.data}
-                canOperate={canOperate}
-                canJudge={canJudge}
-                canAdmin={canAdmin}
-                busy={busy}
-                query={search}
-                results={searchResults}
-                searching={searching}
-                searchDisabled={!effectiveChallengeId}
-                onQuery={setSearch}
-                onManualCall={handleManualCall}
-                onEntryAction={(entry, action, body, label) =>
-                  mutate(
-                    `${action}-${entry.id}`,
-                    () => api.entryAction(entry.id, action, body),
-                    label,
-                  )
-                }
-                onMoveToPosition={(entry, position) =>
-                  mutate(
-                    `move-position-${entry.id}`,
-                    () =>
-                      api.moveQueueEntryToPosition(
-                        entry.id,
-                        position,
-                        "Judging panel: moved team to position",
-                      ),
-                    t("queueTeamMoved"),
-                  )
-                }
-                onAddTop={(entry) =>
-                  mutate(
-                    `move-top-${entry.id}`,
-                    () =>
-                      api.entryAction(entry.id, "move-top", {
-                        reason: "Search: moved to top of queue",
-                      }),
-                    t("teamMovedTop"),
-                  )
-                }
-                onAddWaiting={(entry) =>
-                  activeRoomId &&
-                  mutate(
-                    `add-waiting-${entry.id}`,
-                    () =>
-                      api.entryAction(entry.id, "manual-call", {
-                        targetStatus: "called",
-                        roomId: activeRoomId,
-                        reason: "Search: to waiting room",
-                      }),
-                    t("teamAddedWaiting"),
-                  )
-                }
-                onReEnter={(entry, position) =>
-                  mutate(
-                    `re-enter-${entry.id}-${position}`,
-                    () =>
-                      api.entryAction(entry.id, "re-enter", {
-                        position,
-                        reason: "Recovered from manual search",
-                      }),
-                    t("teamReentered"),
-                  )
-                }
-                onOpenReview={selectReviewEntry}
-              />
-            </div>
-          </div>
-
-          {/* Project column: the project panel and the evaluation form each scroll
-              inside their own container, so every project detail is reachable and
-              every judging question can be answered. */}
-          <div className="min-w-0 xl:h-full xl:min-h-0">
-            {focusMode || !showForm || !formEntry ? (
-              <div className="h-full min-h-0">{projectPanel}</div>
-            ) : (
-              <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-5 xl:h-full xl:grid-rows-[auto_minmax(0,1fr)]">
-                <div className="min-h-0 xl:max-h-[58vh]">{projectPanel}</div>
-                <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
+            {!focusing && (
+              <div
+                className={cn(
+                  "min-w-0 lg:border-r lg:pr-8 xl:h-full xl:min-h-0 xl:overflow-y-auto",
+                  mobileTab !== "queue" && "max-lg:hidden",
+                )}
+              >
+                <QueuePanel
+                  view={view}
+                  pace={pace.data}
+                  isPaused={isPaused}
+                  roomOccupied={active != null}
+                  canOperate={canOperate}
+                  canJudge={canJudge}
+                  canAdmin={canAdmin}
+                  busy={busy}
+                  query={search}
+                  results={searchResults}
+                  searching={searching}
+                  searchDisabled={!effectiveChallengeId}
+                  onQuery={setSearch}
+                  onManualCall={handleManualCall}
+                  onEntryAction={entryAction}
+                  onMoveToPosition={moveToPosition}
+                  onAddTop={(entry) =>
+                    mutate(
+                      `move-top-${entry.id}`,
+                      () =>
+                        api.entryAction(entry.id, "move-top", {
+                          reason: "Search: moved to top of queue",
+                        }),
+                      t("teamMovedTop"),
+                    )
+                  }
+                  onAddWaiting={(entry) =>
+                    activeRoomId &&
+                    mutate(
+                      `add-waiting-${entry.id}`,
+                      () =>
+                        api.entryAction(entry.id, "manual-call", {
+                          targetStatus: "called",
+                          roomId: activeRoomId,
+                          reason: "Search: to waiting room",
+                        }),
+                      t("teamAddedWaiting"),
+                    )
+                  }
+                  onReEnter={(entry, position) =>
+                    mutate(
+                      `re-enter-${entry.id}-${position}`,
+                      () =>
+                        api.entryAction(entry.id, "re-enter", {
+                          position,
+                          reason: "Recovered from manual search",
+                        }),
+                      t("teamReentered"),
+                    )
+                  }
+                  onOpenReview={selectReviewEntry}
+                />
               </div>
             )}
-          </div>
-
-          {/* View project: the form slides in beside the project while a team is
-              in the room and out again once nobody is. */}
-          {focusMode && (
-            <div className="min-w-0 xl:h-full xl:min-h-0 xl:overflow-hidden">
-              {formMounted && formEntry && (
-                <div
-                  className={cn(
-                    "transition-opacity duration-(--motion-base) max-xl:mt-5 xl:h-full xl:w-[35rem] xl:pl-5 motion-reduce:transition-none",
-                    focusing ? "opacity-100" : "opacity-0",
-                  )}
-                >
-                  <div className="min-h-96 xl:h-full xl:min-h-0">{renderForm(formEntry)}</div>
-                </div>
+            <div
+              className={cn(
+                "min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto",
+                mobileTab !== "stage" && "max-lg:hidden",
               )}
+            >
+              {stage}
             </div>
-          )}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

@@ -8,11 +8,14 @@ import { Spinner } from "@/components/common/spinner";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/** First logistics screen a user can open, in priority order. */
+/**
+ * First logistics screen a user can open, in priority order. Overview readers
+ * land on the live dashboard rather than a second copy of its figures (T5).
+ */
 const SCREENS: { href: string; capability: Capability }[] = [
+  { href: "/logistics/stats?tab=during", capability: CAPABILITIES.LOGISTICS_STATS },
   { href: "/logistics/presence", capability: CAPABILITIES.ACCREDIT_SCAN },
   { href: "/logistics/presence", capability: CAPABILITIES.PRESENCE_SCAN },
-  { href: "/logistics/presence", capability: CAPABILITIES.LOGISTICS_STATS },
   { href: "/logistics/activities", capability: CAPABILITIES.ACTIVITY_SCAN },
   { href: "/logistics/rsvps", capability: CAPABILITIES.MEAL_PLANS_EXPORT },
 ];

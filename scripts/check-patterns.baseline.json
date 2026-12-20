@@ -130,7 +130,6 @@
   "apps/web/src/components/common/section-navigation.tsx: banned component import": 1,
   "apps/web/src/components/common/section-navigation.tsx: icon-only Button": 5,
   "apps/web/src/components/common/sponsor-sheet/sheet-table.tsx: raw table import": 1,
-  "apps/web/src/components/common/stat-card.tsx: banned component import": 1,
   "apps/web/src/components/common/version-history-panel.tsx: icon-only Button": 1,
   "apps/web/src/components/common/writing-language-menu.tsx: icon-only Button": 1,
   "apps/web/src/components/exports/export-sensitivity-badge.tsx: banned component import": 1,
