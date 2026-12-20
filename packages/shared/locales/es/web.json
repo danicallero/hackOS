@@ -4883,5 +4883,8 @@
   "helpDeskAlertOwn": "Solo de los retos de {company}",
   "helpDeskAlertSome": "Solo de algunos retos",
   "helpDeskPickChallenges": "Elige los retos",
-  "helpDeskChallengesVisibleNote": "Solo aparecen los retos ya publicados y los ocultos de tu empresa."
+  "helpDeskChallengesVisibleNote": "Solo aparecen los retos ya publicados y los ocultos de tu empresa.",
+  "discardAction": "Descartar",
+  "projectSettingsTitle": "Configuración de proyectos",
+  "certificateSettingsTitle": "Configuración de certificados"
 }

@@ -4883,5 +4883,8 @@
   "helpDeskAlertOwn": "Only from {company}'s challenges",
   "helpDeskAlertSome": "Only from some challenges",
   "helpDeskPickChallenges": "Choose challenges",
-  "helpDeskChallengesVisibleNote": "Only published challenges and your company's hidden ones appear here."
+  "helpDeskChallengesVisibleNote": "Only published challenges and your company's hidden ones appear here.",
+  "discardAction": "Discard",
+  "projectSettingsTitle": "Project settings",
+  "certificateSettingsTitle": "Certificate settings"
 }
