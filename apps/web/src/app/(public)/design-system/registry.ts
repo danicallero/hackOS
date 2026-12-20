@@ -39,6 +39,7 @@ const pattern = (id: string, label: MessageKey, anatomy: MessageKey): DesignSyst
 });
 
 export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
+  foundation("principles", "designSystemFoundationPrinciples"),
   foundation("colour", "designSystemFoundationColour"),
   foundation("spacing", "designSystemFoundationSpacing"),
   foundation("radius", "designSystemFoundationRadius"),
@@ -136,4 +137,4 @@ export const DESIGN_SYSTEM_GROUPS: readonly { id: DesignSystemGroup; title: Mess
   { id: "patterns", title: "designSystemGroupPatterns" },
 ];
 
-export const DEFAULT_ENTRY = "colour";
+export const DEFAULT_ENTRY = "principles";

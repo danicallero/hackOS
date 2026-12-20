@@ -40,6 +40,22 @@ function useThemeKey() {
  * is put on: a CSS property name in camelCase, or a custom property (`--x`).
  * Reading the rendered element keeps the page true to the stylesheet.
  */
+const COLOUR_FUNCTION = /^(color|oklch|oklab|lab|lch|hsl|hwb)\(/;
+
+/** The browser reports modern colour spaces verbatim; a rendered pixel gives the sRGB hex people read. */
+function toHex(value: string): string {
+  if (!COLOUR_FUNCTION.test(value)) return value;
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!context) return value;
+  context.canvas.width = context.canvas.height = 1;
+  context.clearRect(0, 0, 1, 1);
+  context.fillStyle = value;
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+  const hex = [r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("");
+  return a === 255 ? `#${hex}` : `#${hex}${a.toString(16).padStart(2, "0")}`;
+}
+
 export function useComputedValue(prop: string | readonly string[]) {
   const ref = useRef<HTMLDivElement | null>(null);
   const theme = useThemeKey();
@@ -51,11 +67,13 @@ export function useComputedValue(prop: string | readonly string[]) {
     if (!element) return;
     const style = getComputedStyle(element);
     const read = (name: string) =>
-      String(
-        name.startsWith("--")
-          ? style.getPropertyValue(name)
-          : ((style as unknown as Record<string, string>)[name] ?? ""),
-      ).trim();
+      toHex(
+        String(
+          name.startsWith("--")
+            ? style.getPropertyValue(name)
+            : ((style as unknown as Record<string, string>)[name] ?? ""),
+        ).trim(),
+      );
     setValue(key.split(",").map(read).join(" · "));
   }, [key, theme]);
   return [ref, value] as const;

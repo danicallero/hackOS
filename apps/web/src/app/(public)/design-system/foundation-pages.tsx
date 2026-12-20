@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { Code, DocSection, NameCells, Preview, Sample, TokenTable } from "./doc-kit";
+import { Code, DocSection, NameCells, Sample, TokenTable } from "./doc-kit";
 
 const SAMPLE_BOX = "size-8 shrink-0 rounded-control border";
 

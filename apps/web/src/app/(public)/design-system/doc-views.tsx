@@ -180,7 +180,23 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "connection-indicator": CONNECTION_DOC,
 };
 
+import { PRINCIPLE_ANCHORS, PrinciplesPage } from "./foundation-principles";
+
+const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
+  principles: "dsFoundationPrinciplesPurpose",
+  colour: "dsFoundationColourPurpose",
+  spacing: "dsFoundationSpacingPurpose",
+  radius: "dsFoundationRadiusPurpose",
+  shadow: "dsFoundationShadowPurpose",
+  "z-index": "dsFoundationZIndexPurpose",
+  typography: "dsFoundationTypographyPurpose",
+  opacity: "dsFoundationOpacityPurpose",
+  motion: "dsFoundationMotionPurpose",
+  "empty-art": "dsFoundationArtPurpose",
+};
+
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
+  principles: PrinciplesPage,
   colour: ColourPage,
   spacing: SpacingPage,
   radius: RadiusPage,
@@ -219,6 +235,10 @@ export function viewOf(id: string): {
     };
   const Foundation = FOUNDATION_PAGES[id];
   if (Foundation)
-    return { body: <Foundation />, purpose: null, anchors: FOUNDATION_SECTIONS[id] ?? [] };
+    return {
+      body: <Foundation />,
+      purpose: FOUNDATION_PURPOSE[id] ?? null,
+      anchors: id === "principles" ? PRINCIPLE_ANCHORS : (FOUNDATION_SECTIONS[id] ?? []),
+    };
   return null;
 }
