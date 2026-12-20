@@ -15,6 +15,12 @@ vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({ language: "en", t: (key: string) => key }),
 }));
 vi.mock("@/hooks/use-own-company-id", () => ({ useOwnCompanies: () => null }));
+vi.mock("@/lib/session", () => ({
+  useSessionContext: () => ({
+    canAny: (...capabilities: Capability[]) =>
+      capabilities.some((capability) => session.capabilities.includes(capability)),
+  }),
+}));
 // The sidebar's predicate over a stubbed session: gating stays capability-based.
 vi.mock("@/hooks/use-nav-visibility", () => ({
   useNavVisibility: () => (item: NavItem) => {

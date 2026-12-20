@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import Link from "next/link";
@@ -33,6 +34,7 @@ import {
   isOwnCompanyMoved,
   type NavItem,
   PERSONAL_NAV,
+  projectsNavItem,
   readCollapsedGroups,
   WORKSPACES,
   withOwnCompany,
@@ -247,7 +249,9 @@ export function AppSidebar() {
   const ownCompanies = useOwnCompanies();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
-  const userId = useSessionContext().me?.id ?? null;
+  const { me, canAny } = useSessionContext();
+  const userId = me?.id ?? null;
+  const managesProjects = canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   useEffect(() => setCollapsedGroups(readCollapsedGroups(userId)), [userId]);
   const groupProps = (id: string) => ({
@@ -263,9 +267,9 @@ export function AppSidebar() {
 
   const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanies);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
-    items: workspace.items.filter(
-      (item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanies),
-    ),
+    items: workspace.items
+      .filter((item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanies))
+      .map((item) => projectsNavItem(item, managesProjects)),
     workspace,
   })).filter(({ items }) => items.length > 0);
 

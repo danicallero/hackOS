@@ -37,6 +37,7 @@ import { validateFieldOnBlur } from "@/lib/application-validation";
 import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
+import { projectsTitle } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
@@ -53,7 +54,7 @@ export function ProjectEditor({
   staff?: boolean;
 }) {
   const { t, language } = useLocale();
-  const { can } = useSessionContext();
+  const { can, canAny } = useSessionContext();
   const [project, setProject] = useState(initialProject);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -296,7 +297,12 @@ export function ProjectEditor({
       name={name || project.name}
       back={
         staff
-          ? { href: "/projects", label: t("manageProjects") }
+          ? {
+              href: "/projects",
+              label: t(
+                projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT)),
+              ),
+            }
           : { href: "/my-project?view=all", label: t("myProjects") }
       }
       state={

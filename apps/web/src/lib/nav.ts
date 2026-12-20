@@ -188,6 +188,19 @@ export function withOwnCompany(personal: NavItem[], own: OwnCompanies): NavItem[
   return home ? [home, company, ...rest] : [company];
 }
 
+/**
+ * H55: who opens /projects through a company or a room reads those projects;
+ * only project staff (projects:read or projects:edit) manage them.
+ */
+export function projectsTitle(manages: boolean): "manageProjects" | "projects" {
+  return manages ? "manageProjects" : "projects";
+}
+
+/** The sidebar and quick-search entry of /projects, named for who reads it. */
+export function projectsNavItem(item: NavItem, manages: boolean): NavItem {
+  return item.href === "/projects" ? { ...item, title: projectsTitle(manages) } : item;
+}
+
 /** The workspace entry `withOwnCompany` moved to the personal area. */
 export function isOwnCompanyMoved(item: NavItem, own: OwnCompanies): boolean {
   return own !== null && item.href === "/enterprises";

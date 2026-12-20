@@ -7,6 +7,7 @@ import {
   type NavVisibilityContext,
   ownCompanyNavItem,
   PERSONAL_NAV,
+  projectsNavItem,
   readCollapsedGroups,
   visibleNavGroups,
   visibleSubDestinations,
@@ -583,6 +584,19 @@ describe("a representative of one company (H73)", () => {
     expect(ownCompanyNavItem(enterprises, null)).toBe(enterprises);
     const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
     expect(ownCompanyNavItem(profile, 7)).toBe(profile);
+  });
+});
+
+describe("the projects workspace named for its reader (H55)", () => {
+  const projects = WORKSPACES.flatMap((w) => w.items).find((i) => i.href === "/projects")!;
+  it("reads Projects for a representative or room judge, Manage projects for project staff", () => {
+    expect(projectsNavItem(projects, false).title).toBe("projects");
+    expect(projectsNavItem(projects, true).title).toBe("manageProjects");
+  });
+
+  it("leaves other items alone", () => {
+    const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
+    expect(projectsNavItem(profile, false)).toBe(profile);
   });
 });
 

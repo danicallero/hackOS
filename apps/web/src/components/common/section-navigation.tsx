@@ -26,6 +26,7 @@ import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
+import { projectsTitle } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +58,7 @@ function ProjectsNavigation() {
       ? [
           {
             href: "/projects",
-            label: t("manageProjects"),
+            label: t(projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
             current: pathname.startsWith("/projects"),
           },
         ]
@@ -133,20 +134,23 @@ export function ProjectsSectionHeader({
   management?: boolean;
 }) {
   const { t } = useLocale();
-  const { status } = useSessionContext();
+  const { status, canAny } = useSessionContext();
   const pathname = usePathname();
   const galleryRecord = pathname.startsWith("/gallery");
+  const workspaceTitle = projectsTitle(
+    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT),
+  );
   const authenticated = status === "authenticated";
   const backHref = management ? "/projects" : galleryRecord ? "/gallery" : "/my-project?view=all";
   const backLabel = t(
-    management ? "manageProjects" : galleryRecord ? "projectGallery" : "myProjects",
+    management ? workspaceTitle : galleryRecord ? "projectGallery" : "myProjects",
   );
   return (
     <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
       <PageHeader
         title={
           recordName ??
-          t(management ? "manageProjects" : authenticated ? "projects" : "projectGallery")
+          t(management ? workspaceTitle : authenticated ? "projects" : "projectGallery")
         }
         context={recordName ? <BackLink href={backHref} label={backLabel} /> : undefined}
         state={recordState}
