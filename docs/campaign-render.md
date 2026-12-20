@@ -45,7 +45,7 @@ pnpm --filter @hackos/render render \
   --out renders/story.mp4
 ```
 
-It prints the result as JSON and exits non-zero with the reason when the request is
+It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.

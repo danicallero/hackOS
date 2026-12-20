@@ -65,12 +65,15 @@ export const hyperframesEngine: RenderEngine = {
   },
 };
 
-/** Progress goes straight to the terminal: a render can take minutes and must show it. */
+/**
+ * Progress goes to stderr: a render can take minutes and must show it, while stdout
+ * carries only the JSON result for whoever runs the command.
+ */
 function run(args: string[], signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [binPath, ...args], {
       env: { ...process.env, HYPERFRAMES_NO_TELEMETRY: "1" },
-      stdio: ["ignore", "inherit", "inherit"],
+      stdio: ["ignore", process.stderr, process.stderr],
       signal,
     });
     child.on("error", (error) => {
