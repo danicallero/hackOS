@@ -354,7 +354,7 @@ function StaffEditForm({
                 <FormItem>
                   <FormLabel>{t("staffNotesLabel")}</FormLabel>
                   <FormControl>
-                    <Textarea rows={3} placeholder={t("internalNotesPlaceholder")} {...field} />
+                    <Textarea rows={3} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

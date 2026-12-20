@@ -303,13 +303,12 @@ describe("PublicProfileCard", () => {
     expect(api.put).not.toHaveBeenCalled();
   });
 
-  it("says what where-to-find-you is for", async () => {
+  it("explains where-to-find-you by its label and an example, without a helper line", async () => {
     vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
     await render(<PublicProfileCard />);
     const input = byLabel("publicProfileLocation") as HTMLInputElement;
     expect(input.placeholder).toBe("publicProfileLocationPlaceholder");
-    const hint = document.getElementById(input.getAttribute("aria-describedby") ?? "");
-    expect(hint?.textContent).toBe("publicProfileLocationHint");
+    expect(input.getAttribute("aria-describedby") ?? "").not.toMatch(/hint/i);
   });
 
   it("stays hidden without event access", async () => {

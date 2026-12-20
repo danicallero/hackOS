@@ -142,12 +142,7 @@ export default function UserProfilePage() {
           {canCertificates ? <CertificatesPanel staffUserId={user.id} /> : null}
           <details className="group rounded-lg border">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-lg p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:p-5">
-              <div className="min-w-0">
-                <h2 className="type-section-title text-balance">{t("activityPasses")}</h2>
-                <p className="text-muted-foreground mt-1 text-pretty text-sm">
-                  {t("activityPassesProjectionDesc")}
-                </p>
-              </div>
+              <h2 className="type-section-title text-balance">{t("activityPasses")}</h2>
               <CaretDownIcon
                 className="text-muted-foreground mt-1 size-5 shrink-0 transition-transform group-open:rotate-180"
                 aria-hidden="true"

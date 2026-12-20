@@ -39,7 +39,7 @@ import { invalidateServerState } from "@/lib/server-state";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { UserDetail } from "@/lib/types";
-import { fullName, roleDisplayName } from "./shared";
+import { fullName } from "./shared";
 import { UserPhoto } from "./user-photo";
 
 export function ProfileHeader({
@@ -108,9 +108,11 @@ export function ProfileHeader({
             <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
               {user.emailVerified ? t("verified") : t("unverified")}
             </StatusBadge>
-            <span className="text-muted-foreground text-sm">
-              {t("colRole")}: {roleDisplayName(user.visibleRoleName, t)}
-            </span>
+            {user.visibleRoleName && (
+              <span className="text-muted-foreground text-sm">
+                {t("colRole")}: {user.visibleRoleName}
+              </span>
+            )}
             {user.badgeId && (
               <span className="text-muted-foreground font-mono text-xs">
                 {t("badgeIdInline", { id: user.badgeId })}
