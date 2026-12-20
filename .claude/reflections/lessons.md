@@ -1499,3 +1499,9 @@ Promoted-To: `docs/DESIGN.md` § Lists that open (select, menu, combobox)
 Status: promoted
 Date: 2026-12-20
 Promoted-To: `docs/DESIGN.md` § Side-by-side columns share one baseline (hard rule)
+
+## [R58] The page never resizes by itself, and a boundary is drawn once
+
+Status: promoted
+Date: 2026-12-20
+Promoted-To: `docs/DESIGN.md` § Stable page height and single frames (hard rule)

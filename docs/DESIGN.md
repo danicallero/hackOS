@@ -719,6 +719,34 @@ rules in a running browser, in each state, and keep a Playwright check
 (`e2e/browser/company-section-alignment.spec.ts` and the password fields in
 `e2e/browser/settings-layout.spec.ts` are the models).
 
+### Stable page height and single frames (hard rule)
+
+The page never resizes by itself after first paint; only a user action may
+change its height.
+
+- **Late arrivals reserve their room.** Anything that resolves after the
+  surrounding content (a second fetch, a status line, a header action, a
+  stale-data or error notice, a count) renders its slot from the first frame:
+  a skeleton or disabled control in the real geometry, `min-h-*` on an empty
+  live region (`SaveStatus` keeps `min-h-4`), or a position that is out of
+  flow. Never mount it in normal flow above content that is already visible.
+- **Skeletons match what they replace**: same row height (including two-line
+  rows), same count of rows and sections, same toolbar and pager. A bare
+  `Spinner` stands in for content only inside a control or a region that has
+  its own fixed height. `SectionRecords` takes `skeletonRows`.
+- **One frame, fixed shape.** Media keeps one aspect ratio (`aspect-video`,
+  `aspect-[4/3]`); never resize a frame to the loaded image. Reloading after a
+  save keeps the form and scroll in place (`load(false)`); only the first
+  load replaces the page.
+- **A background failure is not a layout event.** An error that arrives
+  without user action is reported where it does not move content (toast, or a
+  slot reserved for it), not inserted above the page.
+- **One boundary between neighbours.** A bordered box is never inside another
+  bordered box (§3). Two adjacent elements share one hairline: a `divide-y`
+  list or a last row inside a frame does not also carry `border-b`, and a
+  section's `border-t` does not stack on the previous section's `border-b`.
+  A disclosure inside a card is open with a top hairline, not a second box.
+
 ### Form builders and selection groups
 
 A builder distinguishes ownership from presentation: a section bounds its
@@ -1932,7 +1960,8 @@ Every UI change, web or mobile:
 - References its Hxx stories; supports capability *combinations*, not fixed
   roles.
 - Covers loading, empty, error, success, disabled, and permission-denied
-  states.
+  states, and none of them changes the page height after first paint (§4b
+  Stable page height and single frames).
 - Provides keyboard, focus, accessible-name, and announcement behavior.
 - Updates Spanish, Galician, and English together.
 - Uses shared tokens and primitives — extends the shared layer rather than
