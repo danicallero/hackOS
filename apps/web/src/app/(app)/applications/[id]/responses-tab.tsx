@@ -1215,6 +1215,7 @@ export function ResponsesTab({
         }
         empty={{
           title: t("noResponsesTitle"),
+          art: "document",
           description: filtersActive ? t("noResponsesMatchFilterDesc") : t("noResponsesInViewDesc"),
         }}
         filteredEmpty={{

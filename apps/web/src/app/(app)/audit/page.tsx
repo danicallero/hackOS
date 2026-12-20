@@ -313,6 +313,7 @@ export default function AuditPage() {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesTitle"),
+          art: "history",
           description: hasFilters ? t("noEntriesMatchFilters") : t("sensitiveActionsAppearDesc"),
         }}
         filteredEmpty={{ active: hasFilters, onClear: clearFilters }}

@@ -200,6 +200,7 @@ export default function ApplicationsPage() {
           }}
           empty={{
             title: t("noApplicationFormsYet"),
+            art: "document",
             action: canManage ? (
               <Button asChild>
                 <Link href="/applications/new">

@@ -138,7 +138,9 @@ export function HoursEditor({
             setDialog({ editing: window });
           }}
         />
-        {!schedule.windows.length ? <EmptyState inline title={t("helpDeskHoursEmpty")} /> : null}
+        {!schedule.windows.length ? (
+          <EmptyState art="clock" inline title={t("helpDeskHoursEmpty")} />
+        ) : null}
       </div>
       {error && !dialog ? (
         <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />

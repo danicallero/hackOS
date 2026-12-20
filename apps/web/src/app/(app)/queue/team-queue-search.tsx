@@ -270,7 +270,7 @@ export function TeamQueueSearch({
           ) : error ? (
             <p className="text-destructive text-sm">{error}</p>
           ) : memberships.length === 0 ? (
-            <EmptyState inline title={t("queueTeamNoQueues")} />
+            <EmptyState art="list" inline title={t("queueTeamNoQueues")} />
           ) : (
             <div className="divide-border divide-y rounded-control border">
               {memberships.map((entry) => {

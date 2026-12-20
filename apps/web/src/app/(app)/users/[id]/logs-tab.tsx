@@ -112,6 +112,7 @@ export function LogsTab({ userId }: { userId: number }) {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesYet"),
+          art: "history",
           description: filtered ? t("noEntriesMatchFilters") : undefined,
         }}
         filteredEmpty={{

@@ -66,7 +66,7 @@ export function GrantRulesOverview() {
       {loading ? (
         <Spinner className="size-5" />
       ) : filtered.length === 0 ? (
-        <EmptyState inline title={t("noGrantRulesYetTitle")} />
+        <EmptyState art="shield" inline title={t("noGrantRulesYetTitle")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y">
           {filtered.map((rule) => (

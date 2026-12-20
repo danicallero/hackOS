@@ -291,7 +291,7 @@ export function ScheduleCalendar({
         </p>
       )}
       {rowDays.length === 0 ? (
-        <EmptyState inline title={t("noScheduleItemsYet")} />
+        <EmptyState art="calendar" inline title={t("noScheduleItemsYet")} />
       ) : (
         <fieldset
           aria-label={t("scheduleCalendar")}

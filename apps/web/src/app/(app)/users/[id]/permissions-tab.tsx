@@ -119,7 +119,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
           />
         )}
         {user.roles.length === 0 ? (
-          <EmptyState inline title={t("noRolesForUser")} />
+          <EmptyState art="shield" inline title={t("noRolesForUser")} />
         ) : (
           <ul className="divide-y divide-border/60">
             {user.roles.map((r) => (
@@ -151,7 +151,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
 
       <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
-          <EmptyState inline title={t("noCapabilities")} />
+          <EmptyState art="shield" inline title={t("noCapabilities")} />
         ) : (
           <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
@@ -247,7 +247,7 @@ function EnterpriseMemberships({
       ) : enterprises === null ? (
         <Spinner className="size-4" />
       ) : enterprises.length === 0 ? (
-        <EmptyState inline title={t("noEnterpriseAffiliations")} />
+        <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
       ) : (
         <ul className="flex flex-wrap gap-2">
           {enterprises.map((e) => (

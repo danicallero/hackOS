@@ -374,7 +374,11 @@ export function ScheduleTimeline({
                       />
                     ))
                 ) : (
-                  <EmptyState title={emptyTitle ?? t("schedulePending")} className="py-10" />
+                  <EmptyState
+                    art="calendar"
+                    title={emptyTitle ?? t("schedulePending")}
+                    className="py-10"
+                  />
                 )}
               </div>
             )

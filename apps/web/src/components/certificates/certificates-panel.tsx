@@ -221,7 +221,7 @@ export function CertificatesPanel({
           </section>
         ))
       ) : rows.length === 0 ? (
-        <EmptyState inline title={t("certificatesNone")} />
+        <EmptyState inline art="diploma" title={t("certificatesNone")} />
       ) : (
         <ul className="divide-border/60 divide-y">
           {rows.map((type) => {

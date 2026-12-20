@@ -7,6 +7,7 @@ import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { CountChip } from "@/components/common/count-chip";
+import { EMPTY_ART_KINDS, EmptyArt } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormActions } from "@/components/common/form-actions";
 import { FieldRow, FormRowsVariant, SwitchRow } from "@/components/common/form-rows";
@@ -246,6 +247,17 @@ function StatesSection() {
           title={t("noResultsLabel")}
           action={<Button variant="outline">{t("clearFilters")}</Button>}
         />
+        <ul
+          className="col-span-full grid grid-cols-3 gap-6 sm:grid-cols-5 lg:grid-cols-9"
+          aria-hidden="true"
+        >
+          {EMPTY_ART_KINDS.map((kind) => (
+            <li key={kind} className="flex flex-col items-center gap-1 text-xs">
+              <EmptyArt kind={kind} className="h-20 w-28" />
+              {kind}
+            </li>
+          ))}
+        </ul>
         <div className="space-y-2" aria-hidden="true">
           {Array.from({ length: 3 }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows

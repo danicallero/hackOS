@@ -97,6 +97,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
   if (error) {
     return (
       <EmptyState
+        art="warning"
         title={t("projectsCouldNotLoad")}
         description={error}
         action={

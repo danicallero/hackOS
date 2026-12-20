@@ -245,7 +245,7 @@ export function RoleEditor({
         </div>
         {groups.length === 0 ? (
           <EmptyState
-            art="search"
+            art="none"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={() => setCapQuery("")}>
@@ -630,7 +630,7 @@ function MembersPanel({
         </div>
       )}
       {role.memberIds.length === 0 ? (
-        <EmptyState inline title={t("noMembersYetPeriod")} />
+        <EmptyState art="people" inline title={t("noMembersYetPeriod")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y border-border/60">
           {!disabled && role.memberIds.length > 1 && (

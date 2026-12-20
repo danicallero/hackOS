@@ -17,7 +17,7 @@ describe("object views (object-first IA, H8)", () => {
 
   it("falls back to the first allowed view, or none", () => {
     const rsvp = allowedViews(PROGRAMME_VIEWS, holding(CAPABILITIES.MEAL_PLANS_EXPORT));
-    expect(resolveView(rsvp, null)?.id).toBe("rsvp");
+    expect(resolveView(rsvp, null)?.id).toBe("diets");
     expect(resolveView(allowedViews(PROGRAMME_VIEWS, holding()), "rsvp")).toBeUndefined();
   });
 

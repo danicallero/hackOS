@@ -49,7 +49,7 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
             />
           </div>
         ) : error ? (
-          <EmptyState className="h-full" title={t("draftPreviewUnavailable")} />
+          <EmptyState art="warning" className="h-full" title={t("draftPreviewUnavailable")} />
         ) : (
           <Skeleton className="h-full w-full rounded-none" />
         )}

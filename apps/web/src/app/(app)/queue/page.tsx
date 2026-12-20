@@ -144,6 +144,7 @@ export default function QueueOperationsPage() {
       <PageLayout>
         <PageHeader title={t("queueOperations")} />
         <EmptyState
+          art="warning"
           title={t("couldNotLoadQueueOps")}
           description={errorText(roomViews.error, t, t("tryAgain"))}
         />

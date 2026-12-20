@@ -183,7 +183,7 @@ export function ApplicationFileViewer({
         {file.preview === "empty" ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
             <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <EmptyState inline title={t("noFileUploadedPeriod")} />
+            <EmptyState art="document" inline title={t("noFileUploadedPeriod")} />
           </div>
         ) : !laidOut ? (
           <div className="min-h-64" />

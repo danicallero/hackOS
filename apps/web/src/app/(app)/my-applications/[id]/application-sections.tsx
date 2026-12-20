@@ -92,7 +92,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   const { t } = useLocale();
   const entries = Object.entries(responses);
   if (entries.length === 0) {
-    return <EmptyState inline title={t("noAnswersSaved")} />;
+    return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   }
   return (
     <dl className="divide-y divide-border/60">
@@ -131,7 +131,7 @@ export function ApplicationAnswers({
       fields: group.fields.filter((field) => hasAnswer(values[field.key])),
     }))
     .filter((group) => group.fields.length > 0);
-  if (groups.length === 0) return <EmptyState inline title={t("noAnswersSaved")} />;
+  if (groups.length === 0) return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   return (
     <div className="space-y-6">
       {groups.map((group, i) => (

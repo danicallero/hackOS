@@ -252,7 +252,7 @@ export function RequestTable({
       empty={
         filtered ? (
           <EmptyState
-            art="search"
+            art="none"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={clear}>
@@ -400,7 +400,7 @@ export function RequestDetail({
           <p className="text-muted-foreground text-sm">{t("helpDeskSponsorPreferred")}</p>
         ) : null}
         {request.status === "open" && request.routing === "none" && request.viewer.canCancel ? (
-          <EmptyState inline title={t("helpDeskNoAudience")} />
+          <EmptyState art="list" inline title={t("helpDeskNoAudience")} />
         ) : null}
         {request.status === "open" && request.routing === "fallback" ? (
           <p className="text-muted-foreground text-sm">{t("helpDeskFallback")}</p>

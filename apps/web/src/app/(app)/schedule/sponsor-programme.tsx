@@ -132,7 +132,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
       <div className="min-w-0 space-y-10">
         {instructions.notice}
         {data.slots.length === 0 ? (
-          <EmptyState title={t("sponsorNoHours")} />
+          <EmptyState art="clock" title={t("sponsorNoHours")} />
         ) : (
           <SponsorHours
             slots={data.slots}

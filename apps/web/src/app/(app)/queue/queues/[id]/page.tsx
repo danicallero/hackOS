@@ -149,7 +149,7 @@ export default function QueueDetailPage() {
     return (
       <div className="space-y-6">
         <BackLink href="/queue?tab=queues" label={t("judgingQueues")} />
-        <EmptyState title={t("queueNotFound")} />
+        <EmptyState art="warning" title={t("queueNotFound")} />
       </div>
     );
   }
@@ -298,7 +298,7 @@ export default function QueueDetailPage() {
             </div>
           ) : filteredEntries.length === 0 ? (
             <EmptyState
-              art="search"
+              art="none"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setSearch("")}>
@@ -492,7 +492,9 @@ export default function QueueDetailPage() {
                 aria-label={t("rooms")}
                 disabled={roomsBusy}
               />
-              {roomIds.length === 0 && <EmptyState inline title={t("noRoomServingQueue")} />}
+              {roomIds.length === 0 && (
+                <EmptyState art="list" inline title={t("noRoomServingQueue")} />
+              )}
             </div>
           </PageSection>
         </div>

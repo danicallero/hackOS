@@ -105,7 +105,7 @@ export function PeopleTab() {
             ? { message: errorMessage(error, t, t("couldNotLoadPeople")), onRetry: reload }
             : undefined
         }
-        empty={{ title: t("noPeopleYet") }}
+        empty={{ title: t("noPeopleYet"), art: "people" }}
       />
       <RangePager offset={offset} pageSize={PAGE_SIZE} total={total} onOffsetChange={setOffset} />
     </div>

@@ -39,7 +39,7 @@ export function KpiStrip({
       aria-label={label}
       data-slot="kpi-strip"
       className={cn(
-        "-mt-4 grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1",
+        "grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1",
         className,
       )}
     >

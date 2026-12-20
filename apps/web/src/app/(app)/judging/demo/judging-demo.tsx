@@ -79,6 +79,7 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
   if (judgingForm === null)
     return (
       <EmptyState
+        art="warning"
         title={t("judgingDemoFormGone")}
         description={t("judgingDemoFormGoneDesc")}
         action={

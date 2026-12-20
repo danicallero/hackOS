@@ -1095,7 +1095,11 @@ Loading / empty / error:
   spacing carry the hierarchy. The one exception is `art`: a page or panel whose
   whole content is the empty state may show one `EmptyArt` doodle (original
   hand-drawn line art, never brand artwork) and is then centred in the room
-  left; inline and in-section empties stay without art. Say what is actually the case ("No applicant has
+  left; inline and in-section empties show the same doodle at a smaller size. Every
+  kind lives in `empty-art.tsx`, is drawn with two stroke weights only (2.8 main, 2.2
+  detail) and is listed live in the design-system page's States section. Pick the
+  closest existing kind before drawing a new one; the generic no-results kind is
+  `none`, and `filters` is for a list emptied by active filters. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
   dashed outline. A section that is empty under its own heading (landing and

@@ -335,6 +335,7 @@ function PublicPageContent({
         ) : (
           <EmptyState
             className="mt-6"
+            art="calendar"
             title={schedule.length ? t("scheduleNoUpcoming") : t("schedulePending")}
           />
         )}
@@ -357,7 +358,7 @@ function PublicPageContent({
             ))}
           </div>
         ) : (
-          <EmptyState inline className="mt-6" title={t("challengesPending")} />
+          <EmptyState art="trophy" inline className="mt-6" title={t("challengesPending")} />
         )}
         <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
           <Link href="/gallery">
@@ -381,7 +382,7 @@ function PublicPageContent({
             className="mt-6 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
           />
         ) : (
-          <EmptyState inline className="mt-6" title={t("sponsorsPending")} />
+          <EmptyState art="shop" inline className="mt-6" title={t("sponsorsPending")} />
         )}
       </section>
 

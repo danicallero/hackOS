@@ -240,7 +240,7 @@ export function DuplicatesTab({
                 }
               : undefined
           }
-          empty={{ title: t("duplicateNoneTitle") }}
+          empty={{ title: t("duplicateNoneTitle"), art: "list" }}
           pageSize={25}
         />
       </section>

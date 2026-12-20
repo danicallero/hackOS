@@ -167,7 +167,7 @@ function PermissionsPageContent() {
       {trashLoading ? (
         <Spinner className="size-5" />
       ) : deletedRoles.length === 0 ? (
-        <EmptyState inline title={t("noDeletedRoles")} />
+        <EmptyState art="shield" inline title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y">
           {deletedRoles.map((r) => (

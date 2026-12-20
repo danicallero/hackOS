@@ -683,7 +683,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
       ) : (
         <div className="space-y-4">
           {winners.length === 0 ? (
-            <EmptyState title={t("noWinnersSetTitle")} />
+            <EmptyState art="trophy" title={t("noWinnersSetTitle")} />
           ) : (
             <ul className="divide-border divide-y">
               {winners.map((winner) => (

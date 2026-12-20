@@ -489,36 +489,36 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       <PageHeader
         title={t("enterprises")}
         nav={nav}
-        state={
-          stands.length > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {t("standsScannableCount", { count: scannable.length, total: stands.length })}
-            </span>
-          ) : undefined
-        }
         secondaryActions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t("moreActions")}
-                variant="outline"
-                loading={bulkBusy === "zip" || bulkBusy === "csv"}
-                disabled={bulkBusy !== null}
-              >
-                <DotsThreeIcon aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
-                <FileZipIcon aria-hidden="true" />
-                {t("standsDownloadAllQr")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
-                <FileCsvIcon aria-hidden="true" />
-                {t("standsExportCodes")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <>
+            {stands.length > 0 && (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {t("standsScannableCount", { count: scannable.length, total: stands.length })}
+              </span>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label={t("moreActions")}
+                  variant="outline"
+                  loading={bulkBusy === "zip" || bulkBusy === "csv"}
+                  disabled={bulkBusy !== null}
+                >
+                  <DotsThreeIcon aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
+                  <FileZipIcon aria-hidden="true" />
+                  {t("standsDownloadAllQr")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
+                  <FileCsvIcon aria-hidden="true" />
+                  {t("standsExportCodes")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         }
         primaryAction={
           isMobile ? (
@@ -605,7 +605,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           error={
             loadError && !hasLoaded.current ? { message: loadError, onRetry: load } : undefined
           }
-          empty={{ title: t("noEnterprisesYetTitle") }}
+          empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
           filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
         />
       </div>

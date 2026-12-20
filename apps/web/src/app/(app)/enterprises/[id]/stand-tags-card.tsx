@@ -256,7 +256,7 @@ export function StandTagsCard({
       <SectionRecords
         query={{ data: tags, error: loadError, refetch: load }}
         failure={t("standTagsCouldNotLoad")}
-        empty={<EmptyState inline className="py-3" title={t("standTagsEmpty")} />}
+        empty={<EmptyState art="list" inline className="py-3" title={t("standTagsEmpty")} />}
       >
         {(rows) => (
           <RowList>

@@ -114,7 +114,7 @@ export function ReviewList({
       {loading && items.length === 0 ? (
         <Spinner className="size-5" />
       ) : items.length === 0 ? (
-        failed.length === 0 && <EmptyState inline title={t("nothingToReview")} />
+        failed.length === 0 && <EmptyState art="list" inline title={t("nothingToReview")} />
       ) : (
         <SplitView
           label={t("toReview")}
@@ -135,7 +135,7 @@ export function ReviewList({
           empty={
             <EmptyState
               inline
-              art="search"
+              art="none"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => search.setValue("")}>

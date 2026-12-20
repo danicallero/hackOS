@@ -233,6 +233,7 @@ export default function ApplicationDetailPage() {
     return (
       <div className="space-y-6">
         <EmptyState
+          art="warning"
           title={t("formNotFound")}
           description={
             formError

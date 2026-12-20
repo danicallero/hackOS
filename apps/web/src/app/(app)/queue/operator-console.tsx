@@ -137,7 +137,7 @@ export function QueueOperatorConsole({
   return (
     <div className="flex flex-col gap-6">
       <LiveBar
-        className="-mt-4 flex-wrap"
+        className="flex-wrap"
         connected={connected}
         action={
           <>

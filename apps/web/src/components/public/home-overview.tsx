@@ -72,14 +72,14 @@ export function HomeOverview({
             ))}
           </div>
         ) : (
-          <EmptyState inline title={t("challengesPending")} />
+          <EmptyState art="trophy" inline title={t("challengesPending")} />
         )}
       </PageSection>
       <PageSection prominent title={t("sponsors")}>
         {sponsors.length ? (
           <SponsorGrid sponsors={sponsors} />
         ) : (
-          <EmptyState inline title={t("sponsorsPending")} />
+          <EmptyState art="shop" inline title={t("sponsorsPending")} />
         )}
       </PageSection>
       {collaborators.length > 0 && (

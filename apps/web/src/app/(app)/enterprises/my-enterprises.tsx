@@ -41,7 +41,7 @@ export function MyEnterprises() {
       </div>
     );
   } else if (data.length === 0) {
-    body = <EmptyState title={t("noEnterpriseAssigned")} />;
+    body = <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
   } else {
     body = (
       <div className="max-w-(--page-width-reading)">

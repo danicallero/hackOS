@@ -637,6 +637,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
           error={loadError ? { message: loadError, onRetry: () => reloadUsers() } : undefined}
           empty={{
             title: t("noUsersYet"),
+            art: "people",
           }}
           filteredEmpty={{ active: hasFilters, onClear: clearUserFilters }}
         />

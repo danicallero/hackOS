@@ -23,7 +23,8 @@ export function ProgrammeView({
     case "attendance":
       return <AttendanceView nav={nav} />;
     case "rsvp":
-      return <RsvpView nav={nav} />;
+    case "diets":
+      return <RsvpView nav={nav} view={view} />;
     case "talks":
       return (
         <PageLayout>
@@ -52,19 +53,12 @@ function AttendanceView({ nav }: { nav: React.ReactNode }) {
 }
 
 /** Who comes to what (logistics:stats) and what they can eat (meal-plans:export) (H27, H59). */
-function RsvpView({ nav }: { nav: React.ReactNode }) {
+function RsvpView({ nav, view }: { nav: React.ReactNode; view: "rsvp" | "diets" }) {
   const { t } = useLocale();
-  const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
-  const canDiets = useCan(CAPABILITIES.MEAL_PLANS_EXPORT);
   return (
     <PageLayout>
       <PageHeader title={t("workspaceProgramme")} nav={nav} />
-      <AttendancePanel
-        views={[
-          ...(canStats ? (["rsvp"] as const) : []),
-          ...(canDiets ? (["diets"] as const) : []),
-        ]}
-      />
+      <AttendancePanel views={[view]} />
     </PageLayout>
   );
 }

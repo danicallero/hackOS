@@ -64,6 +64,7 @@ export default function AuditEntryPage() {
     return (
       <div className="space-y-6">
         <EmptyState
+          art="warning"
           title={t("auditEntryNotFound")}
           description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
         />
@@ -252,7 +253,7 @@ export default function AuditEntryPage() {
         </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
-        <EmptyState inline title={t("auditNoChangeDetails")} />
+        <EmptyState art="history" inline title={t("auditNoChangeDetails")} />
       )}
 
       {!diff && (row.before != null || row.after != null) && (

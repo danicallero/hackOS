@@ -76,7 +76,7 @@ export function OpenSessions({
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
         error={sessionsError}
-        empty={{ title: t("noOpenSessions") }}
+        empty={{ title: t("noOpenSessions"), art: "clock" }}
       />
     </section>
   );

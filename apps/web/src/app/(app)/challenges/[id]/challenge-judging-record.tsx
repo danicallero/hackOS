@@ -113,7 +113,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
               }
             : undefined
         }
-        empty={{ title: t("noReviewsYet") }}
+        empty={{ title: t("noReviewsYet"), art: "list" }}
       />
     </PageSection>
   );

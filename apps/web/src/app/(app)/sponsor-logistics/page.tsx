@@ -64,7 +64,7 @@ function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
       />
     );
   }
-  if (data.length === 0) return <EmptyState title={t("noEnterpriseAssigned")} />;
+  if (data.length === 0) return <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
   if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;

@@ -196,6 +196,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       <PageLayout>
         <BackLink href="/users" label={t("users")} />
         <EmptyState
+          art="warning"
           title={t("userNotFoundTitle")}
           description={
             error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")

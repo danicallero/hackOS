@@ -97,7 +97,7 @@ export function VersionHistoryPanel({
         ) : loading ? (
           <Spinner className="size-5" />
         ) : !entries?.length ? (
-          <EmptyState title={t("noVersionsYetTitle")} />
+          <EmptyState art="history" title={t("noVersionsYetTitle")} />
         ) : (
           <ol className="divide-border divide-y">
             {entries.map((entry) => (

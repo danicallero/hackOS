@@ -133,13 +133,14 @@ export function ApplicationTab({ userId }: { userId: number }) {
   if (state === "error" || !rows) {
     return (
       <EmptyState
+        art="warning"
         title={t("couldNotLoadApplicationsTitle")}
         description={t("applicationsUnavailable")}
       />
     );
   }
   if (rows.length === 0) {
-    return <EmptyState title={t("noApplicationsYet")} />;
+    return <EmptyState art="list" title={t("noApplicationsYet")} />;
   }
   return (
     <PageSection prominent title={t("applications")}>

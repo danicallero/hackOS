@@ -11,7 +11,23 @@ export type EmptyArtKind =
   | "stop"
   | "scanQr"
   | "scanNfc"
-  | "shop";
+  | "shop"
+  | "clock"
+  | "envelope"
+  | "diploma"
+  | "chart"
+  | "none"
+  | "megaphone"
+  | "bell"
+  | "document"
+  | "trophy"
+  | "shield"
+  | "link"
+  | "ticket"
+  | "warning"
+  | "star"
+  | "history"
+  | "filters";
 
 /**
  * Loose, hand-drawn line doodles for empty states (docs/DESIGN.md §6): wobbly
@@ -50,7 +66,7 @@ const HAND_ON_PHONE = (
       <path
         d="M52 8h24c4 0 6 2 6 6v36c0 4-2 6-6 6H52c-4 0-6-2-6-6V14c0-4 2-6 6-6z"
         transform="translate(3 3)"
-        strokeWidth="2"
+        strokeWidth="2.2"
       />
       <path d="M58 18h10" />
     </g>
@@ -94,7 +110,7 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
     <>
       <circle cx="54" cy="42" r="26" fill="var(--secondary)" stroke="none" />
       <path d="M54 18c14-1 27 9 27 24s-11 26-26 26-26-11-26-25 11-24 25-25z" />
-      <path d="M74 62l22 20" strokeWidth="4" />
+      <path d="M74 62l22 20" />
       <path d="M42 36c3-5 8-7 13-7" />
       <path d="M92 26l2 5M100 34l5 0M97 18l2-4" />
     </>
@@ -105,7 +121,7 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
       <path d="M28 26h66c3 0 5 2 5 5l-1 42c0 4-2 6-6 6H30c-4 0-6-2-6-6l-1-42c0-3 2-5 5-5z" />
       <path d="M24 42h76" />
       <path d="M42 18v14M80 18v14" />
-      <path d="M38 54h3M54 54h3M70 54h3M86 54h3M38 66h3M54 66h3M70 66h3" strokeWidth="3.5" />
+      <path d="M38 54h3M54 54h3M70 54h3M86 54h3M38 66h3M54 66h3M70 66h3" />
     </>
   ),
   people: (
@@ -144,7 +160,7 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
         <path
           d="M14 26h8v8h-8zM28 26h8v8h-8zM14 39h8v8h-8z"
           fill="currentColor"
-          strokeWidth="1.5"
+          strokeWidth="2.2"
         />
         <path d="M38 29l4-3M38 37h4M38 45l4 3" />
       </g>
@@ -160,7 +176,7 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
           fill="var(--secondary)"
           stroke="none"
         />
-        <path d="M20 44h5v10h-5z" strokeWidth="2" />
+        <path d="M20 44h5v10h-5z" strokeWidth="2.2" />
         <path d="M30 40c3 3 3 7 0 10M35 36c4 5 4 12 0 17" />
       </g>
       {HAND_ON_PHONE}
@@ -178,6 +194,174 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
       <path d="M98 14l4-5M104 24l7-2" />
     </>
   ),
+  clock: (
+    <>
+      <circle cx="60" cy="50" r="28" fill="var(--secondary)" stroke="none" />
+      <circle cx="58" cy="48" r="27" />
+      <path d="M58 48V30M58 48l12 8" />
+      <path d="M58 24v3M58 69v3M31 48h3M82 48h3" strokeWidth="2.2" />
+      <path d="M36 24c-6-3-11 0-12 5" />
+      <path d="M80 24c6-3 11 0 12 5" />
+      <path d="M44 76l-6 9M72 76l6 9" />
+      <path d="M92 14l4-5M98 22l7-2" />
+    </>
+  ),
+  envelope: (
+    <>
+      <path
+        d="M24 38l36 22 36-22v38H24z"
+        fill="var(--secondary)"
+        stroke="none"
+        transform="translate(2 2)"
+      />
+      <rect x="22" y="32" width="76" height="50" rx="6" fill="var(--card)" />
+      <path d="M24 36l36 26 36-26" />
+      <path d="M24 80l26-22M96 80L70 58" strokeWidth="2.2" />
+      <path d="M92 14l4-5M98 22l7-2M26 18l-4-5" />
+    </>
+  ),
+  diploma: (
+    <>
+      <rect
+        x="20"
+        y="22"
+        width="80"
+        height="52"
+        rx="5"
+        fill="var(--secondary)"
+        stroke="none"
+        transform="translate(3 3)"
+      />
+      <rect x="20" y="22" width="80" height="52" rx="5" fill="var(--card)" />
+      <path d="M32 38h38M32 48h28" />
+      <path d="M32 60h20" strokeWidth="2.2" />
+      <circle cx="80" cy="58" r="9" fill="var(--secondary)" />
+      <path d="M75 65l-3 14 8-5 8 5-3-14" fill="var(--card)" />
+      <path d="M92 12l4-5M98 20l7-2M24 12l-4-5" />
+    </>
+  ),
+  chart: (
+    <>
+      <rect x="24" y="52" width="16" height="26" rx="2" fill="var(--secondary)" />
+      <rect x="48" y="34" width="16" height="44" rx="2" fill="var(--card)" />
+      <rect x="72" y="42" width="16" height="36" rx="2" fill="var(--secondary)" />
+      <path d="M16 80h88" />
+      <path d="M26 30c10-4 18 2 28-8 8 8 16 0 30-6" strokeWidth="2.2" />
+      <path d="M96 12l4-5M102 20l7-2M24 12l-4-5" />
+    </>
+  ),
+  none: (
+    <>
+      <circle cx="62" cy="52" r="28" fill="var(--secondary)" stroke="none" />
+      <circle cx="60" cy="50" r="27" />
+      <path d="M49 39l22 22M71 39L49 61" />
+      <path d="M96 14l4-5M102 22l7-2M24 14l-4-5" />
+    </>
+  ),
+  megaphone: (
+    <>
+      <path
+        d="M26 42h14l34-16v52L40 62H26a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4z"
+        fill="var(--secondary)"
+      />
+      <path d="M40 42v20M34 62l4 18h10l-4-18" />
+      <path d="M74 26v52" />
+      <path d="M84 40c5 6 5 14 0 20" />
+      <path d="M92 30c9 10 9 30 0 40" />
+      <path d="M96 12l4-5M104 20l6-2" />
+    </>
+  ),
+  bell: (
+    <>
+      <path
+        d="M60 22c-14 0-22 10-22 24v14l-8 10h60l-8-10V46c0-14-8-24-22-24z"
+        fill="var(--secondary)"
+      />
+      <path d="M52 76a8 8 0 0 0 16 0" />
+      <path d="M60 14v8" />
+      <path d="M90 16l4-5M98 24l7-2M28 16l-4-5" />
+    </>
+  ),
+  document: (
+    <>
+      <path d="M34 16h36l16 16v50H34z" fill="var(--secondary)" />
+      <path d="M70 16v16h16" fill="var(--card)" />
+      <path d="M44 48h32M44 58h32M44 68h20" />
+      <path d="M94 14l4-5M100 22l7-2" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M42 18h36v24c0 12-8 20-18 20s-18-8-18-20z" fill="var(--secondary)" />
+      <path d="M42 26H28c0 14 6 20 16 22M78 26h14c0 14-6 20-16 22" />
+      <path d="M60 62v12M46 80h28M50 74h20" />
+      <path d="M92 12l4-5M98 20l7-2M28 12l-4-5" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M60 14l30 10v22c0 20-12 32-30 40-18-8-30-20-30-40V24z" fill="var(--secondary)" />
+      <path d="M46 48l10 10 18-20" />
+      <path d="M96 12l4-5M102 20l7-2M24 12l-4-5" />
+    </>
+  ),
+  link: (
+    <>
+      <rect x="16" y="26" width="50" height="26" rx="13" fill="var(--secondary)" />
+      <rect x="54" y="44" width="50" height="26" rx="13" fill="var(--card)" />
+      <path d="M40 39h14M66 57h-8" strokeWidth="2.2" />
+      <path d="M96 14l4-5M102 22l7-2" />
+    </>
+  ),
+  ticket: (
+    <>
+      <path d="M20 32h80v14a8 8 0 0 0 0 16v14H20V62a8 8 0 0 0 0-16z" fill="var(--secondary)" />
+      <path d="M72 32v8M72 50v4M72 64v8" strokeWidth="2.2" />
+      <path d="M34 52h24M34 62h16" />
+      <path d="M96 14l4-5M102 22l7-2M24 14l-4-5" />
+    </>
+  ),
+  warning: (
+    <>
+      <path d="M60 16L100 82H20z" fill="var(--secondary)" strokeLinejoin="round" />
+      <path d="M60 38v22" />
+      <path d="M60 70v.5" />
+      <path d="M96 14l4-5M102 22l7-2M24 14l-4-5" />
+    </>
+  ),
+  star: (
+    <>
+      <path
+        d="M60 16l12 26 28 3-21 19 6 28-25-14-25 14 6-28-21-19 28-3z"
+        fill="var(--secondary)"
+        strokeLinejoin="round"
+      />
+      <path d="M96 12l4-5M104 20l6-2M24 12l-4-5" />
+    </>
+  ),
+  history: (
+    <>
+      <circle cx="60" cy="50" r="28" fill="var(--secondary)" stroke="none" />
+      <path d="M32 50a28 28 0 1 1 8 20" />
+      <path d="M22 44l10 8 8-10" />
+      <path d="M60 34v18l12 8" />
+      <path d="M96 14l4-5M102 22l7-2" />
+    </>
+  ),
+  filters: (
+    <>
+      <circle cx="24" cy="16" r="7" />
+      <circle cx="46" cy="16" r="7" fill="var(--secondary)" />
+      <rect x="84" y="8" width="14" height="48" rx="7" />
+      <circle cx="91" cy="22" r="4" fill="var(--secondary)" />
+      <path
+        d="M26 84V60q0-5 5-5h8V32q0-6 6-6t6 6v22h6q5 0 6 5l8 4q5 3 3 8l-4 14z"
+        fill="var(--secondary)"
+        strokeLinejoin="round"
+      />
+      <path d="M52 56v5M60 58v5" strokeWidth="2.2" />
+    </>
+  ),
   folder: (
     <>
       <path
@@ -191,6 +375,8 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
     </>
   ),
 };
+
+export const EMPTY_ART_KINDS = Object.keys(ART) as EmptyArtKind[];
 
 export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: string }) {
   return (

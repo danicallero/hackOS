@@ -214,7 +214,7 @@ function TimelineSection({
           ) : null}
         </div>
       ) : (
-        <EmptyState inline title={t("helpDeskNoCoverage")} />
+        <EmptyState art="calendar" inline title={t("helpDeskNoCoverage")} />
       )}
     </PageSection>
   );
@@ -275,7 +275,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
         data={topics}
         columns={columns}
         getRowId={(topic) => String(topic.id)}
-        empty={{ title: t("helpDeskNoCoverage") }}
+        empty={{ title: t("helpDeskNoCoverage"), art: "calendar" }}
         renderMobileRow={(topic) => (
           <div className="space-y-1 px-2 py-3">
             <div className="flex flex-wrap items-start justify-between gap-2">

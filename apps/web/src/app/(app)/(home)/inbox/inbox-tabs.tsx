@@ -544,6 +544,7 @@ export function PreferencesTab() {
   if (!prefs) {
     return (
       <EmptyState
+        art="warning"
         title={t("couldNotLoadPreferencesTitle")}
         description={t("couldNotLoadPreferencesDesc")}
       />
@@ -687,7 +688,7 @@ export function PreferencesTab() {
               <div className="space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
-                  <EmptyState inline title={t("noUpcomingActivities")} />
+                  <EmptyState art="calendar" inline title={t("noUpcomingActivities")} />
                 ) : (
                   <EntityCombobox
                     options={addableActivities}
@@ -706,7 +707,7 @@ export function PreferencesTab() {
               <div className="space-y-2">
                 <Label id="reminder-kind-label">{t("activityKindLabel")}</Label>
                 {addableKinds.length === 0 ? (
-                  <EmptyState inline title={t("noUpcomingActivityKinds")} />
+                  <EmptyState art="list" inline title={t("noUpcomingActivityKinds")} />
                 ) : (
                   <EntityCombobox
                     options={addableKinds}
@@ -747,7 +748,7 @@ export function PreferencesTab() {
             </div>
           )}
           {enabledReminderCategories.length === 0 ? (
-            <EmptyState inline title={t("noActiveReminders")} />
+            <EmptyState art="bell" inline title={t("noActiveReminders")} />
           ) : (
             <ul className="divide-border divide-y">
               {enabledReminderCategories.map((category) => {

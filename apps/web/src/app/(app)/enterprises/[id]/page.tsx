@@ -109,6 +109,7 @@ export default function EnterpriseDetailPage() {
       <div className="space-y-6">
         <BackLink href="/enterprises" label={t("enterprises")} />
         <EmptyState
+          art="warning"
           title={t("enterpriseNotFoundTitle")}
           description={errorMsg || t("enterpriseNotLoadedDesc")}
         />

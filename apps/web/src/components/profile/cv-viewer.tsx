@@ -192,6 +192,7 @@ export function CvViewer({
           ) : (
             // Browsers without an inline PDF viewer (Chrome on Android) get the file itself.
             <EmptyState
+              art="document"
               title={state.filename}
               className="flex-1"
               action={
@@ -205,7 +206,11 @@ export function CvViewer({
             />
           )
         ) : state.status === "missing" ? (
-          <EmptyState title={notFoundTitle ?? t("personNotFound")} className="flex-1" />
+          <EmptyState
+            art="warning"
+            title={notFoundTitle ?? t("personNotFound")}
+            className="flex-1"
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <ContextualError

@@ -95,7 +95,7 @@ export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
   const { t } = useLocale();
   const me = useMe();
   const activities = askedActivities(companies.flatMap((company) => company.members));
-  if (activities.length === 0) return <EmptyState title={t("rsvpNoAskedActivities")} />;
+  if (activities.length === 0) return <EmptyState art="list" title={t("rsvpNoAskedActivities")} />;
 
   return (
     <Table>

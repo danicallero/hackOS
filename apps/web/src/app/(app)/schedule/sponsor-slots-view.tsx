@@ -230,7 +230,7 @@ export function SponsorScheduleTab({
       )}
 
       {slots.length === 0 ? (
-        <EmptyState title={t("sponsorNoHours")} />
+        <EmptyState art="clock" title={t("sponsorNoHours")} />
       ) : (
         <PageSection
           prominent

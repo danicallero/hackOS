@@ -191,7 +191,7 @@ export function CompanyCollection() {
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState title={t("diaryNoFavourites")} />
+        <EmptyState art="star" title={t("diaryNoFavourites")} />
       ) : (
         <ul className="grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {visible.map((item) => (

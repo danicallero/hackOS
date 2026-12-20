@@ -170,7 +170,7 @@ export function AnswersSection({
           ))}
         </div>
       ) : (
-        <EmptyState inline title={t("noAnswersRecorded")} />
+        <EmptyState art="document" inline title={t("noAnswersRecorded")} />
       )}
     </div>
   );
@@ -336,7 +336,7 @@ export function ReviewsPage({
           ))}
         </ul>
       ) : (
-        <EmptyState inline title={t("noReviewsYet")} />
+        <EmptyState art="list" inline title={t("noReviewsYet")} />
       )}
     </section>
   );

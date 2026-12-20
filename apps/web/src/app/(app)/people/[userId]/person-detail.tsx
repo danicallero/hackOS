@@ -151,7 +151,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
           <>
             <PageHeader context={back} title={missing ? t("personNotFound") : t("columnPeople")} />
             {missing ? (
-              <EmptyState title={t("personNotFound")} />
+              <EmptyState art="warning" title={t("personNotFound")} />
             ) : (
               <ContextualError
                 message={apiErrorText(error, t, t("couldNotLoadPerson"))}
@@ -337,7 +337,7 @@ export function PersonProfile({
           {helper.availability.length ? (
             <AvailabilityTimeline intervals={helper.availability} readOnly />
           ) : (
-            <EmptyState inline title={t("helpScheduleEmpty")} />
+            <EmptyState art="calendar" inline title={t("helpScheduleEmpty")} />
           )}
         </PageSection>
       )}
