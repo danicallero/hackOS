@@ -168,7 +168,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     id: column.id,
     header: column.label,
     width: column.width,
-    cell: (row) => column.cell(row, { writable: false, grid: id }),
+    cell: column.cell,
   });
   const named = columns.find((column) => column.name) ?? columns[0];
   const tableColumns: Column<R>[] = [
@@ -331,10 +331,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     [`data-${id}-detail-column`]: column.id,
                   }}
                 >
-                  {(column.detail ?? column.cell)(detailRow, {
-                    writable: table.writable(detailRow),
-                    grid: `${id}-detail`,
-                  })}
+                  {column.detail
+                    ? column.detail(detailRow, {
+                        writable: table.writable(detailRow),
+                        grid: `${id}-detail`,
+                      })
+                    : column.cell(detailRow)}
                 </dd>
               </div>
             ))}

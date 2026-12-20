@@ -54,7 +54,8 @@ export function merchColumns(
       id: "location",
       label: t("merchLocation"),
       width: "w-36",
-      cell: (row, { writable, grid }) =>
+      cell: (row) => tag(row.location),
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineSelectCell
             {...editor(grid, row)}
@@ -67,7 +68,7 @@ export function merchColumns(
             onSave={(next) => saved(row, { location: next as Location })}
           />
         ) : (
-          tag(row.location)
+          <span className="block py-1">{tag(row.location)}</span>
         ),
       draft: ({ draft, patch }) => (
         <Select
@@ -92,7 +93,8 @@ export function merchColumns(
       label: t("merchItem"),
       name: true,
       width: "w-[24%]",
-      cell: (row, { writable, grid }) =>
+      cell: (row) => <span className="block truncate font-medium">{row.item}</span>,
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
@@ -108,7 +110,7 @@ export function merchColumns(
             }}
           />
         ) : (
-          <span className="block truncate font-medium">{row.item}</span>
+          <span className="block py-1">{row.item}</span>
         ),
       draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
         <Input
@@ -126,7 +128,8 @@ export function merchColumns(
     {
       id: "observations",
       label: t("merchObservations"),
-      cell: (row, { writable, grid }) =>
+      cell: (row) => <span className="block truncate">{row.observations}</span>,
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
@@ -140,7 +143,7 @@ export function merchColumns(
             }
           />
         ) : (
-          <span className="block truncate">{row.observations}</span>
+          <span className="block py-1 whitespace-pre-wrap">{row.observations}</span>
         ),
       draft: ({ draft, patch, onKeyDown }) => (
         <Textarea

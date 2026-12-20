@@ -17,7 +17,6 @@ export interface SheetCompany {
 }
 
 export interface SheetCellContext {
-  /** False in the list, whose rows only read; true in a writable record's detail. */
   writable: boolean;
   /** Keyboard-navigation prefix for the inline editors. */
   grid: string;
@@ -38,8 +37,9 @@ export interface SheetColumn<R, D> {
   width?: string;
   /** The record's own name, which leads its row. */
   name?: boolean;
-  cell: (row: R, context: SheetCellContext) => ReactNode;
-  /** The row's detail view, where the table shows a shortened value. */
+  /** The list's read-only value. */
+  cell: (row: R) => ReactNode;
+  /** The value in the record's detail, editable there when the record is writable. */
   detail?: (row: R, context: SheetCellContext) => ReactNode;
   draft?: (context: SheetDraftContext<D>) => ReactNode;
 }
