@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectEditor } from "@/components/projects/project-editor";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +52,7 @@ export default function StaffProjectPage() {
         onRetry={canRetry(resource.error) ? resource.reload : undefined}
       />
     );
-  if (!project) return <Spinner />;
+  if (!project) return <SkeletonRecord />;
   const matchingReviews = (reviews.data ?? []).filter((row) => row.repoId === project.id);
   const reviewAction =
     matchingReviews.length === 1 ? (

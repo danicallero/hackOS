@@ -348,6 +348,7 @@ export function InvitationsScreen({
         onSortChange={changeSort}
         getRowId={(row) => `${row.source}:${row.id}`}
         onRowClick={setSelected}
+        skeletonMeta
         loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
         empty={{ title: t("noActiveInvitations"), art: "envelope" }}

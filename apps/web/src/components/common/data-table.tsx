@@ -200,6 +200,8 @@ export interface DataTableProps<T> {
   pageSize?: number;
   pageSizeOptions?: readonly number[];
   loading?: boolean;
+  /** The rows have a `ROW_META` line, so placeholder rows are as tall (no jump on load). */
+  skeletonMeta?: boolean;
   empty?: {
     title: string;
     description?: string;
@@ -300,7 +302,7 @@ const alignClass = { left: "text-left", right: "text-right", center: "text-cente
 /** The row element a `renderRow` replacement renders. */
 export const DataTableRow = TableRow;
 
-const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
+export const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
 
 /** The muted line under a row's name; makes the row an identity row. */
 export const ROW_META = {
@@ -492,6 +494,7 @@ export function DataTable<T>({
   pageSize: initialPageSize,
   pageSizeOptions,
   loading,
+  skeletonMeta = false,
   empty,
   filteredEmpty,
   error,
@@ -792,6 +795,9 @@ export function DataTable<T>({
                             (cellKey) => (
                               <TableCell key={cellKey} className={ROW_CELL}>
                                 <Skeleton className="h-4 w-full max-w-32" />
+                                {skeletonMeta && (
+                                  <Skeleton data-row-meta className="mt-1 h-3 w-2/3 max-w-24" />
+                                )}
                               </TableCell>
                             ),
                           )}

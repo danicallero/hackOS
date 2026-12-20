@@ -5600,5 +5600,7 @@
   "dsPropSortableHide": "Marks the destination with a dashed outline while a DragOverlay shows the row.",
   "dsPropSortableLabel": "Accessible name of the handle.",
   "dsPropSortableHandle": "The attributes and listeners SortableItem hands to its children.",
-  "dsPropSortableDisabled": "Blocks dragging."
+  "dsPropSortableDisabled": "Blocks dragging.",
+  "dsPropSkeletonRows": "Row count, a second line under each title, and the shorter row height; they match the rows they stand for.",
+  "dsPropSkeletonDelayed": "Fades in after 300 ms so a fast load never flashes; the region announces loading once."
 }

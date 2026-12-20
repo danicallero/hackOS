@@ -5600,5 +5600,7 @@
   "dsPropSortableHide": "Marca o destino cun bordo descontinuo mentres un DragOverlay amosa a fila.",
   "dsPropSortableLabel": "Nome accesible da asa.",
   "dsPropSortableHandle": "Os atributos e listeners que SortableItem lle dá aos seus fillos.",
-  "dsPropSortableDisabled": "Impide arrastrar."
+  "dsPropSortableDisabled": "Impide arrastrar.",
+  "dsPropSkeletonRows": "Número de filas, unha segunda liña baixo cada título e a altura reducida; coinciden coas filas que substitúen.",
+  "dsPropSkeletonDelayed": "Aparece cun fundido aos 300 ms para que unha carga rápida non pestanexe; a rexión anuncia a carga unha soa vez."
 }

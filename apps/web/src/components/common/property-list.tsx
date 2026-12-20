@@ -23,6 +23,9 @@ const UNDO_MS = 6_000;
  * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
  * 14 px, 32 px rows. The only place a single field is edited in place.
  */
+/** Row height shared with `SkeletonProperties`. */
+export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
+
 export function PropertyList({
   title,
   fold = true,
@@ -81,7 +84,7 @@ export function PropertyList({
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <dt className="text-muted-foreground min-h-8 min-w-28 py-1.5 text-meta leading-5 whitespace-nowrap">
+    <dt className={cn("text-muted-foreground min-w-28 text-meta whitespace-nowrap", PROPERTY_ROW)}>
       {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
     </dt>
   );
@@ -92,7 +95,7 @@ export function Property({ label, children }: { label: string; children?: ReactN
   return (
     <>
       <Label>{label}</Label>
-      <dd className="flex min-h-8 min-w-0 items-start gap-2 py-1.5 text-sm leading-5 wrap-anywhere">
+      <dd className={cn("flex min-w-0 items-start gap-2 text-sm wrap-anywhere", PROPERTY_ROW)}>
         {children}
       </dd>
     </>

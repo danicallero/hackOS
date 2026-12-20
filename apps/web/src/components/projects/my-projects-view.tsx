@@ -10,11 +10,11 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -123,12 +123,7 @@ export function MyProjectsView() {
           }}
         />
       )}
-      {!projects && !error && (
-        <div className="space-y-3" aria-hidden="true">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      )}
+      {!projects && !error && <SkeletonRows rows={2} meta />}
       {invites.length > 0 && (
         <PageSection prominent title={t("pendingInvitesTitle")}>
           <ul className="divide-y divide-border/60">

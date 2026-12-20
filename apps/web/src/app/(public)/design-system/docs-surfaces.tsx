@@ -5,6 +5,15 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import {
+  SkeletonForm,
+  SkeletonPageHeader,
+  SkeletonProperties,
+  SkeletonRecord,
+  SkeletonRegion,
+  SkeletonRows,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Section, Surface } from "@/components/ui/surface";
@@ -163,12 +172,21 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
   guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
 };
 
-function SkeletonRows() {
+function SkeletonPreview() {
   return (
-    <div className="w-full max-w-md space-y-2" aria-hidden="true">
-      {["a", "b", "c"].map((key) => (
-        <Skeleton key={key} className="h-10 w-full" />
-      ))}
+    <div className="w-full max-w-md">
+      <SkeletonRegion delayed={false}>
+        <div className="flex items-center gap-3" aria-hidden="true">
+          <Skeleton className="size-10 rounded-full" />
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <SkeletonPageHeader context />
+        <SkeletonSection>
+          <SkeletonRows rows={2} meta />
+        </SkeletonSection>
+        <SkeletonProperties rows={3} />
+        <SkeletonForm fields={2} />
+      </SkeletonRegion>
     </div>
   );
 }
@@ -192,16 +210,29 @@ export const SKELETON_DOC: ComponentDoc = {
   accessibility: "dsDocSkeletonA11y",
   preview: (
     <Preview>
-      <SkeletonRows />
+      <SkeletonPreview />
     </Preview>
   ),
   states: (
     <Preview>
       <ErrorState />
+      <div className="w-full max-w-md">
+        <SkeletonRecord aside={false} sections={1} />
+      </div>
     </Preview>
   ),
   props: [
     { name: "className", type: "string (sets the shape)", description: "dsPropSkeletonClassname" },
+    {
+      name: "SkeletonRows rows / meta / compact",
+      type: "number / boolean / boolean",
+      description: "dsPropSkeletonRows",
+    },
+    {
+      name: "SkeletonRegion delayed",
+      type: "boolean (default true)",
+      description: "dsPropSkeletonDelayed",
+    },
   ],
   guidelines: [{ do: { text: "dsDocSkeletonDo1" }, dont: { text: "dsDocSkeletonDont1" } }],
 };

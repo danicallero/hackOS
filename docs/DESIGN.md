@@ -733,7 +733,14 @@ change its height.
 - **Skeletons match what they replace**: same row height (including two-line
   rows), same count of rows and sections, same toolbar and pager. A bare
   `Spinner` stands in for content only inside a control or a region that has
-  its own fixed height. `SectionRecords` takes `skeletonRows`.
+  its own fixed height. Placeholders come from `components/common/skeletons.tsx`
+  (`SkeletonRegion`, `SkeletonRows`, `SkeletonProperties`, `SkeletonForm`,
+  `SkeletonPageHeader`, `SkeletonRecord`): each box takes its height from a
+  constant exported by the real component (`ROW_CLASS`, `PROPERTY_ROW`,
+  `ROW_CELL`), so they cannot drift, and `SkeletonRegion` owns the single
+  "loading" announcement and the 300 ms fade-in. `DataTable` takes
+  `skeletonMeta` when its rows have a `ROW_META` line, and `SectionRecords`
+  takes `skeletonRows` and `skeletonMeta`.
 - **One frame, fixed shape.** Media keeps one aspect ratio (`aspect-video`,
   `aspect-[4/3]`); never resize a frame to the loaded image. Reloading after a
   save keeps the form and scroll in place (`load(false)`); only the first

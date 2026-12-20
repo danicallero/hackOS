@@ -206,6 +206,7 @@ export function AuditTable({
         data={items}
         getRowId={(r) => String(r.id)}
         stateKey={stateKey}
+        skeletonMeta
         loading={loading}
         error={
           error
