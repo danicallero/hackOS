@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { SkeletonProperties, SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -11,7 +12,7 @@ import type { HelpRequest } from "../../model";
 import { requestListSource } from "../../navigation";
 import { PublishProfileNotice } from "../../publish-profile-notice";
 import { RequestDetail } from "../../request-list";
-import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "../../shared";
+import { HelpdeskError, useHelpdesk } from "../../shared";
 
 /** H64-H66: one request, reached from a list or a notification link. */
 export default function RequestPage() {
@@ -44,7 +45,11 @@ export default function RequestPage() {
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
       {resource.loading ? (
-        <HelpdeskLoading />
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonProperties rows={5} />
+          </SkeletonSection>
+        </SkeletonRegion>
       ) : request ? (
         <>
           {request.status === "open" && !request.viewer.canCancel ? <PublishProfileNotice /> : null}

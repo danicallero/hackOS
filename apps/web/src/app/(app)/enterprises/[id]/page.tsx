@@ -12,7 +12,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
@@ -87,11 +87,7 @@ export default function EnterpriseDetailPage() {
   useOldTabLinks(Boolean(enterprise), canManage, openDetails);
 
   if (validId && !shownError && !enterprise) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!validId || shownError || !enterprise) {

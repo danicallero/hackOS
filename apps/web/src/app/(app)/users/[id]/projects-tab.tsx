@@ -8,7 +8,6 @@ import { useMemo } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -86,14 +85,6 @@ export function ProjectsTab({ userId }: { userId: number }) {
     : "";
   const projectColumns = useMemo(() => buildProjectColumns(t), [t]);
 
-  if (resource.loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Spinner className="size-6" />
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <EmptyState
@@ -109,7 +100,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
     );
   }
 
-  if (projects.length === 0) {
+  if (!resource.loading && projects.length === 0) {
     return (
       <EmptyState
         art="folder"
@@ -144,6 +135,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
         data={visible}
         getRowId={(project) => String(project.id)}
         getRowHref={(project) => `/projects/${project.id}`}
+        loading={resource.loading}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

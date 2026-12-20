@@ -327,6 +327,7 @@ export default function ProjectsPage() {
         sort={sort}
         onSortChange={(next) => setSort(next.slice(0, 1))}
         getRowId={(project) => String(project.id)}
+        skeletonMeta
         loading={resource.loading && resource.data === null}
         error={
           resource.error

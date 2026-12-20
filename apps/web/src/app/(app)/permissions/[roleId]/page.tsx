@@ -7,7 +7,7 @@ import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { rolesApi } from "@/lib/roles-api";
@@ -31,7 +31,7 @@ function RoleRecord() {
   const data = useRoles();
   const role = data.roles.find((r) => r.id === roleId);
 
-  if (data.loading) return <Spinner className="size-5" />;
+  if (data.loading) return <SkeletonRecord />;
   if (data.loadError)
     return <ContextualError message={data.loadError} onRetry={() => void data.load()} />;
   if (!role)

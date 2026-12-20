@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, RowList } from "@/components/common/page-section";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -35,10 +35,9 @@ export function MyEnterprises() {
     );
   } else if (!data || sole) {
     body = (
-      <div className="space-y-2" aria-busy="true">
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-14 w-full" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={2} meta />
+      </SkeletonRegion>
     );
   } else if (data.length === 0) {
     body = <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;

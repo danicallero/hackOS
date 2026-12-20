@@ -31,6 +31,7 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import {
@@ -224,9 +225,9 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
   return (
     <div className="space-y-4">
       {loading && !data ? (
-        <div className="flex justify-center py-12">
-          <Spinner className="size-5" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonRows rows={5} meta />
+        </SkeletonRegion>
       ) : error ? (
         <ContextualError
           message={apiErrorText(error, t, t("couldNotLoadInboxTitle"))}
@@ -536,9 +537,9 @@ export function PreferencesTab() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={5} />
+      </SkeletonRegion>
     );
   }
 

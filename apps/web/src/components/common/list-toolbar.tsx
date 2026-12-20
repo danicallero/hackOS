@@ -14,6 +14,9 @@ export interface ListSelection {
   onClear: () => void;
 }
 
+/** The search field's width, shared with `SkeletonToolbar`. */
+export const TOOLBAR_SEARCH = "w-full @3xl:w-[clamp(20rem,32cqw,25rem)]";
+
 /**
  * The one control row above a list (docs/ui-standard.md §3):
  * `[search 320–400] [Filter n] [applied chips…] … [representation] [actions]`.
@@ -68,10 +71,7 @@ export function ListToolbar({
         </PageToolbar>
       ) : (
         <PageToolbar label={t("pageDataControls")} className="gap-2">
-          <SearchField
-            {...search}
-            className={cn("w-full @3xl:w-[clamp(20rem,32cqw,25rem)]", search.className)}
-          />
+          <SearchField {...search} className={cn(TOOLBAR_SEARCH, search.className)} />
           {scopeSelector}
           {actionsBeforeFilters && actions}
           {filters && filters.length > 0 && (

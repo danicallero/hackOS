@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { ContextualError } from "@/components/common/contextual-error";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectEditor } from "@/components/projects/project-editor";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -24,6 +24,6 @@ export default function MyProjectPage() {
         onRetry={canRetry(resource.error) ? resource.reload : undefined}
       />
     );
-  if (!project) return <Spinner />;
+  if (!project) return <SkeletonRecord />;
   return <ProjectEditor key={project.id} project={project} />;
 }

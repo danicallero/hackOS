@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/project-overview";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -38,7 +38,7 @@ export default function DemoProjectPage() {
         onRetry={canRetry(form.error) ? form.reload : undefined}
       />
     );
-  if (!form.data) return <Spinner />;
+  if (!form.data) return <SkeletonRecord />;
   if (!project) return <EmptyState art="warning" title={t("couldNotLoadProject")} />;
   return (
     <ProjectRecord

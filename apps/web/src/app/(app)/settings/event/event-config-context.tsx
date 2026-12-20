@@ -8,7 +8,7 @@
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { createContext, useContext, useEffect } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -88,10 +88,8 @@ export function EventConfigLoadState() {
   return status === "error" ? (
     <ContextualError message={error ?? t("couldNotLoadEventSettings")} onRetry={retry} />
   ) : (
-    <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
-      <Skeleton className="h-control w-full" />
-      <Skeleton className="h-control w-full" />
-      <Skeleton className="h-control w-2/3" />
-    </div>
+    <SkeletonRegion>
+      <SkeletonForm fields={3} />
+    </SkeletonRegion>
   );
 }

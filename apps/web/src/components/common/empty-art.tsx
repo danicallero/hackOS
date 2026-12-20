@@ -68,7 +68,6 @@ const HAND_ON_PHONE = (
         transform="translate(3 3)"
         strokeWidth="2.2"
       />
-      <path d="M58 18h10" />
     </g>
     <path d="M96 6l3 4M103 12l4 1" />
     <path
@@ -126,7 +125,11 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   ),
   people: (
     <>
-      <circle cx="74" cy="52" r="24" fill="var(--secondary)" stroke="none" />
+      <path
+        d="M52 48c1-14 13-23 26-21 14 2 23 13 21 27-2 13-13 24-27 22-13-2-21-14-20-28z"
+        fill="var(--secondary)"
+        stroke="none"
+      />
       <circle cx="40" cy="34" r="9" />
       <path d="M22 74c0-10 7-16 15-16 4 0 8 1 11 4" />
       <circle cx="74" cy="36" r="12" />
@@ -135,7 +138,11 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   ),
   hand: (
     <>
-      <circle cx="62" cy="52" r="26" fill="var(--secondary)" stroke="none" />
+      <path
+        d="M38 50c0-15 12-27 27-26 15 1 26 12 25 28-1 15-13 26-28 25-14-1-24-13-24-27z"
+        fill="var(--secondary)"
+        stroke="none"
+      />
       <path
         transform="rotate(-6 60 50)"
         d="M42 84c0-10-4-16-10-22-5-5-8-10-5-13 3-3 8 1 16 8-1-12-1-24 1-32 1-6 9-6 10 0 0 7 1 15 1 21 0-10 0-21 2-28 1-6 8-6 9 0 0 10 0 20 0 28 1-8 2-16 4-21 2-5 8-4 8 2 0 7-1 13-1 21 2-6 4-10 6-12 3-3 7 0 6 5-1 9-3 17-4 25-1 6-3 12-3 18"
@@ -350,16 +357,20 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   ),
   filters: (
     <>
-      <circle cx="24" cy="16" r="7" />
-      <circle cx="46" cy="16" r="7" fill="var(--secondary)" />
-      <rect x="84" y="8" width="14" height="48" rx="7" />
-      <circle cx="91" cy="22" r="4" fill="var(--secondary)" />
       <path
-        d="M26 84V60q0-5 5-5h8V32q0-6 6-6t6 6v22h6q5 0 6 5l8 4q5 3 3 8l-4 14z"
+        d="M14 48c0-16 15-28 38-28s42 10 41 28-17 30-40 30-39-12-39-30z"
         fill="var(--secondary)"
-        strokeLinejoin="round"
+        stroke="none"
       />
-      <path d="M52 56v5M60 58v5" strokeWidth="2.2" />
+      <path d="M28 14h30l16 16v50c0 3-2 5-5 5H28c-3 0-5-2-5-5V19c0-3 2-5 5-5z" />
+      <path d="M58 14v16h16" />
+      <path d="M33 46h22M33 58h14" />
+      <path
+        d="M80 48c11-1 20 7 20 18s-8 20-19 20-20-8-20-19 8-18 19-19z"
+        fill="var(--background)"
+      />
+      <path d="M74 60l12 12M86 60l-12 12" />
+      <path d="M94 80l14 14" />
     </>
   ),
   folder: (

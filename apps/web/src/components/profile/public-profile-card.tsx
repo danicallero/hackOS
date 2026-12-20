@@ -14,6 +14,7 @@ import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { PlainButton } from "@/components/common/plain-button";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -32,7 +33,6 @@ import {
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -205,7 +205,12 @@ export function PublicProfileCard({
 
   if (!me) return null;
   if (!profile || !stored || !settings) {
-    if (!error && onboarding) return <Skeleton className="h-72 w-full" />;
+    if (!error && onboarding)
+      return (
+        <SkeletonRegion>
+          <SkeletonForm fields={5} />
+        </SkeletonRegion>
+      );
     if (!error || (error instanceof ApiError && error.status === 403)) return null;
     return (
       <ContextualError

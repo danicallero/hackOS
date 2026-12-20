@@ -99,6 +99,7 @@ export function PeopleTab() {
             {state(row)}
           </MobileLinkRow>
         )}
+        skeletonMeta
         loading={loading && page === null}
         error={
           error

@@ -27,6 +27,7 @@ import type { ComposeOption, ECElementEvent, EChartsType } from "echarts/core";
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CHART_PLOT_HEIGHT } from "@/components/common/chart-panel";
 
 /** `globe` is rendered by `CityGlobe`, never by `StatsChart`. */
 export type StatsChartType = "bar" | "pie" | "line" | "globe";
@@ -119,7 +120,7 @@ export function StatsChart({
       ? Math.max(96, Math.min(512, data.length * 34 + 16))
       : type === "flow"
         ? Math.max(240, data.length * 48)
-        : 280);
+        : CHART_PLOT_HEIGHT);
 
   useEffect(() => {
     const element = chartElement.current;

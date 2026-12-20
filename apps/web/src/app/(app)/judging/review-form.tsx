@@ -15,10 +15,10 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { overlayVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { useEventSource } from "@/hooks/use-event-source";
@@ -492,15 +492,9 @@ export function ReviewForm({
         )}
       >
         {loading ? (
-          // Criteria-shaped frame so the form replacing it does not change the panel's height (H72).
-          <div aria-busy="true" className="space-y-5">
-            {Array.from({ length: Math.max(panel.length, 3) }, (_, n) => `criterion-${n}`).map(
-              (key) => (
-                <Skeleton key={key} className="h-20 w-full" />
-              ),
-            )}
-            <Skeleton className="h-24 w-full" />
-          </div>
+          <SkeletonRegion>
+            <SkeletonForm fields={3} />
+          </SkeletonRegion>
         ) : panel.length === 0 ? (
           <JudgingEmptyState
             className="flex-1"
@@ -568,7 +562,7 @@ export function ReviewForm({
               )}
             </div>
             {versions.length > 0 && (
-              <details className="rounded-control border p-3">
+              <details className="border-t pt-3">
                 <summary className="cursor-pointer type-label">
                   {t("evaluationVersionHistory")}
                 </summary>

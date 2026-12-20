@@ -8,8 +8,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -89,10 +89,11 @@ export function SponsorScheduleTab({
   if (!arrived || !instructions.settled) {
     if (!error || arrived)
       return (
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={4} meta />
+          </SkeletonSection>
+        </SkeletonRegion>
       );
     const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (

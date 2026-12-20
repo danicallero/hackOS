@@ -27,7 +27,7 @@ import {
 } from "@/components/common/questionnaire-builder";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { SearchField } from "@/components/common/search-field";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,11 +138,7 @@ export default function QueueDetailPage() {
   if (!canManage) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
   if (status === "loading") {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord aside={false} />;
   }
 
   if (status === "error" || !queue) {

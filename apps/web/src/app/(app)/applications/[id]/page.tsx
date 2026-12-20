@@ -28,7 +28,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { SettingsNav } from "@/components/common/settings-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
@@ -245,11 +245,7 @@ export default function ApplicationDetailPage() {
       : t("sendDecisionsCount", { total: sendTarget.count }));
 
   if (Number.isFinite(id) && formLoading && !form) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!Number.isFinite(id) || (formError && !form)) {

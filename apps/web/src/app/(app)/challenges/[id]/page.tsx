@@ -11,7 +11,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import { KeyFacts } from "@/components/common/record-layout";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import {
   DropdownMenu,
@@ -60,11 +60,7 @@ export default function ChallengeDetailPage() {
   const errorMsg = shownError ? apiErrorText(shownError, t, t("couldNotLoadChallenge")) : "";
 
   if (validId && !shownError && !challenge) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!validId || shownError || !challenge) {

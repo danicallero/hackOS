@@ -4,7 +4,6 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -78,16 +77,6 @@ export function HelpdeskError({
 }) {
   const { t } = useLocale();
   return <ContextualError message={apiErrorText(error, t, t(fallback))} onRetry={retry} />;
-}
-/** Mounts at once: a delayed skeleton would be replaced by content in a second height change (H72). */
-export function HelpdeskLoading({ rows = false }: { rows?: boolean }) {
-  return (
-    <div className="space-y-4" aria-busy="true">
-      {Array.from({ length: rows ? 8 : 3 }, (_, n) => `loading-${n}`).map((key) => (
-        <Skeleton key={key} className={rows ? "h-12 w-full" : "h-24 w-full"} />
-      ))}
-    </div>
-  );
 }
 export function TopicsPicker({
   value,

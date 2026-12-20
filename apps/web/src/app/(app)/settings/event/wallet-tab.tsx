@@ -307,7 +307,7 @@ function PassPreview({
   ];
 
   return (
-    <div className="rounded-surface border p-4">
+    <div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-control border p-3">
           <p className="text-muted-foreground mb-2 text-xs font-medium">

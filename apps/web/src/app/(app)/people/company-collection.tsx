@@ -9,8 +9,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { SkeletonIdentity, SkeletonRegion, SkeletonTile } from "@/components/common/skeletons";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
@@ -31,6 +31,9 @@ export interface SponsorCollection {
   collected: number;
   items: CollectionItem[];
 }
+
+/** The ring and the collection's round marks share one size; the placeholder uses it too. */
+const RING_SIZE = "size-20 sm:size-24";
 
 function ProgressRing({ collected, total }: { collected: number; total: number }) {
   const radius = 26;
@@ -74,7 +77,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
     <span
       className={cn(
         "relative flex shrink-0 items-center justify-center rounded-full",
-        "size-20 sm:size-24",
+        RING_SIZE,
         collected
           ? "bg-card shadow-floating ring-1 ring-border"
           : "bg-muted/40 border-2 border-dashed border-border",
@@ -144,17 +147,14 @@ export function CompanyCollection() {
   }
   if (!collection) {
     return (
-      <div className="space-y-6" aria-busy="true">
-        <Skeleton className="h-20 w-full max-w-md rounded-surface" />
+      <SkeletonRegion>
+        <SkeletonIdentity avatar={RING_SIZE} lines={2} />
         <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => `skeleton-${index}`).map((key) => (
-            <div key={key} className="flex flex-col items-center gap-2">
-              <Skeleton className="size-20 rounded-full sm:size-24" />
-              <Skeleton className="h-3 w-16" />
-            </div>
+            <SkeletonTile key={key} avatar={RING_SIZE} />
           ))}
         </div>
-      </div>
+      </SkeletonRegion>
     );
   }
   if (collection.total === 0) {

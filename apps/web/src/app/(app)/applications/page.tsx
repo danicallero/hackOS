@@ -155,6 +155,7 @@ export default function ApplicationsPage() {
           hideConstantColumns
           getRowId={(f) => String(f.id)}
           stateKey="applications-list"
+          skeletonMeta
           loading={loading}
           error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
           getRowHref={(f) => `/applications/${f.id}`}
