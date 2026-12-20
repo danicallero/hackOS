@@ -19,6 +19,7 @@ const env = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => env.path,
   useSearchParams: () => new URLSearchParams(env.search),
+  useRouter: () => ({ back: vi.fn() }),
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/session", () => ({
