@@ -34,14 +34,15 @@ export const PEOPLE_VIEWS = [
     "/users",
     "all",
     "viewAll",
-    [CAPABILITIES.USERS_READ, CAPABILITIES.ACCREDIT_SCAN, CAPABILITIES.ACTIVITY_SCAN],
+    [
+      CAPABILITIES.USERS_READ,
+      CAPABILITIES.ACCREDIT_SCAN,
+      CAPABILITIES.ACTIVITY_SCAN,
+      CAPABILITIES.PRESENCE_SCAN,
+      CAPABILITIES.LOGISTICS_STATS,
+    ],
     true,
   ),
-  view("/users", "accreditation", "accreditation", [
-    CAPABILITIES.ACCREDIT_SCAN,
-    CAPABILITIES.PRESENCE_SCAN,
-    CAPABILITIES.LOGISTICS_STATS,
-  ]),
   view("/users", "presence", "peopleViewPresence", [
     CAPABILITIES.PRESENCE_SCAN,
     CAPABILITIES.LOGISTICS_STATS,

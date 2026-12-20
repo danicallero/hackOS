@@ -247,6 +247,7 @@ export function PersonProfile({
 
   return (
     <RecordLayout
+      wide
       backdrop={{
         color: entry.photoColor ?? mascotAvatarChoice(entry.userId).background,
         // The avatar's own URL and request, so the private photo is cached only as the avatar is (#934).
@@ -315,85 +316,90 @@ export function PersonProfile({
         ) : undefined
       }
     >
-      {entry.bio && (
-        <p className="max-w-prose whitespace-pre-line wrap-anywhere text-pretty">{entry.bio}</p>
-      )}
-      {companies.length > 0 && (
-        <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
-          <RowList>
-            {companies.map((c) => (
-              <PageRow
-                key={c.id}
-                href={`/companies/${c.id}`}
-                title={c.name}
-                leading={<CompanyMark {...c} />}
-              />
-            ))}
-          </RowList>
-        </PageSection>
-      )}
-      <ActivitySection title={t(talks.length === 1 ? "talk" : "profileTalks")} activities={talks} />
-      {helper && (
-        <PageSection title={t("helpDeskSchedule")}>
-          {helper.availability.length ? (
-            <AvailabilityTimeline intervals={helper.availability} readOnly />
-          ) : (
-            <EmptyState art="calendar" inline title={t("helpScheduleEmpty")} />
-          )}
-        </PageSection>
-      )}
-      {topics.length > 0 && (
-        <PageSection title={t("helpDeskCategory")}>
-          <p className="text-sm wrap-anywhere">
-            {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN))
-              .map((topic) => topic.name)
-              .join(", ")}
-            {!allTopics && topics.length > TOPICS_SHOWN && (
-              <>
-                {" "}
-                <Button type="button" variant="link" onClick={() => setAllTopics(true)}>
-                  {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
-                </Button>
-              </>
-            )}
-          </p>
-        </PageSection>
-      )}
-      {/* Every project and work group the person is in, one section per kind (#935). */}
-      {(["project", "workGroup"] as const).map((kind) => {
-        const projects = entry.projects.filter((project) => project.kind === kind);
-        if (projects.length === 0) return null;
-        const [one, many] = PROJECT_KIND[kind];
-        return (
-          <PageSection key={kind} title={t(projects.length === 1 ? one : many)}>
+      <div className="grid min-w-0 items-start gap-(--page-section-gap) xl:grid-cols-2">
+        {entry.bio && (
+          <p className="max-w-prose whitespace-pre-line wrap-anywhere text-pretty">{entry.bio}</p>
+        )}
+        {companies.length > 0 && (
+          <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
             <RowList>
-              {projects.map((project) => (
-                <div key={project.id} className="py-1">
-                  <PageRow
-                    href={kind === "project" ? `/gallery/${project.id}` : null}
-                    title={project.name}
-                  />
-                  {entry.challenges
-                    .filter((challenge) => project.challengeIds?.includes(challenge.id))
-                    .map((challenge) => challengeRow(challenge, true))}
-                </div>
+              {companies.map((c) => (
+                <PageRow
+                  key={c.id}
+                  href={`/companies/${c.id}`}
+                  title={c.name}
+                  leading={<CompanyMark {...c} />}
+                />
               ))}
             </RowList>
           </PageSection>
-        );
-      })}
-      {unplaced.length > 0 && (
-        <PageSection title={challengeTitle(unplaced.length)}>
-          <RowList>{unplaced.map((challenge) => challengeRow(challenge, false))}</RowList>
-        </PageSection>
-      )}
-      {catalogueError && entry.challenges.length > 0 ? (
-        <ContextualError
-          message={apiErrorText(catalogueError, t, t("couldNotLoadPerson"))}
-          onRetry={reloadCatalogue}
+        )}
+        <ActivitySection
+          title={t(talks.length === 1 ? "talk" : "profileTalks")}
+          activities={talks}
         />
-      ) : null}
-      {children}
+        {helper && (
+          <PageSection title={t("helpDeskSchedule")}>
+            {helper.availability.length ? (
+              <AvailabilityTimeline intervals={helper.availability} readOnly />
+            ) : (
+              <EmptyState art="calendar" inline title={t("helpScheduleEmpty")} />
+            )}
+          </PageSection>
+        )}
+        {topics.length > 0 && (
+          <PageSection title={t("helpDeskCategory")}>
+            <p className="text-sm wrap-anywhere">
+              {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN))
+                .map((topic) => topic.name)
+                .join(", ")}
+              {!allTopics && topics.length > TOPICS_SHOWN && (
+                <>
+                  {" "}
+                  <Button type="button" variant="link" onClick={() => setAllTopics(true)}>
+                    {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
+                  </Button>
+                </>
+              )}
+            </p>
+          </PageSection>
+        )}
+        {/* Every project and work group the person is in, one section per kind (#935). */}
+        {(["project", "workGroup"] as const).map((kind) => {
+          const projects = entry.projects.filter((project) => project.kind === kind);
+          if (projects.length === 0) return null;
+          const [one, many] = PROJECT_KIND[kind];
+          return (
+            <PageSection key={kind} title={t(projects.length === 1 ? one : many)}>
+              <RowList>
+                {projects.map((project) => (
+                  <div key={project.id} className="py-1">
+                    <PageRow
+                      href={kind === "project" ? `/gallery/${project.id}` : null}
+                      title={project.name}
+                    />
+                    {entry.challenges
+                      .filter((challenge) => project.challengeIds?.includes(challenge.id))
+                      .map((challenge) => challengeRow(challenge, true))}
+                  </div>
+                ))}
+              </RowList>
+            </PageSection>
+          );
+        })}
+        {unplaced.length > 0 && (
+          <PageSection title={challengeTitle(unplaced.length)}>
+            <RowList>{unplaced.map((challenge) => challengeRow(challenge, false))}</RowList>
+          </PageSection>
+        )}
+        {catalogueError && entry.challenges.length > 0 ? (
+          <ContextualError
+            message={apiErrorText(catalogueError, t, t("couldNotLoadPerson"))}
+            onRetry={reloadCatalogue}
+          />
+        ) : null}
+        {children}
+      </div>
     </RecordLayout>
   );
 }

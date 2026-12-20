@@ -288,11 +288,8 @@ describe("object views (object-first IA, H8)", () => {
       .filter((entry) => entry.parent.href === parent)
       .map(({ item }) => item.href);
 
-  it("gives an accreditation volunteer People with only All and Accreditation", () => {
-    expect(viewsOf(contextFor([CAPABILITIES.ACCREDIT_SCAN]), "/users")).toEqual([
-      "/users",
-      "/users?view=accreditation",
-    ]);
+  it("gives an accreditation volunteer People with only All", () => {
+    expect(viewsOf(contextFor([CAPABILITIES.ACCREDIT_SCAN]), "/users")).toEqual(["/users"]);
   });
 
   it("gives a meal volunteer People › All and Programme › Attendance only", () => {
@@ -304,7 +301,6 @@ describe("object views (object-first IA, H8)", () => {
   it("opens every People view to an administrator", () => {
     expect(viewsOf(contextFor([CAPABILITIES.ADMIN_ALL]), "/users")).toEqual([
       "/users",
-      "/users?view=accreditation",
       "/users?view=presence",
       "/users?view=hours",
       "/users?view=certificates",
@@ -630,4 +626,12 @@ describe("a representative's company beside Home (H73)", () => {
       false,
     );
   });
+});
+
+it("keeps coverage in Help desk rather than the staff workspace (H61)", () => {
+  const ctx = contextFor([CAPABILITIES.HELPDESK_COVERAGE]);
+  expect(visibleHrefs(ctx)).not.toContain("/help-desk/coverage");
+  expect(
+    PERSONAL_NAV.some((item) => item.href === "/help-desk" && isNavItemVisible(item, ctx)),
+  ).toBe(true);
 });

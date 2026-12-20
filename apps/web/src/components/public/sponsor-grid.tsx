@@ -33,7 +33,7 @@ export function SponsorGrid({
             logoUrl={sponsor.logoUrl}
             logoNegativeUrl={sponsor.logoNegativeUrl}
             alt={sponsor.name}
-            className="max-h-12 max-w-full object-contain"
+            className="max-h-10 max-w-[80%] object-contain"
             fallback={name}
           />
         ) : (
@@ -45,7 +45,7 @@ export function SponsorGrid({
               <Button
                 asChild
                 variant="ghost"
-                className="h-24 w-full justify-center rounded-surface p-4"
+                className="h-24 w-full justify-center rounded-surface p-6"
               >
                 <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
                   {mark}
@@ -55,7 +55,7 @@ export function SponsorGrid({
               <Button
                 asChild
                 variant="ghost"
-                className="h-24 w-full justify-center rounded-surface p-4"
+                className="h-24 w-full justify-center rounded-surface p-6"
               >
                 <a
                   href={sponsor.website}
@@ -67,7 +67,7 @@ export function SponsorGrid({
                 </a>
               </Button>
             ) : (
-              <div className="flex h-24 items-center justify-center p-4">{mark}</div>
+              <div className="flex h-24 items-center justify-center p-6">{mark}</div>
             )}
           </li>
         );

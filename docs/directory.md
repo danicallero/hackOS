@@ -494,3 +494,9 @@ helper profile does not change networking opt-in, but it is the consent that
 shows the person's entry (`helperProfileEntry`, same fields and per-field
 switches) in `GET /api/helpdesk/helpers/:userId`, and lets help desk readers
 open that helper's shared CV and photo without a scan.
+
+## Staff record
+
+The staff person record keeps notes alongside its editable properties; Attendance is the first view and includes sponsor meal plans when applicable. The former Overview link opens Attendance. Properties run name, ID, shirt size and language, then event access and badge when the reader can see the accreditation card, then dietary restrictions, dietary notes and staff notes, with hairlines between those groups. Event access is not a confirmed spot: access can exist without one, so the record never shows a confirmed-spot property. Access groups roles, enterprise memberships and effective capabilities in that order. Staff with `sponsors:manage` can link or unlink enterprise memberships from the record.
+
+The web person record uses the shared wide record layout: profile sections distribute across two columns on large windows while keeping their reading order on narrow screens.

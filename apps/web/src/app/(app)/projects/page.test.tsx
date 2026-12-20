@@ -122,7 +122,7 @@ afterEach(() => {
 });
 
 describe("projects table evaluation", () => {
-  it("shows status, score and judges and opens the best review for a reviewer", async () => {
+  it("shows status, score and judges and opens the project for a reviewer", async () => {
     capabilities = ["projects:read", "queue:admin"];
     await render();
     const text = container.textContent ?? "";
@@ -132,7 +132,8 @@ describe("projects table evaluation", () => {
     expect(text).toContain("8.5");
     expect(text).toContain("Ada");
     const links = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links).toContain("/queue/reviews/42");
+    expect(links).toContain("/projects/1");
+    expect(links).not.toContain("/queue/reviews/42");
   });
 
   it("leaves evaluation out for a viewer without review access", async () => {

@@ -48,14 +48,12 @@ export function sponsorLogisticsHref(tab: SponsorLogisticsTab, companyId?: strin
   return `/sponsor-logistics?tab=${tab}${company}`;
 }
 
-/** Where staff find each portal view: the object's own list (object-first IA). */
-export function staffHomeHref(tab: SponsorLogisticsTab, companyId?: number) {
+/** Where staff find a portal view that redirects: the object's own list (object-first IA). */
+export function staffHomeHref(tab: Exclude<SponsorLogisticsTab, "challenges">, companyId?: number) {
   const company = companyId ? `company=${companyId}` : "";
   switch (tab) {
     case "merch":
       return `/enterprises?view=merch${company && `&${company}`}`;
-    case "challenges":
-      return `/challenges${company && `?${company}`}`;
     case "rsvp":
       return "/schedule?view=rsvp";
     case "schedule":

@@ -136,14 +136,15 @@ describe("whose data Logistics shows (H8, H55)", () => {
       expect(await redirectOf("tab=rsvp")).toBe("/schedule?view=rsvp");
       expect(await redirectOf("tab=schedule")).toBe("/schedule?view=talks");
       expect(await redirectOf("tab=merch&company=4")).toBe("/enterprises?view=merch&company=4");
-      expect(await redirectOf("tab=challenges&company=4")).toBe("/challenges?company=4");
+      expect(await redirectOf("tab=challenges&company=4")).toBeNull();
+      expect((await open("tab=challenges&company=4")).content).toBe('challenges {"scope":"all"}');
     }
   });
 
-  it("keeps a member's own view where they hold no capability", async () => {
+  it("keeps a member's own view where their capability does not apply", async () => {
     session.rep = true;
     session.held = ["queue:admin"];
-    expect(await redirectOf("tab=challenges")).toBe("/challenges");
+    expect((await open("tab=challenges")).content).toBe('challenges {"scope":"all"}');
     expect((await open("tab=rsvp")).content).toBe(
       'rsvp {"scope":{"companies":[{"id":7,"name":"Acme"}]}}',
     );

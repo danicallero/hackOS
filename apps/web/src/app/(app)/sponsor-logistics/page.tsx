@@ -34,6 +34,8 @@ import { useSponsorLogistics } from "./tabs";
 export default function SponsorLogisticsPage() {
   const { current } = useSponsorLogistics();
   if (!current) return null;
+  if (current.scope === "all" && current.tab === "challenges")
+    return <ChallengesSheet scope="all" />;
   return <CompanyView key={current.tab} tab={current.tab} />;
 }
 

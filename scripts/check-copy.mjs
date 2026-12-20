@@ -55,7 +55,7 @@ const RAW_COPY_GUARDS = [
     message: "scanner method labels must use i18n",
   },
   {
-    file: "apps/web/src/app/(app)/users/[id]/overview-tab.tsx",
+    file: "apps/web/src/app/(app)/users/[id]/page.tsx",
     pattern: /(?:label\s*=\s*["']DNI["']|<FormLabel>DNI<\/)/,
     message: "identity labels must use i18n",
   },

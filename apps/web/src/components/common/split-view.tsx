@@ -171,8 +171,12 @@ export function SplitView<T>({
 
   if (items.length === 0)
     return (
-      <div className="space-y-3">
-        {toolbar}
+      <div
+        data-slot="split-view"
+        className="min-w-0 border-t"
+        style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
+      >
+        {toolbar && <div className="py-3 md:w-(--split-list-width) md:pr-4">{toolbar}</div>}
         {empty}
       </div>
     );
