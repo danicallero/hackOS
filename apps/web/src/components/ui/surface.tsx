@@ -3,7 +3,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const surfaceVariants = cva("rounded-surface border bg-card text-card-foreground shadow-surface", {
+const surfaceVariants = cva("rounded-surface border bg-card text-card-foreground", {
   variants: {
     padding: {
       none: "",
@@ -18,7 +18,7 @@ const surfaceVariants = cva("rounded-surface border bg-card text-card-foreground
 });
 
 const overlayVariants = cva(
-  "rounded-overlay border border-border-overlay bg-popover text-popover-foreground outline-none",
+  "rounded-overlay border bg-popover text-popover-foreground outline-none",
   {
     variants: {
       elevation: {

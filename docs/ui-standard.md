@@ -35,8 +35,8 @@ Common to all:
   the group holding the current page stays open, and folded groups are
   remembered per account.
 - Layers follow the elevation ladder (`docs/DESIGN.md` §2): canvas, then
-  `Surface` (surface-1, hairline shadow), then overlays (surface-overlay,
-  `border-overlay`, floating or modal shadow). Higher is lighter in dark and
+  `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
+  or modal shadow). Higher is lighter in dark and
   darker or shadowed in light; fields sit on the canvas rung, chips and hover
   washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
   hairline.

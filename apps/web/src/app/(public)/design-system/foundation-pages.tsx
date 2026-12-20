@@ -44,7 +44,6 @@ const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly Col
       { token: "--primary-foreground", bg: "bg-primary-foreground" },
       { token: "--destructive", bg: "bg-destructive" },
       { token: "--border", bg: "bg-border" },
-      { token: "--border-overlay", bg: "bg-border-overlay" },
       { token: "--input", bg: "bg-input" },
       { token: "--ring", bg: "bg-ring" },
     ],
@@ -259,7 +258,6 @@ export function RadiusPage() {
 }
 
 const SHADOWS = [
-  ["--shadow-surface", "shadow-surface", "shadow-surface"],
   ["--shadow-floating", "shadow-floating", "shadow-floating"],
   ["--shadow-overlay", "shadow-overlay", "shadow-overlay"],
 ] as const;

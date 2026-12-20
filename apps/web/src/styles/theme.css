@@ -71,9 +71,6 @@
   --print-dark: #171717;
   /* Elevation ladder (H72, H55; docs/DESIGN.md §2): light layers step darker
      and carry a shadow; the contact shadow keeps the edge crisp on any tint. */
-  --hackos-shadow-surface:
-    0 1px 2px color-mix(in srgb, var(--brand-ink) 8%, transparent),
-    0 1px 1px color-mix(in srgb, var(--brand-ink) 5%, transparent);
   --hackos-shadow-floating:
     0 1px 2px color-mix(in srgb, var(--brand-ink) 10%, transparent),
     0 4px 12px color-mix(in srgb, var(--brand-ink) 14%, transparent);
@@ -105,7 +102,6 @@
   --surface-2: #e0eaf5;
   --surface-overlay: #dde7f3;
   --surface-inset: #d1deee;
-  --border-overlay: var(--border);
 
   /* shadcn contract: light edition, matching the landing's cream canvas. */
   --background: var(--surface-canvas);
@@ -186,8 +182,6 @@
   --surface-2: #1b202c;
   --surface-overlay: #222837;
   --surface-inset: #2a3040;
-  --border-overlay: #3a4154;
-  --hackos-shadow-surface: 0 1px 2px rgb(0 0 0 / 0.4);
   --hackos-shadow-floating: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
   --hackos-shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.55);
   --background: var(--surface-canvas);
@@ -264,7 +258,6 @@
 
   .dark {
     --border: #8b93a5;
-    --border-overlay: #a3abbd;
     --muted-foreground: #d3d8e2;
     --ring: var(--foreground);
   }

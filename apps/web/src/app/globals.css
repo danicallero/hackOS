@@ -19,7 +19,6 @@
   --radius-surface: var(--hackos-radius-surface);
   --radius-overlay: var(--hackos-radius-overlay);
 
-  --shadow-surface: var(--hackos-shadow-surface);
   --shadow-floating: var(--hackos-shadow-floating);
   --shadow-overlay: var(--hackos-shadow-overlay);
 
@@ -81,7 +80,6 @@
   --color-surface-2: var(--surface-2);
   --color-surface-overlay: var(--surface-overlay);
   --color-surface-inset: var(--surface-inset);
-  --color-border-overlay: var(--border-overlay);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
   --color-scrim: var(--scrim);

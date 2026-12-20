@@ -100,7 +100,7 @@ describe.each([
 
   it("separates layers with a hairline and fills from the surface they sit on", () => {
     expect(contrast(color("--border"), color("--card"))).toBeGreaterThanOrEqual(1.2);
-    expect(contrast(color("--border-overlay"), color("--popover"))).toBeGreaterThanOrEqual(1.2);
+    expect(contrast(color("--border"), color("--popover"))).toBeGreaterThanOrEqual(1.2);
     for (const base of ["--card", "--popover"]) {
       expect(contrast(color("--muted"), color(base)), base).toBeGreaterThanOrEqual(1.05);
     }

@@ -95,9 +95,9 @@ Each row: value → intent → boundary.
 | Meta | 13/18 muted (`type-meta`) | Timestamps, counts, secondary facts. **No artificial tracking** — never add `tracking-*` to shared headings or metadata. |
 | Data | `tabular-nums` | Any column of numbers. Monospace only for identifiers and timers — never for prose. |
 | Controls | 28 px inline (`--control-height-inline`), 36 px default, 40 px prominent; rows 48 px; 6 px control radius | Inline is for controls inside a row or chip; prominent is for auth and public pages only (`docs/ui-standard.md` §2). Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the three control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
-| Surfaces | 8 px radius, semantic border + background | Elevation ladder below. Inline grouping (rows, hairline lists) has no shadow; a `Surface`/`Section` carries the hairline `shadow-surface`. |
+| Surfaces | 8 px radius, semantic border + background | Elevation ladder below. **No shadow for inline grouping** — border-only. |
 | App frame | floating sidebar | The 240 px desktop sidebar floats as one card inset 8 px from the window; the main content stays on the shared shell canvas without an outer card. |
-| Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals); `--border-overlay` hairline | Elevation communicates "floating above the page" and nothing else. |
+| Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
 | Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
 ### Elevation ladder (H72, H55)
@@ -115,16 +115,16 @@ instead of a colour.
 | Token | Light | Dark | Mapped to | Use | Pairing |
 | --- | --- | --- | --- | --- | --- |
 | `--surface-canvas` | `#fafafa` (brand cream) | `#0b0d14` | `--background`, `--hackos-shell` | Page, fields (a lit or sunken well inside a surface) | none |
-| `--surface-1` | `#e7eff7` | `#151923` | `--card`, `--sidebar` | `Surface`/`Section`, sidebar | `border` + `shadow-surface` |
-| `--surface-2` | `#e0eaf5` | `#1b202c` | none (utility `bg-surface-2`) | Table header, sticky bars | `border` |
-| `--surface-overlay` | `#dde7f3` | `#222837` | `--popover` | Menus, popovers, dialogs, sheets | `border-border-overlay` + `shadow-floating` / `shadow-overlay` |
+| `--surface-1` | `#e7eff7` | `#151923` | `--card`, `--sidebar` | `Surface`/`Section`, sidebar | `border` |
+| `--surface-2` | `#e0eaf5` | `#1b202c` | none (utility `bg-surface-2`) | Raised bars inside a surface | `border` |
+| `--surface-overlay` | `#dde7f3` | `#222837` | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
 | `--surface-inset` | `#d1deee` | `#2a3040` | `--muted`, dark `--secondary` | Count chips, tracks, selected and hover washes | `border` when it is a chip |
 
 `--surface-inset` is the fill that stands apart from whatever holds it: a
 deeper tint in light, one step lighter in dark, so a chip or hover wash never
-disappears into its container. `--border-overlay` equals `--border` in light and
-is a lighter hairline in dark, where shadows barely read. `prefers-contrast:
-more` strengthens `--border`, `--border-overlay` and `--muted-foreground` and
+disappears into its container. Dark shadows are black based and barely read, so
+the lighter surface carries the lift there. `prefers-contrast:
+more` strengthens `--border` and `--muted-foreground` and
 leaves the rungs alone. `styles/surface-ladder.test.ts` fails when a rung stops
 stepping in its theme's direction, when `--foreground` or `--muted-foreground`
 drops under 4.5:1 on any surface, or when `--input` drops under 3:1.
