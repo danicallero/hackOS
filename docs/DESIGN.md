@@ -663,7 +663,7 @@ This section keeps only what the standard does not cover. The runnable
 specimens are `/design-system`: a documentation site with a left sidebar
 (Foundations, then components grouped as Actions, Inputs, Navigation, Feedback, Overlays, Data and Layout, then Patterns), `?view=<id>` deep links and an "On this
 page" list. Patterns holds one view per template (T1 Index to T6 Live console);
-geometry lives in `styles/surfaces.css`.
+geometry lives in `styles/surfaces.css`. Below `lg`, navigation starts collapsed behind a Browse disclosure; its search and links open on demand and a selection closes it.
 
 `/design-system` is the single reference for tokens and components. Foundations
 list every token with its swatch, name, utility class and the value the browser
