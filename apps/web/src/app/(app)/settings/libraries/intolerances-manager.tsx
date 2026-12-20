@@ -17,7 +17,7 @@ import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
-import { TableAddRow, TableDraftRow } from "@/components/common/table-add-row";
+import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -28,7 +28,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { TableCell } from "@/components/ui/table";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -236,7 +235,7 @@ export function IntolerancesManager() {
                 saving={form.formState.isSubmitting}
               >
                 {(["label", "description"] as const).map((column) => (
-                  <TableCell key={column} className="space-y-1 align-top">
+                  <TableDraftCell key={column} className="space-y-1 align-top">
                     {(["es", "en", "gl"] as const).map((loc) => (
                       <FormField
                         key={loc}
@@ -260,7 +259,7 @@ export function IntolerancesManager() {
                         }}
                       />
                     ))}
-                  </TableCell>
+                  </TableDraftCell>
                 ))}
               </TableDraftRow>
             ) : (

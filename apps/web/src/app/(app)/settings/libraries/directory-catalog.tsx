@@ -9,10 +9,9 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TableAddRow, TableDraftRow } from "@/components/common/table-add-row";
+import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { TableCell } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
@@ -141,7 +140,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
                 onCancel={() => setCreating(false)}
                 saving={form.formState.isSubmitting}
               >
-                <TableCell>
+                <TableDraftCell>
                   <FormField
                     control={form.control}
                     name="name"
@@ -160,7 +159,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
                       </FormItem>
                     )}
                   />
-                </TableCell>
+                </TableDraftCell>
               </TableDraftRow>
             ) : (
               <TableAddRow

@@ -11,7 +11,7 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import type { RowAction } from "@/components/common/row-actions";
-import { TableAddRow, TableDraftRow } from "@/components/common/table-add-row";
+import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TableCell } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -284,7 +283,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     ready={add.ready(draft)}
                   >
                     {tableColumns.map((tableColumn) => (
-                      <TableCell key={tableColumn.id}>
+                      <TableDraftCell key={tableColumn.id}>
                         {tableColumn.id !== "company" ? (
                           columns
                             .find((column) => column.id === tableColumn.id)
@@ -315,13 +314,13 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                         ) : (
                           add.companies[0]?.name
                         )}
-                      </TableCell>
+                      </TableDraftCell>
                     ))}
                   </TableDraftRow>
                 ) : (
                   <TableAddRow
                     label={add.label}
-                    colSpan={tableColumns.length + 2}
+                    colSpan={tableColumns.length + 1}
                     disabled={!add.companies.length}
                     empty={rows.length === 0}
                     onClick={() => insert()}

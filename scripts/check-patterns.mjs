@@ -18,6 +18,7 @@ const primitives = new Set([
   "underline-nav.tsx",
   "modal.tsx",
   "side-panel-editor.tsx",
+  "table-add-row.tsx",
 ]);
 const tableGrids = [
   "apps/web/src/app/(app)/schedule/",
