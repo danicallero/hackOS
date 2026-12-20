@@ -12,6 +12,11 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   api: { get: vi.fn() },
 }));
+vi.mock("@/components/common/section-navigation", () => ({
+  ProjectsSectionHeader: ({ secondaryActions }: { secondaryActions?: React.ReactNode }) => (
+    <header>{secondaryActions}</header>
+  ),
+}));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/i18n", async (importOriginal) => {
   const locale = {

@@ -63,6 +63,15 @@ function ProjectsNavigation() {
           },
         ]
       : []),
+    ...(canAny(CAPABILITIES.QUEUE_ADMIN) || me?.isSponsorRep
+      ? [
+          {
+            href: "/queue/reviews",
+            label: t("reviewsOverview"),
+            current: pathname.startsWith("/queue/reviews"),
+          },
+        ]
+      : []),
   ];
   return <UnderlineNav label={t("projects")} items={items} />;
 }

@@ -11,6 +11,7 @@ import {
   editableTableCellProps,
   editableTableControlProps,
 } from "@/components/common/editable-table-grid";
+import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
@@ -198,7 +199,12 @@ export interface DataTableProps<T> {
   pageSize?: number;
   pageSizeOptions?: readonly number[];
   loading?: boolean;
-  empty?: { title: string; description?: string; action?: React.ReactNode };
+  empty?: {
+    title: string;
+    description?: string;
+    action?: React.ReactNode;
+    art?: EmptyArtKind;
+  };
   filteredEmpty?: {
     active: boolean;
     onClear: () => void;
@@ -612,6 +618,7 @@ export function DataTable<T>({
   function renderEmptyState() {
     return filteredEmpty?.active ? (
       <EmptyState
+        art="search"
         title={filteredEmpty?.title ?? t("noFilteredResults")}
         action={
           <Button type="button" variant="outline" onClick={filteredEmpty.onClear}>
@@ -621,6 +628,7 @@ export function DataTable<T>({
       />
     ) : (
       <EmptyState
+        art={empty?.art ?? "list"}
         title={empty?.title ?? t("nothingToShow")}
         description={empty?.description}
         action={empty?.action}

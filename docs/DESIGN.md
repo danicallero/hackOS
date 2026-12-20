@@ -1085,11 +1085,17 @@ Loading / empty / error:
   in; what a list already knew (a name, a photo) renders instead of a skeleton.
 - A failed region keeps its error and retry in that region; toasts are never
   the only channel for a critical failure.
+- Sticky and opaque bars (live bar, sticky save footer, frozen columns, schedule
+  headers) are filled with the shell canvas, never the card fill, so no white
+  band shows under them.
 - An empty state adds an action only when the page has no other way out — if a
   persistent back/escape control is already on screen, don't repeat it (#299).
 - `EmptyState` is a title, an optional line saying what is true or what to do,
   and at most one action. It takes no icon and has no tinted container: type and
-  spacing carry the hierarchy. Say what is actually the case ("No applicant has
+  spacing carry the hierarchy. The one exception is `art`: a page or panel whose
+  whole content is the empty state may show one `EmptyArt` doodle (original
+  hand-drawn line art, never brand artwork) and is then centred in the room
+  left; inline and in-section empties stay without art. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
   dashed outline. A section that is empty under its own heading (landing and

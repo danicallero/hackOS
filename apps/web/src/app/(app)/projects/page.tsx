@@ -234,7 +234,7 @@ export default function ProjectsPage() {
               }
             : undefined
         }
-        empty={{ title: t("noProjectsYet") }}
+        empty={{ title: t("noProjectsYet"), art: "folder" }}
         filteredEmpty={{
           active: hasFilters,
           onClear: () => {

@@ -601,13 +601,6 @@ export const WORKSPACES: Workspace[] = [
         ],
         judgeVisible: true,
       },
-      {
-        title: "navReviews",
-        href: "/queue/reviews",
-        icon: ClipboardTextIcon,
-        anyCapability: [CAPABILITIES.QUEUE_ADMIN],
-        sponsorVisible: true,
-      },
     ],
   },
   {
@@ -660,12 +653,6 @@ export const WORKSPACES: Workspace[] = [
         icon: LogIcon,
         capability: CAPABILITIES.AUDIT_READ,
       },
-    ],
-  },
-  {
-    id: "eventSetup",
-    label: "workspaceEventSetup",
-    items: [
       {
         title: "eventSettings",
         navTitle: "navEventSettings",

@@ -17,10 +17,10 @@ import { useEffect, useMemo, useState } from "react";
 import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RangePager } from "@/components/common/range-pager";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
+import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -165,10 +165,9 @@ export default function ReviewsOverviewPage() {
   };
 
   return (
-    <PageLayout>
-      <PageHeader
-        title={t("reviewsOverview")}
-        description={t("reviewsOverviewDesc")}
+    <PageLayout width="workspace">
+      <ProjectsSectionHeader
+        management
         secondaryActions={
           <Button asChild variant="outline">
             <a
@@ -311,7 +310,7 @@ export default function ReviewsOverviewPage() {
         loading={list.loading && list.data === null}
         error={loadError ? { message: loadError, onRetry: list.reload } : undefined}
         filteredEmpty={{ active: filtersActive, onClear: clearFilters }}
-        empty={{ title: t("noReviewsYet") }}
+        empty={{ title: t("noReviewsYet"), art: "list" }}
       />
       <RangePager
         offset={offset}

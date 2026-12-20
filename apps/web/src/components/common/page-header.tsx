@@ -157,7 +157,7 @@ export function PageHeader({
     <header
       data-slot="page-header"
       data-views={nav ? "" : undefined}
-      className={cn(nav && "space-y-3", className)}
+      className={cn(nav && "mb-4 space-y-3", className)}
     >
       {titleRow}
       {nav}
