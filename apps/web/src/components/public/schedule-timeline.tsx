@@ -3,9 +3,12 @@
 import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
+import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import {
@@ -123,6 +126,18 @@ function NowBadge({ live }: { live: boolean }) {
 const nextDate = (key: string) =>
   new Date(Date.parse(`${key}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
+/**
+ * H47: the day the program opens on: today, else the next day with
+ * activities, so nobody lands on a past day; once everything is over, the
+ * event's first day.
+ */
+export function openingDay(days: string[], today: string, eventDay: string | null) {
+  if (days.includes(today)) return today;
+  const upcoming = days.find((day) => day > today);
+  if (upcoming) return upcoming;
+  return eventDay && days.includes(eventDay) ? eventDay : days[0];
+}
+
 /** H47: a shared hour grid with bounded scrolling, day/week views and visible activity metadata. */
 export function ScheduleTimeline({
   items,
@@ -132,10 +147,12 @@ export function ScheduleTimeline({
   showResponsible = false,
   emptyTitle,
   renderToolbar,
+  eventStartsAt = null,
 }: {
   items: PublicScheduleItem[];
   rangeItems?: PublicScheduleItem[];
   timezone: string;
+  eventStartsAt?: string | null;
   className?: string;
   showResponsible?: boolean;
   emptyTitle?: string;
@@ -178,9 +195,21 @@ export function ScheduleTimeline({
     }
     return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [source, timezone]);
-  const activeDay =
-    days.find(([key]) => key === selectedDay) ?? days.find(([key]) => key === today) ?? days[0];
-  const visible = view === "day" ? (activeDay ? [activeDay] : []) : days.slice(0, 7);
+  const dayKeys = days.map(([key]) => key);
+  const openingKey = openingDay(
+    dayKeys,
+    today,
+    eventStartsAt ? instantToWallClock(eventStartsAt, timezone).slice(0, 10) : null,
+  );
+  const activeIndex = Math.max(
+    0,
+    dayKeys.indexOf(selectedDay && dayKeys.includes(selectedDay) ? selectedDay : openingKey),
+  );
+  const activeDay = days[activeIndex];
+  // The week holds the active day, so switching representation keeps the reader's place.
+  const weekStart = Math.max(0, Math.min(activeIndex, days.length - 7));
+  const visible =
+    view === "day" ? (activeDay ? [activeDay] : []) : days.slice(weekStart, weekStart + 7);
   const dateFormatter = eventDateFormat(language, "weekdayDayMonthLong", timezone);
   const shortDate = eventDateFormat(language, "weekdayDayMonthText", timezone);
   const timeFormatter = eventDateFormat(language, "clock", timezone);
@@ -250,30 +279,43 @@ export function ScheduleTimeline({
     );
   // In day view the grid's own header switches day: one control instead of a row of chips above it.
   const dayHeader = (
-    <div className="flex h-11 items-center px-2">
-      {days.length > 1 ? (
-        <Tabs value={activeDay[0]} onValueChange={setSelectedDay} className="min-w-0">
-          <SegmentedControl aria-label={t("calendarDay")}>
-            {days.map(([key, entries]) => (
-              <TabsTrigger key={key} value={key} className="capitalize">
-                {shortDate.format(new Date(entries[0].startsAt))}
-                {key === today && (
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-destructive" />
-                )}
-              </TabsTrigger>
-            ))}
-          </SegmentedControl>
-        </Tabs>
-      ) : (
-        <span className="min-w-0 flex-1 text-center text-sm font-medium">
+    <div className="flex h-11 items-center gap-1 px-2">
+      {days.length > 1 && (
+        <>
+          <IconButton
+            label={t("schedulePreviousDay")}
+            variant="ghost"
+            disabled={activeIndex === 0}
+            onClick={() => setSelectedDay(dayKeys[activeIndex - 1])}
+          >
+            <CaretLeftIcon aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label={t("scheduleNextDay")}
+            variant="ghost"
+            disabled={activeIndex === days.length - 1}
+            onClick={() => setSelectedDay(dayKeys[activeIndex + 1])}
+          >
+            <CaretRightIcon aria-hidden="true" />
+          </IconButton>
+        </>
+      )}
+      <span
+        aria-live="polite"
+        className="flex min-w-0 items-center gap-1.5 ps-1 text-sm font-medium"
+      >
+        <span className="block truncate first-letter:uppercase">
           {dateFormatter.format(new Date(activeDay[1][0].startsAt))}
         </span>
-      )}
+        {activeDay[0] === today && (
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-destructive" />
+        )}
+      </span>
     </div>
   );
   const controls = (
     <div className="flex flex-wrap items-center gap-2">
-      {(view === "week" || activeDay[0] !== today) && (
+      {dayKeys.includes(today) && (view === "week" || activeDay[0] !== today) && (
         <Button variant="outline" onClick={goToNow}>
           {t("today")}
         </Button>

@@ -26,7 +26,16 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // The public schedule used to live at its own route; it is now /timetable for everyone.
-    return [{ source: "/horario", destination: "/timetable", permanent: true }];
+    return [
+      { source: "/horario", destination: "/timetable", permanent: true },
+      // H51: notification settings moved from an inbox tab to the page behind its gear.
+      {
+        source: "/inbox",
+        has: [{ type: "query", key: "tab", value: "preferences" }],
+        destination: "/inbox/preferences",
+        permanent: false,
+      },
+    ];
   },
   async headers() {
     return [

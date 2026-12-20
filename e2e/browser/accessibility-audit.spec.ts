@@ -92,7 +92,7 @@ async function auditFixture(page: Page, authenticated: boolean, theme: string) {
   });
 }
 
-for (const path of ["/", "/login", "/inbox?tab=preferences", "/timetable"]) {
+for (const path of ["/", "/login", "/inbox/preferences", "/timetable"]) {
   test(`${path} retains content at narrow width and enlarged text`, async ({ page }, info) => {
     await auditFixture(page, path.startsWith("/inbox"), "light");
     await page.setViewportSize({ width: 320, height: 800 });
@@ -144,7 +144,7 @@ for (const theme of ["light", "dark"]) {
     { path: "/timetable", authenticated: false },
     { path: "/event", authenticated: true, ready: "Challenges and prizes" },
     { path: "/inbox", authenticated: true },
-    { path: "/inbox?tab=preferences", authenticated: true, ready: "Notification channels" },
+    { path: "/inbox/preferences", authenticated: true, ready: "Notification channels" },
     { path: "/users", authenticated: true, text: "Alex Roster" },
     { path: "/permissions", authenticated: true },
     { path: "/schedule", authenticated: true, text: "Inclusive design workshop" },

@@ -277,9 +277,7 @@
   "getReady": "Get ready: we’ll call you soon. Do not go to the room yet.",
   "noJudgingQueue": "You're not in any judging queue",
   "position": "Position",
-  "messages": "Messages",
   "preferences": "Preferences",
-  "unreadOnly": "Unread only",
   "previous": "Previous",
   "next": "Next",
   "notificationChannels": "Notification channels",
@@ -841,7 +839,7 @@
   "reminderKindLabel": "All: {kind}",
   "chooseActivityKind": "Choose an activity kind…",
   "noUpcomingActivityKinds": "No upcoming activity kinds available to opt into right now.",
-  "activeReminders": "Active reminders",
+  "activeReminders": "Reminders",
   "noActiveReminders": "You haven't opted into any reminders yet.",
   "couldNotMarkRead": "Could not mark this as read.",
   "couldNotLoadInboxTitle": "Could not load your inbox",
@@ -4904,5 +4902,10 @@
   "navCompanyTags": "Tags",
   "navAudit": "Audit log",
   "navEventSettings": "Event",
-  "navMyApplications": "My applications"
+  "navMyApplications": "My applications",
+  "inboxViewAll": "All",
+  "inboxViewUnread": "Unread",
+  "notificationSettings": "Notification settings",
+  "schedulePreviousDay": "Previous day",
+  "scheduleNextDay": "Next day"
 }

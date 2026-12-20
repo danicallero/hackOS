@@ -253,6 +253,7 @@ export function PublicScheduleView() {
             rangeItems={items ?? undefined}
             items={displayedItems}
             timezone={event.timezone}
+            eventStartsAt={event.eventStartsAt ?? event.hackingStartsAt}
             showResponsible
             emptyTitle={
               items && items.length > 0 && displayedItems.length === 0

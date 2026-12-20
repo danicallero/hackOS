@@ -277,9 +277,7 @@
   "getReady": "Preparádevos: chamarémosvos axiña. Aínda non vaiades á sala.",
   "noJudgingQueue": "Non estás en ningunha cola de avaliación",
   "position": "Posición",
-  "messages": "Mensaxes",
   "preferences": "Preferencias",
-  "unreadOnly": "Só sen ler",
   "previous": "Anterior",
   "next": "Seguinte",
   "notificationChannels": "Canles de notificación",
@@ -841,7 +839,7 @@
   "reminderKindLabel": "Todas: {kind}",
   "chooseActivityKind": "Escolle un tipo de actividade…",
   "noUpcomingActivityKinds": "Non hai tipos de actividade próximos dispoñibles para activar agora mesmo.",
-  "activeReminders": "Recordatorios activos",
+  "activeReminders": "Recordatorios",
   "noActiveReminders": "Aínda non te apuntaches a ningún recordatorio.",
   "couldNotMarkRead": "Non se puido marcar como lido.",
   "couldNotLoadInboxTitle": "Non se puido cargar a túa caixa de entrada",
@@ -4904,5 +4902,10 @@
   "navCompanyTags": "Etiquetas",
   "navAudit": "Auditoría",
   "navEventSettings": "Evento",
-  "navMyApplications": "Miñas solicitudes"
+  "navMyApplications": "Miñas solicitudes",
+  "inboxViewAll": "Todos",
+  "inboxViewUnread": "Sen ler",
+  "notificationSettings": "Axustes de notificacións",
+  "schedulePreviousDay": "Día anterior",
+  "scheduleNextDay": "Día seguinte"
 }

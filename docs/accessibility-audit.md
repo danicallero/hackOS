@@ -133,7 +133,7 @@ Legend: **R** targeted real-browser fixture flow; **D** detailed source
 inspection of the route and its domain widgets; **S** automated source triage
 only, no rendered assertion; **X** owned by shell/auth/public work, covered by
 the shell, axe and reflow specs rather than a per-route review. **Axe** marks
-the 13 routes among the 14 scanned scenarios (`/inbox?tab=preferences` is a
+the 13 routes among the 14 scanned scenarios (`/inbox/preferences` is a
 second scenario of `/inbox`). A D, S or X entry is never a runtime pass on its
 own.
 
@@ -255,7 +255,7 @@ three.
 
 | Spec | Asserts |
 |---|---|
-| `e2e/browser/accessibility-audit.spec.ts` | Light and dark axe scans of the 14 scenarios listed in [§4](#4-route-coverage): zero violations, one `main`, `h1` present, locale and theme applied, results attached. Reflow of `/`, `/login`, `/inbox?tab=preferences`, `/timetable` at 320 px and 200 % text: no horizontal scroll and no visible control outside the viewport |
+| `e2e/browser/accessibility-audit.spec.ts` | Light and dark axe scans of the 14 scenarios listed in [§4](#4-route-coverage): zero violations, one `main`, `h1` present, locale and theme applied, results attached. Reflow of `/`, `/login`, `/inbox/preferences`, `/timetable` at 320 px and 200 % text: no horizontal scroll and no visible control outside the viewport |
 | `e2e/browser/navigation-accessibility.spec.ts` | Public section jump links and unobscured focus targets; expanded sidebar and icon rail reach every Oversight child with Tab; one `main`, skip link first, route focus, collapsible active workspace; 320 px sheet lists all destinations and closes after keyboard navigation; forward routes reset focus and scroll while Back restores position; component preview shares public chrome; landing links clear the wrapped header at 200 % text |
 | `e2e/browser/controls-accessibility.spec.ts` | One `h1` on each auth route; invalid sign-in focuses the password and exposes the error; controlled side panel traps focus and returns to its opener; language menu name and keyboard selection; recovery confirmation receives focus; nested dialog/select focus destinations; overlays under reduced motion; native input outline under forced colors; toast actions persist and Close/action are independent native controls |
 | `e2e/browser/page-accessibility.spec.ts` | Invitation dialog: method pressed state, radio arrow keys, named limit and expiry fields |

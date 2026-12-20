@@ -57,7 +57,13 @@ nav gated on `role` instead. The mobile My Projects tab needs only event access 
 The personal sidebar exposes, in this order, **Home**, **Help desk** (with a help desk
 capability), **Projects**, **Contacts**, **My applications** and **My profile**.
 The **Workspaces** group (label and divider) only renders when at least one workspace has a visible item. Home opens Event (`/event`) and groups Schedule (`/timetable`)
-and Inbox (`/inbox`) in a shared internal navigation row.
+and Inbox (`/inbox`) in a shared internal navigation row. The inbox's All and
+Unread subsets are its own `UnderlineNav` views (`/inbox`, `/inbox?view=unread`);
+its notification settings live behind the gear at the end of that row, on
+`/inbox/preferences` (the old `/inbox?tab=preferences` redirects there).
+Schedule opens on today, else the next day with activities, else the event's
+first day; a day stepper in the grid header moves between days, and phones
+show the day as a list.
 Projects groups My projects (`/my-project`), Gallery (`/gallery`) and, for authorized staff, Manage projects (`/projects`). All record routes share the reading presentation and expose editing explicitly. The sidebar
 keeps the parent selected on every grouped route, including records, and Home
 retains the unread indicator. Existing URLs and bookmarks remain valid. Sibling views share the same
