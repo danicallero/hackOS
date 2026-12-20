@@ -66,8 +66,10 @@ New visitors follow the system appearance; saved light/dark/system preferences s
 For the next edition, update the theme and font assets/loaders rather than
 restyling pages. The source landing, token mapping and step-by-step edition
 workflow are in [`docs/DESIGN.md` §2](../../docs/DESIGN.md#edition-standard-hackudc-2027).
-`/design-system` previews real controls, status tones, a searchable/sortable
-sample table and a focus-managed dialog without requiring a signed-in account.
+`/design-system` builds each v2 template (index, record, inbox, settings,
+dashboard, live console) from the shared primitives with synthetic data, plus a
+Components view of controls, status tones, states and overlays, without
+requiring a signed-in account.
 Use its language/theme controls to check both schemes and all three locales.
 The shadcn CLI's zinc scaffolding preset in `components.json` does not own the
 active edition; preserve the shared token contract when installing primitives.

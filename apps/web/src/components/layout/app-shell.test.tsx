@@ -65,6 +65,21 @@ describe("AppShell landmarks (#1172, #1173)", () => {
     expect(mains[0].querySelector("h1")?.textContent).toBe("Users");
   });
 
+  it("opens the page's title row with the phone sidebar control, below any shell notice", () => {
+    act(() =>
+      root.render(
+        <AppShell>
+          <h1>Users</h1>
+        </AppShell>,
+      ),
+    );
+
+    const main = container.querySelector("main") as HTMLElement;
+    const control = container.querySelector("[data-shell-sidebar-trigger]") as HTMLElement;
+    expect(control.parentElement).toBe(main);
+    expect(main.firstElementChild).toBe(control);
+  });
+
   it("makes the skip link the first tab stop and moves focus to main", async () => {
     const user = userEvent.setup();
     act(() =>

@@ -97,8 +97,8 @@ export function PageHeader({
         className={cn(
           "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
           aside && "md:flex-1",
-          // The sidebar control sits beside a shell notice when one is shown, not over the title.
-          reserveNavigation && "pl-12 group-has-[[data-shell-notice]]/shell:pl-0 md:pl-0",
+          // The shell puts the phone's sidebar control at the start of this row.
+          reserveNavigation && "max-md:pl-(--shell-trigger-room)",
         )}
       >
         {leading && <div className={cn("shrink-0")}>{leading}</div>}
@@ -107,8 +107,7 @@ export function PageHeader({
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
               // On phones, centre the title on the sidebar button beside it (a touch-sized target).
-              reserveNavigation &&
-                "max-md:min-h-(--control-height-compact) max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title)",
+              reserveNavigation && "max-md:min-h-(--control-height-compact)",
               "md:min-h-(--control-height-default)",
             )}
           >

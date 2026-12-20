@@ -245,123 +245,115 @@ export default function LogisticsStatsPage() {
 
   return (
     <PageLayout width="workspace">
-      <div className="flex flex-col gap-(--page-section-gap)">
-        <div className="space-y-3">
-          <PageHeader
-            title={t("logisticsStats")}
-            nav={
-              canGeneralStats ? (
-                <UnderlineNav
-                  label={t("eventPhaseLabel")}
-                  items={PHASE_VIEWS.map((view) => ({
-                    href: `/logistics/stats?tab=${view.phase}`,
-                    label: t(view.label),
-                    current: view.phase === activePhase,
-                  }))}
-                />
-              ) : undefined
-            }
-            secondaryActions={
-              <>
-                <StatisticsScopeMenu
-                  activePhase={activePhase}
-                  scopes={scopes}
-                  defaultScopeKeys={defaultScopeKeys(scopes)}
-                  selectedScopeKeys={activeScopeFilters}
-                  participantStatusesByApplication={activeParticipantStatusFilters}
-                  onScopeChange={setSelectedScopeKeys}
-                  onParticipantStatusesChange={(scopeKey, statuses) =>
-                    setParticipantStatusesByApplication((current) => ({
-                      ...(current ?? {}),
-                      [scopeKey]: statuses,
-                    }))
-                  }
-                  onReset={() => {
-                    setSelectedScopeKeys(defaultScopeKeys(scopes));
-                    setParticipantStatusesByApplication(null);
-                  }}
-                />
-
-                {activePhase === "before" &&
-                  (editMode ? (
-                    <Button variant="secondary" onClick={() => setEditMode(false)}>
-                      {t("finishCustomizePanel")}
-                    </Button>
-                  ) : (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <IconButton variant="outline" label={t("moreActions")}>
-                          <DotsThreeIcon aria-hidden="true" weight="bold" />
-                        </IconButton>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setEditMode(true)}>
-                          <SquaresFourIcon aria-hidden="true" />
-                          {t("customizePanel")}
-                        </DropdownMenuItem>
-                        {canManageVisibility && (
-                          <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
-                            <EyeIcon aria-hidden="true" />
-                            {t("panelVisibility")}
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ))}
-                {!isMobile && (
-                  <StatsExportMenu
-                    statistics={canExport}
-                    attendance={activePhase === "after"}
-                    compact={false}
-                  />
-                )}
-              </>
-            }
-            mobileAction={
-              isMobile ? (
-                <StatsExportMenu
-                  statistics={canExport}
-                  attendance={activePhase === "after"}
-                  compact
-                />
-              ) : undefined
-            }
-          />
-        </div>
-        <div className="space-y-4">
-          {activePhase === "before" && (
-            <>
-              <BeforePanel
-                applicationId={selectedApplicationId}
-                layoutKey={layoutKey}
-                stats={applicationStats}
-                loading={beforeLoading || scopesLoading}
-                error={beforeError}
-                editMode={editMode}
-                onRetry={loadBefore}
-              />
-              {canManageVisibility && (
-                <StatsVisibility
-                  scopeKey={activeScopeFilters[0]}
-                  open={visibilityOpen}
-                  onOpenChange={setVisibilityOpen}
-                />
-              )}
-            </>
-          )}
-          {activePhase === "during" && (
-            <DuringPanel stats={liveStats} mealPlans={mealPlans.data?.meals ?? []} />
-          )}
-          {activePhase === "after" && (
-            <AfterPanel
-              stats={liveStats.data}
-              applicationStats={applicationStats}
-              hours={hours}
-              loading={afterLoading}
-              error={afterError}
+      <PageHeader
+        title={t("logisticsStats")}
+        nav={
+          canGeneralStats ? (
+            <UnderlineNav
+              label={t("eventPhaseLabel")}
+              items={PHASE_VIEWS.map((view) => ({
+                href: `/logistics/stats?tab=${view.phase}`,
+                label: t(view.label),
+                current: view.phase === activePhase,
+              }))}
             />
-          )}
-        </div>
+          ) : undefined
+        }
+        secondaryActions={
+          <>
+            <StatisticsScopeMenu
+              activePhase={activePhase}
+              scopes={scopes}
+              defaultScopeKeys={defaultScopeKeys(scopes)}
+              selectedScopeKeys={activeScopeFilters}
+              participantStatusesByApplication={activeParticipantStatusFilters}
+              onScopeChange={setSelectedScopeKeys}
+              onParticipantStatusesChange={(scopeKey, statuses) =>
+                setParticipantStatusesByApplication((current) => ({
+                  ...(current ?? {}),
+                  [scopeKey]: statuses,
+                }))
+              }
+              onReset={() => {
+                setSelectedScopeKeys(defaultScopeKeys(scopes));
+                setParticipantStatusesByApplication(null);
+              }}
+            />
+
+            {activePhase === "before" &&
+              (editMode ? (
+                <Button variant="secondary" onClick={() => setEditMode(false)}>
+                  {t("finishCustomizePanel")}
+                </Button>
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <IconButton variant="outline" label={t("moreActions")}>
+                      <DotsThreeIcon aria-hidden="true" weight="bold" />
+                    </IconButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setEditMode(true)}>
+                      <SquaresFourIcon aria-hidden="true" />
+                      {t("customizePanel")}
+                    </DropdownMenuItem>
+                    {canManageVisibility && (
+                      <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
+                        <EyeIcon aria-hidden="true" />
+                        {t("panelVisibility")}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ))}
+            {!isMobile && (
+              <StatsExportMenu
+                statistics={canExport}
+                attendance={activePhase === "after"}
+                compact={false}
+              />
+            )}
+          </>
+        }
+        mobileAction={
+          isMobile ? (
+            <StatsExportMenu statistics={canExport} attendance={activePhase === "after"} compact />
+          ) : undefined
+        }
+      />
+      <div className="space-y-4">
+        {activePhase === "before" && (
+          <>
+            <BeforePanel
+              applicationId={selectedApplicationId}
+              layoutKey={layoutKey}
+              stats={applicationStats}
+              loading={beforeLoading || scopesLoading}
+              error={beforeError}
+              editMode={editMode}
+              onRetry={loadBefore}
+            />
+            {canManageVisibility && (
+              <StatsVisibility
+                scopeKey={activeScopeFilters[0]}
+                open={visibilityOpen}
+                onOpenChange={setVisibilityOpen}
+              />
+            )}
+          </>
+        )}
+        {activePhase === "during" && (
+          <DuringPanel stats={liveStats} mealPlans={mealPlans.data?.meals ?? []} />
+        )}
+        {activePhase === "after" && (
+          <AfterPanel
+            stats={liveStats.data}
+            applicationStats={applicationStats}
+            hours={hours}
+            loading={afterLoading}
+            error={afterError}
+          />
+        )}
       </div>
     </PageLayout>
   );

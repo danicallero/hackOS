@@ -112,13 +112,20 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
   }, [items]);
 
   // A deep link to a view must not land with that view scrolled out of sight.
+  // The row scrolls itself: Chromium's scrollIntoView also moves the keyboard's
+  // starting point, so the first Tab would skip past "Skip to content".
   // biome-ignore lint/correctness/useExhaustiveDependencies: reveal when the current view changes.
   useLayoutEffect(() => {
     const container = row.current;
     if (!container || container.scrollWidth <= container.clientWidth) return;
-    container
-      .querySelector<HTMLElement>('[aria-current="page"], [data-state="active"]')
-      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const current = container.querySelector<HTMLElement>(
+      '[aria-current="page"], [data-state="active"]',
+    );
+    if (!current) return;
+    const bounds = container.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.left < bounds.left) container.scrollLeft += item.left - bounds.left;
+    else if (item.right > bounds.right) container.scrollLeft += item.right - bounds.right;
   }, [currentIndex]);
 
   // The current view always stays in the row, replacing the last one that fits.
