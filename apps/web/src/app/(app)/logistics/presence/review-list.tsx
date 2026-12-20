@@ -14,6 +14,7 @@ import {
   type OpenPresenceSession,
   type PresenceRepair,
 } from "@/lib/logistics";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { RecordExitModal } from "./record-exit-modal";
 
 type LoadError = { message: string; onRetry: () => void } | undefined;
@@ -77,6 +78,7 @@ export function ReviewList({
   const { language, t } = useLocale();
   const timeFmt = eventDateFormat(language, "dayMonthTime");
   const [recordingExit, setRecordingExit] = useState(false);
+  const { open: exitOpen, value: exiting, key: exitKey } = useOverlayPresence(recordingExit);
   const failed = errors.filter((error) => error !== undefined);
   const since = (row: ReviewItem) => timeFmt.format(new Date(row.since));
   const problem = (row: ReviewItem) => (
@@ -137,8 +139,10 @@ export function ReviewList({
           pageSize={10}
         />
       )}
-      {recordingExit && (
+      {exiting && (
         <RecordExitModal
+          key={exitKey}
+          open={exitOpen}
           onClose={() => setRecordingExit(false)}
           onSaved={() => {
             setRecordingExit(false);

@@ -111,7 +111,7 @@ describe("pending-exit record (H24, H54)", () => {
   const submit = async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
-    await render(<RecordExitModal onClose={vi.fn()} onSaved={onSaved} />);
+    await render(<RecordExitModal open onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText("badgeIdLabel"), "B-9");
     await user.click(button("registerExit"));
     return onSaved;

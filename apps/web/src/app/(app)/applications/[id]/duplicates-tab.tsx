@@ -34,6 +34,7 @@ import { pickText, type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
 interface DuplicateResponse {
@@ -216,8 +217,9 @@ export function DuplicatesTab({
     },
   ];
 
-  const comparePair = comparing
-    ? ([byId.get(comparing.first_response_id), byId.get(comparing.second_response_id)] as const)
+  const { open: compareOpen, value: compared, key: compareKey } = useOverlayPresence(comparing);
+  const comparePair = compared
+    ? ([byId.get(compared.first_response_id), byId.get(compared.second_response_id)] as const)
     : null;
 
   return (
@@ -275,15 +277,17 @@ export function DuplicatesTab({
         </section>
       )}
 
-      {comparing && comparePair?.[0] && comparePair[1] && (
+      {compared && comparePair?.[0] && comparePair[1] && (
         <CompareModal
+          key={compareKey}
+          open={compareOpen}
           applicationId={id}
           first={comparePair[0]}
           second={comparePair[1]}
           template={template ?? []}
           sections={sections}
           canEdit={canEdit}
-          sameDni={comparing.reasons.includes("dni")}
+          sameDni={compared.reasons.includes("dni")}
           onClose={() => setComparing(null)}
           onDone={async () => {
             setComparing(null);
@@ -310,6 +314,7 @@ function defaultSubmission(first: DuplicateResponse, second: DuplicateResponse):
 }
 
 function CompareModal({
+  open,
   applicationId,
   first,
   second,
@@ -320,6 +325,7 @@ function CompareModal({
   onClose,
   onDone,
 }: {
+  open: boolean;
   applicationId: number;
   first: DuplicateResponse;
   second: DuplicateResponse;
@@ -446,7 +452,7 @@ function CompareModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => !open && onClose()}
       title={t("duplicateCompareTitle")}
       size="xl"

@@ -168,6 +168,7 @@ function StatusPillsRow({
 }
 
 export function ReviewModal({
+  open,
   response,
   applicationId,
   template,
@@ -184,6 +185,7 @@ export function ReviewModal({
   canGoNext = false,
   decisionWaves,
 }: {
+  open: boolean;
   response: ResponseRow;
   applicationId: number;
   /** Waves a decision can be filed in; omitted where only the active one exists. */
@@ -318,7 +320,10 @@ export function ReviewModal({
     };
   }, []);
 
-  useEffect(() => () => closeReviewWindowRef.current?.(), []);
+  useEffect(() => {
+    if (!open) closeReviewWindowRef.current?.();
+    return () => closeReviewWindowRef.current?.();
+  }, [open]);
 
   useEffect(() => {
     const savedSide = window.localStorage.getItem(FILE_VIEWER_SIDE_STORAGE_KEY);
@@ -338,7 +343,7 @@ export function ReviewModal({
 
   useEffect(() => {
     const navigate = onNavigate;
-    if (!navigate) return;
+    if (!open || !navigate) return;
 
     function handleKeyDown(event: KeyboardEvent) {
       if (
@@ -369,7 +374,7 @@ export function ReviewModal({
 
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [canGoNext, canGoPrev, onNavigate]);
+  }, [open, canGoNext, canGoPrev, onNavigate]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only re-seed on navigating to a different response/user, not on every response.reviews identity change (e.g. after this same reviewer's own autosave).
   useEffect(() => {
@@ -401,7 +406,7 @@ export function ReviewModal({
   // own autosave independently — this tab only reflects what it broadcasts,
   // never re-saves on its behalf, so the two never race to PUT the same row.
   useReviewSync(
-    applicationId,
+    open ? applicationId : null,
     reviewDraft.responseId === response.id
       ? {
           responseId: response.id,
@@ -733,7 +738,7 @@ export function ReviewModal({
       }
     >
       <Modal
-        open
+        open={open}
         onOpenChange={(o) => !o && !fileViewerDragging && onClose()}
         size="xl"
         floatingFocus={desktopFloating && (canScore || files.length > 0)}

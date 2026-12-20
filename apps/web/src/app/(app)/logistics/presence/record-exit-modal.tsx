@@ -16,9 +16,11 @@ import { toast } from "@/lib/toast";
  * identity to open, so their exit is recorded from the badge they hand back.
  */
 export function RecordExitModal({
+  open,
   onClose,
   onSaved,
 }: {
+  open: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -53,7 +55,7 @@ export function RecordExitModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

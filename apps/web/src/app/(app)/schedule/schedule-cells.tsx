@@ -1,8 +1,10 @@
 "use client";
+
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useId, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
@@ -629,7 +631,7 @@ export function EditableOwnersCell({
           </Button>
         </div>
         {owners.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noOwnersYet")}</p>
+          <EmptyState inline title={t("noOwnersYet")} />
         ) : (
           <ul className="space-y-1">
             {owners.map((owner) => (

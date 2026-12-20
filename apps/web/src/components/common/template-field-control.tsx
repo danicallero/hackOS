@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // One control for a single application-template field, shared by the applicant
 // form (my-applications) and staff response editing (applications). Owns the
 // type contracts the API's validateResponses enforces: number for
@@ -391,7 +393,7 @@ export function TemplateFieldControl({
           ) : value ? (
             <FileLink value={downloadUrl ?? String(value)} />
           ) : (
-            <p className="text-muted-foreground text-sm">{t("noFileUploadedPeriod")}</p>
+            <EmptyState inline title={t("noFileUploadedPeriod")} />
           )}
           {field.shareable_with_sponsors &&
             (applicationId != null ? (

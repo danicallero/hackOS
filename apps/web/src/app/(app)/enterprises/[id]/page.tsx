@@ -18,6 +18,7 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import type { Enterprise } from "../shared";
 import { EnterpriseDialog, type EnterpriseDialogKind } from "./enterprise-dialogs";
 import { EnterpriseHero } from "./enterprise-hero";
@@ -61,6 +62,7 @@ export default function EnterpriseDetailPage() {
   const id = Number(params.id);
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [dialog, setDialog] = useState<EnterpriseDialogKind | null>(null);
+  const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const validId = Number.isFinite(id);
   // Soft, in-place refresh when another admin edits this enterprise elsewhere.
@@ -139,9 +141,11 @@ export default function EnterpriseDetailPage() {
           }
         />
       </PageLayout>
-      {dialog && (
+      {displayedDialog && (
         <EnterpriseDialog
-          kind={dialog}
+          key={dialogKey}
+          open={dialogOpen}
+          kind={displayedDialog}
           enterprise={enterprise}
           canManage={canManage}
           onClose={() => setDialog(null)}

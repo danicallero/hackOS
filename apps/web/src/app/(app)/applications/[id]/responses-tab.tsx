@@ -56,6 +56,7 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { type BatchResponse, groupSkips, runChunkedBatch, skipReasonText } from "./chunked-batch";
 import { buildResponseColumns, ResponseStatus } from "./response-columns";
@@ -331,6 +332,7 @@ export function ResponsesTab({
     const status = decisionStatusOverrides[row.id];
     return status && status !== row.status ? { ...row, status } : row;
   }, [decisionStatusOverrides, fetchedRow, rows, selectedId]);
+  const { open: reviewOpen, value: reviewed, key: reviewKey } = useOverlayPresence(selected);
   const responseMissing = selectedId !== null && fetchedRow === null && !selected;
   // Prev/next walk the filtered set as it was when the response opened, in that
   // order and across pages. A score, a decision or a status change must not
@@ -1265,9 +1267,11 @@ export function ResponsesTab({
           </div>
         </div>
       )}
-      {selected && (
+      {reviewed && (
         <ReviewModal
-          response={selected}
+          key={reviewKey}
+          open={reviewOpen}
+          response={reviewed}
           applicationId={id}
           decisionWaves={{ active: activeWave, all: waves }}
           template={template}
@@ -1286,7 +1290,7 @@ export function ResponsesTab({
           onDecisionStatusChange={(status) => {
             setDecisionStatusOverrides((current) => ({
               ...current,
-              [selected.id]: status,
+              [reviewed.id]: status,
             }));
           }}
           onNavigate={(dir) => {

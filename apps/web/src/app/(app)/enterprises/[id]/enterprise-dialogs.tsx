@@ -82,12 +82,14 @@ function patchOf(values: EnterpriseFormValues, keys: readonly (keyof EnterpriseF
 }
 
 export function EnterpriseDialog({
+  open,
   kind,
   enterprise,
   canManage,
   onClose,
   onSaved,
 }: {
+  open: boolean;
   kind: EnterpriseDialogKind;
   enterprise: Enterprise;
   canManage: boolean;
@@ -107,7 +109,7 @@ export function EnterpriseDialog({
   const [scheduled, setScheduled] = useState(
     enterprise.visibility === "hidden" && Boolean(enterprise.available_from),
   );
-  useUnsavedChangesGuard(isDirty);
+  useUnsavedChangesGuard(open && isDirty);
 
   // A logo upload changes the record under the open form; typed values stay.
   useEffect(() => {
@@ -132,7 +134,7 @@ export function EnterpriseDialog({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={async (open) => {
         if (!open && !saving && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
       }}

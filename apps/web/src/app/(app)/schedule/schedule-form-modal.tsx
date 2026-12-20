@@ -80,6 +80,7 @@ import type { RsvpKind } from "@/lib/rsvp";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
@@ -345,6 +346,11 @@ export function ScheduleFormModal({
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState<"retime" | "release" | null>(null);
+  const {
+    open: releaseOpen,
+    value: releasing,
+    key: releaseKey,
+  } = useOverlayPresence(confirming === "release");
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
   const coordinators = useCoordinators(scheduleId);
   const { resetPending } = coordinators;
@@ -1080,8 +1086,10 @@ export function ScheduleFormModal({
           void submit(new Set(["retime"]));
         }}
       />
-      {confirming === "release" && (
+      {releasing && (
         <ConfirmSlotTakeaway
+          key={releaseKey}
+          open={releaseOpen}
           assignment={assignment}
           onCancel={() => setConfirming(null)}
           onConfirm={() => {

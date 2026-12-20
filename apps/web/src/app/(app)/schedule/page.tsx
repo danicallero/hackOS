@@ -150,6 +150,11 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
   }, []);
 
   const [moveToDateItem, setMoveToDateItem] = useState<PublicScheduleItem | null>(null);
+  const {
+    open: createVisible,
+    value: creating,
+    key: createKey,
+  } = useOverlayPresence(createOpen ? { range: calendarRange } : null);
   const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deletingItem);
   const { open: moveOpen, value: moved, key: moveKey } = useOverlayPresence(moveToDateItem);
 
@@ -592,9 +597,11 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
         </div>
       </div>
 
-      {createOpen && (
+      {creating && (
         <ScheduleCreateModal
-          range={calendarRange}
+          key={createKey}
+          open={createVisible}
+          range={creating.range}
           onClose={() => {
             setCreateOpen(false);
             setCalendarRange(null);

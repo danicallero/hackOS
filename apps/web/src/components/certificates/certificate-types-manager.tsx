@@ -39,6 +39,7 @@ import {
 } from "@/lib/certificates";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 const GRID = "certificate-type";
 
@@ -74,6 +75,11 @@ export function CertificateTypesManager() {
   const { t, language } = useLocale();
   const catalog = useServerResource(["certificate-types"], certificateTypesApi.list);
   const [editing, setEditing] = useState<CertificateType | null | undefined>(undefined);
+  const {
+    open: editorOpen,
+    value: editor,
+    key: editorKey,
+  } = useOverlayPresence(editing === undefined ? null : { original: editing });
   const recipientsOf = (type: CertificateType) => {
     if (type.legacyVariant === "accepted_spot") return t("certificateAllEventAccess");
     if (type.audienceRoleIds == null) return t("certificateAllAccounts");
@@ -155,15 +161,15 @@ export function CertificateTypesManager() {
         />
       </SectionCard>
       <Modal
-        open={editing !== undefined}
+        open={editorOpen}
         onOpenChange={(open) => !open && setEditing(undefined)}
-        title={t(editing ? "certificateEditType" : "certificateCreateType")}
+        title={t(editor?.original ? "certificateEditType" : "certificateCreateType")}
         size="lg"
       >
-        {editing !== undefined && (
+        {editor && (
           <DefinitionEditor
-            key={editing?.id ?? "new"}
-            original={editing}
+            key={editorKey}
+            original={editor.original}
             roles={catalog.data?.roles ?? []}
             challenges={catalog.data?.challenges ?? []}
             onSaved={() => {

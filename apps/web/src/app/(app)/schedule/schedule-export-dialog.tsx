@@ -18,10 +18,12 @@ import { buildScheduleCsv, defaultExportColumns, scheduleCsvFilename } from "./s
 import { COLUMN_LABEL_KEYS, type ColumnId, type TableConfig } from "./schedule-table-config";
 
 export function ScheduleExportDialog({
+  open,
   items,
   config,
   onClose,
 }: {
+  open: boolean;
   items: PublicScheduleItem[];
   config: TableConfig;
   onClose: () => void;
@@ -44,7 +46,7 @@ export function ScheduleExportDialog({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

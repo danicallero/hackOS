@@ -14,6 +14,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { ClaimLimitDialog } from "./claim-limit-dialog";
 import { type ScheduleView, ScheduleViewSwitch } from "./schedule-calendar-controls";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
@@ -39,6 +40,7 @@ export function ScheduleHeader({
   const { t } = useLocale();
   const isMobile = useIsMobile();
   const [dialog, setDialog] = useState<"claimLimit" | "export" | null>(null);
+  const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const overflow = (
     <DropdownMenu>
@@ -86,9 +88,17 @@ export function ScheduleHeader({
           )
         }
       />
-      {dialog === "claimLimit" && <ClaimLimitDialog onClose={() => setDialog(null)} />}
-      {dialog === "export" && (
-        <ScheduleExportDialog items={items} config={config} onClose={() => setDialog(null)} />
+      {displayedDialog === "claimLimit" && (
+        <ClaimLimitDialog key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
+      )}
+      {displayedDialog === "export" && (
+        <ScheduleExportDialog
+          key={dialogKey}
+          open={dialogOpen}
+          items={items}
+          config={config}
+          onClose={() => setDialog(null)}
+        />
       )}
     </>
   );

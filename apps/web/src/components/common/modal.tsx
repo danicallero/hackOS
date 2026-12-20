@@ -10,6 +10,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+
+export { dialogIconButtonClass } from "@/components/ui/dialog";
+
 import { cn } from "@/lib/utils";
 
 const SIZES = {
