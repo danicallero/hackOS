@@ -138,8 +138,14 @@ export function headlineScale(headline: string): number {
   return Math.min(1, Math.max(0.6, Math.sqrt(24 / Math.max(1, headline.length))));
 }
 
-/** Arvo Bold capitals are about this wide, as a share of the font size. */
+/** About how wide a character is, as a share of the font size, to estimate line counts. */
 const CAPITAL_WIDTH = 0.76;
+const ARVO_WIDTH = 0.6;
+const INTER_WIDTH = 0.54;
+/** Width over height of the horizontal lockup. */
+const LOCKUP_RATIO = 2004.75 / 306.68;
+/** Text never shrinks below this share of its size to fit. */
+const MIN_FIT = 0.55;
 
 /** The headline's font size: its scale, capped so the longest word fits on one line. */
 export function headlineSize(headline: string, base: number, lineWidth: number): number {
@@ -148,6 +154,85 @@ export function headlineSize(headline: string, base: number, lineWidth: number):
 }
 
 const px = (value: number) => `${Math.round(value)}px`;
+
+/** The area the text may use, in px. */
+export function textBox(format: CampaignFormat, layout: Layout) {
+  const { width, height, safe } = format;
+  const right = Math.max(safe.right, width - layout.textWidth * width);
+  const bottom = Math.max(safe.bottom, height * layout.textFloor);
+  return { width: width - safe.left - right, height: height - safe.top - bottom };
+}
+
+const lineCount = (chars: number, size: number, charWidth: number, width: number) =>
+  Math.max(1, Math.ceil((chars * size * charWidth) / width));
+
+/** Rows the facts take when they wrap in `width`, and how tall they are, at text size `t`. */
+function factsHeight(fields: Record<string, string>, t: number, width: number): number {
+  const items = FACTS.map((name) => fields[name])
+    .filter((value): value is string => Boolean(value))
+    .map((value) => {
+      const span = t * 4.6 + value.length * ARVO_WIDTH * t * 3;
+      return { span: Math.min(span, width), lines: lineCount(1, span, 1, width) };
+    });
+  let height = 0;
+  let row = { used: Number.POSITIVE_INFINITY, lines: 0 };
+  for (const item of items) {
+    if (row.used + t * 4 + item.span > width) {
+      height += row.lines * t * 3.6 + (row.lines > 0 ? t * 1.4 : 0);
+      row = { used: item.span, lines: item.lines };
+    } else {
+      row = { used: row.used + t * 4 + item.span, lines: Math.max(row.lines, item.lines) };
+    }
+  }
+  return height + row.lines * t * 3.6;
+}
+
+/** How tall the text block is at text size `t`, by the widths above. */
+export function textHeight(
+  fields: Record<string, string>,
+  t: number,
+  layout: Layout,
+  width: number,
+) {
+  const headline = fields.headline ?? "";
+  const bubbleWidth = width - t * 8.4;
+  const size = headlineSize(headline, t * layout.headline, bubbleWidth);
+  const parts = [
+    t * 8.2,
+    lineCount(headline.length, size, CAPITAL_WIDTH, bubbleWidth) * size * 1.08 + t * 5.2,
+  ];
+  if (fields.lead) parts.push(lineCount(fields.lead.length, t * 3, INTER_WIDTH, width) * t * 4.05);
+  const facts = factsHeight(fields, t, width);
+  if (facts > 0) parts.push(facts);
+  if (fields.cta) parts.push(t * 6.6);
+  return parts.reduce((sum, part) => sum + part, 0) + (parts.length - 1) * t * 2.4;
+}
+
+/** How wide the lockup row and the address pill are at text size `t`. */
+function widestLine(fields: Record<string, string>, t: number): number {
+  const edition = fields.edition ? t * 6 + fields.edition.length * 0.72 * t * 2.4 : 0;
+  const header = t * (5 * LOCKUP_RATIO + 5.2) + edition;
+  const cta = fields.cta ? t * 6.8 + fields.cta.length * INTER_WIDTH * t * 3 : 0;
+  return Math.max(header, cta);
+}
+
+/**
+ * The share of its full size the text is set at: the largest, down to 55 %, at which the
+ * block fits its area and its lockup row and address fit across.
+ */
+export function fitText(fields: Record<string, string>, format: CampaignFormat, layout: Layout) {
+  const box = textBox(format, layout);
+  for (let fit = 1; fit > MIN_FIT; fit -= 0.05) {
+    const t = layout.unit * layout.text * fit;
+    if (
+      textHeight(fields, t, layout, box.width) <= box.height &&
+      widestLine(fields, t) <= box.width
+    ) {
+      return fit;
+    }
+  }
+  return MIN_FIT;
+}
 
 function img(brand: BrandStage, asset: BrandAsset, boxHeight: number, extra = "") {
   const placed = brand.use(asset);
@@ -213,13 +298,13 @@ const ICONS: Record<string, string> = {
   duration: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 };
 
+const FACTS = ["place", "dates", "people", "duration"] as const;
+
 function facts(fields: Record<string, string>): string {
-  const items = ["place", "dates", "people", "duration"]
-    .filter((name) => fields[name])
-    .map(
-      (name) =>
-        `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg><span>${escapeHtml(fields[name] ?? "")}</span></li>`,
-    );
+  const items = FACTS.filter((name) => fields[name]).map(
+    (name) =>
+      `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg><span>${escapeHtml(fields[name] ?? "")}</span></li>`,
+  );
   return items.length > 0 ? `<ul id="facts" class="in">${items.join("")}</ul>` : "";
 }
 
@@ -229,10 +314,10 @@ function ribbon(text: string | undefined): string {
   return `<div id="ribbon"><div id="track"><div>${run}</div><div>${run}</div></div></div>`;
 }
 
-function textBlock(input: TemplateInput, layout: Layout): string {
+function textBlock(input: TemplateInput, t: number): string {
   const { brand, fields } = input;
-  const logo = img(brand, brand.library.logos["horizontal-cream"]!, layout.unit * layout.text * 5);
-  const shrimp = img(brand, castAsset(brand.library, "shrimp"), layout.unit * layout.text * 9);
+  const logo = img(brand, brand.library.logos["horizontal-cream"]!, t * 5);
+  const shrimp = img(brand, castAsset(brand.library, "shrimp"), t * 9);
   const edition = fields.edition ? `<span id="edition">${escapeHtml(fields.edition)}</span>` : "";
   const lead = fields.lead ? `<p id="lead" class="in">${escapeHtml(fields.lead)}</p>` : "";
   const cta = fields.cta ? `<p id="cta" class="in"><span>${escapeHtml(fields.cta)}</span></p>` : "";
@@ -243,11 +328,10 @@ function textBlock(input: TemplateInput, layout: Layout): string {
           ${cta}`;
 }
 
-function styles(input: TemplateInput, layout: Layout): string {
+function styles(input: TemplateInput, layout: Layout, t: number): string {
   const { format, brand, fields } = input;
   const { width, height, safe } = format;
   const { unit } = layout;
-  const t = unit * layout.text;
   const p = brand.library.palette;
   const textRight = width - layout.textWidth * width;
   const textLeft = safe.left;
@@ -311,7 +395,7 @@ function styles(input: TemplateInput, layout: Layout): string {
       #facts li { display: flex; align-items: center; gap: ${px(t * 1.2)}; }
       #facts svg { width: ${px(t * 3.4)}; height: ${px(t * 3.4)}; flex: none; fill: none; stroke: ${p.navy};
         stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-      #cta span { display: inline-block; padding: ${px(t * 1.5)} ${px(t * 3.4)}; border-radius: 999px;
+      #cta span { display: inline-block; white-space: nowrap; padding: ${px(t * 1.5)} ${px(t * 3.4)}; border-radius: 999px;
         background: ${p.navy}; color: ${p.cream}; font-weight: 700; font-size: ${px(t * 3)}; }
       .in { animation: rise 800ms ${EASE_OUT} both; }
       #bubble { animation: bubble 700ms ${POP} 250ms both; transform-origin: 75% 100%; }
@@ -346,12 +430,13 @@ function composeAnnouncement(input: TemplateInput): string {
   const { format, locale, brand, fields } = input;
   const { width, height } = format;
   const layout = announcementLayout(format);
+  const t = layout.unit * layout.text * fitText(fields, format, layout);
   const clip = (id: string, track: number, body: string) =>
     `<div id="${id}" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="${track}">${body}</div>`;
   const facade = `<div id="facade">${img(brand, brand.library.illustrations.gallery2!, height * 0.62)}</div>`;
   const back = `<div id="sky"></div>${facade}${gulls(input, layout)}${scene(input, layout, true)}${ribbon(fields.ribbon)}`;
   const content = `<div id="text">
-          ${textBlock(input, layout)}
+          ${textBlock(input, t)}
         </div>`;
 
   return `<!doctype html>
@@ -359,7 +444,7 @@ function composeAnnouncement(input: TemplateInput): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${width}, height=${height}" />
-    <style>${styles(input, layout)}
+    <style>${styles(input, layout, t)}
     </style>
   </head>
   <body>

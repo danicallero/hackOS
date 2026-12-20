@@ -75,7 +75,9 @@ crab and Castelao the shrimp) and a flying gull.
 | `ribbon` | 80 | Text repeated along a tilted band that scrolls |
 
 A field over its maximum is refused before the engine starts, like an unknown one; a
-field left out is not drawn. The text is the request's, in its language; the template adds
+field left out is not drawn. When the text is long, all of it shrinks together (down to
+55 %) until it fits its area, so it never runs into the scene; with every field at its
+maximum it fits in all six formats. The text is the request's, in its language; the template adds
 no copy of its own.
 
 - **Layout per format.** `x-landscape`, `screen` and `square` put the text in a left

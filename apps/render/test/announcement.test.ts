@@ -9,9 +9,12 @@ import { BrandStage } from "../src/brand/library.js";
 import {
   announcementLayout,
   announcementTemplate,
+  fitText,
   headlineScale,
   headlineSize,
   streetlightHeight,
+  textBox,
+  textHeight,
 } from "../src/templates/announcement.js";
 
 const fields = {
@@ -105,6 +108,37 @@ describe("announcement template", () => {
     expect(headlineSize("HackUDC", 100, 900)).toBe(100);
     expect(headlineScale("HackUDC 2027")).toBe(1);
     expect(headlineScale("a".repeat(60))).toBeCloseTo(Math.sqrt(0.4));
+  });
+
+  const longest = Object.fromEntries(
+    Object.entries(announcementTemplate.fieldMaxLength ?? {}).map(([name, max]) => [
+      name,
+      "Lorem ipsum dolor sit amet, consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua".slice(
+        0,
+        max,
+      ),
+    ]),
+  );
+
+  it.each(CAMPAIGN_FORMAT_IDS)("shrinks text at every field's maximum to fit %s", (formatId) => {
+    const format = CAMPAIGN_FORMATS[formatId];
+    const layout = announcementLayout(format);
+    const fit = fitText(longest, format, layout);
+    const box = textBox(format, layout);
+    expect(fit).toBeLessThan(1);
+    expect(fit).toBeGreaterThanOrEqual(0.55);
+    expect(
+      textHeight(longest, layout.unit * layout.text * fit, layout, box.width),
+    ).toBeLessThanOrEqual(box.height);
+  });
+
+  it("keeps short copy at full size in the wide formats", () => {
+    for (const formatId of ["x-landscape", "screen", "square"] as const) {
+      const format = CAMPAIGN_FORMATS[formatId];
+      expect(
+        fitText({ headline: "HackUDC", dates: "26-28 Feb" }, format, announcementLayout(format)),
+      ).toBe(1);
+    }
   });
 
   it("escapes every field and marks the language", () => {
