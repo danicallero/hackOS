@@ -106,9 +106,6 @@ function PresenceState({ inside }: { inside: boolean | null }) {
 /** H22: what the desk checks before handing over a badge, as separate panel rows. */
 function accreditationProperties(card: AccreditationLookup, t: Translate) {
   return [
-    <Property key="badge" label={t("badge")}>
-      {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
-    </Property>,
     <Property key="access" label={t("eventAccessProperty")}>
       {card.hasEventAccess ? (
         t("booleanYes")
@@ -116,12 +113,8 @@ function accreditationProperties(card: AccreditationLookup, t: Translate) {
         <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
       )}
     </Property>,
-    <Property key="confirmed" label={t("confirmedSpotProperty")}>
-      {card.confirmed ? (
-        t("booleanYes")
-      ) : (
-        <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
-      )}
+    <Property key="badge" label={t("badge")}>
+      {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
     </Property>,
   ];
 }
@@ -278,7 +271,28 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       }
       aside={
         <PropertyList title={t("profileDetails")}>
-          {card && accreditationProperties(card, t)}
+          <TextProperty
+            label={t("firstName")}
+            value={user.name}
+            maxLength={200}
+            disabled={!canWrite}
+            onSave={(name) => (name ? patch({ name }) : Promise.resolve())}
+          />
+          <TextProperty
+            label={t("lastName")}
+            value={user.surname}
+            maxLength={200}
+            disabled={!canWrite}
+            onSave={(surname) => (surname ? patch({ surname }) : Promise.resolve())}
+          />
+          <TextProperty
+            label={t("dniLabel")}
+            value={user.dni}
+            maxLength={50}
+            disabled={!canWrite}
+            onSave={(dni) => patch({ dni })}
+          />
+          <div className="col-span-full border-t my-2" />
           <SelectProperty
             label={t("shirtSize")}
             value={user.shirtSize}
@@ -293,6 +307,9 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             disabled={!canWrite}
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
+          <div className="col-span-full border-t my-2" />
+          {card && accreditationProperties(card, t)}
+          <div className="col-span-full border-t my-2" />
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}
@@ -317,27 +334,6 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             multiline
             disabled={!canWrite}
             onSave={(notes) => patch({ notes })}
-          />
-          <TextProperty
-            label={t("dniLabel")}
-            value={user.dni}
-            maxLength={50}
-            disabled={!canWrite}
-            onSave={(dni) => patch({ dni })}
-          />
-          <TextProperty
-            label={t("firstName")}
-            value={user.name}
-            maxLength={200}
-            disabled={!canWrite}
-            onSave={(name) => (name ? patch({ name }) : Promise.resolve())}
-          />
-          <TextProperty
-            label={t("lastName")}
-            value={user.surname}
-            maxLength={200}
-            disabled={!canWrite}
-            onSave={(surname) => (surname ? patch({ surname }) : Promise.resolve())}
           />
         </PropertyList>
       }
@@ -398,13 +394,6 @@ function DeskRecord({
           : desk.data && [
               <Property key="badge" label={t("badge")}>
                 {desk.data.badgeId && <span className="font-mono">{desk.data.badgeId}</span>}
-              </Property>,
-              <Property key="confirmed" label={t("confirmedSpotProperty")}>
-                {desk.data.confirmedSpot ? (
-                  t("booleanYes")
-                ) : (
-                  <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
-                )}
               </Property>,
             ]}
         {lookup.data && (

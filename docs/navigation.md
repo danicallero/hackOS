@@ -217,12 +217,15 @@ view's actions on the same row.
 | RSVP (`rsvp`) | Their people's RSVPs |
 | Talks (`schedule`) | Their talk slots |
 
-Staff no longer read every company here (owner decision 2): a view that would
-show every company redirects to that object's home, keeping `company`:
-Merchandising to `/enterprises?view=merch`, Challenges to `/challenges`, RSVP to
+Staff no longer read the other company views here (owner decision 2): a view
+that would show every company redirects to that object's home, keeping
+`company`: Merchandising to `/enterprises?view=merch`, RSVP to
 `/schedule?view=rsvp` and Talks to `/schedule?view=talks`
-(`staffHomeHref` in `apps/web/src/lib/sponsor-logistics.ts`). `/sponsor-merch`
-redirects into the portal and from there on the same rule.
+(`staffHomeHref` in `apps/web/src/lib/sponsor-logistics.ts`). Challenges stays
+in the portal as the shared sheet for holders of `sponsors:manage`,
+`queue:admin` or `challenges:manage`, so they and sponsor managers read and
+edit every company's rows in one place. `/sponsor-merch` redirects into the
+portal and from there on the same rule.
 
 The web navigation uses Phosphor concept icons: `Trophy` for Challenges,
 `Flag` for Reports and `Log` for the Audit log. Coverage remains in the Help desk gear menu.
