@@ -99,7 +99,7 @@ export function PageHeader({
           <div
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
-              // Centre the title on the floating sidebar control beside it (a touch-sized target on phones).
+              // On phones, centre the title on the sidebar button beside it (a touch-sized target).
               reserveNavigation &&
                 "max-md:min-h-(--control-height-compact) max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title)",
               "md:min-h-(--control-height-default)",
