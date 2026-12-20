@@ -232,6 +232,7 @@ export default function QueueOperationsPage() {
             rooms={rooms}
             canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
             connected={roomViews.connected}
+            hasConnected={roomViews.hasConnected}
             above={searchPanel}
             toolbar={
               <>

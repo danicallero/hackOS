@@ -45,6 +45,15 @@ import type { QueueEntryRow } from "./types.js";
 
 /** Locks the room's queue state and returns it with the room row, both in the viewed edition. */
 async function lockRoomForCall(client: PoolClient, roomId: number) {
+  // Keep the queue-group lock ahead of the room-state lock used by room assignment.
+  const groupRes = await client.query(
+    `SELECT qg.max_in_waiting_area
+       FROM room_queue_groups rqg
+       JOIN queue_groups qg ON qg.id = rqg.queue_group_id
+      WHERE rqg.room_id = $1
+      FOR SHARE OF qg`,
+    [roomId],
+  );
   const stateRes = await client.query(
     `SELECT * FROM room_queue_state WHERE room_id = $1 FOR UPDATE`,
     [roomId],
@@ -56,7 +65,14 @@ async function lockRoomForCall(client: PoolClient, roomId: number) {
   );
   const room = roomRes.rows[0];
   if (!room) throw new NotFoundError("Room not found", { roomId });
-  return { state: stateRes.rows[0], room };
+  const groupLimit = groupRes.rows[0]?.max_in_waiting_area;
+  return {
+    state: {
+      ...stateRes.rows[0],
+      max_in_waiting_area: groupLimit ?? stateRes.rows[0].max_in_waiting_area,
+    },
+    room,
+  };
 }
 
 async function callFixtureMarker(

@@ -59,7 +59,7 @@ export function LogoSlot({
       <legend className="mb-2 type-label">{label}</legend>
       <div
         className={cn(
-          "flex h-28 items-center justify-center rounded-surface border p-4",
+          "flex h-40 items-center justify-center rounded-surface border p-4",
           dark ? "bg-print-dark" : "bg-print",
         )}
       >

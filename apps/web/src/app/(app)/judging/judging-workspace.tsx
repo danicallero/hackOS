@@ -489,6 +489,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         <JudgingLiveBar
           trailing={demoControls}
           connected={roomView.connected}
+          hasConnected={roomView.hasConnected}
           progress={progress.data}
           pace={pace.data}
           challengeId={effectiveChallengeId}

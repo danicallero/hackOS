@@ -8,8 +8,8 @@ import { socialLinkText } from "@/lib/directory";
 
 /**
  * One header for a company, read by attendees (`/companies/[id]`) or managed
- * by staff and its representatives (`/enterprises/[id]`): the 40 px logo with
- * its initials fallback, the name, one state and the key facts (H44, H73).
+ * by staff and its representatives (`/enterprises/[id]`): the larger logo,
+ * the name, one state and the key facts (H44, H73).
  */
 export function CompanyRecordHeader({
   company,
@@ -19,6 +19,7 @@ export function CompanyRecordHeader({
   facts = [],
   primaryAction,
   secondaryActions,
+  headingLevel = 1,
 }: {
   company: {
     name: string;
@@ -34,6 +35,7 @@ export function CompanyRecordHeader({
   facts?: React.ReactNode[];
   primaryAction?: React.ReactNode;
   secondaryActions?: React.ReactNode;
+  headingLevel?: 1 | 2;
 }) {
   return (
     <PageHeader
@@ -44,10 +46,12 @@ export function CompanyRecordHeader({
             name={company.name}
             logoUrl={company.logoUrl}
             logoNegativeUrl={company.logoNegativeUrl}
+            size="large"
           />
         )
       }
       title={company.name}
+      headingLevel={headingLevel}
       state={state}
       meta={
         <KeyFacts>

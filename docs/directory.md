@@ -265,6 +265,10 @@ unsaved, and no field is added by this rule.
 | `enterprises[]` `{id, name, logoUrl, logoNegativeUrl}` | every visible, non-synthetic company the person is a sponsor member of (`sponsors`, H44; a person can have several rows), oldest membership first, once each | always (`[]` when none) |
 | `helpTopics[]` `{id, name}` | the person's help desk categories (`helper_topics`, H61; [`help-desk.md`](./help-desk.md)) | their helper profile is published (`[]` otherwise) |
 
+The public profile and scanned person record show all `projects[]` entries
+together under Projects. `kind` distinguishes link behavior, not a separate
+visible category.
+
 Nothing else leaves the module: no email, DNI, badge, intolerances,
 university, size, application state, roles or capabilities, presence, test
 flag, teammates or storage keys (the CV download names the file as uploaded).
@@ -362,15 +366,15 @@ open it; the API answers the same 404 to anyone else. A person opened without
 a diary entry shows no CV row, favorite star, note or remove action: those
 need the reader's diary entry.
 
-The profile is a T2 record (`docs/ui-standard.md` §1, H48): the way back, the
-40 px avatar, the name and one state (inside the venue) on the title row, the
-headline and location as key facts, then the main column beside a properties
-panel with the visible role, the social links and the CV. Company rows use the dark
-logo variant on dark backgrounds, including the helper affiliation row. Back links
-follow the shared in-app history stack, so profiles and companies return to their
-actual origin. Company representative links also carry `?company=<id>` as the
-fallback for a new tab or refresh (including error states); otherwise direct
-profile visits return to Contacts.
+The web reader follows the mobile profile card: a large centered avatar and name,
+then presence, headline, location and social/CV actions. The bio and identity
+links share the About section; company, talk, helper, project and challenge
+sections follow in reading order. A published helper's role stays in the
+properties panel. Company rows use the dark logo variant on dark backgrounds,
+including the helper affiliation row. Back links follow the shared in-app
+history stack, so profiles and companies return to their actual origin. Company
+representative links also carry `?company=<id>` as the fallback for a new tab or
+refresh (including error states); otherwise direct profile visits return to Contacts.
 
 Every CV link on the web (the person page, the owner's file name and the
 "View CV" link of the My profile preview) opens the shared viewer

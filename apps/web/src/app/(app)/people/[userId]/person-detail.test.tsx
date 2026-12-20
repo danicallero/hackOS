@@ -114,6 +114,7 @@ describe("PersonDetail (#934, #935)", () => {
 
     expect(get).toHaveBeenCalledWith("/api/directory/42", expect.anything());
     expect(container.querySelector("h1")?.textContent).toBe("Ana P.");
+    expect(container.querySelector('[data-slot="avatar"]')?.className).toContain("size-24");
     const text = container.textContent ?? "";
     expect(text).toContain("Backend and data");
     expect(text).toContain("Rust and maps.\nAsk me about PostGIS.");
@@ -122,6 +123,10 @@ describe("PersonDetail (#934, #935)", () => {
     expect(text).toContain("Mejor hack");
     expect(text).toContain("linkedin.com/in/ana");
     expect(text).toContain("ana.dev");
+    const about = [...container.querySelectorAll("section")].find(
+      (section) => section.querySelector("h2")?.textContent === "profileAbout",
+    );
+    expect(about?.querySelector('a[href="https://ana.dev/"]')).not.toBeNull();
     // The CV opens in the in-app viewer, not as a link to a new tab.
     expect(container.querySelector("a[href$='/cv']")).toBeNull();
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
@@ -185,7 +190,7 @@ describe("PersonDetail (#934, #935)", () => {
     expect(header?.textContent).toContain("Builds sensors");
   });
 
-  it("lists every project and work group the person is in", async () => {
+  it("lists all entries together under Projects", async () => {
     person = entry({
       projects: [
         { kind: "project", id: 3, name: "Rías Baixas Tracker" },
@@ -195,15 +200,10 @@ describe("PersonDetail (#934, #935)", () => {
     });
     await render();
     const text = container.textContent ?? "";
-    for (const name of [
-      "Rías Baixas Tracker",
-      "Rover",
-      "Side quest",
-      "publicProfileProjects",
-      "publicProfileWorkGroup",
-    ]) {
+    for (const name of ["Rías Baixas Tracker", "Rover", "Side quest", "publicProfileProjects"]) {
       expect(text).toContain(name);
     }
+    expect(text).not.toContain("publicProfileWorkGroup");
   });
 
   it("omits empty sections and the CV action", async () => {

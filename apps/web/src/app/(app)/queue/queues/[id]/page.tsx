@@ -87,9 +87,11 @@ export default function QueueDetailPage() {
   );
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [name, setName] = useState("");
+  const [doorBuffer, setDoorBuffer] = useState("");
   const [busy, setBusy] = useState(false);
   const [roomsBusy, setRoomsBusy] = useState(false);
   const [criteriaBusy, setCriteriaBusy] = useState(false);
+  const [doorBufferBusy, setDoorBufferBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -101,6 +103,7 @@ export default function QueueDetailPage() {
       const found = groups.find((group) => group.id === queueGroupId) ?? null;
       setMeta(found);
       setName(found?.displayName ?? detail.group.display_name);
+      setDoorBuffer(found?.maxInWaitingArea == null ? "" : String(found.maxInWaitingArea));
       setCriteria(found?.criteria ?? []);
       if (found) {
         const rooms = await getAssignableRooms(found.enterpriseId);
@@ -195,6 +198,32 @@ export default function QueueDetailPage() {
       showErrorToast(err, t("couldNotSaveQueueCriteria"), { compactTitle: t("toastSaveCriteria") });
     } finally {
       setCriteriaBusy(false);
+    }
+  };
+
+  const parsedDoorBuffer = doorBuffer.trim() === "" ? null : Number(doorBuffer);
+  const doorBufferValid =
+    parsedDoorBuffer === null || (Number.isSafeInteger(parsedDoorBuffer) && parsedDoorBuffer >= 1);
+  const doorBufferChanged = meta !== null && parsedDoorBuffer !== meta.maxInWaitingArea;
+
+  const saveDoorBuffer = async () => {
+    if (!doorBufferValid || !doorBufferChanged) return;
+    setDoorBufferBusy(true);
+    try {
+      const updated = await updateQueueGroup(queueGroupId, {
+        maxInWaitingArea: parsedDoorBuffer,
+      });
+      setMeta(updated);
+      setDoorBuffer(updated.maxInWaitingArea == null ? "" : String(updated.maxInWaitingArea));
+      toast.success(t("queueWaitingRoomSaved"), {
+        compactTitle: t("queueWaitingRoomTitle"),
+      });
+    } catch (err) {
+      showErrorToast(err, t("couldNotSaveQueueWaitingRoom"), {
+        compactTitle: t("queueWaitingRoomTitle"),
+      });
+    } finally {
+      setDoorBufferBusy(false);
     }
   };
 
@@ -493,6 +522,39 @@ export default function QueueDetailPage() {
               )}
             </div>
           </PageSection>
+          {shared && meta && (
+            <PageSection prominent title={t("queueWaitingRoomTitle")}>
+              <div className="space-y-3">
+                <p className="text-muted-foreground text-sm text-pretty">
+                  {t("queueWaitingRoomDescription")}
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="queue-door-buffer">{t("queueWaitingRoomLimit")}</Label>
+                  <Input
+                    id="queue-door-buffer"
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={doorBuffer}
+                    onChange={(event) => setDoorBuffer(event.target.value)}
+                    placeholder={t("queueWaitingRoomInherit")}
+                    aria-invalid={!doorBufferValid}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    variant="outline"
+                    disabled={doorBufferBusy || !doorBufferValid || !doorBufferChanged}
+                    onClick={() => void saveDoorBuffer()}
+                    loading={doorBufferBusy}
+                  >
+                    {t("save")}
+                  </Button>
+                </div>
+              </div>
+            </PageSection>
+          )}
         </div>
       </div>
 

@@ -324,10 +324,21 @@ function groupByRoom<Row, Value>(
 
 async function roomStates(roomIds: number[]) {
   const { rows } = await pool.query(
-    `SELECT * FROM room_queue_state WHERE room_id = ANY($1::int[])`,
+    `SELECT rqs.*,
+            COALESCE(qg.max_in_waiting_area, rqs.max_in_waiting_area)::int
+              AS effective_max_in_waiting_area
+       FROM room_queue_state rqs
+       LEFT JOIN room_queue_groups rqg ON rqg.room_id = rqs.room_id
+       LEFT JOIN queue_groups qg ON qg.id = rqg.queue_group_id
+      WHERE rqs.room_id = ANY($1::int[])`,
     [roomIds],
   );
-  return new Map<number, Record<string, unknown>>(rows.map((row) => [Number(row.room_id), row]));
+  return new Map<number, Record<string, unknown>>(
+    rows.map(({ effective_max_in_waiting_area, ...row }) => [
+      Number(row.room_id),
+      { ...row, max_in_waiting_area: effective_max_in_waiting_area },
+    ]),
+  );
 }
 
 async function activeEntryByRoom(roomIds: number[]) {

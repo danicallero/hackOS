@@ -3,9 +3,9 @@
 Sponsor routes and request/response contracts are listed in the
 [`API reference`](./api-reference.md#sponsors-h43h45-h58-h71-h72-h74). Sponsor
 representatives are identified by their `sponsors` membership rows. The
-`sponsors:manage` capability grants organization-wide management; unrelated
-staff and challenge judges do not gain sponsor portal access through this
-feature.
+`sponsors:manage` capability grants organization-wide management. Staff can
+open only the Company portal views granted by their capabilities; a sponsor
+association gives representatives their own companies' views.
 
 ## Representatives of several companies (H44, H68, H72)
 
@@ -14,8 +14,8 @@ for each of them with the same rights as a single-company representative.
 `GET /api/enterprises/mine` returns `{ enterprises }`, every company the caller
 represents in the viewed edition by name (empty for nobody). On the web:
 
-- `/enterprises` opens the company directly for a representative of one, and
-  lists the companies for a representative of several (`my-enterprises.tsx`).
+- The Company portal opens a representative's company directly when they have
+  one, and lists their companies when they represent several.
   The sidebar entry sits after Home either way: **My company** for exactly one
   (`soleSponsorEnterpriseId`), **My enterprises** for several.
 - In Logistics, Merchandising and Challenges show every company the person
@@ -37,7 +37,8 @@ A representative can read their own company's page
 (`GET /api/enterprises/:id/profile`) before the reveal, because onboarding ends by
 handing them to it (H59). That page still lists only revealed challenges. Any other
 hidden company answers 404 to them, as it does to every attendee without
-`sponsors:manage`.
+`sponsors:manage`. The Company portal embeds that record for editing; its details
+editor previews the public header, website and description using the current draft.
 
 ## H71 cross-company reads
 
@@ -107,7 +108,7 @@ On desktop, merchandising fields are edited in the list and adding appends an
 empty row to it. On phones a row opens its detail and adding opens a dialog.
 
 Activities sharing is outside this release. Adding it later should use a
-separate page key and independent switch; H73 is also deferred.
+separate page key and independent switch.
 
 ## Representative invitations (H8, H43)
 

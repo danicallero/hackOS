@@ -22,21 +22,26 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorLogisticsTab, sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { ChallengesSheet } from "../challenges/challenges-sheet";
+import { SponsorProgramme } from "../schedule/sponsor-programme";
 import { SponsorScheduleTab } from "../schedule/sponsor-slots-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
+import CompaniesTab from "./companies-tab";
 import { RsvpTab } from "./rsvp-tab";
 import { useSponsorLogistics } from "./tabs";
 
-/**
- * A company member's portal (H55, H58, H68, H71, H72); staff are sent to each
- * object's own home by the layout. The layout owns the header.
- */
+/** The company portal keeps its header in the layout and gates each view by capability (H55, H73). */
 export default function SponsorLogisticsPage() {
   const { current } = useSponsorLogistics();
+  const requestedCompanyId = Number(useSearchParams().get("company")) || undefined;
   if (!current) return null;
-  if (current.scope === "all" && current.tab === "challenges")
-    return <ChallengesSheet scope="all" />;
-  return <CompanyView key={current.tab} tab={current.tab} />;
+  const tab = current.tab;
+  if (tab === "company") return <CompaniesTab />;
+  if (current.scope === "all") {
+    if (tab === "challenges") return <ChallengesSheet scope="all" />;
+    if (tab === "schedule") return <SponsorProgramme nav={null} />;
+    return <ScopedView tab={tab} scope="all" companyId={requestedCompanyId} />;
+  }
+  return <CompanyView key={tab} tab={tab} />;
 }
 
 /** `?company=<enterpriseId>` opens the view on that company, once: the address must not keep reapplying it. */
@@ -51,7 +56,7 @@ function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
 }
 
 /** The companies the person represents, each named once there are several (H44, H68, H72). */
-function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
+function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) {
   const { t } = useLocale();
   const linked = useLinkedCompany(tab);
   const { data, error, refetch } = useMyEnterprises();
@@ -133,7 +138,7 @@ function ScopedView({
   scope,
   companyId,
 }: {
-  tab: Exclude<SponsorLogisticsTab, "schedule">;
+  tab: Exclude<SponsorLogisticsTab, "company" | "schedule">;
   scope: SheetScope;
   companyId?: number;
 }) {

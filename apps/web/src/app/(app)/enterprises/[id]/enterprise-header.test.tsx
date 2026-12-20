@@ -39,3 +39,14 @@ describe("company page publication (H45)", () => {
     expect(render(true)).toContain("visibleLabel");
   });
 });
+
+it("uses a larger logo and hides staff-only classification from representatives", () => {
+  const representativeHtml = html();
+  expect(representativeHtml).toContain("size-16");
+  expect(representativeHtml).not.toContain("enterpriseKindSponsor");
+
+  const staffHtml = renderToStaticMarkup(
+    <EnterpriseHeader enterprise={enterprise} canManage onEdit={vi.fn()} />,
+  );
+  expect(staffHtml).toContain("enterpriseKindSponsor");
+});

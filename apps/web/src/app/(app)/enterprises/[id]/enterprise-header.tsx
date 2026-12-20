@@ -26,10 +26,14 @@ export function EnterpriseHeader({
   enterprise,
   canManage,
   onEdit,
+  headingLevel = 1,
+  backHref,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   onEdit: (kind: EnterpriseDialogKind) => void;
+  headingLevel?: 1 | 2;
+  backHref?: string;
 }) {
   const { t, language } = useLocale();
   const ownCompanyId = useOwnCompanyId();
@@ -51,10 +55,13 @@ export function EnterpriseHeader({
         website: enterprise.website,
       }}
       context={
-        ownCompanyId !== enterprise.id ? (
+        backHref ? (
+          <BackLink href={backHref} label={t("enterprises")} />
+        ) : ownCompanyId !== enterprise.id ? (
           <BackLink href="/enterprises" label={t("enterprises")} />
         ) : undefined
       }
+      headingLevel={headingLevel}
       logo={
         <PlainButton
           type="button"
@@ -67,6 +74,7 @@ export function EnterpriseHeader({
             name={enterprise.name}
             logoUrl={enterprise.logo_url}
             logoNegativeUrl={enterprise.logo_negative_url}
+            size="large"
           />
           <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
             <CameraIcon aria-hidden="true" className="size-3" />
@@ -85,13 +93,15 @@ export function EnterpriseHeader({
         )
       }
       facts={[
-        <span key="kind">
-          {t(
-            enterprise.kind === "collaborator"
-              ? "enterpriseKindCollaborator"
-              : "enterpriseKindSponsor",
-          )}
-        </span>,
+        canManage && (
+          <span key="kind">
+            {t(
+              enterprise.kind === "collaborator"
+                ? "enterpriseKindCollaborator"
+                : "enterpriseKindSponsor",
+            )}
+          </span>
+        ),
         canManage && enterprise.priority != null && (
           <span key="priority">
             {t("priorityLabel")} {enterprise.priority}

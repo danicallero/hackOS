@@ -154,14 +154,14 @@ never over-grants access.
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
 | People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
-| Companies | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
+| Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
 | Control | Reports, Audit log, Event settings, Libraries, Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
 
-People, Activities and Enterprises are objects with views, declared once in
+People and Activities are objects with views, declared once in
 `apps/web/src/lib/object-views.ts` and rendered with `ObjectViewsNav` beside the
 title. A view the caller may not open, or none named, opens their first one;
 with no view at all the page denies access.
@@ -178,7 +178,7 @@ with no view at all the page denies access.
 | | Attendance (`attendance`) | `activity:scan`, `logistics:stats` or `exports:run` |
 | | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
-| Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | `sponsors:manage`; others see the plain list, a representative their companies |
+| Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | Reached from the Company portal |
 
 Old addresses redirect to their view: `/logistics/presence?tab=` overview to
 `presence`, hours to `hours`, people to All, certificates to `certificates`;
@@ -195,40 +195,43 @@ Enterprises header: an object's settings live with the object (owner decision 3)
 
 #### Challenges
 
-`/challenges` lists every company's challenges for staff; coordination lives in the company portal's Challenges view. The whole row opens
+Company and challenge lists are reached from their Company portal views, not
+from separate sidebar destinations. The whole challenge row opens
 the challenge record, `/challenges/:id`, where it is edited (H44). The record
 gathers what used to be spread across pages: besides Content, Judging, Winners
 and Publication, holders of `queue:admin` and the company's representatives see
 its **Queue** (the judging queues that hold it, each opening `/queue/queues/:id`)
 and its **Reviews** (opening `/projects?challenge=:id` for the full list).
-The global evaluation list lives in the Projects workspace. A representative opening `/challenges`
-lands on their portal's Challenges view.
+The global evaluation list lives in the Projects workspace. Sponsor
+representatives opening `/challenges` land on the portal's Challenges view;
+staff can still open the existing route directly, but the portal is the only
+Companies workspace destination.
 
 #### Sponsor logistics
 
-`/sponsor-logistics` is the company portal (labelled Portal in the sidebar): a representative's view of their
-own company (H55, H71, H72). Its views sit beside the title, with the open
-view's actions on the same row.
+`/sponsor-logistics` is the Company portal and the sole destination in the
+Companies workspace. Its views sit beside the title, with the open view's
+actions on the same row.
 
 | View (`?tab=`) | Shows |
 | --- | --- |
+| Company (`company`) | One representative's company, or a list of their companies; staff with `sponsors:manage` see all companies and can create one |
 | Merchandising (`merch`) | The representative's companies' merchandise |
 | Challenges (`challenges`) | Their challenges |
 | RSVP (`rsvp`) | Their people's RSVPs |
 | Talks (`schedule`) | Their talk slots |
 
-Staff no longer read the other company views here (owner decision 2): a view
-that would show every company redirects to that object's home, keeping
-`company`: Merchandising to `/enterprises?view=merch`, RSVP to
-`/schedule?view=rsvp` and Talks to `/schedule?view=talks`
-(`staffHomeHref` in `apps/web/src/lib/sponsor-logistics.ts`). Challenges stays
-in the portal as the shared sheet for holders of `sponsors:manage`,
-`queue:admin` or `challenges:manage`, so they and sponsor managers read and
-edit every company's rows in one place. `/sponsor-merch` redirects into the
-portal and from there on the same rule.
+Staff views are gated per capability and show the data in their scope: sponsor
+managers see every company's merchandising, challenges and talks; `queue:admin`
+and `challenges:manage` can open the shared Challenges sheet; `logistics:stats`
+can open the RSVP overview. Talks show every company's programme for staff.
+Representatives see their companies' content. The Company tab opens their only
+company directly, or lists the companies they can open; staff with `sponsors:manage`
+see the global list and can create from the portal heading. `/sponsor-merch`
+redirects into the portal.
 
-The web navigation uses Phosphor concept icons: `Trophy` for Challenges,
-`Flag` for Reports and `Log` for the Audit log. Coverage remains in the Help desk gear menu.
+The web navigation uses Phosphor concept icons: `Flag` for Reports and `Log`
+for the Audit log. Coverage remains in the Help desk gear menu.
 
 Users shows **Invite user** as its header action to holders of `invites:manage`
 (H10).
@@ -239,16 +242,14 @@ holders of `invites:manage`, and from an enterprise's header for holders of
 The invitation list and its record inspector stay together in that view (#777).
 
 A representative of exactly one company, without `sponsors:manage`, sees the
-Enterprises destination as **My company**, linking straight to
-`/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
-`ownCompanyNavItem`); that page has no back link (H73). The entry moves to the
-personal area, right after Home (`withOwnCompany`), and leaves the Companies
-workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
+Company portal destination as **My company**, opening the Company tab
+(`ownCompanyPortalNavItem`); its company page has no back link (H73). The entry
+moves to the personal area, right after Home (`withOwnCompany`), and leaves the
+Companies workspace (`isOwnCompanyMoved`) in the sidebar. Home's
 **For you** adds a row for that company while it has pending items, with the
 nearest deadline, linking to its page. A representative of several companies
-gets the same place in the navigation: **My enterprises**, right after Home,
-opening `/enterprises`, which lists their companies (`useOwnCompanies` gives
-`"several"`); see
+gets the same place in the navigation: **My companies**, right after Home,
+opening the Company tab's list (`useOwnCompanies` gives `"several"`); see
 [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
 A representative does not see the personal **Projects** entry unless they are
 also building a project, nor **My applications** unless they have an

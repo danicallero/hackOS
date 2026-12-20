@@ -5,7 +5,7 @@ import {
   isNavItemVisible,
   isOwnCompanyMoved,
   type NavVisibilityContext,
-  ownCompanyNavItem,
+  ownCompanyPortalNavItem,
   PERSONAL_NAV,
   projectsNavItem,
   readCollapsedGroups,
@@ -268,17 +268,23 @@ describe("company portal and object homes (owner decision 2, H55)", () => {
   it("keeps the portal for a representative, with every view of their company", () => {
     const ctx = contextFor([], { isSponsorRep: true });
     expect(visibleHrefs(ctx)).toContain("/sponsor-logistics");
+    expect(visibleHrefs(ctx)).not.toContain("/enterprises");
     expect(visibleHrefs(ctx)).not.toContain("/challenges");
-    expect(views(ctx)).toEqual(["merch", "challenges", "rsvp", "schedule"]);
+    expect(views(ctx)).toEqual(["company", "merch", "challenges", "rsvp", "schedule"]);
   });
 
-  it("sends staff to each object's home instead of the portal", () => {
+  it("shows staff the portal views their capabilities allow", () => {
     const manager = contextFor([CAPABILITIES.SPONSORS_MANAGE]);
-    expect(visibleHrefs(manager)).not.toContain("/sponsor-logistics");
-    expect(visibleHrefs(manager)).toEqual(
-      expect.arrayContaining(["/enterprises", "/challenges", "/schedule"]),
-    );
-    expect(visibleHrefs(contextFor([CAPABILITIES.QUEUE_ADMIN]))).toContain("/challenges");
+    expect(visibleHrefs(manager)).toContain("/sponsor-logistics");
+    expect(visibleHrefs(manager)).not.toContain("/enterprises");
+    expect(visibleHrefs(manager)).not.toContain("/challenges");
+    expect(visibleHrefs(manager)).toContain("/schedule");
+    expect(views(manager)).toEqual(["company", "merch", "challenges", "schedule"]);
+    const queueAdmin = contextFor([CAPABILITIES.QUEUE_ADMIN]);
+    expect(visibleHrefs(queueAdmin)).toContain("/sponsor-logistics");
+    expect(views(queueAdmin)).toEqual(["challenges"]);
+    const logistics = contextFor([CAPABILITIES.LOGISTICS_STATS]);
+    expect(views(logistics)).toEqual(["rsvp"]);
   });
 });
 
@@ -313,10 +319,10 @@ describe("object views (object-first IA, H8)", () => {
 describe("admin wildcard (H8)", () => {
   const ctx = contextFor([CAPABILITIES.ADMIN_ALL]);
 
-  it("sees every workspace and every item but the company portal", () => {
+  it("sees every workspace and every item, including the company portal", () => {
     expect(visibleWorkspaceIds(ctx)).toEqual(WORKSPACES.map((w) => w.id));
     for (const item of WORKSPACES.flatMap((w) => w.items)) {
-      expect(isNavItemVisible(item, ctx)).toBe(item.href !== "/sponsor-logistics");
+      expect(isNavItemVisible(item, ctx)).toBe(true);
     }
   });
 });
@@ -342,8 +348,8 @@ describe("capability-gated workspace, no association or wildcard", () => {
 
   it("exposes Manage schedule only with schedule-management capability", () => {
     const ctx = contextFor([CAPABILITIES.SCHEDULE_MANAGE]);
-    expect(visibleWorkspaceIds(ctx)).toEqual(["programme"]);
-    expect(visibleHrefs(ctx)).toEqual(["/schedule"]);
+    expect(visibleWorkspaceIds(ctx)).toEqual(["companies", "programme"]);
+    expect(visibleHrefs(ctx)).toEqual(["/sponsor-logistics", "/schedule"]);
   });
 
   it("exposes the schedule to a read-only holder", () => {
@@ -387,11 +393,11 @@ describe("route stability (deep links, issue #187)", () => {
       // live nav items — deep links still resolve, just not via nav.
       // /logistics/activities, /logistics/rsvps and /logistics/presence became
       // People and Programme views (object-first IA); they redirect there.
+      // Enterprise and challenge lists are Company portal views, not separate
+      // sidebar destinations; their existing record URLs remain routable (H73).
       "/logistics/stats",
       "/schedule",
       "/tv/control",
-      "/enterprises",
-      "/challenges",
       "/announcements",
       "/settings/event",
       "/settings/libraries",
@@ -402,6 +408,8 @@ describe("route stability (deep links, issue #187)", () => {
     for (const legacy of legacyHrefs) {
       expect(hrefs).toContain(legacy);
     }
+    expect(hrefs).not.toContain("/enterprises");
+    expect(hrefs).not.toContain("/challenges");
   });
 
   it("has no duplicate hrefs across the personal area and workspaces", () => {
@@ -570,17 +578,20 @@ describe("help desk navigation", () => {
 });
 
 describe("a representative of one company (H73)", () => {
-  const enterprises = WORKSPACES.flatMap((w) => w.items).find((i) => i.href === "/enterprises")!;
+  const portal = WORKSPACES.flatMap((w) => w.items).find((i) => i.href === "/sponsor-logistics")!;
 
-  it("names the destination after their company and opens its page", () => {
-    const item = ownCompanyNavItem(enterprises, 7);
-    expect(item).toMatchObject({ title: "myEnterprise", href: "/enterprises/7" });
+  it("names the destination after their company and opens the company portal", () => {
+    const item = ownCompanyPortalNavItem(portal, 7);
+    expect(item).toMatchObject({
+      title: "myEnterprise",
+      href: "/sponsor-logistics?tab=company",
+    });
   });
 
   it("leaves the list destination for everyone else and other items alone", () => {
-    expect(ownCompanyNavItem(enterprises, null)).toBe(enterprises);
+    expect(ownCompanyPortalNavItem(portal, null)).toBe(portal);
     const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
-    expect(ownCompanyNavItem(profile, 7)).toBe(profile);
+    expect(ownCompanyPortalNavItem(profile, 7)).toBe(profile);
   });
 });
 
@@ -598,15 +609,15 @@ describe("the projects workspace named for its reader (H55)", () => {
 });
 
 describe("a representative's company beside Home (H73)", () => {
-  it("sits right after Home and leaves the Companies workspace", () => {
+  it("sits right after Home and moves the portal entry out of Companies", () => {
     const personal = withOwnCompany(PERSONAL_NAV, 7);
     expect(personal.slice(0, 2).map((item) => [item.title, item.href])).toEqual([
       [PERSONAL_NAV[0]?.title, PERSONAL_NAV[0]?.href],
-      ["myEnterprise", "/enterprises/7"],
+      ["myEnterprise", "/sponsor-logistics?tab=company"],
     ]);
     const sponsors = WORKSPACES.find((workspace) => workspace.id === "companies")!;
     expect(sponsors.items.filter((item) => isOwnCompanyMoved(item, 7)).map((i) => i.href)).toEqual([
-      "/enterprises",
+      "/sponsor-logistics",
     ]);
   });
 
@@ -614,10 +625,12 @@ describe("a representative's company beside Home (H73)", () => {
     const personal = withOwnCompany(PERSONAL_NAV, "several");
     expect(personal.slice(0, 2).map((item) => [item.title, item.href])).toEqual([
       [PERSONAL_NAV[0]?.title, PERSONAL_NAV[0]?.href],
-      ["myEnterprises", "/enterprises"],
+      ["myEnterprises", "/sponsor-logistics?tab=company"],
     ]);
     const sponsors = WORKSPACES.find((workspace) => workspace.id === "companies")!;
-    expect(sponsors.items.some((item) => isOwnCompanyMoved(item, "several"))).toBe(true);
+    expect(
+      sponsors.items.filter((item) => isOwnCompanyMoved(item, "several")).map((item) => item.href),
+    ).toEqual(["/sponsor-logistics"]);
   });
 
   it("changes nothing for anyone else", () => {
