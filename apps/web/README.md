@@ -553,7 +553,8 @@ identifiers and other metadata remain ordinary text. A count beside a label
 
 `PageSection` is the only titled section (open heading, hairline rows);
 `Surface` is the only bordered box, for an independent object (a stat panel, a
-judging pane, a ticket). No box inside a box. Wallet separates Fields,
+judging pane, a ticket). Prefer not to nest a box in a box (advice, not a hard
+rule; sometimes it helps). Wallet separates Fields,
 Appearance, Images and Delivery by their distinct save/action owners. Forms put
 save status at the leading edge and secondary actions then Save at the trailing
 edge of the owning footer, and use the shared Sileo toast after saving. Inbox preferences

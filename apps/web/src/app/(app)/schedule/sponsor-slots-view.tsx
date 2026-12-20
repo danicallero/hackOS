@@ -85,8 +85,9 @@ export function SponsorScheduleTab({
   }, [shared, data, refetchOthers]);
 
   // A switch shows the chosen company's hours only once they have arrived.
-  if (!data || data.enterpriseId !== company.id) {
-    if (!error)
+  const arrived = Boolean(data) && data?.enterpriseId === company.id;
+  if (!arrived || !instructions.settled) {
+    if (!error || arrived)
       return (
         <div className="space-y-4">
           <Skeleton className="h-8 w-72" />

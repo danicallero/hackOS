@@ -540,7 +540,8 @@ readable at 500 px wide, with no description paragraph, feature list or domain.
 **Summary: components are defined in [`docs/ui-standard.md`](./ui-standard.md)
 (the contract) §3. In short: `PageSection` is the only titled section,
 `Surface` the only bordered box (an independent object), overlays the only
-elevated layer; no box inside a box.**
+elevated layer; prefer not to put a box inside a box, though it is sometimes the
+right call.**
 
 Choose layout and spacing first; a box needs a bounded unit to justify it.
 Never put a bordered box around every member or challenge inside another
@@ -701,6 +702,13 @@ stack. Field grids follow the column's width with container queries
 (`@container`, `@xl:`), not viewport breakpoints. Do not add a second inset
 wrapper around a `PageLayout` or override its width for visual guesswork.
 Verify the last column of a table is visible at normal desktop widths.
+
+### Stable page height
+
+Content that arrives after first paint must not move what is already on screen
+(H72). Reserve its slot (skeleton in the final frame, `min-h-*` line, disabled
+control), hold the page until a shared read settles, or take it out of flow
+(`StaleDataNotice` floats; read errors that arrive late are toasts with Retry).
 
 ### Side-by-side columns share one baseline (hard rule)
 

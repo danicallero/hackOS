@@ -85,12 +85,12 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
     />
   );
 
-  if (!data) {
+  if (!data || !instructions.settled) {
     const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
-        {error ? (
+        {error && !data ? (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
             onRetry={transient ? () => refetch() : undefined}
