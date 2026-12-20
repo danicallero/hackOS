@@ -19,8 +19,8 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | Template | Use for | Anatomy |
 | --- | --- | --- |
 | **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
-| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters, reading width |
-| **T2 Record** | One person, company, project, challenge, role, form | way back + title + one state → key facts line → `UnderlineNav` → main column (max 760) + `PropertyList` panel (300, sticky) |
+| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
+| **T2 Record** | One person, company, project, challenge, role, form | way back + title + one state → key facts line → `UnderlineNav` → main column (max 760) + `PropertyList` panel (300, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
@@ -34,10 +34,13 @@ Common to all:
   0.04em tracking; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are
   remembered per account.
+- Tables, lists and workspaces take the whole width (`PageLayout
+  width="workspace"`); forms and prose keep their maximum.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
-  12 → content (`globals.css`, by `data-slot`; pages add no margins).
+  16 → content. Every gap between page sections is the one `--page-section-gap`
+  (16 px, `surfaces.css`); pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
 - `h1` uses the display face; nothing below it does: section 16/24
   semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
@@ -97,6 +100,8 @@ buttons are outline, never primary.
 - The whole row opens the record; the first cell is a real link. No chevron.
 - Nothing is editable inside a row: no selects, inputs or switches in cells.
   Change a field in the record (`PropertyList`) or a `SidePanelEditor`.
+  Editable tables (schedule, RSVP matrix, merchandising, catalogues) are the
+  exception.
 - Text is one line with ellipsis, and a tooltip only when truncated. Numbers
   are right-aligned and tabular. Empty cells are blank, never "—" or
   "No X".
@@ -114,6 +119,10 @@ buttons are outline, never primary.
   (`ROW_META`) makes the row 56 px.
 - Selection: a checkbox column only if bulk actions exist. Selecting replaces
   the toolbar with "N selected · actions · Clear" (`ListToolbar` `selection`).
+- Creating in an editable table (merchandising, catalogues) happens in the
+  table: a "+" under it, shown on hover, and the header's create action append
+  an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
+  Never a panel or dialog; phones keep one, the row does not fit.
 - Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
 - Loading shows 8 skeleton rows.
 
@@ -239,6 +248,6 @@ In `apps/web/src/app` and domain components:
 - `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in
   `DataTable` cells (except `TimeGrid` and the RSVP matrix); "Select a …"
   placeholders in split views.
-- Any view switcher but `UnderlineNav`: `SectionNavigation`, bare `TabsList`,
+- Any view switcher but `UnderlineNav`: `SectionNavigation`,
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.

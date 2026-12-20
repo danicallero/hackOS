@@ -122,7 +122,7 @@ export default function MyApplicationsPage() {
         {responsesError ? (
           <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
         ) : responses.length === 0 ? (
-          <EmptyState title={t("notAppliedYetTitle")} />
+          <EmptyState inline art="folder" title={t("notAppliedYetTitle")} />
         ) : (
           <RowList>
             {responses.map((r) => (
@@ -176,7 +176,7 @@ export default function MyApplicationsPage() {
         {formsError ? (
           <ContextualError message={formsError} onRetry={() => open.refetch()} />
         ) : formCount === 0 ? (
-          <EmptyState title={t("noOpenFormsTitle")} />
+          <EmptyState inline art="list" title={t("noOpenFormsTitle")} />
         ) : (
           <RowList>
             {openToApply.map((f) => (
@@ -231,7 +231,7 @@ function RowText({
       <span className={cn("block font-medium text-pretty", muted && "text-muted-foreground")}>
         {title}
       </span>
-      {meta && <span className="block text-[13px] leading-5 text-muted-foreground">{meta}</span>}
+      {meta && <span className="block text-meta leading-5 text-muted-foreground">{meta}</span>}
     </span>
   );
 }

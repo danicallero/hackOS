@@ -81,9 +81,11 @@ function clearFilter(filter: FilterDefinition) {
 export function FilterMenu({
   filters,
   className,
+  scrollChips = false,
 }: {
   filters: readonly FilterDefinition[];
   className?: string;
+  scrollChips?: boolean;
 }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -111,7 +113,7 @@ export function FilterMenu({
   }
 
   return (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex min-w-0 items-center gap-2", !scrollChips && "flex-wrap", className)}>
       <DropdownMenu
         open={open}
         onOpenChange={(next) => {
@@ -211,7 +213,13 @@ export function FilterMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {active.length > 0 && (
-        <div className="contents">
+        <div
+          className={
+            scrollChips
+              ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
+              : "contents"
+          }
+        >
           {active.flatMap((filter) =>
             activeValues(filter).map((value) => {
               const label = filter.options.find((option) => option.value === value)?.label ?? value;
@@ -221,7 +229,7 @@ export function FilterMenu({
                   type="button"
                   variant="secondary"
                   size="xs"
-                  className="max-w-full font-normal"
+                  className={cn("max-w-full font-normal", scrollChips && "shrink-0")}
                   onClick={() => {
                     if (filter.type === "multiple") {
                       filter.onChange(filter.value.filter((selected) => selected !== value));
@@ -307,7 +315,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
   }
 
   const search = searchable && (
-    <div className="bg-popover sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b p-2">
+    <div className="bg-popover sticky top-0 z-raised -mx-1 -mt-1 mb-1 border-b p-2">
       <div className="relative">
         <MagnifyingGlassIcon
           aria-hidden="true"
@@ -335,7 +343,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
               event.stopPropagation();
             }
           }}
-          className="border-input bg-background placeholder:text-muted-foreground h-[var(--control-height-default)] w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="border-input bg-background placeholder:text-muted-foreground h-control w-full rounded-control border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
     </div>
@@ -385,7 +393,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
+                "flex size-4 shrink-0 items-center justify-center rounded-mark border",
                 checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
               )}
             >

@@ -178,12 +178,12 @@ function BuiltinBackFieldRow({
         <Label htmlFor={id}>{title}</Label>
         <Input id={id} value={caption} onChange={(event) => onCaptionChange(event.target.value)} />
       </div>
-      <div className="text-muted-foreground flex min-h-[var(--control-height-default)] items-center rounded-control border border-dashed px-3 text-sm">
+      <div className="text-muted-foreground flex min-h-control items-center rounded-control border border-dashed px-3 text-sm">
         {value || <span>{t("notSetYet")}</span>}
         {value && note && <span className="ml-2 text-xs">({note})</span>}
       </div>
       {/* Spacer matching the custom rows' delete button, so columns line up. */}
-      <div className="hidden size-[var(--control-height-default)] sm:block" aria-hidden="true" />
+      <div className="hidden size-control sm:block" aria-hidden="true" />
     </div>
   );
 }
@@ -307,9 +307,9 @@ function PassPreview({
   ];
 
   return (
-    <div className="rounded-lg border p-4">
+    <div className="rounded-surface border p-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-md border p-3">
+        <div className="rounded-control border p-3">
           <p className="text-muted-foreground mb-2 text-xs font-medium">
             {t("passFrontFieldsLabel")}
           </p>
@@ -328,7 +328,7 @@ function PassPreview({
             <CustomPreviewRows fields={frontFields} />
           </dl>
         </div>
-        <div className="rounded-md border p-3">
+        <div className="rounded-control border p-3">
           <p className="text-muted-foreground mb-2 text-xs font-medium">
             {t("passBackBuiltinLabel")}
           </p>
@@ -476,7 +476,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
           <fieldset disabled={submitting}>
             <div className="space-y-(--space-within-section) pt-4">
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t("passFrontFieldsLabel")}</p>
+                <p className="type-label">{t("passFrontFieldsLabel")}</p>
                 <PassFrontFieldsEditor
                   labels={passFieldLabels}
                   onLabelsChange={markDirty(setPassFieldLabels)}
@@ -485,7 +485,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                 />
               </div>
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t("passFrontCustomFieldsLabel")}</p>
+                <p className="type-label">{t("passFrontCustomFieldsLabel")}</p>
                 <CustomFieldBuilder
                   value={passFrontFields}
                   onChange={markDirty(setPassFrontFields)}
@@ -512,7 +512,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-4 pt-3">
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("passBackBuiltinLabel")}</p>
+                    <p className="type-label">{t("passBackBuiltinLabel")}</p>
                     {/* Same order as on the actual pass: event, venue, then "Organized by" last. */}
                     <BuiltinBackFieldRow
                       title={t("eventTitle")}
@@ -541,7 +541,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                     />
                   </div>
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("passBackFieldsLabel")}</p>
+                    <p className="type-label">{t("passBackFieldsLabel")}</p>
                     <CustomFieldBuilder
                       value={passBackFields}
                       onChange={markDirty(setPassBackFields)}

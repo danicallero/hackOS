@@ -34,7 +34,7 @@ export function Confetti() {
     <div
       aria-hidden="true"
       data-testid="onboarding-confetti"
-      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-overlay overflow-hidden"
     >
       {Array.from({ length: PIECES }, (_, index) => {
         const left = (index * 97) % 100;
@@ -42,7 +42,7 @@ export function Confetti() {
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed decorative pieces.
             key={index}
-            className="onboarding-confetti-piece absolute top-0 block h-3 w-2 rounded-xs"
+            className="onboarding-confetti-piece absolute top-0 block h-3 w-2 rounded-control"
             style={{
               left: `${left}%`,
               background: COLORS[index % COLORS.length],

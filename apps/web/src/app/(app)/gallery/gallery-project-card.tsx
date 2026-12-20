@@ -30,21 +30,21 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (
-    <Section padding="none" aria-labelledby={titleId} className="flex h-full min-w-0 flex-col">
+    <Section padding="none" aria-labelledby={titleId} className="flex min-w-0 flex-col">
       <h2
         id={titleId}
         className="type-section-title wrap-break-word text-balance px-4 pt-4 sm:px-5 sm:pt-5"
       >
         <Link
           href={`/gallery/${project.id}`}
-          className="line-clamp-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+          className="line-clamp-2 hover:underline focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-ring"
         >
           {project.name}
         </Link>
       </h2>
       <div className="flex-1 space-y-3 p-4 sm:p-5">
         {cover && (
-          <div className="aspect-video overflow-hidden rounded-md bg-muted">
+          <div className="aspect-video overflow-hidden rounded-control bg-muted">
             {/* biome-ignore lint/performance/noImgElement: policy-checked assets must avoid optimizer caches. */}
             <img
               src={apiAssetUrl(cover.thumbnailUrl ?? cover.url)}

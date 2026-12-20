@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 const VIEW_FOR_TAB: Record<string, string> = {
   overview: "presence",
   people: "accreditation",
-  hours: "presence",
+  hours: "hours",
   certificates: "certificates",
 };
 

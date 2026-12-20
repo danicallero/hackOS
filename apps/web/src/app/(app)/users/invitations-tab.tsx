@@ -350,7 +350,7 @@ export function InvitationsScreen({
         onRowClick={setSelected}
         loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
-        empty={{ title: t("noActiveInvitations") }}
+        empty={{ title: t("noActiveInvitations"), art: "envelope" }}
       />
       <RangePager
         offset={offset}

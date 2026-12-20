@@ -2,6 +2,7 @@
 
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Children, type ReactNode, useId, useState } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -55,7 +56,7 @@ export function PropertyList({
         <Button
           type="button"
           variant="link"
-          className="px-0 md:hidden"
+          className="md:hidden"
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
@@ -68,7 +69,7 @@ export function PropertyList({
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <dt className="text-muted-foreground min-h-8 min-w-28 py-1.5 text-[13px] leading-5 whitespace-nowrap">
+    <dt className="text-muted-foreground min-h-8 min-w-28 py-1.5 text-meta leading-5 whitespace-nowrap">
       {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
     </dt>
   );
@@ -132,18 +133,18 @@ function ValueTrigger({
   const { t } = useLocale();
   const empty = children === null || children === undefined || children === "";
   return (
-    <button
+    <PlainButton
       type="button"
       aria-busy={pending || undefined}
       className={cn(
-        "button-interaction -mx-1.5 flex min-h-8 w-[calc(100%+0.75rem)] min-w-0 items-center rounded-md px-1.5 py-1.5 text-left text-sm leading-5 wrap-anywhere",
+        "button-interaction -mx-1.5 flex min-h-8 w-[calc(100%+0.75rem)] min-w-0 items-center rounded-control px-1.5 py-1.5 text-left text-sm leading-5 wrap-anywhere",
         "hover:bg-muted/60 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
         empty && "text-muted-foreground",
       )}
       {...props}
     >
       {empty ? t("notSet") : children}
-    </button>
+    </PlainButton>
   );
 }
 
@@ -178,12 +179,12 @@ export function SelectProperty({
           <PopoverContent align="start" className="w-56 p-1">
             <div role="listbox" aria-label={label}>
               {options.map((option) => (
-                <button
+                <PlainButton
                   key={option.value}
                   type="button"
                   role="option"
                   aria-selected={option.value === value}
-                  className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none"
+                  className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-control px-2 text-left text-sm outline-none"
                   onClick={() => {
                     setOpen(false);
                     void save(option.value);
@@ -191,7 +192,7 @@ export function SelectProperty({
                 >
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {option.value === value && <CheckIcon aria-hidden="true" className="size-4" />}
-                </button>
+                </PlainButton>
               ))}
             </div>
           </PopoverContent>
@@ -246,7 +247,7 @@ export function TextProperty({
                 if (await save(next)) setOpen(false);
               }}
             >
-              <label htmlFor={id} className="text-muted-foreground text-[13px]">
+              <label htmlFor={id} className="text-muted-foreground text-meta">
                 {label}
               </label>
               <Input
@@ -319,12 +320,12 @@ export function MultiSelectProperty({
               {options.map((option) => {
                 const selected = draft.includes(option.value);
                 return (
-                  <button
+                  <PlainButton
                     key={option.value}
                     type="button"
                     role="option"
                     aria-selected={selected}
-                    className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none"
+                    className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-control px-2 text-left text-sm outline-none"
                     onClick={() =>
                       setDraft((prev) =>
                         selected
@@ -335,7 +336,7 @@ export function MultiSelectProperty({
                   >
                     <span className="min-w-0 flex-1">{option.label}</span>
                     {selected && <CheckIcon aria-hidden="true" className="size-4" />}
-                  </button>
+                  </PlainButton>
                 );
               })}
             </div>

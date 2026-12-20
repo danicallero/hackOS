@@ -183,32 +183,29 @@ export default function TvControlPage() {
     <PageLayout width="workspace">
       <PageHeader
         title={t("tvControl")}
+        primaryAction={
+          <SubmitButton pending={busy} onClick={requestBroadcast}>
+            {t("showOnTvs")}
+          </SubmitButton>
+        }
         secondaryActions={
-          <Button variant="outline" asChild>
-            <a href="/tv" target="_blank" rel="noreferrer">
-              {t("openTvDisplay")}
-            </a>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <a href="/tv" target="_blank" rel="noreferrer">
+                {t("openTvDisplay")}
+              </a>
+            </Button>
+            {isManuallySelected && (
+              <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
+                {t("resetTvDisplay")}
+              </Button>
+            )}
+          </>
         }
       />
 
       <div className="flex flex-col gap-6">
-        <LiveBar
-          className="flex-wrap"
-          connected={connected}
-          action={
-            <>
-              {isManuallySelected && (
-                <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
-                  {t("resetTvDisplay")}
-                </Button>
-              )}
-              <SubmitButton pending={busy} onClick={requestBroadcast}>
-                {t("showOnTvs")}
-              </SubmitButton>
-            </>
-          }
-        >
+        <LiveBar className="flex-wrap" connected={connected}>
           {current && (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
@@ -248,7 +245,7 @@ export default function TvControlPage() {
                         />
                         <span className="min-w-0">
                           <span className="block text-sm leading-5 font-medium">{item.label}</span>
-                          <span className="text-muted-foreground block text-[0.8125rem] leading-[1.125rem] text-pretty">
+                          <span className="text-muted-foreground block text-meta leading-[1.125rem] text-pretty">
                             {item.detail}
                           </span>
                         </span>
@@ -294,7 +291,7 @@ export default function TvControlPage() {
                 {loadError && !current ? (
                   <ContextualError message={loadError} onRetry={() => void load()} />
                 ) : (
-                  <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+                  <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
                     <iframe
                       src="/tv"
                       title={t("liveTvPreview")}

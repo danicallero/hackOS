@@ -13,6 +13,7 @@ type TourStepId =
   | "project"
   | "start"
   | "timer"
+  | "sendBack"
   | "viewProject"
   | "criteria"
   | "submit"
@@ -97,6 +98,15 @@ export const TOUR_STEPS: readonly TourStep[] = [
     title: "judgingTourTimerTitle",
     body: "judgingTourTimerBody",
     anchors: [A.timerToggle, A.project],
+    team: "active",
+    side: "bottom",
+    needs: "presenting",
+  },
+  {
+    id: "sendBack",
+    title: "judgingTourSendBackTitle",
+    body: "judgingTourSendBackBody",
+    anchors: [A.sendBack],
     team: "active",
     side: "bottom",
     needs: "presenting",

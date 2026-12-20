@@ -551,7 +551,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   ];
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("workspacePeople")}
         nav={nav}
@@ -637,6 +637,7 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
           error={loadError ? { message: loadError, onRetry: () => reloadUsers() } : undefined}
           empty={{
             title: t("noUsersYet"),
+            art: "people",
           }}
           filteredEmpty={{ active: hasFilters, onClear: clearUserFilters }}
         />

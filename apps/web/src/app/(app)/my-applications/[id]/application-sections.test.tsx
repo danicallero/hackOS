@@ -91,6 +91,6 @@ describe("applicant application read view (H12, H15)", () => {
     };
     expect(steps("draft", null)).toBe("1timelineApplication");
     expect(steps("review", "2026-10-30")).toBe("3review");
-    expect(steps("confirmed", "2026-10-30")).toBe("5timelinePlace");
+    expect(steps("confirmed", "2026-10-30")).toBe("timelinePlace");
   });
 });

@@ -28,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -284,15 +283,12 @@ function DefinitionEditor({
       {error && <ContextualError message={error} />}
       <fieldset disabled={pending} className="space-y-5">
         <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
-        <Tabs value={locale} onValueChange={(v) => setLocale(v as Language)}>
-          <SegmentedControl aria-label={t("language")}>
-            {LANGS.map((lang) => (
-              <TabsTrigger key={lang} value={lang}>
-                {lang.toUpperCase()}
-              </TabsTrigger>
-            ))}
-          </SegmentedControl>
-        </Tabs>
+        <SegmentedControl
+          label={t("language")}
+          value={locale}
+          onValueChange={setLocale}
+          items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
+        />
         <div className="space-y-2">
           <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
           <Input

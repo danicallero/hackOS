@@ -97,6 +97,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
   if (error) {
     return (
       <EmptyState
+        art="warning"
         title={t("projectsCouldNotLoad")}
         description={error}
         action={
@@ -111,6 +112,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
   if (projects.length === 0) {
     return (
       <EmptyState
+        art="folder"
         title={t("noProjectsYet")}
         action={
           <Button variant="outline" asChild>

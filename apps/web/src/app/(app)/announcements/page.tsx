@@ -327,7 +327,7 @@ export default function AnnouncementsPage() {
               </MobileRow>
             );
           }}
-          empty={{ title: t("noAnnouncementsYet") }}
+          empty={{ title: t("noAnnouncementsYet"), art: "megaphone" }}
         />
       </div>
 

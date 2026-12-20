@@ -80,8 +80,10 @@ for (const canExport of [true, false]) {
     await expect(
       page.getByRole("link", { name: "Neural Beans" }).locator("visible=true").first(),
     ).toBeVisible();
-    const exportLink = page.getByRole("link", { name: "Export CSV" });
+    const exportMenu = page.getByRole("button", { name: "Export", exact: true });
+    const exportLink = page.getByRole("menuitem", { name: "Projects (CSV)" });
     if (canExport) {
+      await exportMenu.click();
       await expect(exportLink).toBeVisible();
       await expect(exportLink).toHaveAttribute("href", /\/api\/exports\/projects\.csv$/);
       await mkdir("artifacts/project-export", { recursive: true });
@@ -106,7 +108,7 @@ for (const canExport of [true, false]) {
         expect(exportRequests).toBe(1);
       }
     } else {
-      await expect(exportLink).toHaveCount(0);
+      await expect(exportMenu).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

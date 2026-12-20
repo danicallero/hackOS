@@ -49,7 +49,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
+        "fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
         className
       )}
       {...props}
@@ -94,14 +94,14 @@ function DialogContent({
         <div
           data-slot="dialog-floating-overlay"
           aria-hidden="true"
-          className="fixed inset-0 z-50 bg-black/50"
+          className="fixed inset-0 z-overlay bg-scrim"
         />
       )}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
           overlayVariants({ elevation: "modal" }),
-          "fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border/60 bg-popover p-6 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
+          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border/60 bg-popover p-6 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
           className
         )}
         onInteractOutside={(event) => {
@@ -125,13 +125,13 @@ function DialogContent({
       >
         <div
           data-slot="dialog-portal-container"
-          className="pointer-events-none fixed inset-0 z-50"
+          className="pointer-events-none fixed inset-0 z-overlay"
         />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className={cn(dialogIconButtonClass, "absolute top-3 right-3 z-10")}
+            className={cn(dialogIconButtonClass, "absolute top-3 right-3 z-raised")}
             title={t("close")}
           >
             <XIcon aria-hidden="true" />

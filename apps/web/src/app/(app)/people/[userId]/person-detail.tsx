@@ -1,6 +1,7 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
@@ -10,6 +11,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { PlainButton } from "@/components/common/plain-button";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -26,6 +28,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { precomputeLogoColor } from "@/lib/company";
 import { DIARY_KEY, fetchDiary, invalidateDiary } from "@/lib/diary";
 import {
+  apiAssetUrl,
   type DirectoryEntry,
   personCompanies,
   SOCIAL_LABEL,
@@ -149,7 +152,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
           <>
             <PageHeader context={back} title={missing ? t("personNotFound") : t("columnPeople")} />
             {missing ? (
-              <EmptyState title={t("personNotFound")} />
+              <EmptyState art="warning" title={t("personNotFound")} />
             ) : (
               <ContextualError
                 message={apiErrorText(error, t, t("couldNotLoadPerson"))}
@@ -240,8 +243,15 @@ export function PersonProfile({
   );
   const unplaced = [...own, ...mentored];
 
+  const photo = entry.photoUrl ? apiAssetUrl(entry.photoUrl) : null;
+
   return (
     <RecordLayout
+      backdrop={{
+        color: entry.photoColor ?? mascotAvatarChoice(entry.userId).background,
+        // The avatar's own URL and request, so the private photo is cached only as the avatar is (#934).
+        ambient: photo ? { urls: [photo], active: photo } : undefined,
+      }}
       header={
         <PageHeader
           context={context}
@@ -294,9 +304,9 @@ export function PersonProfile({
                   path={entry.cvUrl}
                   name={entry.displayName}
                   trigger={
-                    <button type="button" className="text-left hover:underline">
+                    <PlainButton type="button" className="text-left hover:underline">
                       {t("viewCv")}
-                    </button>
+                    </PlainButton>
                   }
                 />
               </Property>
@@ -328,7 +338,7 @@ export function PersonProfile({
           {helper.availability.length ? (
             <AvailabilityTimeline intervals={helper.availability} readOnly />
           ) : (
-            <EmptyState inline title={t("helpScheduleEmpty")} />
+            <EmptyState art="calendar" inline title={t("helpScheduleEmpty")} />
           )}
         </PageSection>
       )}
@@ -341,12 +351,7 @@ export function PersonProfile({
             {!allTopics && topics.length > TOPICS_SHOWN && (
               <>
                 {" "}
-                <Button
-                  type="button"
-                  variant="link"
-                  className="p-0"
-                  onClick={() => setAllTopics(true)}
-                >
+                <Button type="button" variant="link" onClick={() => setAllTopics(true)}>
                   {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
                 </Button>
               </>

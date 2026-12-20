@@ -38,7 +38,11 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
   const currentStep = firstOpen === -1 ? steps.length - 1 : Math.max(0, firstOpen - 1);
 
   return (
-    <ol aria-label={t("applicantTimeline")} className="grid grid-cols-5" data-enter="">
+    <ol
+      aria-label={t("applicantTimeline")}
+      className="grid w-full max-w-3xl grid-cols-5"
+      data-enter=""
+    >
       {steps.map((step, index) => {
         const current = index === currentStep;
         const done = index < currentStep;
@@ -56,13 +60,17 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
             <span
               aria-hidden="true"
               className={cn(
-                "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                "relative z-raised inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
                 current && "border-primary bg-primary text-primary-foreground",
-                done && "border-primary bg-shell text-primary",
-                !current && !done && "bg-shell text-muted-foreground",
+                done && "border-primary bg-background text-primary",
+                !current && !done && "bg-background text-muted-foreground",
               )}
             >
-              {done ? <CheckIcon className="size-3.5" weight="bold" /> : index + 1}
+              {done || (current && firstOpen === -1) ? (
+                <CheckIcon className="size-3.5" weight="bold" />
+              ) : (
+                index + 1
+              )}
             </span>
             <span
               className={cn(
@@ -84,13 +92,13 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   const { t } = useLocale();
   const entries = Object.entries(responses);
   if (entries.length === 0) {
-    return <EmptyState inline title={t("noAnswersSaved")} />;
+    return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   }
   return (
     <dl className="divide-y divide-border/60">
       {entries.map(([key, value], index) => (
         <div key={key} className="min-w-0 space-y-0.5 py-2.5">
-          <dt className="text-[13px] leading-5 text-muted-foreground">
+          <dt className="text-meta leading-5 text-muted-foreground">
             {t("savedAnswerLabel", { number: index + 1 })}
           </dt>
           <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
@@ -123,7 +131,7 @@ export function ApplicationAnswers({
       fields: group.fields.filter((field) => hasAnswer(values[field.key])),
     }))
     .filter((group) => group.fields.length > 0);
-  if (groups.length === 0) return <EmptyState inline title={t("noAnswersSaved")} />;
+  if (groups.length === 0) return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   return (
     <div className="space-y-6">
       {groups.map((group, i) => (
@@ -133,10 +141,10 @@ export function ApplicationAnswers({
               {pickText(group.section.title, language)}
             </h3>
           )}
-          <dl className="divide-y divide-border/60">
+          <dl className="grid gap-x-10 lg:grid-cols-2">
             {group.fields.map((field) => (
-              <div key={field.key} className="min-w-0 space-y-0.5 py-2.5">
-                <dt className="text-[13px] leading-5 text-muted-foreground text-pretty">
+              <div key={field.key} className="border-border/60 min-w-0 space-y-0.5 border-b py-2.5">
+                <dt className="text-meta leading-5 text-muted-foreground text-pretty">
                   {pickText(field.label, language)}
                 </dt>
                 <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
@@ -200,7 +208,7 @@ function AnswerValue({
         <span className="block space-y-0.5">
           <FileLink value={String(value)} />
           {shared && (
-            <span className="block text-[13px] leading-5 text-muted-foreground">
+            <span className="block text-meta leading-5 text-muted-foreground">
               {t("fileSharedWithSponsors")}
             </span>
           )}

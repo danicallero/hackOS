@@ -4,13 +4,13 @@ import { MAX_INTERVAL_MS } from "@hackos/shared/help-desk";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRef, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { TimeGridRows, timeAxis } from "@/components/common/time-grid";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { dragged, minuteAt, piecesOf, SNAP_MINUTES, type Span } from "@/lib/timeline-geometry";
 import { cn } from "@/lib/utils";
-
 import type { AvailabilityInterval } from "./model";
 import { DAY_MINUTES, daysFrom, eventDay, minuteOfDay, nextDayOf } from "./schedule";
 import { useDayLabel, useIntervalLabel } from "./schedule-view";
@@ -279,7 +279,7 @@ export function AvailabilityTimeline({
                 {hatched > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 left-0 bg-muted-foreground/15 [background-image:repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_5px_6px)]"
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-muted-foreground/10 [background-image:repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_oklab,var(--muted-foreground)_45%,transparent)_5px_6px)]"
                     style={{ width: `${(hatched / DAY_MINUTES) * 100}%` }}
                   />
                 ) : null}
@@ -294,11 +294,11 @@ export function AvailabilityTimeline({
                       };
                       const body = live ? liveText(span) : labelOf(iv);
                       const shape = cn(
-                        !piece.fromPrev && "rounded-l-[4px]",
-                        !piece.toNext && "rounded-r-[4px]",
+                        !piece.fromPrev && "rounded-l-mark",
+                        !piece.toNext && "rounded-r-mark",
                       );
                       const shared = cn(
-                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-[0.6875rem] leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
+                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-xs leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
                         shape,
                       );
                       // The same tree while dragging (the tip stays closed), so the pressed element is never remounted.
@@ -318,14 +318,14 @@ export function AvailabilityTimeline({
                         );
                       }
                       return tip(
-                        <button
+                        <PlainButton
                           type="button"
                           aria-label={t("helpDeskEditInterval", {
                             interval: `${dayLabel(day)} ${labelOf(iv)}`,
                           })}
                           className={cn(
                             shared,
-                            "hover:bg-chart-1/85 focus-visible:ring-ring cursor-grab touch-none outline-none focus-visible:ring-2",
+                            "hover:bg-chart-1/80 focus-visible:ring-ring cursor-grab touch-none outline-none focus-visible:ring-2",
                             live && "cursor-grabbing",
                           )}
                           style={style}
@@ -361,7 +361,7 @@ export function AvailabilityTimeline({
                             />
                           ) : null}
                           {body}
-                        </button>,
+                        </PlainButton>,
                       );
                     }),
                 )}
@@ -372,7 +372,7 @@ export function AvailabilityTimeline({
                         <span
                           key="new"
                           aria-hidden="true"
-                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-[4px] text-xs font-medium tabular-nums whitespace-nowrap"
+                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-mark text-xs font-medium tabular-nums whitespace-nowrap"
                           style={{
                             left: `${(piece.start / DAY_MINUTES) * 100}%`,
                             width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,

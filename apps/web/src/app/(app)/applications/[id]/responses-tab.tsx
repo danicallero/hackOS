@@ -29,6 +29,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { DataTable, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { PlainButton } from "@/components/common/plain-button";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -511,13 +512,13 @@ export function ResponsesTab({
           workspace === "outbox" && counts && numberedWaves ? (
             <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
               <DropdownMenuTrigger asChild>
-                <button
+                <PlainButton
                   type="button"
                   aria-label={t("decisionWaves")}
                   disabled={waveBusy}
-                  className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                  className="inline-flex h-control items-center gap-1.5 rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 >
-                  <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
+                  <span className="inline-flex h-full items-center gap-1.5 rounded-control bg-background px-2 text-foreground shadow-floating">
                     {/* Every wave's label stacked invisibly keeps the width fixed. */}
                     <span className="inline-grid">
                       {waves.map((number) => (
@@ -532,7 +533,7 @@ export function ResponsesTab({
                     </span>
                     <CaretDownIcon aria-hidden="true" className="size-4" />
                   </span>
-                </button>
+                </PlainButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
@@ -561,13 +562,13 @@ export function ResponsesTab({
                         number === activeWave &&
                         waves.length > 1 &&
                         !hasPending(number) && (
-                          <button
+                          <PlainButton
                             type="button"
                             tabIndex={-1}
                             aria-label={t("deleteDecisionWave", { wave: number })}
                             title={t("deleteDecisionWave", { wave: number })}
                             disabled={batchBusy || waveBusy}
-                            className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-destructive"
+                            className="ml-auto rounded-control p-0.5 text-muted-foreground hover:text-destructive"
                             onPointerDown={(event) => event.stopPropagation()}
                             onPointerUp={(event) => event.stopPropagation()}
                             onClick={(event) => {
@@ -577,10 +578,10 @@ export function ResponsesTab({
                             }}
                           >
                             <TrashIcon aria-hidden="true" />
-                          </button>
+                          </PlainButton>
                         )}
                       {canDecide ? (
-                        <button
+                        <PlainButton
                           type="button"
                           tabIndex={-1}
                           aria-label={t("activateDecisionWave", { wave: number })}
@@ -588,7 +589,7 @@ export function ResponsesTab({
                           title={t("activateDecisionWave", { wave: number })}
                           disabled={batchBusy || waveBusy}
                           className={cn(
-                            "rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
+                            "rounded-control p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
                             canRemove ? "ml-1" : "ml-auto",
                           )}
                           onPointerDown={(event) => event.stopPropagation()}
@@ -603,7 +604,7 @@ export function ResponsesTab({
                             aria-hidden="true"
                             weight={number === activeWave ? "fill" : "regular"}
                           />
-                        </button>
+                        </PlainButton>
                       ) : (
                         number === activeWave && (
                           <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
@@ -848,7 +849,7 @@ export function ResponsesTab({
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
 
       {canDecide && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-2 rounded-surface bg-secondary px-3 py-1.5">
           <span className="text-xs font-medium tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
@@ -1151,10 +1152,10 @@ export function ResponsesTab({
               />
             )}
             <div className="min-w-0 flex-1 space-y-1.5">
-              <button
+              <PlainButton
                 type="button"
                 onClick={() => setSelectedId(row.id)}
-                className="button-interaction block w-full min-w-0 rounded-sm text-left"
+                className="button-interaction block w-full min-w-0 rounded-control text-left"
               >
                 <span className="block font-semibold wrap-anywhere">{row.name ?? row.email}</span>
                 {row.name && (
@@ -1162,7 +1163,7 @@ export function ResponsesTab({
                     {row.email}
                   </span>
                 )}
-              </button>
+              </PlainButton>
               <ResponseStatus response={row} t={t} />
               <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
                 {columns
@@ -1215,9 +1216,8 @@ export function ResponsesTab({
         }
         empty={{
           title: t("noResponsesTitle"),
-          description: !filtersActive
-            ? t("submissionsAppearHereDesc")
-            : t("noResponsesMatchFilterDesc"),
+          art: "document",
+          description: filtersActive ? t("noResponsesMatchFilterDesc") : t("noResponsesInViewDesc"),
         }}
         filteredEmpty={{
           active: filtersActive,

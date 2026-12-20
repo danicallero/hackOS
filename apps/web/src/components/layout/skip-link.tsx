@@ -22,7 +22,7 @@ export function SkipLink() {
         event.preventDefault();
         main.focus();
       }}
-      className="bg-background text-foreground sr-only rounded-md border text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2"
+      className="bg-background text-foreground sr-only rounded-control border type-label focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-overlay focus:px-3 focus:py-2"
     >
       {t("skipToContent")}
     </a>

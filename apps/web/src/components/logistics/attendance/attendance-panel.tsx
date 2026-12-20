@@ -253,6 +253,7 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
           )}
           {shownCount === 0 && filtered ? (
             <EmptyState
+              art="filters"
               title={t("noFilteredResults")}
               action={
                 <Button variant="outline" onClick={clear}>
@@ -268,7 +269,7 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
               everyone={!filtered}
             />
           ) : shownCount === 0 ? (
-            <EmptyState title={t("dietaryNone")} />
+            <EmptyState art="list" title={t("dietaryNone")} />
           ) : (
             <DietsTable key={pageKey} people={shownRestricted} />
           )}
@@ -295,7 +296,7 @@ function AskedSheet({
         a.item.startsAt.localeCompare(b.item.startsAt),
       )
     : asked;
-  if (activities.length === 0) return <EmptyState title={t("rsvpNoAskedActivities")} />;
+  if (activities.length === 0) return <EmptyState art="list" title={t("rsvpNoAskedActivities")} />;
   const columns: Column<AskedPerson>[] = [
     {
       id: "person",

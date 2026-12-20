@@ -204,7 +204,7 @@ function StandMobileRow({
       title={
         <Link
           href={standHref(stand)}
-          className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring rounded-control outline-none focus-visible:ring-2"
         >
           {stand.name}
         </Link>
@@ -489,36 +489,36 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       <PageHeader
         title={t("enterprises")}
         nav={nav}
-        state={
-          stands.length > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {t("standsScannableCount", { count: scannable.length, total: stands.length })}
-            </span>
-          ) : undefined
-        }
         secondaryActions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t("moreActions")}
-                variant="outline"
-                loading={bulkBusy === "zip" || bulkBusy === "csv"}
-                disabled={bulkBusy !== null}
-              >
-                <DotsThreeIcon aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
-                <FileZipIcon aria-hidden="true" />
-                {t("standsDownloadAllQr")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
-                <FileCsvIcon aria-hidden="true" />
-                {t("standsExportCodes")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <>
+            {stands.length > 0 && (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {t("standsScannableCount", { count: scannable.length, total: stands.length })}
+              </span>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label={t("moreActions")}
+                  variant="outline"
+                  loading={bulkBusy === "zip" || bulkBusy === "csv"}
+                  disabled={bulkBusy !== null}
+                >
+                  <DotsThreeIcon aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
+                  <FileZipIcon aria-hidden="true" />
+                  {t("standsDownloadAllQr")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
+                  <FileCsvIcon aria-hidden="true" />
+                  {t("standsExportCodes")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         }
         primaryAction={
           isMobile ? (
@@ -547,7 +547,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         {generated && (
           <div
             role="status"
-            className="bg-card flex items-start gap-3 rounded-lg border px-4 py-3 text-sm"
+            className="bg-card flex items-start gap-3 rounded-surface border px-4 py-3 text-sm"
           >
             <QrCodeIcon aria-hidden="true" className="text-primary mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">
@@ -605,7 +605,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           error={
             loadError && !hasLoaded.current ? { message: loadError, onRetry: load } : undefined
           }
-          empty={{ title: t("noEnterprisesYetTitle") }}
+          empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
           filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
         />
       </div>

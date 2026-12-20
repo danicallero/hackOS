@@ -50,12 +50,16 @@ export function ProjectListRow({
       href={href}
       className={cn(
         "hover:bg-muted/50 flex min-w-0 items-start gap-4 px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        variant === "surface" && "rounded-lg border",
+        variant === "surface" && "rounded-surface border",
       )}
     >
       {cover && (
         // biome-ignore lint/performance/noImgElement: authenticated API image, not a Next asset
-        <img src={cover} alt="" className="bg-muted h-16 w-24 shrink-0 rounded-md object-cover" />
+        <img
+          src={cover}
+          alt=""
+          className="bg-muted h-16 w-24 shrink-0 rounded-control object-cover"
+        />
       )}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 items-center justify-between gap-3">

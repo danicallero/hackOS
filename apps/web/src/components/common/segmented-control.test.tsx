@@ -1,25 +1,29 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { SegmentedControl } from "./segmented-control";
 
-function Harness({ value }: { value: string }) {
-  return createElement(
-    Tabs,
-    { value },
-    createElement(
-      SegmentedControl,
-      { "aria-label": "Sections" },
-      createElement(TabsTrigger, { value: "one" }, "One"),
-      createElement(TabsTrigger, { value: "two" }, "Two"),
-    ),
-    createElement(TabsContent, { value: "one" }, "First panel"),
-    createElement(TabsContent, { value: "two" }, "Second panel"),
-  );
+const ITEMS = [
+  { value: "one", label: "One" },
+  { value: "two", label: "Two" },
+] as const;
+
+function Harness({
+  value,
+  onValueChange = () => {},
+}: {
+  value: "one" | "two";
+  onValueChange?: (v: "one" | "two") => void;
+}) {
+  return createElement(SegmentedControl<"one" | "two">, {
+    label: "Sections",
+    value,
+    onValueChange,
+    items: ITEMS,
+  });
 }
 
-describe("SegmentedControl active tab reveal and panel crossfade", () => {
+describe("SegmentedControl", () => {
   let container: HTMLDivElement;
   let root: Root;
   const scrollTo = vi.fn();
@@ -66,7 +70,7 @@ describe("SegmentedControl active tab reveal and panel crossfade", () => {
     act(() => root.render(createElement(Harness, { value: "two" })));
     expect(scrollTo).toHaveBeenCalledWith({ left: 350, behavior: "auto" });
     // docs/ui-standard.md §3: a segmented scope control, never a full-width bar.
-    expect(container.querySelector('[role="tablist"]')?.className).toContain("w-fit");
+    expect(container.querySelector("fieldset")?.className).toContain("w-fit");
 
     scrollTo.mockClear();
     await act(async () => {
@@ -74,5 +78,17 @@ describe("SegmentedControl active tab reveal and panel crossfade", () => {
       await Promise.resolve();
     });
     expect(scrollTo).toHaveBeenCalled();
+  });
+
+  it("is one named radio group that reports the chosen option", () => {
+    const onValueChange = vi.fn();
+    act(() => root.render(createElement(Harness, { value: "one", onValueChange })));
+    expect(container.querySelector("legend")?.textContent).toBe("Sections");
+    const radios = container.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(radios).toHaveLength(2);
+    expect(radios[0].checked).toBe(true);
+    expect(new Set([...radios].map((radio) => radio.name)).size).toBe(1);
+    act(() => radios[1].click());
+    expect(onValueChange).toHaveBeenCalledWith("two");
   });
 });

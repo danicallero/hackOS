@@ -46,6 +46,7 @@ export const PEOPLE_VIEWS = [
     CAPABILITIES.PRESENCE_SCAN,
     CAPABILITIES.LOGISTICS_STATS,
   ]),
+  view("/users", "hours", "presenceHoursTab", [CAPABILITIES.PRESENCE_SCAN]),
   view("/users", "certificates", "certificates", [CAPABILITIES.PRESENCE_MANAGE]),
   view("/users", "helpers", "peopleViewHelpers", [
     CAPABILITIES.HELPDESK_MANAGE,
@@ -71,10 +72,8 @@ export const PROGRAMME_VIEWS = [
     CAPABILITIES.LOGISTICS_STATS,
     CAPABILITIES.EXPORTS_RUN,
   ]),
-  view("/schedule", "rsvp", "rsvpAndDiets", [
-    CAPABILITIES.LOGISTICS_STATS,
-    CAPABILITIES.MEAL_PLANS_EXPORT,
-  ]),
+  view("/schedule", "rsvp", "rsvpOverviewTitle", [CAPABILITIES.LOGISTICS_STATS]),
+  view("/schedule", "diets", "rsvpTabDietary", [CAPABILITIES.MEAL_PLANS_EXPORT]),
   view("/schedule", "talks", "sponsorScheduleTab", [
     CAPABILITIES.SCHEDULE_MANAGE,
     CAPABILITIES.SPONSORS_MANAGE,

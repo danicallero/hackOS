@@ -4,6 +4,7 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
+import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -91,13 +92,13 @@ export function DietTiles({
           const pressed = selected.includes(value);
           return (
             <li key={value}>
-              <button
+              <PlainButton
                 type="button"
                 aria-pressed={pressed}
                 disabled={n === 0 && !pressed}
                 onClick={() => onToggle(value, label)}
                 className={cn(
-                  "button-interaction flex h-full w-full flex-col justify-between gap-2 rounded-lg border px-3 py-2 text-left @lg:p-3",
+                  "button-interaction flex h-full w-full flex-col justify-between gap-2 rounded-surface border px-3 py-2 text-left @lg:p-3",
                   "enabled:hover:bg-muted/50 disabled:text-muted-foreground",
                   pressed && "border-primary bg-muted enabled:hover:bg-muted",
                 )}
@@ -120,7 +121,7 @@ export function DietTiles({
                     style={{ width: `${(n / max) * 100}%` }}
                   />
                 </span>
-              </button>
+              </PlainButton>
             </li>
           );
         })}

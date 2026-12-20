@@ -80,6 +80,7 @@ export default function ChallengeDetailPage() {
       <div className="space-y-6">
         <BackLink href={backHref} label={t("challenges")} />
         <EmptyState
+          art="warning"
           title={t("challengeNotFoundTitle")}
           description={errorMsg || t("challengeNotLoadedDesc")}
         />

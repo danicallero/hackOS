@@ -37,7 +37,12 @@ vi.mock("@/hooks/use-own-helper-profile", () => ({
   }),
 }));
 vi.mock("@/components/common/section-navigation", () => ({
-  HelpDeskSectionHeader: () => <h1>Help desk</h1>,
+  HelpDeskSectionHeader: ({ actions }: { actions?: React.ReactNode }) => (
+    <>
+      <h1>Help desk</h1>
+      {actions}
+    </>
+  ),
 }));
 vi.mock("./shared", () => ({
   HelpdeskLoading: () => <span>Loading</span>,

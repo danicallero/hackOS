@@ -36,7 +36,9 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
     await cookies.locator("button").first().click();
     const panel = page.getByRole("main");
     const search = panel.getByRole("searchbox");
-    const add = panel.getByRole("button", { name: /^Add (university|degree|intolerance)$/ });
+    const add = panel
+      .getByRole("button", { name: /^Add (university|degree|intolerance)$/ })
+      .first();
     await expect(panel.getByText("Alpha", { exact: true }).first()).toBeVisible();
     const searchBounds = await search.boundingBox();
     const addBounds = await add.boundingBox();
@@ -58,8 +60,13 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
     await expect(search).toBeFocused();
     await expect(panel.getByText("Beta", { exact: true }).first()).toBeVisible();
     await add.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    const isMobileIntolerances =
+      test.info().project.name === "mobile-chromium" && tab === "intolerances";
+    const creation = isMobileIntolerances
+      ? page.getByRole("dialog")
+      : panel.locator("[data-draft-row]");
+    await expect(creation).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(creation).toHaveCount(0);
   });
 }

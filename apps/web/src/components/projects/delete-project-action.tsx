@@ -71,7 +71,7 @@ export function DeleteProjectAction({
         pending={busy}
         onConfirm={() => void remove()}
       >
-        <p className="wrap-anywhere text-sm font-medium">{name}</p>
+        <p className="wrap-anywhere type-label">{name}</p>
         {error && <ContextualError message={error} />}
       </AlertModal>
     </div>

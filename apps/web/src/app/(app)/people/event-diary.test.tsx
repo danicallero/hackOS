@@ -430,29 +430,12 @@ describe("Companies collection (#935)", () => {
     ).toHaveLength(1);
   });
 
-  it("opens a collected company and favorites it without removing it", async () => {
-    collection = {
-      total: 2,
-      collected: 1,
-      items: [company(), company({ enterpriseId: 6, name: "Beta", entry: null })],
-    };
-    patch.mockResolvedValue({ ...stand(), starred: true });
+  it("opens a company as its own page, with nothing over the album", async () => {
+    collection = { total: 1, collected: 1, items: [company()] };
     await openCompanies();
-    const user = userEvent.setup();
-    await act(async () => user.click(button("moreActions")!));
-    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
-    expect(dialog.textContent).toContain("We make things");
-    expect(dialog.textContent).toContain("Open data");
-    const favourite = [...dialog.querySelectorAll("button")].find(
-      (b) => b.textContent === "diaryFavourite",
-    )!;
-    await act(async () => user.click(favourite));
-    expect(patch).toHaveBeenCalledWith("/api/me/diary/2", { starred: true });
-    expect(favourite.getAttribute("aria-pressed")).toBe("true");
-    patch.mockResolvedValue({ ...stand(), starred: false });
-    await act(async () => user.click(favourite));
-    expect(del).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('diaryCollectionCount {"collected":1,"total":2}');
+    expect(tile("Acme")?.getAttribute("href")).toBe("/companies/5");
+    expect(button("moreActions")).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("filters the album to favourites", async () => {

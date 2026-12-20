@@ -79,7 +79,7 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
   ];
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader title={t("workspacePeople")} nav={nav} />
       <div className="space-y-4">
         <ListToolbar
@@ -126,7 +126,7 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
                 }
               : undefined
           }
-          empty={{ title: t("noUsersYet") }}
+          empty={{ title: t("noUsersYet"), art: "people" }}
           filteredEmpty={{ active: query.length > 0, onClear: () => setSearch("") }}
         />
         <RangePager

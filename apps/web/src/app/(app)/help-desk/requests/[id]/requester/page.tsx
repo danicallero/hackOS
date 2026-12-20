@@ -32,7 +32,7 @@ export default function RequesterPage() {
         {resource.error ? (
           <HelpdeskError error={resource.error} retry={resource.refetch} />
         ) : resource.data ? (
-          <EmptyState title={t("personNotFound")} />
+          <EmptyState art="warning" title={t("personNotFound")} />
         ) : null}
       </PageLayout>
     );

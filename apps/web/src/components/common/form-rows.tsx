@@ -10,6 +10,7 @@ import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
 import { createContext, useContext } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -160,7 +161,7 @@ export function SummaryRow({
 }) {
   return (
     <Row icon={icon} error={error} errorId={`${id}-error`}>
-      <button
+      <PlainButton
         type="button"
         id={id}
         onClick={onOpen}
@@ -172,7 +173,7 @@ export function SummaryRow({
           {value}
         </span>
         <CaretRightIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-      </button>
+      </PlainButton>
     </Row>
   );
 }

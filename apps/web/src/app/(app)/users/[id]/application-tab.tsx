@@ -124,6 +124,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
   if (state === "forbidden") {
     return (
       <EmptyState
+        art="stop"
         title={t("applicationsHiddenTitle")}
         description={t("needApplicationsReviewCap")}
       />
@@ -132,13 +133,14 @@ export function ApplicationTab({ userId }: { userId: number }) {
   if (state === "error" || !rows) {
     return (
       <EmptyState
+        art="warning"
         title={t("couldNotLoadApplicationsTitle")}
         description={t("applicationsUnavailable")}
       />
     );
   }
   if (rows.length === 0) {
-    return <EmptyState title={t("noApplicationsYet")} />;
+    return <EmptyState art="list" title={t("noApplicationsYet")} />;
   }
   return (
     <PageSection prominent title={t("applications")}>
@@ -146,7 +148,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
         {rows.map((r) => (
           <li key={r.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{r.application_name}</p>
+              <p className="truncate type-label">{r.application_name}</p>
               <p className="text-muted-foreground text-xs">
                 {grantedRoleNameLabel(r.application_granted_role_name, t)}
                 {r.submitted_at

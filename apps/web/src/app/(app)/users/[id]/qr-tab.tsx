@@ -46,6 +46,7 @@ export function QrTab({ user }: { user: UserDetail }) {
   if (error) {
     return (
       <EmptyState
+        art="warning"
         title={t("couldNotLoadQrCodes")}
         description={apiErrorText(error, t, t("couldNotLoadQrPayloads"))}
       />

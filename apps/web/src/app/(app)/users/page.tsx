@@ -55,6 +55,8 @@ function PeopleView({ view, nav }: { view: PeopleViewId; nav: React.ReactNode })
       );
     case "presence":
       return <PresenceView nav={nav} />;
+    case "hours":
+      return <HoursView nav={nav} />;
     case "certificates":
       return (
         <ViewFrame nav={nav} actions={<CertificatesGear />}>
@@ -93,7 +95,7 @@ function ViewFrame({
   children: React.ReactNode;
 }) {
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <div className="flex flex-col gap-(--page-section-gap)">
         <PeopleHeader nav={nav} actions={actions} />
         {children}
@@ -104,27 +106,35 @@ function ViewFrame({
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
 
-/** Who is inside, what needs a repair, and each person's hours (H24). */
+/** Who is inside and what needs a repair (H24). */
 function PresenceView({ nav }: { nav: React.ReactNode }) {
+  return (
+    <ViewFrame nav={nav} actions={<PresenceExport />}>
+      <OverviewTab />
+    </ViewFrame>
+  );
+}
+
+/** Each person's hours (H24). */
+function HoursView({ nav }: { nav: React.ReactNode }) {
   const { t } = useLocale();
-  const canScanDoor = useCan(CAPABILITIES.PRESENCE_SCAN);
-  const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const hours = useLiveQuery<PresenceHours[]>(
     logisticsApi.presenceHours,
     REALTIME_SCOPES.LOGISTICS,
     PRESENCE_EVENTS,
-    { enabled: canScanDoor, debounceMs: 400, resourceKey: ["logistics", "presence", "hours"] },
+    { debounceMs: 400, resourceKey: ["logistics", "presence", "hours"] },
   );
   return (
-    <ViewFrame nav={nav} actions={canStats ? <PresenceExportPanel /> : undefined}>
-      <OverviewTab />
-      {canScanDoor && (
-        <HoursTab
-          hours={hours.data ?? []}
-          loading={hours.loading}
-          hoursError={queryLoadError(hours.error, t, t("couldNotLoadStatistics"), hours.refetch)}
-        />
-      )}
+    <ViewFrame nav={nav} actions={<PresenceExport />}>
+      <HoursTab
+        hours={hours.data ?? []}
+        loading={hours.loading}
+        hoursError={queryLoadError(hours.error, t, t("couldNotLoadStatistics"), hours.refetch)}
+      />
     </ViewFrame>
   );
+}
+
+function PresenceExport() {
+  return useCan(CAPABILITIES.LOGISTICS_STATS) ? <PresenceExportPanel /> : null;
 }

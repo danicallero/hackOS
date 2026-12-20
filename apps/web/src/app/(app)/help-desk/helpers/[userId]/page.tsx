@@ -47,7 +47,7 @@ export default function HelperPage() {
       <PageLayout width="reading">
         {resource.loading ? <HelpdeskLoading /> : null}
         {isNotFoundError(resource.error) ? (
-          <EmptyState title={t("personNotFound")} />
+          <EmptyState art="warning" title={t("personNotFound")} />
         ) : resource.error ? (
           <HelpdeskError error={resource.error} retry={resource.refetch} />
         ) : null}

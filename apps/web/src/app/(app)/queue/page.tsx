@@ -144,6 +144,7 @@ export default function QueueOperationsPage() {
       <PageLayout>
         <PageHeader title={t("queueOperations")} />
         <EmptyState
+          art="warning"
           title={t("couldNotLoadQueueOps")}
           description={errorText(roomViews.error, t, t("tryAgain"))}
         />
@@ -222,7 +223,7 @@ export default function QueueOperationsPage() {
       {canViewRooms &&
         tab === "rooms" &&
         (rooms.length === 0 ? (
-          <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
+          <EmptyState art="list" title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
         ) : (
           <QueueOperatorConsole
             rooms={rooms}

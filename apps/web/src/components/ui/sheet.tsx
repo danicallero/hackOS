@@ -39,7 +39,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
+        "fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
         className
       )}
       {...props}
@@ -82,7 +82,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed z-50 flex flex-col gap-4 border-border/60 bg-popover/96 shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
+          "fixed z-overlay flex flex-col gap-4 border-border/60 bg-popover/90 shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
           side === "right" &&
             "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           side === "left" &&
@@ -110,11 +110,11 @@ function SheetContent({
       >
         <div
           data-slot="sheet-portal-container"
-          className="pointer-events-none fixed inset-0 z-50"
+          className="pointer-events-none fixed inset-0 z-overlay"
         />
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className={cn(dialogIconButtonClass, "absolute top-3 right-3 z-10")} title={t("close")}>
+          <SheetPrimitive.Close className={cn(dialogIconButtonClass, "absolute top-3 right-3 z-raised")} title={t("close")}>
             <XIcon aria-hidden="true" className="size-4" />
             <span className="sr-only">{t("close")}</span>
           </SheetPrimitive.Close>

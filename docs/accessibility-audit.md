@@ -194,7 +194,6 @@ production data.
 | `/queue` | S | — |
 | `/queue/queues/[id]` | D | — |
 | `/queue/reviews/[entryId]` | S | — |
-| `/queue/reviews` | S | — |
 | `/queue/rooms` | S | — |
 | `/queue/settings` | S | — |
 | `/reports` | S | — |

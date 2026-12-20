@@ -888,7 +888,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
       <DataTable columns={columns} data={rows} getRowId={(row) => row.id} />,
     );
     expect(container.querySelector("tbody td")?.className).toContain("h-10");
-    expect(container.querySelector("thead th")?.className).toContain("text-[13px]");
+    expect(container.querySelector("thead th")?.className).toContain("text-meta");
     expect(container.querySelector("thead th")?.className).toContain("text-muted-foreground");
     unmount();
   });

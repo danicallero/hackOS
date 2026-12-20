@@ -136,6 +136,21 @@ export function JudgingHeaderActions({
           {t(isPaused ? "roomStatePaused" : "roomStateActive")}
         </StatusBadge>
       )}
+      {!demo && (
+        <Button asChild variant="ghost">
+          <Link
+            href="/judging/demo"
+            onNavigate={(event) => {
+              const href = judgingForm && judgingDemoHref(judgingForm);
+              if (!href) return;
+              event.preventDefault();
+              router.push(href);
+            }}
+          >
+            {t("judgingDemoOpen")}
+          </Link>
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton
@@ -148,21 +163,6 @@ export function JudgingHeaderActions({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
-          {!demo && (
-            <DropdownMenuItem asChild>
-              <Link
-                href="/judging/demo"
-                onNavigate={(event) => {
-                  const href = judgingForm && judgingDemoHref(judgingForm);
-                  if (!href) return;
-                  event.preventDefault();
-                  router.push(href);
-                }}
-              >
-                {t("judgingDemoOpen")}
-              </Link>
-            </DropdownMenuItem>
-          )}
           {canExport && challengeId && (
             <>
               <DropdownMenuItem asChild>

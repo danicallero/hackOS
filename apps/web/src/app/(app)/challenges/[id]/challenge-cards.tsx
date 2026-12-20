@@ -311,7 +311,12 @@ export function EditCard({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)}>
-        <RecordLayout header={renderHeader({ preview, menuItems })} views={views} aside={aside}>
+        <RecordLayout
+          wide
+          header={renderHeader({ preview, menuItems })}
+          views={views}
+          aside={aside}
+        >
           {tab === "content" && (
             <div>
               {generalDisabled ? (
@@ -678,7 +683,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
       ) : (
         <div className="space-y-4">
           {winners.length === 0 ? (
-            <EmptyState title={t("noWinnersSetTitle")} />
+            <EmptyState art="trophy" title={t("noWinnersSetTitle")} />
           ) : (
             <ul className="divide-border divide-y">
               {winners.map((winner) => (

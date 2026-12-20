@@ -13,6 +13,7 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
+import { optionalReviewScope } from "../queue/reviews.js";
 import {
   repositoryScopeFor,
   requireRepositoryAccess,
@@ -150,12 +151,13 @@ export function registerProjectRoutes(app: FastifyInstance): void {
           submission: z.enum(["draft", "submitted"]).optional(),
           challengeId: z.coerce.number().int().positive().optional(),
           memberIds: idListQuery,
-          sort: z.enum(["id", "name", "commits", "pullRequests"]).optional(),
+          sort: z.enum(["id", "name", "commits", "pullRequests", "evaluation", "score"]).optional(),
           dir: z.enum(["asc", "desc"]).optional(),
+          evaluation: z.enum(["evaluated", "in_progress", "none"]).optional(),
         }),
         summary: "List scoped projects",
         description:
-          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Optional filters, all combinable: `q` (project name; every word must appear, ignoring case and accents), `submission` (draft or submitted), `challengeId` (entered into that challenge), `memberIds` (comma-separated user ids with an active membership). `sort` orders by id (default), name, or GitHub `commits` / `pullRequests` of the activity window (projects without a linked repository last; the activity sorts need `projects:read`), reversed by `dir=desc`; ties break by id. Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total` (matches of all filters before paging) and `counts` (`draft` and `submitted` matches of every filter except `submission`).",
+          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Optional filters, all combinable: `q` (project name; every word must appear, ignoring case and accents), `submission` (draft or submitted), `challengeId` (entered into that challenge), `memberIds` (comma-separated user ids with an active membership). `evaluation` (evaluated = some review submitted, in_progress = only drafts, none = no review) filters by review state. `sort` orders by id (default), name, GitHub `commits` / `pullRequests` of the activity window (projects without a linked repository last; the activity sorts need `projects:read`), or review `evaluation` state / `score` (the best submitted nota, projects without one last), reversed by `dir=desc`; ties break by id. The `evaluation` filter and the evaluation/score sorts need review access (queue admin or sponsor representative) and 403 without it. Callers with review access (the same scope as `/api/queue/reviews`: queue admins see every review, a sponsor representative only their own enterprise's challenges) also get an `evaluation` object per project: `reviews` (submitted + draft, one per queue group the project is judged in), `submitted`, `draft`, `nota` (the best submitted nota, null when none), `judges` (names of every judge who saved a version) and `entryId` (the queue entry of the best review, to open `/api/queue/reviews/:entryId`; null without reviews). Other callers get no `evaluation` key (H46, H55). Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total` (matches of all filters before paging) and `counts` (`draft` and `submitted` matches of every filter except `submission`).",
       },
     },
     async (req) => {
@@ -166,7 +168,8 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         );
         if (!allowed) throw new ForbiddenError("Sorting by GitHub activity needs project access");
       }
-      return listReposForScope(repositoryScopeFor(req), req.query);
+      const reviewScope = await optionalReviewScope(getRequestAuthorizationContext(req));
+      return listReposForScope(repositoryScopeFor(req), req.query, reviewScope);
     },
   );
 

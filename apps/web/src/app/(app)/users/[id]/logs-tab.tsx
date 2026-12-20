@@ -56,7 +56,13 @@ export function LogsTab({ userId }: { userId: number }) {
   );
 
   if (!canAudit) {
-    return <EmptyState title={t("auditLogUnavailableTitle")} description={t("needAuditReadCap")} />;
+    return (
+      <EmptyState
+        art="stop"
+        title={t("auditLogUnavailableTitle")}
+        description={t("needAuditReadCap")}
+      />
+    );
   }
 
   const filtered = Boolean(relation || actorQuery.trim());
@@ -106,6 +112,7 @@ export function LogsTab({ userId }: { userId: number }) {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesYet"),
+          art: "history",
           description: filtered ? t("noEntriesMatchFilters") : undefined,
         }}
         filteredEmpty={{

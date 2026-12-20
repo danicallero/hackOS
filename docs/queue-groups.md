@@ -204,8 +204,9 @@ over queue, challenges, project, room and judges); `sort` takes comma-separated
 `key:asc|desc` terms (`challenge`, `room`, `project`, `status`, `nota`).
 `GET /api/queue/reviews/facets` lists the queues, challenges, rooms and judges
 available as filter choices inside the caller's scope. The CSV export is never
-paged and honours the same filters and `sort`. The web screen requests one page
-at a time (H46).
+paged and honours the same filters and `sort`. The web does not list these
+rows itself: the projects table shows the per-project aggregate
+(`docs/projects.md`) and links to `/queue/reviews/:entryId` (H46).
 
 ### Room assignment
 

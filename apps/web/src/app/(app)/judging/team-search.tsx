@@ -65,7 +65,7 @@ export function TeamSearch({
         <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto border-b">
           {results.map((entry) => (
             <li key={entry.id} className="py-3">
-              <p className="truncate text-sm font-medium">{entryLabel(entry, t)}</p>
+              <p className="truncate type-label">{entryLabel(entry, t)}</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <QueueStatusBadge status={entry.status} />
                 {entry.has_review && (

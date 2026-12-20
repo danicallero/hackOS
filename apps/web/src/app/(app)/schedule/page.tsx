@@ -31,7 +31,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
@@ -48,7 +47,6 @@ import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
 import {
   ScheduleCreateModal,
-  type ScheduleView,
   ScheduleViewSwitch,
   useScheduleView,
 } from "./schedule-calendar-controls";
@@ -405,13 +403,9 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         config={tableConfig}
       />
 
-      <Tabs
-        value={view}
-        onValueChange={(value) => chooseView(value as ScheduleView)}
-        className="space-y-4"
-      >
+      <div className="space-y-4">
         <ListToolbar
-          scope={<ScheduleViewSwitch />}
+          scope={<ScheduleViewSwitch view={view} onChange={chooseView} />}
           search={{
             id: "schedule-search",
             label: t("searchSchedulePlaceholder"),
@@ -419,6 +413,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             onValueChange: setQuery,
           }}
           filters={[...filters, sponsorshipFilter]}
+          scrollFilterChips
           actions={
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               {canEdit && selectedIds.size > 0 && (
@@ -444,7 +439,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           }
         />
 
-        <TabsContent value={view} className="space-y-4">
+        <div className="space-y-4">
           {view === "calendar" && !error && items !== null && (
             <ScheduleCalendar
               items={filtered}
@@ -529,7 +524,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={visibleColumns.length + 2} className="p-0">
                         <div className="sticky left-0 w-full max-w-[calc(100vw-2rem)]">
-                          <EmptyState title={t("noScheduleItemsYet")} />
+                          <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
                         </div>
                       </TableCell>
                     </TableRow>
@@ -613,8 +608,8 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
               </Table>
             </DndContext>
           </div>
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
 
       {creating && (
         <ScheduleCreateModal

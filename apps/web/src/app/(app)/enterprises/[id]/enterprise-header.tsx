@@ -5,6 +5,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
+import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyRecordHeader } from "@/components/sponsors/company-record-header";
 import { Button } from "@/components/ui/button";
@@ -55,12 +56,12 @@ export function EnterpriseHeader({
         ) : undefined
       }
       logo={
-        <button
+        <PlainButton
           type="button"
           onClick={() => onEdit("logo")}
           aria-label={t("uploadLogo")}
           title={t("uploadLogo")}
-          className="button-interaction group relative block rounded-lg"
+          className="button-interaction group relative block rounded-surface"
         >
           <CompanyMark
             name={enterprise.name}
@@ -70,17 +71,17 @@ export function EnterpriseHeader({
           <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
             <CameraIcon aria-hidden="true" className="size-3" />
           </span>
-        </button>
+        </PlainButton>
       }
       state={
         canManage && (
-          <button
+          <PlainButton
             type="button"
-            className="button-interaction rounded-md"
+            className="button-interaction rounded-control"
             onClick={() => onEdit("publication")}
           >
             {state}
-          </button>
+          </PlainButton>
         )
       }
       facts={[
@@ -144,7 +145,6 @@ export function EnterpriseAbout({
             <Button
               type="button"
               variant="link"
-              className="p-0"
               aria-expanded={expanded}
               onClick={() => setExpanded((value) => !value)}
             >
@@ -156,13 +156,7 @@ export function EnterpriseAbout({
       {missing.length > 0 && (
         <div className="flex flex-wrap gap-x-4">
           {missing.map((item) => (
-            <Button
-              key={item.label}
-              type="button"
-              variant="link"
-              className="p-0"
-              onClick={() => onEdit(item.kind)}
-            >
+            <Button key={item.label} type="button" variant="link" onClick={() => onEdit(item.kind)}>
               {item.label}
             </Button>
           ))}

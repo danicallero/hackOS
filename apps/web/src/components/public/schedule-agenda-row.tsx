@@ -10,6 +10,7 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { WrenchIcon } from "@phosphor-icons/react/dist/csr/Wrench";
 import Link from "next/link";
+import { PlainButton } from "@/components/common/plain-button";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -89,7 +90,7 @@ export function ScheduleAgendaRow({
         >
           {start}
         </span>
-        <span className="block text-[0.6875rem] text-muted-foreground">{end}</span>
+        <span className="block text-xs text-muted-foreground">{end}</span>
       </time>
       <span aria-hidden="true" className="relative flex justify-center">
         <span
@@ -116,9 +117,9 @@ export function ScheduleAgendaRow({
             {card}
           </Link>
         ) : (
-          <button type="button" onClick={onOpen} className={cardClassName}>
+          <PlainButton type="button" onClick={onOpen} className={cardClassName}>
             {card}
-          </button>
+          </PlainButton>
         )}
       </div>
     </div>

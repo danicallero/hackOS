@@ -149,7 +149,7 @@ export default function QueueDetailPage() {
     return (
       <div className="space-y-6">
         <BackLink href="/queue?tab=queues" label={t("judgingQueues")} />
-        <EmptyState title={t("queueNotFound")} />
+        <EmptyState art="warning" title={t("queueNotFound")} />
       </div>
     );
   }
@@ -294,10 +294,11 @@ export default function QueueDetailPage() {
           )}
           {queue.entries.length === 0 ? (
             <div className="py-5">
-              <EmptyState title={t("queueEmpty")} />
+              <EmptyState art="list" title={t("queueEmpty")} />
             </div>
           ) : filteredEntries.length === 0 ? (
             <EmptyState
+              art="filters"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setSearch("")}>
@@ -416,7 +417,7 @@ export default function QueueDetailPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/projects/${entry.repo_id}`}
-                        className="truncate text-sm font-medium hover:underline"
+                        className="truncate type-label hover:underline"
                       >
                         {entry.repo_name}
                       </Link>
@@ -491,7 +492,9 @@ export default function QueueDetailPage() {
                 aria-label={t("rooms")}
                 disabled={roomsBusy}
               />
-              {roomIds.length === 0 && <EmptyState inline title={t("noRoomServingQueue")} />}
+              {roomIds.length === 0 && (
+                <EmptyState art="list" inline title={t("noRoomServingQueue")} />
+              )}
             </div>
           </PageSection>
         </div>
@@ -510,7 +513,7 @@ export default function QueueDetailPage() {
               </p>
               <ul className="space-y-2">
                 {criteria.map((question) => (
-                  <li key={question.key} className="rounded-md border px-3 py-2 text-sm">
+                  <li key={question.key} className="rounded-control border px-3 py-2 text-sm">
                     {textForDisplay(question.label, language) || question.key}
                   </li>
                 ))}

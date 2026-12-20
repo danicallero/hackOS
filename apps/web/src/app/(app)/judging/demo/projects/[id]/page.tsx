@@ -38,7 +38,7 @@ export default function DemoProjectPage() {
       />
     );
   if (!form.data) return <Spinner />;
-  if (!project) return <EmptyState title={t("couldNotLoadProject")} />;
+  if (!project) return <EmptyState art="warning" title={t("couldNotLoadProject")} />;
   return (
     <ProjectRecord
       project={project}

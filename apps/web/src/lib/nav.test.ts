@@ -306,6 +306,7 @@ describe("object views (object-first IA, H8)", () => {
       "/users",
       "/users?view=accreditation",
       "/users?view=presence",
+      "/users?view=hours",
       "/users?view=certificates",
       "/users?view=helpers",
       "/users?view=invites",

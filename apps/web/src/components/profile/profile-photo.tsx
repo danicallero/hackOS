@@ -19,7 +19,7 @@ import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const BADGE = cn(
-  "bg-background text-foreground border-border absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border shadow-xs outline-none",
+  "bg-background text-foreground border-border absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border shadow-floating outline-none",
   "hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   "disabled:cursor-progress disabled:opacity-70",
 );

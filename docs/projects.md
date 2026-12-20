@@ -174,6 +174,23 @@ the people chosen in Create project; sorting by GitHub activity needs
 `GET /api/projects/github-activity?repoIds=` for the rows on screen only. The
 winner picker searches the challenge's projects on the server (`challengeId`).
 
+**Evaluation (H46, H55).** The table is also the reviews screen. Callers with
+review access (the scope of `GET /api/queue/reviews`: `queue:admin` sees every
+review, a sponsor representative only their own enterprise's challenges) get an
+`evaluation` per project, computed in one query for the rows on screen from the
+same per-queue-group best reviews the reviews API uses: `reviews` (submitted +
+draft, one per queue group the project is judged in), `submitted`, `draft`,
+`nota` (the best submitted nota, null when none), `judges` (everyone who saved
+a version) and `entryId` (the best review: submitted with the highest nota,
+else the latest draft; null without reviews), which opens
+`/queue/reviews/:entryId`. Other callers get no `evaluation` key. The
+`evaluation` filter (`evaluated` = some review submitted, `in_progress` = only
+drafts, `none`) and the `evaluation`/`score` sorts apply before paging and
+return 403 without review access. The web adds the Evaluation and Score
+columns, the filter, the reviews CSV export (`/api/queue/reviews/export.csv`)
+and honours `/projects?challenge=:id`; `/queue/reviews` redirects to
+`/projects`.
+
 ## Winner publication (H46, #1010)
 
 Challenge winners stay private until revealed. `GET|PUT
@@ -318,8 +335,9 @@ complete challenge list only when it exceeds the visible preview.
 
 The project record's top is the T2 record header (`ProjectRecordHeader` in
 `components/projects/project-overview.tsx`, H18): the way back, the name and one
-state on the title row, with no tinted or photo backdrop. Person and company
-profiles use the same anatomy.
+state on the title row, over `HeroBackdrop`: the first gallery image blurred,
+else the blue wash. Person and company pages use the same anatomy with the
+photo or logo (`components/common/hero-backdrop.tsx`).
 
 Deletion is available from the record to staff with `projects:edit`, or to a sole
 active participant member while the API permits editing or submission withdrawal.

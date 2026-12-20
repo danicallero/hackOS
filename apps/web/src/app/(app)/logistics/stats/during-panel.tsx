@@ -212,7 +212,7 @@ export function DuringPanel({
                 getRowId={(row) => row.role}
                 loading={stats.loading}
                 error={error}
-                empty={{ title: t("noAttendanceData") }}
+                empty={{ title: t("noAttendanceData"), art: "chart" }}
                 renderMobileRow={(row) => (
                   <div className="space-y-1">
                     <p className="font-medium">{roleName(row.role)}</p>
@@ -249,7 +249,7 @@ export function DuringPanel({
               onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: true })}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet") }}
+              empty={{ title: t("noMealScansYet"), art: "chart" }}
               renderMobileRow={(row) => (
                 <MobileLinkRow
                   title={row.name}

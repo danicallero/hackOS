@@ -2,6 +2,7 @@
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
+import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { useLocale } from "@/lib/i18n";
 
@@ -80,9 +81,9 @@ export function MobileLinkRow({
         {content}
       </Link>
     ) : (
-      <button type="button" onClick={target.onOpen} className={className}>
+      <PlainButton type="button" onClick={target.onOpen} className={className}>
         {content}
-      </button>
+      </PlainButton>
     );
   return control ? (
     <div className="flex items-center gap-1">

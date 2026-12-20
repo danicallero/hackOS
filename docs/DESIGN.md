@@ -88,7 +88,6 @@ Each row: value → intent → boundary.
 | Status colors | via `tones.ts` | Reserved for actual state (queue, decision, sync). Never used to make neutral UI "more colorful". |
 | Page title | 24/32 Arvo regular (`type-page-title`) | One per page, in `PageHeader`. Every `<h1>` uses it, including auth, public and system pages (maintenance, pending removal, legal, company tag). Never inside cards. |
 | Section title | 16/24 semibold sans (`type-section-title`) | Titles a prominent `PageSection`. Not a substitute for the page title. The display face is for the `h1` only. |
-| Panel title | 14/20 semibold sans (`type-panel-title`) | Titles a chart or stat panel inside a section. |
 | Body | 14/20 regular | Default text. |
 | Subheading | 14/20 semibold sans (`type-subheading`) | The h2-h4 inside a card, panel or dialog that groups related fields or rows under a Section title. Not for page or section titles, and not on landing headings. |
 | Label | 13/18 medium (`type-label`) | Form labels, control captions and table headings (muted). |
@@ -101,7 +100,11 @@ Each row: value → intent → boundary.
 | Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
 | Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
-- **Radius roles.** `rounded-md` (6 px, `--radius-control`) for inputs, selects, search, filter and every toolbar button, and menu items; `rounded-lg` (8 px) for every content surface, row wash and bubble; `rounded-full` for chips, avatars, dots and the pill buttons of headers and form actions. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
+- **Radius roles.** Only named radii exist: `rounded-control` (6 px) for inputs, selects, search, filter, toolbar buttons and menu items; `rounded-surface` (8 px) for content surfaces, row washes and bubbles; `rounded-overlay` (8 px) for popovers, menus and dialogs; `rounded-frame` (12 px) for framed media; `rounded-mark` (3 px) for tiny marks such as chart bars and checkbox corners; `rounded-full` for chips, avatars, dots and pill buttons. The t-shirt scale (`rounded-md`, `-lg`, bare `rounded`) is removed from the theme.
+- **Scroll regions.** Chrome (top bar, sidebar, toolbars) never scrolls with the page. On screens that are a workspace, with a sidebar, a list or a long content pane, the shell is `h-dvh` with `overflow-hidden` and only the pane that has content scrolls (`min-h-0 overflow-y-auto`), each pane on its own. The design-system docs follow this at `lg` and up; below it the page scrolls normally.
+- **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the design-system docs: z-index numbers above 2 (use `z-raised/sticky/pinned/nav/overlay/docked`; `z-composer`, `z-drag` for the review windows), arbitrary `text-[Npx]`, generic `shadow-sm/md/lg` (use `shadow-floating` for anything that rests above the page, `shadow-overlay` for dialogs), palette colours and `bg-white/black` (use `bg-scrim`/`text-on-scrim` for photo overlays, `bg-print` for QR and logo plates), opacity steps outside 5, 10, 20…90, and `h-[var(--control-height-*)]` (use `h-control-xs/control/control-lg`). Text under 12 px does not exist; `text-meta` is 13 px.
+- **Buttons.** Anything that looks like a button is a `Button`/`IconButton`. A row, cell or card that is also an action uses `PlainButton` (never a bare `<button>`). `link` buttons carry no horizontal padding, so call sites never override it.
+- **Segmented control.** A native radio group (`fieldset` + radios), not tabs: it owns no panels.
 - **Big numbers.** Dashboard metrics are a `KpiStrip` (one band of 3–5 figures, no boxes). Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
 - **Selected editor.** The question or field currently being edited is marked by `border-primary/60` plus `ring-1 ring-primary/30`, never a colored left stripe (`border-l-*`). Loading placeholders use `Skeleton`, never hand-rolled `animate-pulse` blocks.
 
@@ -252,7 +255,7 @@ operational interface with semantic danger colors and explicit loading states.
 interaction. `styles/theme.css` owns `--button-*` state tokens, derived from the
 edition's semantic colors. `Button`, `IconButton`, `SubmitButton`, dialog header
 actions and `buttonVariants()` share this contract. The public `/design-system`
-shows every variant, all six states, every size, icon-only actions,
+Button page shows every variant, all six states, every size, icon-only actions,
 link navigation, and working loading demonstrations in es/gl/en and both themes.
 Hover/focus/pressed specimens use `data-preview-state` only to display CSS;
 this attribute must not be used on product controls or to fake keyboard focus.
@@ -657,8 +660,35 @@ Page types and widths, sizes, `PageHeader`, `ListToolbar`, `DataTable`,
 `PageSection`/`Surface`, status, overlays, empty/loading states, action
 intention and motion are defined there and enforced by `pnpm check:patterns`.
 This section keeps only what the standard does not cover. The runnable
-specimens are `/design-system`: one view per template (T1 Index to T6 Live
-console) plus Components; geometry lives in `styles/surfaces.css`.
+specimens are `/design-system`: a documentation site with a left sidebar
+(Foundations, then components grouped as Actions, Inputs, Navigation, Feedback, Overlays, Data and Layout, then Patterns), `?view=<id>` deep links and an "On this
+page" list. Patterns holds one view per template (T1 Index to T6 Live console);
+geometry lives in `styles/surfaces.css`.
+
+`/design-system` is the single reference for tokens and components. Foundations
+list every token with its swatch, name, utility class and the value the browser
+resolves, light and dark side by side, so a token changed in CSS needs no edit
+here. Foundations opens with Principles: the product rules from this document
+in short form, which components encode. Each component page has the same
+anatomy, written in the Primer style: a one-line purpose ("X is used to …"), a
+short usage paragraph that names its alternatives inline, variants as a bullet
+list above the live preview, states, a props table (name, type, default,
+description, Required), Do and Don't pairs with a live example and a caption of
+under ten words (Do captions are imperative, Don't captions say why), an
+accessibility note with the reason for each rule, and Related links. Every
+sentence carries a rule or a consequence. Variant and size lists are typed
+constants checked against the component's own props (`doc-props.ts`); a new
+variant fails the type check until the page documents it.
+
+Every shared component in `components/ui|common|layout` needs an entry, enforced
+by `design-system/coverage.test.ts`: it is rendered by a docs page or listed in
+that test's `INTERNAL` allowlist with a one-line reason (session- or API-bound,
+brand artwork, shell infrastructure, or a part of a documented component).
+Changing a component's look or API means fixing every caller in the same change,
+and the docs render the real component, so the page cannot drift. Every view is
+checked for text contrast in both themes by
+`e2e/browser/design-system-contrast.spec.ts`. A new component or token gets its
+entry there in the same change.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
 clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between
@@ -907,7 +937,7 @@ anything else.
 | Communicate entity status | `StatusBadge` with a `tone` and its dot, or an `icon` replacing the dot (queue states: `QueueStatusBadge`); `StatusDot` is the shared quiet dot/label presentation. Neither needs a pill or outline. | Colored prose, custom pills, badges for static metadata |
 | A dashboard metric | `KpiStrip` (each figure links to its filtered list); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
 | Comparative data, sorting, bulk selection | `DataTable<T>` | Custom table markup |
-| Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills, a `SegmentedControl` or bare `TabsList` |
+| Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills or a `SegmentedControl` |
 | Another representation of the same data (Table, Calendar) | `SegmentedControl`, 2–4 options at the toolbar's end | Navigation, on/off settings |
 | A group of adjacent actions | `ActionGroup` (wraps with the shared 8 px gap) | Repeated per-page flex/gap wrappers with divergent wrapping |
 | An icon-only action | `IconButton` (localized `label`, token-backed hit area) | A bare `<button>` or `Button` with a hand-written `size-*` override |
@@ -1085,11 +1115,21 @@ Loading / empty / error:
   in; what a list already knew (a name, a photo) renders instead of a skeleton.
 - A failed region keeps its error and retry in that region; toasts are never
   the only channel for a critical failure.
+- Sticky and opaque bars (live bar, sticky save footer, frozen columns, schedule
+  headers) are filled with the shell canvas, never the card fill, so no white
+  band shows under them.
 - An empty state adds an action only when the page has no other way out — if a
   persistent back/escape control is already on screen, don't repeat it (#299).
 - `EmptyState` is a title, an optional line saying what is true or what to do,
   and at most one action. It takes no icon and has no tinted container: type and
-  spacing carry the hierarchy. Say what is actually the case ("No applicant has
+  spacing carry the hierarchy. The one exception is `art`: a page or panel whose
+  whole content is the empty state may show one `EmptyArt` doodle (original
+  hand-drawn line art, never brand artwork) and is then centred in the room
+  left; inline and in-section empties show the same doodle at a smaller size. Every
+  kind lives in `empty-art.tsx`, is drawn with two stroke weights only (2.8 main, 2.2
+  detail) and is listed live in the design-system page's Empty-state art foundation. Pick the
+  closest existing kind before drawing a new one; the generic no-results kind is
+  `none`, and `filters` is for a list emptied by active filters. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
   dashed outline. A section that is empty under its own heading (landing and
@@ -1363,8 +1403,8 @@ workspaces with per-device persistence; conventions in
   behavior/structure vendored; token-backed visual defaults may be maintained
   there as part of the shared control contract. Wrap project variants in
   `components/common/`.
-- The `/design-system` route previews the shared theme on representative
-  primitives and widgets — check it before building UI.
+- The `/design-system` route documents the tokens and every shared component
+  with live values — check it before building UI.
 - Errors from the API surface `ApiError.message` verbatim (already
   human-readable and localized server-side).
 - Multilingual text fields show one writing locale at a time with the shared
@@ -1910,7 +1950,7 @@ Every UI change, web or mobile:
 | --- | --- |
 | Edition color/radius/type tokens | `apps/web/src/styles/theme.css` |
 | Tailwind token mapping and type classes | `apps/web/src/app/globals.css` |
-| Interactive component preview | `apps/web/src/app/(public)/design-system/page.tsx` |
+| Design-system reference (sidebar, foundations, component docs) | `apps/web/src/app/(public)/design-system/{page.tsx,registry.ts,doc-views.tsx}` |
 | Tones | `apps/web/src/lib/tones.ts` |
 | Page hierarchy | `apps/web/src/components/common/page-header.tsx` |
 | Sections/surfaces | `apps/web/src/components/common/{page-section,form-rows}.tsx`, `apps/web/src/components/ui/surface.tsx` |
@@ -1977,8 +2017,8 @@ Event metadata retains the category label; filter options repeat its color marke
 On the compact mobile schedule, each timeline dot uses the leading color of its
 activity detail gradient; the card stays neutral and names the category.
 
-Sibling routes (Home, Projects) and local views (Inbox Messages/Preferences)
-both use `UnderlineNav` under the title. Do not duplicate primary
+Sibling routes (Home, Projects) use `UnderlineNav` under the title. On Inbox,
+the unread view and its settings control share Home's navigation row. Do not duplicate primary
 actions below this navigation: they belong beside the page title in PageHeader.
 
 The schedule current-time marker uses red as a temporal locator (time badge, dot

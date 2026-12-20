@@ -66,7 +66,7 @@ export function GrantRulesOverview() {
       {loading ? (
         <Spinner className="size-5" />
       ) : filtered.length === 0 ? (
-        <EmptyState inline title={t("noGrantRulesYetTitle")} />
+        <EmptyState art="shield" inline title={t("noGrantRulesYetTitle")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y">
           {filtered.map((rule) => (
@@ -76,9 +76,7 @@ export function GrantRulesOverview() {
                 className="row-link hover:bg-muted/50 flex min-h-14 items-center justify-between gap-3 py-2 pl-1 pr-2 outline-none"
               >
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-pretty">
-                    {ruleTriggerLabel(rule, t)}
-                  </span>
+                  <span className="block type-label text-pretty">{ruleTriggerLabel(rule, t)}</span>
                   <span className="text-muted-foreground block text-xs text-pretty">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}{" "}
                     {[rule.roleName, rule.enterpriseName].filter(Boolean).join(", ")}

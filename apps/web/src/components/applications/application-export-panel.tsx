@@ -519,7 +519,7 @@ export function ApplicationExportPanel({
                         <div key={group.key} className="space-y-1">
                           <label
                             htmlFor={`application-export-status-group-${group.key}`}
-                            className="flex min-h-9 items-center gap-2 px-2 text-sm font-medium"
+                            className="flex min-h-9 items-center gap-2 px-2 type-label"
                           >
                             <Checkbox
                               id={`application-export-status-group-${group.key}`}
@@ -668,9 +668,7 @@ export function ApplicationExportPanel({
                                 />
                               )}
                             </span>
-                            <span className="min-w-0 break-words text-sm font-medium">
-                              {group.label}
-                            </span>
+                            <span className="min-w-0 break-words type-label">{group.label}</span>
                             <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
                               {selectedCount}/{group.options.length}
                             </span>

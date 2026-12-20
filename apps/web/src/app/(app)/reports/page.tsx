@@ -177,27 +177,33 @@ export default function ReportsPage() {
             />
           }
           empty={
-            query.trim() ? (
+            query.trim() || status !== "all" ? (
               <EmptyState
-                inline
+                art="filters"
                 title={t("noResultsLabel")}
                 action={
-                  <Button variant="outline" onClick={() => setQuery("")}>
-                    {t("clearSearch")}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setQuery("");
+                      setStatus("all");
+                    }}
+                  >
+                    {t("clearFilters")}
                   </Button>
                 }
               />
             ) : (
-              <EmptyState inline title={t("noReportsTitle")} />
+              <EmptyState art="list" title={t("noReportsTitle")} />
             )
           }
           renderItem={(r) => (
             <span className="flex min-w-0 flex-col gap-1">
               <span className="flex items-start justify-between gap-3">
-                <span className="min-w-0 text-sm font-medium wrap-anywhere">{reportedName(r)}</span>
+                <span className="min-w-0 type-label wrap-anywhere">{reportedName(r)}</span>
                 <ReportStatus status={r.status} />
               </span>
-              <span className="text-muted-foreground text-[13px]">{t(REASON_KEY[r.reason])}</span>
+              <span className="text-muted-foreground text-meta">{t(REASON_KEY[r.reason])}</span>
               <span className="text-muted-foreground text-xs tabular-nums">
                 {formatEventDate(r.createdAt, language, "dateTime")}
               </span>
@@ -236,7 +242,7 @@ export default function ReportsPage() {
                 )}
               </header>
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t(REASON_KEY[r.reason])}</p>
+                <p className="type-label">{t(REASON_KEY[r.reason])}</p>
                 {r.details && (
                   <p className="text-sm whitespace-pre-line wrap-anywhere text-pretty">
                     {r.details}

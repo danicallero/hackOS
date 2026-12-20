@@ -164,7 +164,7 @@ export function PresenceTimeline({
       ))}
 
       {rows.length === 0 ? (
-        <EmptyState inline title={t("noPresenceWindows")} />
+        <EmptyState art="clock" inline title={t("noPresenceWindows")} />
       ) : compact ? (
         <ul className="divide-y" aria-label={t("presenceTimeline")}>
           {rows.map((row) => (

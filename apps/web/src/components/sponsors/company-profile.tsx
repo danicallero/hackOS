@@ -1,19 +1,21 @@
 "use client";
 
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
-import Link from "next/link";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { SponsorCollection } from "@/app/(app)/people/company-collection";
+import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
+import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { IconButton } from "@/components/common/icon-button";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { Property, PropertyList } from "@/components/common/property-list";
-import { RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +24,7 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CompanyProfile as Company,
+  companyAmbient,
   companyDescription,
   fetchCompanyProfile,
 } from "@/lib/company";
@@ -91,14 +94,42 @@ export function CompanyProfile({ id }: { id: number }) {
 export function CompanyView({ company, context }: { company: Company; context: React.ReactNode }) {
   const { t, language } = useLocale();
   const [expanded, setExpanded] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const { data: event } = useServerResource(["public", "event"], () => getPublicEvent());
   const album = useCompanyAlbum(company.id);
   const description = companyDescription(company, language);
   const long = (description?.length ?? 0) > 280;
+  const hasChallenges = company.challenges.length > 0;
+  const hasRepresentatives = company.representatives.length > 0;
+  const hasMainContent = Boolean(description || hasChallenges || company.activities.length > 0);
+  const showTwoColumns = hasMainContent && hasRepresentatives;
+
+  const representativesSection = hasRepresentatives ? (
+    <PageSection prominent title={t("companyRepresentatives")}>
+      <RowList>
+        {company.representatives.map((person) => (
+          <PageRow
+            key={person.userId}
+            href={`/people/${person.userId}?company=${company.id}`}
+            title={person.name}
+            leading={
+              <UserAvatar
+                userId={person.userId}
+                name={person.name}
+                image={person.avatarUrl}
+                className="size-10"
+                decorative
+              />
+            }
+          />
+        ))}
+      </RowList>
+    </PageSection>
+  ) : null;
 
   return (
-    <RecordLayout
-      header={
+    <PageLayout width="workspace">
+      <HeroBackdrop ambient={companyAmbient(company)} className="space-y-3">
         <CompanyRecordHeader
           company={company}
           context={context}
@@ -117,105 +148,111 @@ export function CompanyView({ company, context }: { company: Company; context: R
           }
           secondaryActions={
             album.entry ? (
-              <IconButton
-                label={t("diaryFavourite")}
-                variant="outline"
-                aria-pressed={album.entry.starred}
-                disabled={album.busy}
-                onClick={() => void album.toggleStar()}
-              >
-                <StarIcon
-                  aria-hidden="true"
-                  weight={album.entry.starred ? "fill" : "regular"}
-                  className={cn(album.entry.starred && "text-warning")}
-                />
-              </IconButton>
+              <>
+                <IconButton
+                  label={t("diaryRemoveTitle")}
+                  variant="outline"
+                  disabled={album.busy}
+                  onClick={() => setRemoving(true)}
+                >
+                  <TrashIcon aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  label={t("diaryFavourite")}
+                  variant="outline"
+                  aria-pressed={album.entry.starred}
+                  disabled={album.busy}
+                  onClick={() => void album.toggleStar()}
+                >
+                  <StarIcon
+                    aria-hidden="true"
+                    weight={album.entry.starred ? "fill" : "regular"}
+                    className={cn(album.entry.starred && "text-warning")}
+                  />
+                </IconButton>
+              </>
             ) : undefined
           }
         />
-      }
-      aside={
-        company.representatives.length > 0 || company.challenges.length > 0 ? (
-          <PropertyList title={company.name}>
-            {company.challenges.length > 0 && (
-              <Property label={t(company.challenges.length === 1 ? "challenge" : "challenges")}>
-                <ul className="min-w-0 flex-1 space-y-1">
-                  {company.challenges.map((challenge) => (
-                    <li key={challenge.id}>
-                      <Link
-                        href={`/challenge/${challenge.id}`}
-                        className="wrap-anywhere hover:underline"
-                      >
-                        {challenge.title}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Property>
-            )}
-            {company.representatives.length > 0 && (
-              <Property label={t("companyRepresentatives")}>
-                <ul className="min-w-0 flex-1 space-y-1.5">
-                  {company.representatives.map((person) => (
-                    <li key={person.userId} className="flex min-w-0 items-center gap-2">
-                      <UserAvatar
-                        userId={person.userId}
-                        name={person.name}
-                        image={person.avatarUrl}
-                        className="size-6"
-                        decorative
-                      />
-                      <Link
-                        href={`/people/${person.userId}?company=${company.id}`}
-                        className="min-w-0 wrap-anywhere hover:underline"
-                      >
-                        {person.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Property>
-            )}
-          </PropertyList>
-        ) : undefined
-      }
-    >
-      {album.error ? (
-        <ContextualError
-          message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
-          onRetry={album.reload}
-        />
-      ) : null}
-      {description && (
-        <div className="space-y-1">
-          <p
-            className={
-              expanded || !long
-                ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
-                : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
-            }
-          >
-            {description}
-          </p>
-          {long && (
-            <Button
-              type="button"
-              variant="link"
-              className="p-0"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((v) => !v)}
-            >
-              {expanded ? t("showLess") : t("more")}
-            </Button>
+      </HeroBackdrop>
+      <div
+        className={cn(
+          "relative z-raised min-w-0",
+          showTwoColumns
+            ? "grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
+            : "space-y-10",
+        )}
+      >
+        <div className="min-w-0 space-y-10">
+          <AlertModal
+            open={removing}
+            onOpenChange={setRemoving}
+            title={t("diaryRemoveTitle")}
+            description={company.name}
+            cancelLabel={t("cancel")}
+            confirmLabel={t("remove")}
+            destructive
+            pending={album.busy}
+            onConfirm={async () => {
+              if (await album.remove()) setRemoving(false);
+            }}
+          />
+          {album.error ? (
+            <ContextualError
+              message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
+              onRetry={album.reload}
+            />
+          ) : null}
+          {description && (
+            <div className="space-y-1">
+              <p
+                className={
+                  expanded || !long
+                    ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
+                    : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
+                }
+              >
+                {description}
+              </p>
+              {long && (
+                <Button
+                  type="button"
+                  variant="link"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((v) => !v)}
+                >
+                  {expanded ? t("showLess") : t("more")}
+                </Button>
+              )}
+            </div>
           )}
+          {hasChallenges && (
+            <PageSection
+              prominent
+              title={t(company.challenges.length === 1 ? "challenge" : "challenges")}
+            >
+              <RowList>
+                {company.challenges.map((challenge) => (
+                  <ChallengeRow
+                    key={challenge.id}
+                    id={challenge.id}
+                    title={challenge.title}
+                    subtitle={challenge.summary}
+                  />
+                ))}
+              </RowList>
+            </PageSection>
+          )}
+          <ActivitySection
+            title={t(company.activities.length === 1 ? "activity" : "activities")}
+            activities={company.activities}
+            timeZone={event?.timezone}
+          />
+          {!showTwoColumns && representativesSection}
         </div>
-      )}
-      <ActivitySection
-        title={t(company.activities.length === 1 ? "activity" : "activities")}
-        activities={company.activities}
-        timeZone={event?.timezone}
-      />
-    </RecordLayout>
+        {showTwoColumns && <div className="min-w-0 space-y-10">{representativesSection}</div>}
+      </div>
+    </PageLayout>
   );
 }
 
@@ -251,7 +288,26 @@ function useCompanyAlbum(companyId: number) {
     }
   }
 
+  async function remove() {
+    if (!entry) return false;
+    setBusy(true);
+    try {
+      await api.delete(`/api/me/diary/${entry.id}`);
+      invalidateServerState(DIARY_SPONSORS_KEY);
+      invalidateServerState(DIARY_KEY);
+      reload();
+      toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
+      return true;
+    } catch (cause) {
+      toast.error(apiErrorText(cause, t, t("diaryCouldNotSave")), t("diaryRemoveTitle"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return {
+    remove,
     entry,
     uncollected: item !== undefined && entry === null,
     busy,

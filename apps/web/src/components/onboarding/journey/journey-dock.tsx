@@ -112,7 +112,7 @@ export function DockRow({
             disabled={pending}
             onClick={onBack}
             // Back pairs with the primary, so it takes the primary's height, not the icon default.
-            className="size-(--control-height-prominent) shrink-0"
+            className="size-control-lg shrink-0"
           >
             <CaretLeftIcon aria-hidden="true" weight="bold" />
           </IconButton>

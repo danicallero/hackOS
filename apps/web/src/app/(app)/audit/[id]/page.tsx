@@ -64,6 +64,7 @@ export default function AuditEntryPage() {
     return (
       <div className="space-y-6">
         <EmptyState
+          art="warning"
           title={t("auditEntryNotFound")}
           description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
         />
@@ -252,7 +253,7 @@ export default function AuditEntryPage() {
         </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
-        <EmptyState inline title={t("auditNoChangeDetails")} />
+        <EmptyState art="history" inline title={t("auditNoChangeDetails")} />
       )}
 
       {!diff && (row.before != null || row.after != null) && (
@@ -261,7 +262,7 @@ export default function AuditEntryPage() {
             {row.before != null && (
               <div className="space-y-1">
                 <p className="text-muted-foreground text-xs">{t("beforeLabel")}</p>
-                <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs">
+                <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
                   {JSON.stringify(row.before, null, 2)}
                 </pre>
               </div>
@@ -269,7 +270,7 @@ export default function AuditEntryPage() {
             {row.after != null && (
               <div className="space-y-1">
                 <p className="text-muted-foreground text-xs">{t("afterLabel")}</p>
-                <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs">
+                <pre className="bg-muted max-h-64 overflow-auto rounded-control p-3 text-xs">
                   {JSON.stringify(row.after, null, 2)}
                 </pre>
               </div>

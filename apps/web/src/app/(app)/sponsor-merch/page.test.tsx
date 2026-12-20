@@ -162,15 +162,12 @@ describe("sponsor merchandising page", () => {
     });
     expect(document.querySelector("#merch-draft-item")).toBeNull();
   });
-  it("adds a row in a dialog, never inside the table (docs/ui-standard.md §3)", async () => {
+  it("adds a row using the inline form", async () => {
     await renderPage();
     await click("merchAdd");
-    expect(
-      container.querySelector("table input, table textarea, table [role=combobox]"),
-    ).toBeNull();
     const dialogButton = (label: string) =>
-      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-        (button) => button.textContent === label,
+      [...document.querySelectorAll<HTMLButtonElement>("tr:has(#merch-draft-item) button")].find(
+        (button) => button.getAttribute("aria-label") === label,
       )!;
     expect(dialogButton("save").disabled).toBe(true);
     await click(dialogButton("cancel"));
@@ -183,14 +180,13 @@ describe("sponsor merchandising page", () => {
       item: "Stickers",
       observations: "",
     });
-    await click("merchAdd");
-    await type("#merch-draft-item", "{Escape}");
-    expect(document.querySelector("#merch-draft-item")).toBeNull();
   });
   it("lists rows grouped in the company order the server sends", async () => {
     twoCompanies();
     await renderPage();
-    const items = [...container.querySelectorAll("table tbody tr td:first-child")];
+    const items = [...container.querySelectorAll("table tbody tr td:first-child")].filter(
+      (cell) => cell.textContent !== "merchAdd",
+    );
     expect(items.map((cell) => cell.textContent)).toEqual(["Mugs", "Pins"]);
   });
   it("shows another company's row without write controls when sharing is enabled", async () => {
@@ -250,11 +246,12 @@ describe("sponsor merchandising page", () => {
       observations: "",
     });
   });
-  it("keeps rows read-only and edits a field in the record's detail", async () => {
+  it("edits a field directly in the row", async () => {
     vi.mocked(api.patch).mockResolvedValue({ item: "Badges" });
     await renderPage();
-    expect(container.querySelector("table [data-slot='editable-cell-trigger']")).toBeNull();
-    await click("Pins");
+    expect(
+      container.querySelector('table [aria-label="editScheduleFieldAria: Pins"]'),
+    ).not.toBeNull();
     await click("editScheduleFieldAria: Pins");
     await type('textarea[aria-label="merchItem"]', "{Control>}a{/Control}Badges{Enter}");
     expect(api.patch).toHaveBeenCalledWith("/api/enterprises/1/merch/4", { item: "Badges" });
@@ -262,7 +259,6 @@ describe("sponsor merchandising page", () => {
   });
   it("does not save an emptied item or an unchanged note", async () => {
     await renderPage();
-    await click("Pins");
     await click("editScheduleFieldAria: Pins");
     await type('textarea[aria-label="merchItem"]', "{Control>}a{/Control}{Backspace}{Enter}");
     await click("editScheduleFieldAria: Box");
@@ -273,7 +269,6 @@ describe("sponsor merchandising page", () => {
   it("keeps the editor open when a save fails", async () => {
     vi.mocked(api.patch).mockRejectedValue(new Error("boom"));
     await renderPage();
-    await click("Pins");
     await click("editScheduleFieldAria: Box");
     await type('textarea[aria-label="merchObservations"]', "es{Enter}");
     expect(document.querySelector('textarea[aria-label="merchObservations"]')).not.toBeNull();

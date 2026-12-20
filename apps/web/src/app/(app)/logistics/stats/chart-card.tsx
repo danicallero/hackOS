@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChartPanel, downloadChartCsv, type PanelTone } from "@/components/common/chart-panel";
+import { EmptyState } from "@/components/common/empty-state";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { CityGlobe } from "./city-globe";
 import {
@@ -46,9 +47,7 @@ export function NoDataYet({ titles }: { titles: string[] }) {
   const { t } = useLocale();
   if (titles.length === 0) return null;
   return (
-    <p className="text-muted-foreground text-sm text-pretty">
-      {t("statsNoDataYet", { titles: titles.join(", ") })}
-    </p>
+    <EmptyState inline art="chart" title={t("statsNoDataYet", { titles: titles.join(", ") })} />
   );
 }
 

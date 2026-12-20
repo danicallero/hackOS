@@ -36,6 +36,7 @@ import {
   useReducedDragMotion,
 } from "@/components/common/drag-handle";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
@@ -480,14 +481,14 @@ function JudgingQuestionRow({
     return (
       <Surface padding="compact" className="hover:border-primary/40 space-y-3 transition-colors">
         {topRow}
-        <button
+        <PlainButton
           type="button"
           onClick={onActivate}
           disabled={disabled}
           className="button-interaction w-full text-left"
         >
           <QuestionRowPreview question={question} index={index} />
-        </button>
+        </PlainButton>
       </Surface>
     );
   }
@@ -555,10 +556,8 @@ function JudgingQuestionRow({
         disabled={disabled}
       />
 
-      <details className="rounded-lg border p-4">
-        <summary className="cursor-pointer text-sm font-medium">
-          {t("translationsAndSettings")}
-        </summary>
+      <details className="rounded-surface border p-4">
+        <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== "en").map((loc) => (
@@ -624,7 +623,7 @@ function JudgingQuestionRow({
         >
           <TrashIcon className="size-4" aria-hidden="true" />
         </IconButton>
-        <Separator orientation="vertical" className="mx-1 h-[var(--control-height-tiny)]" />
+        <Separator orientation="vertical" className="mx-1 h-control-xs" />
         <Switch
           checked={question.required}
           onCheckedChange={(required) => onChange({ ...question, required })}
@@ -726,7 +725,7 @@ function OptionsBuilder({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">{t("optionsFieldLabel")}</p>
+        <p className="type-label">{t("optionsFieldLabel")}</p>
         <Button
           type="button"
           variant="outline"
@@ -755,7 +754,7 @@ function OptionsBuilder({
         );
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: options are positional; a stable id would remount inputs and drop focus.
-          <div key={index} className="space-y-3 rounded-md border p-3">
+          <div key={index} className="space-y-3 rounded-control border p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground text-xs">
                 {t("optionNumberLabel", { index: index + 1 })}
@@ -838,9 +837,9 @@ export function MultilingualInput({
   const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
   return (
     <div className="space-y-2">
-      <div className="flex min-h-[var(--control-height-compact)] items-center gap-2">
+      <div className="flex min-h-control items-center gap-2">
         <div className="flex items-center gap-1">
-          <p className="text-sm font-medium">
+          <p className="type-label">
             {label}
             {optional ? t("optionalSuffix") : ""}
           </p>
@@ -933,13 +932,13 @@ function FieldHint({ text }: { text: string }) {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <PlainButton
             type="button"
             aria-label={t("moreInformationAria")}
             className="button-interaction touch-target text-muted-foreground hover:text-foreground focus-visible:text-foreground inline-flex size-(--target-min) items-center justify-center rounded-full"
           >
             <QuestionMarkIcon className="size-3.5" aria-hidden="true" />
-          </button>
+          </PlainButton>
         </TooltipTrigger>
         <TooltipContent className="max-w-60 text-pretty">{text}</TooltipContent>
       </Tooltip>
