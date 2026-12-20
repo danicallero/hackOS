@@ -107,8 +107,6 @@ export const HACKUDC_2027: BrandLibrary = {
     gallery3: brandDir("illustrations/gallery-3.svg", 989.94, 458.94),
     gallery4: brandDir("illustrations/gallery-4.svg", 960.3, 291.43),
     gallery5: brandDir("illustrations/gallery-5.svg", 969.33, 216.87),
-    /** The QR code of the 2027 registration poster, cut from its published SVG. */
-    registrationQr: brandDir("illustrations/registration-qr.svg", 343.5, 343.5),
   },
   /**
    * As on the 2027 registration poster: GPUL organizes, UDC and AMTEGA collaborate, and the

@@ -11,6 +11,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
+| `apps/render/src/blocks/` | Blocks any template can draw: today `qr.ts`, a QR code generated from the request |
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -46,7 +47,6 @@ git named by `HACKOS_BRAND_DIR`:
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
-| `illustrations/` | `registration-qr.svg` | Cut from the published 2027 registration poster (`cartel-registro-16x9.svg`) |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
@@ -76,6 +76,7 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `lead` | 120 | Paragraph under the bubble |
 | `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)» |
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address |
+| `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
 
@@ -88,10 +89,32 @@ copy of its own.
   edge and the streetlight's post still reach the edges. `square`, `instagram-post`,
   `story` and `screen-vertical` stack the same blocks at the same sizes: lockup, the framed
   text, then the address card, Emilia on the streetlight beside the QR card, and the
-  organizer row at the bottom, with the post going behind it.
+  organizer row at the bottom, with the post going behind it. The square has no height left
+  under the text, so its QR card docks on the frame's right edge beside the facts, with the
+  address card under it; every format shows the code at 300 px or more.
+- **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
   7.2 s everything fades, so the last frame matches the first and a screen can loop the MP4.
+
+## Blocks
+
+### QR code (`src/blocks/qr.ts`)
+
+Any template draws a QR code with `qrSvg(text, style)`: inline SVG in module units, sharp at
+any size and with no file in the brand folder. It uses `qrcode`, as the API's stand codes do,
+with the same error correction (Q), so a worn print or a sticker over a corner still scans.
+
+- `style.color` paints the modules, `style.background` the square behind them (transparent
+  when left out) and `style.quietZone` sets the light margin in modules (4 by default; a card
+  that is already light can use 2).
+- `style.shape: "rounded"` joins neighboring modules and rounds only their outer corners,
+  with softened corner eyes, as on the 2027 poster; `"square"` is the plain code. Modules
+  stay whole squares in both, which is what scanners need.
+- `qrTarget(fields)` is the convention for templates: the request's `qr` field, or its `cta`
+  web address with `https://` added when it has no scheme. A template that draws a QR code
+  lists `qr` among its fields and leaves the code out when this returns null.
+- Text from 1 to 300 characters; a template sets a lower maximum when its code is small.
 
 ## Running it
 
@@ -142,8 +165,7 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
 - The sponsor, places-left counter and information templates come in their own PRs, as
-  do a QR code generated for any address (today the poster's own) and a 1.91:1 format for
-  LinkedIn and link previews; `sample` stays as a neutral smoke test.
+  does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
 - A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
   PRs; today the PNG is the still at 4 s.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

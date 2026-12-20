@@ -109,8 +109,24 @@ describe("announcement template", () => {
     const tag = { left: layout.lockup.left + 650, top: layout.lockup.top, width: 300, height: 100 };
     expect(overlap(tag, layout.badge)).toBe(false);
     expect(overlap(layout.frame, layout.footer)).toBe(false);
-    expect(overlap(layout.frame, layout.qr)).toBe(false);
+    expect(overlap(layout.lead, layout.qr)).toBe(false);
+    expect(overlap(layout.facts, layout.qr)).toBe(false);
+    expect(overlap(layout.bubble, layout.qr)).toBe(false);
+    expect(overlap(layout.pill, layout.qr)).toBe(false);
     expect(overlap(layout.pill, layout.footer)).toBe(false);
+    expect(overlap(layout.qr, layout.footer)).toBe(false);
+  });
+
+  it.each(CAMPAIGN_FORMAT_IDS)("gives the QR code of %s at least 300 px", (formatId) => {
+    const layout = layoutOf(formatId);
+    expect(layout.qr.width * layout.scale).toBeGreaterThanOrEqual(300);
+  });
+
+  it("docks the square's QR code on the frame's edge, beside the text", () => {
+    const layout = layoutOf("square");
+    expect(layout.qr.left + layout.qr.width).toBeCloseTo(layout.frame.left + layout.frame.width);
+    expect(layout.qr.top).toBeLessThan(layout.facts.top + layout.facts.height);
+    expect(layout.facts.left + layout.facts.width).toBeLessThan(layout.qr.left);
   });
 
   it.each(CAMPAIGN_FORMAT_IDS)("stands Emilia on the streetlight in %s", (formatId) => {
@@ -161,13 +177,27 @@ describe("announcement template", () => {
     }
   });
 
-  it("uses the poster's lockup, cast, QR code and partner logos", () => {
+  it("generates the QR code from the web address, or from its own field", () => {
+    const { html } = compose("screen");
+    expect(html).toMatch(/<div id="qr-code"[^>]*><svg [^>]*aria-label="QR"/);
+    expect(html).toContain('fill="#141244" fill-rule="evenodd"');
+    const own = compose("screen", { ...fields, qr: "https://hackudc.com/registro" }).html;
+    expect(own).not.toBe(html);
+  });
+
+  it("leaves the QR card and the shrimp out without a link", () => {
+    const { html, brand } = compose("square", { headline: "HackUDC" });
+    expect(html).not.toContain('id="qr"');
+    expect(html).not.toContain('id="shrimp"');
+    expect(brand.sources().some((source) => source.includes("shrimp"))).toBe(false);
+  });
+
+  it("uses the poster's lockup, cast and partner logos", () => {
     const { brand } = compose("screen");
     const art = brand.sources().filter((source) => !source.endsWith(".woff2"));
     expect(art.sort((a, b) => a.localeCompare(b))).toEqual([
       "brand-dir:characters/emilia.png",
       "brand-dir:characters/shrimp.png",
-      "brand-dir:illustrations/registration-qr.svg",
       "brand-dir:illustrations/streetlight.svg",
       "brand-dir:logos/hackudc-2027-horizontal-cream.svg",
       "brand-dir:partners/amtega.svg",

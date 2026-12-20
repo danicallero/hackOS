@@ -1,4 +1,5 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { qrSvg, qrTarget } from "../blocks/qr.js";
 import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -14,7 +15,8 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * by @gpul_ (`cartel-registro-16x9`): the lockup with its edition tag, the headline in a
  * speech bubble, the facts with icons, the QR code with the shrimp, Emilia on the red
  * streetlight, the web address with its stamp, the organizer and partner row and the MLH
- * badge. The same piece covers every registration state (waitlist, open, acceptances, last
+ * badge. The QR code is generated from the `qr` field, or the web address when there is none.
+ * The same piece covers every registration state (waitlist, open, acceptances, last
  * places) because only the words change, and every word comes from the request.
  *
  * The 16:9 formats keep the poster's geometry; the others stack the same blocks at the same
@@ -35,6 +37,7 @@ export const announcementTemplate: CampaignTemplate = {
     "duration",
     "infoLabel",
     "cta",
+    "qr",
     "stamp",
     "organizer",
     "partners",
@@ -49,6 +52,8 @@ export const announcementTemplate: CampaignTemplate = {
     duration: 20,
     infoLabel: 24,
     cta: 24,
+    // A link: longer ones still encode, but get too dense to scan from across a room.
+    qr: 120,
     stamp: 24,
     organizer: 16,
     partners: 16,
@@ -186,9 +191,17 @@ const POSTER_CONTENT = { left: 82, top: 44, right: 1878, bottom: 1022 };
 
 /**
  * The other formats stack the same blocks: lockup, framed text, then the QR code, address
- * and Emilia on the streetlight, and the organizer row at the bottom.
+ * and Emilia on the streetlight, and the organizer row at the bottom. When `dock` is set
+ * (the square, wide and short) the QR card docks on the frame's right edge beside the lead
+ * and facts, as large as the height allows, with the address under it; Emilia then has the
+ * whole left side under the frame.
  */
-function stackBlocks(fields: Record<string, string>, safe: Box, canvasHeight: number) {
+function stackBlocks(
+  fields: Record<string, string>,
+  safe: Box,
+  canvasHeight: number,
+  dock: boolean,
+) {
   const left = safe.left;
   const right = safe.left + safe.width;
   const bottom = safe.top + safe.height;
@@ -213,21 +226,36 @@ function stackBlocks(fields: Record<string, string>, safe: Box, canvasHeight: nu
     width: bubbleWidth,
     height: lines * size * HEADLINE_LINE + 2 * BUBBLE_PAD,
   };
-  const leadLines = fields.lead ? lineCount(fields.lead.length, LEAD_SIZE, INTER_WIDTH, inner) : 0;
+  const footer = { left, top: bottom - FOOTER_HEIGHT, width: frameWidth, height: FOOTER_HEIGHT };
+  // Docked, the card's top leaves the shrimp room under the bubble and its bottom leaves the
+  // address room above the organizer card.
+  const dockedTop = bubble.top + bubble.height + 95;
+  const dockedHeight = Math.min(QR_CARD.height, footer.top - 40 - PILL.height - 20 - dockedTop);
+  const dockedSide = (dockedHeight * QR_CARD.width) / QR_CARD.height;
+  const dockedQr = {
+    left: right - dockedSide,
+    top: dockedTop,
+    width: dockedSide,
+    height: dockedHeight,
+  };
+  const textWidth = dock ? dockedQr.left - 40 - (left + 58) : inner;
+  const leadLines = fields.lead
+    ? lineCount(fields.lead.length, LEAD_SIZE, INTER_WIDTH, textWidth)
+    : 0;
   const lead = {
     left: left + 58,
     top: bubble.top + bubble.height + 50,
-    width: inner,
+    width: textWidth,
     height: leadLines * LEAD_LINE,
     lines: leadLines,
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
-  const columns: 1 | 2 = inner >= FACT_COLUMN + 330 ? 2 : 1;
+  const columns: 1 | 2 = textWidth >= FACT_COLUMN + 330 ? 2 : 1;
   const rows = Math.ceil(factCount / columns);
   const facts = {
     left: left + 58,
     top: lead.top + lead.height + (leadLines > 0 ? 34 : 0),
-    width: inner,
+    width: textWidth,
     height: rows * FACT_ROW,
     columns,
   };
@@ -237,18 +265,21 @@ function stackBlocks(fields: Record<string, string>, safe: Box, canvasHeight: nu
     width: frameWidth,
     height: facts.top + facts.height + 30 - (lockup.top + 68),
   };
-  const footer = { left, top: bottom - FOOTER_HEIGHT, width: frameWidth, height: FOOTER_HEIGHT };
   const zoneTop = frame.top + frame.height + 40;
   const zoneBottom = footer.top - 40;
   const zone = zoneBottom - zoneTop;
-  // The QR card keeps its square-ish shape and leaves room for the shrimp on top.
-  const qrSide = Math.max(220, Math.min(QR_CARD.width, zone - SHRIMP.height + 24, frameWidth / 2));
-  const qr = {
-    left: right - qrSide,
-    top: zoneTop + Math.max(SHRIMP.height - 24, (zone - qrSide) / 2),
-    width: qrSide,
-    height: (qrSide * QR_CARD.height) / QR_CARD.width,
-  };
+  // Under the frame, the QR card keeps its square-ish shape and leaves room for the shrimp.
+  const qrSide = dock
+    ? dockedSide
+    : Math.max(220, Math.min(QR_CARD.width, zone - SHRIMP.height + 24, frameWidth / 2));
+  const qr = dock
+    ? dockedQr
+    : {
+        left: right - qrSide,
+        top: zoneTop + Math.max(SHRIMP.height - 24, (zone - qrSide) / 2),
+        width: qrSide,
+        height: (qrSide * QR_CARD.height) / QR_CARD.width,
+      };
   const shrimpScale = Math.min(1, qrSide / QR_CARD.width + 0.2);
   const shrimp = {
     left: qr.left - 2,
@@ -256,10 +287,13 @@ function stackBlocks(fields: Record<string, string>, safe: Box, canvasHeight: nu
     width: SHRIMP.width * shrimpScale,
     height: SHRIMP.height * shrimpScale,
   };
-  const pill = { left, top: zoneTop, ...PILL };
+  const pill = dock
+    ? { left: right - PILL.width - 90, top: qr.top + qr.height + 20, ...PILL }
+    : { left, top: zoneTop, ...PILL };
   const stamp = { x: pill.left + 488, y: pill.top + 55, r: STAMP_R };
-  // Emilia and at least half the streetlight show between the address and the organizer card.
-  const room = footer.top + footer.height / 2 - (pill.top + pill.height + 10);
+  // Emilia and at least half the streetlight show between what is above and the organizer card.
+  const above = dock ? zoneTop : pill.top + pill.height + 10;
+  const room = footer.top + footer.height / 2 - above;
   const lightHeight = Math.min(
     STREETLIGHT.height,
     room / (EMILIA_ON_LIGHT + 0.5),
@@ -268,7 +302,7 @@ function stackBlocks(fields: Record<string, string>, safe: Box, canvasHeight: nu
   const lightWidth = (lightHeight * STREETLIGHT.width) / STREETLIGHT.height;
   const emiliaHeight = lightHeight * EMILIA_ON_LIGHT;
   const lightTop = Math.max(
-    pill.top + pill.height + emiliaHeight + 10,
+    above + emiliaHeight,
     Math.min(zoneBottom - lightHeight * 0.35, canvasHeight - lightHeight),
   );
   const streetlight = { left, top: lightTop, width: lightWidth, height: lightHeight };
@@ -369,7 +403,7 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
     canvas,
     scale,
     safe: safeBox,
-    ...stackBlocks(fields, safeBox, canvas.height),
+    ...stackBlocks(fields, safeBox, canvas.height, width / height > 0.9),
   };
 }
 
@@ -473,15 +507,19 @@ function scene(input: TemplateInput, layout: PosterLayout): string {
       <div id="emilia-wrap" style="${at(layout.emilia)}">${img(brand, need(library.characters, "emilia", library), { left: 0, top: 0, width: layout.emilia.width, height: layout.emilia.height }, "emilia")}</div>`;
 }
 
+/** The QR card with the shrimp on it; nothing when the piece has no link to encode. */
 function qr(input: TemplateInput, layout: PosterLayout): string {
-  const { brand } = input;
-  const { library } = brand;
+  const { brand, fields } = input;
+  const target = qrTarget(fields);
+  if (!target) return "";
   const card = layout.qr;
-  const inset = (card.width * 30) / QR_CARD.width;
-  const side = card.width - 2 * inset;
+  // The card is already light, so two modules of quiet zone plus its margin scan well.
+  const inset = (card.width * 16) / QR_CARD.width;
+  const side = Math.min(card.width, card.height) - 2 * inset;
+  const code = qrSvg(target, { color: POSTER.ink, quietZone: 2, shape: "rounded" });
   return `<div id="qr" class="card rise" style="${at(card)}"></div>
-      ${img(brand, need(library.illustrations, "registrationQr", library), { left: card.left + inset, top: card.top + (card.height - side) / 2, width: side, height: side }, "qr-code")}
-      ${img(brand, need(library.characters, "shrimp", library), layout.shrimp, "shrimp")}`;
+      <div id="qr-code" class="rise" style="${at({ left: card.left + (card.width - side) / 2, top: card.top + (card.height - side) / 2, width: side, height: side })}">${code}</div>
+      ${img(brand, need(brand.library.characters, "shrimp", brand.library), layout.shrimp, "shrimp")}`;
 }
 
 function address(fields: Record<string, string>, layout: PosterLayout): string {
@@ -542,6 +580,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #footer { border-radius: 30px; }
       #lockup { background: ${c.ink}; border-radius: 26px; }
       #lockup img { position: absolute; }
+      #qr-code svg { display: block; width: 100%; height: 100%; }
       #edition { height: 56px; padding: 0 44px 0 40px; display: flex; align-items: center;
         background: ${c.red}; color: ${c.cream}; font: 800 34px/1 Inter, sans-serif;
         text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap;
