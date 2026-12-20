@@ -13,6 +13,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
+import { PageState } from "@/components/common/page-state";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -72,6 +73,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     judge: can(CAPABILITIES.JUDGE_PANEL),
     admin: can(CAPABILITIES.QUEUE_ADMIN),
     exportData: can(CAPABILITIES.JUDGING_EXPORT),
+    manageChallenges: can(CAPABILITIES.SPONSORS_MANAGE) || can(CAPABILITIES.CHALLENGES_MANAGE),
     isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
   });
   const { canOperate, canAdmin, canPause } = access;
@@ -80,6 +82,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   // Anyone who reaches the demo can evaluate in it; there is nothing to export.
   const canJudge = access.canJudge || demo;
   const canExport = access.canExport && !demo;
+  const canListChallenges = access.canListChallenges || demo;
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
@@ -186,7 +189,11 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     setRoomsLoading(true);
     setRoomsError(null);
     try {
-      const [roomRows, challengeRows] = await Promise.all([api.listRooms(), api.listChallenges()]);
+      // A judge outside the challenge directory reads each room's challenge from its view.
+      const [roomRows, challengeRows] = await Promise.all([
+        api.listRooms(),
+        canListChallenges ? api.listChallenges() : Promise.resolve([]),
+      ]);
       setRooms(roomRows);
       setChallenges(challengeRows);
     } catch (err) {
@@ -197,7 +204,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     } finally {
       setRoomsLoading(false);
     }
-  }, [api, canUse, t]);
+  }, [api, canUse, canListChallenges, t]);
 
   useEffect(() => {
     void loadRooms();
@@ -322,6 +329,14 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
 
   if (!canUse) {
     return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
+  }
+  if (!roomsLoading && !roomsError && rooms.length === 0) {
+    return (
+      <PageState
+        title={t(demo ? "judgingDemoTitle" : "judging")}
+        description={t("noJudgingRoomsAvailable")}
+      />
+    );
   }
 
   const view = roomView.data;
@@ -500,8 +515,6 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           message={roomsError.message}
           onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
         />
-      ) : activeRoomId === null ? (
-        <p className="text-muted-foreground text-sm">{t("noJudgingRoomsAvailable")}</p>
       ) : !view ? (
         <p className="text-muted-foreground text-sm">{t("noRoomSelected")}</p>
       ) : (
