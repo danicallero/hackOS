@@ -15,7 +15,7 @@ import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Section } from "@/components/ui/surface";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -65,25 +65,28 @@ export function SurfacesPreview() {
   const [tab, setTab] = useState("dense");
   const [readingDirty, setReadingDirty] = useState(false);
   const [query, setQuery] = useState("");
+  const changeTab = async (value: string) => {
+    if (await confirmDiscardUnsavedChanges(readingDirty)) {
+      setReadingDirty(false);
+      setTab(value);
+    }
+  };
   return (
     <>
       <PageSection prominent title={t("surfacePatterns")}>
         <div className="space-y-(--space-within-section)">
           <p className="type-meta">{t("surfaceGuidance")}</p>
-          <Tabs
-            value={tab}
-            onValueChange={async (value) => {
-              if (await confirmDiscardUnsavedChanges(readingDirty)) {
-                setReadingDirty(false);
-                setTab(value);
-              }
-            }}
-          >
-            <TabBar aria-label={t("surfacePatterns")}>
-              <TabsTrigger value="dense">{t("surfaceDense")}</TabsTrigger>
-              <TabsTrigger value="reading">{t("surfaceReading")}</TabsTrigger>
-              <TabsTrigger value="workspace">{t("surfaceWorkspace")}</TabsTrigger>
-            </TabBar>
+          <Tabs value={tab} onValueChange={changeTab}>
+            <UnderlineNav
+              label={t("surfacePatterns")}
+              value={tab}
+              onValueChange={changeTab}
+              items={[
+                { value: "dense", label: t("surfaceDense") },
+                { value: "reading", label: t("surfaceReading") },
+                { value: "workspace", label: t("surfaceWorkspace") },
+              ]}
+            />
             <TabsContent value="dense" className="pt-6">
               <PageLayout>
                 <PageHeader

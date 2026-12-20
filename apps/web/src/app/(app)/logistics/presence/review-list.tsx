@@ -1,23 +1,26 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
+import { KeyFacts } from "@/components/common/record-layout";
+import { Spinner } from "@/components/common/spinner";
+import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import {
-  logisticsPersonHref,
   type OpenPresenceSession,
   type PresenceRepair,
+  personAttendanceHref,
 } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { PresenceSection } from "../../users/[id]/presence-tab";
 import { RecordExitModal } from "./record-exit-modal";
 
 type LoadError = { message: string; onRetry: () => void } | undefined;
@@ -95,13 +98,12 @@ export function ReviewList({
         {t("registerExit")}
       </Button>
     ) : null;
-  const href = (row: ReviewItem) => (row.userId == null ? null : logisticsPersonHref(row.userId));
+  const href = (row: ReviewItem) => (row.userId == null ? null : personAttendanceHref(row.userId));
 
-  const columns: Column<ReviewItem>[] = [
-    { id: "user", header: t("columnUser"), className: "font-medium", cell: (row) => row.name },
-    { id: "problem", header: t("columnProblem"), cell: problem },
-    { id: "since", header: t("columnSince"), className: "tabular-nums", cell: since },
-  ];
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const visible = items.filter((row) =>
+    matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),
+  );
 
   return (
     <section className="space-y-3">
@@ -109,50 +111,78 @@ export function ReviewList({
       {failed.map((error) => (
         <ContextualError key={error.message} {...error} />
       ))}
-      {!loading && items.length === 0 ? (
+      {loading && items.length === 0 ? (
+        <Spinner className="size-5" />
+      ) : items.length === 0 ? (
         failed.length === 0 && <EmptyState inline title={t("nothingToReview")} />
       ) : (
-        <>
-          <ListToolbar
-            search={{
-              label: t("filterUsers"),
-              value: search.value,
-              onValueChange: search.setValue,
-            }}
-          />
-          <DataTable
-            grid="presence-review"
-            columns={columns}
-            data={items.filter((row) =>
-              matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),
-            )}
-            getRowId={(row) => row.id}
-            getRowHref={href}
-            getRowLabel={(row) => row.name}
-            rowControl={{ width: "w-40", cell: action }}
-            renderMobileRow={(row) => {
-              const target = href(row);
-              const facts = (
-                <>
-                  {problem(row)}
-                  <span className="tabular-nums">{since(row)}</span>
-                </>
-              );
-              return target ? (
-                <MobileLinkRow title={row.name} href={target}>
-                  {facts}
-                </MobileLinkRow>
-              ) : (
-                <MobileRow title={row.name} name={row.name} control={action(row)}>
-                  {facts}
-                </MobileRow>
-              );
-            }}
-            loading={loading}
-            filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
-            pageSize={10}
-          />
-        </>
+        <SplitView
+          label={t("toReview")}
+          storageKey="presence-review"
+          items={visible}
+          getKey={(row) => row.id}
+          selectedKey={selectedKey}
+          onSelectedKeyChange={setSelectedKey}
+          toolbar={
+            <ListToolbar
+              search={{
+                label: t("filterUsers"),
+                value: search.value,
+                onValueChange: search.setValue,
+              }}
+            />
+          }
+          empty={
+            <EmptyState
+              inline
+              title={t("noResultsLabel")}
+              action={
+                <Button variant="outline" onClick={() => search.setValue("")}>
+                  {t("clearSearch")}
+                </Button>
+              }
+            />
+          }
+          renderItem={(row) => (
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-sm font-medium wrap-anywhere">{row.name}</span>
+              <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-[13px]">
+                {problem(row)}
+                <span className="tabular-nums">{since(row)}</span>
+              </span>
+            </span>
+          )}
+          renderDetail={(row) => {
+            const target = href(row);
+            return (
+              <div className="space-y-(--page-section-gap)">
+                <header className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="type-section-title wrap-anywhere">{row.name}</h3>
+                    <KeyFacts>
+                      <span key="problem">{problem(row)}</span>
+                      <span key="since" className="tabular-nums">
+                        {since(row)}
+                      </span>
+                    </KeyFacts>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {target && (
+                      <Link
+                        href={target}
+                        className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+                      >
+                        {t("openPersonRecord")}
+                      </Link>
+                    )}
+                    {action(row)}
+                  </div>
+                </header>
+                {row.userId != null && <PresenceSection userId={row.userId} />}
+              </div>
+            );
+          }}
+        />
       )}
       {exiting && (
         <RecordExitModal

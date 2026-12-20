@@ -1,14 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { CertificateTypesManager } from "@/components/certificates/certificate-types-manager";
-import { IssuedCertificates } from "@/components/certificates/issued-certificates";
 import { ContextualError } from "@/components/common/contextual-error";
-import { Spinner } from "@/components/common/spinner";
-import { TabBar } from "@/components/common/tab-bar";
 import {
   Form,
   FormControl,
@@ -20,17 +16,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
-import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { CertificateSettings } from "@/lib/certificates";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { useUrlTab } from "@/lib/url-tab";
-import { ConfigForm } from "./config-form";
-import { PresenceTab } from "./presence-tab";
+import { ConfigForm } from "../../settings/event/config-form";
 
 const schema = (t: Translate) =>
   z
@@ -77,77 +69,8 @@ const fromSettings = (settings: CertificateSettings): Values => ({
   issuerTaxId: settings.issuerTaxId ?? "",
 });
 
-const VIEWS = ["issued", "types", "policy", "presence"] as const;
-
-/**
- * Certificates and the presence policy that decides their hours (H24, #1083):
- * one capability; each view with a form keeps its own save.
- */
-export function CertificatesTab({
-  onDirtyChange,
-  initialView = "issued",
-}: {
-  onDirtyChange: (dirty: boolean) => void;
-  initialView?: (typeof VIEWS)[number];
-}) {
-  const { t } = useLocale();
-  const { tab: view, setTab: setView } = useUrlTab({
-    values: VIEWS,
-    defaultValue: initialView,
-    param: "view",
-  });
-  const [policyDirty, setPolicyDirty] = useState(false);
-  const [presenceDirty, setPresenceDirty] = useState(false);
-  const dirty = policyDirty || presenceDirty;
-  useEffect(() => {
-    onDirtyChange(dirty);
-  }, [dirty, onDirtyChange]);
-  const resource = useServerResource(["certificate-settings"], () =>
-    api.get<CertificateSettings>("/api/certificates/settings"),
-  );
-  if (resource.error)
-    return (
-      <ContextualError
-        message={apiErrorText(resource.error, t, t("couldNotLoadCertificates"))}
-        onRetry={resource.reload}
-      />
-    );
-  if (!resource.data)
-    return (
-      <div className="flex justify-center py-10" role="status">
-        <Spinner className="size-6" />
-      </div>
-    );
-  return (
-    <Tabs value={view} onValueChange={setView} className="gap-6">
-      <TabBar>
-        <TabsTrigger value="issued">{t("certificateIssuedRegister")}</TabsTrigger>
-        <TabsTrigger value="types">{t("certificateTypes")}</TabsTrigger>
-        <TabsTrigger value="policy">{t("certificatePolicy")}</TabsTrigger>
-        <TabsTrigger value="presence">{t("presencePolicyTitle")}</TabsTrigger>
-      </TabBar>
-      {/* Mounted while hidden so unsaved policy edits survive switching views. */}
-      <TabsContent value="issued" forceMount className="data-[state=inactive]:hidden">
-        <IssuedCertificates />
-      </TabsContent>
-      <TabsContent value="types" forceMount className="data-[state=inactive]:hidden">
-        <CertificateTypesManager />
-      </TabsContent>
-      <TabsContent value="policy" forceMount className="data-[state=inactive]:hidden">
-        <CertificatePolicyForm
-          settings={resource.data}
-          onSaved={resource.mutate}
-          onDirtyChange={setPolicyDirty}
-        />
-      </TabsContent>
-      <TabsContent value="presence" forceMount className="data-[state=inactive]:hidden">
-        <PresenceTab onDirtyChange={setPresenceDirty} />
-      </TabsContent>
-    </Tabs>
-  );
-}
-
-function CertificatePolicyForm({
+/** The certificate policy (H24, #1083): when certificates are issued and by whom. */
+export function CertificatePolicyForm({
   settings,
   onSaved,
   onDirtyChange,
@@ -163,7 +86,7 @@ function CertificatePolicyForm({
     resolver: zodResolver(schema(t)),
     defaultValues: fromSettings(settings),
   });
-  const [saveState, setSaveState] = useCategorySaveState(form.formState.isDirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(form.formState.isDirty, onDirtyChange);
   const [error, setError] = useState<string | null>(null);
   const automatic = form.watch("automatic");
   async function save(values: Values) {
@@ -199,8 +122,8 @@ function CertificatePolicyForm({
       <ConfigForm
         onSubmit={form.handleSubmit(save)}
         pending={form.formState.isSubmitting}
-        state={saveState}
-        disabled={!form.formState.isDirty}
+        dirty={form.formState.isDirty}
+        onDiscard={() => form.reset(fromSettings(settings))}
       >
         {error && <ContextualError message={error} />}
         <fieldset disabled={form.formState.isSubmitting} className="space-y-6">

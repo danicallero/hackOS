@@ -1,61 +1,47 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
-import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
+import { BackLink } from "@/components/common/back-link";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
-import { PageTitle } from "@/components/common/page-title";
 import {
   PermissionStateControl,
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
+import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
-import { SubmitButton } from "@/components/common/submit-button";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Surface } from "@/components/ui/surface";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
-import { type Translate, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { GrantRulesPanel } from "./grant-rules-panel";
 import { userDisplayName } from "./helpers";
-
-const detailsSchema = (t: Translate) =>
-  z.object({
-    name: z.string().min(1, t("required")).max(200),
-    isVisible: z.boolean(),
-    eventAccess: z.boolean(),
-  });
-type DetailsValues = z.infer<ReturnType<typeof detailsSchema>>;
+import type { RoleDetailsPatch } from "./use-roles";
 
 type CapabilityStateMap = Record<string, PermissionState>;
 
@@ -66,18 +52,10 @@ function toStateMap(role: RoleSummary): CapabilityStateMap {
 }
 
 /**
- * The right-hand editor panel of the multi-role hierarchy's master-detail roles page
- * (H8): Display / Permissions / Manage members tabs for one selected role.
- * Every save calls back into the parent, which owns the roles list and
- * re-syncs this role in place — this component holds only in-progress edits.
- *
- * Below the `md` breakpoint (`mobile`), the same state/hooks instead drive a
- * drill-down presentation (role screen → Permissions/Members sub-screens via
- * `tab`, back via `onBack`) matching this page's narrow-viewport layout —
- * see `page.tsx`. Nothing here forks state per layout: `tab` already comes
- * from the URL (`useUrlTab`), so switching screens on mobile is the same
- * re-render as switching tabs on desktop, and in-progress edits (e.g. an
- * unsaved capability toggle) survive navigating between them.
+ * H8: one role's record (T2): Permissions, Members and Rules views, with
+ * name, visibility and event access edited in its property panel. Every save
+ * calls back into the parent, which owns the roles and re-syncs this one in
+ * place; this component holds only in-progress edits.
  */
 export function RoleEditor({
   role,
@@ -92,15 +70,13 @@ export function RoleEditor({
   searchUsers,
   loadSeedDiff,
   onResetToDefault,
-  mobile,
-  onBack,
-  headerActions,
 }: {
   role: RoleSummary;
   /** The whole hierarchy, to show what an inherited capability depends on. */
   roles: RoleSummary[];
   users: Map<number, UserListItem>;
-  onSaveDetails: (values: DetailsValues) => Promise<void>;
+  /** Saves one property; rejects on failure (the panel reports it). */
+  onSaveDetails: (patch: Partial<RoleDetailsPatch>) => Promise<void>;
   onSaveCapabilities: (
     capabilities: { capability: string; state: PermissionState }[],
   ) => Promise<void>;
@@ -113,18 +89,12 @@ export function RoleEditor({
   /** H8: only meaningful when role.isSeeded — reports drift from role_seed_defaults. */
   loadSeedDiff: () => Promise<RoleSeedDiff>;
   onResetToDefault: () => Promise<void>;
-  /** Narrow-viewport drill-down presentation instead of the tabbed master-detail one. */
-  mobile?: boolean;
-  /** Mobile only: returns to the roles list screen. */
-  onBack?: () => void;
-  /** List-level actions rendered beside the selected role on wide screens. */
-  headerActions?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const { tab, setTab } = useUrlTab({
-    values: ["display", "capabilities", "members", "grantRules"] as const,
-    defaultValue: "display",
-    aliases: { overview: "display", advanced: "display" },
+  const { tab, hrefFor } = useUrlTab({
+    values: ["capabilities", "members", "grantRules"] as const,
+    defaultValue: "capabilities",
+    aliases: { display: "capabilities", overview: "capabilities", advanced: "capabilities" },
   });
 
   // H8: is_protected is the real, DB-enforced lockout (assertNotProtectedRole,
@@ -132,22 +102,6 @@ export function RoleEditor({
   // the server refuses. system:superadmin is the only role that carries this
   // flag today, but the check is generic for any future protected role.
   const isProtected = role.isProtected;
-
-  const schema = detailsSchema(t);
-  const form = useForm<DetailsValues>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(schema),
-    defaultValues: {
-      name: role.name,
-      isVisible: role.isVisible,
-      eventAccess: role.eventAccess,
-    },
-  });
-  const { reset } = form;
-  useEffect(() => {
-    reset({ name: role.name, isVisible: role.isVisible, eventAccess: role.eventAccess });
-  }, [role, reset]);
 
   const [caps, setCaps] = useState<CapabilityStateMap>(() => toStateMap(role));
   useEffect(() => {
@@ -223,20 +177,24 @@ export function RoleEditor({
   );
 
   /** The lower roles that decide `cap` for a member who also holds them (H8). */
-  function inheritedFrom(cap: string): string {
-    const sources = lowerRoles
-      .flatMap((r) => {
-        const state = r.capabilities.find((c) => c.capability === cap)?.state;
-        if (state !== "allow" && state !== "deny") return [];
-        const key = state === "allow" ? "capabilityInheritAllows" : "capabilityInheritDenies";
-        return [t(key, { role: r.name })];
-      })
-      .join(", ");
-    return sources && t("capabilityInheritedFrom", { sources });
-  }
-
-  async function submitDetails(values: DetailsValues) {
-    await onSaveDetails(values);
+  function inheritedFrom(cap: string): InheritSources | undefined {
+    const deciding = lowerRoles.flatMap((r) => {
+      const state = r.capabilities.find((c) => c.capability === cap)?.state;
+      if (state !== "allow" && state !== "deny") return [];
+      const key = state === "allow" ? "capabilityInheritAllows" : "capabilityInheritDenies";
+      return [{ name: r.name, detail: t(key, { role: r.name }) }];
+    });
+    if (deciding.length === 0) return undefined;
+    const shown = deciding.slice(0, 2).map((r) => r.name);
+    const rest = deciding.length - shown.length;
+    return {
+      summary: t("capabilityInheritAlso", {
+        roles: rest > 0 ? `${shown.join(", ")} +${rest}` : shown.join(", "),
+      }),
+      detail: t("capabilityInheritedFrom", {
+        sources: deciding.map((r) => r.detail).join(", "),
+      }),
+    };
   }
 
   async function submitCaps() {
@@ -259,103 +217,6 @@ export function RoleEditor({
     }
   }
 
-  const roleHeader = (
-    <div className="flex flex-wrap items-center gap-2">
-      <PageTitle title={role.name} />
-      <h1 className="type-page-title text-balance">{role.name}</h1>
-      {isProtected && (
-        <StatusBadge
-          icon={<LockIcon aria-hidden="true" />}
-          className="text-muted-foreground font-normal"
-        >
-          {t("systemRoleBadge")}
-        </StatusBadge>
-      )}
-    </div>
-  );
-
-  const displaySection = (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitDetails)}>
-        <PageSection prominent title={t("roleDetailsTitle")}>
-          {isProtected && (
-            <p className="text-sm text-muted-foreground text-pretty">{t("superadminLockedDesc")}</p>
-          )}
-          <div className="space-y-(--space-within-section) pt-2">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
-                  <FormControl>
-                    <Input {...field} disabled={isProtected} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="isVisible"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                  <FormLabel className="font-normal">{t("isVisibleLabel")}</FormLabel>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      disabled={isProtected}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="eventAccess"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                  <FormLabel className="font-normal">{t("roleEventAccessLabel")}</FormLabel>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      disabled={isProtected}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-          </div>
-          {!isProtected && (
-            <div className="flex justify-end pt-4">
-              <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
-            </div>
-          )}
-        </PageSection>
-      </form>
-    </Form>
-  );
-
-  const dangerZoneSection = (
-    <PageSection
-      prominent
-      title={t("dangerZoneTitle")}
-      action={
-        !isProtected ? (
-          <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
-            {t("deleteRole")}
-          </Button>
-        ) : undefined
-      }
-    >
-      {isProtected && (
-        <p className="text-sm text-muted-foreground text-pretty">{t("superadminLockedDesc")}</p>
-      )}
-    </PageSection>
-  );
-
   const capabilitiesSection = (
     <>
       {seedDiff?.hasDrifted && (
@@ -370,17 +231,12 @@ export function RoleEditor({
           {null}
         </PageSection>
       )}
-      {/* No title here — the "Capabilities" tab label / nav row already names this panel (H8). */}
-      <Surface padding="none" className="overflow-hidden">
-        <p className="text-muted-foreground px-4 pt-4 text-sm text-pretty sm:px-5 sm:pt-5">
-          {isProtected ? t("superadminLockedDesc") : t("capabilitiesChangeDesc")}
-        </p>
-        {!isProtected && (
-          <p className="text-muted-foreground border-b px-4 py-3 text-sm text-pretty">
-            {t("capabilityInheritRule")}
-          </p>
+      {/* The Permissions view names this panel (H8). */}
+      <div className="space-y-3">
+        {isProtected && (
+          <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
         )}
-        <div className="border-b p-4">
+        <div className="max-w-100">
           <SearchField
             label={t("searchCapabilitiesPlaceholder")}
             value={capQuery}
@@ -397,7 +253,7 @@ export function RoleEditor({
             }
           />
         ) : (
-          <div className="divide-border divide-y">
+          <div className="divide-border/60 divide-y border-y">
             {groups.map((group) => (
               <CapabilityGroup
                 key={group.label}
@@ -412,13 +268,20 @@ export function RoleEditor({
           </div>
         )}
         {!isProtected && (
-          <div className="flex justify-end px-4 pb-4 sm:px-5 sm:pb-5">
-            <Button onClick={submitCaps} disabled={!capsDirty || savingCaps} loading={savingCaps}>
-              {t("saveCapabilities")}
-            </Button>
-          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitCaps();
+            }}
+          >
+            <ContextualSaveBar
+              dirty={capsDirty}
+              pending={savingCaps}
+              onDiscard={() => setCaps(toStateMap(role))}
+            />
+          </form>
         )}
-      </Surface>
+      </div>
     </>
   );
 
@@ -487,98 +350,110 @@ export function RoleEditor({
     </AlertModal>
   );
 
-  if (mobile) {
-    if (tab === "capabilities") {
-      return (
-        <div className="space-y-4">
-          <DrilldownBackButton label={role.name} onClick={() => setTab("display")} />
-          {capabilitiesSection}
-          {resetModal}
-        </div>
-      );
-    }
-    if (tab === "members") {
-      return (
-        <div className="space-y-4">
-          <DrilldownBackButton label={role.name} onClick={() => setTab("display")} />
-          {membersSection}
-        </div>
-      );
-    }
-    if (tab === "grantRules") {
-      return (
-        <div className="space-y-4">
-          <DrilldownBackButton label={role.name} onClick={() => setTab("display")} />
-          {grantRulesSection}
-        </div>
-      );
-    }
-    return (
-      <div className="space-y-6">
-        <DrilldownBackButton label={t("backToRoles")} onClick={() => onBack?.()} />
-        {roleHeader}
-        {displaySection}
-        <Surface padding="none" className="overflow-hidden">
-          <div className="divide-border divide-y">
-            <RoleNavRow label={t("capabilitiesLabel")} onClick={() => setTab("capabilities")} />
-            <RoleNavRow label={t("membersTitle")} onClick={() => setTab("members")} />
-            <RoleNavRow label={t("grantRulesTitle")} onClick={() => setTab("grantRules")} />
-          </div>
-        </Surface>
-        {dangerZoneSection}
-        {deleteModal}
-      </div>
-    );
-  }
+  const yesNo = [
+    { value: "yes", label: t("booleanYes") },
+    { value: "no", label: t("booleanNo") },
+  ];
+  const allowedCount = role.capabilities.filter((c) => c.state === "allow").length;
 
   return (
-    <div>
-      <Tabs value={tab} onValueChange={setTab} className="gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {roleHeader}
-          {headerActions && <ActionGroup className="justify-end">{headerActions}</ActionGroup>}
-        </div>
-        <TabBar aria-label={t("roleSections")}>
-          <TabsTrigger value="display">{t("displayTab")}</TabsTrigger>
-          <TabsTrigger value="capabilities">{t("capabilitiesLabel")}</TabsTrigger>
-          <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>
-          <TabsTrigger value="grantRules">{t("grantRulesTitle")}</TabsTrigger>
-        </TabBar>
-
-        <TabsContent value="display" className="space-y-6">
-          {displaySection}
-          {dangerZoneSection}
-        </TabsContent>
-
-        <TabsContent value="capabilities" className="space-y-4">
-          {capabilitiesSection}
-        </TabsContent>
-
-        <TabsContent value="members">{membersSection}</TabsContent>
-
-        <TabsContent value="grantRules" className="space-y-4">
-          {grantRulesSection}
-        </TabsContent>
-      </Tabs>
-
+    <RecordLayout
+      header={
+        <PageHeader
+          context={<BackLink href="/permissions" label={t("rolesTitle")} />}
+          title={role.name}
+          state={
+            isProtected ? (
+              <StatusBadge
+                icon={<LockIcon aria-hidden="true" />}
+                className="text-muted-foreground font-normal"
+              >
+                {t("systemRoleBadge")}
+              </StatusBadge>
+            ) : undefined
+          }
+          meta={
+            <KeyFacts>
+              <span key="members">{t("roleMembersCount", { count: role.memberIds.length })}</span>
+              <span key="allowed">{t("roleAllowedCount", { count: allowedCount })}</span>
+            </KeyFacts>
+          }
+          secondaryActions={
+            isProtected ? undefined : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label={t("moreActions")} variant="outline">
+                    <DotsThreeIcon aria-hidden="true" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                    <TrashIcon aria-hidden="true" />
+                    {t("deleteRole")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          }
+        />
+      }
+      views={
+        <UnderlineNav
+          label={t("roleSections")}
+          items={(
+            [
+              ["capabilities", t("capabilitiesLabel")],
+              ["members", t("membersTitle")],
+              ["grantRules", t("grantRulesTitle")],
+            ] as const
+          ).map(([value, label]) => ({
+            href: hrefFor(value),
+            label,
+            current: tab === value,
+            count: value === "members" ? role.memberIds.length : undefined,
+          }))}
+        />
+      }
+      aside={
+        <PropertyList title={t("roleDetailsTitle")}>
+          <TextProperty
+            label={t("name")}
+            value={role.name}
+            maxLength={200}
+            disabled={isProtected}
+            onSave={async (name) => {
+              if (name) await onSaveDetails({ name });
+            }}
+          />
+          <SelectProperty
+            label={t("roleVisibleProperty")}
+            value={role.isVisible ? "yes" : "no"}
+            options={yesNo}
+            disabled={isProtected}
+            onSave={(value) => onSaveDetails({ isVisible: value === "yes" })}
+          />
+          <SelectProperty
+            label={t("eventAccessProperty")}
+            value={role.eventAccess ? "yes" : "no"}
+            options={yesNo}
+            disabled={isProtected}
+            onSave={(value) => onSaveDetails({ eventAccess: value === "yes" })}
+          />
+        </PropertyList>
+      }
+    >
+      {tab === "capabilities" && capabilitiesSection}
+      {tab === "members" && membersSection}
+      {tab === "grantRules" && grantRulesSection}
       {deleteModal}
       {resetModal}
-    </div>
+    </RecordLayout>
   );
 }
 
-/** A plain navigation row (name + chevron) into a mobile drill-down sub-screen. */
-function RoleNavRow({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="button-interaction hover:bg-muted/50 flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium"
-    >
-      {label}
-      <CaretRightIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
-    </button>
-  );
+interface InheritSources {
+  summary: string;
+  detail: string;
 }
 
 function CapabilityGroup({
@@ -592,49 +467,67 @@ function CapabilityGroup({
   label: string;
   capabilities: string[];
   caps: CapabilityStateMap;
-  inheritedFrom?: (cap: string) => string;
+  inheritedFrom?: (cap: string) => InheritSources | undefined;
   disabled: boolean;
   onChange: (cap: string, state: PermissionState) => void;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          className="button-interaction hover:bg-muted/50 flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
-        >
-          <span className="type-label text-muted-foreground">{label}</span>
-          <CaretDownIcon
-            aria-hidden
-            className={cn(
-              "text-muted-foreground size-4 transition-transform",
-              open && "rotate-180",
-            )}
-          />
-        </button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="divide-border divide-y border-t">
-        {capabilities.map((cap) => {
-          const state = caps[cap] ?? "inherit";
-          const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
-          return (
-            <div key={cap} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1 basis-60">
-                <p className="text-sm font-medium text-pretty">{capabilityTitle(cap, t)}</p>
-                {source && <p className="text-muted-foreground text-xs text-pretty">{source}</p>}
+    <TooltipProvider>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="button-interaction hover:bg-muted/50 flex min-h-10 w-full items-center justify-between gap-2 px-1 text-left"
+          >
+            <span className="type-label text-muted-foreground">{label}</span>
+            <CaretDownIcon
+              aria-hidden
+              className={cn(
+                "text-muted-foreground size-4 transition-transform",
+                open && "rotate-180",
+              )}
+            />
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="divide-border/60 divide-y border-t border-border/60">
+          {capabilities.map((cap) => {
+            const state = caps[cap] ?? "inherit";
+            const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
+            return (
+              <div
+                key={cap}
+                className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2 pl-1"
+              >
+                <div className="min-w-0 flex-1 basis-60">
+                  <p className="text-sm font-medium text-pretty">{capabilityTitle(cap, t)}</p>
+                  {source && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users reach the full list the same way as hover. */}
+                        <p tabIndex={0} className="text-muted-foreground w-fit text-xs">
+                          {source.summary}
+                        </p>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-80 text-pretty">
+                        {source.detail}
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
+                <PermissionStateControl
+                  state={state}
+                  disabled={disabled}
+                  hints={{ inherit: t("capabilityInheritRule") }}
+                  onChange={(next) => onChange(cap, next)}
+                />
               </div>
-              <PermissionStateControl
-                state={state}
-                disabled={disabled}
-                onChange={(next) => onChange(cap, next)}
-              />
-            </div>
-          );
-        })}
-      </CollapsibleContent>
-    </Collapsible>
+            );
+          })}
+        </CollapsibleContent>
+      </Collapsible>
+    </TooltipProvider>
   );
 }
 
@@ -714,15 +607,13 @@ function MembersPanel({
     role.memberIds.length > 0 && role.memberIds.every((id) => selectedIds.has(id));
 
   return (
-    // No title here — the "Members" tab label above already names this panel (H8).
-    <Surface padding="none" className="overflow-hidden">
+    // The Members view names this panel (H8).
+    <div className="space-y-3">
       {disabled && (
-        <p className="text-muted-foreground px-4 pt-4 text-sm text-pretty sm:px-5 sm:pt-5">
-          {t("superadminLockedDesc")}
-        </p>
+        <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
       )}
       {!disabled && (
-        <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <div className="flex max-w-xl flex-wrap items-center gap-2">
           <UserPicker
             value={pickedId}
             onChange={(value, user) => {
@@ -740,9 +631,9 @@ function MembersPanel({
       {role.memberIds.length === 0 ? (
         <EmptyState inline title={t("noMembersYetPeriod")} />
       ) : (
-        <ul className="divide-border divide-y">
+        <ul className="divide-border/60 divide-y border-y border-border/60">
           {!disabled && role.memberIds.length > 1 && (
-            <li className="flex items-center justify-between gap-3 px-4 py-2">
+            <li className="flex min-h-10 items-center justify-between gap-3 pl-1">
               <span className="flex items-center gap-3">
                 <Checkbox
                   checked={allSelected}
@@ -775,7 +666,7 @@ function MembersPanel({
           {role.memberIds.map((id) => {
             const user = users.get(id);
             return (
-              <li key={id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={id} className="flex min-h-14 items-center justify-between gap-3 py-2 pl-1">
                 <div className="flex min-w-0 items-center gap-3">
                   {!disabled && (
                     <Checkbox
@@ -811,6 +702,6 @@ function MembersPanel({
           })}
         </ul>
       )}
-    </Surface>
+    </div>
   );
 }

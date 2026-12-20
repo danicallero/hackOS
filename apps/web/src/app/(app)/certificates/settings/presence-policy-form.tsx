@@ -3,19 +3,15 @@
 // Presence policy category (H24): the certainty window behind automatic presence
 // estimation. Keep the policy's consequence beside its control (H24).
 
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import Link from "next/link";
 import { z } from "zod";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { AttendanceEvidenceExports } from "@/components/exports/attendance-evidence-exports";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { useCan } from "@/lib/session";
 import type { EventConfig } from "@/lib/types";
-import { ConfigForm } from "./config-form";
-import { EventConfigLoadState } from "./event-config-context";
-import { useConfigForm } from "./use-config-form";
+import { ConfigForm } from "../../settings/event/config-form";
+import { EventConfigLoadState } from "../../settings/event/event-config-context";
+import { useConfigForm } from "../../settings/event/use-config-form";
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -34,10 +30,9 @@ function fromConfig(cfg: EventConfig): Values {
   };
 }
 
-export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+export function PresencePolicyForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const canReview = useCan(CAPABILITIES.PRESENCE_MANAGE);
-  const { form, saveState, save, ready } = useConfigForm<Values>({
+  const { form, save, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: { presenceCertaintyWindowMinutes: 720 },
     fromConfig,
@@ -60,7 +55,8 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
     <ConfigForm
       onSubmit={form.handleSubmit(onSubmit)}
       pending={formState.isSubmitting}
-      state={saveState}
+      dirty={formState.isDirty}
+      onDiscard={discard}
     >
       <RowGroup>
         <FieldRow
@@ -83,13 +79,6 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
       </RowGroup>
       <div className="flex flex-wrap items-center gap-2">
         <AttendanceEvidenceExports />
-        {canReview && (
-          <Button asChild variant="outline">
-            <Link href="/logistics/presence?tab=certificates">
-              {t("certificateReviewAttendance")}
-            </Link>
-          </Button>
-        )}
       </div>
     </ConfigForm>
   );

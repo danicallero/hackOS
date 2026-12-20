@@ -82,7 +82,7 @@ describe("NotificationsTab", () => {
     const input = section.container.querySelector<HTMLInputElement>("#schedule-reminder-lead");
     expect(input?.value).toBe("15");
     expect(section.container.textContent).not.toContain("liveActivitiesLeadReset");
-    expect(button("saveChanges").disabled).toBe(true);
+    expect(section.container.querySelector("[data-contextual-save-bar]")).toBeNull();
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
@@ -183,7 +183,7 @@ describe("judging alerts", () => {
     expect(api.put).toHaveBeenCalledTimes(1);
     expect(updateQueueSettings).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("couldNotSaveJudgingAlerts", "judgingAlertsTitle");
-    expect(section.container.textContent).toContain("saveStateError");
+    expect(section.container.querySelector("[data-contextual-save-bar]")).not.toBeNull();
     expect(field("judging-pre-call")?.value).toBe("20");
     expect(section.onDirtyChange).toHaveBeenLastCalledWith(true);
 

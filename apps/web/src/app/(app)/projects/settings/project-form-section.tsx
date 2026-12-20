@@ -1,7 +1,6 @@
 "use client";
 
-// Project form editor (H19), hosted in Event settings next to the project
-// dates it complements. Gated by PROJECTS_EDIT.
+// Project form editor (H19), behind the Projects gear. Gated by PROJECTS_EDIT.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";

@@ -5,7 +5,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { IdentificationCardIcon } from "@phosphor-icons/react/dist/csr/IdentificationCard";
 import { UserMinusIcon } from "@phosphor-icons/react/dist/csr/UserMinus";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,8 +13,6 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,12 +21,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { logisticsPersonHref } from "@/lib/logistics";
 import {
   type AccountRemovalEligibility,
   accountRemovalIdempotencyKey,
@@ -45,98 +40,63 @@ import { UserPhoto } from "./user-photo";
 export function ProfileHeader({
   user,
   onPhotoChanged,
-  nav,
+  state,
+  facts,
+  primaryAction,
+  menuItems,
+  dialogs,
 }: {
   user: UserDetail;
   onPhotoChanged: () => unknown;
-  nav?: React.ReactNode;
+  /** The record's one changing state (presence at the venue). */
+  state?: React.ReactNode;
+  facts: React.ReactNode;
+  primaryAction?: React.ReactNode;
+  /** Record actions that are not the primary one; account removal is added last. */
+  menuItems?: React.ReactNode;
+  dialogs?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  // R017: at narrow width the actions stay beside the title instead of
-  // wrapping onto a row of their own: one icon for Accredit alone, or a
-  // "More actions" menu once account removal joins it.
-  const isMobile = useIsMobile();
   const removal = useAccountRemoval(user);
-  const accreditHref = logisticsPersonHref(user.id);
-  const narrowActions = removal.canDelete ? (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton label={t("moreActions")} variant="outline">
-            <DotsThreeIcon aria-hidden="true" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem asChild>
-            <Link href={accreditHref}>
-              <IdentificationCardIcon aria-hidden="true" />
-              {t("accredit")}
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={removal.loading || !removal.eligibility}
-            onSelect={() => removal.setOpen(true)}
-          >
-            <UserMinusIcon aria-hidden="true" />
-            {removal.label}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <DeleteAccountButton user={user} removal={removal} dialogOnly />
-    </>
-  ) : (
-    <IconButton asChild label={t("accredit")} variant="outline">
-      <Link href={accreditHref}>
-        <IdentificationCardIcon aria-hidden="true" />
-      </Link>
-    </IconButton>
-  );
+  const hasMenu = Boolean(menuItems) || removal.canDelete;
   return (
     <>
       <PageHeader
         context={<BackLink href="/users" label={t("users")} />}
-        // Narrow screens keep the actions beside the title and give the view nav its own row.
-        className="flex-row flex-wrap items-start justify-between gap-2 [&>[data-slot=action-group]]:shrink-0 max-md:[&>div:has(>[role=navigation])]:order-last max-md:[&>div:has(>[role=navigation])]:basis-full"
         leading={<UserPhoto user={user} onChanged={onPhotoChanged} />}
         title={fullName(user)}
-        nav={nav}
-        meta={
-          <>
-            <span className="text-muted-foreground truncate text-sm">{user.email}</span>
-            <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
-              {user.emailVerified ? t("verified") : t("unverified")}
-            </StatusBadge>
-            {user.visibleRoleName && (
-              <span className="text-muted-foreground text-sm">
-                {t("colRole")}: {user.visibleRoleName}
-              </span>
-            )}
-            {user.badgeId && (
-              <span className="text-muted-foreground font-mono text-xs">
-                {t("badgeIdInline", { id: user.badgeId })}
-              </span>
-            )}
-          </>
-        }
+        state={state}
+        meta={facts}
+        primaryAction={primaryAction}
         secondaryActions={
-          isMobile ? (
-            narrowActions
-          ) : (
-            <>
-              <Button asChild variant="outline">
-                <Link href={accreditHref}>
-                  <IdentificationCardIcon aria-hidden="true" className="size-4" />
-                  {t("accredit")}
-                </Link>
-              </Button>
-              <DeleteAccountButton user={user} removal={removal} />
-            </>
-          )
+          hasMenu ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton label={t("moreActions")} variant="outline">
+                  <DotsThreeIcon aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {menuItems}
+                {menuItems && removal.canDelete && <DropdownMenuSeparator />}
+                {removal.canDelete && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={removal.loading || !removal.eligibility}
+                    onSelect={() => removal.setOpen(true)}
+                  >
+                    <UserMinusIcon aria-hidden="true" />
+                    {removal.label}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined
         }
       />
-      {isMobile && <RemovalAlerts removal={removal} />}
+      <RemovalAlerts removal={removal} />
+      <DeleteAccountButton user={user} removal={removal} />
+      {dialogs}
     </>
   );
 }
@@ -244,48 +204,14 @@ function RemovalAlerts({ removal }: { removal: AccountRemoval }) {
   );
 }
 
-/**
- * `dialogOnly` (narrow headers) keeps just the confirmation: the trigger
- * lives in the "More actions" menu and the alerts under the header.
- */
-function DeleteAccountButton({
-  user,
-  removal,
-  dialogOnly = false,
-}: {
-  user: UserDetail;
-  removal: AccountRemoval;
-  dialogOnly?: boolean;
-}) {
+/** The confirmation behind the record menu's removal item. */
+function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: AccountRemoval }) {
   const { t } = useLocale();
-  const { canDelete, open, setOpen, pending, loading, eligibility, eligibilityError, remove } =
-    removal;
+  const { canDelete, open, setOpen, pending, eligibility, remove } = removal;
   if (!canDelete) return null;
 
   return (
-    <div className={dialogOnly ? "contents" : "space-y-2"}>
-      {!dialogOnly && (
-        <>
-          <Button
-            variant="outline"
-            className="text-destructive"
-            disabled={loading || !eligibility}
-            onClick={() => setOpen(true)}
-          >
-            {removal.label}
-          </Button>
-          {eligibility?.requiresVenueExit && (
-            <p role="alert" className="text-destructive max-w-md text-pretty text-sm">
-              {t("accountAnonymizeExitRequired")}
-            </p>
-          )}
-          {eligibilityError && (
-            <p role="alert" className="text-destructive max-w-md text-pretty text-sm">
-              {eligibilityError}
-            </p>
-          )}
-        </>
-      )}
+    <>
       {eligibility && (
         <AlertModal
           open={open}
@@ -338,6 +264,6 @@ function DeleteAccountButton({
           )}
         </AlertModal>
       )}
-    </div>
+    </>
   );
 }

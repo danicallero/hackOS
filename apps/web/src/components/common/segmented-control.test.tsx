@@ -2,14 +2,14 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { TabBar } from "./tab-bar";
+import { SegmentedControl } from "./segmented-control";
 
 function Harness({ value }: { value: string }) {
   return createElement(
     Tabs,
     { value },
     createElement(
-      TabBar,
+      SegmentedControl,
       { "aria-label": "Sections" },
       createElement(TabsTrigger, { value: "one" }, "One"),
       createElement(TabsTrigger, { value: "two" }, "Two"),
@@ -19,7 +19,7 @@ function Harness({ value }: { value: string }) {
   );
 }
 
-describe("TabBar active tab reveal and panel crossfade", () => {
+describe("SegmentedControl active tab reveal and panel crossfade", () => {
   let container: HTMLDivElement;
   let root: Root;
   const scrollTo = vi.fn();

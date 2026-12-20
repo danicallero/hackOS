@@ -3,10 +3,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { FlagCheckeredIcon } from "@phosphor-icons/react/dist/csr/FlagCheckered";
-import { PulseIcon } from "@phosphor-icons/react/dist/csr/Pulse";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -14,7 +11,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageToolbar } from "@/components/common/page-toolbar";
-import { SectionNavigation } from "@/components/common/section-navigation";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { StatisticsExportPanel } from "@/components/exports/statistics-export-panel";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -42,9 +39,9 @@ import { StatsVisibility } from "./stats-visibility";
 import { PHASE_TOPICS, TopicSwitch } from "./topic-tabs";
 
 const PHASE_VIEWS = [
-  { phase: "before", label: "phaseBefore", icon: CalendarDotsIcon },
-  { phase: "during", label: "phaseDuring", icon: PulseIcon },
-  { phase: "after", label: "phaseAfter", icon: FlagCheckeredIcon },
+  { phase: "before", label: "phaseBefore" },
+  { phase: "during", label: "phaseDuring" },
+  { phase: "after", label: "phaseAfter" },
 ] as const;
 
 const LOGISTICS_EVENTS = [
@@ -243,12 +240,11 @@ export default function LogisticsStatsPage() {
           title={t("logisticsStats")}
           nav={
             canGeneralStats ? (
-              <SectionNavigation
+              <UnderlineNav
                 label={t("eventPhaseLabel")}
                 items={PHASE_VIEWS.map((view) => ({
                   href: `/logistics/stats?tab=${view.phase}`,
                   label: t(view.label),
-                  icon: view.icon,
                   current: view.phase === activePhase,
                 }))}
               />

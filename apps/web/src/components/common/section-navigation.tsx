@@ -1,30 +1,21 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { Icon } from "@phosphor-icons/react";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
-import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
-import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
-import { TrayIcon } from "@phosphor-icons/react/dist/csr/Tray";
 import { UserCircleIcon } from "@phosphor-icons/react/dist/csr/UserCircle";
-import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
 import type { HelperCard } from "@/app/(app)/help-desk/model";
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
 import { loadHelpers, useHelpdesk } from "@/app/(app)/help-desk/shared";
-import { ActionGroup } from "@/components/common/action-group";
 import { BackLink } from "@/components/common/back-link";
 import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { Button } from "@/components/ui/button";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,89 +40,30 @@ function ProjectsNavigation() {
   const { status, isPureApplicant, canAny, me } = useSessionContext();
   const pathname = usePathname();
   if (status !== "authenticated") return null;
-  return (
-    <ActionGroup role="navigation" aria-label={t("projects")}>
-      {!isPureApplicant && (
-        <Button asChild variant={pathname.startsWith("/my-project") ? "secondary" : "ghost"}>
-          <Link
-            href={pathname.startsWith("/my-project/") ? "/my-project?view=all" : "/my-project"}
-            aria-current={pathname.startsWith("/my-project") ? "page" : undefined}
-          >
-            <FolderSimpleIcon aria-hidden="true" />
-            {t("myProjects")}
-          </Link>
-        </Button>
-      )}
-      <Button asChild variant={pathname.startsWith("/gallery") ? "secondary" : "ghost"}>
-        <Link href="/gallery" aria-current={pathname.startsWith("/gallery") ? "page" : undefined}>
-          <ImagesIcon aria-hidden="true" />
-          {t("projectGallery")}
-        </Link>
-      </Button>
-      {(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
-        me?.isEnterpriseJudge ||
-        me?.isSponsorRep) && (
-        <Button asChild variant={pathname.startsWith("/projects") ? "secondary" : "ghost"}>
-          <Link
-            href="/projects"
-            aria-current={pathname.startsWith("/projects") ? "page" : undefined}
-          >
-            <FolderSimpleIcon aria-hidden="true" />
-            {t("manageProjects")}
-          </Link>
-        </Button>
-      )}
-    </ActionGroup>
-  );
-}
-
-/** A section's sibling views as pills beside its title (`HomeSectionHeader`'s row). */
-export function SectionNavigation({
-  label,
-  items,
-  className,
-}: {
-  label: string;
-  items: ReadonlyArray<{
-    href: string;
-    label: string;
-    icon?: Icon;
-    current: boolean;
-    count?: number;
-  }>;
-  className?: string;
-}) {
-  const list = useRef<HTMLDivElement>(null);
-  const currentHref = items.find((item) => item.current)?.href;
-  // A scrolling row (narrow screens) must not hide the view a deep link opened.
-  useEffect(() => {
-    const row = list.current;
-    if (!currentHref || !row || row.scrollWidth <= row.clientWidth) return;
-    row
-      .querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [currentHref]);
-  return (
-    <ActionGroup
-      ref={list}
-      role="navigation"
-      aria-label={label}
-      className={cn(
-        "max-w-full flex-nowrap overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden [&>*]:shrink-0",
-        className,
-      )}
-    >
-      {items.map(({ href, label, icon: Icon, current, count = 0 }) => (
-        <Button key={href} asChild variant={current ? "secondary" : "ghost"}>
-          <Link href={href} aria-current={current ? "page" : undefined}>
-            {Icon && <Icon aria-hidden="true" />}
-            {label}
-            {count > 0 && <CountChip>{count}</CountChip>}
-          </Link>
-        </Button>
-      ))}
-    </ActionGroup>
-  );
+  const items = [
+    ...(!isPureApplicant
+      ? [
+          {
+            href: pathname.startsWith("/my-project/") ? "/my-project?view=all" : "/my-project",
+            label: t("myProjects"),
+            current: pathname.startsWith("/my-project"),
+          },
+        ]
+      : []),
+    { href: "/gallery", label: t("projectGallery"), current: pathname.startsWith("/gallery") },
+    ...(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
+    me?.isEnterpriseJudge ||
+    me?.isSponsorRep
+      ? [
+          {
+            href: "/projects",
+            label: t("manageProjects"),
+            current: pathname.startsWith("/projects"),
+          },
+        ]
+      : []),
+  ];
+  return <UnderlineNav label={t("projects")} items={items} />;
 }
 
 function HomeNavigation() {
@@ -143,13 +75,11 @@ function HomeNavigation() {
     {
       href: "/event",
       label: t("eventInformation"),
-      icon: InfoIcon,
       current: pathname === "/event" || pathname.startsWith("/challenge/"),
     },
     {
       href: "/timetable",
       label: t("schedule"),
-      icon: CalendarDotsIcon,
       current: pathname === "/timetable",
     },
     ...(!isPureApplicant
@@ -157,14 +87,13 @@ function HomeNavigation() {
           {
             href: "/inbox",
             label: t("inbox"),
-            icon: TrayIcon,
             current: pathname === "/inbox",
             count: unread,
           },
         ]
       : []),
   ];
-  return <SectionNavigation label={t("home")} items={items} />;
+  return <UnderlineNav label={t("home")} items={items} />;
 }
 
 /** Shared parent headers keep the same title, width and navigation tracks on sibling routes. */
@@ -239,21 +168,38 @@ function HelpDeskClosed() {
 
 function HelpDeskNavigation() {
   const { t } = useLocale();
-  const { canAny } = useSessionContext();
+  const { can, canAny } = useSessionContext();
   const pathname = usePathname();
   const requested = useSearchParams().get("tab");
-  const tab =
-    requested && ["mine", "open", "claims"].includes(requested)
-      ? requested
-      : pathname === "/help-desk/inbox"
-        ? "open"
-        : null;
-  const suffix = tab ? `?tab=${tab}` : "";
+  const profile = useOwnHelperProfile();
   const allowed = canAny(
     CAPABILITIES.HELPDESK_REQUEST,
     CAPABILITIES.HELPDESK_OFFER,
     CAPABILITIES.HELPDESK_COVERAGE,
   );
+  const canRequest = can(CAPABILITIES.HELPDESK_REQUEST);
+  const helper = can(CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible === true;
+  // H64-H66: helping and asking are the request list's two views, beside the team.
+  const onRequests =
+    pathname === "/help-desk" ||
+    pathname.startsWith("/help-desk/requests") ||
+    pathname === "/help-desk/inbox";
+  const requestedView =
+    requested === "mine"
+      ? "mine"
+      : requested && ["help", "open", "claims", "assigned"].includes(requested)
+        ? "help"
+        : null;
+  const requestView =
+    requestedView === "mine" && canRequest
+      ? "mine"
+      : requestedView === "help" && helper
+        ? "help"
+        : pathname === "/help-desk/requests" && canRequest
+          ? "mine"
+          : helper
+            ? "help"
+            : "mine";
   const directory = useHelpdesk<{ helpers: HelperCard[] }>(
     ["helpers"],
     "/api/helpdesk/helpers",
@@ -263,51 +209,49 @@ function HelpDeskNavigation() {
   const available = directory.data?.helpers.filter((helper) => helper.availableNow).length ?? 0;
   const items = [
     {
-      href: "/help-desk",
-      label: t("helpDeskAllRequests"),
-      icon: TrayIcon,
-      visible: canAny(CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER),
-      active:
-        pathname === "/help-desk" ||
-        pathname.startsWith("/help-desk/requests") ||
-        pathname === "/help-desk/inbox",
+      href: "/help-desk?tab=help",
+      label: t("helpDeskHelpView"),
+      visible: helper,
+      active: onRequests && requestView === "help",
+    },
+    {
+      href: "/help-desk?tab=mine",
+      label: t(helper ? "helpDeskRequests" : "helpDeskAllRequests"),
+      visible: canRequest,
+      active: onRequests && requestView === "mine",
     },
     {
       href: "/help-desk/helpers",
       label: t("helpDeskHelpers"),
-      icon: UsersThreeIcon,
       visible: allowed,
       active: pathname.startsWith("/help-desk/helpers"),
     },
   ];
   return (
-    <ActionGroup role="navigation" aria-label={t("helpDeskTitle")}>
-      {items
+    <UnderlineNav
+      label={t("helpDeskTitle")}
+      items={items
         .filter((item) => item.visible)
-        .map(({ href, label, icon: Icon, active }) => (
-          <Button key={href} asChild variant={active ? "secondary" : "ghost"}>
-            <Link href={`${href}${suffix}`} aria-current={active ? "page" : undefined}>
-              <Icon aria-hidden="true" />
-              {label}
-              {href === "/help-desk/helpers" && directory.data ? (
-                <CountChip title={t("helpDeskAvailableCount", { count: available })}>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      available > 0 ? "bg-success" : "bg-muted-foreground/50",
-                    )}
-                  />
-                  <span aria-hidden="true">{available}</span>
-                  <span className="sr-only">
-                    {t("helpDeskAvailableCount", { count: available })}
-                  </span>
-                </CountChip>
-              ) : null}
-            </Link>
-          </Button>
-        ))}
-    </ActionGroup>
+        .map(({ href, label, active }) => ({
+          href,
+          label,
+          current: active,
+          badge:
+            href === "/help-desk/helpers" && directory.data ? (
+              <CountChip title={t("helpDeskAvailableCount", { count: available })}>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    available > 0 ? "bg-success" : "bg-muted-foreground/50",
+                  )}
+                />
+                <span aria-hidden="true">{available}</span>
+                <span className="sr-only">{t("helpDeskAvailableCount", { count: available })}</span>
+              </CountChip>
+            ) : undefined,
+        }))}
+    />
   );
 }
 

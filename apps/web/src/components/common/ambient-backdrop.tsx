@@ -22,7 +22,7 @@ export interface Ambient {
  * shape survives, under a veil of the page color strong enough for AA text
  * contrast, cross-fading when the visible image changes (instant under reduced
  * motion). It spans the window from its top to the bottom of the hero, behind
- * the floating sidebar, and scrolls with the hero, so text after the hero never
+ * the sidebar, and scrolls with the hero, so text after the hero never
  * sits on color. Place it as the first child of a positioned hero.
  */
 export function AmbientBackdrop({ urls, active, activeDark, crossOrigin }: Ambient) {

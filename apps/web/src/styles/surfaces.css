@@ -67,7 +67,7 @@ body {
   background-color: var(--card);
 }
 
-/* Tinted heroes sit behind the floating sidebar too (H47, H48). */
+/* Tinted heroes reach under the sidebar too (H47, H48). */
 body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
   background-color: color-mix(in srgb, var(--sidebar) 78%, transparent);
   backdrop-filter: blur(24px);
@@ -90,7 +90,7 @@ body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
   }
 }
 
-/* On phones the back link shares the row with the floating sidebar button. */
+/* On phones the back link shares the row with the sidebar button. */
 [data-hero-bleed] [data-back-link] {
   min-height: 2.5rem;
 }

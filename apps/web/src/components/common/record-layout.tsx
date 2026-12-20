@@ -1,0 +1,69 @@
+"use client";
+
+import { Children, isValidElement, type ReactNode } from "react";
+import { PageLayout } from "@/components/common/page-layout";
+import { cn } from "@/lib/utils";
+
+/**
+ * 3–5 facts under a record's title (docs/ui-standard.md §1, T2): spacing
+ * separates them, never a "·". Empty facts are dropped.
+ */
+export function KeyFacts({ children, className }: { children: ReactNode; className?: string }) {
+  const facts = Children.toArray(children).filter((fact) => fact !== "");
+  if (facts.length === 0) return null;
+  return (
+    <ul
+      className={cn(
+        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] leading-5",
+        className,
+      )}
+    >
+      {facts.map((fact) => (
+        <li
+          key={isValidElement(fact) ? fact.key : String(fact)}
+          className="flex min-w-0 items-center gap-1.5 wrap-anywhere [&_svg]:size-3.5"
+        >
+          {fact}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * T2 Record (docs/ui-standard.md §1): header, views, then a main column
+ * (max 760) beside a sticky 300 px properties panel. Below `lg` the panel
+ * goes on top, where `PropertyList` folds to three pairs.
+ */
+export function RecordLayout({
+  header,
+  views,
+  aside,
+  children,
+}: {
+  header: ReactNode;
+  views?: ReactNode;
+  /** The `PropertyList` panel; omit for records with nothing to list. */
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <PageLayout>
+      <div className="space-y-3">
+        {header}
+        {views}
+      </div>
+      <div
+        className={cn(
+          "grid min-w-0 items-start gap-(--page-section-gap)",
+          aside && "lg:grid-cols-[minmax(0,760px)_300px] lg:gap-10",
+        )}
+      >
+        {aside && <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last">{aside}</aside>}
+        <div className={cn("min-w-0 space-y-(--page-section-gap)", !aside && "max-w-[760px]")}>
+          {children}
+        </div>
+      </div>
+    </PageLayout>
+  );
+}
