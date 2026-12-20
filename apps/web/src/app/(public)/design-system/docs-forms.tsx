@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
 import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
@@ -86,9 +86,9 @@ export const INPUT_DOC: ComponentDoc = {
   variants: <InputSizes />,
   states: <InputStates />,
   props: [
-    { name: "size", type: union(INPUT_SIZES), default: '"default"' },
-    { name: "aria-invalid", type: "boolean" },
-    { name: "disabled", type: "boolean", default: "false" },
+    { name: "size", type: union(INPUT_SIZES), default: '"default"', description: "dsPropInputSize" },
+    { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
+    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
   guidelines: [
     {
@@ -139,10 +139,10 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "value / onChange", type: "Record<es | gl | en, string>" },
-    { name: "multiline", type: "boolean", default: "false" },
-    { name: "initialLanguage", type: "es | gl | en", default: "es" },
-    { name: "invalid / disabled", type: "boolean" },
+    { name: "value / onChange", type: "Record<es | gl | en, string>", description: "dsPropLocalizedFieldValueOnchange" },
+    { name: "multiline", type: "boolean", default: "false", description: "dsPropLocalizedFieldMultiline" },
+    { name: "initialLanguage", type: "es | gl | en", default: "es", description: "dsPropLocalizedFieldInitiallanguage" },
+    { name: "invalid / disabled", type: "boolean", description: "dsPropLocalizedFieldInvalidDisabled" },
   ],
   guidelines: [{ do: { text: "dsDocLocalizedDo1" }, dont: { text: "dsDocLocalizedDont1" } }],
 };
@@ -157,9 +157,9 @@ export const TEXTAREA_DOC: ComponentDoc = {
   ),
   states: <TextareaStates />,
   props: [
-    { name: "rows", type: "number" },
-    { name: "aria-invalid", type: "boolean" },
-    { name: "disabled", type: "boolean", default: "false" },
+    { name: "rows", type: "number", description: "dsPropTextareaRows" },
+    { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
+    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
 };
 
@@ -201,9 +201,9 @@ export const SELECT_DOC: ComponentDoc = {
   ),
   states: <SelectStates />,
   props: [
-    { name: "value / defaultValue", type: "string" },
-    { name: "onValueChange", type: "(value: string) => void" },
-    { name: "SelectTrigger size", type: '"default" | "lg"', default: '"default"' },
+    { name: "value / defaultValue", type: "string", description: "dsPropSelectValueDefaultvalue" },
+    { name: "onValueChange", type: "(value: string) => void", description: "dsPropSelectOnvaluechange" },
+    { name: "SelectTrigger size", type: '"default" | "lg"', default: '"default"', description: "dsPropSelectSelecttriggerSize" },
   ],
   guidelines: [{ do: { text: "dsDocSelectDo1" }, dont: { text: "dsDocSelectDont1" } }],
 };
@@ -235,10 +235,10 @@ export const CHECKBOX_DOC: ComponentDoc = {
   ),
   states: <CheckboxStates />,
   props: [
-    { name: "checked / defaultChecked", type: 'boolean | "indeterminate"' },
-    { name: "onCheckedChange", type: "(checked) => void" },
-    { name: "aria-invalid", type: "boolean" },
-    { name: "disabled", type: "boolean", default: "false" },
+    { name: "checked / defaultChecked", type: 'boolean | "indeterminate"', description: "dsPropCheckboxCheckedDefaultchecked" },
+    { name: "onCheckedChange", type: "(checked) => void", description: "dsPropCheckboxOncheckedchange" },
+    { name: "aria-invalid", type: "boolean", description: "dsPropInvalid" },
+    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
 };
 
@@ -269,9 +269,9 @@ export const SWITCH_DOC: ComponentDoc = {
   ),
   states: <SwitchStates />,
   props: [
-    { name: "checked / defaultChecked", type: "boolean" },
-    { name: "onCheckedChange", type: "(checked: boolean) => void" },
-    { name: "disabled", type: "boolean", default: "false" },
+    { name: "checked / defaultChecked", type: "boolean", description: "dsPropSwitchCheckedDefaultchecked" },
+    { name: "onCheckedChange", type: "(checked: boolean) => void", description: "dsPropSwitchOncheckedchange" },
+    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
   guidelines: [{ do: { text: "dsDocSwitchDo1" }, dont: { text: "dsDocSwitchDont1" } }],
 };
@@ -309,47 +309,13 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string (required)" },
-    { name: "items", type: "UnderlineNavLink[] | UnderlineNavTab[]" },
-    { name: "value / onValueChange", type: "in-page tabs only" },
-    { name: "item.count", type: "number" },
-    { name: "item.unsaved", type: "boolean" },
+    { name: "label", type: "string (required)", description: "dsPropUnderlineNavLabel", required: true },
+    { name: "items", type: "UnderlineNavLink[] | UnderlineNavTab[]", description: "dsPropUnderlineNavItems" },
+    { name: "value / onValueChange", type: "in-page tabs only", description: "dsPropUnderlineNavValueOnvaluechange" },
+    { name: "item.count", type: "number", description: "dsPropUnderlineNavItemCount" },
+    { name: "item.unsaved", type: "boolean", description: "dsPropUnderlineNavItemUnsaved" },
   ],
   guidelines: [{ do: { text: "dsDocUnderlineNavDo1" }, dont: { text: "dsDocUnderlineNavDont1" } }],
-};
-
-function TabsDemo() {
-  const { t } = useLocale();
-  return (
-    <Tabs defaultValue="one">
-      <TabsList>
-        <TabsTrigger value="one">{t("designSystemViewIndex")}</TabsTrigger>
-        <TabsTrigger value="two">{t("designSystemViewRecord")}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="one" className="pt-3 text-sm">
-        {t("designSystemViewIndex")}
-      </TabsContent>
-      <TabsContent value="two" className="pt-3 text-sm">
-        {t("designSystemViewRecord")}
-      </TabsContent>
-    </Tabs>
-  );
-}
-
-export const TABS_DOC: ComponentDoc = {
-  purpose: "dsDocTabsPurpose",
-  accessibility: "dsDocTabsA11y",
-  preview: (
-    <Preview className="block">
-      <TabsDemo />
-    </Preview>
-  ),
-  props: [
-    { name: "value / defaultValue", type: "string" },
-    { name: "TabsTrigger value", type: "string (required)" },
-    { name: "TabsContent value", type: "string (required)" },
-  ],
-  guidelines: [{ do: { text: "dsDocTabsDo1" }, dont: { text: "dsDocTabsDont1" } }],
 };
 
 function SegmentedDemo() {
@@ -377,9 +343,9 @@ export const SEGMENTED_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string (required)" },
-    { name: "value / onValueChange", type: "string (required)" },
-    { name: "items", type: "{ value, label }[] (2–4)" },
+    { name: "label", type: "string (required)", description: "dsPropSegmentedLabel", required: true },
+    { name: "value / onValueChange", type: "string (required)", description: "dsPropSegmentedValueOnvaluechange", required: true },
+    { name: "items", type: "{ value, label }[] (2–4)", description: "dsPropSegmentedItems" },
   ],
   guidelines: [
     { do: { text: "dsDocSegmentedControlDo1" }, dont: { text: "dsDocSegmentedControlDont1" } },

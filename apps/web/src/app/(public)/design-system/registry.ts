@@ -51,7 +51,6 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("checkbox", "Checkbox"),
   component("switch", "Switch"),
   component("underline-nav", "UnderlineNav"),
-  component("tabs", "Tabs"),
   component("segmented-control", "SegmentedControl"),
   component("modal", "Modal"),
   component("alert-modal", "AlertModal"),

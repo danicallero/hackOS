@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
@@ -11,6 +12,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { DESIGN_SYSTEM_ENTRIES } from "./registry";
+import { designSystemHref } from "./samples";
+
+function entryNameOf(id: string) {
+  const entry = DESIGN_SYSTEM_ENTRIES.find((item) => item.id === id);
+  return entry?.name ?? id;
+}
 
 /** Re-reads every live value when the theme class on <html> changes. */
 function subscribeTheme(notify: () => void) {
@@ -128,25 +136,47 @@ export interface PropRow {
   name: string;
   type: string;
   default?: string;
+  description: MessageKey;
+  required?: boolean;
 }
 
-/** Props of a component, with their values taken from typed constants beside the component. */
-export function PropsTable({ rows }: { rows: readonly PropRow[] }) {
+function PropsRows({ rows }: { rows: readonly PropRow[] }) {
+  const { t } = useLocale();
   return (
-    <TokenTable columns={["designSystemColProp", "designSystemColType", "designSystemColDefault"]}>
+    <TokenTable
+      columns={[
+        "designSystemColProp",
+        "designSystemColType",
+        "designSystemColDefault",
+        "designSystemColDescription",
+      ]}
+    >
       {rows.map((row) => (
         <TableRow key={row.name}>
-          <TableCell>
+          <TableCell className="align-top">
             <Code>{row.name}</Code>
+            {row.required && (
+              <span className="type-meta ml-2 text-destructive">{t("designSystemRequired")}</span>
+            )}
           </TableCell>
-          <TableCell>
+          <TableCell className="align-top">
             <Code>{row.type}</Code>
           </TableCell>
-          <TableCell>{row.default ? <Code>{row.default}</Code> : "—"}</TableCell>
+          <TableCell className="align-top">
+            {row.default ? <Code>{row.default}</Code> : "—"}
+          </TableCell>
+          <TableCell className="min-w-56 align-top whitespace-normal text-pretty">
+            {t(row.description)}
+          </TableCell>
         </TableRow>
       ))}
     </TokenTable>
   );
+}
+
+/** Props of a component, with their values taken from typed constants beside the component. */
+export function PropsTable({ rows }: { rows: readonly PropRow[] }) {
+  return <PropsRows rows={rows} />;
 }
 
 /** A live preview on the page canvas. */
@@ -207,6 +237,7 @@ export const DOC_SECTIONS = {
   props: "designSystemSecProps",
   guidelines: "designSystemSecGuidelines",
   accessibility: "designSystemSecAccessibility",
+  related: "designSystemSecRelated",
 } as const satisfies Record<string, MessageKey>;
 
 export type DocSectionId = keyof typeof DOC_SECTIONS;
@@ -241,11 +272,23 @@ export function MatrixRow({ label, children }: { label: string; children: ReactN
   );
 }
 
+export interface VariantNote {
+  /** The prop value, shown as code. */
+  label: string;
+  text: MessageKey;
+}
+
 export interface ComponentDoc {
-  /** One line saying what the component is for. */
+  /** "<Name> is used to …": one sentence, present tense. */
   purpose: MessageKey;
+  /** What to use it for and what to use instead, naming the alternative. */
+  usage?: MessageKey;
   accessibility: MessageKey;
   preview: ReactNode;
+  /** One bullet per value, above the live variants. */
+  variantNotes?: readonly VariantNote[];
+  /** Registry ids of the components this one is used with or replaced by. */
+  related?: readonly string[];
   variants?: ReactNode;
   states?: ReactNode;
   props: readonly PropRow[];
@@ -256,11 +299,13 @@ export interface ComponentDoc {
 export function ComponentPage({ doc }: { doc: ComponentDoc }) {
   return (
     <div className="space-y-8">
+      {doc.usage && <UsageNote text={doc.usage} />}
       <DocSection id="preview" title={DOC_SECTIONS.preview}>
         {doc.preview}
       </DocSection>
       {doc.variants && (
         <DocSection id="variants" title={DOC_SECTIONS.variants}>
+          {doc.variantNotes && <VariantList notes={doc.variantNotes} />}
           {doc.variants}
         </DocSection>
       )}
@@ -280,7 +325,44 @@ export function ComponentPage({ doc }: { doc: ComponentDoc }) {
       <DocSection id="accessibility" title={DOC_SECTIONS.accessibility}>
         <AccessibilityNote text={doc.accessibility} />
       </DocSection>
+      {doc.related && doc.related.length > 0 && (
+        <DocSection id="related" title={DOC_SECTIONS.related}>
+          <RelatedList ids={doc.related} />
+        </DocSection>
+      )}
     </div>
+  );
+}
+
+function UsageNote({ text }: { text: MessageKey }) {
+  const { t } = useLocale();
+  return <p className="max-w-prose text-pretty">{t(text)}</p>;
+}
+
+function VariantList({ notes }: { notes: readonly VariantNote[] }) {
+  const { t } = useLocale();
+  return (
+    <ul className="max-w-prose list-disc space-y-1 pl-5">
+      {notes.map((note) => (
+        <li key={note.label}>
+          <Code>{note.label}</Code>: {t(note.text)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RelatedList({ ids }: { ids: readonly string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+      {ids.map((id) => (
+        <li key={id}>
+          <Link href={designSystemHref(id)} className="underline underline-offset-4">
+            {entryNameOf(id)}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -298,5 +380,6 @@ export function sectionsOf(doc: ComponentDoc): DocSectionId[] {
     "props",
     ...(doc.guidelines ? (["guidelines"] as const) : []),
     "accessibility",
+    ...(doc.related?.length ? (["related"] as const) : []),
   ];
 }

@@ -248,6 +248,6 @@ In `apps/web/src/app` and domain components:
 - `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in
   `DataTable` cells (except `TimeGrid` and the RSVP matrix); "Select a …"
   placeholders in split views.
-- Any view switcher but `UnderlineNav`: `SectionNavigation`, bare `TabsList`,
+- Any view switcher but `UnderlineNav`: `SectionNavigation`,
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.

@@ -22,7 +22,6 @@ import {
   SEGMENTED_DOC,
   SELECT_DOC,
   SWITCH_DOC,
-  TABS_DOC,
   TEXTAREA_DOC,
   UNDERLINE_NAV_DOC,
 } from "./docs-forms";
@@ -66,7 +65,6 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   checkbox: CHECKBOX_DOC,
   switch: SWITCH_DOC,
   "underline-nav": UNDERLINE_NAV_DOC,
-  tabs: TABS_DOC,
   "segmented-control": SEGMENTED_DOC,
   modal: MODAL_DOC,
   "alert-modal": ALERT_MODAL_DOC,

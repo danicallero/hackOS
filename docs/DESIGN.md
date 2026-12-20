@@ -922,7 +922,7 @@ anything else.
 | Communicate entity status | `StatusBadge` with a `tone` and its dot, or an `icon` replacing the dot (queue states: `QueueStatusBadge`); `StatusDot` is the shared quiet dot/label presentation. Neither needs a pill or outline. | Colored prose, custom pills, badges for static metadata |
 | A dashboard metric | `KpiStrip` (each figure links to its filtered list); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
 | Comparative data, sorting, bulk selection | `DataTable<T>` | Custom table markup |
-| Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills, a `SegmentedControl` or bare `TabsList` |
+| Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills or a `SegmentedControl` |
 | Another representation of the same data (Table, Calendar) | `SegmentedControl`, 2–4 options at the toolbar's end | Navigation, on/off settings |
 | A group of adjacent actions | `ActionGroup` (wraps with the shared 8 px gap) | Repeated per-page flex/gap wrappers with divergent wrapping |
 | An icon-only action | `IconButton` (localized `label`, token-backed hit area) | A bare `<button>` or `Button` with a hand-written `size-*` override |

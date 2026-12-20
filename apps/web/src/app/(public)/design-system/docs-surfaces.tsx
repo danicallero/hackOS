@@ -24,12 +24,12 @@ export const MODAL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)" },
-    { name: "size", type: union(MODAL_SIZES), default: '"md"' },
-    { name: "open / onOpenChange", type: "controlled" },
-    { name: "trigger", type: "ReactNode" },
-    { name: "footer", type: "ReactNode" },
-    { name: "icon", type: "Icon" },
+    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    { name: "size", type: union(MODAL_SIZES), default: '"md"', description: "dsPropModalSize" },
+    { name: "open / onOpenChange", type: "controlled", description: "dsPropModalOpenOnopenchange" },
+    { name: "trigger", type: "ReactNode", description: "dsPropModalTrigger" },
+    { name: "footer", type: "ReactNode", description: "dsPropModalFooter" },
+    { name: "icon", type: "Icon", description: "dsPropModalIcon" },
   ],
   guidelines: [{ do: { text: "dsDocModalDo1" }, dont: { text: "dsDocModalDont1" } }],
 };
@@ -43,12 +43,12 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title / description", type: "string (required)" },
-    { name: "cancelLabel / confirmLabel", type: "string (required)" },
-    { name: "onConfirm", type: "() => void (required)" },
-    { name: "destructive", type: "boolean", default: "false" },
-    { name: "pending", type: "boolean", default: "false" },
-    { name: "reverseActions", type: "boolean", default: "false" },
+    { name: "title / description", type: "string (required)", description: "dsPropAlertModalTitleDescription", required: true },
+    { name: "cancelLabel / confirmLabel", type: "string (required)", description: "dsPropAlertModalCancellabelConfirmlabel", required: true },
+    { name: "onConfirm", type: "() => void (required)", description: "dsPropAlertModalOnconfirm", required: true },
+    { name: "destructive", type: "boolean", default: "false", description: "dsPropAlertModalDestructive" },
+    { name: "pending", type: "boolean", default: "false", description: "dsPropAlertModalPending" },
+    { name: "reverseActions", type: "boolean", default: "false", description: "dsPropAlertModalReverseactions" },
   ],
   guidelines: [{ do: { text: "dsDocAlertModalDo1" }, dont: { text: "dsDocAlertModalDont1" } }],
 };
@@ -62,10 +62,10 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)" },
-    { name: "size", type: union(EDITOR_SIZES), default: '"default"' },
-    { name: "open / onOpenChange", type: "controlled (required)" },
-    { name: "footer", type: "ReactNode" },
+    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    { name: "size", type: union(EDITOR_SIZES), default: '"default"', description: "dsPropSidePanelSize" },
+    { name: "open / onOpenChange", type: "controlled (required)", description: "dsPropSidePanelOpenOnopenchange", required: true },
+    { name: "footer", type: "ReactNode", description: "dsPropSidePanelFooter" },
   ],
   guidelines: [
     { do: { text: "dsDocSidePanelEditorDo1" }, dont: { text: "dsDocSidePanelEditorDont1" } },
@@ -105,12 +105,12 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)" },
-    { name: "description", type: "string" },
-    { name: "action", type: "ReactNode" },
-    { name: "inline", type: "boolean", default: "false" },
-    { name: "align", type: '"start" | "center"', default: '"start"' },
-    { name: "art", type: "EmptyArtKind" },
+    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
+    { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
+    { name: "inline", type: "boolean", default: "false", description: "dsPropEmptyStateInline" },
+    { name: "align", type: '"start" | "center"', default: '"start"', description: "dsPropEmptyStateAlign" },
+    { name: "art", type: "EmptyArtKind", description: "dsPropEmptyStateArt" },
   ],
   guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
 };
@@ -150,7 +150,7 @@ export const SKELETON_DOC: ComponentDoc = {
       <ErrorState />
     </Preview>
   ),
-  props: [{ name: "className", type: "string (sets the shape)" }],
+  props: [{ name: "className", type: "string (sets the shape)", description: "dsPropSkeletonClassname" }],
   guidelines: [{ do: { text: "dsDocSkeletonDo1" }, dont: { text: "dsDocSkeletonDont1" } }],
 };
 
@@ -177,9 +177,9 @@ export const TOOLTIP_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "TooltipTrigger asChild", type: "boolean" },
-    { name: "TooltipContent side", type: '"top" | "right" | "bottom" | "left"', default: '"top"' },
-    { name: "delayDuration", type: "number", default: "500" },
+    { name: "TooltipTrigger asChild", type: "boolean", description: "dsPropTooltipTooltiptriggerAschild" },
+    { name: "TooltipContent side", type: '"top" | "right" | "bottom" | "left"', default: '"top"', description: "dsPropTooltipTooltipcontentSide" },
+    { name: "delayDuration", type: "number", default: "500", description: "dsPropTooltipDelayduration" },
   ],
   guidelines: [{ do: { text: "dsDocTooltipDo1" }, dont: { text: "dsDocTooltipDont1" } }],
 };
@@ -193,9 +193,9 @@ export const TOAST_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "toast.success / info / error", type: "(title, options?) => void" },
-    { name: "options.description", type: "string" },
-    { name: "options.action", type: "{ label, onClick }" },
+    { name: "toast.success / info / error", type: "(title, options?) => void", description: "dsPropToastToastSuccessInfoError" },
+    { name: "options.description", type: "string", description: "dsPropToastOptionsDescription" },
+    { name: "options.action", type: "{ label, onClick }", description: "dsPropToastOptionsAction" },
   ],
   guidelines: [{ do: { text: "dsDocToastDo1" }, dont: { text: "dsDocToastDont1" } }],
 };
@@ -227,10 +227,10 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)" },
-    { name: "action", type: "ReactNode" },
-    { name: "anchor", type: "string" },
-    { name: "prominent", type: "boolean", default: "false" },
+    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    { name: "action", type: "ReactNode", description: "dsPropPageSectionAction" },
+    { name: "anchor", type: "string", description: "dsPropPageSectionAnchor" },
+    { name: "prominent", type: "boolean", default: "false", description: "dsPropPageSectionProminent" },
   ],
   guidelines: [{ do: { text: "dsDocPageSectionDo1" }, dont: { text: "dsDocPageSectionDont1" } }],
 };
@@ -262,9 +262,9 @@ export const SURFACE_DOC: ComponentDoc = {
   ),
   variants: <SurfaceSamples />,
   props: [
-    { name: "padding", type: union(SURFACE_PADDINGS), default: '"default"' },
-    { name: "Section", type: "<section> landmark" },
-    { name: "Surface", type: "<div>" },
+    { name: "padding", type: union(SURFACE_PADDINGS), default: '"default"', description: "dsPropSurfacePadding" },
+    { name: "Section", type: "<section> landmark", description: "dsPropSurfaceSection" },
+    { name: "Surface", type: "<div>", description: "dsPropSurfaceSurface" },
   ],
   guidelines: [{ do: { text: "dsDocSurfaceDo1" }, dont: { text: "dsDocSurfaceDont1" } }],
 };

@@ -61,11 +61,11 @@ export const BUTTON_DOC: ComponentDoc = {
   variants: <ButtonMatrix />,
   states: <ButtonStateMatrix />,
   props: [
-    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"' },
-    { name: "size", type: union(BUTTON_SIZES), default: '"default"' },
-    { name: "loading", type: "boolean", default: "false" },
-    { name: "disabled", type: "boolean", default: "false" },
-    { name: "asChild", type: "boolean", default: "false" },
+    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"', description: "dsPropVariant" },
+    { name: "size", type: union(BUTTON_SIZES), default: '"default"', description: "dsPropSize" },
+    { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
+    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    { name: "asChild", type: "boolean", default: "false", description: "dsPropAsChild" },
   ],
   guidelines: [
     {
@@ -140,11 +140,11 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
   variants: <IconButtonMatrix />,
   states: <IconButtonStates />,
   props: [
-    { name: "label", type: "string (required)" },
-    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"' },
-    { name: "size", type: '"icon" | "icon-xs"', default: '"icon"' },
-    { name: "loading", type: "boolean", default: "false" },
-    { name: "asChild", type: "boolean", default: "false" },
+    { name: "label", type: "string (required)", description: "dsPropIconButtonLabel", required: true },
+    { name: "variant", type: union(BUTTON_VARIANTS), default: '"default"', description: "dsPropVariant" },
+    { name: "size", type: '"icon" | "icon-xs"', default: '"icon"', description: "dsPropSize" },
+    { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
+    { name: "asChild", type: "boolean", default: "false", description: "dsPropAsChild" },
   ],
   guidelines: [{ do: { text: "dsDocIconButtonDo1" }, dont: { text: "dsDocIconButtonDont1" } }],
 };
@@ -176,9 +176,9 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "tone", type: union(TONES), default: '"neutral"' },
-    { name: "icon", type: "ReactNode" },
-    { name: "children", type: "ReactNode (required)" },
+    { name: "tone", type: union(TONES), default: '"neutral"', description: "dsPropStatusBadgeTone" },
+    { name: "icon", type: "ReactNode", description: "dsPropStatusBadgeIcon" },
+    { name: "children", type: "ReactNode (required)", description: "dsPropChildren", required: true },
   ],
   guidelines: [
     {
@@ -210,8 +210,8 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "children", type: "ReactNode (required)" },
-    { name: "className", type: "string" },
+    { name: "children", type: "ReactNode (required)", description: "dsPropCountChipChildren", required: true },
+    { name: "className", type: "string", description: "dsPropClassName" },
   ],
 };
 
@@ -234,9 +234,9 @@ export const ALERT_DOC: ComponentDoc = {
   accessibility: "dsDocAlertA11y",
   preview: <AlertSamples />,
   props: [
-    { name: "variant", type: union(ALERT_VARIANTS), default: '"default"' },
-    { name: "AlertTitle", type: "component" },
-    { name: "AlertDescription", type: "component" },
+    { name: "variant", type: union(ALERT_VARIANTS), default: '"default"', description: "dsPropVariant" },
+    { name: "AlertTitle", type: "component", description: "dsPropAlertAlerttitle" },
+    { name: "AlertDescription", type: "component", description: "dsPropAlertAlertdescription" },
   ],
   guidelines: [{ do: { text: "dsDocAlertDo1" }, dont: { text: "dsDocAlertDont1" } }],
 };
