@@ -80,7 +80,15 @@ describe("company booth status (H44, #935)", () => {
     await render(
       company({
         challenges: [{ id: 12, title: "Best AI", summary: "Ship something smart." }],
-        representatives: [{ userId: 5, name: "Laura Domínguez", avatarUrl: null }],
+        representatives: [
+          {
+            userId: 5,
+            name: "Laura Domínguez",
+            firstName: "Laura",
+            surname: "Domínguez",
+            avatarUrl: null,
+          },
+        ],
       }),
     );
     expect(node.querySelector("a[href='/challenge/12']")?.textContent).toContain("Best AI");
