@@ -100,6 +100,8 @@ buttons are outline, never primary.
   "No X".
 - A column whose value is the same on every row is hidden by default; that
   value becomes a filter or a view (`hideConstantColumns`, `attribute`).
+- A column blank on every row is always hidden (`emptyColumnIds`), except the
+  first column and one with a total.
 - At most 6 columns by default; the rest go in `Columns`.
 - Sort: the header cell is a button cycling asc → desc → default. The arrow
   shows only on the active column, other columns hint on hover. `aria-sort`,

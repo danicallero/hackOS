@@ -227,7 +227,9 @@ personal area, right after Home (`withOwnCompany`), and leaves the Companies
 workspace (`isOwnCompanyMoved`), in the sidebar and in quick search. Home's
 **For you** adds a row for that company while it has pending items, with the
 nearest deadline, linking to its page. A representative of several companies
-keeps **Enterprises**, which lists their companies; see
+gets the same place in the navigation: **My enterprises**, right after Home,
+opening `/enterprises`, which lists their companies (`useOwnCompanies` gives
+`"several"`); see
 [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
 A representative does not see the personal **Projects** entry unless they are
 also building a project, nor **My applications** unless they have an

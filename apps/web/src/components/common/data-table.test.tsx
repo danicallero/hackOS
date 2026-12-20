@@ -2,7 +2,14 @@ import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Column, constantColumnIds, DataTable, nextSort, sortRows } from "./data-table";
+import {
+  type Column,
+  constantColumnIds,
+  DataTable,
+  emptyColumnIds,
+  nextSort,
+  sortRows,
+} from "./data-table";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -778,6 +785,61 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
     expect(headers()).not.toContain("Group");
     expect(headers()).toContain("Status");
     expect(headers()).toContain("Joined");
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
+describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
+  type Repo = {
+    name: string;
+    commits?: number;
+    prs: number | null;
+    topics: string[];
+    total: number;
+  };
+  const repos: Repo[] = [
+    { name: "EcoRoute", prs: null, topics: [], total: 0 },
+    { name: "SafeWalk", prs: null, topics: [], total: 0 },
+  ];
+  const repoColumns: Column<Repo>[] = [
+    { id: "name", header: "Name", cell: () => null },
+    { id: "commits", header: "Commits", cell: (r) => r.commits },
+    { id: "prs", header: "Pull requests", cell: (r) => r.prs },
+    { id: "topics", header: "Topics", cell: (r) => r.topics.map((topic) => topic) },
+    { id: "total", header: "Total", cell: (r) => r.total },
+    { id: "sum", header: "Sum", cell: () => null, footer: "0" },
+    {
+      id: "notes",
+      header: "Notes",
+      cell: () => <span className="block truncate">{""}</span>,
+      attribute: () => "",
+    },
+  ];
+
+  it("finds the columns blank on every row, by their attribute when the cell wraps it", () => {
+    expect(emptyColumnIds(repoColumns, repos).has("total")).toBe(false);
+    expect([...emptyColumnIds(repoColumns, repos)]).toEqual(["commits", "prs", "topics", "notes"]);
+  });
+
+  it("keeps a column as soon as one row has a value, and every column with no rows", () => {
+    expect(
+      emptyColumnIds(repoColumns, [...repos, { ...repos[0], commits: 3 }]).has("commits"),
+    ).toBe(false);
+    expect(emptyColumnIds(repoColumns, []).size).toBe(0);
+  });
+
+  it("drops the blank columns from the table without being asked", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() =>
+      root.render(<DataTable columns={repoColumns} data={repos} getRowId={(r) => r.name} />),
+    );
+    const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(headers).not.toContain("Commits");
+    expect(headers).not.toContain("Pull requests");
+    expect(headers).toContain("Total");
     act(() => root.unmount());
     container.remove();
   });

@@ -236,29 +236,32 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       {notice}
       {failure ?? (
         <div className="space-y-4">
-          <ListToolbar
-            search={{
-              id: `${id}-search`,
-              label: searchLabel,
-              value: query,
-              onValueChange: setQuery,
-            }}
-            filters={[...filters, ...companyFilters]}
-            actions={
-              <div className="flex items-center justify-end gap-2">
-                <span
-                  role="status"
-                  aria-live="polite"
-                  className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
-                >
-                  {hasFilters &&
-                    t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
-                </span>
-                {!header && actions}
-                {!header && addButton}
-              </div>
-            }
-          />
+          {/* A first-time empty replaces the toolbar too (docs/ui-standard.md §3). */}
+          {(!header || table.loading || allRows.length > 0) && (
+            <ListToolbar
+              search={{
+                id: `${id}-search`,
+                label: searchLabel,
+                value: query,
+                onValueChange: setQuery,
+              }}
+              filters={[...filters, ...companyFilters]}
+              actions={
+                <div className="flex items-center justify-end gap-2">
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
+                  >
+                    {hasFilters &&
+                      t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
+                  </span>
+                  {!header && actions}
+                  {!header && addButton}
+                </div>
+              }
+            />
+          )}
           <DataTable
             columns={tableColumns}
             data={rows}

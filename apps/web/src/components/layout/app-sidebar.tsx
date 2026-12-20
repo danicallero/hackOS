@@ -25,7 +25,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
-import { useOwnCompanyId } from "@/hooks/use-own-company-id";
+import { useOwnCompanies } from "@/hooks/use-own-company-id";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { warmRoute } from "@/lib/list-resources";
@@ -244,7 +244,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useLocale();
   const isVisible = useNavVisibility();
-  const ownCompanyId = useOwnCompanyId();
+  const ownCompanies = useOwnCompanies();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
   const userId = useSessionContext().me?.id ?? null;
@@ -261,10 +261,10 @@ export function AppSidebar() {
     },
   });
 
-  const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanyId);
+  const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanies);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
     items: workspace.items.filter(
-      (item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanyId),
+      (item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanies),
     ),
     workspace,
   })).filter(({ items }) => items.length > 0);

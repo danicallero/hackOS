@@ -88,7 +88,7 @@ export function SponsorScheduleTab({
   if (!data || data.enterpriseId !== company.id) {
     if (!error)
       return (
-        <div className="max-w-3xl space-y-4">
+        <div className="space-y-4">
           <Skeleton className="h-8 w-72" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -187,44 +187,46 @@ export function SponsorScheduleTab({
   const booked = shownTalk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
-    <div ref={top} className="max-w-3xl space-y-10">
+    <div ref={top} className="space-y-10">
       {instructions.notice}
       {talks.length > 0 && (
-        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
-          <SponsorTalks
-            talks={talks}
-            actions={(next) => {
-              const { slot, activity } = next;
-              return (
-                <>
-                  <Button
-                    variant={slot && activity ? "outline" : "default"}
-                    disabled={busy}
-                    onClick={() => setOpen({ kind: "talk", talk: next })}
-                  >
-                    {t(
-                      !slot
-                        ? "sponsorChooseHour"
-                        : activity
-                          ? "sponsorTalkEdit"
-                          : "sponsorTalkWrite",
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      if (slot) setOpen({ kind: "cancel", slot });
-                      else if (activity) setOpen({ kind: "delete", activity });
-                    }}
-                  >
-                    {t(slot ? "sponsorCancelBooking" : "deleteAction")}
-                  </Button>
-                </>
-              );
-            }}
-          />
-        </PageSection>
+        <div className="max-w-(--page-width-reading)">
+          <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
+            <SponsorTalks
+              talks={talks}
+              actions={(next) => {
+                const { slot, activity } = next;
+                return (
+                  <>
+                    <Button
+                      variant={slot && activity ? "outline" : "default"}
+                      disabled={busy}
+                      onClick={() => setOpen({ kind: "talk", talk: next })}
+                    >
+                      {t(
+                        !slot
+                          ? "sponsorChooseHour"
+                          : activity
+                            ? "sponsorTalkEdit"
+                            : "sponsorTalkWrite",
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        if (slot) setOpen({ kind: "cancel", slot });
+                        else if (activity) setOpen({ kind: "delete", activity });
+                      }}
+                    >
+                      {t(slot ? "sponsorCancelBooking" : "deleteAction")}
+                    </Button>
+                  </>
+                );
+              }}
+            />
+          </PageSection>
+        </div>
       )}
 
       {slots.length === 0 ? (

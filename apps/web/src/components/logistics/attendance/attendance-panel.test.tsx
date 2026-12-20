@@ -280,7 +280,7 @@ describe("everyone's RSVPs (H43, H55)", () => {
     mocks.get.mockResolvedValue({ people: many, total: many.length, activities: [] });
     await mount({ views: ["rsvp"] });
     expect(names()).toHaveLength(50);
-    expect(container.querySelector("tfoot")?.textContent).toContain("rsvpNo 60");
+    expect(container.querySelector("tfoot")?.textContent).toContain("60 rsvpNo");
     await click([...container.querySelectorAll("button")].find((b) => b.textContent === "next"));
     expect(names()).toHaveLength(10);
   });

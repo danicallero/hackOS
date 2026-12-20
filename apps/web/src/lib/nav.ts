@@ -160,29 +160,37 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   return true;
 }
 
-/** A representative of one company opens it directly, under its own name (H73). */
-export function ownCompanyNavItem(item: NavItem, ownCompanyId: number | null): NavItem {
-  if (item.href !== "/enterprises" || ownCompanyId === null) return item;
-  return { ...item, title: "myEnterprise", href: `/enterprises/${ownCompanyId}` };
+/**
+ * A representative's companies: the one they represent, or `"several"`. Null for
+ * everyone else, including company managers who keep the full list (H73).
+ */
+export type OwnCompanies = number | "several" | null;
+
+/** A representative opens their own company directly, or the list of theirs when there are several (H73). */
+export function ownCompanyNavItem(item: NavItem, own: OwnCompanies): NavItem {
+  if (item.href !== "/enterprises" || own === null) return item;
+  if (own === "several") return { ...item, title: "myEnterprises" };
+  return { ...item, title: "myEnterprise", href: `/enterprises/${own}` };
 }
 
 /**
- * H73: that company is the representative's own place, so it sits right after
- * Home in the personal area instead of inside the Sponsors workspace.
+ * H73: a representative's companies are their own place, so they sit right after
+ * Home in the personal area instead of inside the Sponsors workspace, whether
+ * they represent one company or several.
  */
-export function withOwnCompany(personal: NavItem[], ownCompanyId: number | null): NavItem[] {
+export function withOwnCompany(personal: NavItem[], own: OwnCompanies): NavItem[] {
   const enterprises = WORKSPACES.flatMap((workspace) => workspace.items).find(
     (item) => item.href === "/enterprises",
   );
-  if (ownCompanyId === null || !enterprises) return personal;
+  if (own === null || !enterprises) return personal;
   const [home, ...rest] = personal;
-  const company = ownCompanyNavItem(enterprises, ownCompanyId);
+  const company = ownCompanyNavItem(enterprises, own);
   return home ? [home, company, ...rest] : [company];
 }
 
 /** The workspace entry `withOwnCompany` moved to the personal area. */
-export function isOwnCompanyMoved(item: NavItem, ownCompanyId: number | null): boolean {
-  return ownCompanyId !== null && item.href === "/enterprises";
+export function isOwnCompanyMoved(item: NavItem, own: OwnCompanies): boolean {
+  return own !== null && item.href === "/enterprises";
 }
 
 interface NavGroup {

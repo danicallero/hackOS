@@ -5,9 +5,9 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
+import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -177,11 +177,13 @@ export default function TvControlPage() {
     : false;
   const isManuallySelected = current?.source === "manual";
 
+  const broadcastLabel = current && MODES.find((item) => item.value === current.mode)?.label;
+
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("tvControl")}
-        primaryAction={
+        secondaryActions={
           <Button variant="outline" asChild>
             <a href="/tv" target="_blank" rel="noreferrer">
               {t("openTvDisplay")}
@@ -190,125 +192,133 @@ export default function TvControlPage() {
         }
       />
 
-      <PageSection
-        prominent
-        title={t("currentBroadcast")}
-        action={
-          isManuallySelected ? (
-            <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
-              {t("resetTvDisplay")}
-            </Button>
-          ) : undefined
-        }
-      >
-        {loadError && !current ? (
-          <ContextualError message={loadError} onRetry={() => void load()} />
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-            <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
-              <iframe
-                src="/tv"
-                title={t("liveTvPreview")}
-                className="h-full w-full"
-                // The public TV page has no interactive controls; this is a read-only mirror.
-                sandbox="allow-scripts allow-same-origin"
-              />
-            </div>
-            <div className="space-y-3 text-sm">
-              <div>
-                <StatusBadge tone={connected ? "success" : "danger"}>
-                  {connected ? t("tvFeedConnected") : t("tvFeedReconnecting")}
-                </StatusBadge>
-              </div>
-              <div>
-                {current?.source === "manual" && (
-                  <StatusBadge tone="success">{t("sourceManual")}</StatusBadge>
-                )}
-                {current?.source === "default" && (
-                  <StatusBadge tone="neutral">{t("sourceDefault")}</StatusBadge>
-                )}
-              </div>
-              {current?.broadcastAt && current.source === "manual" && (
-                <p className="text-muted-foreground">
+      <div className="flex flex-col gap-6">
+        <LiveBar
+          className="flex-wrap"
+          connected={connected}
+          action={
+            <>
+              {isManuallySelected && (
+                <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
+                  {t("resetTvDisplay")}
+                </Button>
+              )}
+              <SubmitButton pending={busy} onClick={requestBroadcast}>
+                {t("showOnTvs")}
+              </SubmitButton>
+            </>
+          }
+        >
+          {current && (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+              {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
+              <span className="text-muted-foreground">
+                {t(isManuallySelected ? "sourceManual" : "sourceDefault")}
+              </span>
+              {current.broadcastAt && isManuallySelected && (
+                <span className="text-muted-foreground tabular-nums">
                   {t("lastBroadcastAt", {
                     time: formatEventDate(current.broadcastAt, language, "dateTime"),
                   })}
-                </p>
+                </span>
+              )}
+              {isDraftUnbroadcast && (
+                <StatusBadge tone="warning">{t("tvDraftUnbroadcast")}</StatusBadge>
               )}
             </div>
-          </div>
-        )}
-      </PageSection>
+          )}
+        </LiveBar>
 
-      <PageSection prominent title={t("displayMode")}>
-        {isDraftUnbroadcast && (
-          <p className="pb-2 text-sm text-muted-foreground text-pretty">
-            {t("draftNotYetBroadcastDesc")}
-          </p>
-        )}
-        <fieldset>
-          <legend className="sr-only">{t("displayMode")}</legend>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {MODES.map((item) => (
-              <label
-                key={item.value}
-                className="has-checked:border-primary has-checked:bg-muted flex cursor-pointer gap-3 rounded-lg border p-4"
-              >
-                <input
-                  className="-mt-0.5 self-start"
-                  type="radio"
-                  name="tv-mode"
-                  value={item.value}
-                  checked={mode === item.value}
-                  onChange={() => setMode(item.value)}
-                />
-                <span>
-                  <span className="block font-medium">{item.label}</span>
-                  <span className="text-muted-foreground mt-1 block text-sm">{item.detail}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {mode === "live" && (
-          <div className="grid gap-4 pt-2 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <LiveSettings value={liveConfig} onChange={setLiveConfig} />
-            <LiveModePreview config={liveConfig} />
-          </div>
-        )}
-        <div className="flex justify-end pt-4">
-          <SubmitButton pending={busy} onClick={requestBroadcast}>
-            {t("showOnTvs")}
-          </SubmitButton>
-        </div>
-      </PageSection>
+        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <Lane>
+            <LaneSection title={t("displayMode")}>
+              <fieldset>
+                <legend className="sr-only">{t("displayMode")}</legend>
+                <ul className="divide-y divide-border/60">
+                  {MODES.map((item) => (
+                    <li key={item.value}>
+                      <label className="flex min-h-14 cursor-pointer items-start gap-3 py-2.5">
+                        <input
+                          className="accent-primary mt-1 size-4 shrink-0"
+                          type="radio"
+                          name="tv-mode"
+                          value={item.value}
+                          checked={mode === item.value}
+                          onChange={() => setMode(item.value)}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm leading-5 font-medium">{item.label}</span>
+                          <span className="text-muted-foreground block text-[0.8125rem] leading-[1.125rem] text-pretty">
+                            {item.detail}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            </LaneSection>
+            <LaneSection title={t("tvDisplayLanguage")}>
+              <div className="grid gap-2 pt-3">
+                <Select
+                  value={tvLanguage ?? "default"}
+                  disabled={languageBusy}
+                  onValueChange={(value) =>
+                    void changeTvLanguage(
+                      value === "default" ? null : isLanguage(value) ? value : null,
+                    )
+                  }
+                >
+                  <SelectTrigger aria-label={t("tvDisplayLanguage")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">{t("tvDisplayLanguageDefault")}</SelectItem>
+                    {(["es", "gl", "en"] as const).map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {languageName(item)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-muted-foreground text-sm text-pretty">
+                  {t("tvDisplayLanguageDesc")}
+                </p>
+              </div>
+            </LaneSection>
+          </Lane>
 
-      <PageSection prominent title={t("tvDisplayLanguage")}>
-        <p className="pb-2 text-sm text-muted-foreground text-pretty">
-          {t("tvDisplayLanguageDesc")}
-        </p>
-        <div className="grid gap-2 sm:max-w-xs">
-          <Select
-            value={tvLanguage ?? "default"}
-            disabled={languageBusy}
-            onValueChange={(value) =>
-              void changeTvLanguage(value === "default" ? null : isLanguage(value) ? value : null)
-            }
-          >
-            <SelectTrigger aria-label={t("tvDisplayLanguage")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="default">{t("tvDisplayLanguageDefault")}</SelectItem>
-              {(["es", "gl", "en"] as const).map((item) => (
-                <SelectItem key={item} value={item}>
-                  {languageName(item)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Lane className="max-lg:order-first">
+            <LaneSection title={t("currentBroadcast")}>
+              <div className="pt-3">
+                {loadError && !current ? (
+                  <ContextualError message={loadError} onRetry={() => void load()} />
+                ) : (
+                  <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+                    <iframe
+                      src="/tv"
+                      title={t("liveTvPreview")}
+                      className="h-full w-full"
+                      // The public TV page has no interactive controls; this is a read-only mirror.
+                      sandbox="allow-scripts allow-same-origin"
+                    />
+                  </div>
+                )}
+              </div>
+            </LaneSection>
+            {mode === "live" && (
+              <LaneSection title={t("modeLive")}>
+                <div className="grid gap-6 pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                  <LiveSettings value={liveConfig} onChange={setLiveConfig} />
+                  <div className="xl:pt-3">
+                    <LiveModePreview config={liveConfig} />
+                  </div>
+                </div>
+              </LaneSection>
+            )}
+          </Lane>
         </div>
-      </PageSection>
+      </div>
     </PageLayout>
   );
 }

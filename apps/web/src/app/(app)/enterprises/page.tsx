@@ -233,6 +233,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}
+        count={enterprises.length > 0 ? enterprises.length : undefined}
         nav={nav}
         secondaryActions={
           <IconButton asChild variant="outline" label={t("sponsorPortalSettings")}>
