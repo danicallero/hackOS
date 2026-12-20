@@ -4901,5 +4901,6 @@
   "changeEmailAction": "Cambiar correo",
   "deletedRolesView": "Eliminados",
   "roleMembersCount": "{count} membros",
-  "roleAllowedCount": "{count} permisos concedidos"
+  "roleAllowedCount": "{count} permisos concedidos",
+  "intolerancesProperty": "Intolerancias"
 }

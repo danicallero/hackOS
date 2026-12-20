@@ -4901,5 +4901,6 @@
   "changeEmailAction": "Change email",
   "deletedRolesView": "Deleted",
   "roleMembersCount": "{count} members",
-  "roleAllowedCount": "{count} permissions allowed"
+  "roleAllowedCount": "{count} permissions allowed",
+  "intolerancesProperty": "Intolerances"
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Children, isValidElement, type ReactNode, useEffect, useRef } from "react";
 import { CountChip } from "@/components/common/count-chip";
 import { PageLayout } from "@/components/common/page-layout";
+import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,7 +38,18 @@ export type RecordView = {
   label: string;
   current: boolean;
   count?: number;
+  /** Marks a view holding unsaved edits. */
+  dirty?: boolean;
 };
+
+function UnsavedDot() {
+  const { t } = useLocale();
+  return (
+    <span className="bg-primary size-1.5 shrink-0 rounded-full">
+      <span className="sr-only">{t("unsavedChanges")}</span>
+    </span>
+  );
+}
 
 /**
  * A record's sibling views as an underline row (40 px, hairline across the
@@ -61,7 +73,7 @@ export function RecordViews({ label, items }: { label: string; items: readonly R
         ref={list}
         className="-mb-px flex h-10 items-stretch gap-5 overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden"
       >
-        {items.map(({ href, label: itemLabel, current, count = 0 }) => (
+        {items.map(({ href, label: itemLabel, current, count = 0, dirty }) => (
           <Link
             key={href}
             href={href}
@@ -77,6 +89,7 @@ export function RecordViews({ label, items }: { label: string; items: readonly R
           >
             {itemLabel}
             {count > 0 && <CountChip>{count}</CountChip>}
+            {dirty && <UnsavedDot />}
           </Link>
         ))}
       </div>

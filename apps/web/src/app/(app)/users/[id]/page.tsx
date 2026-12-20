@@ -264,7 +264,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <MultiSelectProperty
-            label={t("foodIntolerances")}
+            label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}
             options={intolerances.map((item) => ({
               value: String(item.id),
