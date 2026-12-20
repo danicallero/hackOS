@@ -16,10 +16,19 @@ function clampWidth(width: number) {
   return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
 }
 
+// Storage can be unavailable (private modes, embedded views); the default width applies.
 function readWidth(storageKey: string) {
-  if (typeof window === "undefined") return DEFAULT_WIDTH;
-  const stored = Number(window.localStorage.getItem(storageKey));
+  let stored = Number.NaN;
+  try {
+    stored = Number(window.localStorage.getItem(storageKey));
+  } catch {}
   return Number.isFinite(stored) && stored > 0 ? clampWidth(stored) : DEFAULT_WIDTH;
+}
+
+function storeWidth(storageKey: string, width: number) {
+  try {
+    window.localStorage.setItem(storageKey, String(width));
+  } catch {}
 }
 
 function typing(target: EventTarget | null) {
@@ -100,8 +109,8 @@ export function SplitView<T>({
       onSelectedKeyChange(key);
       if (focus && key !== null)
         requestAnimationFrame(() =>
-          listRef.current
-            ?.querySelector<HTMLElement>(`[data-split-key="${CSS.escape(key)}"]`)
+          [...(listRef.current?.querySelectorAll<HTMLElement>("[data-split-key]") ?? [])]
+            .find((row) => row.dataset.splitKey === key)
             ?.focus({ preventScroll: false }),
         );
     },
@@ -134,7 +143,7 @@ export function SplitView<T>({
   function resizeBy(delta: number) {
     setWidth((value) => {
       const next = clampWidth(value + delta);
-      window.localStorage.setItem(storageKey, String(next));
+      storeWidth(storageKey, next);
       return next;
     });
   }
@@ -149,7 +158,7 @@ export function SplitView<T>({
       setWidth(clampWidth(startWidth + moveEvent.clientX - startX));
     const end = (endEvent: PointerEvent) => {
       const next = clampWidth(startWidth + endEvent.clientX - startX);
-      window.localStorage.setItem(storageKey, String(next));
+      storeWidth(storageKey, next);
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", end);
       target.removeEventListener("pointercancel", end);

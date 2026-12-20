@@ -4904,5 +4904,7 @@
   "roleAllowedCount": "{count} permisos concedidos",
   "intolerancesProperty": "Intolerancias",
   "projectSettingsTitle": "Configuración de proxectos",
-  "certificateSettingsTitle": "Configuración de certificados"
+  "certificateSettingsTitle": "Configuración de certificados",
+  "openPersonRecord": "Abrir ficha",
+  "helpDeskOpenRequestPage": "Abrir na súa propia páxina"
 }

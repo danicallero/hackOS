@@ -4904,5 +4904,7 @@
   "roleAllowedCount": "{count} permissions allowed",
   "intolerancesProperty": "Intolerances",
   "projectSettingsTitle": "Project settings",
-  "certificateSettingsTitle": "Certificate settings"
+  "certificateSettingsTitle": "Certificate settings",
+  "openPersonRecord": "Open record",
+  "helpDeskOpenRequestPage": "Open on its own page"
 }
