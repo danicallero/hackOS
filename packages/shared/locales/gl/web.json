@@ -1412,6 +1412,7 @@
   "scheduleCompaniesSearch": "Buscar empresas",
   "scheduleNow": "Agora",
   "scheduleNext": "Seguinte",
+  "companyNotFoundDesc": "Retirouse ou aínda non está publicada.",
   "companyNotFound": "Empresa non dispoñible",
   "couldNotLoadCompany": "Non se puido cargar a empresa.",
   "companyRepresentatives": "Representantes",

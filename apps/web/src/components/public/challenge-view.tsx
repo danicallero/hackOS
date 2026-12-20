@@ -114,7 +114,7 @@ export function PrizeList({
   compact?: boolean;
 }) {
   return (
-    <ul className={compact ? "min-w-0 space-y-1" : "divide-y divide-border/60"}>
+    <ul className={compact ? "min-w-0 flex-1 space-y-1" : "divide-y divide-border/60"}>
       {prizes.map((prize) => (
         <li
           key={prize.name}

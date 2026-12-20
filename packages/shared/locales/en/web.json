@@ -1412,6 +1412,7 @@
   "scheduleCompaniesSearch": "Search companies",
   "scheduleNow": "Now",
   "scheduleNext": "Next",
+  "companyNotFoundDesc": "It was removed or is not published yet.",
   "companyNotFound": "Company not available",
   "couldNotLoadCompany": "Could not load the company.",
   "companyRepresentatives": "Representatives",

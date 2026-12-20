@@ -122,7 +122,7 @@ export default function PublicChallengePage() {
           <PropertyList title={t("challenge")}>
             {winners.length > 0 && (
               <Property label={t("winnersTabLabel")}>
-                <ol className="min-w-0 space-y-1">
+                <ol className="min-w-0 flex-1 space-y-1">
                   {winners.map((winner) => (
                     <li key={winner.rank} className="flex min-w-0 items-baseline gap-2">
                       <span className="text-muted-foreground tabular-nums">{winner.rank}.</span>

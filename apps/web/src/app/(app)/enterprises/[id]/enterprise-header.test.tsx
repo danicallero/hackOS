@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Enterprise } from "../shared";
-import { EnterpriseHero } from "./enterprise-hero";
+import { EnterpriseHeader } from "./enterprise-header";
 
 const own = vi.hoisted(() => ({ id: null as number | null }));
 vi.mock("@/hooks/use-own-company-id", () => ({ useOwnCompanyId: () => own.id }));
@@ -12,7 +12,7 @@ vi.mock("@/components/common/page-title", () => ({ PageTitle: () => null }));
 const enterprise = { id: 7, name: "Acme", kind: "sponsor", website: null } as Enterprise;
 const html = () =>
   renderToStaticMarkup(
-    <EnterpriseHero enterprise={enterprise} canManage={false} onEdit={vi.fn()} />,
+    <EnterpriseHeader enterprise={enterprise} canManage={false} onEdit={vi.fn()} />,
   );
 
 describe("company page back link (H73)", () => {

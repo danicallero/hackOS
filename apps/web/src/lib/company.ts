@@ -1,6 +1,5 @@
 import { logoTouchesEdge } from "@hackos/shared/image-color";
 import { useEffect, useState } from "react";
-import type { Ambient } from "@/components/common/ambient-backdrop";
 import { api } from "@/lib/api";
 import type { PublicScheduleItem } from "@/lib/logistics";
 
@@ -133,19 +132,4 @@ function useLogoAnalysis(url: string | null | undefined) {
 /** True once a logo is known to run into its own edges, so its tile adds the margin (H44). */
 export function useLogoBleed(url: string | null | undefined): boolean {
   return useLogoAnalysis(url)?.bleed ?? false;
-}
-
-/**
- * The blurred-logo backdrop of a company's hero (H44, H48): the logo the tile
- * shows, the negative in dark mode. Same URLs as `SponsorLogo`, so the
- * backdrop reuses its requests. Shared by the company and challenge pages.
- */
-export function companyAmbient(logo: {
-  logoUrl: string | null | undefined;
-  logoNegativeUrl?: string | null;
-}): Ambient | undefined {
-  const light = logo.logoUrl;
-  if (!light) return undefined;
-  const dark = logo.logoNegativeUrl ?? light;
-  return { urls: [...new Set([light, dark])], active: light, activeDark: dark };
 }

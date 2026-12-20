@@ -112,7 +112,7 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
       </Property>
       <Property label={t(project.challenges.length === 1 ? "challenge" : "challenges")}>
         {project.challenges.length > 0 && (
-          <ul className="min-w-0 space-y-2">
+          <ul className="min-w-0 flex-1 space-y-2">
             {project.challenges.map((challenge) => (
               <li key={challenge.id} className="space-y-1">
                 <Link
