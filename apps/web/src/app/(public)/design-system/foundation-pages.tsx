@@ -20,6 +20,11 @@ const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly Col
     id: "surfaces",
     title: "designSystemColorSurfaces",
     rows: [
+      { token: "--surface-canvas", bg: "bg-surface-canvas" },
+      { token: "--surface-1", bg: "bg-surface-1" },
+      { token: "--surface-2", bg: "bg-surface-2" },
+      { token: "--surface-overlay", bg: "bg-surface-overlay" },
+      { token: "--surface-inset", bg: "bg-surface-inset" },
       { token: "--background", bg: "bg-background" },
       { token: "--foreground", bg: "bg-foreground" },
       { token: "--card", bg: "bg-card" },
@@ -39,6 +44,7 @@ const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly Col
       { token: "--primary-foreground", bg: "bg-primary-foreground" },
       { token: "--destructive", bg: "bg-destructive" },
       { token: "--border", bg: "bg-border" },
+      { token: "--border-overlay", bg: "bg-border-overlay" },
       { token: "--input", bg: "bg-input" },
       { token: "--ring", bg: "bg-ring" },
     ],
@@ -253,6 +259,7 @@ export function RadiusPage() {
 }
 
 const SHADOWS = [
+  ["--shadow-surface", "shadow-surface", "shadow-surface"],
   ["--shadow-floating", "shadow-floating", "shadow-floating"],
   ["--shadow-overlay", "shadow-overlay", "shadow-overlay"],
 ] as const;
@@ -266,7 +273,10 @@ export function ShadowPage() {
         {SHADOWS.map(([token, utility, sample]) => (
           <TableRow key={token}>
             <TableCell>
-              <Sample prop="boxShadow" className={`size-16 rounded-surface bg-card ${sample}`} />
+              <Sample
+                prop="boxShadow"
+                className={`size-16 rounded-surface border bg-card ${sample}`}
+              />
             </TableCell>
             <NameCells token={token} utility={utility} />
           </TableRow>

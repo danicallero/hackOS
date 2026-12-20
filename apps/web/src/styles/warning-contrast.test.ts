@@ -71,7 +71,7 @@ describe("warning text contrast", () => {
       const warning = tokenColor(theme, "--warning");
       const warningForeground = tokenColor(theme, "--warning-foreground");
       const card = tokenColor(theme, "--card");
-      const shell = selector === ":root" ? card : tokenColor(theme, "--hackos-shell");
+      const shell = tokenColor(theme, "--hackos-shell");
 
       // Statistic cards use the card canvas; alerts and banners retain a 10% wash.
       expectAa(warningForeground, card);
