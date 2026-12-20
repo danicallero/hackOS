@@ -9,6 +9,20 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@/lib/i18n")>()), useLocale: () => locale };
 });
 
+// jsdom lacks these; Command and the responsive menus read them on mount.
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+})) as unknown as typeof window.matchMedia;
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView ??= () => {};
+
 const { viewOf } = await import("./doc-views");
 
 // H72: every foundation and component page renders and offers its anchors.

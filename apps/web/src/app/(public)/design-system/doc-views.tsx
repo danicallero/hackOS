@@ -26,6 +26,15 @@ import {
   WRITING_LANGUAGE_DOC,
 } from "./docs-controls";
 import {
+  COMPANY_MARK_DOC,
+  MARKDOWN_DOC,
+  QR_CODE_DOC,
+  ROW_ACTIONS_DOC,
+  SECTION_RECORDS_DOC,
+  TABLE_ADD_ROW_DOC,
+  USER_AVATAR_DOC,
+} from "./docs-data";
+import {
   CONNECTION_DOC,
   PROGRESS_DOC,
   PUBLICATION_STATUS_DOC,
@@ -58,6 +67,21 @@ import {
   SEARCH_FIELD_DOC,
   TIMEZONE_PICKER_DOC,
 } from "./docs-inputs";
+import {
+  LIMITED_SECTION_DOC,
+  PAGE_LAYOUT_DOC,
+  PAGE_TOOLBAR_DOC,
+  SHELL_BANNER_DOC,
+} from "./docs-layout";
+import { FILTER_MENU_DOC, RANGE_PAGER_DOC } from "./docs-navigation";
+import {
+  COMMAND_DOC,
+  DIALOG_DOC,
+  DISCLOSURE_DOC,
+  DROPDOWN_MENU_DOC,
+  POPOVER_DOC,
+  SHEET_DOC,
+} from "./docs-overlays";
 import {
   ALERT_MODAL_DOC,
   EMPTY_STATE_DOC,
@@ -108,6 +132,25 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   toast: TOAST_DOC,
   "page-section": PAGE_SECTION_DOC,
   surface: SURFACE_DOC,
+  dialog: DIALOG_DOC,
+  sheet: SHEET_DOC,
+  popover: POPOVER_DOC,
+  "dropdown-menu": DROPDOWN_MENU_DOC,
+  command: COMMAND_DOC,
+  disclosure: DISCLOSURE_DOC,
+  "filter-menu": FILTER_MENU_DOC,
+  "range-pager": RANGE_PAGER_DOC,
+  "user-avatar": USER_AVATAR_DOC,
+  "company-mark": COMPANY_MARK_DOC,
+  "qr-code": QR_CODE_DOC,
+  "row-actions": ROW_ACTIONS_DOC,
+  "table-add-row": TABLE_ADD_ROW_DOC,
+  markdown: MARKDOWN_DOC,
+  "section-records": SECTION_RECORDS_DOC,
+  "page-toolbar": PAGE_TOOLBAR_DOC,
+  "page-layout": PAGE_LAYOUT_DOC,
+  "limited-section": LIMITED_SECTION_DOC,
+  "shell-banner": SHELL_BANNER_DOC,
   "plain-button": PLAIN_BUTTON_DOC,
   "submit-button": SUBMIT_BUTTON_DOC,
   "theme-toggle": THEME_TOGGLE_DOC,
