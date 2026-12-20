@@ -10,448 +10,628 @@ const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
 const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
 
 /**
- * #1420: the registration announcement (waitlist, registration open, last places,
- * acceptances), drawn like the 2027 registration poster: the lockup with its edition tag,
- * the headline in a speech bubble, the key facts with icons, the web address and a ribbon,
- * with Emilia on the red streetlight and the mascots of past editions around her. Every
- * word comes from the request. Text and cast leave before the end and the ribbon and the
- * gulls move in whole cycles, so screens can loop the MP4.
+ * #1420: the registration announcement, a copy of the 2027 registration poster published
+ * by @gpul_ (`cartel-registro-16x9`): the lockup with its edition tag, the headline in a
+ * speech bubble, the facts with icons, the QR code with the shrimp, Emilia on the red
+ * streetlight, the web address with its stamp, the organizer and partner row and the MLH
+ * badge. The same piece covers every registration state (waitlist, open, acceptances, last
+ * places) because only the words change, and every word comes from the request.
+ *
+ * The 16:9 formats keep the poster's geometry; the others stack the same blocks at the same
+ * sizes. Text and cast leave before the end, so screens can loop the MP4.
  */
 export const announcementTemplate: CampaignTemplate = {
   id: "announcement",
-  version: 1,
+  version: 2,
   durationSeconds: DURATION,
   stillAtSeconds: STILL_AT,
   requiredFields: ["headline"],
-  optionalFields: ["edition", "lead", "place", "dates", "people", "duration", "cta", "ribbon"],
+  optionalFields: [
+    "edition",
+    "lead",
+    "place",
+    "dates",
+    "people",
+    "duration",
+    "infoLabel",
+    "cta",
+    "stamp",
+    "organizer",
+    "partners",
+  ],
   fieldMaxLength: {
-    headline: 60,
-    edition: 24,
-    lead: 140,
-    place: 48,
-    dates: 40,
-    people: 32,
-    duration: 32,
-    cta: 40,
-    ribbon: 80,
+    headline: 40,
+    edition: 20,
+    lead: 120,
+    place: 36,
+    dates: 28,
+    people: 20,
+    duration: 20,
+    infoLabel: 24,
+    cta: 24,
+    stamp: 24,
+    organizer: 16,
+    partners: 16,
   },
   compose: composeAnnouncement,
 };
 
-type CastName = "emilia" | "crabLaptop" | "shrimp" | "scallop" | "octopus" | "streetlight";
+/** The poster's own colors, read from the published SVG. */
+export const POSTER = {
+  ink: "#141244",
+  cream: "#fafbfb",
+  sky: "#a8d3f1",
+  skyTop: "#d9edfb",
+  red: "#bf2100",
+} as const;
 
-/**
- * One drawing in the scene. Positions are shares of the frame (`x` of the width from the
- * left, `y` of the height from the bottom, to the drawing's center and its base); `size`
- * is the drawing's height in units. `behind` puts it under the ribbon.
- */
-interface Placement {
-  name: CastName;
-  x: number;
-  y: number;
-  size: number;
-  behind?: boolean;
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
 
 /**
- * Sizes are in `unit`, a hundredth of the short side. `side` puts the text in a column
- * with the scene beside it; `stack` puts the text over the scene.
+ * Where every block goes, in design units: the poster is drawn on a `canvas` wide canvas
+ * and scaled to the format. Boxes are in those units.
  */
-export interface Layout {
-  unit: number;
-  /** Text grows in tall formats, which have far more room below the logo. */
-  text: number;
-  arrangement: "side" | "stack";
-  /** Share of the width the text column may use, from the left edge. */
-  textWidth: number;
-  /** Share of the height, from the bottom, the text must stay above. */
-  textFloor: number;
-  /** Where the ribbon crosses, as a share of the height from the bottom. */
-  ribbonAt: number;
-  headline: number;
-  cast: readonly Placement[];
+export interface PosterLayout {
+  arrangement: "poster" | "stack";
+  canvas: { width: number; height: number };
+  scale: number;
+  /** The format's safe zone, in design units. */
+  safe: Box;
+  lockup: Box;
+  frame: Box;
+  bubble: Box;
+  headline: { size: number; lines: number };
+  lead: Box & { lines: number };
+  facts: Box & { columns: 1 | 2 };
+  qr: Box;
+  shrimp: Box;
+  pill: Box;
+  stamp: { x: number; y: number; r: number };
+  footer: Box;
+  streetlight: Box;
+  emilia: Box;
+  badge: Box;
 }
 
-const LANDSCAPE_CAST: readonly Placement[] = [
-  { name: "streetlight", x: 0.8, y: -0.18, size: 92 },
-  { name: "octopus", x: 0.47, y: -0.06, size: 26, behind: true },
-  { name: "crabLaptop", x: 0.62, y: 0.02, size: 27 },
-  { name: "scallop", x: 0.95, y: 0.02, size: 16 },
-];
-
-const SQUARE_CAST: readonly Placement[] = [
-  { name: "streetlight", x: 0.86, y: -0.12, size: 52 },
-  { name: "octopus", x: 0.12, y: -0.07, size: 22, behind: true },
-  { name: "crabLaptop", x: 0.55, y: 0.02, size: 22 },
-  { name: "scallop", x: 0.33, y: 0.02, size: 12 },
-];
-
-const PORTRAIT_CAST: readonly Placement[] = [
-  { name: "streetlight", x: 0.74, y: -0.06, size: 70 },
-  { name: "octopus", x: 0.15, y: -0.03, size: 26, behind: true },
-  { name: "crabLaptop", x: 0.42, y: 0.03, size: 24 },
-  { name: "scallop", x: 0.94, y: 0.03, size: 13 },
-];
-
-export function announcementLayout({ width, height }: CampaignFormat): Layout {
-  const unit = Math.min(width, height) / 100;
-  const ratio = width / height;
-  if (ratio > 1.2) {
-    return {
-      unit,
-      text: 1,
-      arrangement: "side",
-      textWidth: 0.58,
-      textFloor: 0.24,
-      ribbonAt: 0.15,
-      headline: 7,
-      cast: LANDSCAPE_CAST,
-    };
-  }
-  if (ratio > 0.9) {
-    return {
-      unit,
-      text: 1,
-      arrangement: "side",
-      textWidth: 0.62,
-      textFloor: 0.27,
-      ribbonAt: 0.17,
-      headline: 6.2,
-      cast: SQUARE_CAST,
-    };
-  }
-  const tall = ratio < 0.65;
-  return {
-    unit,
-    text: tall ? 1.35 : 1,
-    arrangement: "stack",
-    textWidth: 1,
-    textFloor: tall ? 0.42 : 0.4,
-    ribbonAt: tall ? 0.31 : 0.3,
-    headline: 8,
-    cast: PORTRAIT_CAST,
-  };
-}
-
-/** Long headlines shrink, down to 60 %, so they keep about the same number of lines. */
-export function headlineScale(headline: string): number {
-  return Math.min(1, Math.max(0.6, Math.sqrt(24 / Math.max(1, headline.length))));
-}
+/** Sizes of the poster's blocks, in the units of its 1920 × 1080 artboard. */
+const LOCKUP = { width: 618, height: 132 };
+const TAG_GAP = 32;
+const HEADLINE_SIZE = 90;
+const HEADLINE_LINE = 1.07;
+const BUBBLE_PAD = 46;
+const LEAD_SIZE = 30;
+const LEAD_LINE = 41;
+const FACT_SIZE = 32;
+const FACT_ROW = 62;
+const FACT_COLUMN = 555;
+const QR_CARD = { width: 516, height: 507 };
+const PILL = { width: 470, height: 107 };
+const STAMP_R = 70;
+const FOOTER_HEIGHT = 125;
+const STREETLIGHT = { width: 579, height: 609 };
+/** Emilia is 40 % as tall as the streetlight and stands on its top. */
+const EMILIA_ON_LIGHT = 245 / 609;
+const EMILIA_RATIO = 559 / 1331;
+const SHRIMP = { width: 210, height: 117 };
+const BADGE_WIDTH = 100;
+const BADGE_RATIO = 688 / 392.79;
 
 /** About how wide a character is, as a share of the font size, to estimate line counts. */
-const CAPITAL_WIDTH = 0.76;
-const ARVO_WIDTH = 0.6;
-const INTER_WIDTH = 0.54;
-/** Width over height of the horizontal lockup. */
-const LOCKUP_RATIO = 2004.75 / 306.68;
-/** Text never shrinks below this share of its size to fit. */
-const MIN_FIT = 0.55;
-
-/** The headline's font size: its scale, capped so the longest word fits on one line. */
-export function headlineSize(headline: string, base: number, lineWidth: number): number {
-  const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length));
-  return Math.min(base * headlineScale(headline), lineWidth / (longest * CAPITAL_WIDTH));
-}
-
-const px = (value: number) => `${Math.round(value)}px`;
-
-/** The area the text may use, in px. */
-export function textBox(format: CampaignFormat, layout: Layout) {
-  const { width, height, safe } = format;
-  const right = Math.max(safe.right, width - layout.textWidth * width);
-  const bottom = Math.max(safe.bottom, height * layout.textFloor);
-  return { width: width - safe.left - right, height: height - safe.top - bottom };
-}
+const ARVO_CAPS = 0.64;
+const INTER_WIDTH = 0.5;
 
 const lineCount = (chars: number, size: number, charWidth: number, width: number) =>
   Math.max(1, Math.ceil((chars * size * charWidth) / width));
 
-/** Rows the facts take when they wrap in `width`, and how tall they are, at text size `t`. */
-function factsHeight(fields: Record<string, string>, t: number, width: number): number {
-  const items = FACTS.map((name) => fields[name])
-    .filter((value): value is string => Boolean(value))
-    .map((value) => {
-      const span = t * 4.6 + value.length * ARVO_WIDTH * t * 3;
-      return { span: Math.min(span, width), lines: lineCount(1, span, 1, width) };
-    });
-  let height = 0;
-  let row = { used: Number.POSITIVE_INFINITY, lines: 0 };
-  for (const item of items) {
-    if (row.used + t * 4 + item.span > width) {
-      height += row.lines * t * 3.6 + (row.lines > 0 ? t * 1.4 : 0);
-      row = { used: item.span, lines: item.lines };
+/** The headline's size: the poster's 88, shrunk until its longest word fits on a line. */
+export function headlineSize(headline: string, lineWidth: number): number {
+  const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length));
+  return Math.min(HEADLINE_SIZE, Math.floor(lineWidth / (longest * ARVO_CAPS)));
+}
+
+/** The headline's line width inside a bubble: the bubble less its sparkles. */
+const headlineWidth = (bubbleWidth: number) => bubbleWidth - 260;
+
+function headlineLines(headline: string, size: number, width: number): number {
+  const words = headline.split(/\s+/).filter(Boolean);
+  let lines = 1;
+  let used = 0;
+  for (const word of words) {
+    const span = (word.length + (used > 0 ? 1 : 0)) * size * ARVO_CAPS;
+    if (used > 0 && used + span > width) {
+      lines += 1;
+      used = word.length * size * ARVO_CAPS;
     } else {
-      row = { used: row.used + t * 4 + item.span, lines: Math.max(row.lines, item.lines) };
+      used += span;
     }
   }
-  return height + row.lines * t * 3.6;
+  return lines;
 }
 
-/** How tall the text block is at text size `t`, by the widths above. */
-export function textHeight(
-  fields: Record<string, string>,
-  t: number,
-  layout: Layout,
-  width: number,
-) {
-  const headline = fields.headline ?? "";
-  const bubbleWidth = width - t * 8.4;
-  const size = headlineSize(headline, t * layout.headline, bubbleWidth);
-  const parts = [
-    t * 8.2,
-    lineCount(headline.length, size, CAPITAL_WIDTH, bubbleWidth) * size * 1.08 + t * 5.2,
-  ];
-  if (fields.lead) parts.push(lineCount(fields.lead.length, t * 3, INTER_WIDTH, width) * t * 4.05);
-  const facts = factsHeight(fields, t, width);
-  if (facts > 0) parts.push(facts);
-  if (fields.cta) parts.push(t * 6.6);
-  return parts.reduce((sum, part) => sum + part, 0) + (parts.length - 1) * t * 2.4;
+/** The 16:9 poster, as published. */
+function posterBlocks(fields: Record<string, string>) {
+  const size = headlineSize(fields.headline ?? "", headlineWidth(1040));
+  const lines = headlineLines(fields.headline ?? "", size, headlineWidth(1040));
+  return {
+    lockup: { left: 140, top: 44, ...LOCKUP },
+    frame: { left: 82, top: 112, width: 1146, height: 685 },
+    bubble: { left: 110, top: 200, width: 1040, height: 280 },
+    headline: { size, lines },
+    lead: {
+      left: 140,
+      top: 530,
+      width: 800,
+      height: 82,
+      lines: lineCount(fields.lead?.length ?? 0, LEAD_SIZE, INTER_WIDTH, 800),
+    },
+    facts: { left: 140, top: 644, width: 900, height: 124, columns: 2 as const },
+    qr: { left: 1322, top: 211, ...QR_CARD },
+    shrimp: { left: 1320, top: 118, ...SHRIMP },
+    pill: { left: 1320, top: 749, ...PILL },
+    stamp: { x: 1808, y: 804, r: STAMP_R },
+    footer: { left: 82, top: 897, width: 1146, height: FOOTER_HEIGHT },
+    streetlight: { left: 858, top: 753, ...STREETLIGHT },
+    emilia: { left: 1112, top: 525, width: 245 * EMILIA_RATIO, height: 245 },
+    badge: { left: 1771, top: 0, width: BADGE_WIDTH, height: BADGE_WIDTH * BADGE_RATIO },
+  };
 }
 
-/** How wide the lockup row and the address pill are at text size `t`. */
-function widestLine(fields: Record<string, string>, t: number): number {
-  const edition = fields.edition ? t * 6 + fields.edition.length * 0.72 * t * 2.4 : 0;
-  const header = t * (5 * LOCKUP_RATIO + 5.2) + edition;
-  const cta = fields.cta ? t * 6.8 + fields.cta.length * INTER_WIDTH * t * 3 : 0;
-  return Math.max(header, cta);
-}
+/** The 16:9 poster's blocks fill x 82–1878 and y 44–1022 of its artboard. */
+const POSTER_CONTENT = { left: 82, top: 44, right: 1878, bottom: 1022 };
 
 /**
- * The share of its full size the text is set at: the largest, down to 55 %, at which the
- * block fits its area and its lockup row and address fit across.
+ * The other formats stack the same blocks: lockup, framed text, then the QR code, address
+ * and Emilia on the streetlight, and the organizer row at the bottom.
  */
-export function fitText(fields: Record<string, string>, format: CampaignFormat, layout: Layout) {
-  const box = textBox(format, layout);
-  for (let fit = 1; fit > MIN_FIT; fit -= 0.05) {
-    const t = layout.unit * layout.text * fit;
-    if (
-      textHeight(fields, t, layout, box.width) <= box.height &&
-      widestLine(fields, t) <= box.width
-    ) {
-      return fit;
-    }
+function stackBlocks(fields: Record<string, string>, safe: Box, canvasHeight: number) {
+  const left = safe.left;
+  const right = safe.left + safe.width;
+  const bottom = safe.top + safe.height;
+  const frameWidth = right - left;
+  const inner = frameWidth - 116;
+  const badge = {
+    left: right - BADGE_WIDTH,
+    top: 0,
+    width: BADGE_WIDTH,
+    height: BADGE_WIDTH * BADGE_RATIO,
+  };
+  // The badge hangs from the top edge; the lockup row moves under it when they would meet.
+  const tagEnd = left + 58 + LOCKUP.width + TAG_GAP + tagWidth(fields.edition);
+  const clear = tagEnd < badge.left - 12 || safe.top >= badge.height + 12;
+  const lockup = { left: left + 58, top: clear ? safe.top : badge.height + 12, ...LOCKUP };
+  const bubbleWidth = frameWidth - 56;
+  const size = headlineSize(fields.headline ?? "", headlineWidth(bubbleWidth));
+  const lines = headlineLines(fields.headline ?? "", size, headlineWidth(bubbleWidth));
+  const bubble = {
+    left: left + 28,
+    top: lockup.top + LOCKUP.height + 24,
+    width: bubbleWidth,
+    height: lines * size * HEADLINE_LINE + 2 * BUBBLE_PAD,
+  };
+  const leadLines = fields.lead ? lineCount(fields.lead.length, LEAD_SIZE, INTER_WIDTH, inner) : 0;
+  const lead = {
+    left: left + 58,
+    top: bubble.top + bubble.height + 50,
+    width: inner,
+    height: leadLines * LEAD_LINE,
+    lines: leadLines,
+  };
+  const factCount = FACTS.filter((name) => fields[name]).length;
+  const columns: 1 | 2 = inner >= FACT_COLUMN + 330 ? 2 : 1;
+  const rows = Math.ceil(factCount / columns);
+  const facts = {
+    left: left + 58,
+    top: lead.top + lead.height + (leadLines > 0 ? 34 : 0),
+    width: inner,
+    height: rows * FACT_ROW,
+    columns,
+  };
+  const frame = {
+    left,
+    top: lockup.top + 68,
+    width: frameWidth,
+    height: facts.top + facts.height + 30 - (lockup.top + 68),
+  };
+  const footer = { left, top: bottom - FOOTER_HEIGHT, width: frameWidth, height: FOOTER_HEIGHT };
+  const zoneTop = frame.top + frame.height + 40;
+  const zoneBottom = footer.top - 40;
+  const zone = zoneBottom - zoneTop;
+  // The QR card keeps its square-ish shape and leaves room for the shrimp on top.
+  const qrSide = Math.max(220, Math.min(QR_CARD.width, zone - SHRIMP.height + 24, frameWidth / 2));
+  const qr = {
+    left: right - qrSide,
+    top: zoneTop + Math.max(SHRIMP.height - 24, (zone - qrSide) / 2),
+    width: qrSide,
+    height: (qrSide * QR_CARD.height) / QR_CARD.width,
+  };
+  const shrimpScale = Math.min(1, qrSide / QR_CARD.width + 0.2);
+  const shrimp = {
+    left: qr.left - 2,
+    top: qr.top - 93 * shrimpScale,
+    width: SHRIMP.width * shrimpScale,
+    height: SHRIMP.height * shrimpScale,
+  };
+  const pill = { left, top: zoneTop, ...PILL };
+  const stamp = { x: pill.left + 488, y: pill.top + 55, r: STAMP_R };
+  // Emilia and at least half the streetlight show between the address and the organizer card.
+  const room = footer.top + footer.height / 2 - (pill.top + pill.height + 10);
+  const lightHeight = Math.min(
+    STREETLIGHT.height,
+    room / (EMILIA_ON_LIGHT + 0.5),
+    ((qr.left - left - 40) * STREETLIGHT.height) / STREETLIGHT.width,
+  );
+  const lightWidth = (lightHeight * STREETLIGHT.width) / STREETLIGHT.height;
+  const emiliaHeight = lightHeight * EMILIA_ON_LIGHT;
+  const lightTop = Math.max(
+    pill.top + pill.height + emiliaHeight + 10,
+    Math.min(zoneBottom - lightHeight * 0.35, canvasHeight - lightHeight),
+  );
+  const streetlight = { left, top: lightTop, width: lightWidth, height: lightHeight };
+  const emilia = {
+    left: left + lightWidth * 0.53 - (emiliaHeight * EMILIA_RATIO) / 2,
+    top: lightTop + lightHeight * 0.02 - emiliaHeight,
+    width: emiliaHeight * EMILIA_RATIO,
+    height: emiliaHeight,
+  };
+  return {
+    lockup,
+    frame,
+    bubble,
+    headline: { size, lines },
+    lead,
+    facts,
+    qr,
+    shrimp,
+    pill,
+    stamp,
+    footer,
+    streetlight,
+    emilia,
+    badge,
+  };
+}
+
+/** About how wide the edition tag is, by its text. */
+const tagWidth = (edition: string | undefined) => (edition ? 84 + edition.length * 34 * 0.62 : 0);
+
+/** Design width per stacked format: the poster's blocks fit across with the safe margins. */
+function stackCanvasWidth({ width, height }: CampaignFormat): number {
+  const ratio = width / height;
+  if (ratio > 0.9) return 1500;
+  return ratio > 0.7 ? 1320 : 1200;
+}
+
+export function posterLayout(format: CampaignFormat, fields: Record<string, string>): PosterLayout {
+  const { width, height, safe } = format;
+  if (width / height > 1.5) {
+    // The poster's blocks scale to the safe zone and center in it; the sky, the badge and
+    // the streetlight's post still reach the edges.
+    const room = { width: width - safe.left - safe.right, height: height - safe.top - safe.bottom };
+    const content = {
+      width: POSTER_CONTENT.right - POSTER_CONTENT.left,
+      height: POSTER_CONTENT.bottom - POSTER_CONTENT.top,
+    };
+    const scale = Math.min(width / 1920, room.width / content.width, room.height / content.height);
+    const canvas = { width: width / scale, height: height / scale };
+    const shift = {
+      x: safe.left / scale + (room.width / scale - content.width) / 2 - POSTER_CONTENT.left,
+      y: safe.top / scale + (room.height / scale - content.height) / 2 - POSTER_CONTENT.top,
+    };
+    const blocks = posterBlocks(fields);
+    const move = <T extends Box>(box: T): T => ({
+      ...box,
+      left: box.left + shift.x,
+      top: box.top + shift.y,
+    });
+    return {
+      arrangement: "poster",
+      canvas,
+      scale,
+      safe: {
+        left: safe.left / scale,
+        top: safe.top / scale,
+        width: room.width / scale,
+        height: room.height / scale,
+      },
+      ...blocks,
+      lockup: move(blocks.lockup),
+      frame: move(blocks.frame),
+      bubble: move(blocks.bubble),
+      lead: move(blocks.lead),
+      facts: move(blocks.facts),
+      qr: move(blocks.qr),
+      shrimp: move(blocks.shrimp),
+      pill: move(blocks.pill),
+      stamp: { ...blocks.stamp, x: blocks.stamp.x + shift.x, y: blocks.stamp.y + shift.y },
+      footer: move(blocks.footer),
+      streetlight: move(blocks.streetlight),
+      emilia: move(blocks.emilia),
+      // The badge hangs from the top edge, as on hackudc.com.
+      badge: { ...blocks.badge, left: blocks.badge.left + shift.x, top: 0 },
+    };
   }
-  return MIN_FIT;
+  const canvasWidth = stackCanvasWidth(format);
+  const scale = width / canvasWidth;
+  const canvas = { width: canvasWidth, height: height / scale };
+  const safeBox = {
+    left: safe.left / scale,
+    top: safe.top / scale,
+    width: (width - safe.left - safe.right) / scale,
+    height: (height - safe.top - safe.bottom) / scale,
+  };
+  return {
+    arrangement: "stack",
+    canvas,
+    scale,
+    safe: safeBox,
+    ...stackBlocks(fields, safeBox, canvas.height),
+  };
 }
 
-function img(brand: BrandStage, asset: BrandAsset, boxHeight: number, extra = "") {
+const px = (value: number) => `${Math.round(value)}px`;
+const at = (box: Box) =>
+  `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
+
+function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
   const placed = brand.use(asset);
-  const boxWidth = (boxHeight * placed.width) / placed.height;
-  return `<img src="${placed.src}" width="${Math.round(boxWidth)}" height="${Math.round(boxHeight)}" alt=""${extra} />`;
+  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
 }
 
-function castAsset(library: BrandLibrary, name: CastName): BrandAsset {
-  const asset =
-    name === "streetlight" ? library.illustrations.streetlight : library.characters[name];
+function need(assets: Readonly<Record<string, BrandAsset>>, name: string, library: BrandLibrary) {
+  const asset = assets[name];
   if (!asset) throw new Error(`${library.id} has no ${name}`);
   return asset;
 }
 
-/** How tall Emilia on the streetlight is, as a share of the streetlight's height. */
-const EMILIA_ON_LIGHT = 0.34;
-/** Where the streetlight's left arm is, as shares of its width and height. */
-const ARM = { x: 0.16, y: 0.9 };
-
-/**
- * Emilia stands on the streetlight's left arm, so she moves with it. When the text sits
- * above the scene, the streetlight shrinks until her head stays under the text.
- */
-export function streetlightHeight(format: CampaignFormat, layout: Layout, placement: Placement) {
-  const wanted = placement.size * layout.unit;
-  if (layout.arrangement === "side") return wanted;
-  const room = format.height * (layout.textFloor - placement.y) - layout.unit * 2;
-  return Math.min(wanted, room / (ARM.y + EMILIA_ON_LIGHT));
-}
-
-function streetlight(brand: BrandStage, height: number): string {
-  const { library } = brand;
-  const light = castAsset(library, "streetlight");
-  const width = (height * light.width) / light.height;
-  const emilia = img(brand, castAsset(library, "emilia"), height * EMILIA_ON_LIGHT);
-  return `<div class="post" style="width:${px(width)}">${img(brand, light, height)}<div class="emilia" style="left:${px(width * ARM.x)};bottom:${px(height * ARM.y)}">${emilia}</div></div>`;
-}
-
-function scene(input: TemplateInput, layout: Layout, behind: boolean): string {
-  const { brand, format } = input;
-  const { unit } = layout;
-  return layout.cast
-    .filter((placement) => Boolean(placement.behind) === behind)
-    .map((placement, index) => {
-      const body =
-        placement.name === "streetlight"
-          ? streetlight(brand, streetlightHeight(format, layout, placement))
-          : img(brand, castAsset(brand.library, placement.name), placement.size * unit);
-      const left = placement.x * format.width;
-      const bottom = placement.y * format.height;
-      const delay = 300 + index * 180;
-      return `<div class="actor" style="left:${px(left)};bottom:${px(bottom)};animation-delay:${delay}ms, ${EXIT_AT}s">${body}</div>`;
-    })
-    .join("");
-}
-
+/** Lucide icons, as the poster uses: map, users, calendar with days and clock. */
 const ICONS: Record<string, string> = {
   place:
-    '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
-  dates: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    '<path d="M14.1 5.9 9.9 3.8a2 2 0 0 0-1.8 0L3.6 6.1A1 1 0 0 0 3 7v12.1a1 1 0 0 0 1.4.9l3.7-1.9a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V4.9a1 1 0 0 0-1.4-.9l-3.7 1.9a2 2 0 0 1-1.8 0z"/><path d="M15 5.8v15M9 3.2v15"/>',
   people:
-    '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.8 3.5 6"/>',
-  duration: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  dates:
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+  duration: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
 };
 
-const FACTS = ["place", "dates", "people", "duration"] as const;
+/** Read across, as on the poster: place and people, then dates and duration. */
+const FACTS = ["place", "people", "dates", "duration"] as const;
 
-function facts(fields: Record<string, string>): string {
+/** A closing parenthesis part is set smaller, as «(UDC)» on the poster. */
+function factText(value: string): string {
+  return escapeHtml(value).replace(/\(([^)]*)\)/g, "<small>($1)</small>");
+}
+
+function facts(fields: Record<string, string>, layout: PosterLayout): string {
   const items = FACTS.filter((name) => fields[name]).map(
     (name) =>
-      `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg><span>${escapeHtml(fields[name] ?? "")}</span></li>`,
+      `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg><span>${factText(fields[name] ?? "")}</span></li>`,
   );
-  return items.length > 0 ? `<ul id="facts" class="in">${items.join("")}</ul>` : "";
+  if (items.length === 0) return "";
+  return `<ul id="facts" class="in cols-${layout.facts.columns}" style="${at(layout.facts)}">${items.join("")}</ul>`;
 }
 
-function ribbon(text: string | undefined): string {
-  if (!text) return "";
-  const run = `<span>${escapeHtml(text)}</span>`.repeat(6);
-  return `<div id="ribbon"><div id="track"><div>${run}</div><div>${run}</div></div></div>`;
+const SPARKS = '<path d="M9 5 37 17M1 29h39M9 53l28-12"/>';
+
+function bubble(fields: Record<string, string>, layout: PosterLayout): string {
+  const b = layout.bubble;
+  const tail = `<svg id="tail" viewBox="0 0 100 80" style="left:${px(b.left + b.width - 115)};top:${px(b.top + b.height - 34)};width:${px(100)};height:${px(84)}"><path d="M0 2 C30 30 60 50 95 80 C80 60 70 40 60 0 Z"/></svg>`;
+  const sparkTop = b.top + b.height / 2 - 29;
+  return `<div id="bubble" class="pop" style="${at(b)}">
+        <svg class="spark" viewBox="0 0 41 58" style="left:46px;top:${px(sparkTop - b.top)}">${SPARKS}</svg>
+        <h1 style="font-size:${px(layout.headline.size)}">${escapeHtml(fields.headline ?? "")}</h1>
+        <svg class="spark flip" viewBox="0 0 41 58" style="right:46px;top:${px(sparkTop - b.top)}">${SPARKS}</svg>
+      </div>${tail}`;
 }
 
-function textBlock(input: TemplateInput, t: number): string {
+function footer(input: TemplateInput, layout: PosterLayout): string {
   const { brand, fields } = input;
-  const logo = img(brand, brand.library.logos["horizontal-cream"]!, t * 5);
-  const shrimp = img(brand, castAsset(brand.library, "shrimp"), t * 9);
-  const edition = fields.edition ? `<span id="edition">${escapeHtml(fields.edition)}</span>` : "";
-  const lead = fields.lead ? `<p id="lead" class="in">${escapeHtml(fields.lead)}</p>` : "";
-  const cta = fields.cta ? `<p id="cta" class="in"><span>${escapeHtml(fields.cta)}</span></p>` : "";
-  return `<div id="header"><div id="badge">${logo}</div>${edition}<div id="shrimp">${shrimp}</div></div>
-          <h1 id="bubble" class="in"><span>${escapeHtml(fields.headline ?? "")}</span></h1>
-          ${lead}
-          ${facts(fields)}
-          ${cta}`;
+  const { library } = brand;
+  const f = layout.footer;
+  const partner = (name: string, box: Box) =>
+    img(brand, need(library.partners, name, library), box, name);
+  const top = f.top;
+  const left = f.left;
+  const organizer = fields.organizer
+    ? `<span class="label" style="left:${px(left + 61)};top:${px(top + 10)}">${escapeHtml(fields.organizer)}</span>`
+    : "";
+  const partners = fields.partners
+    ? `<span class="label" style="left:${px(left + 243)};top:${px(top + 10)}">${escapeHtml(fields.partners)}</span>`
+    : "";
+  return `<div id="footer" class="card in" style="${at(f)}"></div>
+      ${organizer}${partners}
+      ${partner("gpul", { left: left + 61, top: top + 38, width: 75, height: 76 })}
+      <div id="divider" style="left:${px(left + 193)};top:${px(top + 21)};height:${px(84)}"></div>
+      ${partner("udc", { left: left + 236, top: top + 47, width: 340, height: 62 })}
+      ${partner("amtega", { left: left + 622, top: top + 35, width: 352, height: 86 })}`;
 }
 
-function styles(input: TemplateInput, layout: Layout, t: number): string {
-  const { format, brand, fields } = input;
-  const { width, height, safe } = format;
-  const { unit } = layout;
-  const p = brand.library.palette;
-  const textRight = width - layout.textWidth * width;
-  const textLeft = safe.left;
-  const textRightEdge = width - Math.max(safe.right, textRight);
-  const headline = headlineSize(
-    fields.headline ?? "",
-    t * layout.headline,
-    textRightEdge - textLeft - t * 8.4,
-  );
+function scene(input: TemplateInput, layout: PosterLayout): string {
+  const { brand } = input;
+  const { library } = brand;
+  const light = layout.streetlight;
+  // Where the post leaves the drawing: from there a bar of the same red reaches the edge.
+  const post = {
+    left: light.left + light.width * (1042 / 1525),
+    top: light.top + light.height - 2,
+    width: light.width * (38 / 1525),
+    height: Math.max(0, layout.canvas.height - (light.top + light.height) + 2),
+  };
+  if (layout.arrangement === "stack") {
+    // The post goes behind the organizer card and does not come out under it.
+    const shown = layout.footer.top + layout.footer.height / 2 - light.top;
+    return `<div id="light-clip" style="left:${px(light.left)};top:${px(light.top)};width:${px(light.width)};height:${px(shown)}">${img(brand, need(library.illustrations, "streetlight", library), { left: 0, top: 0, width: light.width, height: light.height }, "streetlight")}</div>
+      <div id="emilia-wrap" style="${at(layout.emilia)}">${img(brand, need(library.characters, "emilia", library), { left: 0, top: 0, width: layout.emilia.width, height: layout.emilia.height }, "emilia")}</div>`;
+  }
+  return `${img(brand, need(library.illustrations, "streetlight", library), light, "streetlight")}
+      <div id="post" style="${at(post)}"></div>
+      <div id="emilia-wrap" style="${at(layout.emilia)}">${img(brand, need(library.characters, "emilia", library), { left: 0, top: 0, width: layout.emilia.width, height: layout.emilia.height }, "emilia")}</div>`;
+}
+
+function qr(input: TemplateInput, layout: PosterLayout): string {
+  const { brand } = input;
+  const { library } = brand;
+  const card = layout.qr;
+  const inset = (card.width * 30) / QR_CARD.width;
+  const side = card.width - 2 * inset;
+  return `<div id="qr" class="card rise" style="${at(card)}"></div>
+      ${img(brand, need(library.illustrations, "registrationQr", library), { left: card.left + inset, top: card.top + (card.height - side) / 2, width: side, height: side }, "qr-code")}
+      ${img(brand, need(library.characters, "shrimp", library), layout.shrimp, "shrimp")}`;
+}
+
+function address(fields: Record<string, string>, layout: PosterLayout): string {
+  if (!fields.cta) return "";
+  const p = layout.pill;
+  const label = fields.infoLabel
+    ? `<span id="info-label">${escapeHtml(fields.infoLabel)}</span>`
+    : "";
+  const stamp = fields.stamp
+    ? `<div id="stamp" style="left:${px(layout.stamp.x - layout.stamp.r)};top:${px(layout.stamp.y - layout.stamp.r)};width:${px(2 * layout.stamp.r)};height:${px(2 * layout.stamp.r)}"><span>${stampText(fields.stamp)}</span></div>`
+    : "";
+  return `<div id="pill" class="slide" style="${at(p)}">${label}<span id="cta">${escapeHtml(fields.cta)}</span></div>${stamp}`;
+}
+
+/** The stamp sets its first word small and the rest large, as «REGÍSTRATE / AHORA». */
+function stampText(text: string): string {
+  const [first, ...rest] = text.trim().split(/\s+/);
+  const small = `<small>${escapeHtml(first ?? "")}</small>`;
+  return rest.length > 0
+    ? `${small}<b>${escapeHtml(rest.join(" "))}</b>`
+    : `<b>${escapeHtml(first ?? "")}</b>`;
+}
+
+function header(input: TemplateInput, layout: PosterLayout): string {
+  const { brand, fields } = input;
+  const { library } = brand;
+  const lockup = layout.lockup;
+  const logoHeight = 80;
+  const logo = need(library.logos, "horizontal-cream", library);
+  const logoWidth = (logoHeight * logo.width) / logo.height;
+  const edition = fields.edition
+    ? `<span id="edition" style="left:${px(lockup.left + lockup.width + TAG_GAP)};top:${px(lockup.top + 38)}">${escapeHtml(fields.edition)}</span>`
+    : "";
+  return `<div id="lockup" style="${at(lockup)}">${img(brand, logo, { left: (lockup.width - logoWidth) / 2, top: (lockup.height - logoHeight) / 2, width: logoWidth, height: logoHeight }, "logo")}</div>${edition}`;
+}
+
+function lead(fields: Record<string, string>, layout: PosterLayout): string {
+  if (!fields.lead) return "";
+  const box = layout.lead;
+  return `<p id="lead" class="in" style="left:${px(box.left)};top:${px(box.top)};width:${px(box.width)}">${escapeHtml(fields.lead)}</p>`;
+}
+
+function styles(layout: PosterLayout, input: TemplateInput): string {
+  const { format, brand } = input;
+  const { width, height } = format;
+  const c = POSTER;
   return `
       ${brand.fontFaces()}
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${p.sky}; }
-      img { display: block; }
-      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, #edf4fb 0%, #dcedfc 45%, ${p.sky} 100%); }
-      #facade { position: absolute; right: ${px(-unit * 4)}; bottom: ${px(height * layout.ribbonAt)}; opacity: 0.55; }
-      #back, #front, #content { position: absolute; inset: 0; }
-      .actor { position: absolute; transform: translateX(-50%);
-        animation: pop 900ms ${POP} both, out 600ms ease-in forwards; }
-      .post { position: relative; }
-      .emilia { position: absolute; transform-origin: 50% 100%; animation: sway 2.8s ease-in-out 1.6s 2; }
-      .gull { position: absolute; animation: bob 1s ease-in-out 8 alternate both; }
-      .gull img + img { position: absolute; inset: 0; animation: flap 500ms linear 16 both; }
-      #ribbon { position: absolute; left: ${px(-width * 0.1)}; width: ${px(width * 1.2)};
-        bottom: ${px(height * layout.ribbonAt)}; transform: rotate(-3deg); overflow: hidden;
-        background: ${p.cream}; border-block: ${px(unit * 0.5)} solid ${p.navy}; }
-      #track { display: flex; width: max-content; animation: run ${DURATION}s linear both; }
-      #track > div { display: flex; }
-      #ribbon span { padding: ${px(unit * 1.2)} 0; font: 800 ${px(t * 2.6)}/1 Inter, sans-serif;
-        text-transform: uppercase; letter-spacing: 0.04em; color: ${p.navy}; white-space: nowrap; }
-      #ribbon span::after { content: "·"; margin: 0 ${px(unit * 1.6)}; }
-      #text {
-        position: absolute;
-        top: ${px(safe.top)}; left: ${px(safe.left)};
-        right: ${px(Math.max(safe.right, textRight))};
-        bottom: ${px(Math.max(safe.bottom, height * layout.textFloor))};
-        display: flex; flex-direction: column; align-items: flex-start;
-        gap: ${px(t * 2.4)};
-        color: ${p.navy};
-        font-family: Inter, sans-serif;
-        animation: out 600ms ease-in ${EXIT_AT}s forwards;
-      }
-      #header { position: relative; display: flex; align-items: center; animation: fall 700ms ${EASE_OUT} both; }
-      #badge { background: ${p.navy}; padding: ${px(t * 1.6)} ${px(t * 2.6)}; border-radius: ${px(t * 1.4)}; }
-      #edition { margin-left: ${px(t * 1.2)}; padding: ${px(t * 0.9)} ${px(t * 3)} ${px(t * 0.9)} ${px(t * 1.8)};
-        background: ${p.red}; color: ${p.cream}; font-weight: 800; font-size: ${px(t * 2.4)};
-        text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap;
-        clip-path: polygon(0 0, calc(100% - ${px(t * 1.6)}) 0, 100% 50%, calc(100% - ${px(t * 1.6)}) 100%, 0 100%, ${px(t * 0.8)} 50%); }
-      #shrimp { position: absolute; right: ${px(-t * 9)}; top: ${px(-t * 6.6)};
-        animation: perch 800ms ${POP} 900ms both; }
-      #bubble { position: relative; max-width: 100%; padding: ${px(t * 2.6)} ${px(t * 4.2)};
-        background: ${p.cream}; border-radius: ${px(t * 7)};
-        font: 700 ${px(headline)}/1.08 Arvo, serif; text-transform: uppercase; text-align: center;
-        overflow-wrap: break-word; box-shadow: 0 ${px(unit * 0.6)} 0 rgba(3, 8, 70, 0.08); }
-      #bubble::after { content: ""; position: absolute; right: ${px(t * 9)}; bottom: ${px(-t * 3.4)};
-        border-left: ${px(t * 2.4)} solid transparent; border-right: ${px(t * 2.4)} solid transparent;
-        border-top: ${px(t * 4)} solid ${p.cream}; transform: skewX(-28deg); }
-      #lead { max-width: 34em; font-size: ${px(t * 3)}; line-height: 1.35; font-weight: 500; }
-      #facts { list-style: none; display: flex; flex-wrap: wrap; max-width: ${px(t * 74)};
-        gap: ${px(t * 1.4)} ${px(t * 4)}; font: 700 ${px(t * 3)}/1.2 Arvo, serif; }
-      #facts li { display: flex; align-items: center; gap: ${px(t * 1.2)}; }
-      #facts svg { width: ${px(t * 3.4)}; height: ${px(t * 3.4)}; flex: none; fill: none; stroke: ${p.navy};
+      html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: ${c.sky}; }
+      #sky { position: absolute; inset: 0; background: linear-gradient(180deg, ${c.skyTop} 0%, ${c.sky} 100%); }
+      #stage { position: absolute; left: 0; top: 0; width: ${px(layout.canvas.width)}; height: ${px(layout.canvas.height)};
+        transform: scale(${layout.scale}); transform-origin: 0 0; color: ${c.ink}; font-family: Inter, sans-serif; }
+      #stage > * { position: absolute; }
+      .art { display: block; }
+      #frame { border: 3px solid ${c.ink}; border-radius: 44px; }
+      .card { background: ${c.cream}; border: 3px solid ${c.ink}; border-radius: 40px; }
+      #footer { border-radius: 30px; }
+      #lockup { background: ${c.ink}; border-radius: 26px; }
+      #lockup img { position: absolute; }
+      #edition { height: 56px; padding: 0 44px 0 40px; display: flex; align-items: center;
+        background: ${c.red}; color: ${c.cream}; font: 800 34px/1 Inter, sans-serif;
+        text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap;
+        clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); }
+      #bubble { background: ${c.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+      #bubble h1 { font-weight: 700; font-family: Arvo, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;
+        text-align: center; max-width: calc(100% - 260px); }
+      #tail { position: absolute; fill: ${c.cream}; }
+      .spark { position: absolute; width: 41px; height: 58px; fill: none; stroke: ${c.sky}; stroke-width: 6; stroke-linecap: round; }
+      .spark.flip { transform: scaleX(-1); }
+      #lead { font: 400 ${px(LEAD_SIZE)}/${px(LEAD_LINE)} Inter, sans-serif; }
+      #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
+        justify-content: start; column-gap: 0; row-gap: ${px(FACT_ROW - 44)}; font: 700 ${px(FACT_SIZE)}/44px Arvo, serif; }
+      #facts.cols-2 { grid-template-columns: ${px(FACT_COLUMN)} auto; }
+      #facts li { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
+      #facts small { font-size: 0.8em; }
+      #facts svg { width: 34px; height: 34px; flex: none; fill: none; stroke: ${c.ink};
         stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-      #cta span { display: inline-block; white-space: nowrap; padding: ${px(t * 1.5)} ${px(t * 3.4)}; border-radius: 999px;
-        background: ${p.navy}; color: ${p.cream}; font-weight: 700; font-size: ${px(t * 3)}; }
-      .in { animation: rise 800ms ${EASE_OUT} both; }
-      #bubble { animation: bubble 700ms ${POP} 250ms both; transform-origin: 75% 100%; }
+      #pill { background: ${c.ink}; color: ${c.cream}; border-radius: 30px; padding: 18px 28px;
+        display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+      #info-label { font: 500 21px/1.2 Inter, sans-serif; }
+      #cta { font: 700 38px/1.1 Inter, sans-serif; white-space: nowrap; }
+      #stamp { border-radius: 50%; background: ${c.sky}; border: 6px solid ${c.cream};
+        display: flex; align-items: center; justify-content: center; }
+      #stamp span { display: flex; flex-direction: column; align-items: center; transform: rotate(8deg);
+        text-transform: uppercase; line-height: 1; }
+      #stamp small { font: 800 19px/1.1 Inter, sans-serif; letter-spacing: 0.04em; }
+      #stamp b { font: 800 31px/1 Inter, sans-serif; }
+      .label { font: 600 19px/1 Inter, sans-serif; }
+      #divider { width: 2px; background: ${c.sky}; }
+      #post { background: #b51f24; }
+      #emilia-wrap { transform-origin: 50% 100%; }
+      #light-clip { overflow: hidden; }
+      #light-clip img { position: absolute; }
+      #emilia-wrap img { position: absolute; }
+      /* Motion: the poster settles in the first second, Emilia sways and the stamp spins in. */
+      .in { animation: rise 800ms ${EASE_OUT} 500ms both; }
+      .rise { animation: rise 800ms ${EASE_OUT} 300ms both; }
+      .pop { animation: pop 700ms ${POP} 250ms both; transform-origin: 80% 100%; }
+      .slide { animation: slide 800ms ${EASE_OUT} 700ms both; }
+      #lockup { animation: fall 700ms ${EASE_OUT} both; }
+      #edition { animation: slide 700ms ${EASE_OUT} 200ms both; }
+      #tail { animation: fade 400ms linear 600ms both; }
       #lead { animation-delay: 550ms; }
       #facts { animation-delay: 700ms; }
-      #cta { animation-delay: 900ms; }
-      @keyframes rise { from { opacity: 0; transform: translateY(${px(unit * 4)}); } to { opacity: 1; transform: none; } }
-      @keyframes fall { from { opacity: 0; transform: translateY(${px(-unit * 3)}); } to { opacity: 1; transform: none; } }
-      @keyframes bubble { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-      @keyframes pop { from { opacity: 0; transform: translate(-50%, 30%); } to { opacity: 1; transform: translateX(-50%); } }
+      #shrimp { animation: perch 800ms ${POP} 900ms both; }
+      #emilia-wrap { animation: sway 2.8s ease-in-out 1.6s 2; }
+      #stamp { animation: spin 900ms ${POP} 1s both; }
+      #stage { animation: out 600ms ease-in ${EXIT_AT}s forwards; }
+      @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+      @keyframes fall { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: none; } }
+      @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+      @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
       @keyframes perch { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: none; } }
       @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-      @keyframes out { to { opacity: 0; } }
-      @keyframes run { to { transform: translateX(-50%); } }
-      @keyframes bob { from { transform: translateY(0); } to { transform: translateY(${px(unit * 1.5)}); } }
-      @keyframes flap { 0%, 50% { opacity: 0; } 50.01%, 100% { opacity: 1; } }`;
-}
-
-function gulls(input: TemplateInput, layout: Layout): string {
-  const { brand, format } = input;
-  const { seagullWingsUp, seagullWingsDown } = brand.library.illustrations;
-  const size = layout.unit * 7;
-  const side = layout.arrangement === "side";
-  const top = side
-    ? format.safe.top + layout.unit * 2
-    : format.height * (1 - layout.textFloor) + layout.unit * 2;
-  const left = format.width * (side ? 0.5 : 0.3);
-  return `<div class="gull" style="left:${px(left)};top:${px(top)}">${img(brand, seagullWingsUp!, size)}${img(brand, seagullWingsDown!, size)}</div>`;
+      @keyframes spin { from { opacity: 0; transform: scale(0.3) rotate(-90deg); } to { opacity: 1; transform: none; } }
+      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes out { to { opacity: 0; } }`;
 }
 
 function composeAnnouncement(input: TemplateInput): string {
   const { format, locale, brand, fields } = input;
   const { width, height } = format;
-  const layout = announcementLayout(format);
-  const t = layout.unit * layout.text * fitText(fields, format, layout);
-  const clip = (id: string, track: number, body: string) =>
-    `<div id="${id}" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="${track}">${body}</div>`;
-  const facade = `<div id="facade">${img(brand, brand.library.illustrations.gallery2!, height * 0.62)}</div>`;
-  const back = `<div id="sky"></div>${facade}${gulls(input, layout)}${scene(input, layout, true)}${ribbon(fields.ribbon)}`;
-  const content = `<div id="text">
-          ${textBlock(input, t)}
-        </div>`;
-
+  const layout = posterLayout(format, fields);
+  const { library } = brand;
+  const badge = img(brand, need(library.partners, "mlh", library), layout.badge, "badge");
+  const stage = `<div id="stage">
+      <div id="frame" style="${at(layout.frame)}"></div>
+      ${scene(input, layout)}
+      ${header(input, layout)}
+      ${bubble(fields, layout)}
+      ${lead(fields, layout)}
+      ${facts(fields, layout)}
+      ${qr(input, layout)}
+      ${address(fields, layout)}
+      ${footer(input, layout)}
+      ${badge}
+    </div>`;
   return `<!doctype html>
 <html lang="${locale}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${width}, height=${height}" />
-    <style>${styles(input, layout, t)}
+    <style>${styles(layout, input)}
     </style>
   </head>
   <body>
     <div id="root" data-composition-id="main" data-no-timeline data-start="0" data-duration="${DURATION}" data-width="${width}" data-height="${height}">
-      ${clip("back", 0, back)}
-      ${clip("front", 1, scene(input, layout, false))}
-      ${clip("content", 2, content)}
+      <div id="sky" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="0"></div>
+      <div id="poster" class="clip" data-start="0" data-duration="${DURATION}" data-track-index="1">${stage}</div>
     </div>
   </body>
 </html>

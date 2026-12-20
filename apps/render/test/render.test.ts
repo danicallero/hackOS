@@ -89,8 +89,8 @@ describe("renderCampaign", () => {
     ["an invalid format", { format: "banner" }, "format"],
     [
       "a field longer than the template allows",
-      { template: "announcement", fields: { headline: "a".repeat(61) } },
-      "fewer characters in headline (60)",
+      { template: "announcement", fields: { headline: "a".repeat(41) } },
+      "fewer characters in headline (40)",
     ],
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(

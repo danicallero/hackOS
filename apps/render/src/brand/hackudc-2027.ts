@@ -107,5 +107,17 @@ export const HACKUDC_2027: BrandLibrary = {
     gallery3: brandDir("illustrations/gallery-3.svg", 989.94, 458.94),
     gallery4: brandDir("illustrations/gallery-4.svg", 960.3, 291.43),
     gallery5: brandDir("illustrations/gallery-5.svg", 969.33, 216.87),
+    /** The QR code of the 2027 registration poster, cut from its published SVG. */
+    registrationQr: brandDir("illustrations/registration-qr.svg", 343.5, 343.5),
+  },
+  /**
+   * As on the 2027 registration poster: GPUL organizes, UDC and AMTEGA collaborate, and the
+   * MLH 2027 season badge from hackudc.com. UDC and AMTEGA are cut from the poster's SVG.
+   */
+  partners: {
+    gpul: brandDir("partners/gpul.svg", 414, 417),
+    udc: brandDir("partners/udc.svg", 255, 46.5),
+    amtega: brandDir("partners/amtega.svg", 264, 64.5),
+    mlh: brandDir("partners/mlh-trust-badge-2027.svg", 392.79, 688),
   },
 };

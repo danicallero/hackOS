@@ -46,6 +46,9 @@ git named by `HACKOS_BRAND_DIR`:
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
+| `illustrations/` | `registration-qr.svg` | Cut from the published 2027 registration poster (`cartel-registro-16x9.svg`) |
+| `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
+| `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
 `HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
 exists at the size the library declares; without the variable it fails, because the art
@@ -58,37 +61,37 @@ the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
 ### `announcement`
 
-The registration piece (waitlist, registration open, acceptances, last places), drawn like
-the 2027 registration poster: the cream lockup on navy with the red edition tag, the
-headline in a speech bubble, the key facts with icons, the web address and a ribbon of
-running text. Behind it the Marina galleries; in front Emilia on the red streetlight with
-the mascots of past editions (Rosalía the scallop, Manuel the octopus, Arsenio the laptop
-crab and Castelao the shrimp) and a flying gull.
+The registration piece, a copy of the 2027 registration poster @gpul_ published
+(`cartel-registro-16x9.svg`): the cream lockup on navy with the red edition tag, the
+headline in a speech bubble with its sparks, the facts with icons, the QR code with the
+shrimp on its card, Emilia on the red streetlight, the web address with its round stamp,
+the organizer and partner row (GPUL, UDC, AMTEGA) and the MLH 2027 badge. It uses the
+poster's own ink, `#141244`, and sky gradient. One template covers every registration state
+(waitlist, open, acceptances, last places), because only the words change.
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 60 | Arvo capitals in the bubble; past 24 characters it shrinks, and the longest word always fits on a line |
-| `edition` | 24 | Red tag beside the lockup |
-| `lead` | 140 | Paragraph under the bubble |
-| `place`, `dates`, `people`, `duration` | 48, 40, 32, 32 | Facts with a pin, calendar, people and clock icon |
-| `cta` | 40 | Navy pill (a web address, say) |
-| `ribbon` | 80 | Text repeated along a tilted band that scrolls |
+| `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; a word too long for the line shrinks it |
+| `edition` | 20 | Red tag beside the lockup |
+| `lead` | 120 | Paragraph under the bubble |
+| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)» |
+| `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address |
+| `stamp` | 24 | The round stamp on the address card; its first word small and the rest large |
+| `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
 
-A field over its maximum is refused before the engine starts, like an unknown one; a
-field left out is not drawn. When the text is long, all of it shrinks together (down to
-55 %) until it fits its area, so it never runs into the scene; with every field at its
-maximum it fits in all six formats. The text is the request's, in its language; the template adds
-no copy of its own.
+A field over its maximum is refused before the engine starts, like an unknown one; a field
+left out is not drawn. The text is the request's, in its language; the template adds no
+copy of its own.
 
-- **Layout per format.** `x-landscape`, `screen` and `square` put the text in a left
-  column with the streetlight and Emilia beside it; `instagram-post`, `story` and
-  `screen-vertical` put the text over the scene, shrink the streetlight until Emilia stays
-  under the text, and the two tall ones set the text 35 % larger. The text always stays
-  inside the format's safe zone; only the scenery reaches the edges.
-- **8 seconds.** The lockup, bubble, facts and address come in during the first second,
-  the cast pops up and Emilia sways; the still is taken at 4 s. From 7.2 s text and cast
-  fade out, the ribbon has scrolled exactly one copy of its text and the gull has flapped
-  whole cycles, so the last frame matches the first and a screen can loop the MP4.
+- **Layout per format.** `screen` and `x-landscape` keep the poster's geometry, scaled so
+  every block with words fits the safe zone; the sky, the MLH badge hanging from the top
+  edge and the streetlight's post still reach the edges. `square`, `instagram-post`,
+  `story` and `screen-vertical` stack the same blocks at the same sizes: lockup, the framed
+  text, then the address card, Emilia on the streetlight beside the QR card, and the
+  organizer row at the bottom, with the post going behind it.
+- **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
+  the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
+  7.2 s everything fades, so the last frame matches the first and a screen can loop the MP4.
 
 ## Running it
 
@@ -106,9 +109,11 @@ pnpm --filter @hackos/render render \
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template announcement --format screen --locale es --output mp4 \
   --field edition="5ª edición" --field headline="¡Inscripciones abiertas!" \
-  --field place="Facultad de Informática (UDC)" --field dates="26-28 de febrero de 2027" \
-  --field people="500 hackers" --field duration="36 horas" --field cta=hackudc.com \
-  --field ribbon="Inscripciones abiertas · Únete ahora" --out renders/announcement-screen.mp4
+  --field lead="Demuestra tus habilidades, conecta con empresas, y desafía tus límites." \
+  --field place="Facultad Informática (UDC)" --field dates="26 - 28 Febrero 2027" \
+  --field people="500 Hackers" --field duration="36 horas" --field infoLabel="Más info en:" \
+  --field cta=www.hackudc.com --field stamp="Regístrate ahora" \
+  --field organizer="Organiza:" --field partners="Colabora:" --out renders/announcement-screen.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
@@ -137,8 +142,8 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
 - The sponsor, places-left counter and information templates come in their own PRs, as
-  do a QR code, the organizer and partner logos and a 1.91:1 format for LinkedIn and link
-  previews; `sample` stays as a neutral smoke test.
+  do a QR code generated for any address (today the poster's own) and a 1.91:1 format for
+  LinkedIn and link previews; `sample` stays as a neutral smoke test.
 - A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
   PRs; today the PNG is the still at 4 s.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

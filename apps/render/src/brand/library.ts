@@ -37,6 +37,8 @@ export interface BrandLibrary {
   mark: BrandAsset;
   characters: Readonly<Record<string, BrandAsset>>;
   illustrations: Readonly<Record<string, BrandAsset>>;
+  /** Organizer, partner and league logos, used as published. */
+  partners: Readonly<Record<string, BrandAsset>>;
 }
 
 export interface BrandRoots {
