@@ -7,7 +7,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,9 +46,9 @@ export function MealPlanSection({ userId }: { userId: number }) {
 
   if (error && !plan && apiErrorReason(error) !== "meal_plan_not_eligible") {
     return (
-      <SectionCard variant="plain" title={t("meals")}>
+      <PageSection prominent title={t("meals")}>
         <ContextualError message={t("couldNotLoadUserMealPlan")} onRetry={reload} />
-      </SectionCard>
+      </PageSection>
     );
   }
   if (!plan || plan.meals.length === 0) return null;
@@ -77,17 +77,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
   }
 
   return (
-    <SectionCard
-      variant="plain"
-      title={t("meals")}
-      footer={
-        canManage ? (
-          <Button onClick={() => void save()} disabled={!dirty || saving} loading={saving}>
-            {t("saveChanges")}
-          </Button>
-        ) : undefined
-      }
-    >
+    <PageSection prominent title={t("meals")}>
       <ul className="divide-y divide-border/60">
         {plan.meals.map((meal) => {
           const id = `meal-plan-${meal.activityId}`;
@@ -115,6 +105,13 @@ export function MealPlanSection({ userId }: { userId: number }) {
           );
         })}
       </ul>
-    </SectionCard>
+      {canManage && (
+        <div className="flex justify-end pt-3">
+          <Button onClick={() => void save()} disabled={!dirty || saving} loading={saving}>
+            {t("saveChanges")}
+          </Button>
+        </div>
+      )}
+    </PageSection>
   );
 }

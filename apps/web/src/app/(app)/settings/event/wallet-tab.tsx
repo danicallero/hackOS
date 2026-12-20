@@ -23,8 +23,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { IconButton } from "@/components/common/icon-button";
-import { SectionCard } from "@/components/common/section-card";
 import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -235,15 +233,16 @@ function CustomFieldBuilder({
               onChange={(event) => update(index, { value: event.target.value })}
             />
           </div>
-          <IconButton
+          <Button
             type="button"
             variant="ghost"
+            size="icon"
             className="col-start-2 row-start-1 self-end sm:col-start-auto sm:row-start-auto"
-            label={t("removeBackFieldAria", { index: index + 1 })}
+            aria-label={t("removeBackFieldAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
             <TrashIcon aria-hidden="true" className="size-4" />
-          </IconButton>
+          </Button>
         </div>
       ))}
       {value.length < limits.count && (
@@ -469,7 +468,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         >
           <button type="submit" hidden />
           <fieldset disabled={submitting}>
-            <SectionCard variant="plain">
+            <div className="space-y-(--space-within-section) pt-4">
               <div className="space-y-2">
                 <p className="text-sm font-medium">{t("passFrontFieldsLabel")}</p>
                 <PassFrontFieldsEditor
@@ -545,7 +544,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                   </div>
                 </CollapsibleContent>
               </Collapsible>
-            </SectionCard>
+            </div>
           </fieldset>
         </form>
       </TabsContent>

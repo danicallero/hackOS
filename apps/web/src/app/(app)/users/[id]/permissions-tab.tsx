@@ -13,7 +13,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -81,7 +81,8 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
 
   return (
     <div className="space-y-6">
-      <SectionCard
+      <PageSection
+        prominent
         title={t("rolesTitle")}
         action={
           canManage && addable.length > 0 ? (
@@ -144,9 +145,9 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
             ))}
           </ul>
         )}
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard title={t("effectiveCapabilities")}>
+      <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("noCapabilities")}</p>
         ) : (
@@ -156,7 +157,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
             ))}
           </ul>
         )}
-      </SectionCard>
+      </PageSection>
       <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
     </div>
   );
@@ -209,7 +210,8 @@ function EnterpriseMemberships({
   }
 
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={t("enterprises")}
       action={
         canManage ? (
@@ -255,6 +257,6 @@ function EnterpriseMemberships({
           ))}
         </ul>
       )}
-    </SectionCard>
+    </PageSection>
   );
 }

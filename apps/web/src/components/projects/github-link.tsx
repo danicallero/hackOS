@@ -5,7 +5,7 @@ import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -155,8 +155,8 @@ export function GithubLink({
   return variant === "aside" ? (
     <ProjectAsideBlock title="GitHub">{body}</ProjectAsideBlock>
   ) : (
-    <SectionCard title="GitHub" icon={GithubLogoIcon} variant={variant}>
+    <PageSection prominent title="GitHub">
       {body}
-    </SectionCard>
+    </PageSection>
   );
 }

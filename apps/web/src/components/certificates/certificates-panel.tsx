@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -395,7 +395,13 @@ export function CertificatesPanel({
 
   return (
     <>
-      {staff ? <SectionCard title={t("certificates")}>{body}</SectionCard> : body}
+      {staff ? (
+        <PageSection prominent title={t("certificates")}>
+          {body}
+        </PageSection>
+      ) : (
+        body
+      )}
       {staff ? (
         <Modal
           open={revoking !== null}

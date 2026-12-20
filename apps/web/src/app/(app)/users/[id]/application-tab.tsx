@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -139,7 +139,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
     return <EmptyState title={t("noApplicationsYet")} />;
   }
   return (
-    <SectionCard title={t("applications")}>
+    <PageSection prominent title={t("applications")}>
       <ul className="divide-border divide-y">
         {rows.map((r) => (
           <li key={r.id} className="flex items-center gap-3 py-3">
@@ -182,6 +182,6 @@ export function ApplicationTab({ userId }: { userId: number }) {
           onChanged={applications.reload}
         />
       )}
-    </SectionCard>
+    </PageSection>
   );
 }

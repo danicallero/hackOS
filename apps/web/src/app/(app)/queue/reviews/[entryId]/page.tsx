@@ -17,10 +17,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import { QuestionField } from "@/components/common/question-field";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
 import { Button } from "@/components/ui/button";
@@ -182,7 +182,7 @@ export default function ReviewDetailPage() {
         }
       />
 
-      <SectionCard title={t("projectDetailsTitle")}>
+      <PageSection prominent title={t("projectDetailsTitle")}>
         <div className="space-y-4">
           <ProjectDescriptionLinks
             description={project.description}
@@ -225,34 +225,9 @@ export default function ReviewDetailPage() {
             </p>
           </div>
         </div>
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard
-        title={t("evaluationPanelTitle")}
-        footer={
-          panel.length > 0 ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                variant="outline"
-                disabled={saving || !dirty}
-                onClick={() => save(false)}
-                loading={saving}
-              >
-                {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
-              </Button>
-              {review.status !== "submitted" && (
-                <Button
-                  disabled={saving || requiredUnansweredCount > 0}
-                  onClick={() => save(true)}
-                  loading={saving}
-                >
-                  {t("submitReview")}
-                </Button>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
+      <PageSection prominent title={t("evaluationPanelTitle")}>
         {panel.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("noJudgingCriteria")}</p>
         ) : (
@@ -291,10 +266,31 @@ export default function ReviewDetailPage() {
             </div>
           </div>
         )}
-      </SectionCard>
+        {panel.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-2 pt-4">
+            <Button
+              variant="outline"
+              disabled={saving || !dirty}
+              onClick={() => save(false)}
+              loading={saving}
+            >
+              {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
+            </Button>
+            {review.status !== "submitted" && (
+              <Button
+                disabled={saving || requiredUnansweredCount > 0}
+                onClick={() => save(true)}
+                loading={saving}
+              >
+                {t("submitReview")}
+              </Button>
+            )}
+          </div>
+        )}
+      </PageSection>
 
       {detail.versions.length > 0 && (
-        <SectionCard title={t("evaluationVersionHistory")}>
+        <PageSection prominent title={t("evaluationVersionHistory")}>
           <ol className="space-y-2">
             {[...detail.versions].reverse().map((version) => (
               <li key={version.id} className="text-muted-foreground text-sm">
@@ -308,7 +304,7 @@ export default function ReviewDetailPage() {
               </li>
             ))}
           </ol>
-        </SectionCard>
+        </PageSection>
       )}
 
       <Modal

@@ -18,17 +18,16 @@ import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -283,49 +282,44 @@ export default function QueueDetailPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <SectionCard
-          title={t("queueTeams")}
-          action={
-            queue.entries.length > 0 ? (
-              <div className="relative w-full sm:w-72">
-                <Label htmlFor="queue-team-search" className="sr-only">
-                  {t("searchQueueTeams")}
-                </Label>
-                <MagnifyingGlassIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground pointer-events-none absolute inset-y-0 start-3 my-auto size-4"
-                />
-                <Input
-                  id="queue-team-search"
-                  type="text"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t("searchQueueTeamsPlaceholder")}
-                  className="pe-10 ps-9"
-                />
-                {search && (
-                  <IconButton
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="text-muted-foreground hover:text-foreground absolute end-1 top-1/2 -translate-y-1/2"
-                    label={t("clearSearch")}
-                    onClick={() => setSearch("")}
-                  >
-                    <XIcon aria-hidden="true" className="size-4" />
-                  </IconButton>
-                )}
-              </div>
-            ) : undefined
-          }
-          bodyClassName="p-0"
-        >
+        <PageSection prominent title={t("queueTeams")}>
+          {queue.entries.length > 0 && (
+            <div className="relative mb-2 w-full sm:w-72">
+              <Label htmlFor="queue-team-search" className="sr-only">
+                {t("searchQueueTeams")}
+              </Label>
+              <MagnifyingGlassIcon
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute inset-y-0 start-3 my-auto size-4"
+              />
+              <Input
+                id="queue-team-search"
+                type="text"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("searchQueueTeamsPlaceholder")}
+                className="pe-10 ps-9"
+              />
+              {search && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-muted-foreground hover:text-foreground absolute end-1 top-1/2 -translate-y-1/2"
+                  aria-label={t("clearSearch")}
+                  onClick={() => setSearch("")}
+                >
+                  <XIcon aria-hidden="true" className="size-4" />
+                </Button>
+              )}
+            </div>
+          )}
           {queue.entries.length === 0 ? (
-            <div className="p-5">
+            <div className="py-5">
               <EmptyState title={t("queueEmpty")} />
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="space-y-3 p-5">
+            <div className="space-y-3 py-5">
               <p className="text-muted-foreground text-sm">{t("noMatchingQueueTeams")}</p>
               <Button variant="outline" onClick={() => setSearch("")}>
                 {t("clearSearch")}
@@ -347,7 +341,7 @@ export default function QueueDetailPage() {
                 return (
                   <li
                     key={entry.id}
-                    className={`flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5 ${
+                    className={`flex flex-wrap items-center gap-3 py-3 ${
                       isDropTarget
                         ? dragOver.side === "before"
                           ? "border-primary border-t-2"
@@ -462,10 +456,10 @@ export default function QueueDetailPage() {
               })}
             </ol>
           )}
-        </SectionCard>
+        </PageSection>
 
         <div className="space-y-6">
-          <SectionCard title={t("queueName")}>
+          <PageSection prominent title={t("queueName")}>
             <div className="space-y-2">
               <Label htmlFor="queue-name" className="sr-only">
                 {t("queueName")}
@@ -480,20 +474,20 @@ export default function QueueDetailPage() {
                 {t("save")}
               </Button>
             </div>
-          </SectionCard>
+          </PageSection>
 
-          <SectionCard title={t("challengesInThisQueue")} bodyClassName="p-0">
+          <PageSection prominent title={t("challengesInThisQueue")}>
             <ul className="divide-border divide-y">
               {queue.challenges.map((challenge) => (
-                <li key={challenge.id} className="truncate px-4 py-3 text-sm sm:px-5">
+                <li key={challenge.id} className="truncate py-3 text-sm">
                   {challenge.title}
                 </li>
               ))}
             </ul>
-          </SectionCard>
+          </PageSection>
 
-          <SectionCard title={t("rooms")} bodyClassName="p-0">
-            <div className="space-y-2 px-4 py-4 sm:px-5">
+          <PageSection prominent title={t("rooms")}>
+            <div className="space-y-2">
               <Label htmlFor="queue-rooms" className="sr-only">
                 {t("rooms")}
               </Label>
@@ -515,39 +509,48 @@ export default function QueueDetailPage() {
                 <p className="text-muted-foreground text-xs">{t("noRoomServingQueue")}</p>
               )}
             </div>
-          </SectionCard>
+          </PageSection>
         </div>
       </div>
 
       {shared && meta && (
-        <SectionCard
+        <PageSection
+          prominent
           title={t("mergedJudgingForm")}
           action={<TryJudgingForm title={queue.group.display_name} questions={criteria} />}
-          description={meta.evaluationStarted ? t("queueCriteriaLocked") : undefined}
-          footer={
-            !meta.evaluationStarted ? (
-              <Button
-                onClick={() => void saveCriteria()}
-                disabled={criteriaBusy}
-                loading={criteriaBusy}
-              >
-                {t("saveQueueCriteria")}
-              </Button>
-            ) : undefined
-          }
         >
           {meta.evaluationStarted ? (
-            <ul className="space-y-2">
-              {criteria.map((question) => (
-                <li key={question.key} className="rounded-md border px-3 py-2 text-sm">
-                  {textForDisplay(question.label, language) || question.key}
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="pb-2 text-sm text-muted-foreground text-pretty">
+                {t("queueCriteriaLocked")}
+              </p>
+              <ul className="space-y-2">
+                {criteria.map((question) => (
+                  <li key={question.key} className="rounded-md border px-3 py-2 text-sm">
+                    {textForDisplay(question.label, language) || question.key}
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : (
-            <JudgingPanelBuilder value={criteria} onChange={setCriteria} disabled={criteriaBusy} />
+            <>
+              <JudgingPanelBuilder
+                value={criteria}
+                onChange={setCriteria}
+                disabled={criteriaBusy}
+              />
+              <div className="flex justify-end pt-4">
+                <Button
+                  onClick={() => void saveCriteria()}
+                  disabled={criteriaBusy}
+                  loading={criteriaBusy}
+                >
+                  {t("saveQueueCriteria")}
+                </Button>
+              </div>
+            </>
           )}
-        </SectionCard>
+        </PageSection>
       )}
     </PageLayout>
   );

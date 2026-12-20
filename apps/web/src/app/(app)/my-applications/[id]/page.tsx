@@ -19,8 +19,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
@@ -558,78 +558,85 @@ export default function MyApplicationDetailPage() {
         onRetry={retryAction}
       />
 
-      <SectionCard
+      <PageSection
+        prominent
         title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
-        description={editable || closed ? undefined : t("applicationLockedDesc")}
-        footer={
-          editable ? (
-            <div className="flex w-full flex-wrap items-center gap-2">
-              {joiningWaitlist && (
-                <WaitlistAck
-                  checked={waitlistAck}
-                  disabled={submitting}
-                  onChange={setWaitlistAck}
-                />
-              )}
-              <SaveStatus
-                state={saving || submitting ? "saving" : saveState}
-                showIcon={!saving && !submitting}
-                className="mr-auto"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleSaveDraft}
-                disabled={saving || submitting || discarding}
-                className="w-full sm:w-auto"
-                loading={saving}
-              >
-                {t("saveDraft")}
-              </Button>
-              <SubmitButton
-                type="button"
-                onClick={handleSubmit}
-                pending={submitting}
-                disabled={
-                  saving ||
-                  discarding ||
-                  me?.emailVerified !== true ||
-                  (joiningWaitlist && !waitlistAck)
-                }
-                className="w-full sm:w-auto"
-              >
-                {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
-              </SubmitButton>
-            </div>
-          ) : undefined
-        }
       >
-        {actionError && (actionError.action === "save" || actionError.action === "submit") && (
-          <ContextualError message={actionError.message} onRetry={retryAction} />
-        )}
+        <div className="space-y-(--space-within-section)">
+          {!(editable || closed) && (
+            <p className="text-sm text-muted-foreground text-pretty">
+              {t("applicationLockedDesc")}
+            </p>
+          )}
+          {actionError && (actionError.action === "save" || actionError.action === "submit") && (
+            <ContextualError message={actionError.message} onRetry={retryAction} />
+          )}
 
-        {template.length > 0 ? (
-          <ApplicationFields
-            applicationId={id}
-            template={template}
-            sections={withLogisticsSection(
-              response?.sections ?? form?.sections ?? [],
-              asksForLogistics,
-            )}
-            values={values}
-            fieldErrors={fieldErrors}
-            disabled={!editable || discarding}
-            onChange={setValue}
-            onBlur={validateOnBlur}
-          />
-        ) : form || response?.template ? (
-          // An empty saved template is still a valid form snapshot.
-          <p className="text-muted-foreground text-sm">{t("formHasNoQuestions")}</p>
-        ) : (
-          // No template available (closed form): show stored answers read-only.
-          <ReadOnlyAnswers responses={response?.responses ?? {}} />
-        )}
-      </SectionCard>
+          {template.length > 0 ? (
+            <ApplicationFields
+              applicationId={id}
+              template={template}
+              sections={withLogisticsSection(
+                response?.sections ?? form?.sections ?? [],
+                asksForLogistics,
+              )}
+              values={values}
+              fieldErrors={fieldErrors}
+              disabled={!editable || discarding}
+              onChange={setValue}
+              onBlur={validateOnBlur}
+            />
+          ) : form || response?.template ? (
+            // An empty saved template is still a valid form snapshot.
+            <p className="text-muted-foreground text-sm">{t("formHasNoQuestions")}</p>
+          ) : (
+            // No template available (closed form): show stored answers read-only.
+            <ReadOnlyAnswers responses={response?.responses ?? {}} />
+          )}
+          {editable && (
+            <div>
+              <div className="flex w-full flex-wrap items-center gap-2">
+                {joiningWaitlist && (
+                  <WaitlistAck
+                    checked={waitlistAck}
+                    disabled={submitting}
+                    onChange={setWaitlistAck}
+                  />
+                )}
+                <SaveStatus
+                  state={saving || submitting ? "saving" : saveState}
+                  showIcon={!saving && !submitting}
+                  className="mr-auto"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSaveDraft}
+                  disabled={saving || submitting || discarding}
+                  className="w-full sm:w-auto"
+                  loading={saving}
+                >
+                  {t("saveDraft")}
+                </Button>
+                <SubmitButton
+                  type="button"
+                  onClick={handleSubmit}
+                  pending={submitting}
+                  disabled={
+                    saving ||
+                    discarding ||
+                    me?.emailVerified !== true ||
+                    (joiningWaitlist && !waitlistAck)
+                  }
+                  className="w-full sm:w-auto"
+                >
+                  {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
+                </SubmitButton>
+              </div>
+            </div>
+          )}
+        </div>
+      </PageSection>
 
       {response?.submitted_at && (
         <p className="text-muted-foreground text-center text-xs">
