@@ -126,7 +126,7 @@ function TourRing({
     const region = REGIONS.has(target.getAttribute("data-judging-anchor") ?? "");
     const offset = region ? 6 : 2;
     const radius = region
-      ? "var(--radius-md)"
+      ? "var(--radius-control)"
       : `calc(${getComputedStyle(target).borderTopLeftRadius} + ${offset}px)`;
     const clips = clippingAncestors(target);
 

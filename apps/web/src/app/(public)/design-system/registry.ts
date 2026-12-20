@@ -58,7 +58,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("empty-state", "EmptyState"),
   component("skeleton", "Skeleton"),
   component("tooltip", "Tooltip"),
-  component("toast", "toast"),
+  component("toast", "Toast"),
   component("page-section", "PageSection"),
   component("surface", "Surface"),
   pattern("index", "designSystemViewIndex", "designSystemAnatomyIndex"),

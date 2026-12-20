@@ -25,12 +25,12 @@ import { designSystemHref } from "./samples";
  */
 export default function DesignSystemPage() {
   return (
-    <div className="min-h-dvh bg-shell">
+    <div className="flex min-h-dvh flex-col bg-shell lg:h-dvh lg:overflow-hidden">
       <PublicTopBar />
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-screen-2xl px-4 pt-6 pb-16 outline-none sm:px-6"
+        className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-6 lg:min-h-0 lg:pb-0"
       >
         <Suspense>
           <DesignSystemViews />
@@ -57,12 +57,15 @@ function DesignSystemViews() {
   return (
     <div
       className={cn(
-        "grid gap-x-10 gap-y-6 lg:grid-cols-[14rem_minmax(0,1fr)]",
+        "grid gap-x-10 gap-y-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[14rem_minmax(0,1fr)]",
         !Specimen && "xl:grid-cols-[14rem_minmax(0,1fr)_12rem]",
       )}
     >
       <Sidebar current={entry.id} />
-      <div className="min-w-0 space-y-6">
+      <div
+        key={entry.id}
+        className="min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-16"
+      >
         <header className="space-y-2">
           <h1 className="type-page-title">{t("designSystemTitle")}</h1>
           <h2 className="type-section-title">{name}</h2>
@@ -86,7 +89,7 @@ function DesignSystemViews() {
       {view && view.anchors.length > 0 && (
         <nav
           aria-label={t("designSystemOnThisPage")}
-          className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] self-start overflow-y-auto xl:block"
+          className="hidden min-h-0 overflow-y-auto xl:block"
         >
           <p className="type-meta mb-2">{t("designSystemOnThisPage")}</p>
           <ul className="space-y-1.5 border-l pl-3 text-sm">
@@ -118,7 +121,7 @@ function Sidebar({ current }: { current: string }) {
     entries: DESIGN_SYSTEM_ENTRIES.filter((entry) => entry.group === group.id && matches(entry)),
   })).filter((group) => group.entries.length > 0);
   return (
-    <aside className="min-w-0 space-y-4 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto">
+    <aside className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pb-8">
       <Input
         type="search"
         value={query}

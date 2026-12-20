@@ -187,7 +187,7 @@ function SizeTable({ rows }: { rows: readonly SizeRow[] }) {
     >
       {rows.map((row) => (
         <TableRow key={row.token}>
-          <TableCell className="w-full max-w-md">
+          <TableCell className="w-1/2">
             <Sample
               prop={row.token}
               className={
@@ -197,7 +197,7 @@ function SizeTable({ rows }: { rows: readonly SizeRow[] }) {
               }
               style={
                 row.axis === "width"
-                  ? { width: `var(${row.token})` }
+                  ? { width: `calc(var(${row.token}) / 4)` }
                   : { height: `var(${row.token})` }
               }
             />
