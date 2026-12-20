@@ -162,7 +162,7 @@ function FormMessage({ className, ...props }: Omit<React.ComponentProps<"p">, "i
   }
 
   return (
-    <FieldError id={formMessageId} className={cn("pb-0", className)}>
+    <FieldError id={formMessageId} slot="form-message" className={cn("pb-0", className)}>
       {body}
     </FieldError>
   )

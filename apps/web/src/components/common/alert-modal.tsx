@@ -75,7 +75,12 @@ export function AlertModal({
     <AlertDialog.Root open={isOpen} onOpenChange={changeOpen}>
       {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-overlay bg-scrim" />
+        <AlertDialog.Overlay
+          className="fixed inset-0 z-overlay bg-scrim"
+          onPointerDown={(event) => {
+            if (event.button === 0 && event.target === event.currentTarget) changeOpen(false);
+          }}
+        />
         <AlertDialog.Content
           {...focusRestore}
           data-slot="alert-dialog-content"
