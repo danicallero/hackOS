@@ -3,14 +3,20 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageToolbar } from "@/components/common/page-toolbar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -33,7 +39,7 @@ import {
   type StatisticsScopesResponse,
 } from "./model";
 import { PhaseNav } from "./phase-nav";
-import { StatisticsToolbar } from "./statistics-toolbar";
+import { StatisticsScopeMenu } from "./scope-menu";
 import { StatsVisibility } from "./stats-visibility";
 
 const PHASE_VIEWS = [
@@ -57,6 +63,12 @@ const MEAL_PLAN_EVENTS = [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED];
 const DATA_PHASES: DataPhase[] = ["before", "during", "after"];
 const EMPTY_SCOPE_FILTERS: string[] = [];
 const EMPTY_PARTICIPANT_FILTERS: Record<string, StatisticsParticipantStatus[]> = {};
+
+/** H27: the figures open on the main form's participants. */
+function defaultScopeKeys(scopes: StatisticsScope[]): string[] {
+  const firstApplication = scopes.find((scope) => scope.kind === "application");
+  return firstApplication ? [firstApplication.key] : scopes[0] ? [scopes[0].key] : [];
+}
 
 export default function LogisticsStatsPage() {
   const { t } = useLocale();
@@ -139,9 +151,7 @@ export default function LogisticsStatsPage() {
         setScopes(items);
         setSelectedScopeKeys((current) => {
           const valid = (current ?? []).filter((key) => items.some((item) => item.key === key));
-          if (current !== null) return valid;
-          const firstApplication = items.find((item) => item.kind === "application");
-          return firstApplication ? [firstApplication.key] : items[0] ? [items[0].key] : [];
+          return current !== null ? valid : defaultScopeKeys(items);
         });
         setScopesLoaded(true);
       })
@@ -238,25 +248,24 @@ export default function LogisticsStatsPage() {
             secondaryActions={
               <>
                 {activePhase === "before" &&
-                  (isMobile ? (
-                    <IconButton
-                      variant={editMode ? "secondary" : "outline"}
-                      label={t(editMode ? "finishCustomizePanel" : "customizePanel")}
-                      aria-pressed={editMode}
-                      onClick={() => setEditMode(!editMode)}
-                    >
-                      <SquaresFourIcon aria-hidden="true" />
-                    </IconButton>
-                  ) : (
-                    <Button
-                      variant={editMode ? "secondary" : "outline"}
-                      size="default"
-                      aria-pressed={editMode}
-                      onClick={() => setEditMode(!editMode)}
-                    >
-                      <SquaresFourIcon aria-hidden="true" />
-                      {t(editMode ? "finishCustomizePanel" : "customizePanel")}
+                  (editMode ? (
+                    <Button variant="secondary" onClick={() => setEditMode(false)}>
+                      {t("finishCustomizePanel")}
                     </Button>
+                  ) : (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <IconButton variant="outline" label={t("moreActions")}>
+                          <DotsThreeIcon aria-hidden="true" weight="bold" />
+                        </IconButton>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setEditMode(true)}>
+                          <SquaresFourIcon aria-hidden="true" />
+                          {t("customizePanel")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   ))}
                 {!isMobile && (
                   <StatsExportMenu
@@ -277,32 +286,39 @@ export default function LogisticsStatsPage() {
               ) : undefined
             }
           />
-          {canGeneralStats && (
-            <PhaseNav
-              label={t("eventPhaseLabel")}
-              items={PHASE_VIEWS.map((view) => ({
-                href: `/logistics/stats?tab=${view.phase}`,
-                label: t(view.label),
-                current: view.phase === activePhase,
-              }))}
-            />
-          )}
-        </div>
-        <PageToolbar label={t("pageDataControls")} className="empty:hidden">
-          <StatisticsToolbar
-            activePhase={activePhase}
-            scopes={scopes}
-            selectedScopeKeys={activeScopeFilters}
-            participantStatusesByApplication={activeParticipantStatusFilters}
-            onScopeChange={setSelectedScopeKeys}
-            onParticipantStatusesChange={(scopeKey, statuses) =>
-              setParticipantStatusesByApplication((current) => ({
-                ...(current ?? {}),
-                [scopeKey]: statuses,
-              }))
+          <PhaseNav
+            label={t("eventPhaseLabel")}
+            items={
+              canGeneralStats
+                ? PHASE_VIEWS.map((view) => ({
+                    href: `/logistics/stats?tab=${view.phase}`,
+                    label: t(view.label),
+                    current: view.phase === activePhase,
+                  }))
+                : []
+            }
+            trailing={
+              <StatisticsScopeMenu
+                activePhase={activePhase}
+                scopes={scopes}
+                defaultScopeKeys={defaultScopeKeys(scopes)}
+                selectedScopeKeys={activeScopeFilters}
+                participantStatusesByApplication={activeParticipantStatusFilters}
+                onScopeChange={setSelectedScopeKeys}
+                onParticipantStatusesChange={(scopeKey, statuses) =>
+                  setParticipantStatusesByApplication((current) => ({
+                    ...(current ?? {}),
+                    [scopeKey]: statuses,
+                  }))
+                }
+                onReset={() => {
+                  setSelectedScopeKeys(defaultScopeKeys(scopes));
+                  setParticipantStatusesByApplication(null);
+                }}
+              />
             }
           />
-        </PageToolbar>
+        </div>
         <div className="space-y-4">
           {activePhase === "before" && (
             <>

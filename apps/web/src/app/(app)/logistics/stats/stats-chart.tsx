@@ -532,7 +532,14 @@ function createStatsChartOption(
 
   return {
     ...common,
-    legend: { ...common.legend, bottom: undefined, top: 0, left: "right" },
+    // One series: the panel title already names it.
+    legend: {
+      ...common.legend,
+      show: seriesNames.length > 1,
+      bottom: undefined,
+      top: 0,
+      left: "right",
+    },
     grid: {
       left: 0,
       right: 16,

@@ -15,8 +15,8 @@ import { TopicSections } from "./topic-sections";
 
 /**
  * H27: after the event — evidence of participation and achievement: the
- * application → accreditation → attendance funnel, attendance curve, time on
- * site, and what was served and attended.
+ * confirmed → accredited → attended figures (the KPI band), attendance curve,
+ * time on site, and what was served and attended.
  */
 export function AfterPanel({
   stats,
@@ -34,7 +34,6 @@ export function AfterPanel({
   const { t } = useLocale();
   const charts = useEventChartRows(stats);
   const summary = useMemo(() => hoursSummary(hours), [hours]);
-  const [funnelChart, setFunnelChart] = useState<StatsChartType>("bar");
   const [hoursChart, setHoursChart] = useState<StatsChartType>("bar");
   const [hourlyChart, setHourlyChart] = useState<StatsChartType>("line");
   const [roleChart, setRoleChart] = useState<StatsChartType>("bar");
@@ -45,11 +44,6 @@ export function AfterPanel({
   const confirmed = applicationStats?.overview?.confirmed;
   const attendanceRate =
     accredited === 0 ? null : Math.round((summary.attended / accredited) * 100);
-  const funnelRows = [
-    ...(confirmed === undefined ? [] : [{ label: t("confirmed"), n: confirmed }]),
-    { label: t("accredited"), n: accredited },
-    { label: t("attendedStat"), n: summary.attended },
-  ];
   const hoursLoaded = !loading && !error;
 
   return (
@@ -57,23 +51,23 @@ export function AfterPanel({
       <KpiStrip
         label={t("phaseAfter")}
         items={[
-          { id: "confirmed", label: t("confirmed"), value: confirmed ?? "—" },
+          { id: "confirmed", label: t("funnelConfirmed"), value: confirmed ?? null },
           {
             id: "accredited",
             label: t("accredited"),
-            value: stats ? accredited : "—",
+            value: stats ? accredited : null,
             href: "/logistics/presence?tab=people",
           },
           {
             id: "attended",
             label: t("attendedStat"),
-            value: hoursLoaded ? summary.attended : "—",
+            value: hoursLoaded ? summary.attended : null,
             href: "/logistics/presence?tab=hours",
           },
           {
             id: "rate",
             label: t("attendanceRate"),
-            value: hoursLoaded && attendanceRate !== null ? `${attendanceRate}%` : "—",
+            value: hoursLoaded && attendanceRate !== null ? `${attendanceRate}%` : null,
           },
           {
             id: "hours",
@@ -81,10 +75,11 @@ export function AfterPanel({
             value:
               hoursLoaded && summary.averageHours !== null
                 ? t("hoursShort", { value: summary.averageHours.toFixed(1) })
-                : "—",
-            context: hoursLoaded
-              ? `${t("totalHours")}: ${t("hoursShort", { value: Math.round(summary.totalHours) })}`
-              : undefined,
+                : null,
+            context:
+              hoursLoaded && summary.averageHours !== null
+                ? `${t("totalHours")}: ${t("hoursShort", { value: Math.round(summary.totalHours) })}`
+                : undefined,
             href: "/logistics/presence?tab=hours",
           },
         ]}
@@ -95,12 +90,6 @@ export function AfterPanel({
           participation: (
             <ChartGrid
               charts={[
-                {
-                  title: t("participationFunnel"),
-                  rows: funnelRows,
-                  chartType: funnelChart,
-                  onChartTypeChange: setFunnelChart,
-                },
                 {
                   title: t("hoursPerPerson"),
                   rows: hoursDistributionRows(hours),

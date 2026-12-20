@@ -18,8 +18,22 @@ const CHART_TYPES: { type: StatsChartType; label: MessageKey }[] = [
   { type: "globe", label: "chartTypeGlobe" },
 ];
 
-/** A chart whose every value is zero has nothing to show either. */
-const hasData = (rows: StatsChartDatum[]) => rows.some((row) => row.n !== 0);
+/**
+ * Why a chart has nothing to draw, or null when it has. Every value at zero is
+ * no data; a single point draws an empty axis grid, so it reads as not enough.
+ */
+export function chartEmptyReason(
+  rows: StatsChartDatum[],
+  type: StatsChartType,
+): "noDistributionData" | "notEnoughChartData" | null {
+  if (!rows.some((row) => row.n !== 0)) return "noDistributionData";
+  if (type !== "globe" && new Set(rows.map((row) => row.label)).size < 2)
+    return "notEnoughChartData";
+  return null;
+}
+
+const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartType }) =>
+  chartEmptyReason(chart.rows, chart.chartType) === null;
 
 type ChartCardProps = React.ComponentProps<typeof ChartCard>;
 
@@ -28,8 +42,8 @@ type ChartCardProps = React.ComponentProps<typeof ChartCard>;
  * one-line pane never sits beside a full chart and leaves a ragged pair (R57).
  */
 export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
-  const full = charts.filter((chart) => hasData(chart.rows));
-  const empty = charts.filter((chart) => !hasData(chart.rows));
+  const full = charts.filter(hasData);
+  const empty = charts.filter((chart) => !hasData(chart));
   return (
     <div className="space-y-4">
       {[full, empty]
@@ -82,12 +96,13 @@ export function ChartCard({
         {t("cityChartSingles", { count: singles })}
       </p>
     ) : null;
+  const emptyReason = chartEmptyReason(rows, shownType);
   return (
     <ChartPanel
       title={title}
       state={state}
       tone={tone}
-      empty={hasData(rows) ? null : t("noDistributionData")}
+      empty={emptyReason && t(emptyReason)}
       types={
         onChartTypeChange
           ? CHART_TYPES.filter((item) => item.type !== "globe" || allowGlobe).map((item) => ({

@@ -50,7 +50,7 @@ export function DuringPanel({
   const present = data?.currentlyPresent ?? 0;
   const share = (part: number, whole: number) => {
     const value = percent(part, whole);
-    return value === null ? "—" : `${value}%`;
+    return value === null ? "" : `${value}%`;
   };
   const roleColumns: Column<RoleAttendance>[] = [
     { id: "role", header: t("columnRole"), cell: (row) => row.role, sortValue: (row) => row.role },
@@ -158,7 +158,7 @@ export function DuringPanel({
           {
             id: "accredited",
             label: t("accredited"),
-            value: data?.accreditedCount ?? "—",
+            value: data?.accreditedCount ?? null,
             href: "/logistics/presence?tab=people",
             context:
               notLive ??
@@ -169,18 +169,18 @@ export function DuringPanel({
           {
             id: "present",
             label: t("presentEstimate"),
-            value: data?.currentlyPresent ?? "—",
+            value: data?.currentlyPresent ?? null,
             href: "/logistics/presence?tab=hours",
             context:
               accredited > 0
                 ? t("shareOfAccredited", { share: share(present, accredited) })
                 : undefined,
           },
-          { id: "meals", label: t("mealsServed"), value: served ?? "—", href: "#meals" },
+          { id: "meals", label: t("mealsServed"), value: served ?? null, href: "#meals" },
           {
             id: "projects",
             label: t("submittedProjects"),
-            value: data?.projects?.total ?? "—",
+            value: data?.projects?.total ?? null,
             href: "/projects",
           },
         ]}

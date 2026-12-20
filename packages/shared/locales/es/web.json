@@ -3540,7 +3540,6 @@
   "hourlyFlow": "Flujo por hora",
   "accreditedByRole": "Acreditados por rol",
   "activityAttendance": "Asistencia por actividad",
-  "participationFunnel": "Embudo de participación",
   "hoursPerPerson": "Horas por persona",
   "attendedStat": "Asistieron",
   "attendanceRate": "Tasa de asistencia",
@@ -4536,7 +4535,7 @@
   "waitlistJoinedSpam": "Añade esa dirección a tus contactos y, si no ves el correo, revisa Promociones y spam.",
   "funnelInReview": "En revisión",
   "funnelPlaces": "Plazas ocupadas",
-  "funnelConfirmed": "Confirmaciones",
+  "funnelConfirmed": "Confirmadas",
   "funnelAwaiting": "Esperando respuesta",
   "funnelDeclined": "Rechazan su plaza",
   "funnelExpired": "Plaza caducada",
@@ -4881,5 +4880,15 @@
   "helpDeskChallengesVisibleNote": "Solo aparecen los retos ya publicados y los ocultos de tu empresa.",
   "chartOptionsFor": "Opciones de «{title}»",
   "chartType": "Tipo de gráfico",
-  "chartSeries": "Series"
+  "chartSeries": "Series",
+  "liveReconnecting": "Reconectando…",
+  "statsScopeConfirmedParticipants": "Participantes confirmados",
+  "statsScopeAll": "todos",
+  "statsScopeLabel": "Datos de",
+  "resetScope": "Restablecer",
+  "notEnoughChartData": "Sin datos suficientes",
+  "kpiNoData": "Sin datos",
+  "funnelSubmitted": "Enviadas",
+  "funnelUnanswered": "{count} sin responder",
+  "funnelPlacesShort": "Plazas"
 }

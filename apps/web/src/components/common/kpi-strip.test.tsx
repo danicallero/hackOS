@@ -7,6 +7,8 @@ vi.mock("next/link", () => ({
     createElement("a", { href, ...props }),
 }));
 
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+
 import { KpiStrip } from "./kpi-strip";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -44,5 +46,23 @@ describe("KpiStrip (H55, T5)", () => {
     expect(link?.textContent).toBe("Accredited");
     expect(container.querySelector('[data-kpi="rate"] a')).toBeNull();
     expect(container.querySelector('[data-kpi="rate"]')?.textContent).toBe("Rate80%of 15");
+  });
+
+  it("reads a missing figure as no data and draws a capacity as a bar, never a bare dash", () => {
+    act(() =>
+      root.render(
+        createElement(KpiStrip, {
+          label: "Overview",
+          items: [
+            { id: "rate", label: "Rate", value: null },
+            { id: "places", label: "Places", value: 12, meter: 0.25 },
+          ],
+        }),
+      ),
+    );
+    expect(container.querySelector('[data-kpi="rate"]')?.textContent).toBe("RatekpiNoData");
+    expect(container.textContent).not.toContain("—");
+    const bar = container.querySelector<HTMLElement>('[data-kpi="places"] span span');
+    expect(bar?.style.width).toBe("25%");
   });
 });

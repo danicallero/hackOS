@@ -84,7 +84,7 @@ export function StaffRanking() {
           onValueChange: search.setValue,
         }}
         actions={
-          <>
+          <div className="flex gap-2">
             <Button
               variant="outline"
               onClick={() => void load()}
@@ -100,7 +100,7 @@ export function StaffRanking() {
                 {t("exportStaffScanStats")}
               </a>
             </Button>
-          </>
+          </div>
         }
       />
       <DataTable

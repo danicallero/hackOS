@@ -1,13 +1,19 @@
+"use client";
+
 import Link from "next/link";
+import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface Kpi {
   /** Stable key; also the figure's `data-kpi` hook for tests. */
   id: string;
   label: string;
-  value: React.ReactNode;
+  /** `null` when there is nothing to count yet: it reads "No data", never a bare dash. */
+  value: React.ReactNode | null;
   /** One short line under the value: "of 10", "+2 today", or why it is not live. */
   context?: React.ReactNode;
+  /** Share of a capacity (0–1), drawn as a thin bar under the value. */
+  meter?: number;
   /** The filtered list this figure counts (docs/ui-standard.md T5). */
   href?: string;
 }
@@ -57,12 +63,30 @@ export function KpiStrip({
               item.label
             )}
           </dt>
-          <dd className="text-[1.75rem] leading-8 font-semibold tabular-nums">{item.value}</dd>
+          {item.value === null ? (
+            <NoData />
+          ) : (
+            <dd className="text-[1.75rem] leading-8 font-semibold tabular-nums">{item.value}</dd>
+          )}
           <dd className="text-muted-foreground min-h-4 truncate text-xs leading-4">
-            {item.context}
+            {item.meter !== undefined ? (
+              <span className="bg-muted mt-1.5 block h-1 overflow-hidden rounded-full">
+                <span
+                  className="bg-primary block h-full rounded-full"
+                  style={{ width: `${Math.min(100, Math.max(0, item.meter * 100))}%` }}
+                />
+              </span>
+            ) : (
+              item.context
+            )}
           </dd>
         </div>
       ))}
     </dl>
   );
+}
+
+function NoData() {
+  const { t } = useLocale();
+  return <dd className="text-muted-foreground flex h-8 items-center text-sm">{t("kpiNoData")}</dd>;
 }

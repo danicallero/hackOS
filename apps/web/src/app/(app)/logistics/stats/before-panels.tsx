@@ -23,7 +23,8 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChartPanel, type PanelTone as StatTone } from "@/components/common/chart-panel";
+import type { PanelTone as StatTone } from "@/components/common/chart-panel";
+import { ContextualError } from "@/components/common/contextual-error";
 import {
   DragHandle,
   dragOverlayDropAnimation,
@@ -46,10 +47,9 @@ import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
 import { cn } from "@/lib/utils";
-import { ChartCard } from "./chart-card";
+import { ChartCard, chartEmptyReason } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
-import { FunnelSummary } from "./funnel-summary";
 import type { ApplicationStats } from "./model";
 import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
@@ -244,11 +244,23 @@ export function BeforePanels({
     () => new Map(definitions.map((definition) => [definition.key, definition])),
     [definitions],
   );
-  const visibleKeys = effectiveLayout.order.filter(
-    (key) => availablePanelKeys.includes(key) && !effectiveLayout.hidden.includes(key),
+  // The overview is the KPI band above the grid, never a panel in it.
+  const gridKeys = effectiveLayout.order.filter(
+    (key) => key !== "overview" && availablePanelKeys.includes(key),
   );
-  const gridKeys = effectiveLayout.order.filter((key) => availablePanelKeys.includes(key));
-  const renderedKeys = editMode ? gridKeys : visibleKeys;
+  const visibleKeys = gridKeys.filter((key) => !effectiveLayout.hidden.includes(key));
+  const isEmptyPanel = (key: string) => {
+    const definition = definitionByKey.get(key);
+    return (
+      !definition ||
+      chartEmptyReason(definition.rows, effectiveLayout.charts[key] ?? definition.defaultChart) !==
+        null
+    );
+  };
+  // Outside edit mode, one-line empty panels gather after the charts so no pair is ragged (R57).
+  const renderedKeys = editMode
+    ? gridKeys
+    : [...visibleKeys.filter((key) => !isEmptyPanel(key)), ...visibleKeys.filter(isEmptyPanel)];
 
   const sensors = useSortableSensors();
 
@@ -289,20 +301,7 @@ export function BeforePanels({
     });
   };
 
-  const renderPanel = (key: string, preview = false) => {
-    if (key === "overview") {
-      return (
-        <OverviewPanel
-          key={key}
-          stats={stats}
-          loading={loading}
-          error={error}
-          onRetry={onRetry}
-          editMode={editMode && !preview}
-          tone={effectiveLayout.tones.overview ?? "neutral"}
-        />
-      );
-    }
+  const renderPanel = (key: string) => {
     const definition = definitionByKey.get(key);
     if (!definition) return null;
     return (
@@ -323,36 +322,9 @@ export function BeforePanels({
     );
   };
 
-  const overview = stats?.overview;
-  const rate =
-    overview?.confirmation_rate != null ? Math.round(overview.confirmation_rate * 100) : null;
   return (
     <div className="@container space-y-5">
-      {overview && (
-        <KpiStrip
-          label={t("statisticsOverviewPanel")}
-          items={[
-            {
-              id: "rate",
-              label: t("confirmationRate"),
-              value: rate === null ? "—" : `${rate}%`,
-            },
-            {
-              id: "time",
-              label: t("averageConfirmationTime"),
-              value: hours(
-                overview.average_confirmation_time_hours ?? stats?.time_to_confirm_hours?.avg,
-                t,
-              ),
-            },
-            {
-              id: "median",
-              label: t("medianConfirmationTime"),
-              value: hours(stats?.time_to_confirm_hours?.median, t),
-            },
-          ]}
-        />
-      )}
+      <FunnelKpis stats={stats} loading={loading} error={error} onRetry={onRetry} />
       {editMode && (
         <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
           <p className="text-muted-foreground min-w-0 flex-1 text-pretty text-sm" role="status">
@@ -403,7 +375,7 @@ export function BeforePanels({
               className="bg-background overflow-hidden rounded-lg shadow-lg outline-2 outline-primary"
               style={activePanelSize ?? undefined}
             >
-              {renderPanel(activePanel, true)}
+              {renderPanel(activePanel)}
             </div>
           )}
         </DragOverlay>
@@ -683,53 +655,84 @@ function statisticsBucketLabel(
   return value;
 }
 
-function OverviewPanel({
+/**
+ * H27: the funnel as the one KPI band, with the rarer outcomes and the
+ * confirmation pace in a quiet line under it. Nothing here repeats elsewhere.
+ */
+function FunnelKpis({
   stats,
   loading,
   error,
   onRetry,
-  tone,
 }: {
   stats: ApplicationStats | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
-  editMode: boolean;
-  tone: StatTone;
 }) {
   const { t } = useLocale();
-  const funnel = stats ? applicationFunnel(stats) : null;
-  return (
-    <ChartPanel title={t("statisticsOverviewPanel")} tone={tone} className="@container">
-      {loading && !stats ? (
-        <Skeleton className="h-48 rounded-lg" role="status" aria-label={t("loading")} />
-      ) : error && !stats ? (
-        <div className="space-y-3 rounded-lg border border-destructive/30 p-5" role="alert">
-          <p className="text-destructive text-pretty text-sm">{error}</p>
+  if (loading && !stats)
+    return <Skeleton className="h-21 rounded-lg" role="status" aria-label={t("loading")} />;
+  if (!stats)
+    return error ? (
+      <ContextualError message={error} onRetry={onRetry} />
+    ) : (
+      <EmptyState
+        title={t("noApplicationStatistics")}
+        action={
           <Button variant="outline" onClick={onRetry}>
             {t("retry")}
           </Button>
-        </div>
-      ) : !stats ? (
-        <EmptyState
-          title={t("noApplicationStatistics")}
-          action={
-            <Button variant="outline" onClick={onRetry}>
-              {t("retry")}
-            </Button>
-          }
-        />
-      ) : (
-        funnel && <FunnelSummary funnel={funnel} />
-      )}
-    </ChartPanel>
+        }
+      />
+    );
+  const f = applicationFunnel(stats);
+  const overview = stats.overview;
+  const rate = overview?.confirmation_rate;
+  const averageHours =
+    overview?.average_confirmation_time_hours ?? stats.time_to_confirm_hours?.avg ?? null;
+  const secondary = [
+    `${t("funnelRejected")} ${f.rejectedTotal}`,
+    `${t("funnelDroppedOut")} ${f.declined + f.leftWaitlist + f.expired}`,
+    `${t("waitlist")} ${f.waitlist}`,
+    rate != null ? `${t("confirmationRate")} ${Math.round(rate * 100)}%` : null,
+    averageHours != null
+      ? `${t("averageConfirmationTime")} ${t("hoursShort", { value: Math.round(averageHours) })}`
+      : null,
+  ].filter((part): part is string => part !== null);
+  return (
+    <div className="space-y-2">
+      <KpiStrip
+        label={t("statisticsOverviewPanel")}
+        items={[
+          { id: "submitted", label: t("funnelSubmitted"), value: f.total },
+          { id: "review", label: t("funnelInReview"), value: f.inReview },
+          {
+            id: "accepted",
+            label: t("funnelAccepted"),
+            value: f.acceptedTotal,
+            context: f.acceptedSent > 0 ? t("funnelUnanswered", { count: f.acceptedSent }) : null,
+          },
+          { id: "confirmed", label: t("funnelConfirmed"), value: f.confirmed },
+          {
+            id: "places",
+            label: t("funnelPlacesShort"),
+            value:
+              f.capacity === null ? (
+                f.placesTaken
+              ) : (
+                <>
+                  {f.placesTaken}
+                  <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
+                </>
+              ),
+            meter: f.capacity ? f.placesTaken / f.capacity : undefined,
+          },
+        ]}
+      />
+      <p className="text-muted-foreground text-sm">{secondary.join(", ")}</p>
+    </div>
   );
-}
-
-function hours(value: number | null | undefined, t: Translate): string {
-  return value === null || value === undefined
-    ? "—"
-    : t("hoursShort", { value: Math.round(value) });
 }
 
 function Distribution({

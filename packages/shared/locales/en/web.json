@@ -3540,7 +3540,6 @@
   "hourlyFlow": "Flow by hour",
   "accreditedByRole": "Accredited by role",
   "activityAttendance": "Attendance by activity",
-  "participationFunnel": "Participation funnel",
   "hoursPerPerson": "Hours per person",
   "attendedStat": "Attended",
   "attendanceRate": "Attendance rate",
@@ -4536,7 +4535,7 @@
   "waitlistJoinedSpam": "Add that address to your contacts and, if you don't see the email, check Promotions and spam.",
   "funnelInReview": "In review",
   "funnelPlaces": "Places taken",
-  "funnelConfirmed": "Confirmations",
+  "funnelConfirmed": "Confirmed",
   "funnelAwaiting": "Awaiting reply",
   "funnelDeclined": "Declined their place",
   "funnelExpired": "Place expired",
@@ -4881,5 +4880,15 @@
   "helpDeskChallengesVisibleNote": "Only published challenges and your company's hidden ones appear here.",
   "chartOptionsFor": "Options for “{title}”",
   "chartType": "Chart type",
-  "chartSeries": "Series"
+  "chartSeries": "Series",
+  "liveReconnecting": "Reconnecting…",
+  "statsScopeConfirmedParticipants": "Confirmed participants",
+  "statsScopeAll": "all",
+  "statsScopeLabel": "Data from",
+  "resetScope": "Reset",
+  "notEnoughChartData": "Not enough data",
+  "kpiNoData": "No data",
+  "funnelSubmitted": "Submitted",
+  "funnelUnanswered": "{count} unanswered",
+  "funnelPlacesShort": "Places"
 }
