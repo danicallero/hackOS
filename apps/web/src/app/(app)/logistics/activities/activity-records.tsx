@@ -39,7 +39,7 @@ export function ActivityRecords() {
       sortValue: (row) => row.name.toLowerCase(),
       cell: (row) => row.name,
     },
-    { id: "type", header: t("columnType"), sortValue: typeOf, cell: typeOf },
+    { id: "type", header: t("columnType"), sortValue: typeOf, attribute: typeOf, cell: typeOf },
     ...figures.map(({ id, header }) => ({
       id,
       header,
@@ -52,7 +52,7 @@ export function ActivityRecords() {
 
   return (
     <DataTable
-      grid="activity-records"
+      hideConstantColumns
       columns={columns}
       data={activities.data?.items ?? []}
       getRowId={(row) => String(row.activityId)}

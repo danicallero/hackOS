@@ -34,7 +34,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/lib/session", () => ({ useCan: () => env.canManage }));
+vi.mock("@/lib/session", () => ({
+  useCan: () => env.canManage,
+  useSessionContext: () => ({ status: "authenticated" }),
+}));
 vi.mock("@/lib/toast", () => ({
   toast: { error: env.toastError, success: env.toastSuccess, info: env.toastInfo },
 }));
@@ -131,6 +134,19 @@ function menuItem(text: string) {
   ) as HTMLElement;
 }
 
+function rowText(name: string) {
+  return [...container.querySelectorAll("table tbody tr")].find((row) =>
+    row.textContent?.includes(name),
+  )?.textContent;
+}
+
+async function openRowMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const row = [...container.querySelectorAll("table tbody tr")].find((r) =>
+    r.textContent?.includes(name),
+  )!;
+  await act(async () => user.click(row.querySelector<HTMLElement>('[aria-label="moreActions"]')!));
+}
+
 describe("Stands page (#935)", () => {
   it("lists every enterprise with its scannable state and code counts", async () => {
     await render();
@@ -139,8 +155,9 @@ describe("Stands page (#935)", () => {
     expect(text).toContain("Acme");
     expect(text).toContain("Gamma");
     expect(text).toContain("standsScannableCount(count=2,total=3)");
-    expect(byLabel("standScannableFor(name=Acme)").getAttribute("aria-checked")).toBe("true");
-    expect(byLabel("standScannableFor(name=Gamma)").getAttribute("aria-checked")).toBe("false");
+    expect(rowText("Acme")).toContain("standScannable");
+    expect(rowText("Gamma")).toContain("standNotScannable");
+    expect(container.querySelector("table [role=switch]")).toBeNull();
     expect(button("standsGenerateMissingQrCount(count=1)").disabled).toBe(false);
     // Each tag shows its label, the full serial or a shortened QR token.
     expect(text).toContain("Lanyard Ana");
@@ -178,16 +195,18 @@ describe("Stands page (#935)", () => {
     put.mockResolvedValueOnce({ enterpriseId: 3, scannable: true, changed: true });
     await render();
     const user = userEvent.setup();
-    await act(async () => user.click(byLabel("standScannableFor(name=Gamma)")));
+    await openRowMenu(user, "Gamma");
+    await act(async () => user.click(menuItem("standTurnOnScanning")));
     expect(put).toHaveBeenCalledWith("/api/enterprises/3/stand-scannable", { scannable: true });
-    expect(byLabel("standScannableFor(name=Gamma)").getAttribute("aria-checked")).toBe("true");
+    expect(rowText("Gamma")).not.toContain("standNotScannable");
 
     put.mockRejectedValueOnce(new Error("boom"));
-    await act(async () => user.click(byLabel("standScannableFor(name=Acme)")));
+    await openRowMenu(user, "Acme");
+    await act(async () => user.click(menuItem("standTurnOffScanning")));
     expect(put).toHaveBeenLastCalledWith("/api/enterprises/1/stand-scannable", {
       scannable: false,
     });
-    expect(byLabel("standScannableFor(name=Acme)").getAttribute("aria-checked")).toBe("true");
+    expect(rowText("Acme")).not.toContain("standNotScannable");
     expect(env.toastError).toHaveBeenCalled();
   });
 
@@ -221,9 +240,7 @@ describe("Stands page (#935)", () => {
     await act(async () => user.click(menuItem("standsExportCodes")));
     expect(download).toHaveBeenCalledWith("/api/enterprises/stands/codes.csv", "company-tags.csv");
 
-    // The page header's menu comes first; then Acme's row overflow.
-    const [, acme] = document.querySelectorAll<HTMLElement>('[aria-label="moreActions"]');
-    await act(async () => user.click(acme!));
+    await openRowMenu(user, "Acme");
     await act(async () => user.click(menuItem("standDownloadQrSvg")));
     expect(download).toHaveBeenLastCalledWith(
       "/api/enterprises/1/stand-tags/11/qr.svg",
@@ -277,5 +294,6 @@ describe("Stands page (#935)", () => {
     env.canManage = false;
     await render();
     expect(get).not.toHaveBeenCalled();
+    expect(document.querySelector("h1")?.textContent).toBe("noAccessTitle");
   });
 });

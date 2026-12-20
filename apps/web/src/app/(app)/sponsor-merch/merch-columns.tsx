@@ -54,7 +54,8 @@ export function merchColumns(
       id: "location",
       label: t("merchLocation"),
       width: "w-36",
-      cell: (row, { writable, grid }) =>
+      cell: (row) => tag(row.location),
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineSelectCell
             {...editor(grid, row)}
@@ -90,8 +91,10 @@ export function merchColumns(
     {
       id: "item",
       label: t("merchItem"),
+      name: true,
       width: "w-[24%]",
-      cell: (row, { writable, grid }) =>
+      cell: (row) => <span className="block truncate font-medium">{row.item}</span>,
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
@@ -125,7 +128,9 @@ export function merchColumns(
     {
       id: "observations",
       label: t("merchObservations"),
-      cell: (row, { writable, grid }) =>
+      attribute: (row) => row.observations || null,
+      cell: (row) => <span className="block truncate">{row.observations}</span>,
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}

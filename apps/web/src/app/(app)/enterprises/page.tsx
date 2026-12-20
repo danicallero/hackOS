@@ -11,13 +11,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { DataTable } from "@/components/common/data-table";
-import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -28,17 +27,15 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { normalizeSearchText } from "@/lib/search-text";
-import { peekServerState, writeServerState } from "@/lib/server-state";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { CreateEnterpriseModal } from "./create-enterprise-modal";
 import {
   buildEnterpriseColumns,
-  ENTERPRISE_GRID,
   ENTERPRISE_TABLE_CLASS,
   EnterpriseMobileRow,
-  type EnterprisePatch,
-  EnterpriseRowActions,
+  enterpriseHref,
+  enterpriseRowActions,
 } from "./enterprise-columns";
 import { GroupedEnterprises } from "./grouped-enterprises";
 import { MyEnterprises } from "./my-enterprises";
@@ -99,15 +96,7 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
     });
   }
 
-  const saveEnterprise = useCallback(async (enterprise: Enterprise, patch: EnterprisePatch) => {
-    const saved = await api.patch<Enterprise>(`/api/enterprises/${enterprise.id}`, patch);
-    const current = peekServerState<{ enterprises: Enterprise[] }>(enterprisesResource.key);
-    writeServerState(enterprisesResource.key, {
-      enterprises: (current?.enterprises ?? []).map((e) => (e.id === saved.id ? saved : e)),
-    });
-  }, []);
-
-  const columns = useMemo(() => buildEnterpriseColumns(t, saveEnterprise), [t, saveEnterprise]);
+  const columns = useMemo(() => buildEnterpriseColumns(t), [t]);
 
   const priorityOptions = useMemo(
     () =>
@@ -213,50 +202,79 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
       />
 
       <Tabs value={view} onValueChange={setView} className="gap-4">
-        <ListToolbar
-          scope={
-            <TabBar aria-label={t("enterprises")}>
-              <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
-              <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
-            </TabBar>
-          }
-          search={{
-            label: t("searchEnterprisesPlaceholder"),
-            placeholder: t("searchEnterprisesPlaceholder"),
-            value: query,
-            onValueChange: setQuery,
-          }}
-          filters={[
-            {
-              id: "kind",
-              label: t("enterpriseKindLabel"),
-              icon: BuildingsIcon,
-              type: "single",
-              value: kindFilter,
-              resetValue: ALL,
-              onChange: setKindFilter,
-              options: [
-                { value: ALL, label: t("allGroups") },
-                { value: "sponsor", label: t("enterpriseKindSponsor") },
-                { value: "collaborator", label: t("enterpriseKindCollaborator") },
-              ],
-            },
-            {
-              id: "priority",
-              label: t("priorityLabel"),
-              icon: ListNumbersIcon,
-              type: "multiple",
-              value: priorityFilter,
-              onChange: setPriorityFilter,
-              options: priorityOptions,
-            },
-          ]}
-          feedback={
-            <p role="status" className="sr-only">
-              {!loading && !loadError && t("tableResultCount", { count: visible.length })}
-            </p>
-          }
-        />
+        {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
+        {(loading || loadError || enterprises.length > 0) && (
+          <ListToolbar
+            selection={{
+              count: selectedIds.size,
+              onClear: () => setSelectedIds(new Set()),
+              actions: (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={bulkBusy}
+                    onClick={() => bulkVisibility(true)}
+                    loading={bulkBusy}
+                  >
+                    <EyeIcon aria-hidden="true" className="size-4" />
+                    {t("makeVisible")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={bulkBusy}
+                    onClick={() => bulkVisibility(false)}
+                    loading={bulkBusy}
+                  >
+                    <EyeSlashIcon aria-hidden="true" className="size-4" />
+                    {t("hide")}
+                  </Button>
+                </>
+              ),
+            }}
+            scope={
+              <SegmentedControl aria-label={t("enterprises")}>
+                <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
+                <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
+              </SegmentedControl>
+            }
+            search={{
+              label: t("searchEnterprisesPlaceholder"),
+              placeholder: t("searchEnterprisesPlaceholder"),
+              value: query,
+              onValueChange: setQuery,
+            }}
+            filters={[
+              {
+                id: "kind",
+                label: t("enterpriseKindLabel"),
+                icon: BuildingsIcon,
+                type: "single",
+                value: kindFilter,
+                resetValue: ALL,
+                onChange: setKindFilter,
+                options: [
+                  { value: ALL, label: t("allGroups") },
+                  { value: "sponsor", label: t("enterpriseKindSponsor") },
+                  { value: "collaborator", label: t("enterpriseKindCollaborator") },
+                ],
+              },
+              {
+                id: "priority",
+                label: t("priorityLabel"),
+                icon: ListNumbersIcon,
+                type: "multiple",
+                value: priorityFilter,
+                onChange: setPriorityFilter,
+                options: priorityOptions,
+              },
+            ]}
+            feedback={
+              <p role="status" className="sr-only">
+                {!loading && !loadError && t("tableResultCount", { count: visible.length })}
+              </p>
+            }
+          />
+        )}
 
         <TabsContent value={view}>
           {view === "priority" && visible.length > 0 ? (
@@ -270,16 +288,14 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
             />
           ) : (
             <DataTable
-              grid={ENTERPRISE_GRID}
               tableClassName={ENTERPRISE_TABLE_CLASS}
               columns={columns}
               data={visible}
               getRowId={(e) => String(e.id)}
+              getRowHref={enterpriseHref}
+              hideConstantColumns
               stateKey="enterprises-table"
-              rowControl={{
-                width: EDITABLE_ROW_ACTIONS_WIDTH,
-                cell: (e) => <EnterpriseRowActions enterprise={e} onVisibility={rowVisibility} />,
-              }}
+              rowActions={(e) => enterpriseRowActions(e, t, rowVisibility)}
               renderMobileRow={(e) => (
                 <EnterpriseMobileRow enterprise={e} onVisibility={rowVisibility} />
               )}
@@ -289,33 +305,6 @@ function ManagedEnterprises({ canManage }: { canManage: boolean }) {
               selectable
               selectedIds={selectedIds}
               onSelectionChange={setSelectedIds}
-              toolbar={
-                selectedIds.size > 0 ? (
-                  <>
-                    <span className="text-muted-foreground text-sm">
-                      {t("selectedCount", { count: selectedIds.size })}
-                    </span>
-                    <Button
-                      variant="outline"
-                      disabled={bulkBusy}
-                      onClick={() => bulkVisibility(true)}
-                      loading={bulkBusy}
-                    >
-                      <EyeIcon aria-hidden="true" className="size-4" />
-                      {t("makeVisible")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={bulkBusy}
-                      onClick={() => bulkVisibility(false)}
-                      loading={bulkBusy}
-                    >
-                      <EyeSlashIcon aria-hidden="true" className="size-4" />
-                      {t("hide")}
-                    </Button>
-                  </>
-                ) : undefined
-              }
               empty={{
                 title: t("noEnterprisesYetTitle"),
                 description: t("createFirstSponsorEnterprise"),

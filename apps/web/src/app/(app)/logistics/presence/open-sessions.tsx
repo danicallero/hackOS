@@ -6,7 +6,7 @@ import { MobileLinkRow } from "@/components/common/mobile-row";
 import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { logisticsPersonHref, type OpenPresenceSession } from "@/lib/logistics";
+import { type OpenPresenceSession, personAttendanceHref } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { hoursSince } from "./shared";
 
@@ -27,7 +27,7 @@ export function OpenSessions({
   const timeFmt = eventDateFormat(language, "dayMonthTime");
   const search = useListSearch();
   const href = (row: OpenPresenceSession) =>
-    row.userId == null ? null : logisticsPersonHref(row.userId);
+    row.userId == null ? null : personAttendanceHref(row.userId);
   const lastSignal = (row: OpenPresenceSession) =>
     `${timeFmt.format(new Date(row.lastSignal))} (${hoursSince(row.lastSignal, t)})`;
   const columns: Column<OpenPresenceSession>[] = [
@@ -61,14 +61,12 @@ export function OpenSessions({
         search={{ label: t("filterUsers"), value: search.value, onValueChange: search.setValue }}
       />
       <DataTable
-        grid="open-session"
         columns={columns}
         data={sessions.filter((row) =>
           matchesSearch(`${row.userId ?? ""} ${row.name ?? ""} ${row.surname ?? ""}`, search.query),
         )}
         getRowId={(row) => `user:${row.userId}`}
         getRowHref={href}
-        getRowLabel={sessionName}
         renderMobileRow={(row) => (
           <MobileLinkRow title={sessionName(row)} href={href(row) ?? ""}>
             <span className="tabular-nums">{lastSignal(row)}</span>

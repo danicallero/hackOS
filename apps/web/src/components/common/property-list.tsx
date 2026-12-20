@@ -1,0 +1,347 @@
+"use client";
+
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { Children, type ReactNode, useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { apiErrorText } from "@/lib/api-error-text";
+import { useLocale } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+
+/** Rows kept on narrow screens before "Show all" (docs/ui-standard.md §1, T2). */
+const FOLDED_ROWS = 3;
+const UNDO_MS = 6_000;
+
+/**
+ * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
+ * 14 px, 32 px rows. The only place a single field is edited in place.
+ */
+export function PropertyList({
+  title,
+  fold = true,
+  className,
+  children,
+}: {
+  /** Read by assistive tech; the panel shows no visible heading. */
+  title: string;
+  /** Narrow screens show the first three rows and a "Show all" control. */
+  fold?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { t } = useLocale();
+  const [expanded, setExpanded] = useState(false);
+  const rows = Children.toArray(children).filter(Boolean);
+  const folds = fold && rows.length > FOLDED_ROWS;
+  return (
+    <section aria-label={title} className={cn("min-w-0", className)}>
+      <dl className="grid grid-cols-[fit-content(160px)_minmax(0,1fr)] gap-x-4">
+        {rows.map((row, index) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
+            key={index}
+            className={cn(
+              "col-span-2 grid grid-cols-subgrid",
+              folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
+            )}
+          >
+            {row}
+          </div>
+        ))}
+      </dl>
+      {folds && (
+        <Button
+          type="button"
+          variant="link"
+          className="px-0 md:hidden"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? t("showLess") : t("propertiesShowAll")}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  return (
+    <dt className="text-muted-foreground min-h-8 min-w-28 py-1.5 text-[13px] leading-5 whitespace-nowrap">
+      {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
+    </dt>
+  );
+}
+
+/** A read-only pair. Leave `children` empty for a blank value, never "—". */
+export function Property({ label, children }: { label: string; children?: ReactNode }) {
+  return (
+    <>
+      <Label>{label}</Label>
+      <dd className="flex min-h-8 min-w-0 items-start gap-2 py-1.5 text-sm leading-5 wrap-anywhere">
+        {children}
+      </dd>
+    </>
+  );
+}
+
+type Option = { value: string; label: string };
+
+/**
+ * Saves at once and offers Undo (docs/ui-standard.md §4): `onSave` persists
+ * one value and is called again with the previous one to undo.
+ */
+function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promise<unknown>) {
+  const { t } = useLocale();
+  const [pending, setPending] = useState(false);
+  async function save(next: T) {
+    if (Object.is(next, value)) return true;
+    const previous = value;
+    setPending(true);
+    try {
+      await onSave(next);
+      toast.success(t("propertySaved", { field: label }), {
+        compactTitle: label,
+        duration: UNDO_MS,
+        action: {
+          label: t("undo"),
+          onClick: () => {
+            onSave(previous).catch((err) =>
+              toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label),
+            );
+          },
+        },
+      });
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("actionFailedGeneric")), label);
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+  return { pending, save };
+}
+
+function ValueTrigger({
+  children,
+  pending,
+  ...props
+}: React.ComponentProps<"button"> & { pending?: boolean }) {
+  const { t } = useLocale();
+  const empty = children === null || children === undefined || children === "";
+  return (
+    <button
+      type="button"
+      aria-busy={pending || undefined}
+      className={cn(
+        "button-interaction -mx-1.5 flex min-h-8 w-[calc(100%+0.75rem)] min-w-0 items-center rounded-md px-1.5 py-1.5 text-left text-sm leading-5 wrap-anywhere",
+        "hover:bg-muted/60 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
+        empty && "text-muted-foreground",
+      )}
+      {...props}
+    >
+      {empty ? t("notSet") : children}
+    </button>
+  );
+}
+
+/** A value picked from a short fixed list; the pick saves at once. */
+export function SelectProperty({
+  label,
+  value,
+  options,
+  onSave,
+  disabled,
+}: {
+  label: string;
+  value: string | null;
+  options: readonly Option[];
+  onSave: (next: string | null) => Promise<unknown>;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const { pending, save } = useImmediateSave(label, value, onSave);
+  const current = options.find((option) => option.value === value)?.label ?? value ?? "";
+  if (disabled) return <Property label={label}>{current}</Property>;
+  return (
+    <>
+      <Label>{label}</Label>
+      <dd className="min-w-0">
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <ValueTrigger pending={pending} aria-label={`${label}: ${current}`}>
+              {current}
+            </ValueTrigger>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-56 p-1">
+            <div role="listbox" aria-label={label}>
+              {options.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={option.value === value}
+                  className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none"
+                  onClick={() => {
+                    setOpen(false);
+                    void save(option.value);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  {option.value === value && <CheckIcon aria-hidden="true" className="size-4" />}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </dd>
+    </>
+  );
+}
+
+/** A one-line text value edited in a popover: Enter saves, Esc cancels. */
+export function TextProperty({
+  label,
+  value,
+  onSave,
+  disabled,
+  maxLength,
+}: {
+  label: string;
+  value: string | null;
+  onSave: (next: string | null) => Promise<unknown>;
+  disabled?: boolean;
+  maxLength?: number;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value ?? "");
+  const { pending, save } = useImmediateSave(label, value, onSave);
+  if (disabled) return <Property label={label}>{value}</Property>;
+  return (
+    <>
+      <Label>{label}</Label>
+      <dd className="min-w-0">
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            if (next) setDraft(value ?? "");
+            setOpen(next);
+          }}
+        >
+          <PopoverTrigger asChild>
+            <ValueTrigger pending={pending} aria-label={`${label}: ${value ?? ""}`}>
+              {value}
+            </ValueTrigger>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 space-y-2 p-3">
+            <form
+              className="space-y-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const next = draft.trim() || null;
+                if (await save(next)) setOpen(false);
+              }}
+            >
+              <label htmlFor={id} className="text-muted-foreground text-[13px]">
+                {label}
+              </label>
+              <Input
+                id={id}
+                value={draft}
+                maxLength={maxLength}
+                autoFocus
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                  {t("cancel")}
+                </Button>
+                <Button type="submit" loading={pending}>
+                  {t("save")}
+                </Button>
+              </div>
+            </form>
+          </PopoverContent>
+        </Popover>
+      </dd>
+    </>
+  );
+}
+
+/** Several values from a list: picks collect while open and save once on close. */
+export function MultiSelectProperty({
+  label,
+  value,
+  options,
+  onSave,
+  disabled,
+}: {
+  label: string;
+  value: readonly string[];
+  options: readonly Option[];
+  onSave: (next: string[]) => Promise<unknown>;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string[]>([...value]);
+  const key = [...value].sort().join(",");
+  const { pending, save } = useImmediateSave(label, key, (next: string) =>
+    onSave(next ? next.split(",") : []),
+  );
+  const current = options
+    .filter((option) => value.includes(option.value))
+    .map((option) => option.label)
+    .join(", ");
+  if (disabled) return <Property label={label}>{current}</Property>;
+  return (
+    <>
+      <Label>{label}</Label>
+      <dd className="min-w-0">
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            if (next) setDraft([...value]);
+            else void save([...draft].sort().join(","));
+            setOpen(next);
+          }}
+        >
+          <PopoverTrigger asChild>
+            <ValueTrigger pending={pending} aria-label={`${label}: ${current}`}>
+              {current}
+            </ValueTrigger>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-64 p-1">
+            <div role="listbox" aria-label={label} aria-multiselectable="true">
+              {options.map((option) => {
+                const selected = draft.includes(option.value);
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className="hover:bg-muted focus-visible:bg-muted flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none"
+                    onClick={() =>
+                      setDraft((prev) =>
+                        selected
+                          ? prev.filter((item) => item !== option.value)
+                          : [...prev, option.value],
+                      )
+                    }
+                  >
+                    <span className="min-w-0 flex-1">{option.label}</span>
+                    {selected && <CheckIcon aria-hidden="true" className="size-4" />}
+                  </button>
+                );
+              })}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </dd>
+    </>
+  );
+}

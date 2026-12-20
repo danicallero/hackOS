@@ -13,7 +13,7 @@ import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useEffect, useMemo, useState } from "react";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
@@ -104,9 +104,7 @@ export default function ReviewsOverviewPage() {
         cell: (r) => (
           <div className="min-w-0">
             <p className="font-medium">{r.challengeTitle}</p>
-            {otherChallenges(r) && (
-              <p className="text-muted-foreground truncate text-xs">{otherChallenges(r)}</p>
-            )}
+            {otherChallenges(r) && <p {...ROW_META}>{otherChallenges(r)}</p>}
           </div>
         ),
       },
@@ -114,7 +112,8 @@ export default function ReviewsOverviewPage() {
         id: "room",
         header: t("colRoom"),
         sortable: true,
-        cell: (r) => r.roomName ?? <span className="text-muted-foreground">—</span>,
+        attribute: (r) => r.roomName,
+        cell: (r) => r.roomName,
       },
       {
         id: "project",
@@ -134,17 +133,12 @@ export default function ReviewsOverviewPage() {
         align: "right",
         className: "tabular-nums",
         sortable: true,
-        cell: (r) => (r.nota !== null ? r.nota : <span className="text-muted-foreground">—</span>),
+        cell: (r) => r.nota,
       },
       {
         id: "judges",
         header: t("colJudges"),
-        cell: (r) =>
-          r.judges.length === 0 ? (
-            <span className="text-muted-foreground">—</span>
-          ) : (
-            r.judges.join(", ")
-          ),
+        cell: (r) => r.judges.join(", "),
       },
     ],
     [t],
@@ -291,12 +285,11 @@ export default function ReviewsOverviewPage() {
       />
 
       <DataTable
-        grid="review"
+        hideConstantColumns
         columns={columns}
         data={reviews}
         getRowId={(r) => String(r.entryId)}
         getRowHref={reviewHref}
-        getRowLabel={(r) => r.repoName}
         renderMobileRow={(r) => (
           <MobileLinkRow title={r.repoName} href={reviewHref(r)}>
             <span>{r.challengeTitle}</span>

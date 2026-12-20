@@ -2,15 +2,20 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { CertificateIcon } from "@phosphor-icons/react/dist/csr/Certificate";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { GaugeIcon } from "@phosphor-icons/react/dist/csr/Gauge";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import Link from "next/link";
 import { AccessDenied } from "@/components/common/access-denied";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionNavigation } from "@/components/common/section-navigation";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PresenceHours } from "@/lib/logistics";
@@ -26,10 +31,10 @@ const PRESENCE_TABS = ["overview", "people", "hours", "certificates"] as const;
 type PresenceTab = (typeof PRESENCE_TABS)[number];
 
 const PRESENCE_VIEWS = [
-  { tab: "overview", label: "logisticsOverview", icon: GaugeIcon },
-  { tab: "people", label: "peopleTab", icon: UsersIcon },
-  { tab: "hours", label: "presenceHoursTab", icon: ClockIcon },
-  { tab: "certificates", label: "certificates", icon: CertificateIcon },
+  { tab: "overview", label: "logisticsOverview" },
+  { tab: "people", label: "peopleTab" },
+  { tab: "hours", label: "presenceHoursTab" },
+  { tab: "certificates", label: "certificates" },
 ] as const;
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
@@ -70,19 +75,22 @@ export default function PresencePage() {
         <PageHeader
           title={t("accreditationAndPresence")}
           nav={
-            <SectionNavigation
+            <UnderlineNav
               label={t("presenceSections")}
               items={PRESENCE_VIEWS.filter((view) => allowed[view.tab]).map((view) => ({
                 href: `/logistics/presence?tab=${view.tab}`,
                 label: t(view.label),
-                icon: view.icon,
                 current: view.tab === tab,
               }))}
             />
           }
           // The certificates toolbar has its own export menu, which includes this panel.
           secondaryActions={
-            canStats && (tab === "people" || tab === "hours") ? <PresenceExportPanel /> : undefined
+            canStats && (tab === "people" || tab === "hours") ? (
+              <PresenceExportPanel />
+            ) : tab === "certificates" && canManage ? (
+              <CertificatesGear />
+            ) : undefined
           }
         />
         <div className="space-y-(--page-section-gap)">
@@ -104,5 +112,27 @@ export default function PresencePage() {
         </div>
       </div>
     </PageLayout>
+  );
+}
+
+/** H24, owner decision 3: the certificates' own register and settings sit behind their gear. */
+function CertificatesGear() {
+  const { t } = useLocale();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label={t("certificateSettingsTitle")} variant="outline">
+          <GearSixIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href="/certificates">{t("certificateIssuedRegister")}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/certificates/settings">{t("certificateSettingsTitle")}</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -190,8 +190,17 @@ describe("MentorStep (H61, H62)", () => {
     expect(decide).not.toHaveBeenCalled();
     await click("onboardingContinue");
     expect(decide).toHaveBeenCalledWith("decline");
+  });
+
+  it("turns a question with one allowed answer into that answer's action", async () => {
     await act(async () => root.render(<Host {...props({ allowed: ["complete", "defer"] })} />));
     expect(button("onboardingNotTechnical")).toBeUndefined();
+    expect(container.querySelector('[role="radio"]')).toBeNull();
+    const yes = button("onboardingMentorYes");
+    expect(yes?.disabled).toBe(false);
+    await click("onboardingMentorYes");
+    expect(container.textContent).toContain("onboardingMentorWhat");
+    expect(decide).not.toHaveBeenCalled();
   });
 
   it("publishes only from its last button; leaving early keeps the edits unpublished", async () => {

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
@@ -116,14 +116,14 @@ export default function HelpdeskPage() {
       options: Object.entries(NOW_FILTERS).map(([value, label]) => ({ value, label: t(label) })),
     },
   ];
-  /** The next interval that has not ended, as "Sat, 27 Feb · 10:00–13:00". */
+  /** The next interval that has not ended, as "Sat, 27 Feb, 10:00–13:00". */
   const nextAvailability = (helper: HelperCard) => {
     const nowMs = Date.now();
     for (const day of scheduleDays(helper.availability, zone)) {
       const interval = day.intervals.find((item) => Date.parse(item.endsAt) > nowMs);
       if (interval) return `${dayLabel(day.day)}, ${intervalLabel(interval)}`;
     }
-    return t("helpDeskNoSchedule");
+    return null;
   };
   const identity = (helper: HelperCard) => (
     <div className="flex min-w-0 items-center gap-3">
@@ -136,13 +136,10 @@ export default function HelpdeskPage() {
         presenceLabel={helper.present ? t("helpDeskPresent") : undefined}
       />
       <div className="min-w-0">
-        <p className="font-medium wrap-anywhere">{helper.displayName}</p>
-        {helper.affiliation ? (
-          <p className="text-muted-foreground text-xs wrap-anywhere">{helper.affiliation}</p>
-        ) : null}
-        {helper.headline ? (
-          <p className="text-muted-foreground line-clamp-1 text-xs">{helper.headline}</p>
-        ) : null}
+        <p className="truncate font-medium">{helper.displayName}</p>
+        {(helper.affiliation || helper.headline) && (
+          <p {...ROW_META}>{helper.affiliation || helper.headline}</p>
+        )}
       </div>
     </div>
   );
@@ -157,7 +154,7 @@ export default function HelpdeskPage() {
       id: "categories",
       header: t("helpDeskCategory"),
       cell: (helper) => (
-        <span className="line-clamp-2 max-w-xs whitespace-normal">
+        <span className="block truncate">
           {helper.topics.map((topic) => topic.name).join(", ")}
         </span>
       ),
@@ -170,7 +167,7 @@ export default function HelpdeskPage() {
     {
       id: "role",
       header: t("helpDeskRole"),
-      align: "right",
+      attribute: (helper) => helper.visibleRoleName,
       cell: (helper) => helper.visibleRoleName,
       sortValue: (helper) => helper.visibleRoleName ?? "",
     },
@@ -195,7 +192,7 @@ export default function HelpdeskPage() {
           columns={columns}
           getRowId={(helper) => String(helper.userId)}
           getRowHref={helperHref}
-          getRowLabel={(helper) => helper.displayName}
+          hideConstantColumns
           loading={helpers.loading}
           error={
             helpers.error

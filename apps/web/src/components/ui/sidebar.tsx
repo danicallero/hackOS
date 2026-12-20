@@ -498,6 +498,8 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-[var(--control-height-compact)] text-sm",
         sm: "h-[var(--control-height-tiny)] text-xs",
+        // docs/ui-standard.md §1: navigation rows are 32 px, growing to the touch target.
+        nav: "h-8 text-sm pointer-coarse:h-(--target-touch)",
         lg: "h-[var(--control-height-prominent)] text-sm group-data-[collapsible=icon]:p-0!",
       },
     },

@@ -283,9 +283,14 @@ Nobody can scroll, zoom, or squint at a TV, and the same page has to work on a
   It also reports `portrait` so views can stack instead of squeezing.
 - **`useFitToViewport`** — kept by the `rooms` grid only. It scales with a
   transform and pre-widens to avoid horizontal letterboxing, which is safe
-  there because every label in those cards is single-line `MarqueeText`; on
-  wrapping text a transform feeds back into layout width. It also needs the
-  measured width to choose a column count. The outer grid packs complete rows
+  there because the card labels are single-line `MarqueeText` or titles clamped
+  to two lines; on freely wrapping text a transform feeds back into layout
+  width. It also needs the measured width to choose a column count, capped at
+  the tracks the groups can fill (`roomGridColumns`), so three rooms on a wide
+  wall get three equal columns. Rows are equal in height, and a grid shorter
+  than the screen scales up (to 2x) until it fills it. Challenge titles always reserve
+  two lines and the status sits on the enterprise line, so blocks level
+  across columns. The outer grid packs complete rows
   and distributes spare tracks between the groups already on that row, so a
   sparse final row still fills the wall. A large shared queue may split into
   connected visual segments to use the end of the preceding row: its summary
@@ -303,9 +308,10 @@ Scaling is off the **short side** (`min(width, height) / 1080`): a portrait
 totem then matches a 1080p panel instead of rendering at 0.56x, which is what
 `min(w/1920, h/1080)` would give it.
 
-Text that overflows uses `MarqueeText` (`marquee-text.tsx`) rather than an
-ellipsis — on a kiosk nobody can reveal the rest. Every marquee on the page
-moves on one shared clock.
+Titles (challenge, room, event name) wrap to two lines before they end in an
+ellipsis. Other text that overflows uses `MarqueeText` (`marquee-text.tsx`) —
+on a kiosk nobody can reveal the rest. Every marquee on the page moves on one
+shared clock.
 
 Blocks that can't be sized by text alone measure their own box and decide:
 the agenda splits its height into rows (bounded, so a tall screen doesn't turn

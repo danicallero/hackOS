@@ -43,14 +43,19 @@ function DeclineInner() {
         contentClassName="flex flex-col gap-3"
       >
         {state === "ready" && (
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={!token}
-            onClick={() => void submit()}
-          >
-            {t("yesReleaseMyPlace")}
-          </Button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button asChild variant="outline">
+              <Link href="/my-applications">{t("keepMyPlace")}</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!token}
+              onClick={() => void submit()}
+            >
+              {t("yesReleaseMyPlace")}
+            </Button>
+          </div>
         )}
         {!token && <p role="alert">{t("confirmationLinkInvalidDesc")}</p>}
       </AuthCard>
@@ -66,10 +71,9 @@ function DeclineInner() {
       <AuthCard
         title={t("confirmationExpiredTitle")}
         description={<span role="alert">{t("confirmationExpiredDesc")}</span>}
-        centered
         contentClassName="flex flex-col gap-2"
       >
-        <Button asChild className="w-full sm:w-auto">
+        <Button asChild className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
       </AuthCard>
@@ -81,20 +85,14 @@ function DeclineInner() {
       <AuthCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("declineFailed")}
         description={<span role="alert">{errorMsg}</span>}
-        centered
         contentClassName="flex flex-col gap-2"
       >
         {!linkInvalid && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={() => void submit()}
-          >
+          <Button type="button" variant="outline" className="w-full" onClick={() => void submit()}>
             {t("retry")}
           </Button>
         )}
-        <Button asChild variant="outline" className="w-full sm:w-auto">
+        <Button asChild variant="outline" className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
       </AuthCard>
@@ -106,10 +104,9 @@ function DeclineInner() {
     <AuthCard
       title={alreadyDone ? t("alreadyReleased") : t("placeReleased")}
       description={t("placeReleasedDesc")}
-      centered
       contentClassName="flex flex-col gap-2"
     >
-      <Button asChild variant="outline" className="w-full sm:w-auto">
+      <Button asChild variant="outline" className="w-full">
         <Link href="/my-applications">{t("viewApplications")}</Link>
       </Button>
     </AuthCard>

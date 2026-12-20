@@ -136,7 +136,6 @@ function SignUpInner() {
   if (submittedEmail) {
     return (
       <AuthCard
-        centered
         title={t("checkInbox")}
         headingRef={confirmationHeading}
         description={t("verificationSent", { email: submittedEmail })}

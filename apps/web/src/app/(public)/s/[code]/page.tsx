@@ -8,8 +8,8 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Spinner } from "@/components/common/spinner";
-import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -60,50 +60,37 @@ export default function CompanyTagPage() {
 
   const redirecting =
     state.status === "collected" && state.result.kind !== "person" && !!state.result.sponsor;
-  const shell =
-    "mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col items-center gap-5 px-5 py-10 text-center";
-
   return (
-    <div className="min-h-dvh">
-      <PublicTopBar access={false} />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="min-h-[calc(100dvh-4rem)]"
-        aria-live="polite"
-      >
-        <div className={shell}>
-          {status === "loading" ||
-          (status === "authenticated" && (state.status === "collecting" || redirecting)) ? (
-            <div className="grid place-items-center py-24" role="status" aria-busy="true">
-              <Spinner className="size-7" />
-              <span className="sr-only">{t("companyTagCollecting")}</span>
-            </div>
-          ) : status === "unauthenticated" ? (
-            <>
-              <h1 className="type-page-title">{t("companyTagSignInTitle")}</h1>
-              <p className="text-muted-foreground max-w-xs">{t("companyTagSignInBody")}</p>
-              <Button asChild size="lg" className="w-full max-w-xs">
-                <Link href={withReturnPath("/login", path)}>{t("signIn")}</Link>
-              </Button>
-              <p className="text-muted-foreground max-w-xs text-sm">{t("companyTagAppHint")}</p>
-            </>
-          ) : state.status === "collected" ? (
-            <Collected result={state.result} />
-          ) : state.status === "error" ? (
-            <>
-              <h1 className="type-page-title">{t("companyTagNotCollected")}</h1>
-              <p className="text-muted-foreground max-w-xs" role="alert">
-                {state.key ? t(state.key) : state.text}
-              </p>
-              <Button asChild variant="outline">
-                <Link href="/people?tab=companies">{t("companyTagOpenDiary")}</Link>
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </main>
-    </div>
+    <AuthFrame>
+      <div className="contents" aria-live="polite">
+        {status === "loading" ||
+        (status === "authenticated" && (state.status === "collecting" || redirecting)) ? (
+          <AuthLoading label={t("companyTagCollecting")} />
+        ) : status === "unauthenticated" ? (
+          <AuthCard
+            title={t("companyTagSignInTitle")}
+            description={t("companyTagSignInBody")}
+            contentClassName="flex flex-col gap-3"
+            footer={<p className="text-muted-foreground px-6 text-sm">{t("companyTagAppHint")}</p>}
+          >
+            <Button asChild className="w-full">
+              <Link href={withReturnPath("/login", path)}>{t("signIn")}</Link>
+            </Button>
+          </AuthCard>
+        ) : state.status === "collected" ? (
+          <Collected result={state.result} />
+        ) : state.status === "error" ? (
+          <AuthCard
+            title={t("companyTagNotCollected")}
+            description={<span role="alert">{state.key ? t(state.key) : state.text}</span>}
+          >
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/people?tab=companies">{t("companyTagOpenDiary")}</Link>
+            </Button>
+          </AuthCard>
+        ) : null}
+      </div>
+    </AuthFrame>
   );
 }
 
@@ -111,14 +98,11 @@ function Collected({ result }: { result: ScanResult }) {
   const { t } = useLocale();
   if (result.kind === "person" || !result.sponsor) {
     return (
-      <>
-        <h1 className="type-page-title">
-          {t("companyTagSavedPerson", { name: result.person?.displayName ?? "" })}
-        </h1>
-        <Button asChild>
+      <AuthCard title={t("companyTagSavedPerson", { name: result.person?.displayName ?? "" })}>
+        <Button asChild className="w-full">
           <Link href="/people">{t("companyTagOpenDiary")}</Link>
         </Button>
-      </>
+      </AuthCard>
     );
   }
   return null;

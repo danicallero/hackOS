@@ -968,7 +968,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
            FROM users u
            LEFT JOIN user_effective_role_name uern ON uern.user_id = u.id
            ${where}
-           ORDER BY u.created_at DESC LIMIT $${p} OFFSET $${p + 1}`,
+           ORDER BY u.created_at DESC, u.id DESC LIMIT $${p} OFFSET $${p + 1}`,
         args,
       );
       const { rows: countRows } = await pool.query(

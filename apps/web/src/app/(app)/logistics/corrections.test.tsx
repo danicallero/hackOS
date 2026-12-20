@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BadgeActions } from "./presence/[userId]/badge-actions";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { AccreditationLookup } from "@/lib/logistics";
+import { useBadgeActions } from "../users/[id]/badge-actions";
 import { RecordExitModal } from "./presence/record-exit-modal";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -37,6 +43,25 @@ const person = {
   alreadyAccredited: false,
   currentBadge: null,
 };
+
+/** The record header's composition: a primary button, or the items in its menu. */
+function BadgeActions(props: { person: AccreditationLookup; onChanged: () => void }) {
+  const badge = useBadgeActions(props.person, props.onChanged);
+  return (
+    <>
+      {badge.primary}
+      {badge.menuItems && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button">badge</button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>{badge.menuItems}</DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {badge.dialogs}
+    </>
+  );
+}
 
 let container: HTMLDivElement;
 let root: Root;

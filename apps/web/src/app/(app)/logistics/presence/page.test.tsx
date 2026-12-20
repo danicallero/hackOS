@@ -50,6 +50,22 @@ describe("PresencePage exports (H54)", () => {
   ])("shows %s with %i header export buttons", async (tab, count) => {
     view.tab = tab;
     await act(async () => root.render(<PresencePage />));
-    expect(container.querySelectorAll("header button")).toHaveLength(count);
+    const exports = [...container.querySelectorAll("header button")].filter(
+      (button) => button.textContent === "export",
+    );
+    expect(exports).toHaveLength(count);
+  });
+
+  it("puts the certificate settings gear on the certificates view only (H24)", async () => {
+    view.tab = "certificates";
+    await act(async () => root.render(<PresencePage />));
+    expect(
+      container.querySelector('header button[aria-label="certificateSettingsTitle"]'),
+    ).not.toBeNull();
+    view.tab = "hours";
+    await act(async () => root.render(<PresencePage />));
+    expect(
+      container.querySelector('header button[aria-label="certificateSettingsTitle"]'),
+    ).toBeNull();
   });
 });

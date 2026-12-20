@@ -8,7 +8,7 @@ import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
@@ -126,10 +126,12 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     setOffset(0);
   };
   const counts = shown?.counts;
-  const recipientOf = (row: Record) => (row.source === "email" ? labelOf(row) : t("inviteLink"));
   const roleNamesOf = (row: Record) =>
     row.roleIds.map((roleId) => roleNames.get(roleId) ?? `#${roleId}`).join(", ");
   const grantsOf = (row: Record) => row.applicationName ?? row.enterpriseName ?? roleNamesOf(row);
+  // A link has no recipient: it is known by what it grants.
+  const recipientOf = (row: Record) =>
+    row.source === "email" ? labelOf(row) : grantsOf(row) || t("inviteLink");
   const usesOf = (row: Record) =>
     row.maxRedeems === null
       ? t("redeemedUnlimitedLabel", { used: row.redeemedCount })
@@ -142,15 +144,23 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       id: "recipient",
       header: t("recipient"),
       sortable: true,
-      className: "font-medium",
-      cell: recipientOf,
+      cell: (row) =>
+        row.source === "email" ? (
+          <span className="block truncate font-medium">{labelOf(row)}</span>
+        ) : (
+          <div className="min-w-0">
+            <span className="block truncate font-medium">{recipientOf(row)}</span>
+            <span {...ROW_META}>{t("inviteLink")}</span>
+          </div>
+        ),
     },
     {
       id: "grants",
       header: t("rolesTitle"),
       width: "w-[22%]",
       className: "whitespace-normal",
-      cell: (row) => grantsOf(row) || <span className="text-muted-foreground">—</span>,
+      attribute: grantsOf,
+      cell: grantsOf,
     },
     {
       id: "status",
@@ -167,8 +177,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       width: "w-32",
       className: "tabular-nums @max-5xl:hidden",
       headerClassName: "@max-5xl:hidden",
-      cell: (row) =>
-        row.source === "email" ? <span className="text-muted-foreground">—</span> : usesOf(row),
+      cell: (row) => row.source !== "email" && usesOf(row),
     },
     {
       id: "expires",
@@ -286,7 +295,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         ]}
       />
       <DataTable
-        grid="invitation"
+        hideConstantColumns
         tableClassName="min-w-[48rem]"
         columns={columns}
         renderMobileRow={(row) => (
@@ -320,6 +329,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                   id: "copy",
                   label: t("copyInviteLink"),
                   icon: <CopyIcon aria-hidden="true" />,
+                  inline: true,
                   onSelect: () => void copy(row.url as string),
                 },
               ]
@@ -329,7 +339,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         sort={sort}
         onSortChange={changeSort}
         getRowId={(row) => `${row.source}:${row.id}`}
-        getRowLabel={recipientOf}
         onRowClick={setSelected}
         loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}

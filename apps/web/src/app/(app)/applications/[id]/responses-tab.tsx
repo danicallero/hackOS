@@ -102,7 +102,6 @@ export function ResponsesTab({
   onStandardViewSaved,
   workspace,
   shared,
-  scope,
   onSendTarget,
   reloadToken = 0,
 }: {
@@ -115,8 +114,6 @@ export function ResponsesTab({
   onStandardViewSaved: () => void;
   workspace: ApplicationWorkspace;
   shared: SharedResponseFilters;
-  /** The workspace tabs; they share the toolbar row with search and filters. */
-  scope?: React.ReactNode;
   /** Outbox: the wave the header's send button would send, null until its count loads. */
   /** Bumped by the page after sending a wave so the list reloads. */
   reloadToken?: number;
@@ -510,7 +507,6 @@ export function ResponsesTab({
   return (
     <div className="space-y-4">
       <ListToolbar
-        scope={scope}
         scopeSelector={
           workspace === "outbox" && counts && numberedWaves ? (
             <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
@@ -648,7 +644,6 @@ export function ResponsesTab({
             )}
           </div>
         }
-        stackActionsWhenNarrow
         search={{
           id: "response-search",
           label: t("searchResponses"),
@@ -1199,7 +1194,6 @@ export function ResponsesTab({
         loading={loading && !hasLoaded}
         error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
         onRowClick={(r) => setSelectedId(r.id)}
-        getRowLabel={(r) => r.name ?? r.email}
         selectable={canDecide}
         selectedIds={selectedIds}
         onSelectionChange={(next) =>

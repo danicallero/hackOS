@@ -231,11 +231,6 @@ export function DuplicatesTab({
           data={data?.candidates ?? []}
           getRowId={(row) => `${row.first_response_id}-${row.second_response_id}`}
           onRowClick={setComparing}
-          getRowLabel={(row) =>
-            `${t("duplicateCompare")}: ${[row.first_response_id, row.second_response_id]
-              .map((responseId) => byId.get(responseId)?.name ?? byId.get(responseId)?.email)
-              .join(" · ")}`
-          }
           loading={loading && !data}
           error={
             error && !data

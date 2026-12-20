@@ -10,7 +10,7 @@ backend, one workstream at a time.
 > `deploy/docker-compose.yml`.
 
 Views that share one header (Home, Sponsor logistics) keep it in their route
-`layout.tsx` with `SectionNavigation`. To put a view's buttons on that title
+`layout.tsx` with an `UnderlineNav` in its `nav`. To put a view's buttons on that title
 row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
 does this for its own actions, and drops its `state` and `meta`.
 
@@ -442,7 +442,11 @@ variations are previewed at `/design-system` in the running app.
 
 Person, company, activity and project pages are built from `page-section.tsx`
 (`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
-hairline rows, never cards (`docs/DESIGN.md` §12).
+hairline rows, never cards (`docs/DESIGN.md` §12). A record page (T2) wraps
+them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
+`UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
+the only place a single field is edited in place. Inboxes (T3) use
+`SplitView` (`split-view.tsx`).
 
 Date and time inputs (`DateTimeInput`) and every formatter in `lib/datetime.ts`
 work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
@@ -457,7 +461,7 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../../docs/ui-
 `PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
 `KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
-`EmptyState`, `DataTable`, `TabBar`, `Modal`, `AlertModal`, `Alert` (inline
+`EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
 `FullPageError`,
@@ -490,15 +494,16 @@ catalogs use the 896 px reading canvas. The reading canvas starts on the content
 canvas's left edge; nothing is centred. A full route does not
 imply unlimited width. Mixed record pages keep their table tabs in this canvas;
 constrain only their text/form blocks when needed.
-Use one `PageHeader` (sibling views as `SectionNavigation` in its `nav`), then
-`ListToolbar` (a list's scope is a `TabBar` in its `scope` slot) and content.
+Use one `PageHeader` (sibling views as `UnderlineNav` in its `nav`), then
+`ListToolbar` and content. `UnderlineNav` is the only view switcher: links for
+routes and `?tab=` views, or `value`/`onValueChange` inside a `Tabs` root for
+in-page panels.
 `PageHeader` takes `primaryAction` (the page's create action, never in the
 toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
 `BackLink` is its `context`; every destination reserves that row, so the `h1`
 sits at the same height on every page.
-`ListToolbar` provides the Users composition: a broad `SearchField`, shared
-`FilterMenu`, trailing actions and a horizontally scrollable row of applied filter chips
-below search. `SearchField` owns
+`ListToolbar` provides the Users composition on one row: a 320–400 px `SearchField`,
+the labelled `FilterMenu` button with its applied chips, then trailing actions. `SearchField` owns
 its label, icon and clear control. Pages keep filtering and query semantics.
 Keyboard shortcuts (⌘K quick search, ⌘S save, `/` list search, ⌘B sidebar)
 live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
@@ -507,9 +512,9 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
 never a hand-written string. Rules: `docs/DESIGN.md` §9.
 `PageToolbar` is a labeled region for specialized search/filter/view controls.
-`TabBar`
-uses the same segmented style everywhere: `width="full"` stretches it and
-`width="content"` fits the tabs beside other controls. Preserve the specialized fixed judging
+`SegmentedControl` switches the representation of the same data (2–4 options,
+never navigation): `width="full"` stretches it and `width="content"` fits it
+beside other controls. Preserve the specialized fixed judging
 workspace and
 role tree/editor layout.
 
@@ -517,9 +522,10 @@ Tabs that select client-rendered panels on the same route use `useUrlTab`.
 It updates `?tab=` through the browser History API, which Next synchronizes
 with `useSearchParams` without fetching a new server component payload.
 
-Settings forms are `PageSection`s of `RowGroup` rows with `FormActions` per
-save scope; a long form wraps `FormActions` in `.form-action-footer` to keep it
-sticky. One submit owner and `SaveStatus` for the actual request/dirty state. Panel footers
+Settings pages use `SettingsLayout` (section nav + one section) with
+`AnnotatedSection`s of `RowGroup` rows; a form saves through
+`ContextualSaveBar`, shown only while dirty. Other forms keep `FormActions`
+per save scope (`.form-action-footer` for a long one) and `SaveStatus`. Panel footers
 are fixed outside their scroll body; short forms remain in normal flow.
 Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions
 are in `docs/DESIGN.md` §4b, with interactive examples in `/design-system`.
@@ -821,7 +827,7 @@ never overwrite newer edits; conflicts retain local answers and stop autosave.
 Required fields block submission, not draft persistence. Submitted projects
 remain editable until the server closes editing; resubmission snapshots answers.
 
-The project form editor (`/settings/event?tab=projects&view=form`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
+The project form editor (`/projects/settings?tab=form`, behind the Projects gear; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
 section model. `saveDefinition` supplies the project persistence endpoint and
 skips application-specific reserved-key nudges. `TemplateFieldControl` and
 `FileUploadField` accept the project-scoped upload path. Staff and participants
@@ -969,7 +975,7 @@ The calendar retains a full 00:00–24:00 axis. The current event-local time app
 as a red time label in the gutter, a dot and line across today, and a quiet guide
 across other visible dates. It updates every 30 seconds; Today scrolls to it.
 
-Calendar Day/Week reuses the standard content-width TabBar; Today is a secondary
+Calendar Day/Week reuses the content-width `SegmentedControl`; Today is a secondary
 outlined action beside date navigation, rather than a third view toggle.
 
 Day navigation arrows sit at the left/right ends of the calendar day header, including
@@ -1090,27 +1096,30 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
-### Management table (`DataTable grid`)
+### Management table (`DataTable`)
 
-Every management list is the one shared `DataTable` (`components/common/data-table.tsx`)
-with `grid="<prefix>"`: frameless, tinted header, arrow-key navigation. Do not build a
-per-screen table or row layout.
+Every management list is the one shared `DataTable` (`components/common/data-table.tsx`):
+frameless, 40 px header, rows of 40 px (one line) or 56 px (name over a `ROW_META`
+line). Rows only read (docs/ui-standard.md §3); a field changes in the record or a
+`SidePanelEditor`. `pnpm check:patterns` rejects chevrons, form controls and
+`editable: true` in `cell` outside the schedule, RSVP matrix and libraries grids. Do
+not build a per-screen table or row layout.
 
 | Need | API |
 | --- | --- |
-| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `attribute` |
+| Hide what every row shares | `hideConstantColumns`; only `attribute` columns (type, group, location) hide, never a status or a live figure |
 | Totals row | `footer` on the columns; totals cover all of `data`, not the page. Not shown by `renderMobileRow` |
-| Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
-| Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
-| Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |
-| Row actions | `rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell }}` rendering `EditableRowActions` (omit `onEdit` without an editor), or `rowActions` (icons, up to three) |
-| Icons instead of "Edit" + "⋯" | `<EditableRowActions icons>` when a row has at most three actions and the menu would only hide them |
+| Rows | `data`, `getRowId`, `loading` (8 skeleton rows), `error`, `empty`, `filteredEmpty` |
+| Open a record | `getRowHref` (the first cell becomes a link) and/or `onRowClick` (a button) for rows without a page |
+| Row actions | `rowActions`: one `inline` or `showLabel` main task, the rest in a `⋯` shown on row hover or focus |
+| Bulk selection | `selectable`, with `ListToolbar` `selection` replacing the toolbar |
 | Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
 
 Change the look in those shared files, not in screens; spacing after a right-aligned
 column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
 layout at a time, because sortable rows register their id on mount. Manage schedule and
-the sponsor sheet are spreadsheets and do not use it.
+settings libraries are grids edited in place (`grid`, `editable`, `editable-cells`).
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions

@@ -2,61 +2,35 @@
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { useLocale } from "@/lib/i18n";
-import { normalizeSearchText } from "@/lib/search-text";
 import type { RoleSummary } from "@/lib/types";
-import { cn } from "@/lib/utils";
-
-export function filterRolesByName(roles: RoleSummary[], query: string): RoleSummary[] {
-  const needle = normalizeSearchText(query);
-  if (!needle) return roles;
-  return roles.filter((role) => normalizeSearchText(role.name).includes(needle));
-}
 
 /**
- * A flat, reorderable role list (H8). Drag or keyboard-move a row
- * to reorder — the new position is the midpoint between its new neighbors'
- * `position` values; when there isn't room, `onReorder` reports failure and
- * the caller reverts. A protected role (roles.is_protected = true —
- * system:superadmin today, CLI-only, H8) is real state worth seeing (who
- * holds it) but is never draggable or selectable-as-editable the way other
- * roles are, so any protected role is pinned above the reorderable list with
- * a lock badge.
+ * H8: the role hierarchy as a short list (T1s). Each row opens the role's
+ * record; drag or keyboard-move a row to reorder: the new position is the
+ * midpoint between its new neighbours, and when there is no room `onReorder`
+ * is not called. Protected roles (system:superadmin, CLI-only) are pinned on
+ * top with a lock and never move.
  */
 export function RoleList({
   roles,
-  selectedId,
-  onSelect,
   onReorder,
-  mobile,
 }: {
   roles: RoleSummary[];
-  selectedId: number | null;
-  onSelect: (id: number) => void;
   onReorder: (roleId: number, newPosition: number) => void;
-  /** Narrow-viewport drill-down presentation: an avatar circle + chevron per row (H8). */
-  mobile?: boolean;
 }) {
   const { t } = useLocale();
-  const [query, setQuery] = useState("");
-
   const protectedRoles = useMemo(() => roles.filter((r) => r.isProtected), [roles]);
   const sortable = useMemo(
     () => [...roles].filter((r) => !r.isProtected).sort((a, b) => b.position - a.position),
     [roles],
   );
-
-  const filtered = useMemo(() => {
-    return filterRolesByName(sortable, query);
-  }, [sortable, query]);
-
   const sensors = useSortableSensors();
 
   function handleDragEnd(event: DragEndEvent) {
@@ -72,87 +46,61 @@ export function RoleList({
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="border-b p-2">
-        <SearchField label={t("filterRolesPlaceholder")} value={query} onValueChange={setQuery} />
+    <div className="divide-border/60 divide-y border-b">
+      <div className="text-muted-foreground flex h-8 items-center gap-1 text-xs font-medium">
+        <span className="w-8 shrink-0" />
+        <span className="w-80 min-w-0 shrink">{t("name")}</span>
+        <span className="w-20 shrink-0 text-right">{t("membersTitle")}</span>
       </div>
-      <ul className="divide-border divide-y">
-        {protectedRoles.map((role) => (
-          <RoleRow
-            key={role.id}
-            role={role}
-            selected={selectedId === role.id}
-            onSelect={() => onSelect(role.id)}
-            locked
-            mobile={mobile}
-          />
-        ))}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext
-            items={filtered.map((r) => String(r.id))}
-            strategy={verticalListSortingStrategy}
-          >
-            {filtered.map((role) => (
-              <SortableItem key={role.id} id={String(role.id)}>
-                {({ attributes, listeners }) => (
-                  <RoleRow
-                    role={role}
-                    selected={selectedId === role.id}
-                    onSelect={() => onSelect(role.id)}
-                    mobile={mobile}
-                    dragHandle={
-                      <DragHandle
-                        attributes={attributes}
-                        listeners={listeners}
-                        label={t("dragToReorderAria", { name: role.name })}
-                      />
-                    }
-                  />
-                )}
-              </SortableItem>
-            ))}
-          </SortableContext>
-        </DndContext>
-      </ul>
+      {protectedRoles.map((role) => (
+        <RoleRow key={role.id} role={role} locked />
+      ))}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext
+          items={sortable.map((r) => String(r.id))}
+          strategy={verticalListSortingStrategy}
+        >
+          {sortable.map((role) => (
+            <SortableItem key={role.id} id={String(role.id)}>
+              {({ attributes, listeners }) => (
+                <RoleRow
+                  role={role}
+                  dragHandle={
+                    <DragHandle
+                      attributes={attributes}
+                      listeners={listeners}
+                      label={t("dragToReorderAria", { name: role.name })}
+                    />
+                  }
+                />
+              )}
+            </SortableItem>
+          ))}
+        </SortableContext>
+      </DndContext>
     </div>
   );
 }
 
 function RoleRow({
   role,
-  selected,
-  onSelect,
   dragHandle,
   locked,
-  mobile,
 }: {
   role: RoleSummary;
-  selected: boolean;
-  onSelect: () => void;
   dragHandle?: React.ReactNode;
   locked?: boolean;
-  mobile?: boolean;
 }) {
   const { t } = useLocale();
   return (
-    <li className={cn("flex items-center gap-1 px-1", selected && "bg-muted")}>
-      {dragHandle ??
-        (locked ? <span className="flex size-8 shrink-0 items-center justify-center" /> : null)}
-      <button
-        type="button"
-        onClick={onSelect}
-        className="button-interaction flex min-w-0 flex-1 items-center justify-between gap-2 py-2.5 text-left"
+    <div className="hover:bg-muted/50 group flex min-h-10 items-center gap-1">
+      <span className="flex w-8 shrink-0 justify-center">{dragHandle}</span>
+      <Link
+        href={`/permissions/${role.id}`}
+        className="row-link flex min-h-10 min-w-0 flex-1 items-center gap-1 pr-2 outline-none"
       >
-        <span className="flex min-w-0 items-center gap-2">
-          {mobile && (
-            <span
-              aria-hidden="true"
-              className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full text-xs font-medium"
-            >
-              {role.name.charAt(0).toUpperCase()}
-            </span>
-          )}
-          <span className="truncate text-sm font-medium">{role.name}</span>
+        <span className="flex w-80 min-w-0 shrink items-center gap-2">
+          <span className="text-sm font-medium wrap-anywhere">{role.name}</span>
           {locked && (
             <StatusBadge
               icon={<LockIcon aria-hidden="true" />}
@@ -162,14 +110,11 @@ function RoleRow({
             </StatusBadge>
           )}
         </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {role.memberIds.length}
-          </span>
-          {mobile && <CaretRightIcon aria-hidden="true" className="text-muted-foreground size-4" />}
+        <span className="text-muted-foreground w-20 shrink-0 text-right text-sm tabular-nums">
+          {role.memberIds.length}
         </span>
-      </button>
-    </li>
+      </Link>
+    </div>
   );
 }
 

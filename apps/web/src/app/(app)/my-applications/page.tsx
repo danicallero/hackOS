@@ -122,7 +122,7 @@ export default function MyApplicationsPage() {
           {responsesError ? (
             <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
           ) : responses.length === 0 ? (
-            <EmptyState title={t("notAppliedYetTitle")} description={t("notAppliedYetDesc")} />
+            <EmptyState title={t("notAppliedYetTitle")} />
           ) : (
             responses.map((r) => (
               <div
@@ -180,7 +180,7 @@ export default function MyApplicationsPage() {
           {formsError ? (
             <ContextualError message={formsError} onRetry={() => open.refetch()} />
           ) : formCount === 0 ? (
-            <EmptyState title={t("noOpenFormsTitle")} description={t("noOpenFormsDesc")} />
+            <EmptyState title={t("noOpenFormsTitle")} />
           ) : (
             openToApply.map((f) => (
               <div

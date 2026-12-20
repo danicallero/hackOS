@@ -5,8 +5,6 @@
 import { formatEventDate } from "@/lib/datetime";
 import type { Language, UserDetail } from "@/lib/types";
 
-export { roleDisplayName } from "@hackos/shared/display-labels";
-
 export function fullName(u: Pick<UserDetail, "name" | "surname" | "email">): string {
   return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
 }

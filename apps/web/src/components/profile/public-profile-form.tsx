@@ -204,7 +204,6 @@ export function ProfileTextFields({
           label={t("publicProfileLocation")}
           max={LOCATION_MAX}
           placeholder={t("publicProfileLocationPlaceholder")}
-          hint={t("publicProfileLocationHint")}
           value={settings.locationNote}
           onChange={(locationNote) => onChange({ locationNote })}
         />

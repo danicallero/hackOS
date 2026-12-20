@@ -1,12 +1,14 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
@@ -96,11 +98,7 @@ export default function ProjectsPage() {
       id: "name",
       header: t("projectNameLabel"),
       sortable: true,
-      cell: (project) => (
-        <Link href={`/projects/${project.id}`} className="wrap-anywhere font-medium">
-          {project.name}
-        </Link>
-      ),
+      cell: (project) => <span className="block truncate font-medium">{project.name}</span>,
     },
     {
       id: "members",
@@ -127,14 +125,14 @@ export default function ProjectsPage() {
             header: t("githubCommits"),
             align: "right" as const,
             sortable: true,
-            cell: (project: NativeProject) => activityOf.get(project.id)?.commits ?? "–",
+            cell: (project: NativeProject) => activityOf.get(project.id)?.commits,
           },
           {
             id: "pullRequests",
             header: t("githubPullRequests"),
             align: "right" as const,
             sortable: true,
-            cell: (project: NativeProject) => activityOf.get(project.id)?.pullRequests ?? "–",
+            cell: (project: NativeProject) => activityOf.get(project.id)?.pullRequests,
           },
         ]
       : []),
@@ -145,11 +143,20 @@ export default function ProjectsPage() {
       <ProjectsSectionHeader
         management
         secondaryActions={
-          can(CAPABILITIES.EXPORTS_RUN) ? (
-            <Button asChild variant="outline">
-              <a href={`${API_URL}/api/exports/projects.csv`}>{t("exportCsv")}</a>
-            </Button>
-          ) : undefined
+          <>
+            {can(CAPABILITIES.EXPORTS_RUN) && (
+              <Button asChild variant="outline">
+                <a href={`${API_URL}/api/exports/projects.csv`}>{t("exportCsv")}</a>
+              </Button>
+            )}
+            {(canEdit || can(CAPABILITIES.EVENT_MANAGE)) && (
+              <IconButton asChild label={t("projectSettingsTitle")} variant="outline">
+                <Link href="/projects/settings">
+                  <GearSixIcon aria-hidden="true" />
+                </Link>
+              </IconButton>
+            )}
+          </>
         }
         primaryAction={
           canEdit && <Button onClick={() => setCreateOpen(true)}>{t("staffCreateProject")}</Button>
@@ -256,9 +263,8 @@ export default function ProjectsPage() {
           </>
         )}
         getRowHref={(project) => `/projects/${project.id}`}
-        getRowLabel={(project) => project.name}
       />
-      {total > 0 && (
+      {total > STAFF_PROJECT_PAGE_SIZE && (
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-muted-foreground text-xs">
             {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}

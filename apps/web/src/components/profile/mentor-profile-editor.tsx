@@ -203,7 +203,6 @@ export function MentorProfileEditor({
               disabled={pending}
               allowAdd
             />
-            <p className="text-muted-foreground text-sm text-pretty">{t("mentorExpertiseHint")}</p>
           </div>
         )}
         {helper && (helper.company || helper.challengeOptions.length > 0) && (

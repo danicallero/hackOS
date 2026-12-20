@@ -28,6 +28,8 @@ export interface RowAction {
   showLabel?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  /** In a table row: the screen's main task, an icon beside "⋯"; everything else is in the menu. */
+  inline?: boolean;
 }
 
 /** docs/ui-standard.md §3: one inline action at most, then "⋯". */
@@ -37,24 +39,40 @@ export function rowActionSlots(count: number): number {
   return Math.min(count, MAX_ROW_ACTION_SLOTS);
 }
 
+const mainTask = (action: RowAction) => Boolean(action.inline || action.showLabel);
+
+/** Slots a table row's strip takes: its one main-task icon, then "⋯" for the rest. */
+export function tableRowActionSlots(actions: readonly RowAction[]): number {
+  const inline = actions.some((action) => mainTask(action) && !action.destructive) ? 1 : 0;
+  return inline + (actions.length > inline ? 1 : 0);
+}
+
 /** The one context-action strip for table rows: icon buttons, then "⋯". */
 export function RowActions({
   actions,
   slots = MAX_ROW_ACTION_SLOTS,
   menuLabel,
   menuOnly = false,
+  revealOnRowHover = false,
 }: {
   actions: RowAction[];
   menuLabel?: string;
   menuOnly?: boolean;
+  /**
+   * docs/ui-standard.md §3: in a table row "⋯" appears on row hover or focus,
+   * and stays visible on touch, where there is no hover.
+   */
+  revealOnRowHover?: boolean;
   /** Fewer for narrow rows; 1 puts every action in the menu. */
   slots?: number;
 }) {
   const { t } = useLocale();
   // A destructive action never sits one click away in a row; it lives in the menu.
-  const safe = menuOnly ? [] : actions.filter((action) => !action.destructive);
+  const safe = menuOnly
+    ? []
+    : actions.filter((action) => !action.destructive && (!revealOnRowHover || mainTask(action)));
   const overflows = safe.length > slots || safe.length < actions.length;
-  const inline = overflows ? safe.slice(0, slots - 1) : safe;
+  const inline = revealOnRowHover ? safe.slice(0, 1) : overflows ? safe.slice(0, slots - 1) : safe;
   const menu = actions.filter((action) => !inline.includes(action));
   const menuBusy = menu.some((action) => action.loading);
 
@@ -104,6 +122,11 @@ export function RowActions({
               size="icon-xs"
               label={menuLabel ?? t("moreActions")}
               loading={menuBusy}
+              className={cn(
+                revealOnRowHover &&
+                  !menuBusy &&
+                  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100",
+              )}
             >
               {menuBusy ? null : <DotsThreeIcon aria-hidden="true" />}
             </IconButton>

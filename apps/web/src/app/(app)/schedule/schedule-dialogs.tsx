@@ -13,6 +13,7 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
@@ -148,7 +149,7 @@ export function BulkSchedulePopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3">
-        <p className="text-muted-foreground text-sm text-pretty">{t("bulkScheduleHint")}</p>
+        <Label htmlFor="bulk-schedule-publish-at">{t("publishAtLabel")}</Label>
         <DateTimeInput id="bulk-schedule-publish-at" value={value} onChange={setValue} />
         <div className="flex justify-end gap-2">
           <Button

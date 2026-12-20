@@ -10,47 +10,26 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/queue/rooms",
 }));
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
-vi.mock("@/components/common/entity-combobox", () => ({
-  EntityCombobox: ({
-    options,
-    value,
-    onChange,
-    disabled,
-  }: {
-    options: Array<{ id: number | string; name: string }>;
-    value: string;
-    onChange: (value: string) => void;
-    disabled: boolean;
-  }) => (
-    <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-      {options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.name}
-        </option>
-      ))}
-    </select>
-  ),
-}));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-const room = {
-  id: 7,
-  name: "Room 7",
-  location: null,
-  status: "paused",
-  enterprise_id: 10,
-  enterprise_name: "ACME",
-} as Room;
+const room = (id: number, overrides: Partial<Room> = {}) =>
+  ({
+    id,
+    name: `Room ${id}`,
+    location: "Hall",
+    status: "paused",
+    enterprise_id: 10,
+    enterprise_name: id === 7 ? "ACME" : "Globex",
+    ...overrides,
+  }) as Room;
 
-describe("RoomsTable enterprise assignment", () => {
+describe("RoomsTable (H29, docs/ui-standard.md §3)", () => {
   let container: HTMLDivElement;
   let root: Root;
-  const assign = vi.fn<(room: Room, enterpriseId: number | null) => Promise<void>>();
   const edit = vi.fn();
   beforeEach(() => {
-    assign.mockReset().mockResolvedValue();
     edit.mockReset();
     container = document.createElement("div");
     document.body.append(container);
@@ -59,12 +38,7 @@ describe("RoomsTable enterprise assignment", () => {
       root.render(
         <LocaleProvider>
           <RoomsTable
-            rooms={[room]}
-            enterprises={[
-              { id: 10, name: "ACME" },
-              { id: 20, name: "Globex" },
-            ]}
-            onAssignEnterprise={assign}
+            rooms={[room(7), room(8)]}
             onOpenEdit={edit}
             loading={false}
             error={null}
@@ -72,7 +46,6 @@ describe("RoomsTable enterprise assignment", () => {
             emptyTitle=""
             emptyAction={null}
             onOpenDelete={() => {}}
-            onSave={async () => true}
           />
         </LocaleProvider>,
       ),
@@ -82,42 +55,25 @@ describe("RoomsTable enterprise assignment", () => {
     act(() => root.unmount());
     container.remove();
   });
-  async function select(value: string) {
-    await act(async () => {
-      const control = container.querySelector("select")!;
-      control.value = value;
-      control.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  }
-  it("assigns and unassigns directly without opening the editor", async () => {
-    expect(container.querySelector("select")?.value).toBe("10");
-    await select("20");
-    expect(assign).toHaveBeenCalledWith(room, 20);
-    await select("");
-    expect(assign).toHaveBeenLastCalledWith(room, null);
-    expect(edit).not.toHaveBeenCalled();
+
+  it("edits nothing in a row", () => {
+    expect(
+      container
+        .querySelector("table")
+        ?.querySelector("select, input, [role=combobox], [role=switch]"),
+    ).toBeNull();
   });
-  it("does not save when selecting the current enterprise", async () => {
-    await select("10");
-    expect(assign).not.toHaveBeenCalled();
+
+  it("opens the room's editor from its row", () => {
+    const opener = container.querySelector<HTMLButtonElement>("tbody tr td button");
+    expect(opener?.textContent).toBe("Room 7");
+    act(() => opener?.click());
+    expect(edit).toHaveBeenCalledExactlyOnceWith(7);
   });
-  it("blocks duplicate requests while saving", async () => {
-    let resolve!: () => void;
-    assign.mockImplementation(
-      () =>
-        new Promise<void>((done) => {
-          resolve = done;
-        }),
-    );
-    await select("20");
-    expect(container.querySelector("select")?.disabled).toBe(true);
-    await act(async () => resolve());
-    expect(container.querySelector("select")?.disabled).toBe(false);
-  });
-  it("preserves the assignment and displays a failed save", async () => {
-    assign.mockRejectedValue(new Error("Assignment refused"));
-    await select("20");
-    expect(container.querySelector("select")?.value).toBe("10");
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Assignment refused");
+
+  it("hides the columns every room shares", () => {
+    const table = container.querySelector("table");
+    expect(table?.textContent).not.toContain("Hall");
+    expect(table?.textContent).toContain("Globex");
   });
 });

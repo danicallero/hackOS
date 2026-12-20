@@ -4,8 +4,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthCard } from "@/components/auth/auth-card";
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { PdfCheck } from "@/components/certificates/pdf-check";
-import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,15 +29,10 @@ export default function VerifyRootPage() {
   const code = codeFrom(value);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <PublicTopBar />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="outline-none grid flex-1 place-items-center px-6 pb-24"
-      >
+    <AuthFrame access>
+      <AuthCard title={t("certificateVerifyTitle")}>
         <form
-          className="flex w-full max-w-md flex-col gap-3"
+          className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (code.length >= MIN_CODE_LENGTH) router.push(`/verify/${encodeURIComponent(code)}`);
@@ -58,11 +54,11 @@ export default function VerifyRootPage() {
               {t("certificateVerifyAction")}
             </Button>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-4">
             <PdfCheck />
           </div>
         </form>
-      </main>
-    </div>
+      </AuthCard>
+    </AuthFrame>
   );
 }

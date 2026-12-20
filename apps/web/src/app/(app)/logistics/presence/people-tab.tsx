@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
@@ -12,7 +12,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi, logisticsPersonHref, type PersonDirectoryEntry } from "@/lib/logistics";
+import { logisticsApi, type PersonDirectoryEntry, personAttendanceHref } from "@/lib/logistics";
 
 // H22/H24: the roster is the way into one person's badge and presence corrections.
 
@@ -43,21 +43,20 @@ export function PeopleTab() {
 
   const fullName = (row: PersonDirectoryEntry) =>
     [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
-  const href = (row: PersonDirectoryEntry) => logisticsPersonHref(row.userId);
+  const href = (row: PersonDirectoryEntry) => personAttendanceHref(row.userId);
   const state = (row: PersonDirectoryEntry) => (
     <span className="flex flex-wrap gap-x-4 gap-y-1.5">
-      <StatusBadge tone={row.present ? "success" : "neutral"}>
-        {row.present ? t("presenceInside") : t("presenceOutside")}
-      </StatusBadge>
+      {/* Outside without event access says the same thing twice: the access state wins. */}
+      {(row.present || row.eventAccess) && (
+        <StatusBadge tone={row.present ? "success" : "neutral"}>
+          {row.present ? t("presenceInside") : t("presenceOutside")}
+        </StatusBadge>
+      )}
       {!row.eventAccess && <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>}
     </span>
   );
   const badge = (row: PersonDirectoryEntry) =>
-    row.badgeId ? (
-      <span className="font-mono text-sm">{row.badgeId}</span>
-    ) : (
-      <span className="text-muted-foreground">{t("noBadge")}</span>
-    );
+    row.badgeId ? <span className="font-mono text-sm">{row.badgeId}</span> : null;
 
   const columns: Column<PersonDirectoryEntry>[] = [
     {
@@ -68,15 +67,13 @@ export function PeopleTab() {
           <UserAvatar name={fullName(row)} userId={row.userId} image={null} decorative />
           <span className="min-w-0">
             <span className="block truncate font-medium">{fullName(row)}</span>
-            {row.email && (
-              <span className="text-muted-foreground block truncate text-xs">{row.email}</span>
-            )}
+            {row.email && <span {...ROW_META}>{row.email}</span>}
           </span>
         </span>
       ),
     },
-    { id: "role", header: t("columnRole"), cell: (row) => row.role ?? "—" },
-    { id: "badge", header: t("badge"), cell: badge },
+    { id: "role", header: t("columnRole"), attribute: (row) => row.role, cell: (row) => row.role },
+    { id: "badge", header: t("badge"), attribute: (row) => row.badgeId, cell: badge },
     { id: "status", header: t("statusColumn"), cell: state },
   ];
 
@@ -92,12 +89,11 @@ export function PeopleTab() {
         }}
       />
       <DataTable
-        grid="people-directory"
+        hideConstantColumns
         columns={columns}
         data={people}
         getRowId={(row) => String(row.userId)}
         getRowHref={href}
-        getRowLabel={fullName}
         renderMobileRow={(row) => (
           <MobileLinkRow title={fullName(row)} href={href(row)}>
             {row.email && <span>{row.email}</span>}

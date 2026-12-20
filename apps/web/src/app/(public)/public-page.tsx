@@ -194,7 +194,7 @@ function PublicPageContent({
   const eventPhase = useEventPhase(event);
   return (
     <>
-      <section className="py-12 sm:py-24">
+      <section className="pt-12 pb-4 sm:pt-24">
         <h1 className="text-balance wrap-break-word font-display text-4xl font-normal sm:text-6xl">
           {event.name ?? "hackOS"}
         </h1>
@@ -239,7 +239,6 @@ function PublicPageContent({
             : []),
           { id: "schedule-title", label: t("publicSchedule") },
           { id: "challenges-title", label: t("challengesAndPrizes") },
-          { id: "gallery-title", label: t("projectGallery") },
           { id: "sponsors-title", label: t("sponsors") },
           ...(collaborators.length
             ? [{ id: "collaborators-title", label: t("collaborators") }]
@@ -263,9 +262,11 @@ function PublicPageContent({
           <SectionHeading id="applications-title">{t("openApplications")}</SectionHeading>
           <div className="mt-6 grid gap-3 md:grid-cols-2">
             {openApplications.map((form) => (
-              <div
+              // The hero carries the one Apply action; each form is a way into its own page (#188).
+              <Link
                 key={form.id}
-                className="hover:border-primary/30 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between rounded-surface border p-5 transition-colors"
+                href={withReturnPath("/signup", `/my-applications/${form.id}`)}
+                className="hover:border-primary/30 focus-visible:outline-ring flex items-center justify-between gap-4 rounded-surface border p-5 transition-colors focus-visible:outline-2"
               >
                 <div className="min-w-0">
                   <h3 className="type-subheading">{form.name}</h3>
@@ -278,17 +279,14 @@ function PublicPageContent({
                         : null,
                     ]
                       .filter((part) => part && part.toLowerCase() !== form.name.toLowerCase())
-                      .join(" · ")}
+                      .join(", ")}
                   </p>
                 </div>
-                <Button asChild>
-                  {/* Selecting a specific form survives account creation and
-                      verification (#188): land directly back on this form. */}
-                  <Link href={withReturnPath("/signup", `/my-applications/${form.id}`)}>
-                    {form.waitlist_enabled ? t("joinWaitlist") : t("apply")}
-                  </Link>
-                </Button>
-              </div>
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="text-muted-foreground size-5 shrink-0"
+                />
+              </Link>
             ))}
           </div>
         </section>
@@ -361,19 +359,12 @@ function PublicPageContent({
         ) : (
           <EmptyState inline className="mt-6" title={t("challengesPending")} />
         )}
-      </section>
-
-      <section aria-labelledby="gallery-title" className="py-12">
-        <Link
-          href="/gallery"
-          className="group inline-flex items-center gap-2 rounded-sm focus-visible:outline-2"
-        >
-          <SectionHeading id="gallery-title">{t("projectGallery")}</SectionHeading>
-          <ArrowRightIcon
-            aria-hidden="true"
-            className="size-5 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
-          />
-        </Link>
+        <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
+          <Link href="/gallery">
+            {t("projectGallery")}
+            <ArrowRightIcon className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
       </section>
 
       <section aria-labelledby="sponsors-title" className="py-12">

@@ -11,6 +11,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -39,7 +40,6 @@ import {
   type StatisticsScope,
   type StatisticsScopesResponse,
 } from "./model";
-import { PhaseNav } from "./phase-nav";
 import { StatisticsScopeMenu } from "./scope-menu";
 import { StatsVisibility } from "./stats-visibility";
 
@@ -249,8 +249,39 @@ export default function LogisticsStatsPage() {
         <div className="space-y-3">
           <PageHeader
             title={t("logisticsStats")}
+            nav={
+              canGeneralStats ? (
+                <UnderlineNav
+                  label={t("eventPhaseLabel")}
+                  items={PHASE_VIEWS.map((view) => ({
+                    href: `/logistics/stats?tab=${view.phase}`,
+                    label: t(view.label),
+                    current: view.phase === activePhase,
+                  }))}
+                />
+              ) : undefined
+            }
             secondaryActions={
               <>
+                <StatisticsScopeMenu
+                  activePhase={activePhase}
+                  scopes={scopes}
+                  defaultScopeKeys={defaultScopeKeys(scopes)}
+                  selectedScopeKeys={activeScopeFilters}
+                  participantStatusesByApplication={activeParticipantStatusFilters}
+                  onScopeChange={setSelectedScopeKeys}
+                  onParticipantStatusesChange={(scopeKey, statuses) =>
+                    setParticipantStatusesByApplication((current) => ({
+                      ...(current ?? {}),
+                      [scopeKey]: statuses,
+                    }))
+                  }
+                  onReset={() => {
+                    setSelectedScopeKeys(defaultScopeKeys(scopes));
+                    setParticipantStatusesByApplication(null);
+                  }}
+                />
+
                 {activePhase === "before" &&
                   (editMode ? (
                     <Button variant="secondary" onClick={() => setEditMode(false)}>
@@ -294,38 +325,6 @@ export default function LogisticsStatsPage() {
                   compact
                 />
               ) : undefined
-            }
-          />
-          <PhaseNav
-            label={t("eventPhaseLabel")}
-            items={
-              canGeneralStats
-                ? PHASE_VIEWS.map((view) => ({
-                    href: `/logistics/stats?tab=${view.phase}`,
-                    label: t(view.label),
-                    current: view.phase === activePhase,
-                  }))
-                : []
-            }
-            trailing={
-              <StatisticsScopeMenu
-                activePhase={activePhase}
-                scopes={scopes}
-                defaultScopeKeys={defaultScopeKeys(scopes)}
-                selectedScopeKeys={activeScopeFilters}
-                participantStatusesByApplication={activeParticipantStatusFilters}
-                onScopeChange={setSelectedScopeKeys}
-                onParticipantStatusesChange={(scopeKey, statuses) =>
-                  setParticipantStatusesByApplication((current) => ({
-                    ...(current ?? {}),
-                    [scopeKey]: statuses,
-                  }))
-                }
-                onReset={() => {
-                  setSelectedScopeKeys(defaultScopeKeys(scopes));
-                  setParticipantStatusesByApplication(null);
-                }}
-              />
             }
           />
         </div>
