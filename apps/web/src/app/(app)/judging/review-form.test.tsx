@@ -99,7 +99,7 @@ it("saves numeric edits without untouched notes or text leases (H36)", async () 
   expect(queue.acquireReviewFieldLease).not.toHaveBeenCalled();
 });
 it("claims a save only once this judge's edits are stored (H36)", async () => {
-  const status = () => container.querySelector('header [role="status"]')?.textContent;
+  const status = () => container.querySelector('footer [role="status"]')?.textContent;
   expect(status()).toBe("");
   queue.saveReview.mockRejectedValueOnce(new Error("Save failed"));
   await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "saveDraft" })));

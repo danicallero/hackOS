@@ -16,7 +16,8 @@ export function RangePager({
   onOffsetChange: (offset: number) => void;
 }) {
   const { t } = useLocale();
-  if (total === 0) return null;
+  // docs/ui-standard.md §3: a list that fits one page has nothing to page through.
+  if (total <= pageSize) return null;
   const rangeEnd = Math.min(offset + pageSize, total);
   return (
     <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -26,7 +27,6 @@ export function RangePager({
       <div className="flex gap-2">
         <Button
           variant="outline"
-          size="sm"
           disabled={offset === 0}
           onClick={() => onOffsetChange(Math.max(0, offset - pageSize))}
         >
@@ -34,7 +34,6 @@ export function RangePager({
         </Button>
         <Button
           variant="outline"
-          size="sm"
           disabled={rangeEnd >= total}
           onClick={() => onOffsetChange(offset + pageSize)}
         >

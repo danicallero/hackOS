@@ -7,9 +7,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
+import { dialogIconButtonClass, Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
-import { dialogIconButtonClass } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
@@ -152,7 +151,6 @@ export function CvViewer({
                 type="button"
                 disabled
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground"
                 label={t("downloadCv")}
               >

@@ -10,13 +10,13 @@ import { Controller, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
+import { AnnotatedSection } from "@/components/common/settings-layout";
 import { Input } from "@/components/ui/input";
 import { parseCoordinate, parseCoordinatePair } from "@/lib/coords";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
 import { ConfigForm } from "./config-form";
 import { EventConfigLoadState } from "./event-config-context";
-import { SettingsSection } from "./settings-section";
 import { useConfigForm } from "./use-config-form";
 
 const createSchema = (t: Translate) =>
@@ -90,7 +90,7 @@ function VenuePreview({
 
 export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const { form, saveState, save, ready } = useConfigForm<Values>({
+  const { form, save, discard, ready } = useConfigForm<Values>({
     schema: createSchema(t),
     defaultValues: {
       venueName: "",
@@ -161,9 +161,10 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
     <ConfigForm
       onSubmit={form.handleSubmit(onSubmit)}
       pending={formState.isSubmitting}
-      state={saveState}
+      dirty={formState.isDirty}
+      onDiscard={discard}
     >
-      <SettingsSection title={t("locationLabel")}>
+      <AnnotatedSection title={t("locationLabel")}>
         <div className="min-w-0 space-y-2">
           <RowGroup>
             <FieldRow
@@ -202,8 +203,8 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
           <p className="px-4 text-muted-foreground text-sm">{t("coordsFormatsHint")}</p>
           <VenuePreview name={(values.venueName ?? "").trim()} lat={previewLat} lon={previewLon} />
         </div>
-      </SettingsSection>
-      <SettingsSection title={t("venueWifiSectionTitle")}>
+      </AnnotatedSection>
+      <AnnotatedSection title={t("venueWifiSectionTitle")}>
         <RowGroup>
           <FieldRow
             id="wifi-ssid"
@@ -227,7 +228,7 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
             </div>
           </FieldRow>
         </RowGroup>
-      </SettingsSection>
+      </AnnotatedSection>
     </ConfigForm>
   );
 }

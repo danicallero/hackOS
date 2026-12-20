@@ -112,18 +112,12 @@ export function MembersCard({
       action={
         canManage ? (
           <>
-            <IconButton variant="ghost" size="icon-sm" label={t("invitationManagement")} asChild>
-              <Link href="/users/invites" aria-label={t("invitationManagement")}>
+            <IconButton variant="ghost" label={t("invitationManagement")} asChild>
+              <Link href="/users?view=invites" aria-label={t("invitationManagement")}>
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="px-0"
-              onClick={() => setAdding(true)}
-            >
+            <Button type="button" variant="link" className="px-0" onClick={() => setAdding(true)}>
               {addLabel}
             </Button>
           </>
@@ -175,30 +169,28 @@ export function MembersCard({
           </RowList>
         )}
       </SectionRecords>
-      {adding && (
-        <Modal
-          open
-          onOpenChange={(open) => !open && !busy && setAdding(false)}
-          title={addLabel}
-          size="sm"
-          footer={
-            <Button
-              disabled={busy || !selectedUserId}
-              onClick={() => add(Number(selectedUserId))}
-              loading={busy}
-            >
-              {t("addAction")}
-            </Button>
-          }
-        >
-          <UserPicker
-            id={`enterprise-member-${enterpriseId}`}
-            value={selectedUserId}
-            onChange={setSelectedUserId}
-            search={searchCandidates}
-          />
-        </Modal>
-      )}
+      <Modal
+        open={adding}
+        onOpenChange={(open) => !open && !busy && setAdding(false)}
+        title={addLabel}
+        size="sm"
+        footer={
+          <Button
+            disabled={busy || !selectedUserId}
+            onClick={() => add(Number(selectedUserId))}
+            loading={busy}
+          >
+            {t("addAction")}
+          </Button>
+        }
+      >
+        <UserPicker
+          id={`enterprise-member-${enterpriseId}`}
+          value={selectedUserId}
+          onChange={setSelectedUserId}
+          search={searchCandidates}
+        />
+      </Modal>
     </PageSection>
   );
 }

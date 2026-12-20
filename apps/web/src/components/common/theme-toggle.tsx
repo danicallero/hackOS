@@ -20,7 +20,7 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton variant="ghost" size="icon-sm" label={t("toggleTheme")}>
+        <IconButton variant="ghost" label={t("toggleTheme")}>
           <SunIcon
             aria-hidden="true"
             className="size-4 scale-100 rotate-0 transition-[opacity,transform] dark:scale-0 dark:-rotate-90"

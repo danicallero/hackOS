@@ -150,7 +150,7 @@ export function FileViewerDocking({
                 data-file-viewer-preview-slot={previewSide ?? side}
                 aria-hidden="true"
                 style={fileViewerDockStyle(previewSide ?? side, activeSize)}
-                className="pointer-events-none fixed z-[80] hidden items-center justify-center rounded-overlay border-2 border-dashed border-primary/60 bg-primary/5 px-4 text-center text-sm text-primary transition-[left] duration-200 motion-reduce:transition-none 2xl:flex"
+                className="pointer-events-none fixed z-[80] hidden items-center justify-center rounded-overlay border-2 border-dashed border-primary/60 bg-primary/5 px-4 text-center text-sm text-primary transition-[left] duration-(--motion-base) motion-reduce:transition-none 2xl:flex"
               >
                 {t("dropFileViewerHere")}
               </div>

@@ -19,13 +19,13 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section } from "@/components/ui/surface";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -33,7 +33,6 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { enrichTemplate, withLogisticsSection } from "@/lib/application-form";
 import { fieldErrorsFromApi, validationErrorSummary } from "@/lib/application-validation";
-import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { onboardingAfterConfirm } from "@/lib/onboarding";
 import type { SaveState } from "@/lib/save-state";
@@ -50,7 +49,12 @@ import {
   seedApplicationValues,
 } from "../lib";
 import { ApplicationHeader } from "./application-header";
-import { ApplicationFields, ApplicationTimeline, ReadOnlyAnswers } from "./application-sections";
+import {
+  ApplicationAnswers,
+  ApplicationFields,
+  ApplicationTimeline,
+  ReadOnlyAnswers,
+} from "./application-sections";
 import { ApplicationStatusActions } from "./application-status-actions";
 import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
@@ -490,32 +494,28 @@ export default function MyApplicationDetailPage() {
 
   // Neither an open form nor an existing response — nothing to show.
   if (!form && !response) {
-    return (
+    return loadError ? (
       <PageLayout width="reading">
         <PageHeader
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        {loadError ? (
-          <ContextualError message={loadError} onRetry={retry} />
-        ) : (
-          <Section
-            padding="none"
-            aria-label={t("applicationNotOpenTitle")}
-            className="overflow-hidden"
-          >
-            <EmptyState
-              title={t("applicationNotOpenTitle")}
-              description={t("applicationNotOpenDesc")}
-            />
-          </Section>
-        )}
+        <ContextualError message={loadError} onRetry={retry} />
       </PageLayout>
+    ) : (
+      <PageState
+        title={t("applicationNotOpenTitle")}
+        description={t("applicationNotOpenDesc")}
+        back={{ href: "/my-applications", label: t("myApplications") }}
+      />
     );
   }
 
   const title = form?.name ?? response?.application_name ?? t("yourApplicationFallback");
-  const description = form?.description ?? response?.application_description ?? undefined;
+  // The form's introduction guides filling it in; once answers are locked it is noise.
+  const description = editable
+    ? (form?.description ?? response?.application_description ?? undefined)
+    : undefined;
   const asksForLogistics = Boolean(
     response?.ask_shirt_size ||
       response?.ask_food_intolerances ||
@@ -538,6 +538,10 @@ export default function MyApplicationDetailPage() {
           await discardDraft();
           router.replace("/my-applications");
         }}
+        submittedAt={response?.submitted_at ?? null}
+        confirmed={status === "confirmed"}
+        releasing={acting}
+        onRelease={() => setReleaseOpen(true)}
       />
 
       {loadError && <ContextualError message={loadError} onRetry={retry} />}
@@ -558,86 +562,89 @@ export default function MyApplicationDetailPage() {
         onRetry={retryAction}
       />
 
-      <SectionCard
+      <PageSection
+        prominent
         title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
-        description={editable || closed ? undefined : t("applicationLockedDesc")}
-        footer={
-          editable ? (
-            <div className="flex w-full flex-wrap items-center gap-2">
-              {joiningWaitlist && (
-                <WaitlistAck
-                  checked={waitlistAck}
-                  disabled={submitting}
-                  onChange={setWaitlistAck}
-                />
-              )}
-              <SaveStatus
-                state={saving || submitting ? "saving" : saveState}
-                showIcon={!saving && !submitting}
-                className="mr-auto"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleSaveDraft}
-                disabled={saving || submitting || discarding}
-                className="w-full sm:w-auto"
-                loading={saving}
-              >
-                {t("saveDraft")}
-              </Button>
-              <SubmitButton
-                type="button"
-                onClick={handleSubmit}
-                pending={submitting}
-                disabled={
-                  saving ||
-                  discarding ||
-                  me?.emailVerified !== true ||
-                  (joiningWaitlist && !waitlistAck)
-                }
-                className="w-full sm:w-auto"
-              >
-                {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
-              </SubmitButton>
-            </div>
-          ) : undefined
-        }
       >
-        {actionError && (actionError.action === "save" || actionError.action === "submit") && (
-          <ContextualError message={actionError.message} onRetry={retryAction} />
-        )}
+        <div className="space-y-(--space-within-section)">
+          {actionError && (actionError.action === "save" || actionError.action === "submit") && (
+            <ContextualError message={actionError.message} onRetry={retryAction} />
+          )}
 
-        {template.length > 0 ? (
-          <ApplicationFields
-            applicationId={id}
-            template={template}
-            sections={withLogisticsSection(
-              response?.sections ?? form?.sections ?? [],
-              asksForLogistics,
-            )}
-            values={values}
-            fieldErrors={fieldErrors}
-            disabled={!editable || discarding}
-            onChange={setValue}
-            onBlur={validateOnBlur}
-          />
-        ) : form || response?.template ? (
-          // An empty saved template is still a valid form snapshot.
-          <p className="text-muted-foreground text-sm">{t("formHasNoQuestions")}</p>
-        ) : (
-          // No template available (closed form): show stored answers read-only.
-          <ReadOnlyAnswers responses={response?.responses ?? {}} />
-        )}
-      </SectionCard>
-
-      {response?.submitted_at && (
-        <p className="text-muted-foreground text-center text-xs">
-          {t("submittedOnPrefix", {
-            date: formatEventDate(response.submitted_at, language, "dateTime"),
-          })}
-        </p>
-      )}
+          {template.length > 0 && !editable ? (
+            <ApplicationAnswers
+              template={template}
+              sections={withLogisticsSection(
+                response?.sections ?? form?.sections ?? [],
+                asksForLogistics,
+              )}
+              values={values}
+            />
+          ) : template.length > 0 ? (
+            <ApplicationFields
+              applicationId={id}
+              template={template}
+              sections={withLogisticsSection(
+                response?.sections ?? form?.sections ?? [],
+                asksForLogistics,
+              )}
+              values={values}
+              fieldErrors={fieldErrors}
+              disabled={!editable || discarding}
+              onChange={setValue}
+              onBlur={validateOnBlur}
+            />
+          ) : form || response?.template ? (
+            // An empty saved template is still a valid form snapshot.
+            <EmptyState inline title={t("formHasNoQuestions")} />
+          ) : (
+            // No template available (closed form): show stored answers read-only.
+            <ReadOnlyAnswers responses={response?.responses ?? {}} />
+          )}
+          {editable && (
+            <div>
+              <div className="flex w-full flex-wrap items-center gap-2">
+                {joiningWaitlist && (
+                  <WaitlistAck
+                    checked={waitlistAck}
+                    disabled={submitting}
+                    onChange={setWaitlistAck}
+                  />
+                )}
+                <SaveStatus
+                  state={saving || submitting ? "saving" : saveState}
+                  showIcon={!saving && !submitting}
+                  className="mr-auto"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSaveDraft}
+                  disabled={saving || submitting || discarding}
+                  className="w-full sm:w-auto"
+                  loading={saving}
+                >
+                  {t("saveDraft")}
+                </Button>
+                <SubmitButton
+                  type="button"
+                  onClick={handleSubmit}
+                  pending={submitting}
+                  disabled={
+                    saving ||
+                    discarding ||
+                    me?.emailVerified !== true ||
+                    (joiningWaitlist && !waitlistAck)
+                  }
+                  className="w-full sm:w-auto"
+                >
+                  {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
+                </SubmitButton>
+              </div>
+            </div>
+          )}
+        </div>
+      </PageSection>
 
       <AlertModal
         open={releaseOpen}

@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 import { Markdown } from "@/components/common/markdown";
 import {
   Accordion,
@@ -24,7 +26,7 @@ export interface SponsorFaqResponse {
 export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
   const { t, language } = useLocale();
   if (items.length === 0) {
-    return <p className="text-muted-foreground text-sm">{t("noSponsorFaqYet")}</p>;
+    return <EmptyState inline title={t("noSponsorFaqYet")} />;
   }
   return (
     <div className="space-y-6">

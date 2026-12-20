@@ -8,7 +8,7 @@ import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { TabBar } from "@/components/common/tab-bar";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { PendingList } from "@/components/logistics/pending-list";
 import {
   ActivityName,
@@ -24,7 +24,7 @@ import {
   STICKY,
 } from "@/components/logistics/rsvp-matrix";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useLocale } from "@/lib/i18n";
 import { rsvpWhen } from "@/lib/rsvp";
@@ -205,20 +205,17 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
 
   return (
     <div className="space-y-4">
+      {views.length > 1 && (
+        <Tabs value={view} onValueChange={setTab}>
+          <UnderlineNav
+            label={t("rsvpAndDiets")}
+            value={view}
+            onValueChange={setTab}
+            items={views.map((item) => ({ value: item, label: t(VIEW_LABEL[item]) }))}
+          />
+        </Tabs>
+      )}
       <ListToolbar
-        scope={
-          views.length > 1 && (
-            <Tabs value={view} onValueChange={setTab}>
-              <TabBar width="content" aria-label={t("rsvpAndDiets")}>
-                {views.map((item) => (
-                  <TabsTrigger key={item} value={item}>
-                    {t(VIEW_LABEL[item])}
-                  </TabsTrigger>
-                ))}
-              </TabBar>
-            </Tabs>
-          )
-        }
         search={{
           id: "attendance-search",
           label: t(isRsvp ? "sponsorRsvpSearch" : "dietarySearch"),

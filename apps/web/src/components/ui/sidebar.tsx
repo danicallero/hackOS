@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/common/icon-button"
+
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/csr/SidebarSimple";
@@ -264,11 +266,11 @@ function SidebarTrigger({
   const { t } = useLocale()
 
   return (
-    <Button
+    <IconButton
+      label={t("toggleSidebar")}
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
-      size="icon-sm"
       className={cn("relative", className)}
       onClick={(event) => {
         onClick?.(event)
@@ -284,8 +286,7 @@ function SidebarTrigger({
           className="border-background bg-destructive absolute -top-0.5 -right-0.5 size-2 rounded-full border"
         />
       )}
-      <span className="sr-only">{t("toggleSidebar")}</span>
-    </Button>
+    </IconButton>
   )
 }
 
@@ -338,7 +339,7 @@ function SidebarInput({
     <Input
       data-slot="sidebar-input"
       data-sidebar="input"
-      className={cn("h-[var(--control-height-compact)] w-full bg-background shadow-none", className)}
+      className={cn("w-full bg-background shadow-none", className)}
       {...props}
     />
   )
@@ -497,6 +498,8 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-[var(--control-height-compact)] text-sm",
         sm: "h-[var(--control-height-tiny)] text-xs",
+        // docs/ui-standard.md §1: navigation rows are 32 px, growing to the touch target.
+        nav: "h-8 text-sm pointer-coarse:h-(--target-touch)",
         lg: "h-[var(--control-height-prominent)] text-sm group-data-[collapsible=icon]:p-0!",
       },
     },

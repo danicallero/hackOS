@@ -7,7 +7,7 @@ import { Spinner } from "@/components/common/spinner";
 import { ProjectEditor } from "@/components/projects/project-editor";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { useSessionContext } from "@/lib/session";
@@ -29,7 +29,7 @@ export default function StaffProjectPage() {
     return (
       <ContextualError
         message={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
-        onRetry={resource.reload}
+        onRetry={canRetry(resource.error) ? resource.reload : undefined}
       />
     );
   if (!project) return <Spinner />;

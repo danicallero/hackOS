@@ -18,9 +18,10 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import type { Enterprise } from "../shared";
 import { EnterpriseDialog, type EnterpriseDialogKind } from "./enterprise-dialogs";
-import { EnterpriseHero } from "./enterprise-hero";
+import { EnterpriseAbout, EnterpriseHeader } from "./enterprise-header";
 import { EnterpriseOverview } from "./enterprise-overview";
 import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
@@ -40,7 +41,7 @@ function useOldTabLinks(loaded: boolean, canManage: boolean, openDetails: () => 
     if (!loaded || !tab || handled.current) return;
     handled.current = true;
     if (tab === "invitations" && canManage) {
-      router.replace("/users/invites");
+      router.replace("/users?view=invites");
       return;
     }
     if (tab === "profile" || tab === "overview") openDetails();
@@ -61,6 +62,7 @@ export default function EnterpriseDetailPage() {
   const id = Number(params.id);
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [dialog, setDialog] = useState<EnterpriseDialogKind | null>(null);
+  const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const validId = Number.isFinite(id);
   // Soft, in-place refresh when another admin edits this enterprise elsewhere.
@@ -114,9 +116,10 @@ export default function EnterpriseDetailPage() {
 
   return (
     <>
-      <EnterpriseHero enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
       <PageLayout>
+        <EnterpriseHeader enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
         {stale && <StaleDataNotice onRetry={() => refetch()} />}
+        <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
         <EnterpriseOverview
           enterprise={enterprise}
           canManage={canManage}
@@ -139,9 +142,11 @@ export default function EnterpriseDetailPage() {
           }
         />
       </PageLayout>
-      {dialog && (
+      {displayedDialog && (
         <EnterpriseDialog
-          kind={dialog}
+          key={dialogKey}
+          open={dialogOpen}
+          kind={displayedDialog}
           enterprise={enterprise}
           canManage={canManage}
           onClose={() => setDialog(null)}

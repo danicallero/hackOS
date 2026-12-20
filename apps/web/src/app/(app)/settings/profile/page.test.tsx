@@ -58,6 +58,10 @@ vi.mock("./email-card", () => ({ EmailRow: () => null }));
 vi.mock("./password-card", () => ({ PasswordRow: () => null }));
 vi.mock("./github-row", () => ({ GithubRow: () => null }));
 vi.mock("./profile-roles", () => ({ ProfileRoles: () => <p>roles-body</p> }));
+const guard = vi.hoisted(() => ({ calls: [] as boolean[] }));
+vi.mock("@/hooks/use-unsaved-changes-guard", () => ({
+  useUnsavedChangesGuard: (dirty: boolean) => guard.calls.push(dirty),
+}));
 
 const personal = { dirty: false };
 const helper = { eligible: false };
@@ -77,12 +81,13 @@ const participant = {
   roles: [{ id: 1, name: "Hacker", isVisible: true }],
 };
 
-describe("Profile tabs (H28, #1083)", () => {
+describe("Profile sections (H28, #1083)", () => {
   let container: HTMLDivElement;
   let root: Root;
 
   beforeEach(() => {
     nav.search = "";
+    guard.calls = [];
     personal.dirty = false;
     helper.eligible = false;
     session.me = { ...participant };
@@ -101,11 +106,11 @@ describe("Profile tabs (H28, #1083)", () => {
   async function render() {
     await act(async () => root.render(<ProfileSettingsPage />));
   }
-  const tabs = () => [...container.querySelectorAll("[role=tab]")].map((tab) => tab.textContent);
-  const openPanel = () =>
-    [...container.querySelectorAll<HTMLElement>("[role=tabpanel]")].filter(
-      (panel) => !panel.hidden,
-    );
+  const tabs = () =>
+    [...container.querySelectorAll("nav a")]
+      .map((link) => link.textContent)
+      .filter((label) => label !== "dangerZone");
+  const openPanel = () => [...container.querySelectorAll<HTMLElement>("[data-settings-content]")];
 
   it("gives the participant Public profile, Wallet and Account", async () => {
     await render();
@@ -121,14 +126,13 @@ describe("Profile tabs (H28, #1083)", () => {
     expect(openPanel()[0].textContent).not.toContain("personal-body");
   });
 
-  it("names every section with an h2 so its h3s never skip a level (#1176)", async () => {
+  it("names the open section with an h2 and its parts with h3s (#1176)", async () => {
     nav.search = "tab=wallet";
     await render();
-    const headings = [...openPanel()[0].querySelectorAll("section > h2")];
-    expect(headings.map((h) => [h.textContent, h.className])).toEqual([
-      ["wallet", "sr-only"],
-      ["onboardingStepShare", "type-section-title"],
-      ["certificates", "type-section-title"],
+    expect(openPanel()[0].querySelector("h2")?.textContent).toBe("wallet");
+    expect([...openPanel()[0].querySelectorAll("section > h3")].map((h) => h.textContent)).toEqual([
+      "onboardingStepShare",
+      "certificates",
     ]);
     for (const section of openPanel()[0].querySelectorAll("section[aria-labelledby]")) {
       const label = document.getElementById(section.getAttribute("aria-labelledby") ?? "");
@@ -228,40 +232,34 @@ describe("Profile tabs (H28, #1083)", () => {
     expect(container.textContent).not.toContain("mentor-body");
   });
 
-  const openTab = async (index: number) => {
-    const trigger = container.querySelectorAll("[role=tab]")[index] as HTMLElement;
-    await act(async () => {
-      trigger.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-      trigger.click();
-    });
-  };
-
-  it("mounts a tab only once it is opened, then keeps it so a hidden draft survives (#1227)", async () => {
+  it("shows one section at a time and marks it in the navigation", async () => {
+    nav.search = "tab=account";
     await render();
-    expect(container.textContent).toContain("public-body");
-    expect(container.textContent).not.toContain("danger-body");
-    await openTab(4);
+    expect(container.textContent).toContain("personal-body");
+    expect(container.textContent).not.toContain("public-body");
+    expect(container.querySelector("nav a[aria-current=page]")?.textContent).toBe("accountTitle");
+    expect(container.querySelector("nav a[aria-current=page]")?.getAttribute("href")).toBe(
+      "/settings/profile?tab=account",
+    );
+  });
+
+  it("keeps the danger zone apart, as its own section", async () => {
+    nav.search = "tab=danger";
+    await render();
     expect(openPanel()[0].textContent).toContain("danger-body");
-    expect(container.textContent).toContain("public-body");
+    expect(openPanel()[0].textContent).not.toContain("personal-body");
   });
 
-  it("marks a tab holding unsaved edits", async () => {
+  it("asks before leaving a section with unsaved edits", async () => {
     personal.dirty = true;
+    nav.search = "tab=account";
     await render();
-    await openTab(4);
-    await openTab(0);
-    const profileTab = [...container.querySelectorAll("[role=tab]")][4];
-    expect(profileTab.textContent).toContain("unsavedChanges");
+    expect(guard.calls.at(-1)).toBe(true);
   });
 
-  it("writes no URL when the open tab is selected again (R003)", async () => {
+  it("writes no URL of its own (R003)", async () => {
     nav.search = "tab=public";
     await render();
-    const current = container.querySelector("[role=tab][data-state=active]") as HTMLElement;
-    act(() => {
-      current.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-      current.click();
-    });
     expect(nav.replace).not.toHaveBeenCalled();
   });
 });

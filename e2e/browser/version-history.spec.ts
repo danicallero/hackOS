@@ -97,6 +97,7 @@ async function setupApiMocks(page: import("@playwright/test").Page, user: object
       });
     if (path === "/api/me") return route.fulfill({ json: user });
     if (path === "/api/me/notifications") return route.fulfill({ json: { items: [], total: 0 } });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/me/ui-prefs") return route.fulfill({ json: {} });
     if (path === "/api/sponsor-merch/instructions")
       return route.fulfill({ json: { body: { en: "Demo instructions", es: "", gl: "" } } });
@@ -158,7 +159,10 @@ test("challenge history side panel compares snapshots and offers one restore (H7
     capabilities: [CAPABILITIES.CHALLENGES_MANAGE],
   });
   await page.goto("/challenges/17");
-  await page.getByRole("tab", { name: "Publish" }).click();
+  await page
+    .getByRole("navigation", { name: "Challenge sections" })
+    .getByRole("link", { name: "Publish" })
+    .click();
   await page.getByRole("button", { name: "Version history" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByText("Previous description", { exact: true })).toBeVisible();

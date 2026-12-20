@@ -4,13 +4,12 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +22,7 @@ import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { type SponsorProgrammeData, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import {
   ConfirmSlotTakeaway,
@@ -53,9 +53,9 @@ export function programmeTalks({ slots, activities }: SponsorProgrammeData): Spo
 }
 
 /** H68/H69: every company's hours and talks; whoever manages the schedule assigns from here. */
-export function SponsorProgramme() {
+export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
-  const { can, canAny } = useSessionContext();
+  const { can } = useSessionContext();
   const canAssign = can(CAPABILITIES.SCHEDULE_MANAGE);
   const { data, error, refetch } = useLiveQuery(
     (signal) => sponsorSlotsApi.programme(signal),
@@ -64,28 +64,23 @@ export function SponsorProgramme() {
     { resourceKey: ["sponsor-slots", "all"] },
   );
   const [assigning, setAssigning] = useState<SponsorSlot | null>(null);
+  const { open: assignOpen, value: assigned, key: assignKey } = useOverlayPresence(assigning);
   const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
   const instructions = useScheduleInstructions(canInstruct);
 
   const header = (
     <PageHeader
-      title={t("sponsorScheduleTab")}
+      title={t("workspaceProgramme")}
+      nav={nav}
       secondaryActions={
-        <>
-          {instructions.settings && (
-            <SponsorPageSettings
-              page="schedule"
-              settings={instructions.settings}
-              canManage={canInstruct}
-              onChange={instructions.refetch}
-            />
-          )}
-          {canAny(CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE) && (
-            <Button asChild variant="outline">
-              <Link href="/schedule">{t("manageSchedule")}</Link>
-            </Button>
-          )}
-        </>
+        instructions.settings && (
+          <SponsorPageSettings
+            page="schedule"
+            settings={instructions.settings}
+            canManage={canInstruct}
+            onChange={instructions.refetch}
+          />
+        )
       }
     />
   );
@@ -147,14 +142,16 @@ export function SponsorProgramme() {
           />
         )}
         {talks.length > 0 && (
-          <SectionCard variant="plain" title={t("sponsorScheduleTab")}>
+          <PageSection prominent title={t("sponsorScheduleTab")}>
             <SponsorTalks talks={talks} />
-          </SectionCard>
+          </PageSection>
         )}
       </div>
-      {assigning && (
+      {assigned && (
         <AssignSlotModal
-          slot={assigning}
+          key={assignKey}
+          open={assignOpen}
+          slot={assigned}
           onClose={() => setAssigning(null)}
           onAssigned={() => {
             setAssigning(null);
@@ -167,10 +164,12 @@ export function SponsorProgramme() {
 }
 
 function AssignSlotModal({
+  open,
   slot,
   onClose,
   onAssigned,
 }: {
+  open: boolean;
   slot: SponsorSlot;
   onClose: () => void;
   onAssigned: () => void;
@@ -179,6 +178,7 @@ function AssignSlotModal({
   const zone = useEventTimeZone();
   const assignment = useSlotAssignment(slot.id, slot.claimedBy);
   const [confirming, setConfirming] = useState(false);
+  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirming);
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -200,7 +200,7 @@ function AssignSlotModal({
   const when = `${formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")}, ${hourRange(slot, language, zone)}`;
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => !open && !saving && onClose()}
       title={t("toastAssignSlot")}
       description={[when, slot.location].filter(Boolean).join(", ")}
@@ -221,8 +221,10 @@ function AssignSlotModal({
       }
     >
       <SlotAssignment assignment={assignment} />
-      {confirming && (
+      {confirmed && (
         <ConfirmSlotTakeaway
+          key={confirmKey}
+          open={confirmOpen}
           assignment={assignment}
           onCancel={() => setConfirming(false)}
           onConfirm={() => void save()}

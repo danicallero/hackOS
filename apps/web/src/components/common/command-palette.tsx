@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ShortcutKbd } from "@/components/common/shortcut-hint";
@@ -12,15 +13,17 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
-import { useOwnCompanyId } from "@/hooks/use-own-company-id";
+import { useOwnCompanies } from "@/hooks/use-own-company-id";
 import { useLocale } from "@/lib/i18n";
 import {
   isOwnCompanyMoved,
+  projectsNavItem,
   visibleNavGroups,
   visibleSubDestinations,
   withOwnCompany,
 } from "@/lib/nav";
 import { normalizeSearchText } from "@/lib/search-text";
+import { useSessionContext } from "@/lib/session";
 import {
   focusListSearch,
   HINTED_SHORTCUTS,
@@ -59,7 +62,9 @@ export function CommandPalette() {
   const router = useRouter();
   const pathname = usePathname();
   const isVisible = useNavVisibility();
-  const ownCompanyId = useOwnCompanyId();
+  const ownCompanies = useOwnCompanies();
+  const { canAny } = useSessionContext();
+  const managesProjects = canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT);
 
   useEffect(() => {
     const isApple = isApplePlatform(navigator);
@@ -104,8 +109,10 @@ export function CommandPalette() {
           visibleNavGroups(isVisible).map((group) => (
             <CommandGroup key={group.id} heading={t(group.label)}>
               {(group.id === "personal"
-                ? withOwnCompany(group.items, ownCompanyId)
-                : group.items.filter((entry) => !isOwnCompanyMoved(entry, ownCompanyId))
+                ? withOwnCompany(group.items, ownCompanies)
+                : group.items
+                    .filter((entry) => !isOwnCompanyMoved(entry, ownCompanies))
+                    .map((entry) => projectsNavItem(entry, managesProjects))
               ).map((item) => {
                 const Icon = item.icon;
                 return (

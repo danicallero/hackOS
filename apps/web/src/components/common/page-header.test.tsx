@@ -78,3 +78,35 @@ describe("screen tab titles", () => {
     expect(document.head.querySelectorAll("title")).toHaveLength(1);
   });
 });
+
+describe("title position", () => {
+  it("draws the way back at the start of the title row, not on a row of its own", () => {
+    act(() => root.render(<PageHeader title="Room 1" context={<a href="/rooms">Rooms</a>} />));
+    const row = container.querySelector("h1")?.parentElement;
+    expect(row?.firstElementChild?.textContent).toBe("Rooms");
+    expect(container.querySelector("[aria-hidden='true']")).toBeNull();
+  });
+
+  it("spends no row on a page without a way back", () => {
+    act(() => root.render(<PageHeader title="Rooms" />));
+    expect(container.querySelector("h1")?.parentElement?.firstElementChild?.tagName).toBe("H1");
+  });
+});
+
+describe("actions", () => {
+  it("puts the primary action last, after the secondary ones", () => {
+    act(() =>
+      root.render(
+        <PageHeader
+          title="Rooms"
+          primaryAction={<button type="button">New room</button>}
+          secondaryActions={<button type="button">Export</button>}
+        />,
+      ),
+    );
+    const labels = [...container.querySelectorAll("[data-slot=action-group] button")].map(
+      (button) => button.textContent,
+    );
+    expect(labels).toEqual(["Export", "New room"]);
+  });
+});

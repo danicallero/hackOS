@@ -26,9 +26,9 @@ capabilities add tools, they never switch identities.
 | --- | --- |
 | [1. Principles](#1-principles) | The five rules every other rule derives from |
 | [2. Foundation tokens](#2-foundation-tokens) | Spacing, type, controls, radius, elevation — value, intent, boundary |
-| [3. Containers](#3-containers) | `Surface` vs `Section` vs `Overlay` — which wrapper, when |
+| [3. Containers](#3-containers) | Pointer to the component contract; counts beside titles |
 | [4. Page & action hierarchy](#4-page-and-action-hierarchy) | `PageHeader` anatomy; primary/secondary/overflow action logic |
-| [4b. Web page surfaces](#4b-web-page-surfaces-and-interaction-patterns) | Page density, editing, overlay sizes, scroll, save ownership and feedback |
+| [4b. Web page surfaces](#4b-web-page-surfaces-and-interaction-patterns) | What `docs/ui-standard.md` does not cover: spacing, column alignment, builders, save feedback, status |
 | [5. Component decision logic](#5-component-decision-logic) | Which shared component fits which job |
 | [6. Tables, forms, and states](#6-tables-forms-and-states) | Rules for data display, form UX, loading/empty/error |
 | [7. Information architecture](#7-information-architecture) | Personal area + additive capability workspaces |
@@ -87,20 +87,22 @@ Each row: value → intent → boundary.
 | Error recovery | Brand blue, ink and red | The full-page error uses brand red for the status code on brand blue in both themes. Do not reuse it for regular warnings or inline errors. |
 | Status colors | via `tones.ts` | Reserved for actual state (queue, decision, sync). Never used to make neutral UI "more colorful". |
 | Page title | 24/32 Arvo regular (`type-page-title`) | One per page, in `PageHeader`. Every `<h1>` uses it, including auth, public and system pages (maintenance, pending removal, legal, company tag). Never inside cards. |
-| Section title | 18/24 Arvo regular (`type-section-title`) | Titles a `Section`/`SectionCard`. Not a substitute for the page title. |
+| Section title | 16/24 semibold sans (`type-section-title`) | Titles a prominent `PageSection`. Not a substitute for the page title. The display face is for the `h1` only. |
+| Panel title | 14/20 semibold sans (`type-panel-title`) | Titles a chart or stat panel inside a section. |
 | Body | 14/20 regular | Default text. |
 | Subheading | 14/20 semibold sans (`type-subheading`) | The h2-h4 inside a card, panel or dialog that groups related fields or rows under a Section title. Not for page or section titles, and not on landing headings. |
-| Label | 13/18 medium (`type-label`) | Form labels and control captions. |
-| Meta | 12/16 muted (`type-meta`) | Timestamps, counts, secondary facts. **No artificial tracking** — never add `tracking-*` to shared headings or metadata. |
+| Label | 13/18 medium (`type-label`) | Form labels, control captions and table headings (muted). |
+| Status | 14/20 regular | `StatusBadge` text. The neutral tone has no dot and muted text. |
+| Meta | 13/18 muted (`type-meta`) | Timestamps, counts, secondary facts. **No artificial tracking** — never add `tracking-*` to shared headings or metadata. |
 | Data | `tabular-nums` | Any column of numbers. Monospace only for identifiers and timers — never for prose. |
-| Controls | 24 px tiny/icon-xs, 32 px compact, 36 px default, 40 px prominent; 6 px field radius, pill buttons | Tiny is for icon-only remove/inline affordances; compact is for dense staff tables; prominent is for mobile-friendly/primary flows. Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the four control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
+| Controls | 28 px inline (`--control-height-inline`), 36 px default, 40 px prominent; rows 48 px; 6 px control radius | Inline is for controls inside a row or chip; prominent is for auth and public pages only (`docs/ui-standard.md` §2). Use component `size` variants, never one-off height utilities. Multiline `Textarea` uses a separate 64 px minimum token. Every interactive target is at least 24×24 CSS px (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller box inside a 24 px button, sort headings and column resize handles meet it, and inline links in lists use `min-h-(--target-min)`. When the primary pointer is coarse (`@media (pointer: coarse)`) the three control-height tokens become 44 px (`--target-touch`) and checkboxes, switches and sort headings extend their hit area to 44 px with the `touch-target` class instead of growing, so dense desktop layouts do not change. |
 | Surfaces | 8 px radius, semantic border + background | **No shadow for inline grouping** — border-only. |
-| App frame | 12 px radius, subtle border + small shadow | Desktop navigation is the one floating panel; the main content stays on the shared shell canvas without an outer card. |
+| App frame | floating sidebar | The 240 px desktop sidebar floats as one card inset 8 px from the window; the main content stays on the shared shell canvas without an outer card. |
 | Overlays | 8 px radius; small shadow (menus/popovers), large shadow (modals) | Elevation communicates "floating above the page" and nothing else. |
-| Full radius | buttons, avatars, status dots | Not for fields or content surfaces. Status labels do not need a capsule. |
+| Full radius | chips, avatars, status dots, brand pill buttons | Pill buttons only in headers and form actions. Not for fields, toolbar controls or content surfaces; a toolbar row never mixes pill and control radius. Status labels do not need a capsule. |
 
-- **Radius roles.** `rounded-md` (6 px) for fields and menu items, `rounded-lg` (8 px) for every content surface, row wash and bubble, `rounded-full` for buttons, avatars and dots. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
-- **Big numbers.** A metric is a `StatCard`. Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses the StatCard treatment: `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
+- **Radius roles.** `rounded-md` (6 px, `--radius-control`) for inputs, selects, search, filter and every toolbar button, and menu items; `rounded-lg` (8 px) for every content surface, row wash and bubble; `rounded-full` for chips, avatars, dots and the pill buttons of headers and form actions. Do not use `rounded-xl` or `rounded-2xl` outside the TV surfaces.
+- **Big numbers.** Dashboard metrics are a `KpiStrip` (one band of 3–5 figures, no boxes). Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
 - **Selected editor.** The question or field currently being edited is marked by `border-primary/60` plus `ring-1 ring-primary/30`, never a colored left stripe (`border-l-*`). Loading placeholders use `Skeleton`, never hand-rolled `animate-pulse` blocks.
 
 Shared page and section title rows align icons and counters to the visible
@@ -118,9 +120,10 @@ Motion, contrast and transparency follow the system preferences, in
   `animate-pulse`/`animate-spin` loops globally, so a primitive needs no
   `motion-reduce:` variant. A spinner stays visible, only static.
 - Tab panels crossfade on selection: `TabsContent` plays `animate-tab-panel-in`
-  (opacity and a 4 px `translateY`, 180 ms, `cubic-bezier(0.16, 1, 0.3, 1)` like
-  the sidebar); the global reduced-motion rule removes it. Animate only
-  opacity/transform/height in app motion; durations stay 120-200 ms.
+  (opacity and a 4 px `translateY`, `--motion-base` with `--ease-out`); the
+  global reduced-motion rule removes it. Animate only opacity/transform/height;
+  durations and curves come from the `--motion-*`/`--ease-*` tokens
+  (`docs/ui-standard.md` §5).
 - `prefers-contrast: more` darkens `--border` and `--muted-foreground` and
   makes `--ring` the full foreground color, in both themes.
 - `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
@@ -129,13 +132,12 @@ Motion, contrast and transparency follow the system preferences, in
 - **Route transitions.** Navigating between top-level routes crossfades the
   content region only: `(app)/template.tsx` wraps the page in React's
   `<ViewTransition>` (`experimental.viewTransition` in `next.config.ts`), and
-  `globals.css` times it (`.route-exit` 120 ms fade-out, `.route-enter` 180 ms
-  fade-in with a 4 px settle, curve `cubic-bezier(0.16, 1, 0.3, 1)`, the
-  sidebar's). The document root is not animated, so the shell, sidebar and
+  `globals.css` times it (`.route-exit` fades out over `--motion-instant`,
+  `.route-enter` fades in over `--motion-base` with a 4 px settle). The document root is not animated, so the shell, sidebar and
   skip link stay still; the page header belongs to the page and fades with it.
   Animate only `opacity`/`transform` (never layout properties), keep
   `default="none"` so dialogs, filters and in-page Suspense do not trigger the
-  boundary, and keep durations 120-200 ms. Under `prefers-reduced-motion` every
+  boundary. Under `prefers-reduced-motion` every
   view-transition animation is off and the swap is instant. The transition
   snapshot paints above overlays, so close dialogs before navigating. The
   transition overlay lets pointer events reach the live sidebar. Public
@@ -149,7 +151,7 @@ Motion, contrast and transparency follow the system preferences, in
   data landing moves nothing. Sections with a shared title or tab bar (Home) render it in a route-group
   `layout.tsx` so it stays mounted across their routes; the group's `loading.tsx`
   skeletons only the content below it. The generic fallback must never replace
-  shared chrome. Route skeletons fade in only after 400 ms (`.loading-delayed`),
+  shared chrome. Route skeletons fade in only after 300 ms (`.loading-delayed`),
   so fast navigations show none. Sidebar links and table rows prefetch on hover
   and focus, and sidebar links also warm the destination list's cache
   (`lib/list-resources.ts`).
@@ -215,9 +217,10 @@ warning, blue is information. Components request `tone`/semantic utilities,
 never raw brand swatches or chart-series tokens for status.
 
 Primary buttons use ink/cream in light mode and blue/ink in dark mode.
-Secondary/outline interactions use blue-tinted surfaces. Buttons are pills;
-inputs/selects retain the compact control radius, inline surfaces remain lightly
-framed, and navigation consumes `rounded-frame`/`shadow-floating`. All geometry
+Secondary/outline interactions use blue-tinted surfaces. Header and form
+action buttons are pills; inputs, selects and toolbar controls use the 6 px
+control radius, inline surfaces remain lightly framed, and the sidebar floats
+as one inset card. All geometry
 comes from the edition, with no changes to staff density. Use flat color blocks;
 no decorative gradients, glows or glass on auth/public page surfaces. Keep the
 hackOS product wordmark: an event's logo belongs to its configured event identity.
@@ -249,13 +252,13 @@ operational interface with semantic danger colors and explicit loading states.
 interaction. `styles/theme.css` owns `--button-*` state tokens, derived from the
 edition's semantic colors. `Button`, `IconButton`, `SubmitButton`, dialog header
 actions and `buttonVariants()` share this contract. The public `/design-system`
-shows every variant, all six states, all eight sizes, icon-only actions,
+shows every variant, all six states, every size, icon-only actions,
 link navigation, and working loading demonstrations in es/gl/en and both themes.
 Hover/focus/pressed specimens use `data-preview-state` only to display CSS;
 this attribute must not be used on product controls or to fake keyboard focus.
 
-Pills need more horizontal room than rectangles: text buttons pad 12/16/20/28 px
-(tiny/compact/default/prominent) per side, and a leading icon trims only the
+Pills need more horizontal room than rectangles: text buttons pad 12/20/28 px
+(`xs`/`default`/`lg`) per side, and a leading icon trims only the
 start side by 2-4 px so the icon does not crowd the curve.
 
 | Variant | Purpose | Default appearance |
@@ -367,7 +370,7 @@ Client defaults live in `components/providers.tsx`'s `IconContext`: `regular`,
 24 px, `currentColor`. Keep existing `size-*` utilities for contextual sizing:
 usually 16 px in controls/navigation, 14 px beside compact metadata, 20–24 px
 for prominent states. Icons beside a text label or inside a
-`Button`/`IconButton` of `sm` size or larger are 16 px (`size-4`, the button default);
+`Button`/`IconButton` of default size or larger are 16 px (`size-4`, the button default);
 14 px is only for icons beside `text-xs` metadata and 12 px only inside `xs` and
 `icon-xs` controls, status labels (which size their own `icon`) and sort arrows. Use `weight="fill"` for selected dots; preserve `animate-spin`
 on `SpinnerGapIcon`. Use `weight`, not Lucide's `strokeWidth`, to change the style.
@@ -392,7 +395,7 @@ keys remain stable and map to Phosphor components in `schedule-model.ts`.
    needs a different action/surface hierarchy. Keep the semantic names stable.
    Do not restyle individual management pages or replace shadcn primitives.
 3. Preview `/design-system`: it uses real `Button`, `Input`, `Textarea`,
-   `TabBar`, `StatusBadge`, `SectionCard`, `DataTable` and `Modal` components,
+   `UnderlineNav`, `StatusBadge`, `PageSection`, `Surface`, `DataTable` and `Modal` components,
    with synthetic data and no operational mutations. Check light/dark,
    es/gl/en, narrow/wide layouts, keyboard focus and disabled controls. Also
    inspect real auth, table/form and judging screens for content-specific fit.
@@ -410,22 +413,21 @@ no remote theme fetch or new theme-provider abstraction.
 
 ### Authenticated shell aesthetic
 
-**The authenticated product is one quiet operational canvas, with navigation
-as its only floating frame.** It should feel composed rather than assembled:
+**The authenticated product is one quiet operational canvas beside a flat
+navigation column.** It should feel composed rather than assembled:
 content, header and surrounding canvas share one base tone; hierarchy comes
 from spacing, type, borders and the small number of deliberately elevated
 surfaces — never from stacking rounded rectangles around every region.
 
-- **One canvas, one floating navigation panel.** `SidebarProvider` and
+- **One canvas, one floating navigation column.** `SidebarProvider` and
   `SidebarInset` use the shell tone; the inset is a plain container and the
   canvas inside it is the page's only `main` (§9). The desktop `AppSidebar` uses the
-  `floating` variant: a 12 px rounded, subtly bordered panel with a small
-  shadow. The content canvas has no outer border, shadow or radius. Do not
+  `floating` variant: 240 px including an 8 px inset, one card with the frame
+  radius, border and floating shadow. Content starts 32 px from it and 24 px from the top, left-aligned
+  (`docs/ui-standard.md` §1). The content canvas has no outer border, shadow or radius. Do not
   turn the page area into a second card beside the sidebar.
-- **The first content surface aligns with navigation.** Wide operational
-  surfaces (`data-wide`) keep a small top inset so their first component begins
-  on the same horizontal rhythm as the sidebar header. Standard desktop pages
-  retain the larger page-header breathing room; on narrow web screens, the
+- **The first content surface aligns with navigation.** Every desktop page,
+  wide or not, puts its `h1` at the same top; on narrow web screens, the
   fixed sidebar control shares the top band and `PageHeader` reserves adjacent
   inline space for its title. The narrow content inset matches the control's
   12px top inset so the title starts beside the button. In `PageHeader`, the
@@ -437,12 +439,11 @@ surfaces — never from stacking rounded rectangles around every region.
   list does not shift the shared header horizontally.
 - **Shell notices are inline, not strips.** Verify-email and finish-onboarding
   notices (`ShellBanner`) open the content canvas as a bordered notice on the
-  page gutters, level with the floating sidebar's top edge; the page continues
-  below. They are never a full-bleed band glued to the viewport edge, which the
-  rounded floating sidebar would visibly cut off.
+  page gutters, 24 px from the top; the page continues below. They are never a
+  full-bleed band glued to the viewport edge.
 - **Curvature follows ownership.** Fields use the 6 px control radius and
-  buttons use the pill radius; inline `Surface`/`SectionCard` groupings use 8 px; the floating sidebar uses
-  12 px; overlays use their token-backed 8 px radius. A rounded edge signals a
+  header and form buttons use the pill radius; a `Surface` uses 8 px; the
+  floating sidebar uses the frame radius; overlays use their token-backed 8 px radius. A rounded edge signals a
   bounded, movable or elevated thing — it is not decorative chrome for the
   page canvas.
 - **Quiet chrome, clear content.** There is no global workspace bar. The page
@@ -533,47 +534,22 @@ readable at 500 px wide, with no description paragraph, feature list or domain.
 
 ## 3. Containers
 
-**Summary: three explicit levels — border-only `Surface`, titled `Section`,
-elevated `Overlay` — replacing the overloaded generic "card".**
+**Summary: components are defined in [`docs/ui-standard.md`](./ui-standard.md)
+(the contract) §3. In short: `PageSection` is the only titled section,
+`Surface` the only bordered box (an independent object), overlays the only
+elevated layer; no box inside a box.**
 
-| Container | Use when | Never for |
-| --- | --- | --- |
-| `Surface` | Untitled inline grouping inside a page; compact padding | Anything needing a title or elevation |
-| `Section` / `SectionCard` | A titled domain section with optional state/action; 16–20 px padding. `SectionCard` composes title/state/action/body — **the** form/detail container | Floating/interaction-owned content |
-| `Overlay` | Dialog, popover, menu — interaction-owned, Radix-rendered, focus-managed; consumes `overlayVariants` | Inline content (never overlay shadows on the page) |
-
-`Card` remains only as a compatibility wrapper over `Surface`; new domain
-sections use `Section`/`SectionCard` so their responsibility is explicit. In
-`app/(app)` the raw `Card`s that are deliberately *not* page sections are the
-my-queue ticket stub. `schedule/page.tsx` uses the Users `ListToolbar` above its bounded editable
-grid. Search, filters and columns share a control row; active chips have their
-own row and do not push the filter control out of alignment.
-Every dashboard-style panel is a `SectionCard` (#300); a panel that re-builds
-title/description/action out of `CardHeader` also re-invents the spacing and
-re-introduces the description-restates-the-title pattern.
-Public marketing cards may use more whitespace but keep the same radius and
-color tokens.
-
-Use `SectionCard variant="plain"` for open page sections: it retains the
-heading, actions and semantic section without a border, background, inset
-padding. Header/body spacing anchors a titled section without an automatic
-divider; lists may use hairlines between rows where separate states need clear
-boundaries. The title row reserves the compact-control height, so adjacent plain
-sections align even when only one has an action. A multi-record project
-list uses one surface per project to clarify ownership, not nested row cards.
-Choose layout and spacing first; a card needs a
-bounded unit to justify it. Never put a bordered card around every member or
-challenge inside another section. Names, preferences and mandatory flags are
-ordinary text, not status pills; reserve badges for meaningful changing state.
+Choose layout and spacing first; a box needs a bounded unit to justify it.
+Never put a bordered box around every member or challenge inside another
+section. Public marketing surfaces may use more whitespace but keep the same
+radius and color tokens. The auth screens use `AuthCard`.
 
 **Counts beside titles.** A number earns its place only when it changes what
 the reader does: progress against a quota ("1 of 3"), pending items that need
-action (including tab and filter badges), or the size of a result while a
+action (including tab and filter counts), or the size of a result while a
 search or filter is active. Never total the rows of a short list that is
 already on screen; the size of a paginated population that organizers track
-(registered people) stays under the page title. A count or state beside a section title goes in `SectionCard`'s
-`state`, which shares the title's baseline (`.heading-pair` in `globals.css`);
-do not build a second title-plus-count row.
+(registered people) stays under the page title. A count is a `CountChip`.
 
 ### Authenticated navigation
 
@@ -582,28 +558,20 @@ do not build a second title-plus-count row.
 - The brand is the visual anchor of the header and may be larger than a nav
   row; it is not a second sidebar toggle.
 - Render the stable personal destinations first, then one breathing divider,
-  then the capability-filtered workspaces. `navigationPersonal` and
-  `navigationWorkspaces` are structural labels, not destinations.
-- Workspace labels are low-emphasis group headings. They may disclose their
-  children, but they never receive the selected-row surface. Only the active
-  leaf route gets the active background and inset border. When route prefixes
-  overlap, select the deepest matching leaf — never show two selected rows.
-- Children revealed by an expanded workspace are indented one navigation level
-  (`pl-8`) from their group heading. The indent is structural, not another
-  color treatment; it disappears in the icon rail, where every item returns
-  to the shared icon alignment.
-- Workspace expansion is independent, not an accordion: opening a different
-  category must not close the category containing the current route. Navigation
-  changes the selected leaf; it never removes context before the reader has
-  moved away from it. Keep exactly the category containing the current route
-  plus, at most, the most recently opened category; opening another replaces
-  that secondary expansion.
-- Expanded children animate as one compact disclosure (height, opacity and a
-  2 px settle) rather than appearing row by row; collapse is slightly faster
-  than expand. The chevron follows the same motion, and all of it disables for
-  `prefers-reduced-motion`.
-- Use vertical breathing room around category changes and workspace headings;
-  do not solve categorization with repeated heavy dividers or all-caps labels.
+  then the capability-filtered workspaces. `navigationPersonal` and the
+  workspace names are structural labels, not destinations.
+- The sidebar is flat: every workspace's leaves are listed under its group
+  label (12 px semibold uppercase, 0.04em tracking; `docs/ui-standard.md` §1).
+  Group labels never receive the selected-row surface. Only the active leaf
+  route gets the active background. When route prefixes overlap, select the
+  deepest matching leaf — never show two selected rows.
+- A group label folds its group so the list fits short windows. The group
+  holding the current page is always open and cannot fold; the chevron shows
+  on hover or focus while open and stays visible while folded. Folded groups
+  are remembered per account (`hackos-sidebar-collapsed:<userId>`). The fold
+  animates height and opacity, collapse faster than expand, and disables for
+  `prefers-reduced-motion`. Phones and the icon rail never fold.
+- Labels are one or two words; a longer page title gets a short `navTitle`.
   In the collapsed icon rail the labels reduce to non-interactive separators
   and every destination remains directly reachable.
 - The footer is an account utility row: identity combines name/email with a small `UserAvatar`, repeated in the
@@ -613,16 +581,6 @@ do not build a second title-plus-count row.
   the quick language switcher, and Sign out. On the icon rail, text can hide
   but the account action remains a labeled control, showing the same photo
   or deterministic mascot.
-
-```tsx
-<SectionCard
-  title={t("yourSlots")}
-  state={<span className="type-meta tabular-nums">{t("slotsClaimedCount", { held, limit })}</span>}
-  action={<Button variant="outline">{t("viewAll")}</Button>}
->
-  {children}
-</SectionCard>
-```
 
 ## 4. Page and action hierarchy
 
@@ -645,9 +603,7 @@ may instead use `aside`, anchored to the trailing edge level with the title
   and scroll return intact. A direct visit or unknown origin uses the canonical
   parent. The origin is kept only in window memory, never persisted. Don't hand-roll arrow links or put "Back to…" buttons in
   `secondaryActions` or empty states. Tab changes inside a record use
-  `replace`, so Back leaves the record in one press. In-page drill-downs that
-  change `?role=`/`tab` state, not the route, use `DrilldownBackButton`, which
-  looks the same.
+  `replace`, so Back leaves the record in one press.
 
 - **Record pages use the same header as every other page.** An avatar goes in
   `leading` and the identity line in `meta` — don't hand-roll a second header
@@ -696,83 +652,42 @@ may instead use `aside`, anchored to the trailing edge level with the title
 
 ## 4b. Web page surfaces and interaction patterns
 
-**The page is a composition, not a stack of cards.** Start with the task,
-reading order and scroll owner, then choose boundaries. The runnable contract
-is `/design-system` → Page patterns; `PageLayout`, `PageHeader`, `PageToolbar`,
-`SearchField`, `ListToolbar`, `SectionCard`, `TabBar`, `FormActions`, `Modal` and `SidePanelEditor` are the
-shared implementations. Geometry lives in `styles/surfaces.css`.
-
-### Choose the page before choosing its containers
-
-| Task / real web examples | Composition | Width / scroll |
-| --- | --- | --- |
-| Scan, filter, compare, select: Users, Applications, Audit, Projects, Challenges, Enterprises, Activities and Accreditation/Presence | Header → optional tabs → search/filter toolbar → count/selection feedback → one table or drill-down list → pagination | `PageLayout` (content), max 1280 px, matching Users. Use `workspace` only when columns require more space. Document scroll. Never constrain a table tab to the width of its sibling form. |
-| Read or edit one subject: challenge editors, compact catalogs | Header → optional category tabs → open sections → one save owner per form | `PageLayout width="reading"`, max 896 px. Fields themselves stay in one or two readable columns; never stretch a single text field across a wide dashboard. Document scroll. |
-| Operate live data: queue operations, schedule grid, logistics analytics | Header → compact scope/data controls → operational surfaces | `width="workspace"`, available shell width. Document scroll unless simultaneous panes require a fixed workspace. |
-| Judge while watching queue and evaluation | Header/scope controls → sibling panes; queue and evaluation are separate bounded units | Existing judging desktop breakpoint (`xl`): fixed viewport, `min-h-0` throughout, scroll only pane bodies, fixed pane actions. Below it, normal document flow. No page-scroll trap on small/zoomed screens. |
-| A small amount of content | Same header and alignment, open content and useful next action | Do not center everything vertically, inflate cards or add filler descriptions. Empty space is acceptable. |
-
-Application management and user/enterprise detail use the same 1280 px content
-canvas as Users. A full route page does not mean unlimited
-width: user detail needs its own route, header and tabs, not a stretched canvas
-or a side editor. Libraries and Profile and account (`/settings/profile`) use the 896 px reading canvas;
-project details and event settings use the 1280 px content canvas. Profile and account
-(H28, #1083) is content-width tabs: Public profile, Mentoring, Attendance (RSVPs), Wallet (ticket and badge,
-certificates) and Account (personal details with photo and meals, email/password/GitHub rows,
-roles, danger zone). A single-line control is never paired in a row with a `Textarea` (its 64 px minimum is a separate token, so the two edges never line up): the dietary select and notes stack. Account is identity and sign-in (photo, names, email, security, active devices, roles, danger zone); Preferences holds language, shirt size and dietary answers. Account and Public profile lead with the same identity row (photo, name, email). Public profile keeps its fields in view while sharing is off, disabled, so people see what sharing would show; the master switch is a bordered row and the visibility switches a quiet divided list. Each is a run of open sections divided by hairlines; a section the tab
-label already names has no heading of its own; never a second navigation rail beside the app sidebar. Ticket and badge are the
-only bounded objects. Each editable section owns its `FormActions` (sticky only for the long
-public profile); tabs stay mounted while hidden, so switching keeps drafts, and a tab with
-unsaved edits carries a dot. No disclosures: roles, capabilities and the danger zone are
-shown expanded. Field grids follow the column's width with container queries (`@container`,
-`@xl:`), not viewport breakpoints, so a narrow column never squeezes two fields side by side.
-Project details and event settings group project content and challenges, or category
-navigation and settings. Keep individual form fields and descriptions readable within
-that canvas. These contexts use bounded SectionCard surfaces with plain rows
-inside; avoid nested cards around each person, link or challenge. Neither route name nor settings category chooses width.
-Activities and Accreditation/Presence share this 1280 px canvas, including
-their tabs and control alignment. A scanner may be compact within that canvas;
-it does not give the destination a different outer width.
-Reserve the workspace canvas for simultaneous operational panes or columns that
-actually need more room. Restrict individual text/form groups, never table tabs. Verify the last column is visible at
-normal desktop widths before accepting a layout. Horizontal scroll is for a
-genuinely narrow viewport or an exceptionally wide operational grid, not an
-artificial reading-width container.
+**Components: see [`docs/ui-standard.md`](./ui-standard.md) (the contract).**
+Page types and widths, sizes, `PageHeader`, `ListToolbar`, `DataTable`,
+`PageSection`/`Surface`, status, overlays, empty/loading states, action
+intention and motion are defined there and enforced by `pnpm check:patterns`.
+This section keeps only what the standard does not cover. The runnable
+specimens are `/design-system`: one view per template (T1 Index to T6 Live
+console) plus Components; geometry lives in `styles/surfaces.css`.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
 clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between
 closely related values/controls use 8 px; independent form groups may use 32 px.
 Align labels/control tracks, not the bottom of helper text: multi-column field
 grids use start alignment (`grid items-start`) so one field's help or error
-never shifts its neighbours' label or input. Rows and tables
-retain their compact established density. Do not add a second inset wrapper
-around a `PageLayout` or override its width for visual guesswork.
+never shifts its neighbours' label or input. A single-line control is never
+paired in a row with a `Textarea` (its 64 px minimum is a separate token); they
+stack. Field grids follow the column's width with container queries
+(`@container`, `@xl:`), not viewport breakpoints. Do not add a second inset
+wrapper around a `PageLayout` or override its width for visual guesswork.
+Verify the last column of a table is visible at normal desktop widths.
 
-### Reusable compositions and ownership
+### Side-by-side columns share one baseline (hard rule)
 
-Use the app composition layer over shadcn/Radix primitives. The primitives own
-keyboard navigation, focus, portals and control behavior; compositions own
-alignment, width and slots. Pages retain domain queries, permission checks,
-URL state, validation and mutations. Do not duplicate primitive behavior or
-build a universal page component with domain flags.
-
-| Component | Shared contract |
-| --- | --- |
-| `PageLayout` | Content 1280 px, reading 896 px, or a genuinely wider operational workspace. One canvas; shell owns viewport padding. |
-| `PageHeader` | One page title with optional real identity, metadata/state and page actions. |
-| `SearchField` | Labeled search input, decorative search icon and accessible clear action that returns focus to the input. `/` focuses it (§9). |
-| `ListToolbar` | Users-style broad search, shared `FilterMenu`, trailing view/export actions and optional feedback; applied filters form one horizontally scrollable row directly below search. `stackActionsWhenNarrow` keeps search beside its filter trigger and moves wide trailing actions to their own row when the toolbar is narrower than 42 rem. It measures the toolbar, not the viewport: the sidebar takes its share of a mid-width window. |
-| `PageToolbar` | Lower-level labeled control region for specialized operational controls that do not fit the list composition. |
-| `TabBar` | One segmented selector using Radix Tabs. `full` distributes width; `content` hugs labels. Same selection/focus behavior. |
-| `SectionCard` | Common heading/state/actions/body; `plain` for related open sections, bounded default for independent objects. |
-| `FormActions` | Actual save status first (empty until the first change), secondary actions then Save last; one pending spinner, owned by the submit button. Save is the scope's ⌘S target (§9). |
-| `Modal` / `AlertModal` / `SidePanelEditor` | Shared geometry and focus/close behavior; content-driven size. Domain dirty/pending guards remain with the editor. |
-
-Users and application responses consume `ListToolbar`; the generic `DataTable`
-uses `SearchField` within `PageToolbar`. Event settings and profile share
-`FormActions`. Specialized compositions may differ in content while retaining
-these same controls and alignment contracts. The playground uses the actual
-components and local synthetic operations, so examples can be interacted with.
+Whenever sections, cards or panels sit beside each other (a page's main and
+side columns, a two-column grid, a list next to its detail), their headings,
+heading rules (hairlines), box edges and first rows start at the same height in
+**every state**: with and without a heading action, loading, empty, failed
+(an error box replaces the rows, not the heading) and at every width where the
+columns are side by side. A heading's height never depends on what it holds:
+`PageSection` fixes it inside the rule, so an action button cannot push one
+column's hairline down. Form fields side by side follow the same rule: a
+field's error or hint grows only its own cell, and `FormItem` packs its label,
+control and message to the top (`content-start`) so a taller neighbour never
+pushes them apart. Check a new side-by-side composition by measuring the
+rules in a running browser, in each state, and keep a Playwright check
+(`e2e/browser/company-section-alignment.spec.ts` and the password fields in
+`e2e/browser/settings-layout.spec.ts` are the models).
 
 ### Form builders and selection groups
 
@@ -810,95 +725,6 @@ record. Keep bulk selection separate from the button that opens the record.
 Group related exports under one labeled menu; two identical download icons
 without context are not an adequate mobile adaptation.
 
-### Chrome budget: two rows above content
-
-A list page spends at most two rows on controls before its content:
-
-1. **Header row**: title, then the section's sibling-route navigation inline
-   (`PageHeader` `nav` slot; Home, Help desk, Projects, Contacts), then the
-   page actions at the trailing edge. On narrow screens the navigation wraps
-   under the title.
-2. **Toolbar row** (`ListToolbar`): `[scope] [search] [filters] [view/action]`.
-   What the list shows (My requests / Open, days of the schedule) is the `scope`
-   slot, a segmented `TabBar`, not a row of its own. A second level of tabs
-   outside the toolbar is not allowed. The schedule's day selector is the
-   calendar's sticky header.
-
-Controls with the same function share one style: segmented for "what am I
-looking at", outline button for "refine" (Filters), and no button that merely
-repeats the active state (Today appears only when it moves you somewhere).
-
-### Headers, controls and tabs
-
-- A destination has one `PageHeader` and one `h1`. Title and data start at the
-  same edge; the mobile header reserves the sidebar trigger. The header has
-  no colored band, border, shadow or surrounding card. Use the same hierarchy
-  for lists and records. Keep the title visible when its actions wrap.
-- No decorative page symbol by default. `leading` is a real record identity
-  (logo/photo); section icons need a concrete recognition or state purpose,
-  rather than merely matching the heading's noun. Omit redundant symbols and
-  icon-only section headers. Never fabricate avatars.
-  When the reader may edit that image (user staff on a person's record), the
-  avatar itself opens a small change/remove menu, marked with a camera badge;
-  it never carries other page actions.
-- Status belongs next to the subject it describes. A count is neutral text
-  with tabular numerals; email/date/ownership are metadata. A description only
-  earns space when it explains policy, risk, consequence or an unfamiliar state.
-- Header actions affect the page/record. `PageToolbar` controls affect the data
-  immediately below. Search first, filters next, view/column settings last.
-  On mobile they wrap or become labeled icon controls; filter chips occupy
-  their own horizontally scrollable row. Never hide the only way to clear filters.
-- Selection actions replace/augment the data toolbar only while selection
-  exists, with its count. A row's actions belong to its trailing cell/menu;
-  avoid a second primary action competing with page creation.
-- `TabBar` uses the statistics selector's segmented treatment everywhere.
-  `width="full"` (default) distributes tabs across the useful width;
-  `width="content"` hugs the tab labels and leaves room for adjacent controls.
-  Width is the only visual variant; never reintroduce an underlined second style. Tabs select sibling
-  views of the same subject; they are not headers, filters, or action buttons.
-  Keep the page header above them. The selected tab already names the panel:
-  do not repeat it as an immediate `h2`; give distinct subsections their own
-  headings. Statistics phase uses `width="content"` in its control row. Use a route for a different subject/workflow.
-  The challenge editor (H44) opens with the record hero (`HeroBleed`, as a
-  project does); below it, and in the creation form, it is laid out like
-  Profile and account: content-width tabs (Content, Judging, Winners,
-  Publish) over open sections divided by hairlines, a dot on a tab with
-  unsaved edits.
-  Record management pages with several distinct views (company: Summary, Profile,
-  Judges, Members, Stand tags) keep the header (the company page's is a `HeroBleed`
-  with its logo tile) fixed above the `TabBar` and
-  render each tab as a single column of open sections (hairlines, no nested
-  cards). A tab's only section carries no title; sections that differ from the
-  tab name keep theirs. The selected tab is synced with `?tab=` through
-  `useUrlTab`, the bar scrolls the selected tab into view on a narrow line, and
-  panels crossfade (§2). Do not force tabs onto a record with one view.
-- Tabs stay on one scrollable line; never wrap or clip their last item. Event
-  settings does not add a second vertical rail beside the app sidebar:
-  `/settings/event` is a plain list of the sections the caller may manage, and
-  `?tab=<section>` opens one section with a back link in the header context slot; a section's own views
-  stay horizontal tabs. Settings forms are titled blocks of rows
-  (`SettingsSection` with `RowGroup`), title beside the rows from `md`, on the
-  open page without an outer card, with one Save per section. The same layout serves desktop and mobile. Use
-  meaningful labels and keyboard arrow navigation. Deep links, per-category save
-  scope and the dirty-section guard (links, browser Back and unload) are
-  retained (#932).
-
-### Creation, reading and editing
-
-| Interaction | Surface and behavior |
-| --- | --- |
-| Create/edit one bounded record from a list (room, schedule item, invite, announcement) | `SidePanelEditor`; retain list filters/selection/scroll behind it. Its header and action footer stay fixed, its body scrolls. One save/submit owner. |
-| Short creation with a few related fields, a decision, or acknowledgment | `Modal` only if it fits a short interaction. A modal is not a miniature settings page. |
-| Destructive or irreversible operation | `AlertModal`, name the target and consequence; cancel is secondary, only confirmation is destructive. |
-| Multi-section creation/editor, deep detail, version history, shareable workflow | Dedicated route, e.g. challenge creation, project details and application builder. Navigate with a real link where possible; keep native browser history useful. |
-| Secondary explanation/detail attached to a section | Explicit inline disclosure. Large expansion/collapse preserves the trigger's viewport anchor. |
-| Supplementary information on pointer hover | Tooltip for a short nonessential label, or a focus/click-operable popover. Never put required data, row actions, editing or the only explanation of an error behind hover. Touch uses explicit activation. |
-
-Creation and editing share field ordering and save behavior; editing pre-fills
-existing values rather than introducing a second custom form layout. A panel
-may contain open groups, never stacked bordered cards for every field group.
-Keep actual multi-record objects independently bounded when ownership matters.
-
 ### Overlay geometry and content ownership
 
 - The live statistics activity chart can expand to the viewport minus 32 px,
@@ -907,20 +733,11 @@ Keep actual multi-record objects independently bounded when ownership matters.
 - The CV viewer is the other read-only document view: up to 1152 px wide and
   the viewport height minus 32 px on desktop, the whole screen below `sm`,
   with the PDF as its only content.
-- Modal `sm`: 384 px, short confirmations/decisions; `md` (default): 512 px,
-  compact forms. `lg`: 672 px, exceptional paired fields/review content; `xl`:
-  896 px, existing specialized review tools only. Larger sizes are not a
-  license to move a route into a dialog. Width is always capped by viewport
-  minus 32 px, height by `100dvh - 32px`; body is the only scrolling region.
-- Side editor sizes: `default` 512 px for a compact record; `wide` 672 px for
-  paired fields / rich text (Schedule and Announcements); `expanded` 896 px
-  for an editor with a genuine adjacent preview. Choose by content, not by
-  making every panel wider. Deep multi-domain records such as user detail
-  stay full route pages (`PageLayout`, 1280 px content canvas), never side editors.
-  All panel sizes use a desktop inset of 12 px on top/bottom/trailing edge and
-  8 px overlay radius. Below `sm`, full viewport width and `100dvh` height,
-  no decorative gap or rounded desktop frame. Body has 20 px padding; header
-  and actions stay outside its scroll. Footer respects the bottom safe area.
+- Modal `lg` (672 px) and `xl` (896 px) exist only for the specialized review
+  tools. Modal width is capped by viewport minus 32 px, height by
+  `100dvh - 32px`; the body is the only scrolling region. Side panels use a
+  12 px desktop inset; below `sm` they take the full viewport and respect the
+  bottom safe area.
 - Dialogs and side panels are placed with insets, never a resting `transform`
   (see Lists that open).
 - Both use the shared overlay/backdrop, close affordance and focus management.
@@ -952,7 +769,7 @@ Keep actual multi-record objects independently bounded when ownership matters.
 | Situation | Action placement / feedback |
 | --- | --- |
 | Short form fully visible with its submit action | Normal-flow footer. No floating bar needed. |
-| Long page editor/settings category | Sticky footer inside the owning form/section (`stickyFooter` / `.form-action-footer`), opaque surface and top hairline. Save and persistent `SaveStatus` travel together. Respect safe areas and allow focused final fields to scroll clear. |
+| Long page editor/settings category | Sticky footer inside the owning form (`.form-action-footer` around `FormActions`), opaque surface and top hairline. Save and persistent `SaveStatus` travel together. Respect safe areas and allow focused final fields to scroll clear. |
 | Side editor / fixed operational pane | Fixed footer outside the scrolling body; no nested sticky bar. |
 | Long, frequently extended operational table | Keep its existing compact trailing sticky create action (Schedule/Rooms). Do not add a floating create button to every short/paginated catalog. |
 | Immediate cell edit / autosave | Show saving/saved/error at the cell or its shared scope, not a page-level claim that unrelated data is saved. |
@@ -982,35 +799,21 @@ Unsaved navigation uses the established guard. Conflict/offline feedback may
 only claim these states when the underlying save flow detects them; it must
 explain the available retry/reload path, never silently overwrite another edit.
 
-### Cards, rows, badges and feedback
+### Status and feedback
 
-- Use an open `SectionCard variant="plain"` for related content or fields on
-  the same subject; spacing and headings supply hierarchy. Use a bounded
-  surface for a selectable object, an independent operational pane, comparative
-  table, metric or object with a distinct lifecycle. Use `StatCard` for a metric.
-- No card inside a card merely to label a subsection. Use open groups, rows,
-  inset spacing, or a quiet hairline/wash when ownership needs a boundary.
-  A headerless `SectionCard` must not render an orphan top separator.
-- Badges communicate a meaningful categorical state (pending, confirmed,
-  published, paused, conflict), with a localized label and semantic tone.
-  The default presentation is a quiet label with a semantic marker, without a
-  border, tinted background or capsule padding. The marker is the tone dot, or
-  an `icon` in its place when a glyph names the state better (trophy, lock,
-  sync). A state always has exactly one marker: a bare label reads as stray
-  text and loses its tone, and a dot beside an icon repeats it. Text that
-  needs no marker is not a state: render it as ordinary (usually muted) text.
-  Do not repeat the same state through a dot, border and background at once,
-  or beside a heading or description that already says it.
-  Operational status labels use foreground contrast and the label type scale.
-  Adjacent states retain individual dots and enough spacing to read as separate
-  facts; removing their capsules must not turn them into muted running text.
-  The narrow logistics directory uses drill-down rows so its states stay visible
-  alongside identity rather than outside a horizontally scrolling table.
-  Static names, dates, preferences, roles listed as metadata, mandatory flags,
+- A `StatusBadge` marks a meaningful changing state with a localized label,
+  a semantic tone and exactly one marker: the tone dot, or an `icon` in its
+  place when a glyph names the state better (trophy, lock, sync). No border,
+  tinted background or capsule padding. Text that needs no marker is not a
+  state: render it as ordinary (usually muted) text. Do not repeat a state
+  beside a heading or description that already says it. Adjacent states keep
+  their own dots and enough spacing to read as separate facts.
+- Static names, dates, preferences, roles listed as metadata, mandatory flags,
   descriptions and quantities are text. Filter chips are controls, not badges.
-  When a state-specific action already names the state (for example, **Discard draft**), show the action instead of
-  a duplicate state badge; retain badges for states without an available action.
-  Never rely on color alone or turn every attribute into a pill.
+  When a state-specific action already names the state (for example,
+  **Discard draft**), show the action instead of a duplicate state badge;
+  retain badges for states without an available action. Never rely on color
+  alone.
 - A collapsed object has a visible disclosure control; essential state and
   next action stay visible. Actions inside a row stop row navigation and stay
   keyboard/touch reachable. Hover can strengthen affordances, not reveal the
@@ -1026,28 +829,13 @@ explain the available retry/reload path, never silently overwrite another edit.
   shared adapter's queue limits, reduced motion, focus behavior and localized
   copy. Do not add per-page toast renderers.
 
-### Audit coverage and maintained exceptions
+### Maintained exceptions
 
-The shared page canvas is applied across the list, record, settings, participant,
-sponsor, audit, logistics and queue routes. Users retains its audited desktop
-layout; its toolbar now has the common semantic boundary. Event/profile forms
-use persistent save ownership; challenge editors and application settings use
-open sections and the common sticky footer. Announcement editor groups are
-open inside the side editor. All shared modals/panels consume the same geometry,
-and all shared category tabs use the same presentation.
-
-Judging deliberately keeps its fixed desktop split workspace. Permissions keeps
-its role tree/editor split. Verification keeps a small centered acknowledgment;
-public/auth pages and TV/kiosk surfaces have their own existing contracts.
-Specialized application-review tooling retains its dedicated rich review modal
-and file viewer; this does not establish a default for new detail workflows.
-Its desktop file viewer shares Statistics' dnd-kit sensors, grip, full-size
-DragOverlay, destination placeholder and reduced-motion policy. Dragging previews
-the destination and moves the adjacent modal to make room before drop; cancel
-restores the committed position. Keyboard Space/Enter picks up and drops,
-Left/Right chooses a side and Escape cancels the drag without dismissing the
-review. File fields retain their empty viewer slot when no file was uploaded.
-
+Judging keeps its fixed desktop split workspace. Permissions keeps its role
+tree/editor split. Certificate verification and company tags use the auth card;
+public/auth pages and TV/kiosk surfaces have their own contracts. Application
+review keeps its rich review modal and file viewer; this does not establish a
+default for new detail workflows.
 
 Validate any change with multiple adjacent records, empty and filtered states,
 loading/error/saved/dirty states, keyboard and pointer, both themes, and desktop
@@ -1059,8 +847,9 @@ and specialized operational behavior.
 
 **Summary: the shared library is canonical — pick by job, extend by props,
 never fork. Decide *whether* something is a dialog before deciding *which*
-dialog. Inventory: `apps/web/README.md`; representative live examples in
-`/design-system`.**
+dialog. Components: see [`docs/ui-standard.md`](./ui-standard.md) (the
+contract), which wins over this table; inventory in `apps/web/README.md`; live
+examples in `/design-system`.**
 
 Shared dialogs and sheets (H55) use the shadcn New York/Radix backdrop:
 `bg-black/50`, without backdrop blur. Dialog content uses the opaque `bg-popover`
@@ -1080,8 +869,8 @@ match:
 | The content is | Use | Not |
 | --- | --- | --- |
 | A record's own detail — several sections, its own data, something a reader will link to, come back to, or read alongside a list | A **route** (`/thing/[id]`, or a detail pane beside the list) | A `Modal`, however big |
-| Secondary detail that belongs *with* a section and is only sometimes wanted | Inline disclosure (`Collapsible` / `Accordion`) inside the `SectionCard` | A dialog opened from a row |
-| A whole alternative view of the same page's subject | A `TabBar` sub-view (§4) | A dialog per view |
+| Secondary detail that belongs *with* a section and is only sometimes wanted | Inline disclosure (`Collapsible` / `Accordion`) inside the `PageSection` | A dialog opened from a row |
+| A whole alternative view of the same page's subject | An `UnderlineNav` view (`docs/ui-standard.md` §3) | A dialog per view |
 | A focused record editor that benefits from keeping the parent list visible | `SidePanelEditor` | A modal that turns into a scrollable mini-page |
 | One short decision, confirmation, or small form | `Modal` / `AlertModal` | A route for a two-field form |
 
@@ -1116,15 +905,16 @@ anything else.
 | Inline notice about the surrounding content (error, warning, success) | `Alert` with `variant` `destructive`, `warning` or `success`, plus `AlertTitle`/`AlertDescription`; one tint (`/40` border, `/10` fill) for every tone. Keep the role the situation needs (`role="status"` for non-urgent updates) | Hand-rolled `border-warning/40 bg-warning/10` boxes with their own opacities |
 | Confirm a completed action | Toast (Sileo) | A modal interrupting the flow |
 | Communicate entity status | `StatusBadge` with a `tone` and its dot, or an `icon` replacing the dot (queue states: `QueueStatusBadge`); `StatusDot` is the shared quiet dot/label presentation. Neither needs a pill or outline. | Colored prose, custom pills, badges for static metadata |
-| A dashboard metric | `StatCard` (delta/footer slots for meters/sparklines); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
+| A dashboard metric | `KpiStrip` (each figure links to its filtered list); compact definition lists for supporting scanner totals, with the primary count emphasized | An identical card for every supporting count |
 | Comparative data, sorting, bulk selection | `DataTable<T>` | Custom table markup |
-| A horizontal tab bar | `TabBar` (scrolls itself when the triggers outgrow the container) | Bare `TabsList` with a per-page `overflow-x-auto` wrapper or `flex-wrap`, which the fixed pill height clips |
+| Sibling views of a page or record | `UnderlineNav` (folds into More, scrolls on phones) | `SectionNavigation` pills, a `SegmentedControl` or bare `TabsList` |
+| Another representation of the same data (Table, Calendar) | `SegmentedControl`, 2–4 options at the toolbar's end | Navigation, on/off settings |
 | A group of adjacent actions | `ActionGroup` (wraps with the shared 8 px gap) | Repeated per-page flex/gap wrappers with divergent wrapping |
 | An icon-only action | `IconButton` (localized `label`, token-backed hit area) | A bare `<button>` or `Button` with a hand-written `size-*` override |
 | A combobox/multi-select inside a `Modal` or `SidePanelEditor` | `MultiSelect`/`UniversityPicker`/`UserPicker`/`EntityCombobox`, with no extra props | A hand-rolled `absolute` list, which the dialog's scroller cuts |
 | An interactive overlay inside another overlay | Use the shared `DropdownMenu`, `Select`, or `Popover`; their content stays in the nearest overlay scope (see Lists that open) | A body-ported child that steals focus, clips, or makes the parent dismiss when its trigger is clicked again |
 | Pick one row from a table-backed list (users, enterprises, activities, …) | `UserPicker` (server-searched) or `EntityCombobox` (client-filtered, already-fetched list) | A `Select` dumping every row flat — unusable once the table grows past a handful of rows |
-| A set of same-shaped objects users drill into (esp. mobile) | Cards / drill-down list rows | A horizontally scrolling table |
+| A set of same-shaped objects users drill into (esp. mobile) | Drill-down rows (`PageRow`, `DataTable` `renderMobileRow`) | A horizontally scrolling table |
 | Zero-state | `EmptyState` (title, optional line, one direct CTA) | Prose explaining where to navigate, or an icon in a tinted circle |
 | Long-form save feedback | `FormActions` + `SaveStatus` (`lib/save-state.ts`), sticky within the owning form | Silent autosave, per-section save buttons |
 | Application-template fields (any kind) | `TemplateFieldControl` — the single renderer both applicant form and staff review use | A second field renderer |
@@ -1328,10 +1118,11 @@ capability→workspace mapping: [`navigation.md`](./navigation.md).**
 - Personal area (always, for any authenticated account): Home, Schedule, My
   applications, My project, My queue, Inbox, Profile (with the Wallet inside). Concepts that
   aren't available yet don't become permanent empty nav items.
-- Work area: capability-gated workspaces — Applications, Projects, Live
-  judging, Logistics, Program, Sponsors, Event setup,
-  Access and audit. A participant who also judges keeps their personal queue
-  *and* gains Live judging.
+- Work area: capability-gated workspaces in the order organisers need them —
+  People, During the event, Program, Sponsors, Oversight, Event setup. Each
+  destination has one name, shared by its nav item and page `h1`. A
+  participant who also judges keeps their personal queue *and* gains During
+  the event.
 - Keep the last workspace per device; order time-critical work above
   configuration during the event.
 - Sidebar workspaces share one list with 4 px between destinations, matching
@@ -1510,6 +1301,13 @@ Calibration examples:
 | Generic "Pending" on an offline scan | "Saved on this device" |
 | "Nothing to show" | Contextual: "No users", "No applications", "No results" |
 | "Turn off" on mandatory queue alerts | Locked "Always on" row |
+| "Waiting room (2)", "Teams in queue: 4" as headings | Title plus a `CountChip` |
+| "Showing the first 511, refine your search" under a list title | Pagination footer "1–50 of 574" |
+| "Notes about this user…" as the placeholder of a field labelled Notes | No placeholder; placeholders only give an example |
+| "Use these when the participant does not want a Wallet pass" under a QR section | Omit; the section title says what it is |
+| "No passes yet" + "No meal or workshop passes scanned" | Keep only the empty-state title |
+| A danger zone line repeating the confirmation's consequence | The consequence lives only in the `AlertModal` |
+| An API message shown as the error text ("At most 500 slots…") | A translated cause; no Retry for a 4xx (R038) |
 
 ### Event time
 
@@ -1591,8 +1389,10 @@ the rules that bind UI work:
 - **Size in `em`, not rem steps.** `TvScreen` sets the root font size from
   `useTvScale()`; a `text-3xl` inside it stays pinned to the browser root and
   ignores the screen entirely. Use `text-[1.75em]`, `p-[2em]`, `gap-[1em]`.
-- **Nothing may require hover, focus, click, or scroll to be read.** Overflowing
-  text uses `MarqueeText`, never a truncating ellipsis or a tooltip.
+- **Nothing may require hover, focus, click, or scroll to be read.** Titles
+  (challenge, room, event name) wrap to two lines and only then end in an
+  ellipsis: a scrolling title is caught half-way by anyone glancing at the wall.
+  Other overflowing single-line text uses `MarqueeText`, never a tooltip.
 - **One shared top bar.** Every TV mode uses `TvHeader`; dense room grids use
   its compact variant instead of rebuilding brand, event name, and clock.
 - **Announcements are content, not a TV mode.** An active announcement may
@@ -2113,7 +1913,7 @@ Every UI change, web or mobile:
 | Interactive component preview | `apps/web/src/app/(public)/design-system/page.tsx` |
 | Tones | `apps/web/src/lib/tones.ts` |
 | Page hierarchy | `apps/web/src/components/common/page-header.tsx` |
-| Sections/surfaces | `apps/web/src/components/common/section-card.tsx` |
+| Sections/surfaces | `apps/web/src/components/common/{page-section,form-rows}.tsx`, `apps/web/src/components/ui/surface.tsx` |
 | Tables, search, rows | `apps/web/src/components/common/data-table.tsx` |
 | Shared actions and control geometry | `apps/web/src/components/common/action-group.tsx`, `icon-button.tsx`, `apps/web/src/components/ui/{button,input,select,tabs}.tsx` |
 | Web navigation | `apps/web/src/lib/nav.ts` |
@@ -2129,7 +1929,6 @@ utilities):
 
 ```sh
 rg -n '<PageHeader' apps/web/src/app apps/web/src/components
-rg -n '<SectionCard' apps/web/src/app apps/web/src/components
 rg -n 'tracking-(tight|wide|wider|widest)' apps/web/src/components
 ```
 
@@ -2153,7 +1952,8 @@ The system never does these. Treat a diff that introduces one as a bug:
    no hover-only data.
 9. No color-alone state communication, and no toast-only critical failures.
 10. No descriptions that restate the title or enumerate visible content;
-   no "Soon" badges as attention devices.
+   no "Soon" badges as attention devices; no counts written as sentences
+   (use `CountChip`) and no instructions in placeholders.
 11. No UI that makes a locally queued scan look server-confirmed, or an
     internal decision look communicated.
 
@@ -2177,9 +1977,8 @@ Event metadata retains the category label; filter options repeat its color marke
 On the compact mobile schedule, each timeline dot uses the leading color of its
 activity detail gradient; the card stays neutral and names the category.
 
-Authenticated personal sections use labeled rounded navigation buttons for sibling
-routes (Home and Projects). Within a destination, use the existing rectangular
-TabBar for local views such as Inbox Messages/Preferences. Do not duplicate primary
+Sibling routes (Home, Projects) and local views (Inbox Messages/Preferences)
+both use `UnderlineNav` under the title. Do not duplicate primary
 actions below this navigation: they belong beside the page title in PageHeader.
 
 The schedule current-time marker uses red as a temporal locator (time badge, dot

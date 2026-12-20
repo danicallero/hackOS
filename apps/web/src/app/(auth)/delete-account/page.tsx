@@ -9,10 +9,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Spinner } from "@/components/common/spinner";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, api } from "@/lib/api";
@@ -93,107 +92,86 @@ function DeleteAccountInner() {
   }
 
   if (phase.kind === "loading") {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="flex justify-center py-10">
-          <Spinner className="size-6" />
-        </CardContent>
-      </Card>
-    );
+    return <AuthLoading />;
   }
 
   if (phase.kind === "deleted") {
-    return (
-      <Card>
-        <CardHeader className="items-center justify-items-center text-center">
-          <CardTitle>{t("accountDeleted")}</CardTitle>
-        </CardHeader>
-      </Card>
-    );
+    return <AuthCard title={t("accountDeleted")} />;
   }
 
   if (phase.kind !== "ready") {
     return (
-      <Card>
-        <CardHeader className="items-center justify-items-center text-center">
-          <CardTitle>
-            {phase.kind === "verified"
-              ? t("removalLinkVerifiedTitle")
-              : t("removalLinkInvalidTitle")}
-          </CardTitle>
-          {phase.kind === "error" ? (
-            <CardDescription role="alert">{phase.message}</CardDescription>
+      <AuthCard
+        title={
+          phase.kind === "verified" ? t("removalLinkVerifiedTitle") : t("removalLinkInvalidTitle")
+        }
+        description={
+          phase.kind === "error" ? (
+            <span role="alert">{phase.message}</span>
+          ) : phase.kind === "verified" ? (
+            t("removalLinkVerifiedDesc")
           ) : (
-            <CardDescription>
-              {phase.kind === "verified"
-                ? t("removalLinkVerifiedDesc")
-                : t("removalLinkInvalidDesc")}
-            </CardDescription>
-          )}
-        </CardHeader>
-        <CardContent className="text-center">
-          <Button asChild variant="outline">
-            <Link href="/login">{t("backToSignIn")}</Link>
-          </Button>
-        </CardContent>
-      </Card>
+            t("removalLinkInvalidDesc")
+          )
+        }
+      >
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">{t("backToSignIn")}</Link>
+        </Button>
+      </AuthCard>
     );
   }
 
   return (
-    <Card>
-      <CardHeader className="items-center justify-items-center text-center">
-        <CardTitle>{t("deleteUnverifiedAccountTitle")}</CardTitle>
-        <CardDescription>
-          {t("deleteUnverifiedAccountBody", { email: phase.email })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
-          {phase.passwordRequired ? (
-            <div className="space-y-2">
-              <Label htmlFor="unverified-removal-password">
-                {t("accountRemovalPasswordLabel")}
-              </Label>
-              <Input
-                id="unverified-removal-password"
-                type="password"
-                autoComplete="current-password"
-                autoFocus
-                maxLength={128}
-                value={password}
-                aria-invalid={passwordError ? true : undefined}
-                aria-describedby={passwordError ? "unverified-removal-password-error" : undefined}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  setPasswordError(null);
-                }}
-              />
-              {passwordError ? (
-                <p
-                  id="unverified-removal-password-error"
-                  role="alert"
-                  className="text-destructive text-sm"
-                >
-                  {passwordError}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          <SubmitButton variant="destructive" className="w-full" pending={pending}>
-            {t("deleteAccount")}
-          </SubmitButton>
-        </form>
-      </CardContent>
-      <div className="text-muted-foreground px-6 pb-6 text-center text-sm">
-        <Link
-          href={`/verify-email?email=${encodeURIComponent(phase.email)}`}
-          className="text-foreground underline underline-offset-4"
-        >
-          {t("verifyEmailInstead")}
-        </Link>
-      </div>
-    </Card>
+    <AuthCard
+      title={t("deleteUnverifiedAccountTitle")}
+      description={t("deleteUnverifiedAccountBody", { email: phase.email })}
+      contentClassName="text-start"
+      footer={
+        <div className="text-muted-foreground px-6 pb-6 text-center text-sm">
+          <Link
+            href={`/verify-email?email=${encodeURIComponent(phase.email)}`}
+            className="text-foreground underline underline-offset-4"
+          >
+            {t("verifyEmailInstead")}
+          </Link>
+        </div>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        {phase.passwordRequired ? (
+          <div className="space-y-2">
+            <Label htmlFor="unverified-removal-password">{t("accountRemovalPasswordLabel")}</Label>
+            <Input
+              id="unverified-removal-password"
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              maxLength={128}
+              value={password}
+              aria-invalid={passwordError ? true : undefined}
+              aria-describedby={passwordError ? "unverified-removal-password-error" : undefined}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setPasswordError(null);
+              }}
+            />
+            {passwordError ? (
+              <p
+                id="unverified-removal-password-error"
+                role="alert"
+                className="text-destructive text-sm"
+              >
+                {passwordError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <SubmitButton variant="destructive" className="w-full" pending={pending}>
+          {t("deleteAccount")}
+        </SubmitButton>
+      </form>
+    </AuthCard>
   );
 }
 

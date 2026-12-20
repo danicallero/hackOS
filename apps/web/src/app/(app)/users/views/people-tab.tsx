@@ -1,0 +1,113 @@
+"use client";
+
+import { useState } from "react";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileLinkRow } from "@/components/common/mobile-row";
+import { RangePager } from "@/components/common/range-pager";
+import { StatusBadge } from "@/components/common/status-badge";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { errorMessage } from "@/components/logistics/ui";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePersistedState } from "@/hooks/use-persisted-state";
+import { useServerResource } from "@/hooks/use-server-resource";
+import { useLocale } from "@/lib/i18n";
+import { logisticsApi, type PersonDirectoryEntry, personAttendanceHref } from "@/lib/logistics";
+
+// H22/H24: the roster is the way into one person's badge and presence corrections.
+
+const PAGE_SIZE = 25;
+const SEARCH_DEBOUNCE_MS = 300;
+
+export function PeopleTab() {
+  const { t } = useLocale();
+  const [search, setSearch] = usePersistedState("logistics-people:q", "");
+  const [offset, setOffset] = usePersistedState("logistics-people:offset", 0);
+  const query = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const [trackedQuery, setTrackedQuery] = useState(query);
+  if (trackedQuery !== query) {
+    setTrackedQuery(query);
+    setOffset(0);
+  }
+
+  const {
+    data: page,
+    error,
+    loading,
+    reload,
+  } = useServerResource(["logistics", "people", query, offset], () =>
+    logisticsApi.listPeople({ q: query || undefined, limit: PAGE_SIZE, offset }),
+  );
+  const people = page?.items ?? [];
+  const total = page?.total ?? people.length;
+
+  const fullName = (row: PersonDirectoryEntry) =>
+    [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
+  const href = (row: PersonDirectoryEntry) => personAttendanceHref(row.userId);
+  // One state per row: no event access outranks being inside or outside.
+  const state = (row: PersonDirectoryEntry) =>
+    !row.eventAccess ? (
+      <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
+    ) : (
+      <StatusBadge tone={row.present ? "success" : "neutral"}>
+        {row.present ? t("presenceInside") : t("presenceOutside")}
+      </StatusBadge>
+    );
+  const badge = (row: PersonDirectoryEntry) =>
+    row.badgeId ? <span className="font-mono text-sm">{row.badgeId}</span> : null;
+
+  const columns: Column<PersonDirectoryEntry>[] = [
+    {
+      id: "user",
+      header: t("columnUser"),
+      cell: (row) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <UserAvatar name={fullName(row)} userId={row.userId} image={null} decorative />
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{fullName(row)}</span>
+            {row.email && <span {...ROW_META}>{row.email}</span>}
+          </span>
+        </span>
+      ),
+    },
+    { id: "role", header: t("columnRole"), attribute: (row) => row.role, cell: (row) => row.role },
+    { id: "badge", header: t("badge"), attribute: (row) => row.badgeId, cell: badge },
+    { id: "status", header: t("statusColumn"), cell: state },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <ListToolbar
+        search={{
+          id: "people-search",
+          label: t("peopleSearchPlaceholder"),
+          placeholder: t("peopleSearchPlaceholder"),
+          value: search,
+          onValueChange: setSearch,
+        }}
+      />
+      <DataTable
+        hideConstantColumns
+        columns={columns}
+        data={people}
+        getRowId={(row) => String(row.userId)}
+        getRowHref={href}
+        renderMobileRow={(row) => (
+          <MobileLinkRow title={fullName(row)} href={href(row)}>
+            {row.email && <span>{row.email}</span>}
+            {badge(row)}
+            {state(row)}
+          </MobileLinkRow>
+        )}
+        loading={loading && page === null}
+        error={
+          error
+            ? { message: errorMessage(error, t, t("couldNotLoadPeople")), onRetry: reload }
+            : undefined
+        }
+        empty={{ title: t("noPeopleYet") }}
+      />
+      <RangePager offset={offset} pageSize={PAGE_SIZE} total={total} onOffsetChange={setOffset} />
+    </div>
+  );
+}

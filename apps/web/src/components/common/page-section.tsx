@@ -42,17 +42,17 @@ export function PageSection({
       id={anchor}
       tabIndex={anchor ? -1 : undefined}
       aria-labelledby={id}
+      data-enter=""
       className="min-w-0 scroll-mt-6 space-y-1 outline-none"
     >
       {action || prominent ? (
-        <div
-          className={cn(
-            "flex min-h-8 items-center justify-between gap-3",
-            prominent && "mb-2 border-b pb-2",
-          )}
-        >
-          {heading}
-          {action && <div className="flex items-center gap-1">{action}</div>}
+        // The height sits inside the rule, so headings with and without an
+        // action keep their hairlines level across side-by-side columns.
+        <div className={cn(prominent && "mb-2 border-b pb-2")}>
+          <div className="flex min-h-(--control-height-default) flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            {heading}
+            {action && <div className="flex max-w-full items-center gap-1">{action}</div>}
+          </div>
         </div>
       ) : (
         heading
@@ -96,7 +96,7 @@ export function PageRow({
   compact?: boolean;
   /** A short fact held at the row's end. */
   trailing?: ReactNode;
-  /** The row heads a record shown at length, so its title leads in the display face. */
+  /** The row heads a record shown at length, so its title leads at section size. */
   prominent?: boolean;
 }) {
   const className = cn(
@@ -110,7 +110,7 @@ export function PageRow({
         <span
           className={cn(
             "block wrap-anywhere",
-            compact ? "text-sm" : prominent ? "font-display text-xl leading-snug" : "font-medium",
+            compact ? "text-sm" : prominent ? "type-section-title" : "font-medium",
           )}
         >
           {title}

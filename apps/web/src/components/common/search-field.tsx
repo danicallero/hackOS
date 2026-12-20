@@ -18,9 +18,10 @@ export interface SearchFieldProps {
   onValueChange: (value: string) => void;
   className?: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  autoFocus?: boolean;
 }
 
-/** Labeled shadcn search input with one shared icon, clear action and focus behavior; `/` focuses it (#1182). */
+/** Labeled shadcn search input with one shared icon; ✕ or Esc clears it, `/` focuses it (#1182, H55). */
 export function SearchField({
   id,
   label,
@@ -29,6 +30,7 @@ export function SearchField({
   onValueChange,
   className,
   inputRef: providedRef,
+  autoFocus,
 }: SearchFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
@@ -48,8 +50,16 @@ export function SearchField({
         ref={inputRef}
         id={inputId}
         type="search"
+        autoFocus={autoFocus}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
+        onKeyDown={(event) => {
+          // An empty field lets Esc reach the dialog or panel around it.
+          if (event.key !== "Escape" || !value) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onValueChange("");
+        }}
         placeholder={placeholder ?? label}
         className="pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
         {...{ [SEARCH_SHORTCUT_ATTR]: "" }}
@@ -67,7 +77,6 @@ export function SearchField({
         <div className="absolute inset-y-0 right-0.5 z-10 flex items-center">
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("clearSearch")}
             onClick={() => {
               onValueChange("");

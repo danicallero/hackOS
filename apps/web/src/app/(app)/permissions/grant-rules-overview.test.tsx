@@ -5,12 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import type { RoleGrantRule } from "@/lib/types";
-import { GrantRulesOverviewModal } from "./grant-rules-overview";
+import { GrantRulesOverview } from "./grant-rules-overview";
 
-// H8 follow-up: "view all rules" should let an admin navigate to the rule
-// they clicked (its owning role's Grant Rules tab, wired in page.tsx). This
-// suite only exercises that click -> onSelectRule callback, not page.tsx's
-// routing, which the component deliberately doesn't own itself.
+// H8: the Rules view of the roles list; each rule opens its own role's Rules view.
 
 const rules: RoleGrantRule[] = [
   {
@@ -71,11 +68,9 @@ class StubResizeObserver {
 (globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
   StubResizeObserver as unknown as typeof ResizeObserver;
 
-describe("GrantRulesOverviewModal row navigation", () => {
+describe("GrantRulesOverview row navigation", () => {
   let container: HTMLDivElement;
   let root: Root;
-  let onSelectRule: (rule: RoleGrantRule) => void;
-  let onOpenChange: (open: boolean) => void;
 
   beforeEach(async () => {
     resetServerStateForTests();
@@ -83,13 +78,9 @@ describe("GrantRulesOverviewModal row navigation", () => {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    onSelectRule = vi.fn();
-    onOpenChange = vi.fn();
 
     await act(async () => {
-      root.render(
-        <GrantRulesOverviewModal open onOpenChange={onOpenChange} onSelectRule={onSelectRule} />,
-      );
+      root.render(<GrantRulesOverview />);
     });
     // Flush the load() effect's api.get promise.
     await act(async () => {
@@ -102,42 +93,32 @@ describe("GrantRulesOverviewModal row navigation", () => {
     container.remove();
   });
 
-  it("reuses the settled rule list across modal remounts (#1503)", async () => {
+  it("reuses the settled rule list across remounts (#1503)", async () => {
     act(() => root.unmount());
     root = createRoot(container);
     await act(async () => {
-      root.render(
-        <GrantRulesOverviewModal open onOpenChange={onOpenChange} onSelectRule={onSelectRule} />,
-      );
+      root.render(<GrantRulesOverview />);
     });
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 
   it("names the grant-rule search independently of its placeholder", () => {
-    expect(
-      document.querySelector('input[aria-label="allGrantRulesSearchPlaceholder"]'),
-    ).not.toBeNull();
+    const input = document.querySelector<HTMLInputElement>('input[type="search"]');
+    expect(input?.labels?.[0]?.textContent).toBe("allGrantRulesSearchPlaceholder");
   });
 
   it("searches rule fields without case or accent sensitivity", async () => {
-    const input = document.querySelector<HTMLInputElement>(
-      'input[aria-label="allGrantRulesSearchPlaceholder"]',
-    )!;
+    const input = document.querySelector<HTMLInputElement>('input[type="search"]')!;
     const user = userEvent.setup();
     await act(async () => user.type(input, "JOSE"));
     expect(document.body.textContent).toContain("José Labs");
     expect(document.querySelectorAll("ul > li")).toHaveLength(1);
   });
 
-  it("calls onSelectRule with the clicked rule", async () => {
-    const buttons = [...document.body.querySelectorAll("button")];
-    const eventDirectorRow = buttons.find((b) => b.textContent?.includes("Event Director"));
-    if (!eventDirectorRow) throw new Error("row for the Event Director rule not found");
-
-    await act(async () => eventDirectorRow.click());
-
-    expect(onSelectRule).toHaveBeenCalledTimes(1);
-    expect(onSelectRule).toHaveBeenCalledWith(expect.objectContaining({ id: 1, roleId: 42 }));
+  it("links each rule to its own role's Rules view", () => {
+    const links = [...document.body.querySelectorAll("a")];
+    const eventDirectorRow = links.find((a) => a.textContent?.includes("Event Director"));
+    expect(eventDirectorRow?.getAttribute("href")).toBe("/permissions/42?tab=grantRules");
   });
 
   it("renders a role-assignment-triggered rule's label from its source role, not a raw trigger_event", () => {

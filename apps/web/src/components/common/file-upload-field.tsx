@@ -135,6 +135,8 @@ export function FileUploadField({
     ? (uploadedName ?? knownFileName ?? decodeURIComponent(value.split("/").pop() ?? value))
     : null;
   const uploadErrorId = `${id ?? inputId}-upload-error`;
+  // A field label names the button, so the caller's wording becomes its description.
+  const contextId = ariaLabel && ariaLabelledBy ? `${id ?? inputId}-context` : null;
   const describedBy = [ariaDescribedBy, uploadError ? uploadErrorId : null]
     .filter(Boolean)
     .join(" ");
@@ -169,7 +171,6 @@ export function FileUploadField({
             <IconButton
               type="button"
               variant="ghost"
-              size="icon-sm"
               label={t("removeFile")}
               onClick={() => onChange("")}
             >
@@ -184,15 +185,26 @@ export function FileUploadField({
           variant="outline"
           disabled={disabled || uploading}
           aria-labelledby={ariaLabelledBy}
-          aria-label={ariaLabel}
-          aria-describedby={describedBy || undefined}
+          aria-describedby={[contextId, describedBy].filter(Boolean).join(" ") || undefined}
           aria-invalid={invalid}
           onClick={() => inputRef.current?.click()}
           loading={uploading}
         >
-          {<UploadSimpleIcon aria-hidden="true" />}
-          {t("chooseFile")}
+          <UploadSimpleIcon aria-hidden="true" />
+          {ariaLabel && !contextId ? (
+            <>
+              <span className="sr-only">{ariaLabel}</span>
+              <span aria-hidden="true">{t("chooseFile")}</span>
+            </>
+          ) : (
+            t("chooseFile")
+          )}
         </Button>
+      )}
+      {contextId && !value && (
+        <span id={contextId} className="sr-only">
+          {ariaLabel}
+        </span>
       )}
       {uploadError && (
         <p id={uploadErrorId} role="alert" className="text-destructive text-sm">

@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 import { MultiSelect } from "@/components/common/multi-select";
 
 // Read-only preview of the form as an applicant sees it (H11).
@@ -134,7 +136,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
     return (
       <div className="flex flex-wrap gap-1.5">
         {opts.length === 0 ? (
-          <span className="text-muted-foreground text-sm">{t("noOptionsDefined")}</span>
+          <EmptyState inline title={t("noOptionsDefined")} />
         ) : (
           opts.map((o, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: options are positional and their value can be transiently blank/duplicate while being edited

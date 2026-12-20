@@ -175,7 +175,7 @@ function ConfirmInner() {
   if (sessionStatus !== "authenticated") {
     return (
       <AuthCard title={t("confirmPlace")}>
-        <Button asChild>
+        <Button asChild className="w-full">
           <Link
             href={withReturnPath("/login", "/applications/confirm")}
             onClick={() => {
@@ -260,20 +260,14 @@ function ConfirmInner() {
       <AuthCard
         title={t("confirmationExpiredTitle")}
         description={<span role="alert">{t("confirmationExpiredDesc")}</span>}
-        centered
         contentClassName="flex flex-col gap-2"
       >
         {!linkInvalid && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={() => void submit()}
-          >
+          <Button type="button" variant="outline" className="w-full" onClick={() => void submit()}>
             {t("retry")}
           </Button>
         )}
-        <Button asChild className="w-full sm:w-auto">
+        <Button asChild className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
       </AuthCard>
@@ -285,10 +279,9 @@ function ConfirmInner() {
       <AuthCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("confirmationFailed")}
         description={<span role="alert">{errorMsg}</span>}
-        centered
         contentClassName="flex flex-col gap-2"
       >
-        <Button asChild className="w-full sm:w-auto">
+        <Button asChild className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
       </AuthCard>
@@ -299,6 +292,7 @@ function ConfirmInner() {
   const holderName = result?.holder_name || result?.masked_email;
   const confirmation = (
     <AuthCard
+      wide
       title={alreadyDone ? t("alreadyConfirmed") : t("placeConfirmed")}
       header={
         holderName && (

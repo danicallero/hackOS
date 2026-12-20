@@ -9,7 +9,7 @@ export function StaleDataNotice({ onRetry }: { onRetry: () => void }) {
     <div role="status" className="text-warning flex items-center gap-2 px-1 text-sm">
       <WarningIcon className="size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 text-pretty">{t("staleDataNotice")}</span>
-      <Button type="button" variant="ghost" size="sm" onClick={onRetry}>
+      <Button type="button" variant="ghost" onClick={onRetry}>
         {t("retry")}
       </Button>
     </div>

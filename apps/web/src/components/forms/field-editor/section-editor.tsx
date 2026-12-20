@@ -72,7 +72,6 @@ export function SectionEditor({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             label={t("moveUp")}
             disabled={index === 0}
             onClick={() => onMove(-1)}
@@ -82,7 +81,6 @@ export function SectionEditor({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             label={t("moveDown")}
             disabled={index === count - 1}
             onClick={() => onMove(1)}
@@ -92,7 +90,6 @@ export function SectionEditor({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             label={t("removeSection")}
             className="text-destructive"
             onClick={onRemove}

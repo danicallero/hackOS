@@ -35,10 +35,10 @@ describe("shared control sizing", () => {
     act(() => {
       root.render(
         <div>
-          <Button data-testid="button-sm" size="sm">
+          <Button data-testid="button-default">
             Compact
           </Button>
-          <Input data-testid="input-sm" size="sm" />
+          <Input data-testid="input-default" />
           <Button data-testid="button-lg" size="lg">
             Prominent
           </Button>
@@ -50,9 +50,9 @@ describe("shared control sizing", () => {
       /--control-height-(\w+)/.exec(
         container.querySelector(`[data-testid="${id}"]`)?.className ?? "",
       )?.[1];
-    expect(tokenOf("button-sm")).toBe("compact");
-    expect(container.querySelector('[data-testid="input-sm"]')?.getAttribute("data-size")).toBe(
-      "sm",
+    expect(tokenOf("button-default")).toBe("default");
+    expect(container.querySelector('[data-testid="input-default"]')?.getAttribute("data-size")).toBe(
+      "default",
     );
     expect(tokenOf("button-lg")).toBe("prominent");
     expect(container.querySelector('[data-testid="input-lg"]')?.className).toContain(
@@ -66,15 +66,16 @@ describe("shared control sizing", () => {
         <div>
           <Checkbox data-testid="checkbox" aria-label="Select" />
           <Switch data-testid="switch" aria-label="Enable" />
-          <Switch data-testid="switch-sm" size="sm" aria-label="Enable small" />
         </div>,
       );
     });
-    for (const id of ["checkbox", "switch", "switch-sm"]) {
+    for (const id of ["checkbox", "switch"]) {
       const el = container.querySelector(`[data-testid="${id}"]`);
       expect(el?.className).toContain("(--target-min)");
       expect(el?.className).toContain("touch-target");
     }
+    expect(container.querySelector('[data-testid="switch"]')?.className).toContain("w-10");
+    expect(container.querySelector('[data-slot="switch-thumb"]')?.className).toContain("size-5");
     expect(readStyle("styles/theme.css")).toContain("--target-min: 1.5rem;");
   });
 
@@ -83,11 +84,11 @@ describe("shared control sizing", () => {
     expect(css).toContain("--target-touch: 2.75rem;");
     const at = css.indexOf("@media (pointer: coarse)");
     expect(at).toBeGreaterThan(-1);
-    for (const token of ["tiny", "compact", "default", "prominent"]) {
+    for (const token of ["inline", "default", "prominent"]) {
       expect(css.slice(at)).toContain(`--control-height-${token}: var(--target-touch);`);
     }
-    // Desktop values stay on the dense scale outside the coarse query.
-    expect(css.slice(0, at)).toContain("--control-height-compact: 2rem;");
+    expect(css.slice(0, at)).toContain("--control-height-inline: 1.75rem;");
+    expect(css.slice(0, at)).toContain("--control-height-default: 2.25rem;");
     expect(readStyle("app/globals.css")).toContain(".touch-target::after");
   });
 

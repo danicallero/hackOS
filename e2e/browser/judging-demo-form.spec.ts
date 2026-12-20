@@ -22,6 +22,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
       });
     if (path === "/api/me")
       return route.fulfill({ json: { ...shellUser, capabilities: [], isSponsorRep: true } });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/projects/form")
       return route.fulfill({ json: { template: [], sections: [], version: 1 } });
     if (path === "/api/challenges/1")
@@ -53,7 +54,11 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
 
   const tryInDemo = page.getByRole("button", { name: "Try in the demo" });
   await page.goto("/challenges/1");
-  await expect(page.getByRole("tab", { name: "Judging" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Challenge sections" })
+      .getByRole("link", { name: "Judging" }),
+  ).toBeVisible();
   await expect(tryInDemo).toHaveCount(0);
   await page.goto("/challenges/1?tab=judging");
   await expect(tryInDemo).toBeInViewport({ ratio: 1 });

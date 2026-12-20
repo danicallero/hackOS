@@ -10,9 +10,9 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVerti
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { Button } from "@/components/ui/button";
-import { dialogIconButtonClass } from "@/components/ui/dialog";
+import { dialogIconButtonClass } from "@/components/common/modal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -113,7 +113,6 @@ export function ApplicationFileViewer({
               <IconButton
                 type="button"
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground"
                 onClick={() => void toggleFullscreen()}
                 label={t(isFullscreen ? "exitFullscreenFile" : "fullscreenFile")}
@@ -128,25 +127,23 @@ export function ApplicationFileViewer({
             </>
           )}
           {dragHandle ?? (
-            <Button
+            <IconButton
               type="button"
-              size="icon-sm"
               variant="ghost"
               onClick={() => onSideChange(nextSide)}
               className="hidden lg:inline-flex"
-              aria-label={t("moveFileViewer", {
+              label={t("moveFileViewer", {
                 side: t(nextSide === "left" ? "leftSide" : "rightSide"),
               })}
             >
               <DotsSixVerticalIcon aria-hidden="true" />
-            </Button>
+            </IconButton>
           )}
           {files.length > 1 && (
             <div className="flex items-center gap-1">
               <IconButton
                 type="button"
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground"
                 disabled={activeIndex === 0}
                 onClick={() => onIndexChange(Math.max(0, activeIndex - 1))}
@@ -163,7 +160,6 @@ export function ApplicationFileViewer({
               <IconButton
                 type="button"
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground"
                 disabled={activeIndex === files.length - 1}
                 onClick={() => onIndexChange(Math.min(files.length - 1, activeIndex + 1))}
@@ -187,7 +183,7 @@ export function ApplicationFileViewer({
         {file.preview === "empty" ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
             <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <p className="text-muted-foreground text-sm">{t("noFileUploadedPeriod")}</p>
+            <EmptyState inline title={t("noFileUploadedPeriod")} />
           </div>
         ) : !laidOut ? (
           <div className="min-h-64" />

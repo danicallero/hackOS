@@ -10,6 +10,7 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { BARE_FIELD, ChoiceRow, FieldError, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
@@ -45,6 +46,7 @@ const NEW_TALK = "new";
 
 /** H68/H69: the talk and the hour it takes, saved together. */
 export function SponsorTalkPanel({
+  open,
   talk,
   booked,
   hours,
@@ -56,6 +58,7 @@ export function SponsorTalkPanel({
   onSave,
   onClose,
 }: {
+  open: boolean;
   talk: SponsorTalk;
   /** The company already holds the hour; otherwise saving books it. */
   booked: boolean;
@@ -112,7 +115,7 @@ export function SponsorTalkPanel({
 
   return (
     <SidePanelEditor
-      open
+      open={open}
       openHeader
       icon={CalendarDotsIcon}
       title={t(
@@ -123,8 +126,8 @@ export function SponsorTalkPanel({
             : "sponsorBookTitle",
       )}
       description={company}
-      onOpenChange={async (open) => {
-        if (!open && (await confirmDiscardUnsavedChanges(dirty))) onClose();
+      onOpenChange={async (next) => {
+        if (!next && (await confirmDiscardUnsavedChanges(dirty))) onClose();
       }}
       footer={
         <>
@@ -219,9 +222,7 @@ export function SponsorTalkPanel({
         {checked && !slot && (
           <FieldError id="talk-hour-error">{t("sponsorHourRequired")}</FieldError>
         )}
-        {hours.length === 0 && (
-          <p className="text-muted-foreground px-4 text-sm">{t("sponsorNoHourLeft")}</p>
-        )}
+        {hours.length === 0 && <EmptyState inline title={t("sponsorNoHourLeft")} />}
         {briefText && <Markdown className="px-4 text-sm">{briefText}</Markdown>}
 
         {withoutHour.length > 0 && (

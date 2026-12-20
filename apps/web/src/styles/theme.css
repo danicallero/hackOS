@@ -41,15 +41,20 @@
   --brand-display: "Arvo", Georgia, "Times New Roman", serif;
   --brand-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* Geometry stays compact for event operations; only buttons are pills. */
+  /* Geometry stays compact for event operations. Brand actions (primary, secondary,
+     destructive) are pills; every control in a toolbar uses the control radius. */
   --radius: 0.5rem;
   --space-related: 0.5rem;
   --space-within-section: 1rem;
   --space-between-sections: 1.5rem;
-  --control-height-tiny: 1.5rem;
-  --control-height-compact: 2rem;
+  /* docs/ui-standard.md §2: 28 px inside rows, 36 px everywhere else, 40 px on public pages. */
+  --control-height-inline: 1.75rem;
   --control-height-default: 2.25rem;
+  --control-height-tiny: var(--control-height-inline);
+  --control-height-compact: var(--control-height-default);
   --control-height-prominent: 2.5rem;
+  /* On phones the sidebar control opens every page's title row; the title starts after it. */
+  --shell-trigger-room: calc(var(--control-height-compact) + var(--space-related));
   --control-height-textarea: 4rem;
   /* WCAG 2.2 AA minimum pointer target (2.5.8) and the touch target used when the primary pointer is coarse. */
   --target-min: 1.5rem;
@@ -66,15 +71,18 @@
   --font-size-page-title: 1.5rem;
   --line-height-page-title: 2rem;
   --font-weight-page-title: 400;
-  --font-size-section-title: 1.125rem;
+  /* docs/ui-standard.md §1: only the h1 uses the display face; everything below is sans. */
+  --font-size-section-title: 1rem;
   --line-height-section-title: 1.5rem;
-  --font-weight-section-title: 400;
+  --font-weight-section-title: 600;
+  --font-size-panel-title: 0.875rem;
+  --line-height-panel-title: 1.25rem;
   --font-size-body: 0.875rem;
   --line-height-body: 1.25rem;
   --font-size-label: 0.8125rem;
   --line-height-label: 1.125rem;
-  --font-size-meta: 0.75rem;
-  --line-height-meta: 1rem;
+  --font-size-meta: 0.8125rem;
+  --line-height-meta: 1.125rem;
 
   /* shadcn contract: light edition, matching the landing's cream canvas. */
   --background: var(--brand-cream);
@@ -108,7 +116,14 @@
   --button-destructive-hover: color-mix(in srgb, var(--destructive) 90%, var(--brand-ink));
   --button-destructive-pressed: color-mix(in srgb, var(--destructive) 80%, var(--brand-ink));
   --button-disabled-opacity: 0.45;
-  --button-feedback-duration: 150ms;
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.2, 0, 0, 1);
+  --button-feedback-duration: var(--motion-fast);
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
   --success: #22734f;
   --success-foreground: var(--brand-cream);
@@ -194,8 +209,7 @@
  */
 @media (pointer: coarse) {
   :root {
-    --control-height-tiny: var(--target-touch);
-    --control-height-compact: var(--target-touch);
+    --control-height-inline: var(--target-touch);
     --control-height-default: var(--target-touch);
     --control-height-prominent: var(--target-touch);
   }

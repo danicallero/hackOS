@@ -36,7 +36,8 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 | [API reference](./api-reference.md) | What each `apps/api` module owns and the conventions shared by all of them |
 | [Architecture & infrastructure](./architecture.md) | Services, network boundary, state ownership, scaling and the big decisions |
 | [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |
-| [Design system, UI & UX](./DESIGN.md) | Tokens, containers, page hierarchy, accessibility and copy rules for every surface |
+| [Design system, UI & UX](./DESIGN.md) | Tokens, colour, type, brand, accessibility and copy rules for every surface |
+| [Web UI standard](./ui-standard.md) | The web component contract: page types, sizes, components, action intention, motion, enforced bans |
 | [Navigation](./navigation.md) | Capability-to-workspace mapping on web and tabs on mobile |
 | [Test coverage and execution](./testing.md) | Suite inventory, coverage map and runtime policy |
 | [UI testing](./ui-testing.md) | Browser and native UI tests, selectors, and screenshots on UI PRs |
@@ -87,7 +88,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Schedule calendar](./schedule-calendar.md) | Staff list/calendar views and interactions (H70) |
 | [Schedule rundown research](./schedule-rundown-research.md) | How programme tools show time and overlaps, and what hackOS takes from them (H47, H70) |
 | [Schedule categories](./schedule-categories.md) | The activity-kind registry and how to add or retire a kind |
-| [Sponsor planning, web](./sponsor-planning-web.md) | Company summary links, missing challenge content and merchandising visibility (H73) |
+| [Sponsor planning, web](./sponsor-planning-web.md) | The company's Before the event list, Home's next step, missing challenge content and merchandising visibility (H73) |
 | [Statistics dashboard](./statistics-dashboard.md) | Scopes, panel catalog, aggregation, statistics ACLs |
 | [Synthetic reviewer fixtures](./reviewer-fixtures.md) | Isolated reviewer accounts for store review |
 | [TV screens](./tv-screens.md) | Modes, manual/default precedence, the combined live screen |

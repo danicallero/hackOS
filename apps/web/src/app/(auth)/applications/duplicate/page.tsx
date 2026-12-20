@@ -11,10 +11,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Spinner } from "@/components/common/spinner";
+import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -109,177 +108,177 @@ function DuplicateInner() {
 
   if (outcome) {
     return (
-      <Card>
-        <CardHeader className="items-center justify-items-center text-center">
-          <CardTitle>
-            {outcome.status === "merged"
-              ? t("duplicateMergedTitle")
-              : outcome.status === "removed"
-                ? t("duplicateRemovedTitle")
-                : t("duplicateKeptSeparateTitle")}
-          </CardTitle>
-          {outcome.status !== "kept_separate" && (
-            <CardDescription>
-              {t(outcome.status === "merged" ? "duplicateMergedDesc" : "duplicateRemovedDesc", {
+      <AuthCard
+        title={
+          outcome.status === "merged"
+            ? t("duplicateMergedTitle")
+            : outcome.status === "removed"
+              ? t("duplicateRemovedTitle")
+              : t("duplicateKeptSeparateTitle")
+        }
+        description={
+          outcome.status !== "kept_separate"
+            ? t(outcome.status === "merged" ? "duplicateMergedDesc" : "duplicateRemovedDesc", {
                 email: outcome.email,
-              })}
-            </CardDescription>
-          )}
-        </CardHeader>
+              })
+            : undefined
+        }
+        contentClassName="flex flex-col gap-2"
+      >
         {/* The link holder's own account may be the one just deleted. */}
         {(outcome.status === "kept_separate" || outcome.yours) && (
-          <CardContent className="flex flex-col gap-2 text-center">
-            <Button asChild variant="outline" className="w-full sm:w-auto">
-              <Link href="/my-applications">{t("viewApplications")}</Link>
-            </Button>
-          </CardContent>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/my-applications">{t("viewApplications")}</Link>
+          </Button>
         )}
-      </Card>
+      </AuthCard>
     );
   }
 
   const error = loadError ?? (mounted && !token ? t("apiError_duplicate_merge_invalid") : null);
   if (error) {
     return (
-      <Card>
-        <CardHeader className="items-center justify-items-center text-center">
-          <CardTitle>{t("duplicateLinkProblemTitle")}</CardTitle>
-          <CardDescription role="alert">{error}</CardDescription>
-        </CardHeader>
-      </Card>
+      <AuthCard
+        title={t("duplicateLinkProblemTitle")}
+        description={<span role="alert">{error}</span>}
+      >
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">{t("backToSignIn")}</Link>
+        </Button>
+      </AuthCard>
     );
   }
 
-  if (!view) return <LoadingCard />;
+  if (!view) return <AuthLoading />;
 
   if (view.kind === "remove" && view.kept === null) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("duplicateChoiceTitle")}</CardTitle>
-          <CardDescription>{view.application_name}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <AccountChoice accounts={view.accounts} keep={keep} onKeep={setKeep} />
-          <Answer
-            error={actionError}
-            pending={pending}
-            confirm="remove"
-            confirmLabel={t("duplicateChoiceAction")}
-            disabled={!keep}
-            onAnswer={(decision) => void answer(decision)}
-          />
-        </CardContent>
-      </Card>
+      <AuthCard
+        title={t("duplicateChoiceTitle")}
+        description={view.application_name}
+        contentClassName="space-y-6"
+      >
+        <AccountChoice accounts={view.accounts} keep={keep} onKeep={setKeep} />
+        <Answer
+          error={actionError}
+          pending={pending}
+          confirm="remove"
+          confirmLabel={t("duplicateChoiceAction")}
+          disabled={!keep}
+          onAnswer={(decision) => void answer(decision)}
+        />
+      </AuthCard>
     );
   }
 
   if (view.kind === "remove") {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("duplicateRemovalTitle")}</CardTitle>
-          <CardDescription>{view.application_name}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <ul className="grid gap-2">
-            {view.accounts.map((account) => (
-              <li
-                key={account.side}
-                className={cn(
-                  "space-y-0.5 rounded-md border p-3 text-sm",
-                  account.side === view.kept ? "border-primary bg-primary/5" : "border-border",
-                )}
-              >
-                <p className="break-all font-medium">{account.email}</p>
-                <p className="text-muted-foreground">
-                  {account.side === view.kept
-                    ? t("duplicateRemovalKept")
-                    : t("duplicateRemovalDeleted")}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <Answer
-            error={actionError}
-            pending={pending}
-            confirm="remove"
-            confirmLabel={t("duplicateRemovalAction")}
-            onAnswer={(decision) => void answer(decision)}
-          />
-        </CardContent>
-      </Card>
+      <AuthCard
+        title={t("duplicateRemovalTitle")}
+        description={view.application_name}
+        contentClassName="space-y-6"
+      >
+        <ul className="grid gap-2">
+          {view.accounts.map((account) => (
+            <li
+              key={account.side}
+              className={cn(
+                "space-y-0.5 rounded-md border p-3 text-sm",
+                account.side === view.kept ? "border-primary bg-primary/5" : "border-border",
+              )}
+            >
+              <p className="break-all font-medium">{account.email}</p>
+              <p className="text-muted-foreground">
+                {account.side === view.kept
+                  ? t("duplicateRemovalKept")
+                  : t("duplicateRemovalDeleted")}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <Answer
+          error={actionError}
+          pending={pending}
+          confirm="remove"
+          confirmLabel={t("duplicateRemovalAction")}
+          onAnswer={(decision) => void answer(decision)}
+        />
+      </AuthCard>
     );
   }
 
   const fields = view.template.filter((field) => view.answers[field.key] !== undefined);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("duplicateMergeTitle")}</CardTitle>
-        <CardDescription>
-          {view.application_name}
-          {view.submitted_at &&
-            ` · ${t("duplicateSubmittedOn", {
-              date: formatEventDate(view.submitted_at, language, "dateTime"),
-            })}`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-4">
-          {groupApplicationFields(fields, view.sections)
-            .filter((group) => group.fields.length > 0)
-            .map((group, index) => (
-              <div
-                key={group.section?.key ?? `ungrouped-${index}`}
-                className="border-border space-y-4 border-t pt-5 first:border-t-0 first:pt-0"
-              >
-                {group.section && (
-                  <p className="type-section-title text-balance">
-                    {pickText(group.section.title, language)}
-                  </p>
-                )}
-                {group.fields.map((field) =>
-                  field.kind === "file" ? (
-                    <div key={field.key} className="space-y-1.5">
-                      <p className="text-sm font-medium">{pickText(field.label, language)}</p>
-                      <p className="text-muted-foreground text-sm break-all">
-                        {String(view.answers[field.key])}
-                      </p>
-                    </div>
-                  ) : (
-                    <TemplateFieldControl
-                      key={field.key}
-                      field={field}
-                      hideHelpText
-                      value={view.answers[field.key] as FieldValue | undefined}
-                      disabled
-                      onChange={() => undefined}
-                      lang={language}
-                    />
-                  ),
-                )}
-              </div>
-            ))}
-        </div>
+    <AuthCard
+      wide
+      title={t("duplicateMergeTitle")}
+      description={
+        <>
+          <p>{view.application_name}</p>
+          {view.submitted_at && (
+            <p>
+              {t("duplicateSubmittedOn", {
+                date: formatEventDate(view.submitted_at, language, "dateTime"),
+              })}
+            </p>
+          )}
+        </>
+      }
+      contentClassName="space-y-6"
+    >
+      <div className="space-y-4">
+        {groupApplicationFields(fields, view.sections)
+          .filter((group) => group.fields.length > 0)
+          .map((group, index) => (
+            <div
+              key={group.section?.key ?? `ungrouped-${index}`}
+              className="border-border space-y-4 border-t pt-5 first:border-t-0 first:pt-0"
+            >
+              {group.section && (
+                <p className="type-section-title text-balance">
+                  {pickText(group.section.title, language)}
+                </p>
+              )}
+              {group.fields.map((field) =>
+                field.kind === "file" ? (
+                  <div key={field.key} className="space-y-1.5">
+                    <p className="text-sm font-medium">{pickText(field.label, language)}</p>
+                    <p className="text-muted-foreground text-sm break-all">
+                      {String(view.answers[field.key])}
+                    </p>
+                  </div>
+                ) : (
+                  <TemplateFieldControl
+                    key={field.key}
+                    field={field}
+                    hideHelpText
+                    value={view.answers[field.key] as FieldValue | undefined}
+                    disabled
+                    onChange={() => undefined}
+                    lang={language}
+                  />
+                ),
+              )}
+            </div>
+          ))}
+      </div>
 
-        <AccountChoice
-          accounts={view.accounts}
-          keep={keep}
-          onKeep={setKeep}
-          className="border-border border-t pt-5"
-        />
+      <AccountChoice
+        accounts={view.accounts}
+        keep={keep}
+        onKeep={setKeep}
+        className="border-border border-t pt-5"
+      />
 
-        <Answer
-          error={actionError}
-          pending={pending}
-          confirm="merge"
-          confirmLabel={t("duplicateMergeAction")}
-          disabled={!keep}
-          onAnswer={(decision) => void answer(decision)}
-        />
-      </CardContent>
-    </Card>
+      <Answer
+        error={actionError}
+        pending={pending}
+        confirm="merge"
+        confirmLabel={t("duplicateMergeAction")}
+        disabled={!keep}
+        onAnswer={(decision) => void answer(decision)}
+      />
+    </AuthCard>
   );
 }
 
@@ -373,18 +372,8 @@ function Answer({
 
 export default function DuplicateApplicationPage() {
   return (
-    <Suspense fallback={<LoadingCard />}>
+    <Suspense fallback={<AuthLoading />}>
       <DuplicateInner />
     </Suspense>
-  );
-}
-
-function LoadingCard() {
-  return (
-    <Card aria-busy="true">
-      <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-        <Spinner className="size-6" />
-      </CardContent>
-    </Card>
   );
 }

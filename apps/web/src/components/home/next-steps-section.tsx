@@ -3,7 +3,7 @@
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import type { useNextSteps } from "@/hooks/use-next-steps";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -140,7 +140,7 @@ export function NextStepsSection({
         />
       ) : null}
       {rows.length > 0 && (
-        <SectionCard title={t("homeForYou")} bodyClassName="py-1 sm:py-1">
+        <PageSection prominent title={t("homeForYou")}>
           <ul className="divide-y divide-border/60">
             {rows.map((row, index) => (
               <li
@@ -182,7 +182,7 @@ export function NextStepsSection({
               </li>
             ))}
           </ul>
-        </SectionCard>
+        </PageSection>
       )}
     </>
   );

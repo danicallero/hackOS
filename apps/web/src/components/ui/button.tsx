@@ -23,12 +23,9 @@ const buttonVariants = cva(
       size: {
         default: "h-[var(--control-height-default)] px-5 py-2 has-[>svg:first-child]:pl-4",
         xs: "h-[var(--control-height-tiny)] gap-1 px-3 text-xs has-[>svg:first-child]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-[var(--control-height-compact)] gap-1.5 px-4 has-[>svg:first-child]:pl-3.5",
         lg: "h-[var(--control-height-prominent)] px-7 has-[>svg:first-child]:pl-6",
         icon: "size-[var(--control-height-default)]",
         "icon-xs": "size-[var(--control-height-tiny)] [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-[var(--control-height-compact)]",
-        "icon-lg": "size-[var(--control-height-prominent)]",
       },
     },
     defaultVariants: {

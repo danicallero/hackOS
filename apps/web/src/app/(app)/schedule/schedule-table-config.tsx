@@ -5,8 +5,8 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-ki
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { useCallback, useEffect, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { IconButton } from "@/components/common/icon-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableHead } from "@/components/ui/table";
@@ -245,9 +245,9 @@ export function ColumnConfigPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={t("columnsAction")}>
+        <IconButton variant="outline" label={t("columnsAction")}>
           <SlidersHorizontalIcon aria-hidden="true" />
-        </Button>
+        </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-1">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

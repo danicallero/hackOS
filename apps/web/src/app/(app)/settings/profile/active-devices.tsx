@@ -10,6 +10,7 @@ import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
+import { PageRow, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -159,50 +160,52 @@ export function ActiveDevices() {
 
   return (
     <div className="space-y-3">
-      <ul className="divide-y divide-border/60 rounded-surface border">
+      <RowList>
         {ordered.map((session) => {
           const Icon = isMobile(session.userAgent) ? DeviceMobileIcon : DesktopIcon;
           const isCurrent = session.token === current;
           return (
-            <li key={session.token} className="flex items-center gap-3 px-4 py-3">
-              <Icon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {deviceName(session.userAgent) || t("unknownDevice")}
-                </p>
-                {isCurrent && <StatusBadge tone="success">{t("thisDevice")}</StatusBadge>}
-                {!isCurrent && (
-                  <p className="text-muted-foreground text-sm">
-                    {t("activeDeviceSince", {
+            <PageRow
+              key={session.token}
+              href={null}
+              leading={
+                <Icon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
+              }
+              title={deviceName(session.userAgent) || t("unknownDevice")}
+              subtitle={
+                isCurrent
+                  ? null
+                  : t("activeDeviceSince", {
                       when: formatEventDate(session.updatedAt, language, "dateTime"),
-                    })}
-                  </p>
-                )}
-              </div>
-              {!isCurrent && (
-                <IconButton
-                  variant="ghost"
-                  label={t("signOutDevice")}
-                  disabled={busy}
-                  onClick={() =>
-                    void revoke({
-                      url: "/api/auth/revoke-session",
-                      token: session.token,
-                      success: t("deviceSignedOut"),
                     })
-                  }
-                >
-                  <SignOutIcon />
-                </IconButton>
-              )}
-            </li>
+              }
+              trailing={
+                isCurrent ? (
+                  <StatusBadge tone="success">{t("thisDevice")}</StatusBadge>
+                ) : (
+                  <IconButton
+                    variant="ghost"
+                    label={t("signOutDevice")}
+                    disabled={busy}
+                    onClick={() =>
+                      void revoke({
+                        url: "/api/auth/revoke-session",
+                        token: session.token,
+                        success: t("deviceSignedOut"),
+                      })
+                    }
+                  >
+                    <SignOutIcon />
+                  </IconButton>
+                )
+              }
+            />
           );
         })}
-      </ul>
+      </RowList>
       {others.length > 0 && (
         <Button
           variant="outline"
-          size="sm"
           disabled={busy}
           onClick={() =>
             void revoke({ url: "/api/auth/revoke-other-sessions", success: t("devicesSignedOut") })

@@ -40,7 +40,6 @@ vi.mock("../schedule/sponsor-programme", () => ({ SponsorProgramme: shown("all-t
 vi.mock("../schedule/sponsor-slots-view", () => ({ SponsorScheduleTab: shown("own-talks") }));
 
 import { resetServerStateForTests } from "@/lib/server-state";
-import ChallengesRedirect from "../challenges/page";
 import MerchRedirect from "../sponsor-merch/page";
 import SponsorLogisticsLayout from "./layout";
 import SponsorLogisticsPage from "./page";
@@ -70,6 +69,21 @@ async function open(search: string) {
   };
   act(() => root.unmount());
   return result;
+}
+
+/** Where staff are sent instead of the portal (owner decision 2, H55). */
+async function redirectOf(search: string) {
+  navigation.search = search;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SponsorLogisticsLayout>{null}</SponsorLogisticsLayout>));
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  } finally {
+    act(() => root.unmount());
+  }
 }
 
 const ALL = ["sponsorMerch", "challenges", "rsvpOverviewTitle", "sponsorScheduleTab"];
@@ -115,33 +129,29 @@ describe("whose data Logistics shows (H8, H55)", () => {
     );
   });
 
-  it("shows staff every company, also when they belong to one", async () => {
+  it("sends staff to each object's home, also when they belong to a company", async () => {
     session.held = ["sponsors:manage", "logistics:stats"];
     for (const rep of [false, true]) {
       session.rep = rep;
-      expect(await open("tab=rsvp")).toMatchObject({
-        views: ALL,
-        content: 'rsvp {"scope":"all"}',
-      });
-      expect((await open("tab=schedule")).content).toBe("all-talks {}");
+      expect(await redirectOf("tab=rsvp")).toBe("/schedule?view=rsvp");
+      expect(await redirectOf("tab=schedule")).toBe("/schedule?view=talks");
+      expect(await redirectOf("tab=merch&company=4")).toBe("/enterprises?view=merch&company=4");
+      expect(await redirectOf("tab=challenges&company=4")).toBe("/challenges?company=4");
     }
   });
 
   it("keeps a member's own view where they hold no capability", async () => {
     session.rep = true;
     session.held = ["queue:admin"];
-    expect((await open("tab=challenges")).content).toBe('challenges {"scope":"all"}');
+    expect(await redirectOf("tab=challenges")).toBe("/challenges");
     expect((await open("tab=rsvp")).content).toBe(
       'rsvp {"scope":{"companies":[{"id":7,"name":"Acme"}]}}',
     );
   });
 
-  it("offers staff only the views their capabilities open", async () => {
+  it("sends staff from a view they cannot open to the first one they can", async () => {
     session.held = ["sponsors:manage"];
-    expect(await open("tab=rsvp")).toMatchObject({
-      views: ["sponsorMerch", "challenges", "sponsorScheduleTab"],
-      content: 'merch {"scope":"all"}',
-    });
+    expect(await redirectOf("tab=rsvp")).toBe("/enterprises?view=merch");
   });
 
   it("refuses everybody else", async () => {
@@ -152,27 +162,11 @@ describe("whose data Logistics shows (H8, H55)", () => {
 });
 
 describe("links into a view", () => {
-  it("applies the company once and drops it from the address", async () => {
-    session.held = ["sponsors:manage"];
-    expect((await open("tab=challenges&company=4")).content).toBe(
-      'challenges {"scope":"all","companyId":4}',
-    );
-    expect(navigation.replace).toHaveBeenCalledExactlyOnceWith(
-      "/sponsor-logistics?tab=challenges",
-      { scroll: false },
-    );
-    navigation.replace.mockReset();
-    await open("tab=challenges");
-    expect(navigation.replace).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [ChallengesRedirect, "challenges"],
-    [MerchRedirect, "merch"],
-  ])("keeps the old addresses, company included", async (Redirect, tab) => {
-    const visit = (company?: string) => Redirect({ searchParams: Promise.resolve({ company }) });
-    await expect(visit()).rejects.toThrow(new Error(`/sponsor-logistics?tab=${tab}`));
-    await expect(visit("4")).rejects.toThrow(new Error(`/sponsor-logistics?tab=${tab}&company=4`));
-    await expect(visit("x&y")).rejects.toThrow(new Error(`/sponsor-logistics?tab=${tab}`));
+  it("keeps the old merchandise address, company included", async () => {
+    const visit = (company?: string) =>
+      MerchRedirect({ searchParams: Promise.resolve({ company }) });
+    await expect(visit()).rejects.toThrow(new Error("/sponsor-logistics?tab=merch"));
+    await expect(visit("4")).rejects.toThrow(new Error("/sponsor-logistics?tab=merch&company=4"));
+    await expect(visit("x&y")).rejects.toThrow(new Error("/sponsor-logistics?tab=merch"));
   });
 });

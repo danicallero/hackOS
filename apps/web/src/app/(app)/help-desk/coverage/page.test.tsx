@@ -1,29 +1,65 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
-import type { CoverageReport } from "../model";
-import { NowSection } from "./page";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
+import CoveragePage from "./page";
 
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
-it("keeps scheduled and present totals independent when unscheduled helpers are present (H67)", async () => {
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  const report = {
-    now: { at: "2027-02-27T10:00:00Z", scheduled: 1, present: 3, available: 3, topics: [] },
-  } as unknown as CoverageReport;
-  try {
-    await act(async () => root.render(<NowSection report={report} />));
-    expect([...container.querySelectorAll("dt")].map((node) => node.textContent)).toEqual([
-      "helpDeskScheduledCount",
-      "helpDeskPresent",
-    ]);
-    expect([...container.querySelectorAll("dd")].map((node) => node.textContent)).toEqual([
-      "1",
-      "3",
-    ]);
-    expect(container.textContent).not.toContain("helpDeskNotInsideCount");
-    expect(container.textContent).not.toContain("helpDeskNotScheduledCount");
-  } finally {
-    await act(async () => root.unmount());
-  }
+const resource: {
+  error: unknown;
+  data: undefined;
+  loading: boolean;
+  stale: boolean;
+  refetch: () => void;
+} = {
+  error: null,
+  data: undefined,
+  loading: false,
+  stale: false,
+  refetch: vi.fn(),
+};
+
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
+vi.mock("@/lib/session", () => ({ useCan: () => true }));
+vi.mock("@/lib/event-time", () => ({
+  useEventTimeZone: () => "UTC",
+  useEventZoneHint: () => null,
+}));
+vi.mock("@/components/common/section-navigation", () => ({ HelpDeskSectionHeader: () => null }));
+vi.mock("../schedule-view", () => ({ useDayLabel: () => () => "" }));
+vi.mock("../shared", () => ({
+  useHelpdesk: () => resource,
+  HelpdeskLoading: () => null,
+  HelpdeskError: ({ retry }: { retry?: () => void }) => (
+    <p data-retry={retry ? "yes" : "no"}>load error</p>
+  ),
+}));
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  resource.error = null;
+});
+
+describe("coverage range errors (H67, R038)", () => {
+  it("shows a translated cause for a rejected range, never the backend text, and no Retry", async () => {
+    resource.error = new ApiError(
+      400,
+      "BAD_REQUEST",
+      "At most 500 slots; use a larger step or a shorter range",
+    );
+    await act(async () => root.render(<CoveragePage />));
+    expect(container.textContent).toContain("helpDeskCoverageTooManySlots");
+    expect(container.textContent).not.toContain("At most 500 slots");
+    expect(container.querySelector("button")).toBeNull();
+  });
 });

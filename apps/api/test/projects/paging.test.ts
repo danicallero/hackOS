@@ -105,7 +105,7 @@ async function link(repoId: number, commits: number, pulls: number) {
 
 describe("GET /api/repos filters, sort and counts (H18, H46)", () => {
   it("filters by submission status and reports counts over every other filter", async () => {
-    const [a, b, c, d] = (await seed(4)) as [number, number, number, number];
+    const [a, , c, d] = (await seed(4)) as [number, number, number, number];
     await pool.query(`UPDATE repos SET submission_status='draft' WHERE id = ANY($1)`, [[a, c]]);
     const submitted = await get("/api/repos?submission=submitted&limit=1&offset=1");
     expect(submitted.json().total).toBe(2);

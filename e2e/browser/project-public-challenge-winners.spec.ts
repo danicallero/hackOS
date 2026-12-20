@@ -61,8 +61,7 @@ test("public challenge page shows published winners only after reveal", async ({
   await expect(page.getByText("Neural Beans")).toHaveCount(0);
   revealed = true;
   await page.reload();
-  await expect(page.getByText("Neural Beans")).toBeVisible();
-  const winner = page.getByRole("link", { name: "Open project" });
+  const winner = page.getByRole("link", { name: "Neural Beans" });
   await expect(winner).toBeVisible();
   await expect(winner).toHaveAttribute("href", "/gallery/10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

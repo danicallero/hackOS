@@ -91,7 +91,9 @@ function respond(shared: boolean) {
 const sheet = (
   <ChallengesSheet
     scope="all"
-    header={(actions) => <PageHeader title="challenges" secondaryActions={actions} />}
+    header={(actions, create) => (
+      <PageHeader title="challenges" primaryAction={create} secondaryActions={actions} />
+    )}
   />
 );
 const requested = () => vi.mocked(api.get).mock.calls.map(([path]) => path);
@@ -109,6 +111,8 @@ beforeEach(() => {
   session.rep = true;
   session.manager = false;
   container = document.createElement("div");
+  // The desktop table, not the phone list.
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   document.body.append(container);
   root = createRoot(container);
 });
@@ -129,20 +133,19 @@ function opener(title: string) {
   const row = [...container.querySelectorAll("tbody tr")].find((tr) =>
     tr.textContent?.includes(title),
   )!;
-  return row.querySelector<HTMLButtonElement>('button[aria-label="sheetOpenRow"]')!;
+  return row.querySelector<HTMLElement>("td:first-child a, td:first-child button")!;
 }
 
 describe("cross-company challenges (H71)", () => {
   it("lists prize names and, once shared, other companies' challenges read-only", async () => {
     respond(true);
     await render(sheet);
-    expect(container.textContent).toContain("LaptopKeyboard");
+    expect(container.textContent).toContain("Laptop, Keyboard");
     expect(container.textContent).toContain("Rival challenge");
     expect(container.textContent).toContain("Drone");
     expect(container.textContent).toContain("Bring a charger");
     expect(container.querySelector('a[href="/challenges/1"]')).not.toBeNull();
     expect(container.querySelector('a[href="/challenges/2"]')).toBeNull();
-    expect(container.querySelector('[data-challenges-row="2"] button')).toBeNull();
     expect(container.querySelector('[aria-label="sponsorPageSettings"]')).toBeNull();
     expect(container.querySelector('[role="checkbox"]')).toBeNull();
     expect(labelled("newChallenge")).toBeUndefined();
@@ -181,9 +184,8 @@ describe("cross-company challenges (H71)", () => {
   it("opens the representative's own row in the full editor", async () => {
     respond(true);
     await render(sheet);
-    await act(async () => opener("Own challenge").click());
-    expect(push).toHaveBeenCalledWith("/challenges/1");
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(opener("Own challenge").getAttribute("href")).toBe("/challenges/1");
+    expect(opener("Rival challenge").tagName).toBe("BUTTON");
   });
 
   it("does not ask for other companies' challenges while the page is not shared", async () => {

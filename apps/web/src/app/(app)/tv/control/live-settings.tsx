@@ -44,12 +44,12 @@ function BlockToggle({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border p-4">
+    <div className="py-3">
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor={id}>{label}</Label>
         <Switch id={id} checked={checked} onCheckedChange={onChange} />
       </div>
-      {checked && children && <div className="mt-4 grid gap-3">{children}</div>}
+      {checked && children && <div className="mt-3 grid gap-3">{children}</div>}
     </div>
   );
 }
@@ -67,7 +67,7 @@ export function LiveSettings({
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="divide-y divide-border/60">
       <BlockToggle
         id={id("timer")}
         label={t("liveBlockTimer")}

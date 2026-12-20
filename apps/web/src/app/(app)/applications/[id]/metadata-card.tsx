@@ -5,16 +5,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { FormActions } from "@/components/common/form-actions";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
-import { SubmitButton } from "@/components/common/submit-button";
+import { PageSection } from "@/components/common/page-section";
 import {
   Accordion,
   AccordionContent,
@@ -188,21 +186,7 @@ export function MetadataCard({
   return (
     <Form {...rhf}>
       <form onSubmit={rhf.handleSubmit(onSubmit)}>
-        <SectionCard
-          title={t("formSettings")}
-          footerClassName="justify-start"
-          stickyFooter
-          footer={
-            <>
-              <SaveStatus
-                state={currentSaveState}
-                showIcon={!rhf.formState.isSubmitting}
-                className="mr-auto"
-              />
-              <SubmitButton pending={rhf.formState.isSubmitting}>{t("saveSettings")}</SubmitButton>
-            </>
-          }
-        >
+        <PageSection prominent title={t("formSettings")}>
           <div className="grid gap-6 lg:grid-cols-2">
             <SettingsGroup title={t("builderBasics")} defaultOpen className="lg:col-span-2">
               <div className="grid gap-4 md:grid-cols-2 md:items-start">
@@ -401,7 +385,10 @@ export function MetadataCard({
               </div>
             </SettingsGroup>
           </div>
-        </SectionCard>
+          <div className="form-action-footer">
+            <FormActions pending={rhf.formState.isSubmitting} state={currentSaveState} />
+          </div>
+        </PageSection>
       </form>
     </Form>
   );
@@ -411,14 +398,7 @@ export function ApplicationDangerZone({ onDelete }: { onDelete: () => void }) {
   const { t } = useLocale();
 
   return (
-    <SectionCard
-      variant="plain"
-      leading={
-        <WarningIcon aria-hidden="true" className="text-destructive mt-0.5 size-5 shrink-0" />
-      }
-      title={t("dangerZone")}
-      className="border-destructive/30"
-    >
+    <PageSection prominent title={t("dangerZone")}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
           <h3 className="type-subheading text-foreground">{t("deleteApplicationForm")}</h3>
@@ -436,6 +416,6 @@ export function ApplicationDangerZone({ onDelete }: { onDelete: () => void }) {
           {t("deleteApplication")}
         </Button>
       </div>
-    </SectionCard>
+    </PageSection>
   );
 }

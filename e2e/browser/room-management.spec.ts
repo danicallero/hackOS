@@ -85,7 +85,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
         );
       }
       if (entry.includes("?")) {
-        const tabs = page.getByRole("tablist", { name: "Queue operations" });
+        const tabs = page.getByRole("navigation", { name: "Queue operations" });
         expect(await tabs.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
           true,
         );
@@ -101,30 +101,29 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
       await editor.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(create).toBeFocused();
     }
+    // docs/ui-standard.md §3: the row opens the room's side panel; nothing is edited in place.
+    const opener = page.getByRole("button", { name: "North room", exact: true });
     if (test.info().project.name === "chromium" && entry.includes("?")) {
-      await expect(
-        page.getByRole("button", { name: "Edit North room", exact: true }),
-      ).toBeVisible();
+      await expect(opener).toBeVisible();
       await page.screenshot({
         path: test.info().outputPath("desktop-room-table.png"),
         animations: "disabled",
         style: "nextjs-portal { visibility: hidden }",
       });
     }
-    const search = page.getByRole("searchbox", { name: "Filter rooms", exact: true });
     if (test.info().project.name !== "mobile-chromium") {
-      const field = page.getByRole("button", { name: "Edit Room: North room", exact: true });
-      await field.click();
-      const editor = page.getByRole("textbox", { name: "Room", exact: true });
-      await expect(editor).toHaveValue("North room");
-      await editor.press("Escape");
+      await opener.click();
+      const panel = page.getByRole("dialog", { name: "North room" });
+      await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+        "North room",
+      );
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(opener).toBeFocused();
     }
-    const room = page.getByText("North room", { exact: true }).filter({ visible: true });
-    await expect(room).toBeVisible();
-    await search.fill("missing");
-    await expect(room).toHaveCount(0);
-    await search.fill("North");
-    await expect(room).toBeVisible();
+    await expect(
+      page.getByText("North room", { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${entry.replace("?", "\\?")}$`));
   });
 }
@@ -149,29 +148,9 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
     await route.fulfill({ json: { ok: true } });
   });
   await page.goto("/queue?tab=configuration");
-  const search = await page.getByRole("searchbox", { name: "Filter rooms" }).boundingBox();
-  const filter = await page.getByRole("button", { name: "Filters", exact: true }).boundingBox();
-  expect(search).not.toBeNull();
-  expect(filter).not.toBeNull();
-  expect(Math.abs(search!.y - filter!.y)).toBeLessThan(2);
-  expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
+  const opener = page.getByRole("button", { name: "North room", exact: true });
   const actions = page.getByRole("button", { name: "Actions for North room" });
-  const edit = page.getByRole("button", { name: "Edit North room", exact: true });
-  const narrow = test.info().project.name === "mobile-chromium";
-  if (narrow) {
-    await expect(edit).toHaveCount(0);
-    await actions.press("Enter");
-    const editItem = page.getByRole("menuitem", { name: "Edit North room", exact: true });
-    await expect(editItem).toBeVisible();
-    await page.screenshot({
-      path: test.info().outputPath("mobile-room-actions.png"),
-      animations: "disabled",
-      style: "nextjs-portal { visibility: hidden }",
-    });
-    await editItem.press("Enter");
-  } else {
-    await edit.press("Enter");
-  }
+  await opener.press("Enter");
   const panel = page.getByRole("dialog", { name: "North room" });
   await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("North room");
   await expect(panel.getByText("Paused", { exact: true })).toBeVisible();
@@ -181,7 +160,7 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   await expect(
     page.getByText("Second floor", { exact: true }).filter({ visible: true }),
   ).toBeVisible();
-  await expect(narrow ? actions : edit).toBeFocused();
+  await expect(opener).toBeFocused();
 
   await actions.click();
   await page.getByRole("menuitem", { name: "Delete room" }).click();

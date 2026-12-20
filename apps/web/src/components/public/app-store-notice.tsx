@@ -34,12 +34,11 @@ export function AppStoreNotice() {
     <aside className="bg-secondary border-b">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:px-6">
         <p className="min-w-0 flex-1 text-pretty text-sm">{t("appStoreNotice")}</p>
-        <Button size="sm" asChild>
+        <Button asChild>
           <a href={IOS_APP_STORE_URL}>{t("openAppStore")}</a>
         </Button>
         <IconButton
           label={t("dismiss")}
-          size="icon-lg"
           variant="ghost"
           onClick={() => {
             window.sessionStorage.setItem(DISMISSED_KEY, "true");

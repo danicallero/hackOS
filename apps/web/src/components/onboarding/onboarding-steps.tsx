@@ -47,7 +47,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
-import { companyHome, type OnboardingState, readOnboarding } from "@/lib/onboarding";
+import { companyHome, type OnboardingState, readOnboarding, stillOpen } from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
 import type { Me } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -191,6 +191,7 @@ export function MentorStep(props: StepProps) {
   const published = props.status === "completed";
   const [phase, setPhase] = useState<"ask" | "what" | "when">(published ? "what" : "ask");
   const [answer, setAnswer] = useState<"mentor" | "decline" | null>(null);
+  const canDecline = props.allowed.includes("decline");
   // Only the last button is the opt-in: leaving through a marker keeps the edits unpublished.
   const [publishing, setPublishing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -227,16 +228,16 @@ export function MentorStep(props: StepProps) {
           >
             {t("onboardingMentorQuestion")}
           </h2>
-          <ChoiceGroup labelledBy="onboarding-mentor-question" className="space-y-3">
-            <ChoiceCard
-              icon={HandHeartIcon}
-              title={t("onboardingMentorYes")}
-              body={t("onboardingMentorYesBody")}
-              checked={answer === "mentor"}
-              disabled={props.pending}
-              onSelect={() => setAnswer("mentor")}
-            />
-            {props.allowed.includes("decline") && (
+          {canDecline ? (
+            <ChoiceGroup labelledBy="onboarding-mentor-question" className="space-y-3">
+              <ChoiceCard
+                icon={HandHeartIcon}
+                title={t("onboardingMentorYes")}
+                body={t("onboardingMentorYesBody")}
+                checked={answer === "mentor"}
+                disabled={props.pending}
+                onSelect={() => setAnswer("mentor")}
+              />
               <ChoiceCard
                 icon={ProhibitIcon}
                 title={t("onboardingNotTechnical")}
@@ -245,15 +246,25 @@ export function MentorStep(props: StepProps) {
                 disabled={props.pending}
                 onSelect={() => setAnswer("decline")}
               />
-            )}
-          </ChoiceGroup>
+            </ChoiceGroup>
+          ) : (
+            <p className="text-muted-foreground max-w-prose text-pretty">
+              {t("onboardingMentorYesBody")}
+            </p>
+          )}
           <JourneyDock
             pending={props.pending}
-            primary={{
-              label: t("onboardingContinue"),
-              disabled: !answer,
-              onClick: () => (answer === "decline" ? props.decide("decline") : setPhase("what")),
-            }}
+            primary={
+              canDecline
+                ? {
+                    label: t("onboardingContinue"),
+                    disabled: !answer,
+                    onClick: () =>
+                      answer === "decline" ? props.decide("decline") : setPhase("what"),
+                  }
+                : // A choice with one option is that option's action, not a card to pick first.
+                  { label: t("onboardingMentorYes"), onClick: () => setPhase("what") }
+            }
           />
         </section>
       )}
@@ -467,7 +478,7 @@ export function StoreLinks({ className }: { className?: string }) {
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
         </a>
       ))}
-      <Button asChild variant="link" size="sm">
+      <Button asChild variant="link">
         <a href={APP_STORE_LINKS.apk}>
           <GithubLogoIcon aria-hidden="true" />
           {t("onboardingDownloadApk")}
@@ -481,17 +492,14 @@ export function StoreLinks({ className }: { className?: string }) {
 export function GetTheApp() {
   const { t } = useLocale();
   return (
-    <section
-      aria-labelledby="onboarding-app"
-      className="flex flex-col items-center justify-center gap-4 p-6 text-center"
-    >
+    <section aria-labelledby="onboarding-app" className="flex flex-col gap-4 p-6">
       <div className="space-y-1">
         <h2 id="onboarding-app" className="type-section-title">
           {t("onboardingGetApp")}
         </h2>
         <p className="text-muted-foreground text-sm text-pretty">{t("onboardingGetAppBody")}</p>
       </div>
-      <StoreLinks className="justify-center" />
+      <StoreLinks />
     </section>
   );
 }
@@ -510,20 +518,10 @@ export function CompletionStep({
   const showPass = me?.hasEventAccess && !isPureApplicant && Boolean(ticket.data?.ticketToken);
   // A representative's own work (challenge, talk, merch) is on their company's page (H73).
   const company = companyHome(me, state.companies);
-  const open = state.steps.filter(
-    (step) =>
-      step.step !== "completion" &&
-      step.step !== "welcome" &&
-      (step.status === "pending" || step.status === "deferred" || step.status === "skipped"),
-  );
+  const open = stillOpen(state);
   return (
     <div className="space-y-6">
-      {open.length === 0 && (
-        <>
-          <Confetti />
-          <p className="text-lg text-pretty">{t("onboardingCompletionBody")}</p>
-        </>
-      )}
+      {open.length === 0 && <Confetti />}
       <div
         className={cn(
           "journey-card divide-border grid divide-y p-0",
@@ -531,10 +529,7 @@ export function CompletionStep({
         )}
       >
         {showPass && ticket.data?.ticketToken && (
-          <section
-            aria-labelledby="onboarding-wallet"
-            className="flex flex-col items-center gap-4 p-6"
-          >
+          <section aria-labelledby="onboarding-wallet" className="flex flex-col gap-4 p-6">
             <h2 id="onboarding-wallet" className="type-section-title">
               {t("entranceTicket")}
             </h2>
@@ -545,7 +540,7 @@ export function CompletionStep({
               showLabel={false}
               showValue={false}
             />
-            <WalletButtons purpose="ticket" className="justify-center" />
+            <WalletButtons purpose="ticket" />
           </section>
         )}
         <GetTheApp />
@@ -558,12 +553,7 @@ export function CompletionStep({
           <ul className="flex flex-wrap gap-2">
             {open.map((step) => (
               <li key={step.step}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onOpenStep(step.step)}
-                >
+                <Button type="button" variant="outline" onClick={() => onOpenStep(step.step)}>
                   {t(STEP_TITLES[step.step])}
                   <ArrowRightIcon aria-hidden="true" />
                 </Button>

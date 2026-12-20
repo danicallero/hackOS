@@ -2,6 +2,7 @@
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useEffect, useId, useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,15 +59,9 @@ export function ScoreSelection({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={t("selectByScore")}
-          title={t("selectByScore")}
-          disabled={disabled}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-6 max-md:size-9 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-50"
-        >
+        <IconButton variant="ghost" label={t("selectByScore")} disabled={disabled}>
           <CaretDownIcon aria-hidden="true" className="size-3.5" />
-        </button>
+        </IconButton>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={t("selectByScore")}>
         <form

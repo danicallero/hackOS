@@ -8,7 +8,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import type { FilterDefinition } from "@/components/common/filter-menu";
-import { IconButton } from "@/components/common/icon-button";
 import { PageInstructions } from "@/components/common/page-instructions";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
@@ -33,7 +32,7 @@ export function MerchSheet({
 }: {
   scope: SheetScope;
   companyId?: number;
-  header?: (actions: React.ReactNode) => React.ReactNode;
+  header?: (actions: React.ReactNode, create: React.ReactNode) => React.ReactNode;
 }) {
   const { t } = useLocale();
   const me = useMe();
@@ -75,7 +74,7 @@ export function MerchSheet({
   if (!canView)
     return (
       <>
-        {header?.(null)}
+        {header?.(null, null)}
         <AccessDenied ask={t("sponsorMerch")} />
       </>
     );
@@ -146,7 +145,6 @@ export function MerchSheet({
   return (
     <SponsorSheet<Item, Draft>
       id="merch"
-      stack="3xl"
       failure={
         loadError ? (
           <ContextualError
@@ -201,20 +199,20 @@ export function MerchSheet({
       writable={(row) => writableIds.has(row.enterpriseId)}
       rowName={(row) => row.item}
       rowActions={(row) =>
-        writableIds.has(row.enterpriseId) && (
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            className="text-destructive"
-            label={t("merchDeleteNamed", { item: row.item })}
-            onClick={() => {
-              setDeleteError(null);
-              setDeleting(row);
-            }}
-          >
-            <TrashIcon className="size-4" aria-hidden="true" />
-          </IconButton>
-        )
+        writableIds.has(row.enterpriseId)
+          ? [
+              {
+                id: "delete",
+                label: t("merchDelete"),
+                icon: <TrashIcon aria-hidden="true" />,
+                destructive: true,
+                onSelect: () => {
+                  setDeleteError(null);
+                  setDeleting(row);
+                },
+              },
+            ]
+          : []
       }
       add={{
         label: t("merchAdd"),
@@ -230,7 +228,6 @@ export function MerchSheet({
         create,
         errorMessage: t("merchSaveError"),
         errorTitle: (draft) => draft.item.trim(),
-        insertLabel: (company) => t("merchAddFor", { company }),
       }}
     >
       <AlertModal

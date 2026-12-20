@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -358,13 +358,14 @@ function PersonalDetailsForm({
             primary={{ label: submitLabel, form: formId, disabled: !ready }}
           />
         ) : (
-          <div className="mt-6">
-            <FormActions
-              pending={form.formState.isSubmitting}
-              disabled={!isDirty}
-              state={saveError ? "error" : isDirty ? "unsaved" : "saved"}
-            />
-          </div>
+          <ContextualSaveBar
+            dirty={isDirty}
+            pending={form.formState.isSubmitting}
+            onDiscard={() => {
+              setSaveError(null);
+              form.reset();
+            }}
+          />
         )}
       </form>
     </Form>

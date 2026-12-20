@@ -15,6 +15,7 @@ import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
+import { useRef } from "react";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { APP_STORE_LINKS } from "@/components/onboarding/onboarding-steps";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSidebar } from "@/components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEditions, useViewedEditionKey } from "@/hooks/use-editions";
+import { useIsTruncated } from "@/hooks/use-is-truncated";
 import { signOut } from "@/lib/auth-client";
 import { languageName, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -46,7 +49,9 @@ export function UserMenu({ className }: { className?: string }) {
   const { me, refresh } = useSessionContext();
   const { language, setLanguage, t } = useLocale();
   const { setTheme, theme } = useTheme();
-  const { state: sidebarState } = useSidebar();
+  const { state: sidebarState, isMobile } = useSidebar();
+  const identityRef = useRef<HTMLSpanElement>(null);
+  const identityTruncated = useIsTruncated(identityRef, `${me?.name ?? ""}${me?.email ?? ""}`);
   const { editions, current: currentKey } = useEditions();
   const viewedKey = useViewedEditionKey();
   if (!me) return null;
@@ -59,36 +64,50 @@ export function UserMenu({ className }: { className?: string }) {
     await refresh();
   }
 
+  // The full identity is shown on hover only where the row hides part of it.
+  const identityHidden = identityTruncated || (sidebarState === "collapsed" && !isMobile);
+
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={me.name ? `${me.name} ${me.email}` : me.email}
-          className={cn(
-            "h-auto min-h-[var(--control-height-default)] flex-1 justify-start gap-2 px-2 py-1 text-left group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
-            className,
-          )}
-        >
-          <UserAvatar
-            userId={me.id}
-            decorative
-            name={displayName}
-            image={me.image}
-            className="size-7 group-data-[collapsible=icon]:size-6"
-          />
-          <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <span className="block truncate text-sm font-medium">{me.name || me.email}</span>
-            {me.name && (
-              <>
-                {" "}
-                <span className="text-muted-foreground block truncate text-xs">{me.email}</span>
-              </>
-            )}
-          </span>
-        </Button>
-      </DropdownMenuTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              className={cn(
+                "flex-1 justify-start gap-2 px-2 py-1 text-left group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
+                className,
+              )}
+            >
+              <UserAvatar
+                userId={me.id}
+                decorative
+                name={displayName}
+                image={me.image}
+                className="size-7 group-data-[collapsible=icon]:size-6"
+              />
+              <span
+                ref={identityRef}
+                className="min-w-0 flex-1 group-data-[collapsible=icon]:sr-only"
+              >
+                <span className="block truncate text-sm font-medium">{me.name || me.email}</span>
+                {me.name && (
+                  <>
+                    {" "}
+                    <span className="text-muted-foreground block truncate text-xs">{me.email}</span>
+                  </>
+                )}
+              </span>
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        {identityHidden && (
+          <TooltipContent side="right" className="flex flex-col">
+            {me.name && <span>{displayName}</span>}
+            <span>{me.email}</span>
+          </TooltipContent>
+        )}
+      </Tooltip>
       <DropdownMenuContent align="end" sideOffset={8} className="ml-2 w-56">
         <DropdownMenuLabel className="flex items-center gap-3">
           {

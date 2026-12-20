@@ -16,12 +16,13 @@ represents in the viewed edition by name (empty for nobody). On the web:
 
 - `/enterprises` opens the company directly for a representative of one, and
   lists the companies for a representative of several (`my-enterprises.tsx`).
-  The sidebar entry is **My company** only for exactly one
-  (`soleSponsorEnterpriseId`).
+  The sidebar entry sits after Home either way: **My company** for exactly one
+  (`soleSponsorEnterpriseId`), **My enterprises** for several.
 - In Logistics, Merchandising and Challenges show every company the person
   represents as its own editable group, with the company column naming each
   row's owner and a company picker on new rows. RSVP lists each company's
-  members under its name. Talks acts for one company at a time: the Logistics
+  members under its name; a cell shows only a given answer (unanswered and not
+  asked are blank), and the totals row names each answer with its count. Talks acts for one company at a time: the Logistics
   page picks it in the header and passes it to `SponsorScheduleTab` as
   `company`, with the person's other companies as `siblings`; the booking panel
   names the company, and an hour a sibling holds shows that company's name and
@@ -74,8 +75,8 @@ company, with inline editors for short values, a labelled detail view per row an
 quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
 organisation or `{ companies }`, the companies the person represents, which
-makes only those companies' rows editable. A host passes `header` to put the instructions, history, settings gear
-and add button in its heading (without it they sit in the toolbar). Everyone
+makes only those companies' rows editable. A host passes `header` to put the instructions, history and settings gear
+(secondary actions) and the add button (primary action) in its heading (without it they sit in the toolbar). Everyone
 uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
 (`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside
 the title. `?company=<id>` opens either sheet filtered by a company, linked from

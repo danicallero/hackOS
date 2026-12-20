@@ -94,7 +94,6 @@ export function MarkdownField({
             <IconButton
               key={key}
               label={t(key)}
-              size="icon-sm"
               variant="ghost"
               disabled={preview}
               onClick={() => apply(edit(value, selection()))}
@@ -108,7 +107,6 @@ export function MarkdownField({
             <Button
               key={String(mode)}
               type="button"
-              size="sm"
               variant={preview === mode ? "secondary" : "ghost"}
               aria-pressed={preview === mode}
               onClick={() => setPreview(mode)}

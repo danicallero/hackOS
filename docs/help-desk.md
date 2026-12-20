@@ -213,7 +213,7 @@ claimer, plus a payload-free `domain:helpdesk` refresh.
 
 `GET /api/helpdesk/coverage` counts listed helpers (mentor, sponsor and staff
 alike) scheduled in each slot of the range (default: the event window), by
-kind and by category. For the current moment it separates `scheduled`, `present`
+kind and by category. Default windows widen the requested step to keep at most 500 slots, and the response reports the effective step; explicit ranges over the limit return 400. For the current moment it separates `scheduled`, `present`
 (H24) and `available` (actual presence, independent of schedule), per category too, and lists categories of open
 requests that no available helper covers.
 

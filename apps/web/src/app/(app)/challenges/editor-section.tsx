@@ -1,10 +1,7 @@
 import { InfoHint } from "@/components/common/info-hint";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 
-/**
- * One block of the challenge editor and its creation form (H44): a named open
- * section, as in Profile and account. The tab draws the hairlines between them.
- */
+/** One block of the challenge editor and its creation form (H44), as in Profile and account. */
 export function EditorSection({
   title,
   hint,
@@ -19,17 +16,22 @@ export function EditorSection({
   children: React.ReactNode;
 }) {
   return (
-    // The wrapper takes the tab's hairline; a plain SectionCard has no border to draw it on.
-    <div className="py-8 first:pt-6">
-      <SectionCard
-        variant="plain"
+    <div className="py-6 first:pt-4">
+      <PageSection
+        prominent
         title={title}
-        state={hint ? <InfoHint label={title}>{hint}</InfoHint> : undefined}
-        description={description}
-        action={action}
+        action={
+          hint || action ? (
+            <>
+              {hint && <InfoHint label={title}>{hint}</InfoHint>}
+              {action}
+            </>
+          ) : undefined
+        }
       >
-        {children}
-      </SectionCard>
+        {description && <p className="text-muted-foreground text-pretty text-sm">{description}</p>}
+        <div className="space-y-(--space-within-section)">{children}</div>
+      </PageSection>
     </div>
   );
 }

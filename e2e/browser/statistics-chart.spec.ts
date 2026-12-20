@@ -41,30 +41,41 @@ test("statistics legends show counts and follow the active theme", async ({ page
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").click();
   const chart = page.getByRole("img", { name: "T-shirt size distribution", exact: true });
+  const options = page.getByRole("button", {
+    name: "Options for “T-shirt size distribution”",
+    exact: true,
+  });
   // Bars are named on their axis; the legend belongs to the share view.
-  await page
-    .getByRole("group", { name: /T-shirt size distribution/ })
-    .getByRole("button", { name: "Pie", exact: true })
-    .click();
+  await options.click();
+  await page.getByRole("menuitemradio", { name: "Pie", exact: true }).click();
   const legend = chart.locator("svg text").filter({ hasText: /^M$/ }).last();
   await expect(legend).toBeVisible();
-  const dataView = chart.locator("../..").locator("details");
-  const summary = dataView.locator("summary");
-  await summary.focus();
+  await expect(page.getByRole("list", { name: "T-shirt size distribution" })).toContainText(
+    "M: 10",
+  );
+  // The panel menu is the keyboard route to the legend's series.
+  const mediumFilter = page.getByRole("menuitemcheckbox", { name: "M", exact: true });
+  await options.focus();
   await page.keyboard.press("Enter");
-  await expect(dataView).toHaveAttribute("open", "");
-  await expect(dataView.getByRole("list")).toContainText("M: 10");
-  const mediumFilter = dataView.getByRole("checkbox", { name: "M", exact: true });
   await mediumFilter.focus();
   await page.keyboard.press("Space");
   await expect(mediumFilter).not.toBeChecked();
   await page.keyboard.press("Space");
   await expect(mediumFilter).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(mediumFilter).toHaveCount(0);
+  const mediumShown = async () => {
+    await options.click();
+    const checked = await mediumFilter.isChecked();
+    await page.keyboard.press("Escape");
+    await expect(mediumFilter).toHaveCount(0);
+    return checked;
+  };
   // ECharts re-animates after each toggle and can miss a click that lands mid-transition;
-  // click only while the checkbox is not yet in the target state, so a retry never overshoots.
+  // click only while the series is not yet in the target state, so a retry never overshoots.
   const clickLegendUntil = async (checked: boolean) =>
     expect(async () => {
-      if ((await mediumFilter.isChecked()) !== checked) {
+      if ((await mediumShown()) !== checked) {
         const [x, y] = await legend.evaluate((element) => {
           const text = element as SVGGraphicsElement;
           const box = text.getBBox();
@@ -77,7 +88,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
         });
         await page.mouse.click(x, y);
       }
-      expect(await mediumFilter.isChecked()).toBe(checked);
+      expect(await mediumShown()).toBe(checked);
     }).toPass({ intervals: [750, 1000, 1500], timeout: 10_000 });
   await clickLegendUntil(false);
   await clickLegendUntil(true);
@@ -171,11 +182,9 @@ test("application time series show accumulated totals and daily increments", asy
   await page.goto("/logistics/stats?tab=before");
   const chart = page.getByRole("img", { name: "Applications over time", exact: true });
   await expect(chart.locator("svg")).toBeVisible();
-  const details = chart.locator("../..").locator("details");
-  await details.locator("summary").click();
-  await expect(details.getByRole("list")).toContainText("2 Nov: 100+0");
-  await expect(details.getByRole("list")).toContainText("4 Nov: 170+25");
-  await details.locator("summary").click();
+  const values = page.getByRole("list", { name: "Applications over time" });
+  await expect(values).toContainText("2 Nov: 100 (+0)");
+  await expect(values).toContainText("4 Nov: 170 (+25)");
   const box = await chart.boundingBox();
   if (!box) throw new Error("Missing chart bounds");
   await page.mouse.move(box.x + box.width * 0.66, box.y + 100);

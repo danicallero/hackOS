@@ -1,7 +1,7 @@
 import { expect, shellUser, test } from "./fixtures";
 
-// H44, H63: shared profiles retain their origin and show private photos behind the hero.
-test("company representative photo hero and return navigation", async ({ page }, info) => {
+// H44, H63: shared profiles retain their origin across person and company records.
+test("company representative profile and return navigation", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -70,12 +70,7 @@ test("company representative photo hero and return navigation", async ({ page },
   await page.getByRole("link", { name: "Ana Pérez" }).click();
   await expect(page).toHaveURL(/people\/42\?company=7/);
   const back = page.locator("[data-back-link]");
-  await expect(back).toHaveText("GPUL");
-  // H48: the photo itself, blurred behind the hero (the avatar's own request).
-  await expect(page.locator("[data-hero-ambient] img[data-active]")).toHaveAttribute(
-    "src",
-    /\/api\/users\/42\/photo/,
-  );
+  await expect(back).toHaveAttribute("title", "GPUL");
   await page.screenshot({ path: info.outputPath("person-company.png"), fullPage: true });
   await back.click();
   await expect(page).toHaveURL(/companies\/7$/);
@@ -83,13 +78,13 @@ test("company representative photo hero and return navigation", async ({ page },
   await expect(page.locator("[data-back-link]")).toHaveAttribute("href", "/people");
   await page.getByRole("link", { name: "GPUL", exact: true }).click();
   await expect(page).toHaveURL(/companies\/7$/);
-  await expect(back).toHaveText("Ana Pérez");
+  await expect(back).toHaveAttribute("title", "Ana Pérez");
   await expect(back).toHaveAttribute("href", "/people/42");
   await page.getByRole("link", { name: "Ana Pérez", exact: true }).click();
-  await expect(back).toHaveText("GPUL");
+  await expect(back).toHaveAttribute("title", "GPUL");
   await back.click();
   await expect(page).toHaveURL(/companies\/7$/);
-  await expect(back).toHaveText("Ana Pérez");
+  await expect(back).toHaveAttribute("title", "Ana Pérez");
   await page.screenshot({ path: info.outputPath("company-from-person.png"), fullPage: true });
   await back.click();
   await expect(page).toHaveURL(/people\/42$/);
@@ -129,10 +124,8 @@ test("company representative photo hero and return navigation", async ({ page },
   await expect(role).toBeVisible();
   // The helper's company opens its page, as on every other profile (H63).
   await expect(page.locator('a[href="/companies/7"]')).toBeVisible();
-  const backBox = await page.locator("[data-back-link]").boundingBox();
-  const roleBox = await role.boundingBox();
-  expect(Math.abs((backBox?.y ?? 0) - (roleBox?.y ?? 0))).toBeLessThan(10);
-  expect(roleBox?.x).toBeGreaterThan((backBox?.x ?? 0) + (backBox?.width ?? 0));
+  // The visible role is one of the person's properties, beside the main column (H48).
+  await expect(page.locator("aside").getByText("Organizer", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("helper-role.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("helper-role-narrow.png"), fullPage: true });

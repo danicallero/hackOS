@@ -105,7 +105,6 @@ export function CookieNotice() {
           label={t("dismissCookieNotice")}
           className="text-muted-foreground hover:bg-accent hover:text-accent-foreground col-start-2 row-start-1 shrink-0 sm:col-start-3"
           onClick={dismiss}
-          size="icon-lg"
           type="button"
           variant="ghost"
         >

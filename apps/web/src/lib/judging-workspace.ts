@@ -81,12 +81,15 @@ export function workspaceAccess({
   judge,
   admin,
   exportData,
+  manageChallenges = false,
   isEnterpriseJudge = false,
 }: {
   operate: boolean;
   judge: boolean;
   admin: boolean;
   exportData: boolean;
+  /** sponsors:manage or challenges:manage, which list every challenge with queue:admin. */
+  manageChallenges?: boolean;
   isEnterpriseJudge?: boolean;
 }) {
   const canJudge = judge || isEnterpriseJudge;
@@ -98,6 +101,8 @@ export function workspaceAccess({
     // Mirrors the pause/resume route guard (H35, #1675).
     canPause: operate || canJudge || admin,
     canExport: exportData,
+    // Mirrors GET /api/challenges: a judge with neither gets a 403 there (H44).
+    canListChallenges: admin || manageChallenges || isEnterpriseJudge,
   };
 }
 

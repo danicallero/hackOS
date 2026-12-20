@@ -75,15 +75,13 @@ export function CredentialFields<T extends FieldValues>({
         readOnly={emailLocked}
         hint={emailHint}
       />
-      <div className="grid items-start gap-3 sm:grid-cols-2">
-        <AuthPasswordField
-          control={fields}
-          name="password"
-          label={t("password")}
-          hint={t("atLeastEight")}
-        />
-        <AuthPasswordField control={fields} name="confirmPassword" label={t("confirmPassword")} />
-      </div>
+      <AuthPasswordField
+        control={fields}
+        name="password"
+        label={t("password")}
+        hint={t("atLeastEight")}
+      />
+      <AuthPasswordField control={fields} name="confirmPassword" label={t("confirmPassword")} />
     </>
   );
 }

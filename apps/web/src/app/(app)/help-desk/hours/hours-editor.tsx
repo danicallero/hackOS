@@ -1,4 +1,5 @@
 "use client";
+
 import {
   type AvailabilityInterval,
   type HelpdeskSchedule,
@@ -7,7 +8,8 @@ import {
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SwitchRow } from "@/components/profile/public-profile-form";
+import { EmptyState } from "@/components/common/empty-state";
+import { SwitchRow } from "@/components/common/form-rows";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -77,64 +79,67 @@ export function HoursEditor({
       })
     : null;
   return (
-    <div className="space-y-3">
-      <SwitchRow
-        checked={schedule.eventAccessOnly}
-        disabled={pending}
-        onChange={(only) => void replace(schedule.windows, only)}
-        label={t("helpDeskEventAccessOnly")}
-      />
-      <div className="flex min-h-(--control-height-compact) items-center justify-between gap-3">
-        <p className="text-sm">
-          <span className="font-medium">{status}</span>
-          {schedule.configured && change ? (
-            <span className="text-muted-foreground"> · {change}</span>
-          ) : null}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={pending || schedule.windows.length >= MAX_AVAILABILITY_INTERVALS}
-          onClick={() => {
-            setError(null);
-            setDialog({ editing: null });
-          }}
-        >
-          <PlusIcon aria-hidden="true" />
-          {t("helpDeskHoursAdd")}
-        </Button>
+    <div className="space-y-6">
+      {/* A single setting: it applies at once (docs/ui-standard.md §4). */}
+      <div>
+        <SwitchRow
+          id="helpdesk-event-access-only"
+          label={t("helpDeskEventAccessOnly")}
+          checked={schedule.eventAccessOnly}
+          disabled={pending}
+          onCheckedChange={(only) => void replace(schedule.windows, only)}
+        />
       </div>
-      <AvailabilityTimeline
-        label={t("helpDeskHours")}
-        intervals={optimistic ?? schedule.windows}
-        days={days}
-        maxDurationMs={null}
-        disabled={pending}
-        onCreate={(window) => {
-          if (!pending) void replace(mergeInterval(schedule.windows, window));
-        }}
-        onChange={(window, next) => {
-          if (!pending)
-            void replace(
-              mergeInterval(
-                schedule.windows.filter((item) => item.startsAt !== window.startsAt),
-                next,
-              ),
-            );
-        }}
-        onAddDay={(day) => {
-          setError(null);
-          setDialog({ editing: null, suggested: intervalFrom(day, "09:00", "17:00", zone) });
-        }}
-        onEdit={(window) => {
-          setError(null);
-          setDialog({ editing: window });
-        }}
-      />
-      {!schedule.windows.length ? (
-        <p className="text-muted-foreground text-sm text-pretty">{t("helpDeskHoursEmpty")}</p>
-      ) : null}
+      <div className="space-y-3 border-t pt-6">
+        <div className="flex min-h-(--control-height-compact) items-center justify-between gap-3">
+          <p className="text-sm">
+            <span className="block font-medium">{status}</span>
+            {schedule.configured && change ? (
+              <span className="block text-muted-foreground">{change}</span>
+            ) : null}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending || schedule.windows.length >= MAX_AVAILABILITY_INTERVALS}
+            onClick={() => {
+              setError(null);
+              setDialog({ editing: null });
+            }}
+          >
+            <PlusIcon aria-hidden="true" />
+            {t("helpDeskHoursAdd")}
+          </Button>
+        </div>
+        <AvailabilityTimeline
+          label={t("helpDeskHours")}
+          intervals={optimistic ?? schedule.windows}
+          days={days}
+          maxDurationMs={null}
+          disabled={pending}
+          onCreate={(window) => {
+            if (!pending) void replace(mergeInterval(schedule.windows, window));
+          }}
+          onChange={(window, next) => {
+            if (!pending)
+              void replace(
+                mergeInterval(
+                  schedule.windows.filter((item) => item.startsAt !== window.startsAt),
+                  next,
+                ),
+              );
+          }}
+          onAddDay={(day) => {
+            setError(null);
+            setDialog({ editing: null, suggested: intervalFrom(day, "09:00", "17:00", zone) });
+          }}
+          onEdit={(window) => {
+            setError(null);
+            setDialog({ editing: window });
+          }}
+        />
+        {!schedule.windows.length ? <EmptyState inline title={t("helpDeskHoursEmpty")} /> : null}
+      </div>
       {error && !dialog ? (
         <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />
       ) : null}

@@ -186,9 +186,9 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
   // On narrow viewports the navigation is an off-canvas sheet behind the toggle.
   if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
-  await page.getByRole("link", { name: "Users", exact: true }).click();
+  await page.getByRole("link", { name: "Directory", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
-  await expect(page.getByRole("heading", { name: "Users", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
   expect(queryCount).toBeGreaterThan(0);
   expect(retiredRequests).toEqual([]);
   expect(errors).toEqual([]);
@@ -250,7 +250,7 @@ for (const isSponsorRep of [false, true]) {
     });
     await page.goto("/users/20?tab=overview");
     await expect(page.getByRole("heading", { name: "Ada Applicant", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Profile details", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Profile details", exact: true })).toBeVisible();
     // H13/#933: dev Strict Mode can replay the fetch effect. Eligibility is
     // proved by rendered data for sponsors and no request for non-sponsors.
     if (isSponsorRep) {
@@ -262,20 +262,21 @@ for (const isSponsorRep of [false, true]) {
   });
 }
 
-// H8, #935: a slow profile read must not hold up switching between staff tabs.
-test("staff tabs stay responsive when the public profile stalls", async ({ page }, info) => {
+// H8, #935: a slow profile read must not hold up switching between a person's views.
+test("staff views stay responsive when the public profile stalls", async ({ page }, info) => {
   await page.clock.install();
-  let releaseProfile = () => {};
-  const pendingProfile = new Promise<void>((resolve) => {
-    releaseProfile = resolve;
-  });
-  const tabRouteRequests: string[] = [];
+  const viewRouteRequests: string[] = [];
   await page.route("**/users/20?*", (route) => {
-    if (route.request().headers().rsc === "1") {
-      tabRouteRequests.push(route.request().url());
+    const headers = route.request().headers();
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) {
+      viewRouteRequests.push(route.request().url());
       return route.abort();
     }
     return route.continue();
+  });
+  let releaseProfile = () => {};
+  const pendingProfile = new Promise<void>((resolve) => {
+    releaseProfile = resolve;
   });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -307,11 +308,12 @@ test("staff tabs stay responsive when the public profile stalls", async ({ page 
   });
   try {
     await page.goto("/users/20?tab=overview#profile");
+    const views = page.getByRole("navigation", { name: "Profile sections" });
     const profileRequest = page.waitForRequest("**/api/users/20/public-profile");
-    const profile = page.getByRole("tab", { name: "Public profile" });
+    const profile = views.getByRole("link", { name: "Public profile" });
     await profile.click();
     await profileRequest;
-    await expect(profile).toHaveAttribute("aria-selected", "true");
+    await expect(profile).toHaveAttribute("aria-current", "page");
     await expect(page).toHaveURL(/tab=public-profile#profile$/);
     await page.clock.runFor(12_100);
     await expect(page.getByText("The request timed out. Try again.")).toBeVisible();
@@ -321,10 +323,10 @@ test("staff tabs stay responsive when the public profile stalls", async ({ page 
     const retry = page.waitForRequest("**/api/users/20/public-profile");
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await retry;
-    await page.getByRole("tab", { name: "Overview" }).click();
-    await expect(page.getByRole("heading", { name: "Profile details", exact: true })).toBeVisible();
+    await views.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { name: "Staff notes", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/tab=overview#profile$/);
-    expect(tabRouteRequests).toEqual([]);
+    expect(viewRouteRequests).toEqual([]);
   } finally {
     releaseProfile();
   }

@@ -3,8 +3,8 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,22 +14,20 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { ClaimLimitDialog } from "./claim-limit-dialog";
-import { type ScheduleView, ScheduleViewSwitch } from "./schedule-calendar-controls";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
 import type { TableConfig } from "./schedule-table-config";
 
-/** Title, view switch and page actions on one row, so the programme starts higher (H59, H70). */
+/** Title and page actions on one row, so the programme starts higher (H59, H70). */
 export function ScheduleHeader({
-  view,
-  onViewChange,
   canEdit,
   onCreate,
   items,
   config,
+  nav,
 }: {
-  view: ScheduleView;
-  onViewChange: (view: ScheduleView) => void;
+  nav: React.ReactNode;
   canEdit: boolean;
   onCreate: () => void;
   /** The rows currently shown, which is what the export holds. */
@@ -39,13 +37,14 @@ export function ScheduleHeader({
   const { t } = useLocale();
   const isMobile = useIsMobile();
   const [dialog, setDialog] = useState<"claimLimit" | "export" | null>(null);
+  const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const overflow = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="outline" aria-label={t("moreActions")}>
+        <IconButton variant="outline" label={t("moreActions")}>
           <DotsThreeIcon aria-hidden="true" />
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {canEdit && (
@@ -60,35 +59,37 @@ export function ScheduleHeader({
     </DropdownMenu>
   );
   const create = canEdit && (
-    <Button size={isMobile ? "icon" : "default"} aria-label={t("newItem")} onClick={onCreate}>
+    <IconButton size={isMobile ? "icon" : "default"} label={t("newItem")} onClick={onCreate}>
       <PlusIcon aria-hidden="true" className="size-4" />
       {!isMobile && t("newItem")}
-    </Button>
+    </IconButton>
   );
 
   return (
     <>
       <PageHeader
-        title={t("manageSchedule")}
-        nav={<ScheduleViewSwitch view={view} onChange={onViewChange} />}
+        title={t("workspaceProgramme")}
+        nav={nav}
         mobileAction={
           <div className="flex gap-2">
             {create}
             {overflow}
           </div>
         }
-        actions={
-          isMobile ? undefined : (
-            <>
-              {overflow}
-              {create}
-            </>
-          )
-        }
+        primaryAction={!isMobile && create}
+        secondaryActions={!isMobile && overflow}
       />
-      {dialog === "claimLimit" && <ClaimLimitDialog onClose={() => setDialog(null)} />}
-      {dialog === "export" && (
-        <ScheduleExportDialog items={items} config={config} onClose={() => setDialog(null)} />
+      {displayedDialog === "claimLimit" && (
+        <ClaimLimitDialog key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
+      )}
+      {displayedDialog === "export" && (
+        <ScheduleExportDialog
+          key={dialogKey}
+          open={dialogOpen}
+          items={items}
+          config={config}
+          onClose={() => setDialog(null)}
+        />
       )}
     </>
   );

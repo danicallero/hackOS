@@ -2,8 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { useRouter } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageInstructions } from "@/components/common/page-instructions";
@@ -26,11 +25,10 @@ import {
 } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { challengesResource, enterprisesResource, fetchListResource } from "@/lib/list-resources";
-import { peekServerState, writeServerState } from "@/lib/server-state";
+import { writeServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import {
   type ChallengeDraft,
-  type ChallengePatch,
   type ChallengeRow,
   challengeColumns,
   challengeTitle,
@@ -44,9 +42,8 @@ export function ChallengesSheet({
 }: {
   scope: SheetScope;
   companyId?: number;
-  header?: (actions: React.ReactNode) => React.ReactNode;
+  header?: (actions: React.ReactNode, create: React.ReactNode) => React.ReactNode;
 }) {
-  const router = useRouter();
   const { t, language } = useLocale();
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
@@ -125,24 +122,10 @@ export function ChallengesSheet({
   }, [enterprises.data, rows, scope, readsOthers, challenges]);
   const writable = (row: ChallengeRow) => ownIds.has(row.id) && inScope(scope, row.enterpriseId);
 
-  const save = useCallback(
-    async (row: ChallengeRow, patch: ChallengePatch) => {
-      const updated = await api.patch<Challenge>(`/api/challenges/${row.id}`, patch);
-      // Only the saved field: a slower sibling response must not undo a later edit.
-      const saved: Partial<Challenge> = { observations: updated.observations };
-      const current = peekServerState<{ challenges: Challenge[] }>(resource.key);
-      if (!current) return;
-      writeServerState(resource.key, {
-        challenges: current.challenges.map((c) => (c.id === row.id ? { ...c, ...saved } : c)),
-      });
-    },
-    [resource.key],
-  );
-
   if (!canSee)
     return (
       <>
-        {header?.(null)}
+        {header?.(null, null)}
         <AccessDenied ask={t("challengesAccessDeniedDesc")} />
       </>
     );
@@ -154,8 +137,6 @@ export function ChallengesSheet({
   return (
     <SponsorSheet<ChallengeRow, ChallengeDraft>
       id="challenges"
-      stack="5xl"
-      stackedLabels
       header={header}
       notice={
         <>
@@ -192,16 +173,14 @@ export function ChallengesSheet({
       }
       actions={
         sharing.data && (
-          <>
-            <SponsorPageSettings
-              page="challenges"
-              settings={sharing.data.settings}
-              canManage={canManage}
-              onChange={(settings) =>
-                writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
-              }
-            />
-          </>
+          <SponsorPageSettings
+            page="challenges"
+            settings={sharing.data.settings}
+            canManage={canManage}
+            onChange={(settings) =>
+              writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
+            }
+          />
         )
       }
       searchLabel={t("searchChallengesPlaceholder")}
@@ -218,7 +197,7 @@ export function ChallengesSheet({
           : `${value.title} ${value.observations}`
       }
       companyId={companyId}
-      columns={challengeColumns({ t, language, save })}
+      columns={challengeColumns({ t, language })}
       companyLabel={t("colEnterprise")}
       companies={companies}
       rows={rows}
@@ -251,14 +230,10 @@ export function ChallengesSheet({
               },
               errorMessage: t("sponsorPageSaveError"),
               errorTitle: () => t("newChallenge"),
-              insertLabel: (company) => t("challengeAddFor", { company }),
             }
           : undefined
       }
-      openRecord={(row, canEdit) => {
-        if (canEdit) router.push(`/challenges/${row.id}`);
-        return canEdit;
-      }}
+      recordHref={(row, canEdit) => (canEdit ? `/challenges/${row.id}` : null)}
     />
   );
 }

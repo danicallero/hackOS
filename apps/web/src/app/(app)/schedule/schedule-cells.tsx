@@ -1,8 +1,11 @@
 "use client";
+
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useId, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
+import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
@@ -219,7 +222,6 @@ export function EditableTimeCell({
       style={{ width: "max(100%, 6rem)" }}
     >
       <Input
-        size="sm"
         ref={inputRef}
         aria-label={fieldLabel}
         type="text"
@@ -354,16 +356,10 @@ export function EditableAudienceCell({
             ))}
         </div>
         <div className="flex justify-end gap-2 border-t pt-3">
-          <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             {t("cancel")}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={saving}
-            onClick={() => void apply()}
-            loading={saving}
-          >
+          <Button type="button" disabled={saving} onClick={() => void apply()} loading={saving}>
             {t("applyAction")}
           </Button>
         </div>
@@ -487,7 +483,6 @@ export function EditablePublishDateCell({
       style={{ width: "max(100%, 15rem)" }}
     >
       <DateTimeInput
-        size="sm"
         value={draft}
         onChange={setDraft}
         onBlur={(event) => {
@@ -604,7 +599,6 @@ export function EditableOwnersCell({
           />
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={busy || !selectedUserId}
             onClick={() => add({ userId: Number(selectedUserId) })}
@@ -628,7 +622,6 @@ export function EditableOwnersCell({
           />
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={busy || !freeTextName.trim()}
             onClick={() => add({ freeTextName: freeTextName.trim() })}
@@ -638,23 +631,23 @@ export function EditableOwnersCell({
           </Button>
         </div>
         {owners.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noOwnersYet")}</p>
+          <EmptyState inline title={t("noOwnersYet")} />
         ) : (
           <ul className="space-y-1">
             {owners.map((owner) => (
               <li key={owner.id} className="flex items-center justify-between gap-2 text-sm">
                 {ownerDisplayName(owner) || t("noOwnersYet")}
-                <Button
+                <IconButton
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={t("remove")}
+                  label={t("remove")}
                   disabled={busy}
                   onClick={() => remove(owner.id)}
                   loading={busy}
                 >
                   <XIcon aria-hidden="true" className="size-3.5" />
-                </Button>
+                </IconButton>
               </li>
             ))}
           </ul>

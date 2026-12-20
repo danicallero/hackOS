@@ -129,7 +129,6 @@ export function FieldEditor({
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         label={t("moveUp")}
         disabled={index === 0}
         onClick={(e) => {
@@ -142,7 +141,6 @@ export function FieldEditor({
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         label={t("moveDown")}
         disabled={index === count - 1}
         onClick={(e) => {
@@ -156,7 +154,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={`${t("edit")}: ${field.label[primaryLocale] || field.key}`}
           onClick={() => changeActivePreservingPosition(onActivate, cardRef.current)}
         >
@@ -167,7 +164,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={t("collapseQuestion")}
           onClick={(event) => {
             event.stopPropagation();
@@ -639,7 +635,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={t("duplicateQuestion")}
           onClick={onDuplicate}
         >
@@ -648,7 +643,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={t("remove")}
           className="text-destructive"
           onClick={onRemove}
@@ -657,13 +651,7 @@ export function FieldEditor({
         </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              label={t("moreOptions")}
-              className="ml-auto"
-            >
+            <IconButton type="button" variant="ghost" label={t("moreOptions")} className="ml-auto">
               <DotsThreeVerticalIcon className="size-4" aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>

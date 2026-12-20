@@ -16,10 +16,15 @@ vi.mock("@/lib/api", async (original) => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/enterprises",
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/lib/session", () => ({ useCan: () => true, useMe: () => null }));
+vi.mock("@/lib/session", () => ({
+  useCan: () => true,
+  useMe: () => null,
+  useSessionContext: () => ({ canAny: () => true }),
+}));
 vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: vi.fn() } }));
 const t = (key: string, values: Record<string, string | number> = {}) =>
   [key, ...Object.values(values)].join(" ");
@@ -88,39 +93,26 @@ describe("enterprises table (H43, H44, H45)", () => {
 
   const row = (name: string) => getByRole(container, "row", { name: new RegExp(name) });
 
-  async function edit(name: string, field: string, value: string) {
+  it("opens the company from its row and edits nothing in place (docs/ui-standard.md §3)", () => {
+    expect(getByRole(row("Acme"), "link", { name: "Acme" }).getAttribute("href")).toBe(
+      "/enterprises/1",
+    );
+    for (const role of ["textbox", "combobox", "switch"] as const) {
+      expect(queryByRole(container, role)).toBeNull();
+    }
+  });
+
+  it("hides the group column while every company shares it", () => {
+    const headers = getAllByRole(container, "columnheader").map((th) => th.textContent);
+    expect(headers.some((text) => text?.includes("enterpriseKindLabel"))).toBe(false);
+  });
+
+  it("replaces the toolbar with bulk visibility while rows are selected", async () => {
     const user = userEvent.setup();
-    await act(async () => user.click(getByRole(row(name), "button", { name: new RegExp(field) })));
-    const input = getByRole(row(name), "textbox", { name: field });
-    await act(async () => {
-      await user.clear(input);
-      await user.type(input, `${value}{Enter}`);
-    });
-  }
-
-  it("saves a website typed without its scheme and shows the saved row", async () => {
-    await edit("Acme", "colWebsite", "acme.example.com");
-    expect(patch).toHaveBeenCalledExactlyOnceWith("/api/enterprises/1", {
-      website: "https://acme.example.com",
-    });
-    expect(row("Acme").textContent).toContain("acme.example.com");
-  });
-
-  it("keeps the editor open on an invalid priority without saving", async () => {
-    await edit("Acme", "priorityLabel", "0");
-    expect(patch).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith("mustBePositiveWholeNumber", "priorityLabel");
-    expect(getByRole(row("Acme"), "textbox", { name: "priorityLabel" })).toBeTruthy();
-  });
-
-  it("keeps the saved value when the API refuses the change", async () => {
-    patch.mockRejectedValue(new Error("refused"));
-    await edit("Acme", "priorityLabel", "4");
-    expect(toastError).toHaveBeenCalledWith(expect.any(String), "Acme");
-    await act(async () => userEvent.setup().keyboard("{Escape}"));
-    expect(
-      getByRole(row("Acme"), "button", { name: "editScheduleFieldAria priorityLabel: 1" }),
-    ).toBeTruthy();
+    await act(async () => user.click(getAllByRole(row("Acme"), "checkbox")[0]));
+    expect(queryByRole(container, "searchbox")).toBeNull();
+    await act(async () => user.click(getByRole(container, "button", { name: "makeVisible" })));
+    expect(post).toHaveBeenCalledWith("/api/enterprises/visibility", { ids: [1], visible: true });
   });
 
   it("changes one enterprise's visibility from its menu", async () => {

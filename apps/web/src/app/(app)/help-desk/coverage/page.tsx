@@ -1,10 +1,13 @@
 "use client";
+
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -15,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ApiError } from "@/lib/api";
 import { formatDurationMinutes, formatEventClock } from "@/lib/datetime";
 import { useEventTimeZone, useEventZoneHint } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -63,12 +67,16 @@ export default function CoveragePage() {
         }
       />
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
-      {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
+      {resource.error instanceof ApiError && resource.error.status === 400 ? (
+        <ContextualError message={t("helpDeskCoverageTooManySlots")} />
+      ) : resource.error ? (
+        <HelpdeskError error={resource.error} retry={resource.refetch} />
+      ) : null}
       {resource.loading && !report ? <HelpdeskLoading /> : null}
       {report ? (
         <>
           <NowSection report={report} />
-          <TimelineSection report={report} step={step} onStepChange={setStep} />
+          <TimelineSection report={report} onStepChange={setStep} />
           <TopicsSection report={report} />
         </>
       ) : null}
@@ -80,10 +88,10 @@ export function NowSection({ report }: { report: CoverageReport }) {
   const { t, language } = useLocale();
   const { scheduled, present } = report.now;
   return (
-    <SectionCard
-      variant="plain"
+    <PageSection
+      prominent
       title={t("helpDeskNowTitle")}
-      state={
+      action={
         <time dateTime={report.now.at} className="text-muted-foreground text-sm tabular-nums">
           {formatEventClock(report.now.at, language)}
         </time>
@@ -99,17 +107,15 @@ export function NowSection({ report }: { report: CoverageReport }) {
           <dd className="text-2xl font-semibold tabular-nums">{present}</dd>
         </div>
       </dl>
-    </SectionCard>
+    </PageSection>
   );
 }
 
 function TimelineSection({
   report,
-  step,
   onStepChange,
 }: {
   report: CoverageReport;
-  step: number;
   onStepChange: (step: number) => void;
 }) {
   const { t, language } = useLocale();
@@ -128,15 +134,23 @@ function TimelineSection({
   const [selectedAt, setSelectedAt] = useState<string | null>(null);
   const selected = slots.find((slot) => slot.startsAt === selectedAt) ?? fallback;
   return (
-    <SectionCard
-      variant="plain"
+    <PageSection
+      prominent
       title={t("helpDeskTimelineTitle")}
       action={
-        <Select value={String(step)} onValueChange={(value) => onStepChange(Number(value))}>
-          <SelectTrigger size="sm" aria-label={t("helpDeskSlotSize")}>
+        <Select
+          value={String(report.stepMinutes)}
+          onValueChange={(value) => onStepChange(Number(value))}
+        >
+          <SelectTrigger aria-label={t("helpDeskSlotSize")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
+            {!STEPS.some((minutes) => minutes === report.stepMinutes) ? (
+              <SelectItem value={String(report.stepMinutes)}>
+                {formatDurationMinutes(report.stepMinutes, t)}
+              </SelectItem>
+            ) : null}
             {STEPS.map((minutes) => (
               <SelectItem key={minutes} value={String(minutes)}>
                 {formatDurationMinutes(minutes, t)}
@@ -200,9 +214,9 @@ function TimelineSection({
           ) : null}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("helpDeskNoCoverage")}</p>
+        <EmptyState inline title={t("helpDeskNoCoverage")} />
       )}
-    </SectionCard>
+    </PageSection>
   );
 }
 
@@ -256,7 +270,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
     { id: "gap", header: t("helpDeskGapColumn"), cell: (topic) => gap(topic) },
   ];
   return (
-    <SectionCard variant="plain" title={t("helpDeskCategory")}>
+    <PageSection prominent title={t("helpDeskCategory")}>
       <DataTable
         data={topics}
         columns={columns}
@@ -276,11 +290,11 @@ function TopicsSection({ report }: { report: CoverageReport }) {
                   scheduled: topic.scheduledNow,
                   available: topic.availableNow,
                 }),
-              ].join(" · ")}
+              ].join(", ")}
             </p>
           </div>
         )}
       />
-    </SectionCard>
+    </PageSection>
   );
 }

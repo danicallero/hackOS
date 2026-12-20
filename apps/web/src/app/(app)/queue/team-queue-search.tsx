@@ -3,11 +3,13 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
+import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,8 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Surface } from "@/components/ui/surface";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -213,39 +213,25 @@ export function TeamQueueSearch({
   return (
     <Surface padding="compact" className="space-y-4" aria-label={t("queueTeamSearch")}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{t("queueTeamSearchDescription")}</p>
-        </div>
-        <Button variant="ghost" size="icon-sm" aria-label={t("queueCloseSearch")} onClick={onClose}>
+        <h2 className="type-subheading">{t("queueTeamSearch")}</h2>
+        <IconButton variant="ghost" label={t("queueCloseSearch")} onClick={onClose}>
           <XIcon aria-hidden="true" className="size-4" />
-        </Button>
+        </IconButton>
       </div>
 
-      <div>
-        <Label htmlFor="queue-team-search-input" className="sr-only">
-          {t("queueTeamSearch")}
-        </Label>
-        <div className="relative">
-          <MagnifyingGlassIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            id="queue-team-search-input"
-            autoFocus
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setSelectedRepoId(null);
-              setMemberships([]);
-              setError(null);
-            }}
-            placeholder={t("queueTeamSearchPlaceholder")}
-            className="pl-8"
-          />
-        </div>
-      </div>
+      <SearchField
+        id="queue-team-search-input"
+        autoFocus
+        label={t("queueTeamSearch")}
+        placeholder={t("queueTeamSearchPlaceholder")}
+        value={query}
+        onValueChange={(value) => {
+          setQuery(value);
+          setSelectedRepoId(null);
+          setMemberships([]);
+          setError(null);
+        }}
+      />
 
       {selectedTeam === null && query.trim() && (
         <div className="space-y-1" aria-live="polite">
@@ -284,7 +270,7 @@ export function TeamQueueSearch({
           ) : error ? (
             <p className="text-destructive text-sm">{error}</p>
           ) : memberships.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("queueTeamNoQueues")}</p>
+            <EmptyState inline title={t("queueTeamNoQueues")} />
           ) : (
             <div className="divide-border divide-y rounded-control border">
               {memberships.map((entry) => {
@@ -383,10 +369,8 @@ function TeamQueueActions({
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
-              size="xs"
               disabled={busy || !canManualCall}
               title={canManualCall ? t("queueManualAdd") : busyReason}
-              aria-label={t("queueManualAdd")}
             >
               <DoorOpenIcon aria-hidden="true" className="size-3.5" />
               {t("queueManualAdd")}
@@ -416,7 +400,6 @@ function TeamQueueActions({
         <>
           <Button
             variant="ghost"
-            size="xs"
             disabled={busy || !canMove}
             title={canMove ? t("queuePrioritize") : busyReason}
             onClick={() => onAction("move-top")}
@@ -427,7 +410,6 @@ function TeamQueueActions({
           </Button>
           <Button
             variant="ghost"
-            size="xs"
             disabled={busy || !canMove}
             title={canMove ? t("queueMoveToEnd") : busyReason}
             onClick={() => onAction("move-end")}
@@ -441,7 +423,6 @@ function TeamQueueActions({
       {canDisqualify && (
         <Button
           variant="ghost"
-          size="xs"
           disabled={busy}
           className="text-destructive hover:text-destructive"
           onClick={() => onAction("disqualify")}

@@ -95,6 +95,8 @@ beforeEach(() => {
     return { challenges: rows };
   }) as typeof api.get);
   container = document.createElement("div");
+  // The desktop table, not the phone list.
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   document.body.append(container);
   root = createRoot(container);
 });
@@ -108,7 +110,9 @@ const render = () =>
     root.render(
       <ChallengesSheet
         scope="all"
-        header={(actions) => <PageHeader title="challenges" secondaryActions={actions} />}
+        header={(actions, create) => (
+          <PageHeader title="challenges" primaryAction={create} secondaryActions={actions} />
+        )}
       />,
     );
   });
@@ -127,21 +131,19 @@ const type = async (selector: string, text: string) => {
   });
 };
 const names = () =>
-  [...container.querySelectorAll('[data-challenges-column="title"]')].map(
-    (c) => c.querySelector("a span")?.textContent,
+  [...container.querySelectorAll("table tbody tr td:first-child")].map(
+    (cell) => cell.querySelector("span")?.textContent,
   );
 
 describe("challenges sheet (H44, H71)", () => {
   it("takes a challenge pressed in the sheet to its editor", async () => {
     await render();
-    const cell = container.querySelector('[data-challenges-column="title"]')!;
+    const cell = container.querySelector("table tbody tr td:first-child")!;
     expect(cell.querySelector("a")?.getAttribute("href")).toBe("/challenges/1");
-    await click("sheetOpenRow");
-    expect(push).toHaveBeenCalledWith("/challenges/1");
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector("table input, table textarea")).toBeNull();
   });
 
-  it("adds a challenge as a row of the sheet", async () => {
+  it("adds a challenge from a dialog", async () => {
     vi.mocked(api.post).mockResolvedValue({});
     await render();
     await click("newChallenge");

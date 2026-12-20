@@ -1,21 +1,19 @@
 "use client";
 
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { GlobeIcon } from "@phosphor-icons/react/dist/csr/Globe";
-import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
-import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { SponsorCollection } from "@/app/(app)/people/company-collection";
 import { BackLink } from "@/components/common/back-link";
-import { CompanyLogoTile } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { HeroBleed } from "@/components/common/hero-bleed";
+import { IconButton } from "@/components/common/icon-button";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageRow, PageSection, RowList } from "@/components/common/page-section";
-import { ROUND_ACTION } from "@/components/common/round-action";
+import { PageState } from "@/components/common/page-state";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { RecordLayout } from "@/components/common/record-layout";
+import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,18 +22,18 @@ import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CompanyProfile as Company,
-  companyAmbient,
   companyDescription,
   fetchCompanyProfile,
 } from "@/lib/company";
 import { eventDateFormat } from "@/lib/datetime";
 import { DIARY_KEY, DIARY_SPONSORS_KEY } from "@/lib/diary";
-import { socialLinkText } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { getPublicEvent } from "@/lib/public-content";
 import { invalidateServerState } from "@/lib/server-state";
+import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { CompanyRecordHeader } from "./company-record-header";
 
 /**
  * A company's page (H44, H45, H59), as `GET /api/enterprises/:id/profile`
@@ -53,14 +51,27 @@ export function CompanyProfile({ id }: { id: number }) {
   );
   const back = <BackLink href="/event" label={t("eventInformation")} />;
   const missing = !valid || isNotFoundError(error);
+  const { me } = useSessionContext();
+  const router = useRouter();
+  // Owner decision 2: a company's own representatives work on its record, not on the attendee page.
+  const ownCompany = Boolean(me && data?.representatives.some((person) => person.userId === me.id));
+  useEffect(() => {
+    if (ownCompany) router.replace(`/enterprises/${id}`);
+  }, [ownCompany, router, id]);
 
-  if (!data || missing) {
+  if (missing)
+    return (
+      <PageState
+        title={t("companyNotFound")}
+        description={t("companyNotFoundDesc")}
+        back={{ href: "/event", label: t("eventInformation") }}
+      />
+    );
+  if (!data || ownCompany) {
     return (
       <PageLayout width="reading">
         {back}
-        {missing ? (
-          <EmptyState title={t("companyNotFound")} />
-        ) : error ? (
+        {error ? (
           <ContextualError
             message={apiErrorText(error, t, t("couldNotLoadCompany"))}
             onRetry={reload}
@@ -86,149 +97,125 @@ export function CompanyView({ company, context }: { company: Company; context: R
   const long = (description?.length ?? 0) > 280;
 
   return (
-    <>
-      <HeroBleed
-        color={album.uncollected ? "#8e8e93" : null}
-        ambient={album.uncollected ? undefined : companyAmbient(company)}
-        className="space-y-5"
-      >
-        {context}
-        <header className="space-y-3 pt-4">
-          <div className="flex items-end justify-between gap-4">
-            <CompanyLogoTile
-              name={company.name}
-              logoUrl={company.logoUrl}
-              logoNegativeUrl={company.logoNegativeUrl}
-              className={album.uncollected ? "opacity-60 grayscale" : undefined}
-            />
-            <div className="flex gap-3">
-              {album.entry && (
-                <button
-                  type="button"
-                  className={ROUND_ACTION}
-                  aria-pressed={album.entry.starred}
-                  disabled={album.busy}
-                  title={t("diaryFavourite")}
-                  onClick={() => void album.toggleStar()}
-                >
-                  <StarIcon
-                    aria-hidden="true"
-                    weight={album.entry.starred ? "fill" : "regular"}
-                    className={cn("size-5", album.entry.starred && "text-warning")}
-                  />
-                  <span className="sr-only">{t("diaryFavourite")}</span>
-                </button>
-              )}
-              {company.website && (
-                <a
-                  href={company.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={ROUND_ACTION}
-                  title={socialLinkText(company.website)}
-                >
-                  <GlobeIcon aria-hidden="true" className="size-5" />
-                  <span className="sr-only">{socialLinkText(company.website)}</span>
-                </a>
-              )}
-            </div>
-          </div>
-          <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-5xl">
-            {company.name}
-          </h1>
-          {album.entry ? (
-            <p className="flex items-center gap-1.5 text-sm">
-              <CheckCircleIcon aria-hidden="true" weight="fill" className="size-4 text-success" />
-              {t("diaryCollectedOn", {
-                date: eventDateFormat(language, "date", event?.timezone).format(
-                  new Date(album.entry.createdAt),
-                ),
-              })}
-            </p>
-          ) : album.uncollected ? (
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <QrCodeIcon aria-hidden="true" className="size-4" />
-              {t("diaryCompanyVisitBooth")}
-            </p>
-          ) : null}
-        </header>
-      </HeroBleed>
-      <PageLayout width="reading">
-        {album.error ? (
-          <ContextualError
-            message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
-            onRetry={album.reload}
-          />
-        ) : null}
-        {description && (
-          <div className="space-y-1">
-            <p
-              className={
-                expanded || !long
-                  ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
-                  : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
-              }
-            >
-              {description}
-            </p>
-            {long && (
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="h-auto p-0"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((v) => !v)}
+    <RecordLayout
+      header={
+        <CompanyRecordHeader
+          company={company}
+          context={context}
+          state={
+            album.entry ? (
+              <StatusBadge tone="success">
+                {t("diaryCollectedOn", {
+                  date: eventDateFormat(language, "date", event?.timezone).format(
+                    new Date(album.entry.createdAt),
+                  ),
+                })}
+              </StatusBadge>
+            ) : album.uncollected ? (
+              <StatusBadge tone="neutral">{t("diaryCompanyVisitBooth")}</StatusBadge>
+            ) : undefined
+          }
+          secondaryActions={
+            album.entry ? (
+              <IconButton
+                label={t("diaryFavourite")}
+                variant="outline"
+                aria-pressed={album.entry.starred}
+                disabled={album.busy}
+                onClick={() => void album.toggleStar()}
               >
-                {expanded ? t("showLess") : t("more")}
-              </Button>
-            )}
-          </div>
-        )}
-        {company.representatives.length > 0 && (
-          <PageSection title={t("companyRepresentatives")}>
-            <RowList>
-              {company.representatives.map((person) => (
-                <PageRow
-                  key={person.userId}
-                  href={`/people/${person.userId}?company=${company.id}`}
-                  title={person.name}
-                  leading={
-                    <UserAvatar
-                      userId={person.userId}
-                      name={person.name}
-                      image={person.avatarUrl}
-                      className="size-10"
-                      decorative
-                    />
-                  }
+                <StarIcon
+                  aria-hidden="true"
+                  weight={album.entry.starred ? "fill" : "regular"}
+                  className={cn(album.entry.starred && "text-warning")}
                 />
-              ))}
-            </RowList>
-          </PageSection>
-        )}
-        {company.challenges.length > 0 && (
-          <PageSection title={t(company.challenges.length === 1 ? "challenge" : "challenges")}>
-            <RowList>
-              {company.challenges.map((challenge) => (
-                <ChallengeRow
-                  key={challenge.id}
-                  id={challenge.id}
-                  title={challenge.title}
-                  subtitle={challenge.summary}
-                  company={company}
-                />
-              ))}
-            </RowList>
-          </PageSection>
-        )}
-        <ActivitySection
-          title={t(company.activities.length === 1 ? "activity" : "activities")}
-          activities={company.activities}
-          timeZone={event?.timezone}
+              </IconButton>
+            ) : undefined
+          }
         />
-      </PageLayout>
-    </>
+      }
+      aside={
+        company.representatives.length > 0 || company.challenges.length > 0 ? (
+          <PropertyList title={company.name}>
+            {company.challenges.length > 0 && (
+              <Property label={t(company.challenges.length === 1 ? "challenge" : "challenges")}>
+                <ul className="min-w-0 flex-1 space-y-1">
+                  {company.challenges.map((challenge) => (
+                    <li key={challenge.id}>
+                      <Link
+                        href={`/challenge/${challenge.id}`}
+                        className="wrap-anywhere hover:underline"
+                      >
+                        {challenge.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Property>
+            )}
+            {company.representatives.length > 0 && (
+              <Property label={t("companyRepresentatives")}>
+                <ul className="min-w-0 flex-1 space-y-1.5">
+                  {company.representatives.map((person) => (
+                    <li key={person.userId} className="flex min-w-0 items-center gap-2">
+                      <UserAvatar
+                        userId={person.userId}
+                        name={person.name}
+                        image={person.avatarUrl}
+                        className="size-6"
+                        decorative
+                      />
+                      <Link
+                        href={`/people/${person.userId}?company=${company.id}`}
+                        className="min-w-0 wrap-anywhere hover:underline"
+                      >
+                        {person.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Property>
+            )}
+          </PropertyList>
+        ) : undefined
+      }
+    >
+      {album.error ? (
+        <ContextualError
+          message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
+          onRetry={album.reload}
+        />
+      ) : null}
+      {description && (
+        <div className="space-y-1">
+          <p
+            className={
+              expanded || !long
+                ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
+                : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
+            }
+          >
+            {description}
+          </p>
+          {long && (
+            <Button
+              type="button"
+              variant="link"
+              className="p-0"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? t("showLess") : t("more")}
+            </Button>
+          )}
+        </div>
+      )}
+      <ActivitySection
+        title={t(company.activities.length === 1 ? "activity" : "activities")}
+        activities={company.activities}
+        timeZone={event?.timezone}
+      />
+    </RecordLayout>
   );
 }
 

@@ -99,7 +99,11 @@ test("keeps audit content visible in wide and compact layouts", async ({ page },
       json: new URL(route.request().url()).pathname.endsWith("/actions")
         ? { items: [{ action: "updated", entity_type: "application" }] }
         : {
-            items: [row, { ...row, id: 4, action: "created", changed_fields: ["name"] }],
+            // Two sources keep the Source column: a constant column is hidden (docs/ui-standard.md §3).
+            items: [
+              row,
+              { ...row, id: 4, action: "created", source: "web", changed_fields: ["name"] },
+            ],
             total: 2,
           },
     }),

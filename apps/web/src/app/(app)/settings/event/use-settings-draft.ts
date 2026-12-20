@@ -12,6 +12,7 @@ export interface SettingsPart {
   dirty: boolean;
   invalid: boolean;
   save: () => Promise<void>;
+  discard: () => void;
 }
 
 /**
@@ -65,6 +66,9 @@ export function useSettingsDraft<S, D>({
       setSaved(next);
       previous.current = next;
       setDraft(next);
+    },
+    discard() {
+      setDraft(saved);
     },
   };
 

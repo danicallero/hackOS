@@ -38,6 +38,7 @@ function Surface({ className, padding, ...props }: SurfaceProps) {
   return (
     <div
       data-slot="surface"
+      data-enter=""
       className={cn(surfaceVariants({ padding }), className)}
       {...props}
     />
@@ -50,6 +51,7 @@ function Section({ className, padding, ...props }: SectionProps) {
   return (
     <section
       data-slot="section"
+      data-enter=""
       className={cn(surfaceVariants({ padding }), className)}
       {...props}
     />
