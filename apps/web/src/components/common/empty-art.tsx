@@ -38,7 +38,7 @@ const GRIT = (
   </filter>
 );
 
-const PHONE_IN_HAND = (
+const HAND_ON_PHONE = (
   <>
     <g transform="translate(8 0) rotate(-6 66 30)">
       <path
@@ -53,11 +53,11 @@ const PHONE_IN_HAND = (
       />
       <path d="M58 18h10" />
     </g>
-    <path d="M96 40c-8 0-16 1-16 3s8 3 16 3c-8 0-16 1-16 3s8 3 16 3c-8 0-14 1-14 3s7 3 14 3" />
-    <path d="M96 40c5 0 9 4 9 10 0 6-3 10-4 16s-1 14-1 20" />
-    <path d="M70 86c-3-10 0-17 6-22 3-3 4-6 4-10" />
-    <path d="M96 40c3-5 7-6 11-5" />
     <path d="M96 6l3 4M103 12l4 1" />
+    <path
+      d="M42 84c0-10-4-16-10-22-5-5-8-10-5-13 3-3 8 1 16 8-1-12-1-24 1-32 1-6 9-6 10 0 0 7 1 15 1 21 0-10 0-21 2-28 1-6 8-6 9 0 0 10 0 20 0 28 1-8 2-16 4-21 2-5 8-4 8 2 0 7-1 13-1 21 2-6 4-10 6-12 3-3 7 0 6 5-1 9-3 17-4 25-1 6-3 12-3 18"
+      transform="translate(36 30) scale(0.62) rotate(26 60 50)"
+    />
   </>
 );
 
@@ -146,7 +146,7 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
         />
         <path d="M38 29l4-3M38 37h4M38 45l4 3" />
       </g>
-      {PHONE_IN_HAND}
+      {HAND_ON_PHONE}
     </>
   ),
   scanNfc: (
@@ -161,7 +161,7 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
         <path d="M20 44h5v10h-5z" strokeWidth="2" />
         <path d="M30 40c3 3 3 7 0 10M35 36c4 5 4 12 0 17" />
       </g>
-      {PHONE_IN_HAND}
+      {HAND_ON_PHONE}
     </>
   ),
   folder: (
