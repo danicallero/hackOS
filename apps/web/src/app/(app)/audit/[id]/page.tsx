@@ -12,7 +12,7 @@ import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -100,7 +100,7 @@ export default function AuditEntryPage() {
         description={summary}
       />
 
-      <SectionCard title={t("colEntity")}>
+      <PageSection prominent title={t("colEntity")}>
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground text-xs">{t("colEntity")}</dt>
@@ -158,10 +158,10 @@ export default function AuditEntryPage() {
             </div>
           )}
         </dl>
-      </SectionCard>
+      </PageSection>
 
       {hasContext && (
-        <SectionCard title={t("auditContextTitle")}>
+        <PageSection prominent title={t("auditContextTitle")}>
           <dl className="grid gap-3 sm:grid-cols-3">
             {row.reason && (
               <div>
@@ -182,65 +182,69 @@ export default function AuditEntryPage() {
               </div>
             )}
           </dl>
-        </SectionCard>
+        </PageSection>
       )}
 
       {(changedFields.length > 0 || (diff && diff.length > 0)) && (
-        <SectionCard title={t("auditChangedFieldsTitle")}>
-          {changedFields.length > 0 && (
-            <>
-              <ul className="list-inside list-disc text-sm">
-                {changedFields.map((field) => (
-                  <li key={field}>
-                    {getAuditFieldLabel(
-                      row.entity_type === "onboarding_step_state" ? `steps.${field}` : field,
-                      t,
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <p className="text-muted-foreground text-xs">{t("auditPrivateContentOmitted")}</p>
-            </>
-          )}
-          {lastEditedAt && (
-            <p className="text-muted-foreground text-xs">
-              {t("auditLastEdited", { time: formatEventDate(lastEditedAt, language, "dateTime") })}
-            </p>
-          )}
-          {diff && diff.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-muted-foreground text-xs">
-                    <th className="p-2 text-left font-medium">{t("auditFieldLabel")}</th>
-                    <th className="p-2 text-left font-medium">{t("beforeLabel")}</th>
-                    <th className="p-2 text-left font-medium">{t("afterLabel")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {diff.map((d) => (
-                    <tr key={d.key} className="border-border border-t">
-                      <td className="p-2">{getAuditFieldLabel(d.key, t)}</td>
-                      <td className="p-2 wrap-break-word">
-                        {getAuditValueLabel(d.before, d.key, row.entity_type, t)}
-                      </td>
-                      <td className="p-2 wrap-break-word">
-                        {getAuditValueLabel(d.after, d.key, row.entity_type, t)}
-                      </td>
-                    </tr>
+        <PageSection prominent title={t("auditChangedFieldsTitle")}>
+          <div className="space-y-3">
+            {changedFields.length > 0 && (
+              <>
+                <ul className="list-inside list-disc text-sm">
+                  {changedFields.map((field) => (
+                    <li key={field}>
+                      {getAuditFieldLabel(
+                        row.entity_type === "onboarding_step_state" ? `steps.${field}` : field,
+                        t,
+                      )}
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </SectionCard>
+                </ul>
+                <p className="text-muted-foreground text-xs">{t("auditPrivateContentOmitted")}</p>
+              </>
+            )}
+            {lastEditedAt && (
+              <p className="text-muted-foreground text-xs">
+                {t("auditLastEdited", {
+                  time: formatEventDate(lastEditedAt, language, "dateTime"),
+                })}
+              </p>
+            )}
+            {diff && diff.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-muted-foreground text-xs">
+                      <th className="p-2 text-left font-medium">{t("auditFieldLabel")}</th>
+                      <th className="p-2 text-left font-medium">{t("beforeLabel")}</th>
+                      <th className="p-2 text-left font-medium">{t("afterLabel")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {diff.map((d) => (
+                      <tr key={d.key} className="border-border border-t">
+                        <td className="p-2">{getAuditFieldLabel(d.key, t)}</td>
+                        <td className="p-2 wrap-break-word">
+                          {getAuditValueLabel(d.before, d.key, row.entity_type, t)}
+                        </td>
+                        <td className="p-2 wrap-break-word">
+                          {getAuditValueLabel(d.after, d.key, row.entity_type, t)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </PageSection>
       )}
       {diff?.length === 0 && changedFields.length === 0 && (
         <p className="text-muted-foreground text-sm">{t("auditNoChangeDetails")}</p>
       )}
 
       {!diff && (row.before != null || row.after != null) && (
-        <SectionCard title={t("auditChangedFieldsTitle")}>
+        <PageSection prominent title={t("auditChangedFieldsTitle")}>
           <div className="grid gap-3 sm:grid-cols-2">
             {row.before != null && (
               <div className="space-y-1">
@@ -259,7 +263,7 @@ export default function AuditEntryPage() {
               </div>
             )}
           </div>
-        </SectionCard>
+        </PageSection>
       )}
     </PageLayout>
   );

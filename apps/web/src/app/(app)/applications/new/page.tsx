@@ -14,7 +14,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import {
   Form,
@@ -95,12 +94,7 @@ export default function NewApplicationFormPage() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onCreate)}>
-          <SectionCard
-            variant="plain"
-            footer={
-              <SubmitButton pending={form.formState.isSubmitting}>{t("createForm")}</SubmitButton>
-            }
-          >
+          <div className="space-y-(--space-within-section)">
             <FormField
               control={form.control}
               name="name"
@@ -150,7 +144,10 @@ export default function NewApplicationFormPage() {
                 )}
               />
             </div>
-          </SectionCard>
+            <div className="flex justify-end pt-4">
+              <SubmitButton pending={form.formState.isSubmitting}>{t("createForm")}</SubmitButton>
+            </div>
+          </div>
         </form>
       </Form>
     </PageLayout>

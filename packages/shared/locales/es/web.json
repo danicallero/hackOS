@@ -292,7 +292,6 @@
   "alwaysOn": "siempre activo",
   "turnOff": "Desactivar",
   "formSettings": "Configuración del formulario",
-  "saveSettings": "Guardar configuración",
   "formUpdated": "Formulario actualizado",
   "couldNotSaveForm": "No se ha podido guardar el formulario.",
   "questions": "Preguntas",

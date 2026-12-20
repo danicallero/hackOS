@@ -29,7 +29,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
 import {
@@ -589,7 +589,7 @@ export function PreferencesTab() {
 
   return (
     <div className="space-y-12">
-      <SectionCard variant="plain" title={t("notificationChannels")}>
+      <PageSection prominent title={t("notificationChannels")}>
         <div className="divide-y divide-border/60">
           {rows.map((row) => {
             const enabledChannels = prefs.channels.filter((channel) =>
@@ -648,10 +648,10 @@ export function PreferencesTab() {
             );
           })}
         </div>
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard
-        variant="plain"
+      <PageSection
+        prominent
         title={t("activeReminders")}
         action={
           <Modal
@@ -779,7 +779,7 @@ export function PreferencesTab() {
             </ul>
           )}
         </div>
-      </SectionCard>
+      </PageSection>
     </div>
   );
 }

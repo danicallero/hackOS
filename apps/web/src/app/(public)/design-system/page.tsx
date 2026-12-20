@@ -7,8 +7,8 @@ import { ActionGroup } from "@/components/common/action-group";
 import { DataTable } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import { PageTitle } from "@/components/common/page-title";
-import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
@@ -64,106 +64,110 @@ export default function DesignSystemPage() {
       >
         <PageTitle title={t("designSystemTitle")} />
         <h1 className="type-page-title">{t("designSystemTitle")}</h1>
-        <SectionCard title={t("designSystemLiveActions")} variant="plain">
+        <PageSection prominent title={t("designSystemLiveActions")}>
           <ActionGroup data-live-actions>
             {actions.map(([variant, label]) => (
               <PreviewDialog key={variant} variant={variant} label={label} />
             ))}
           </ActionGroup>
-        </SectionCard>
+        </PageSection>
         <SurfacesPreview />
-        <SectionCard title={t("designSystemActions")} variant="plain">
+        <PageSection prominent title={t("designSystemActions")}>
           <div className="space-y-6">
-            {actions.map(([variant, label]) => (
-              <div key={variant} className="space-y-3" data-button-specimen={variant}>
-                <h3 className="type-label">{t(label)}</h3>
+            <div className="space-y-6">
+              {actions.map(([variant, label]) => (
+                <div key={variant} className="space-y-3" data-button-specimen={variant}>
+                  <h3 className="type-label">{t(label)}</h3>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                    {actionStates.map(([state, stateLabel]) => (
+                      <div key={state} className="space-y-2" data-button-state={state}>
+                        <p className="type-meta">{t(stateLabel)}</p>
+                        {state === "default" ? (
+                          <PreviewDialog variant={variant} label={label} />
+                        ) : (
+                          <Button
+                            type="button"
+                            variant={variant}
+                            size="sm"
+                            data-preview-state={state}
+                            loading={state === "loading"}
+                            disabled={state === "disabled"}
+                          >
+                            {t(label)}
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div className="space-y-3" data-button-specimen="icon">
+                <h3 className="type-label">{t("designSystemIconButton")}</h3>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                   {actionStates.map(([state, stateLabel]) => (
                     <div key={state} className="space-y-2" data-button-state={state}>
                       <p className="type-meta">{t(stateLabel)}</p>
-                      {state === "default" ? (
-                        <PreviewDialog variant={variant} label={label} />
-                      ) : (
-                        <Button
-                          type="button"
-                          variant={variant}
-                          size="sm"
-                          data-preview-state={state}
-                          loading={state === "loading"}
-                          disabled={state === "disabled"}
-                        >
-                          {t(label)}
-                        </Button>
-                      )}
+                      <IconButton
+                        label={t("addAction")}
+                        variant="outline"
+                        size="icon-sm"
+                        data-preview-state={state}
+                        loading={state === "loading"}
+                        disabled={state === "disabled"}
+                      >
+                        <PlusIcon aria-hidden="true" />
+                      </IconButton>
                     </div>
                   ))}
                 </div>
               </div>
-            ))}
-            <div className="space-y-3" data-button-specimen="icon">
-              <h3 className="type-label">{t("designSystemIconButton")}</h3>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                {actionStates.map(([state, stateLabel]) => (
-                  <div key={state} className="space-y-2" data-button-state={state}>
-                    <p className="type-meta">{t(stateLabel)}</p>
-                    <IconButton
-                      label={t("addAction")}
-                      variant="outline"
-                      size="icon-sm"
-                      data-preview-state={state}
-                      loading={state === "loading"}
-                      disabled={state === "disabled"}
-                    >
-                      <PlusIcon aria-hidden="true" />
-                    </IconButton>
-                  </div>
+            </div>
+            <div className="space-y-3 border-t pt-4">
+              <h3 className="type-label">{t("designSystemButtonSizes")}</h3>
+              <ActionGroup>
+                {(["xs", "sm", "default", "lg"] as const).map((size) => (
+                  <Button key={size} type="button" size={size} variant="outline">
+                    {t("save")} · {size}
+                  </Button>
                 ))}
+                {(["icon-xs", "icon-sm", "icon", "icon-lg"] as const).map((size) => (
+                  <IconButton key={size} label={t("addAction")} size={size} variant="ghost">
+                    <PlusIcon aria-hidden="true" />
+                  </IconButton>
+                ))}
+              </ActionGroup>
+            </div>
+            <div className="space-y-3 border-t pt-4">
+              <h3 className="type-label">{t("designSystemTryLoading")}</h3>
+              <ActionGroup>
+                {actions.map(([variant, label]) => (
+                  <LoadingPreview key={variant} variant={variant} label={label} />
+                ))}
+                <Button asChild variant="link">
+                  <a href="#preview-name">{t("designSystemFields")}</a>
+                </Button>
+              </ActionGroup>
+            </div>
+          </div>
+        </PageSection>
+        <div className="grid gap-6 md:grid-cols-2">
+          <PageSection prominent title={t("designSystemFields")}>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="preview-name">{t("name")}</Label>
+                <Input id="preview-name" defaultValue="Ada Lovelace" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="preview-email">{t("email")}</Label>
+                <Input id="preview-email" type="email" placeholder={t("emailPlaceholder")} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="preview-notes">{t("notesLabel")}</Label>
+                <Textarea id="preview-notes" />
               </div>
             </div>
-          </div>
-          <div className="space-y-3 border-t pt-4">
-            <h3 className="type-label">{t("designSystemButtonSizes")}</h3>
-            <ActionGroup>
-              {(["xs", "sm", "default", "lg"] as const).map((size) => (
-                <Button key={size} type="button" size={size} variant="outline">
-                  {t("save")} · {size}
-                </Button>
-              ))}
-              {(["icon-xs", "icon-sm", "icon", "icon-lg"] as const).map((size) => (
-                <IconButton key={size} label={t("addAction")} size={size} variant="ghost">
-                  <PlusIcon aria-hidden="true" />
-                </IconButton>
-              ))}
-            </ActionGroup>
-          </div>
-          <div className="space-y-3 border-t pt-4">
-            <h3 className="type-label">{t("designSystemTryLoading")}</h3>
-            <ActionGroup>
-              {actions.map(([variant, label]) => (
-                <LoadingPreview key={variant} variant={variant} label={label} />
-              ))}
-              <Button asChild variant="link">
-                <a href="#preview-name">{t("designSystemFields")}</a>
-              </Button>
-            </ActionGroup>
-          </div>
-        </SectionCard>
-        <div className="grid gap-6 md:grid-cols-2">
-          <SectionCard title={t("designSystemFields")}>
-            <div className="space-y-2">
-              <Label htmlFor="preview-name">{t("name")}</Label>
-              <Input id="preview-name" defaultValue="Ada Lovelace" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="preview-email">{t("email")}</Label>
-              <Input id="preview-email" type="email" placeholder={t("emailPlaceholder")} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="preview-notes">{t("notesLabel")}</Label>
-              <Textarea id="preview-notes" />
-            </div>
-          </SectionCard>
-          <SectionCard title={t("designSystemStates")}>
+          </PageSection>
+          <PageSection prominent title={t("designSystemStates")}>
             <Tabs defaultValue="status">
               <TabBar>
                 <TabsTrigger value="status">{t("designSystemStates")}</TabsTrigger>
@@ -183,9 +187,9 @@ export default function DesignSystemPage() {
                 <SubmitButton pending>{t("save")}</SubmitButton>
               </TabsContent>
             </Tabs>
-          </SectionCard>
+          </PageSection>
         </div>
-        <SectionCard title={t("designSystemTable")}>
+        <PageSection prominent title={t("designSystemTable")}>
           <DataTable
             columns={[
               {
@@ -210,7 +214,7 @@ export default function DesignSystemPage() {
             getRowId={(row) => row.id}
             searchable={(row) => `${row.name} ${row.email}`}
           />
-        </SectionCard>
+        </PageSection>
       </main>
     </div>
   );

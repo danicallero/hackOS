@@ -302,7 +302,7 @@ export function EditCard({
             </TabsTrigger>
           </TabBar>
 
-          <TabsContent value="content" className="divide-y divide-border/60 pt-2">
+          <TabsContent value="content" className="pt-2">
             {generalDisabled ? (
               <div className="space-y-8 py-6">
                 <Alert>
@@ -353,7 +353,7 @@ export function EditCard({
             )}
           </TabsContent>
 
-          <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
+          <TabsContent value="judging" className="pt-2">
             <JudgingPanelSection title={titleI18n} questions={questions} onChange={setQuestions} />
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
@@ -403,12 +403,12 @@ export function EditCard({
             </EditorSection>
           </TabsContent>
 
-          <TabsContent value="winners" className="divide-y divide-border/60 pt-2">
+          <TabsContent value="winners" className="pt-2">
             <WinnersCard challengeId={challenge.id} />
             {canAdmin && <WinnerPublication challengeId={challenge.id} />}
           </TabsContent>
 
-          <TabsContent value="publish" className="divide-y divide-border/60 pt-2">
+          <TabsContent value="publish" className="pt-2">
             {canAdmin ? (
               <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
                 <div className="space-y-5">

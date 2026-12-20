@@ -4,7 +4,7 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -72,7 +72,8 @@ export function StaffRankingSection() {
   ];
 
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={t("staffScanRanking")}
       action={
         <div className="flex flex-wrap gap-2">
@@ -106,6 +107,6 @@ export function StaffRankingSection() {
         pageSize={10}
         empty={{ title: t("noStaffScansYet") }}
       />
-    </SectionCard>
+    </PageSection>
   );
 }
