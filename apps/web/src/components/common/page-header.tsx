@@ -89,7 +89,7 @@ export function PageHeader({
   const titleRow = (
     <div
       className={cn(
-        "flex min-h-(--control-height-default) flex-col gap-(--space-within-section) md:flex-row md:items-start md:justify-between",
+        "flex min-h-control flex-col gap-(--space-within-section) md:flex-row md:items-start md:justify-between",
       )}
     >
       {headingLevel === 1 && <PageTitle title={tabTitle ?? title} />}
@@ -103,9 +103,7 @@ export function PageHeader({
       >
         {/* docs/ui-standard.md §1: the way back starts the title row, ahead of a record's picture. */}
         {leading && context && (
-          <div className="flex min-h-(--control-height-default) shrink-0 items-center">
-            {context}
-          </div>
+          <div className="flex min-h-control shrink-0 items-center">{context}</div>
         )}
         {leading && <div className={cn("shrink-0")}>{leading}</div>}
         <div className={cn("min-w-0 space-y-1", aside && "flex-1")}>
@@ -113,8 +111,8 @@ export function PageHeader({
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
               // On phones, centre the title on the sidebar button beside it (a touch-sized target).
-              reserveNavigation && "max-md:min-h-(--control-height-compact)",
-              "md:min-h-(--control-height-default)",
+              reserveNavigation && "max-md:min-h-control",
+              "md:min-h-control",
             )}
           >
             {/* docs/ui-standard.md §3: the way back shares the title's row, so no page spends a row on it. */}
@@ -157,7 +155,7 @@ export function PageHeader({
     <header
       data-slot="page-header"
       data-views={nav ? "" : undefined}
-      className={cn(nav && "space-y-3", className)}
+      className={cn(nav && "mb-4 space-y-3", className)}
     >
       {titleRow}
       {nav}

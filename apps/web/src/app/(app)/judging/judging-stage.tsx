@@ -27,7 +27,7 @@ export function IdleStage({
           <p className="text-sm">{t("noTeamsLeftToEvaluate")}</p>
           {canViewResults && (
             <Button asChild variant="outline">
-              <Link href="/queue/reviews">{t("reviewsOverview")}</Link>
+              <Link href="/projects">{t("reviewsOverview")}</Link>
             </Button>
           )}
         </div>

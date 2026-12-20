@@ -236,7 +236,7 @@ export function LateGrantsTab({ id }: { id: number }) {
               }
             : undefined
         }
-        empty={{ title: t("lateGrantNone") }}
+        empty={{ title: t("lateGrantNone"), art: "list" }}
         pageSize={25}
       />
     </PageSection>

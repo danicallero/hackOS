@@ -86,6 +86,7 @@ export function ActivityRecords() {
       }
       empty={{
         title: t("noRegistrableActivitiesTitle"),
+        art: "calendar",
         action: canManageSchedule ? (
           <Link href="/schedule" className={buttonVariants({ variant: "outline" })}>
             {t("workspaceProgramme")}

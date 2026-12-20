@@ -3,6 +3,7 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -198,7 +199,7 @@ export function SplitView<T>({
               const active = key === selected;
               return (
                 <li key={key} className="min-w-0">
-                  <button
+                  <PlainButton
                     type="button"
                     data-split-key={key}
                     aria-current={active ? "true" : undefined}
@@ -211,7 +212,7 @@ export function SplitView<T>({
                     )}
                   >
                     {renderItem(item, active)}
-                  </button>
+                  </PlainButton>
                 </li>
               );
             })}

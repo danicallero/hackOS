@@ -3,7 +3,6 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
-import { PageSection } from "@/components/common/page-section";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,78 +124,58 @@ export function TrackTiming({
       >
         <div className="space-y-6">
           <p className="text-sm text-pretty">{t("judgingTimingShared")}</p>
-          <PageSection title={t("judgingTimingGoal")}>
-            <div className="grid items-start gap-4 sm:grid-cols-2">
-              <div className="row-span-2 grid grid-rows-subgrid gap-2">
-                <label className="type-label" htmlFor="track-target">
-                  {t("judgingTargetMinutes")}
-                </label>
-                <Input
-                  id="track-target"
-                  type="number"
-                  min={0.5}
-                  max={120}
-                  step={0.5}
-                  value={target}
-                  onChange={(e) => setTarget(e.target.value)}
-                />
-              </div>
-              <div className="row-span-2 grid grid-rows-subgrid gap-2">
-                <label className="type-label" htmlFor="track-preparation">
-                  {t("judgingPreparationMinutes")}
-                </label>
-                <Input
-                  id="track-preparation"
-                  type="number"
-                  min={0}
-                  max={30}
-                  step={0.5}
-                  value={preparation}
-                  onChange={(e) => setPreparation(e.target.value)}
-                />
-              </div>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <div className="row-span-2 grid grid-rows-subgrid gap-2">
+              <label className="type-label" htmlFor="track-target">
+                {t("judgingTargetMinutes")}
+              </label>
+              <Input
+                id="track-target"
+                type="number"
+                min={0.5}
+                max={120}
+                step={0.5}
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              />
             </div>
-          </PageSection>
+            <div className="row-span-2 grid grid-rows-subgrid gap-2">
+              <label className="type-label" htmlFor="track-preparation">
+                {t("judgingPreparationMinutes")}
+              </label>
+              <Input
+                id="track-preparation"
+                type="number"
+                min={0}
+                max={30}
+                step={0.5}
+                value={preparation}
+                onChange={(e) => setPreparation(e.target.value)}
+              />
+            </div>
+          </div>
           {timing && (
-            <PageSection title={t("judgingTimingObserved")}>
-              <dl className="grid items-start gap-4 sm:grid-cols-2 tabular-nums">
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingPresentationAverage")}</dt>
-                  <dd className="text-sm font-medium">
-                    {timing.observed_presentation_minutes === null
+            <div className="space-y-1 text-sm text-muted-foreground tabular-nums">
+              <p>
+                {t("judgingObservedTiming", {
+                  presentation:
+                    timing.observed_presentation_minutes === null
                       ? "—"
-                      : t("judgingMinutes", {
-                          minutes: Number(timing.observed_presentation_minutes).toFixed(1),
-                        })}
-                  </dd>
-                </div>
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingPreparationAverage")}</dt>
-                  <dd className="text-sm font-medium">
-                    {timing.observed_preparation_minutes === null
+                      : Number(timing.observed_presentation_minutes).toFixed(1),
+                  preparation:
+                    timing.observed_preparation_minutes === null
                       ? "—"
-                      : t("judgingMinutes", {
-                          minutes: Number(timing.observed_preparation_minutes).toFixed(1),
-                        })}
-                  </dd>
-                </div>
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingCycleEstimate")}</dt>
-                  <dd className="text-sm font-medium">
-                    {t("judgingMinutes", {
-                      minutes: Number(timing.estimated_cycle_minutes).toFixed(1),
-                    })}
-                  </dd>
-                </div>
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingCompletedPresentations")}</dt>
-                  <dd className="text-sm font-medium">{Number(timing.sample_count)}</dd>
-                </div>
-              </dl>
-              <p className="pt-3 text-sm text-muted-foreground text-pretty">
-                {t("judgingPreparationMeasured")}
+                      : Number(timing.observed_preparation_minutes).toFixed(1),
+                })}
               </p>
-            </PageSection>
+              <p>
+                {t("judgingEstimatedCycle", {
+                  minutes: Number(timing.estimated_cycle_minutes).toFixed(1),
+                  count: Number(timing.sample_count),
+                })}
+              </p>
+              <p className="text-pretty">{t("judgingPreparationMeasured")}</p>
+            </div>
           )}
           {error && <ContextualError message={error} onRetry={load} />}
         </div>

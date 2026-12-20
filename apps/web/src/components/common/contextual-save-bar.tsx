@@ -63,12 +63,12 @@ export function ContextualSaveBar({
       <section
         data-contextual-save-bar=""
         aria-label={t("unsavedChanges")}
-        className="fixed inset-x-0 bottom-(--cookie-notice-inset,0px) z-20 border-t bg-shell pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-(--cookie-notice-inset,0px) z-sticky border-t bg-shell pb-[env(safe-area-inset-bottom)]"
         style={bounds ? { left: bounds.left, width: bounds.width, right: "auto" } : undefined}
       >
         <div className="flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6">
           {/* A phone has room for the two buttons only; the state stays announced. */}
-          <p role="status" className="min-w-0 flex-1 text-sm font-medium max-sm:sr-only">
+          <p role="status" className="min-w-0 flex-1 type-label max-sm:sr-only">
             {pending ? t("saveStateSaving") : t("unsavedChanges")}
           </p>
           <ActionGroup>

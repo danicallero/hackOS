@@ -100,7 +100,7 @@ function RoleRow({
         className="row-link flex min-h-10 min-w-0 flex-1 items-center gap-1 pr-2 outline-none"
       >
         <span className="flex w-80 min-w-0 shrink items-center gap-2">
-          <span className="text-sm font-medium wrap-anywhere">{role.name}</span>
+          <span className="type-label wrap-anywhere">{role.name}</span>
           {locked && (
             <StatusBadge
               icon={<LockIcon aria-hidden="true" />}

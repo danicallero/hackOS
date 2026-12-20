@@ -19,7 +19,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
 import { matchesSearch } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
-import { EditorPreview } from "./components-specimen";
+import { EditorPreview } from "./overlay-demos";
 import {
   designSystemHref,
   SAMPLE_PEOPLE,

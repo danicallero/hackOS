@@ -9,6 +9,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -237,7 +238,7 @@ export function TeamQueueSearch({
         <div className="space-y-1" aria-live="polite">
           {matchingTeams.length > 0 ? (
             matchingTeams.slice(0, 8).map((candidate) => (
-              <button
+              <PlainButton
                 key={candidate.repoId}
                 type="button"
                 className="button-interaction hover:bg-muted focus-visible:bg-muted flex w-full min-w-0 items-center rounded-control px-3 py-2 text-left text-sm"
@@ -245,7 +246,7 @@ export function TeamQueueSearch({
                 onClick={() => selectTeam(candidate)}
               >
                 <span className="min-w-0 truncate">{candidate.repoName}</span>
-              </button>
+              </PlainButton>
             ))
           ) : (
             <p className="text-muted-foreground px-3 py-2 text-sm">
@@ -270,7 +271,7 @@ export function TeamQueueSearch({
           ) : error ? (
             <p className="text-destructive text-sm">{error}</p>
           ) : memberships.length === 0 ? (
-            <EmptyState inline title={t("queueTeamNoQueues")} />
+            <EmptyState art="list" inline title={t("queueTeamNoQueues")} />
           ) : (
             <div className="divide-border divide-y rounded-control border">
               {memberships.map((entry) => {
@@ -285,7 +286,7 @@ export function TeamQueueSearch({
                   >
                     <div className="min-w-0 flex-1">
                       <p
-                        className="min-w-0 truncate text-sm font-medium"
+                        className="min-w-0 truncate type-label"
                         title={entry.queue_name ?? entry.title}
                       >
                         {entry.queue_name ?? entry.title}

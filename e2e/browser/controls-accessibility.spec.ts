@@ -45,7 +45,7 @@ test("controlled side panel traps focus and returns to its external opener", asy
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=side-panel-editor");
   const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
   // Safari's default macOS preference omits buttons from Tab traversal; explicit
   // focus models Full Keyboard Access while retaining native button semantics.
@@ -106,13 +106,16 @@ test("native dialog trigger and a nested select retain their focus destinations"
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=components");
-  const primary = page.getByRole("button", { name: "Primary", exact: true }).first();
+  await page.goto("/design-system?view=button");
+  const primary = page.locator(
+    '[data-button-specimen="default"] [data-button-state="default"] button',
+  );
   await primary.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Dialog", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(primary).toBeFocused();
+  await page.goto("/design-system?view=side-panel-editor");
   const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
   await opener.focus();
   await page.keyboard.press("Enter");
@@ -138,7 +141,7 @@ test("reduced motion suppresses overlay animation without breaking focus", async
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=side-panel-editor");
   const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
   // Keyboard activation: WebKit does not focus buttons on mouse click.
   await opener.focus();
@@ -168,7 +171,7 @@ test("toast actions persist and expose independent native controls", async ({ pa
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=toast");
   await page.getByRole("button", { name: "Show feedback with an action" }).click();
   const toast = page.locator("[data-sileo-toast]");
   await expect(toast).toHaveJSProperty("tagName", "DIV");

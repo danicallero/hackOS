@@ -101,6 +101,9 @@ rows. Those rows have no edit or delete actions, and the response's
 company-scoped write routes continue to enforce enterprise membership, whether
 or not sharing is enabled.
 
+On desktop, merchandising fields are edited in the list and adding appends an
+empty row to it. On phones a row opens its detail and adding opens a dialog.
+
 Activities sharing is outside this release. Adding it later should use a
 separate page key and independent switch; H73 is also deferred.
 

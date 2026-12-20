@@ -127,6 +127,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
 
   return (
     <SettingsLayout
+      wide={shown.id === "public"}
       title={t("myProfile")}
       groups={groups}
       active={active?.id ?? null}

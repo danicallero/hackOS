@@ -101,7 +101,7 @@ function FormPreviewPanel({
 
 function FieldGroupFields({ fields, locale }: { fields: TemplateField[]; locale: Language }) {
   return (
-    <div className="bg-muted/20 space-y-4 rounded-lg border p-4">
+    <div className="bg-muted/20 space-y-4 rounded-surface border p-4">
       {fields.map((f) => (
         <FieldPreviewRow key={f.key} field={f} locale={locale} />
       ))}
@@ -136,11 +136,11 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
     return (
       <div className="flex flex-wrap gap-1.5">
         {opts.length === 0 ? (
-          <EmptyState inline title={t("noOptionsDefined")} />
+          <EmptyState art="list" inline title={t("noOptionsDefined")} />
         ) : (
           opts.map((o, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: options are positional and their value can be transiently blank/duplicate while being edited
-            <span key={i} className="border-input rounded-md border px-2 py-0.5 text-sm">
+            <span key={i} className="border-input rounded-control border px-2 py-0.5 text-sm">
               {pickText(o.label, locale) || o.value}
             </span>
           ))
@@ -193,7 +193,7 @@ export function FieldPreviewRow({ field: f, locale }: { field: TemplateField; lo
   return (
     <div className="space-y-1.5">
       {isChoice ? (
-        <p className="text-sm font-medium">
+        <p className="type-label">
           {label}
           {f.required && <span className="text-destructive"> *</span>}
         </p>

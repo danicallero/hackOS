@@ -28,6 +28,7 @@ export function ListToolbar({
   scope,
   scopeSelector,
   selection,
+  scrollFilterChips = false,
 }: {
   /** Another representation of the same rows (Table | Calendar); sits at the trailing end. */
   scope?: React.ReactNode;
@@ -40,6 +41,7 @@ export function ListToolbar({
   actionsBeforeFilters?: boolean;
   feedback?: React.ReactNode;
   selection?: ListSelection;
+  scrollFilterChips?: boolean;
 }) {
   const { t } = useLocale();
   const trailing = (scope || (actions && !actionsBeforeFilters)) && (
@@ -49,14 +51,14 @@ export function ListToolbar({
     </div>
   );
   return (
-    <div data-slot="list-toolbar" className="@container space-y-3">
+    <div data-slot="list-toolbar" className="@container flex flex-col gap-3">
       {selection && selection.count > 0 ? (
         <PageToolbar
           label={t("pageDataControls")}
           data-selection-bar=""
-          className="min-h-(--control-height-default) gap-2"
+          className="min-h-control gap-2"
         >
-          <span role="status" className="text-sm font-medium tabular-nums">
+          <span role="status" className="type-label tabular-nums">
             {t("selectedCount", { count: selection.count })}
           </span>
           {selection.actions}
@@ -72,7 +74,13 @@ export function ListToolbar({
           />
           {scopeSelector}
           {actionsBeforeFilters && actions}
-          {filters && filters.length > 0 && <FilterMenu filters={filters} className="min-w-0" />}
+          {filters && filters.length > 0 && (
+            <FilterMenu
+              filters={filters}
+              className={cn("min-w-0", scrollFilterChips && "flex-1")}
+              scrollChips={scrollFilterChips}
+            />
+          )}
           {trailing}
         </PageToolbar>
       )}

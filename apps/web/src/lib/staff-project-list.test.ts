@@ -54,4 +54,16 @@ describe("staff project list query", () => {
     expect(staffProjectKey(a)).not.toEqual(staffProjectKey({ ...a, offset: 50 }));
     expect(staffProjectKey(a)).not.toEqual(staffProjectKey({ ...a, submission: "draft" }));
   });
+
+  it("passes a valid evaluation filter and sort and drops an unknown one", () => {
+    const base = { search: "", submission: "", challengeId: "", sort: [], offset: 0 };
+    expect(
+      staffProjectQuery({
+        ...base,
+        evaluation: "in_progress",
+        sort: [{ id: "score", dir: "desc" }],
+      }),
+    ).toMatchObject({ evaluation: "in_progress", sort: "score", dir: "desc" });
+    expect(staffProjectQuery({ ...base, evaluation: "bogus" }).evaluation).toBeUndefined();
+  });
 });

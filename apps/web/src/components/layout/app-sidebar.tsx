@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { Collapsible as CollapsiblePrimitive } from "radix-ui";
 import { type ComponentProps, useEffect, useState } from "react";
 import { BrandMark } from "@/components/common/brand";
+import { PlainButton } from "@/components/common/plain-button";
 import { ShortcutKbd, ShortcutTooltip } from "@/components/common/shortcut-hint";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -206,7 +207,7 @@ function NavGroup({
             asChild
             className="group/label h-7 cursor-pointer px-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-muted-foreground group-data-[collapsible=icon]:sr-only"
           >
-            <button type="button" className="button-interaction">
+            <PlainButton type="button" className="button-interaction">
               <span className="flex-1 text-left">{label}</span>
               {foldable && (
                 <CaretRightIcon
@@ -214,7 +215,7 @@ function NavGroup({
                   className={`size-3 transition-[opacity,transform] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none ${open ? "rotate-90 opacity-0 group-hover/label:opacity-100 group-focus-visible/label:opacity-100" : ""}`}
                 />
               )}
-            </button>
+            </PlainButton>
           </SidebarGroupLabel>
         </CollapsiblePrimitive.Trigger>
         <CollapsiblePrimitive.Content className="overflow-hidden data-[state=closed]:animate-sidebar-group-collapse data-[state=open]:animate-sidebar-group-expand motion-reduce:animate-none">

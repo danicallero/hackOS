@@ -97,7 +97,7 @@ function useAuditColumns(): Column<AuditRow>[] {
           .join(", ");
         return (
           <div className="min-w-0 space-y-1">
-            <span className="text-sm font-medium">{getActionLabel(r.action, t)}</span>
+            <span className="type-label">{getActionLabel(r.action, t)}</span>
             {fields && (
               <p {...ROW_META} title={fields}>
                 {fields}

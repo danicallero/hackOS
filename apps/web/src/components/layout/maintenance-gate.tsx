@@ -42,7 +42,7 @@ function MaintenanceScreen({ phase }: { phase: string }) {
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
       <section
         aria-labelledby="maintenance-title"
-        className="w-full max-w-lg space-y-4 rounded-lg border bg-background p-6 shadow-sm"
+        className="w-full max-w-lg space-y-4 rounded-surface border bg-background p-6 shadow-floating"
       >
         <p className="text-primary text-sm font-semibold">hackOS</p>
         <h1 id="maintenance-title" className="type-page-title text-balance">

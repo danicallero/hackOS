@@ -696,7 +696,7 @@ export function QuestionsCard({
               <ul className="list-disc space-y-1 pl-5">
                 {RESERVED_FIELD_KEYS.map((r) => (
                   <li key={r.key}>
-                    <code className="bg-muted rounded px-1 py-0.5 text-xs">{r.key}</code>:{" "}
+                    <code className="bg-muted rounded-control px-1 py-0.5 text-xs">{r.key}</code>:{" "}
                     {t(RESERVED_KEY_DESC[r.key])}
                   </li>
                 ))}
@@ -717,6 +717,7 @@ export function QuestionsCard({
         />
         {fields.length === 0 && sections.length === 0 ? (
           <EmptyState
+            art="list"
             title={t("noQuestionsYet")}
             description={t("noQuestionsYetDesc")}
             action={
@@ -751,7 +752,7 @@ export function QuestionsCard({
                     {renderFields(ungroupedBlock)}
                     <DroppableBlock
                       id="ungrouped"
-                      className={dragging ? "min-h-6 rounded-lg" : undefined}
+                      className={dragging ? "min-h-6 rounded-surface" : undefined}
                     >
                       {dragging && <EmptyBlockHint />}
                     </DroppableBlock>
@@ -794,7 +795,7 @@ export function QuestionsCard({
                               {block && renderFields(block)}
                               <DroppableBlock
                                 id={`section:${section.key}`}
-                                className={dragging ? "min-h-6 rounded-lg" : undefined}
+                                className={dragging ? "min-h-6 rounded-surface" : undefined}
                               >
                                 {(blockFields.length === 0 || dragging) && <EmptyBlockHint />}
                               </DroppableBlock>
@@ -812,10 +813,10 @@ export function QuestionsCard({
                             )}
                             <DroppableBlock
                               id={`after-section:${section.key}`}
-                              className={dragging ? "min-h-12 rounded-lg" : undefined}
+                              className={dragging ? "min-h-12 rounded-surface" : undefined}
                             >
                               {dragging && (
-                                <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+                                <p className="rounded-surface border border-dashed p-4 text-center text-sm text-muted-foreground">
                                   {t("applicationDropAfterSection", {
                                     name: section.title[language] || section.key,
                                   })}

@@ -233,6 +233,7 @@ export default function ApplicationDetailPage() {
     return (
       <div className="space-y-6">
         <EmptyState
+          art="warning"
           title={t("formNotFound")}
           description={
             formError
@@ -273,7 +274,7 @@ export default function ApplicationDetailPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <Tabs value={tab} onValueChange={changeTab} className="block space-y-(--page-section-gap)">
         <PageHeader
           nav={views}
@@ -365,6 +366,7 @@ export default function ApplicationDetailPage() {
                     />
                   ) : (
                     <EmptyState
+                      art="stop"
                       title={t("metadataUnavailable")}
                       description={t("metadataUnavailableDesc")}
                     />
@@ -374,7 +376,7 @@ export default function ApplicationDetailPage() {
             )}
             {(canManage || canDecide) && (
               <TabsContent value="settings" className="pt-2">
-                <div className="max-w-(--page-width-content) space-y-(--page-section-gap)">
+                <div className="space-y-(--page-section-gap)">
                   {canManage &&
                     (form ? (
                       <MetadataCard
@@ -384,6 +386,7 @@ export default function ApplicationDetailPage() {
                       />
                     ) : (
                       <EmptyState
+                        art="stop"
                         title={t("metadataUnavailable")}
                         description={t("metadataUnavailableDesc")}
                       />
@@ -473,5 +476,5 @@ export default function ApplicationDetailPage() {
 }
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
-  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-xl border p-5" />;
+  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
 }

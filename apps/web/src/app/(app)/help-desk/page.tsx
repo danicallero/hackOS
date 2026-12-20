@@ -88,7 +88,6 @@ export default function HelpdeskPage() {
     <div className="space-y-4">
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
-      {view === "help" ? <PublishProfileNotice /> : null}
       {resource.loading ? (
         <HelpdeskLoading />
       ) : resource.data && view ? (
@@ -106,7 +105,7 @@ export default function HelpdeskPage() {
   );
   return (
     <PageLayout>
-      <HelpDeskSectionHeader />
+      <HelpDeskSectionHeader actions={view === "help" ? <PublishProfileNotice compact /> : null} />
       {profile.error ? <HelpdeskError error={profile.error} retry={profile.reload} /> : null}
       {view ? content : profile.loading ? <HelpdeskLoading /> : null}
     </PageLayout>

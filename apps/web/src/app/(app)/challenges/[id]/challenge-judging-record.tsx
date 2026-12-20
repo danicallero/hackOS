@@ -36,7 +36,13 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
     );
   }
   if (groups.data && queues.length === 0) {
-    return <EmptyState title={t("challengeNoQueue")} description={t("challengeNoQueueDesc")} />;
+    return (
+      <EmptyState
+        art="list"
+        title={t("challengeNoQueue")}
+        description={t("challengeNoQueueDesc")}
+      />
+    );
   }
   // The tab already names the queue: no section heading repeats it.
   return (
@@ -86,7 +92,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
       title={t("navReviews")}
       action={
         <Link
-          href={`/queue/reviews?challenge=${challengeId}`}
+          href={`/projects?challenge=${challengeId}`}
           className={buttonVariants({ variant: "outline" })}
         >
           {t("openAllReviews")}
@@ -107,7 +113,7 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
               }
             : undefined
         }
-        empty={{ title: t("noReviewsYet") }}
+        empty={{ title: t("noReviewsYet"), art: "list" }}
       />
     </PageSection>
   );

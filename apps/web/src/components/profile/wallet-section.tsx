@@ -79,6 +79,7 @@ function Pass({
         </>
       ) : (
         <EmptyState
+          art="ticket"
           className="py-8"
           title={purpose === "ticket" ? t("ticketNotReadyTitle") : t("badgeNotReadyTitle")}
           description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}

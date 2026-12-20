@@ -2,6 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useParams } from "next/navigation";
 import { useCallback } from "react";
@@ -40,6 +41,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiAssetUrl } from "@/lib/directory";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
@@ -125,6 +127,15 @@ function accreditationProperties(card: AccreditationLookup, t: Translate) {
   ];
 }
 
+/** The person's photo behind their record, else their mascot's color (H48). */
+function personBackdrop(userId: number, image: string | null | undefined) {
+  const photo = image ? apiAssetUrl(image) : null;
+  return {
+    color: mascotAvatarChoice(userId).background,
+    ambient: photo ? { urls: [photo], active: photo } : undefined,
+  };
+}
+
 function AttendanceView({ userId, user }: { userId: number; user?: UserDetail }) {
   const { t } = useLocale();
   const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
@@ -185,6 +196,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       <PageLayout>
         <BackLink href="/users" label={t("users")} />
         <EmptyState
+          art="warning"
           title={t("userNotFoundTitle")}
           description={
             error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")
@@ -201,6 +213,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
 
   return (
     <RecordLayout
+      backdrop={personBackdrop(userId, user.image)}
       header={
         <>
           {stale && <StaleDataNotice onRetry={() => refetch()} />}
@@ -408,6 +421,7 @@ function DeskRecord({
     ) : null;
   return (
     <RecordLayout
+      backdrop={personBackdrop(userId, desk.data?.image)}
       header={
         <PageHeader
           context={<BackLink href="/users" label={t("peopleTab")} />}

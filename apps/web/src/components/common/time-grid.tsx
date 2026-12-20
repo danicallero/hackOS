@@ -214,7 +214,7 @@ export function TimeGrid({
     <div
       ref={scroller}
       data-time-grid=""
-      className={cn("min-h-80 overflow-auto rounded-surface border bg-background", className)}
+      className={cn("min-h-80 overflow-auto rounded-surface border bg-shell", className)}
     >
       {above}
       <div
@@ -230,22 +230,22 @@ export function TimeGrid({
           } as React.CSSProperties
         }
       >
-        <div className="sticky top-0 left-0 z-30 border-r border-b bg-background" />
+        <div className="sticky top-0 left-0 z-pinned border-r border-b bg-shell" />
         {resources.map((resource, index) => (
           <div
             key={`header-${resource.key}`}
-            className="sticky top-0 z-20 border-r border-b bg-background"
+            className="sticky top-0 z-sticky border-r border-b bg-shell"
           >
             {renderHeader ? (
               renderHeader(resource, index)
             ) : (
-              <div className="flex h-11 items-center justify-center px-2 text-sm font-medium">
+              <div className="flex h-11 items-center justify-center px-2 type-label">
                 {resource.label}
               </div>
             )}
           </div>
         ))}
-        <div className="sticky left-0 z-10 border-r bg-background" style={{ height: axis.size }}>
+        <div className="sticky left-0 z-raised border-r bg-shell" style={{ height: axis.size }}>
           {hours.map((minute) => (
             <span
               key={minute}
@@ -269,7 +269,7 @@ export function TimeGrid({
               role="img"
               dateTime={now.iso}
               aria-label={`${t("currentTime")}: ${now.label}`}
-              className="pointer-events-none absolute right-1 z-30 -translate-y-1/2 rounded-full bg-destructive px-1 py-0.5 text-xs font-semibold leading-none text-destructive-foreground tabular-nums"
+              className="pointer-events-none absolute right-1 z-pinned -translate-y-1/2 rounded-full bg-destructive px-1 py-0.5 text-xs font-semibold leading-none text-destructive-foreground tabular-nums"
               style={{ top: axis.offset(now.minute) }}
             >
               {now.label}
@@ -312,7 +312,7 @@ export function TimeGrid({
                   aria-hidden="true"
                   data-calendar-now={resource.key === now.resource ? "" : undefined}
                   className={cn(
-                    "pointer-events-none absolute inset-x-0 z-[6] border-t",
+                    "pointer-events-none absolute inset-x-0 z-2 border-t",
                     resource.key === now.resource
                       ? "border-t-2 border-destructive"
                       : "border-destructive/20",
@@ -395,14 +395,14 @@ export function TimeGridRows({
                 {now?.resource === resource.key && (
                   <span
                     aria-hidden="true"
-                    className="bg-foreground pointer-events-none absolute inset-y-0 z-10 w-px shadow-[0_0_0_1px_var(--background)]"
+                    className="bg-foreground pointer-events-none absolute inset-y-0 z-raised w-px shadow-[0_0_0_1px_var(--background)]"
                     style={{ left: `${(axis.offset(now.minute) / axis.size) * 100}%` }}
                   />
                 )}
                 {renderResource(resource, index)}
               </div>
               {index === resources.length - 1 && (
-                <div className="text-muted-foreground relative h-4 text-[0.6875rem] tabular-nums">
+                <div className="text-muted-foreground relative h-4 text-xs tabular-nums">
                   {unique.map((minute) => {
                     const left = (axis.offset(minute) / axis.size) * 100;
                     return (
@@ -436,7 +436,7 @@ export function TimeGridRows({
 /** Block chrome shared by every vertical grid; a short block gives up its padding. */
 export const timeBlockClass = (height: number) =>
   cn(
-    "absolute z-[5] flex flex-col items-start justify-start overflow-hidden rounded-sm border border-l-[3px] px-2 text-left",
+    "absolute z-1 flex flex-col items-start justify-start overflow-hidden rounded-control border border-l-[3px] px-2 text-left",
     height < 42 ? "py-0.5" : height < 60 ? "py-1" : "py-2",
   );
 
@@ -448,7 +448,7 @@ export const timeBlockTitleClass = (height: number) =>
 export function DayHeading({ label, isToday }: { label: string; isToday: boolean }) {
   const { t } = useLocale();
   return (
-    <div className="flex h-11 items-center justify-center gap-2 text-sm font-medium capitalize">
+    <div className="flex h-11 items-center justify-center gap-2 type-label capitalize">
       <span>{label}</span>
       {isToday && (
         <span className="size-2 rounded-full bg-primary" role="img" aria-label={t("today")} />

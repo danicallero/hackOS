@@ -96,7 +96,7 @@ test("sent decisions expose every column and use the shared list controls", asyn
     }));
     expect(geometry.scrollWidth).toBe(geometry.available);
     expect(geometry.lastColumnRight).toBeLessThan(geometry.viewport);
-    expect(geometry.width).toBeLessThanOrEqual(1280);
+    expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
     // docs/ui-standard.md §2: a toolbar search is 320-400 px wide from 768 px up.
     expect(geometry.searchWidth).toBeGreaterThanOrEqual(320);
     expect(geometry.searchWidth).toBeLessThanOrEqual(400);

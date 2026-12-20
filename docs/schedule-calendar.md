@@ -8,6 +8,8 @@ The same grid as the public week view (`components/public/day-columns.tsx`): eve
 
 Each piece is drawn at least 30 minutes tall, inside its day, and lanes follow the drawn height. This covers short activities and those in the repeated autumn hour whose wall-clock end precedes their start. Labels and edits use the real instants.
 
+The home timetable likewise assigns lanes using each block's displayed height, so short consecutive activities do not overlap. Speaker and company marks appear only when the block has enough vertical space for its text.
+
 Why this layout: [rundown research](./schedule-rundown-research.md).
 
 ## Editing

@@ -1022,7 +1022,9 @@ export function ScheduleFormModal({
                   />
                 )}
               </RowGroup>
-              {rsvpEnabled && isMeal && <EmptyState inline title={t("rsvpMealsNoParticipants")} />}
+              {rsvpEnabled && isMeal && (
+                <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
+              )}
               {rsvpEnabled && rsvpInvalid && <FieldError>{t("rsvpKindsRequired")}</FieldError>}
             </>
           )}

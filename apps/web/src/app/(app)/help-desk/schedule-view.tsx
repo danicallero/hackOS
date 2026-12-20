@@ -65,7 +65,7 @@ export function ScheduleDays({
       .filter((day) => !withRanges.some((entry) => entry.day === day))
       .map((day) => ({ day, intervals: [] as DayInterval[] })),
   ].sort((a, b) => a.day.localeCompare(b.day));
-  if (!days.length) return <EmptyState inline title={t("helpDeskNoSchedule")} />;
+  if (!days.length) return <EmptyState art="calendar" inline title={t("helpDeskNoSchedule")} />;
   return (
     <div className="divide-y divide-border/60 border-y border-border/60">
       {days.map(({ day, intervals: list }, index) => (
@@ -80,7 +80,7 @@ export function ScheduleDays({
               {list.map((interval) => (
                 <li
                   key={interval.startsAt}
-                  className="flex min-h-(--control-height-compact) items-center justify-between gap-3"
+                  className="flex min-h-control items-center justify-between gap-3"
                 >
                   <span className="text-sm tabular-nums">{intervalLabel(interval)}</span>
                   <div className="flex gap-2">
@@ -170,7 +170,7 @@ export function NowLine({ day, zone }: { day: string; zone: string }) {
   return (
     <span
       aria-hidden="true"
-      className="bg-foreground pointer-events-none absolute inset-y-0 z-10 w-px shadow-[0_0_0_1px_var(--background)]"
+      className="bg-foreground pointer-events-none absolute inset-y-0 z-raised w-px shadow-[0_0_0_1px_var(--background)]"
       style={{ left: `${(minuteOfDay(now, zone) / DAY_MINUTES) * 100}%` }}
     />
   );
@@ -179,7 +179,7 @@ export function NowLine({ day, zone }: { day: string; zone: string }) {
 /** 00 · 06 · 12 · 18 · 24 under a day-wide track. */
 export function HourAxis() {
   return (
-    <div className="text-muted-foreground relative h-4 text-[0.6875rem] tabular-nums">
+    <div className="text-muted-foreground relative h-4 text-xs tabular-nums">
       {TICKS.map((hour) => (
         <span
           key={hour}

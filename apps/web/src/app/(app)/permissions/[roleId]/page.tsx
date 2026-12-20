@@ -38,7 +38,7 @@ function RoleRecord() {
     return (
       <PageLayout>
         <BackLink href="/permissions" label={t("rolesTitle")} />
-        <EmptyState title={t("roleNotFound")} />
+        <EmptyState art="warning" title={t("roleNotFound")} />
       </PageLayout>
     );
 

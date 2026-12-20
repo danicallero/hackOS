@@ -14,6 +14,7 @@ import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -37,7 +38,6 @@ import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-
 import { queueErrorToastContent } from "./helpers";
 import { JudgingHeaderActions, JudgingLiveBar, JudgingRoomSelect } from "./judging-live-bar";
 import { useJudgingSource } from "./judging-source";
@@ -455,28 +455,33 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     />
   );
 
+  const roomSelect = (
+    <JudgingRoomSelect
+      rooms={rooms}
+      activeRoomId={activeRoomId}
+      roomsLoading={roomsLoading}
+      onSelectRoom={async (id) => {
+        if (await selectReviewEntry(null)) setRoomId(id);
+      }}
+    />
+  );
+
   return (
     // App-like layout at xl: the header and live bar stay put, and the stage and the
     // rail each scroll on their own, so the outer page never does.
     <div className="flex min-h-0 flex-col gap-4 xl:flex-1" data-wide data-judging-page>
       <PageHeader
         title={t(demo ? "judgingDemoTitle" : "judging")}
-        // Phones keep the room, its state and its menu under the title; a long room
-        // name takes its own line rather than running under the room state.
+        // Desktop keeps the room in the title row so no extra fixed row eats the stage;
+        // phones keep it under the title with the state and menu, a long name on its own line.
+        aside={isMobile ? undefined : roomSelect}
         nav={
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <JudgingRoomSelect
-              rooms={rooms}
-              activeRoomId={activeRoomId}
-              roomsLoading={roomsLoading}
-              onSelectRoom={async (id) => {
-                if (await selectReviewEntry(null)) setRoomId(id);
-              }}
-            />
-            {isMobile && (
+          isMobile ? (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {roomSelect}
               <div className="ml-auto flex shrink-0 items-center gap-2">{headerActions}</div>
-            )}
-          </div>
+            </div>
+          ) : undefined
         }
         secondaryActions={isMobile ? undefined : headerActions}
       />
@@ -528,14 +533,14 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             className="flex h-10 gap-6 border-b lg:hidden"
           >
             {(["queue", "stage"] as const).map((tab) => (
-              <button
+              <PlainButton
                 key={tab}
                 type="button"
                 role="tab"
                 aria-selected={mobileTab === tab}
                 onClick={() => setMobileTab(tab)}
                 className={cn(
-                  "-mb-px flex items-center gap-2 border-b-2 text-sm font-medium",
+                  "-mb-px flex items-center gap-2 border-b-2 type-label",
                   mobileTab === tab
                     ? "border-foreground text-foreground"
                     : "text-muted-foreground border-transparent",
@@ -543,7 +548,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
               >
                 {tab === "stage" ? t("judgingTeamTab") : t("judgingQueue")}
                 {tab === "queue" && <CountChip>{queueCount}</CountChip>}
-              </button>
+              </PlainButton>
             ))}
           </div>
           <div

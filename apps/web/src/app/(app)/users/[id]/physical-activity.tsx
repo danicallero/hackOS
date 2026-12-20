@@ -38,7 +38,11 @@ export function PhysicalActivity({
   }
   if (!data) {
     return (
-      <EmptyState title={t("couldNotLoadActivityTitle")} description={t("passesUnavailable")} />
+      <EmptyState
+        art="warning"
+        title={t("couldNotLoadActivityTitle")}
+        description={t("passesUnavailable")}
+      />
     );
   }
 
@@ -71,7 +75,7 @@ export function PhysicalActivity({
       data={data.passes}
       getRowId={(p) => String(p.id)}
       pageSize={10}
-      empty={{ title: t("noPassesYet") }}
+      empty={{ title: t("noPassesYet"), art: "ticket" }}
     />
   );
 

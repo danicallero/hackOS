@@ -33,6 +33,12 @@ import { writeQueueHistory } from "../queue/history.js";
 import { notifyChallengeQueueChanged } from "../queue/notify.js";
 import { compactQueueGroupPositions, nextBottomPosition } from "../queue/ordering.js";
 import { RESET_PRESENTATION_CLOCK_SQL } from "../queue/presentation-clock.js";
+import {
+  EMPTY_EVALUATION,
+  loadRepoEvaluations,
+  type ReviewScope,
+  repoEvaluationCte,
+} from "../queue/reviews.js";
 import { type RepositoryAccessScope, repositoryIdsForScope } from "./access.js";
 import { nativeEditable, nativeForm, nativeProjects, snapshotProjectSubmission } from "./native.js";
 import { assertProjectWindow, canViewGallery, projectPhase } from "./policy.js";
@@ -523,9 +529,22 @@ export interface RepoListOptions extends OptionalPage {
   submission?: "draft" | "submitted" | undefined;
   challengeId?: number | undefined;
   memberIds?: number[] | undefined;
-  sort?: "id" | "name" | "commits" | "pullRequests" | undefined;
+  sort?: "id" | "name" | "commits" | "pullRequests" | "evaluation" | "score" | undefined;
   dir?: "asc" | "desc" | undefined;
+  /** evaluated = some review submitted; in_progress = only drafts; none = no review. */
+  evaluation?: "evaluated" | "in_progress" | "none" | undefined;
 }
+
+/** Evaluation state and nota of `repo_eval`; projects without entries have no row. */
+const EVALUATION_CONDITION_SQL = {
+  evaluated: "COALESCE(ev.submitted, 0) > 0",
+  in_progress: "COALESCE(ev.submitted, 0) = 0 AND COALESCE(ev.draft, 0) > 0",
+  none: "COALESCE(ev.reviews, 0) = 0",
+} as const;
+const EVALUATION_SORT_SQL = {
+  evaluation: `CASE WHEN COALESCE(ev.submitted, 0) > 0 THEN 2 WHEN COALESCE(ev.draft, 0) > 0 THEN 1 ELSE 0 END`,
+  score: "ev.nota",
+} as const;
 
 /** `commits`/`pullRequests` of the activity window; -1 for projects without a linked repository so they sort last. */
 function activitySortSql(kind: "commits" | "pullRequests", from: number, to: number) {
@@ -536,7 +555,16 @@ function activitySortSql(kind: "commits" | "pullRequests", from: number, to: num
       ELSE -1 END`;
 }
 
-export async function listReposForScope(scope: RepositoryAccessScope, options: RepoListOptions) {
+/**
+ * `reviewScope` is the caller's review visibility (null = no review access):
+ * only then is each project annotated with its `evaluation` and may the list
+ * be filtered or sorted by it (H46, H55).
+ */
+export async function listReposForScope(
+  scope: RepositoryAccessScope,
+  options: RepoListOptions,
+  reviewScope: ReviewScope | null = null,
+) {
   const scoped = scope.fullAccess ? null : await repositoryIdsForScope(scope);
   const params: unknown[] = [
     scope.fixtureMarker === true,
@@ -553,37 +581,53 @@ export async function listReposForScope(scope: RepositoryAccessScope, options: R
   params.push(options.submission ?? null);
   const filter = `${universe} AND ($6::text IS NULL OR r.submission_status=$6)`;
   const direction = options.dir === "desc" ? "DESC" : "ASC";
+  const sortsByEvaluation = options.sort === "evaluation" || options.sort === "score";
+  const usesEvaluation = Boolean(options.evaluation) || sortsByEvaluation;
+  if (usesEvaluation && !reviewScope)
+    throw new ForbiddenError("Filtering or sorting by evaluation needs review access");
+  const evaluationCondition = options.evaluation
+    ? ` AND ${EVALUATION_CONDITION_SQL[options.evaluation]}`
+    : "";
+  const evaluationJoin = usesEvaluation ? "LEFT JOIN repo_eval ev ON ev.repo_id = r.id" : "";
   let orderBy = "r.id";
+  const countParams = params.slice(0, 6);
+  const countEvaluationCte =
+    usesEvaluation && reviewScope
+      ? `WITH ${repoEvaluationCte(reviewScope, countParams, null)} `
+      : "";
+  const evaluationCte =
+    usesEvaluation && reviewScope ? `WITH ${repoEvaluationCte(reviewScope, params, null)} ` : "";
   if (options.sort === "name") orderBy = `lower(unaccent(r.name)) ${direction}, r.id`;
   else if (options.sort === "id") orderBy = `r.id ${direction}`;
-  else if (options.sort) {
+  else if (options.sort === "evaluation" || options.sort === "score") {
+    orderBy = `${EVALUATION_SORT_SQL[options.sort]} ${direction} NULLS LAST, r.id`;
+  } else if (options.sort) {
     const { from, to } = await activityWindow();
     params.push(from, to);
     orderBy = `${activitySortSql(options.sort, params.length - 1, params.length)} ${direction}, r.id`;
   }
   const { rows } = await pool.query(
-    `SELECT r.id FROM repos r WHERE ${filter} ORDER BY ${orderBy} ${pageClause(options, params)}`,
+    `${evaluationCte}SELECT r.id FROM repos r ${evaluationJoin}
+      WHERE ${filter}${evaluationCondition} ORDER BY ${orderBy} ${pageClause(options, params)}`,
     params,
   );
   let paging: { total: number; counts: { draft: number; submitted: number } } | undefined;
   if (options.limit !== undefined) {
     const { rows: counted } = await pool.query(
-      `SELECT count(*) FILTER (WHERE r.submission_status='draft')::int AS draft,
+      `${countEvaluationCte}SELECT count(*) FILTER (WHERE r.submission_status='draft')::int AS draft,
               count(*) FILTER (WHERE r.submission_status='submitted')::int AS submitted,
               count(*) FILTER (WHERE $6::text IS NULL OR r.submission_status=$6)::int AS total
-         FROM repos r WHERE ${universe}`,
-      params.slice(0, 6),
+         FROM repos r ${evaluationJoin} WHERE ${universe}${evaluationCondition}`,
+      countParams,
     );
     paging = {
       total: counted[0].total,
       counts: { draft: counted[0].draft, submitted: counted[0].submitted },
     };
   }
-  const projects = await nativeProjects(
-    null,
-    rows.map((row) => row.id),
-    { staff: scope.fullAccess },
-  );
+  const pageIds: number[] = rows.map((row) => row.id);
+  const projects = await nativeProjects(null, pageIds, { staff: scope.fullAccess });
+  const evaluations = reviewScope ? await loadRepoEvaluations(reviewScope, pageIds) : null;
   return {
     repos: projects.map((project) => ({
       ...project,
@@ -591,6 +635,7 @@ export async function listReposForScope(scope: RepositoryAccessScope, options: R
       canEdit: scope.canEdit === true,
       canSubmit: false,
       canInvite: false,
+      ...(evaluations ? { evaluation: evaluations.get(project.id) ?? EMPTY_EVALUATION } : {}),
     })),
     ...paging,
   };

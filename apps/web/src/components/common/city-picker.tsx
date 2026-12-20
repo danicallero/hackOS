@@ -6,6 +6,7 @@
 // manual city/province/country fields.
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useId, useState } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -232,7 +233,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
             className="max-h-(--radix-popover-content-available-height) overflow-y-auto"
           >
             {options.map((city, index) => (
-              <button
+              <PlainButton
                 key={`${city.city}-${city.province}-${city.country}`}
                 id={`${listId}-${index}`}
                 type="button"
@@ -244,7 +245,7 @@ export function CityPicker({ value, onChange, onBlur, id, disabled, ...aria }: P
                 onClick={() => selectCity(city)}
               >
                 {[city.city, city.province, city.country].filter(Boolean).join(", ")}
-              </button>
+              </PlainButton>
             ))}
           </div>
         </PopoverContent>

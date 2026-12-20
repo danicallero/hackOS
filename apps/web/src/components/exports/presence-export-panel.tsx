@@ -65,7 +65,7 @@ export function PresenceExportPanel({
       </div>
       <div className="border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0">
-          <span className="text-sm font-medium">{t("presenceHoursSummary")}</span>
+          <span className="type-label">{t("presenceHoursSummary")}</span>
           <Button asChild variant="outline">
             <a href={hoursUrl("reduced")}>
               <DownloadSimpleIcon aria-hidden="true" />
@@ -74,7 +74,7 @@ export function PresenceExportPanel({
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3">
-          <span className="text-sm font-medium">{t("presenceHoursDetailed")}</span>
+          <span className="type-label">{t("presenceHoursDetailed")}</span>
           <Button asChild variant="outline">
             <a href={hoursUrl("full")}>
               <DownloadSimpleIcon aria-hidden="true" />
@@ -83,7 +83,7 @@ export function PresenceExportPanel({
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
-          <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium">
+          <span className="flex min-w-0 flex-wrap items-center gap-2 type-label">
             {t("exportPresenceRegister")} <ExportSensitivityNote />
           </span>
           <Button asChild variant="outline">

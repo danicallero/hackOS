@@ -26,7 +26,7 @@ export default function AppLoading() {
             <Skeleton className="h-9 flex-1" />
             <Skeleton className="h-9 w-24" />
           </div>
-          <div className="divide-y rounded-lg border">
+          <div className="divide-y rounded-surface border">
             {["one", "two", "three", "four", "five", "six"].map((key) => (
               <div key={key} className="flex h-12 items-center gap-4 px-4">
                 <Skeleton className="h-4 w-1/4" />

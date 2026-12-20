@@ -132,7 +132,7 @@ export default function ReviewDetailPage() {
     }
   }, [detail, message, t]);
 
-  const reviewsBack = <BackLink href="/queue/reviews" label={t("reviewsOverview")} />;
+  const reviewsBack = <BackLink href="/projects" label={t("projects")} />;
 
   if (loading) {
     return (
@@ -147,6 +147,7 @@ export default function ReviewDetailPage() {
       <PageLayout width="reading">
         <PageHeader context={reviewsBack} title={t("reviewDetailTitle")} />
         <EmptyState
+          art="warning"
           title={loadError ?? t("couldNotLoadReviews")}
           description={t("reviewDetailAccessDesc")}
         />
@@ -214,7 +215,7 @@ export default function ReviewDetailPage() {
             </p>
           </div>
           <div>
-            <p className="flex items-center gap-2 text-sm font-medium">
+            <p className="flex items-center gap-2 type-label">
               <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
               {t("teamMembersLabel")}
             </p>
@@ -229,7 +230,7 @@ export default function ReviewDetailPage() {
 
       <PageSection prominent title={t("evaluationPanelTitle")}>
         {panel.length === 0 ? (
-          <EmptyState inline title={t("noJudgingCriteria")} />
+          <EmptyState art="list" inline title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-5">
             {requiredUnansweredCount > 0 && (

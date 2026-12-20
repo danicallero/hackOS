@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             {/* On phones the sidebar control opens the page's title row, below any shell notice,
                 so every title reserves the same room for it (PageHeader). */}
-            <div data-shell-sidebar-trigger className="absolute top-3 left-4 z-40 md:hidden">
+            <div data-shell-sidebar-trigger className="absolute top-3 left-4 z-nav md:hidden">
               <NotificationSidebarTrigger className="bg-background/90 backdrop-blur" />
             </div>
             {/* docs/ui-standard.md §1: content keeps the sidebar's edge at every width; PageLayout

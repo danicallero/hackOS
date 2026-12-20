@@ -114,7 +114,7 @@ export function ReviewList({
       {loading && items.length === 0 ? (
         <Spinner className="size-5" />
       ) : items.length === 0 ? (
-        failed.length === 0 && <EmptyState inline title={t("nothingToReview")} />
+        failed.length === 0 && <EmptyState art="list" inline title={t("nothingToReview")} />
       ) : (
         <SplitView
           label={t("toReview")}
@@ -135,6 +135,7 @@ export function ReviewList({
           empty={
             <EmptyState
               inline
+              art="filters"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => search.setValue("")}>
@@ -145,8 +146,8 @@ export function ReviewList({
           }
           renderItem={(row) => (
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-sm font-medium wrap-anywhere">{row.name}</span>
-              <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-[13px]">
+              <span className="type-label wrap-anywhere">{row.name}</span>
+              <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-meta">
                 {problem(row)}
                 <span className="tabular-nums">{since(row)}</span>
               </span>

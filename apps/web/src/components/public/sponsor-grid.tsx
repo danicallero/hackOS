@@ -25,8 +25,7 @@ export function SponsorGrid({
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
   return (
-    // The tiles' padding hangs outside the column, so the first mark lines up with the heading.
-    <ul className={cn("-mx-4 grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6", className)}>
+    <ul className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6", className)}>
       {ordered.map((sponsor) => {
         const name = <span className="whitespace-normal font-medium">{sponsor.name}</span>;
         const mark = sponsor.logoUrl ? (
@@ -43,13 +42,21 @@ export function SponsorGrid({
         return (
           <li key={sponsor.enterpriseId}>
             {signedIn ? (
-              <Button asChild variant="ghost" className="w-full justify-start rounded-surface p-4">
+              <Button
+                asChild
+                variant="ghost"
+                className="h-24 w-full justify-center rounded-surface p-4"
+              >
                 <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
                   {mark}
                 </Link>
               </Button>
             ) : sponsor.website ? (
-              <Button asChild variant="ghost" className="w-full justify-start rounded-surface p-4">
+              <Button
+                asChild
+                variant="ghost"
+                className="h-24 w-full justify-center rounded-surface p-4"
+              >
                 <a
                   href={sponsor.website}
                   target="_blank"
@@ -60,7 +67,7 @@ export function SponsorGrid({
                 </a>
               </Button>
             ) : (
-              <div className="flex h-24 items-center p-4">{mark}</div>
+              <div className="flex h-24 items-center justify-center p-4">{mark}</div>
             )}
           </li>
         );

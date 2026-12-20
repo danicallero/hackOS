@@ -120,7 +120,7 @@ export function QueuesPanel() {
   }
 
   if (groups.length === 0) {
-    return <EmptyState title={t("noQueuesYet")} />;
+    return <EmptyState art="list" title={t("noQueuesYet")} />;
   }
 
   return (
@@ -263,7 +263,7 @@ function EnterpriseQueuesCard({
             >
               <Link
                 href={`/queue/queues/${queue.id}`}
-                className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-sm py-2 outline-none focus-visible:ring-2"
+                className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-control py-2 outline-none focus-visible:ring-2"
               >
                 {queue.shared && (
                   <StackIcon
@@ -272,13 +272,13 @@ function EnterpriseQueuesCard({
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{queue.displayName}</p>
+                  <p className="truncate type-label">{queue.displayName}</p>
                   {queue.challenges.length > 1 && (
-                    <p className="text-muted-foreground truncate text-[13px]">
+                    <p className="text-muted-foreground truncate text-meta">
                       {queue.challenges.map((challenge) => challenge.title).join(", ")}
                     </p>
                   )}
-                  <p className="text-muted-foreground truncate text-[13px] tabular-nums">
+                  <p className="text-muted-foreground truncate text-meta tabular-nums">
                     {t(
                       queue.challenges.length > 1
                         ? "queueSummary"
@@ -363,7 +363,7 @@ function EnterpriseQueuesCard({
                   {t("sharedQueueChallengeDescription")}
                 </p>
               </div>
-              <ul className="divide-border divide-y rounded-md border">
+              <ul className="divide-border divide-y rounded-control border">
                 {availableChallenges.map((challenge) => (
                   <li key={challenge.id} className="flex items-center gap-3 px-3 py-2.5">
                     <Checkbox

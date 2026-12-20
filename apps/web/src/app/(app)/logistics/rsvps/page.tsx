@@ -7,5 +7,5 @@ export default async function AttendancePage({
   searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { tab } = await searchParams;
-  redirect(tab === "diets" ? "/schedule?view=rsvp&tab=diets" : "/schedule?view=rsvp");
+  redirect(tab === "diets" ? "/schedule?view=diets" : "/schedule?view=rsvp");
 }

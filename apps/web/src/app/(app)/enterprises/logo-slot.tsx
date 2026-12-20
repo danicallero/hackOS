@@ -56,11 +56,11 @@ export function LogoSlot({
 
   return (
     <fieldset className="min-w-0 space-y-2">
-      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <legend className="mb-2 type-label">{label}</legend>
       <div
         className={cn(
-          "flex h-28 items-center justify-center rounded-lg border p-4",
-          dark ? "bg-neutral-900" : "bg-white",
+          "flex h-28 items-center justify-center rounded-surface border p-4",
+          dark ? "bg-print-dark" : "bg-print",
         )}
       >
         {preview && (
@@ -94,7 +94,6 @@ export function LogoSlot({
         <Button
           type="button"
           variant="link"
-          className="px-0"
           aria-expanded={urlOpen}
           onClick={() => setUrlOpen((open) => !open)}
         >

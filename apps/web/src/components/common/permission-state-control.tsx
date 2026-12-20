@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/common/plain-button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { PermissionState } from "@/lib/types";
@@ -31,10 +32,10 @@ export function PermissionStateControl({
   const { t } = useLocale();
   return (
     <TooltipProvider>
-      <div className="inline-flex overflow-hidden rounded-md border">
+      <div className="inline-flex overflow-hidden rounded-control border">
         {PERMISSION_STATES.map((candidate, index) => {
           const option = (
-            <button
+            <PlainButton
               key={candidate}
               type="button"
               disabled={disabled}
@@ -42,7 +43,7 @@ export function PermissionStateControl({
               onClick={() => onChange(candidate)}
               className={cn(
                 "button-interaction",
-                "min-h-[var(--control-height-compact)] px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                "min-h-control px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 index > 0 && "border-l",
                 state === candidate
                   ? "bg-primary text-primary-foreground"
@@ -50,7 +51,7 @@ export function PermissionStateControl({
               )}
             >
               {t(permissionStateMessageKey(candidate))}
-            </button>
+            </PlainButton>
           );
           const hint = hints?.[candidate];
           if (!hint) return option;

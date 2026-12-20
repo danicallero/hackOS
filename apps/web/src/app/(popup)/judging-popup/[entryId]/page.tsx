@@ -37,7 +37,7 @@ function JudgingPopupInner() {
   if (!view.data || !entry)
     return (
       <div className="flex min-h-dvh items-center justify-center p-4 text-center">
-        <EmptyState inline title={t("noActiveEvaluation")} />
+        <EmptyState art="list" inline title={t("noActiveEvaluation")} />
       </div>
     );
   return (

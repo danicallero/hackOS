@@ -4,23 +4,13 @@
 // GET: they are listed through the public search endpoint and curated here.
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLibraryList } from "@/hooks/use-library-list";
@@ -36,7 +26,6 @@ import { libraryRowActions } from "./library-row-actions";
 import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
-const FORM_ID = "directory-entry-form";
 const NAME_MAX_LENGTH = 200;
 const schema = z.object({ name: z.string().trim().min(1, "Required").max(NAME_MAX_LENGTH) });
 type Values = z.infer<typeof schema>;
@@ -133,62 +122,62 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         add={{ label: t(copy.add), onClick: openCreate }}
       />
 
-      <LibraryTable
-        columns={columns}
-        entries={entries}
-        getName={(row) => row.name}
-        loading={loading}
-        search={search}
-        onClearSearch={() => setSearch("")}
-        error={loadError}
-        onRetry={() => load()}
-        emptyTitle={t(copy.empty)}
-        rowActions={(row) =>
-          libraryRowActions(t, {
-            merge: { label: t(copy.merge), onSelect: () => merge.open(row) },
-            onDelete: () => removal.request(row),
-          })
-        }
-      />
-
-      <SidePanelEditor
-        open={creating}
-        onOpenChange={setCreating}
-        icon={GraduationCapIcon}
-        title={t(copy.newTitle)}
-        footer={
-          <>
-            <Button type="button" variant="outline" onClick={() => setCreating(false)}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
-              {t(copy.add)}
-            </SubmitButton>
-          </>
-        }
-      >
-        <Form {...form}>
-          <form id={FORM_ID} onSubmit={form.handleSubmit(create)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      maxLength={NAME_MAX_LENGTH}
-                      placeholder={namePlaceholder && t(namePlaceholder)}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </form>
-        </Form>
-      </SidePanelEditor>
+      <Form {...form}>
+        <LibraryTable
+          columns={columns}
+          entries={entries}
+          getName={(row) => row.name}
+          loading={loading}
+          search={search}
+          onClearSearch={() => setSearch("")}
+          error={loadError}
+          onRetry={() => load()}
+          emptyTitle={t(copy.empty)}
+          appendRow={
+            creating ? (
+              <TableDraftRow
+                onSave={() => void form.handleSubmit(create)()}
+                onCancel={() => setCreating(false)}
+                saving={form.formState.isSubmitting}
+              >
+                <TableDraftCell>
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            aria-label={t("name")}
+                            autoFocus
+                            maxLength={NAME_MAX_LENGTH}
+                            placeholder={namePlaceholder && t(namePlaceholder)}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </TableDraftCell>
+              </TableDraftRow>
+            ) : (
+              <TableAddRow
+                label={t(copy.add)}
+                colSpan={2}
+                empty={entries.length === 0}
+                onClick={openCreate}
+              />
+            )
+          }
+          rowActions={(row) =>
+            libraryRowActions(t, {
+              merge: { label: t(copy.merge), onSelect: () => merge.open(row) },
+              onDelete: () => removal.request(row),
+            })
+          }
+        />
+      </Form>
 
       {removal.dialog}
       {merge.dialog}

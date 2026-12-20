@@ -3,6 +3,7 @@
 import type { Language } from "@hackos/shared/locale";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { PlainButton } from "@/components/common/plain-button";
 import { TimeGrid, timeAxis, timeWindows } from "@/components/common/time-grid";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -139,7 +140,7 @@ function HourBlock({
   const detail = look?.detail;
   const label = [time, look?.action, look?.note, name, detail, place].filter(Boolean).join(", ");
   const className = cn(
-    "absolute flex overflow-hidden rounded px-2 text-left text-xs leading-tight",
+    "absolute flex overflow-hidden rounded-control px-2 text-left text-xs leading-tight",
     lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1.5",
     LOOKS[look?.state ?? "reference"],
     look?.onPress &&
@@ -179,7 +180,7 @@ function HourBlock({
 
   if (look?.onPress)
     return (
-      <button
+      <PlainButton
         type="button"
         aria-label={label}
         title={label}
@@ -189,7 +190,7 @@ function HourBlock({
         onClick={look.onPress}
       >
         {body}
-      </button>
+      </PlainButton>
     );
   return (
     <div role="img" aria-label={label} title={label} className={className} style={style}>

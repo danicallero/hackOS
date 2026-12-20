@@ -41,6 +41,28 @@ export function fetchCompanyProfile(id: number, signal?: AbortSignal): Promise<C
   }));
 }
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Hero wash from a record's color, fading into the page. Strength comes from
+ * `--hero-mix` so dark mode can soften it.
+ */
+export function heroGradient(color: string | null | undefined): string {
+  const base = color && HEX.test(color) ? color : "#007aff";
+  return `linear-gradient(to bottom, color-mix(in srgb, ${base} var(--hero-mix, 40%), transparent) 0%, transparent 100%)`;
+}
+
+/** The hero's blurred image: the company's own logo, with its negative in dark mode (H44). */
+export function companyAmbient(logo: {
+  logoUrl: string | null | undefined;
+  logoNegativeUrl?: string | null;
+}) {
+  const light = logo.logoUrl;
+  if (!light) return undefined;
+  const dark = logo.logoNegativeUrl ?? light;
+  return { urls: [...new Set([light, dark])], active: light, activeDark: dark };
+}
+
 /** What a logo's pixels say (H44): whether its artwork reaches its edges. */
 interface LogoAnalysis {
   bleed: boolean;

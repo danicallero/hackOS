@@ -89,7 +89,7 @@ export function ApplicationFileViewer({
     <section
       aria-label={t("applicationFilesLabel")}
       className={cn(
-        "border-border bg-card flex min-h-0 flex-col space-y-3 overflow-hidden rounded-lg border p-4 sm:p-5",
+        "border-border bg-card flex min-h-0 flex-col space-y-3 overflow-hidden rounded-surface border p-4 sm:p-5",
         className,
       )}
     >
@@ -183,7 +183,7 @@ export function ApplicationFileViewer({
         {file.preview === "empty" ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
             <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <EmptyState inline title={t("noFileUploadedPeriod")} />
+            <EmptyState art="document" inline title={t("noFileUploadedPeriod")} />
           </div>
         ) : !laidOut ? (
           <div className="min-h-64" />
@@ -255,7 +255,7 @@ export function ApplicationFileViewerPanel({
       data-file-viewer-side={side}
       data-file-viewer-dragging={isDragging || undefined}
       className={cn(
-        "pointer-events-auto fixed z-[60] hidden 2xl:grid 2xl:gap-4",
+        "pointer-events-auto fixed z-docked hidden 2xl:grid 2xl:gap-4",
         reviewContent ? "2xl:grid-rows-[minmax(0,1fr)_auto]" : "2xl:grid-rows-[minmax(0,1fr)]",
         isDragging && "pointer-events-none opacity-0",
       )}

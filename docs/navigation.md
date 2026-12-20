@@ -58,15 +58,18 @@ The personal sidebar exposes, in this order, **Home**, **Help desk** (with a hel
 capability), **Projects**, **Contacts**, **My applications** and **My profile**.
 The **Workspaces** group (label and divider) only renders when at least one workspace has a visible item. Home opens Event (`/event`) and groups Schedule (`/timetable`)
 and Inbox (`/inbox`) in a shared internal navigation row. The inbox's All and
-Unread subsets are its own `UnderlineNav` views (`/inbox`, `/inbox?view=unread`);
-its notification settings live behind the gear at the end of that row, on
-`/inbox/preferences` (the old `/inbox?tab=preferences` redirects there).
+Unread filter (`/inbox`, `/inbox?view=unread`) and its notification settings
+gear (`/inbox/preferences`; the old `/inbox?tab=preferences` redirects there)
+sit in one control row above the messages.
 Schedule opens on today, else the next day with activities, else the event's
 first day; a day stepper in the grid header moves between days, and phones
 show the day as a list.
 Projects groups My projects (`/my-project`), Gallery (`/gallery`) and the project list (`/projects`): Manage projects for staff with
 `projects:read` or `projects:edit`, plain Projects for representatives and room
-judges who only read it (`projectsTitle` in `lib/nav.ts`, H55). All record routes share the reading presentation and expose editing explicitly. The sidebar
+judges who only read it (`projectsTitle` in `lib/nav.ts`, H55). Reviews have no
+tab of their own: `queue:admin` and sponsor representatives get the Evaluation
+and Score columns, the evaluation filter and the reviews export in the project
+list, and `/queue/reviews` redirects there. All record routes share the reading presentation and expose editing explicitly. The sidebar
 keeps the parent selected on every grouped route, including records, and Home
 retains the unread indicator. Existing URLs and bookmarks remain valid. Sibling views share the same
 PageLayout content width and parent header/navigation tracks, including loading
@@ -139,8 +142,8 @@ return to the public landing.
 
 ### Work workspaces (`WORKSPACES`)
 
-Seven capability-gated groups, object first: Overview, People, Companies and
-challenges, Judging, Programme, Control and, last, Configuration. Every role
+Six capability-gated groups, object first: Overview, People, Companies,
+Judging, Programme and, last, Control (reports, audit and configuration). Every role
 gets the same tree, trimmed by capability (H8). Each nav item and its page `h1`
 share one name; the first item of a group names what it lists, never the
 group again. A workspace renders only when at least one of its items is
@@ -151,11 +154,10 @@ never over-grants access.
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
 | People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
-| Companies and challenges | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
-| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk, Reviews (`/queue/reviews`) | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association; Reviews: `queue:admin` or a sponsor-rep association |
+| Companies | Enterprises (`/enterprises`, with its views), Challenges (`/challenges`), Company portal (`/sponsor-logistics`) | Enterprises: `sponsors:manage`, `queue:admin` or a sponsor-rep association; Challenges: `sponsors:manage`, `queue:admin` or `challenges:manage`; Company portal: the sponsor-rep association only (see [Sponsor logistics](#sponsor-logistics)) |
+| Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`), Coverage (`/help-desk/coverage`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`; Coverage: `helpdesk:coverage`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
-| Control | Reports, Audit log | Reports: `users:write` or `projects:edit`; Audit log: `audit:read` |
-| Configuration | Event settings, Libraries, Roles (`/permissions`) | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
+| Control | Reports, Audit log, Event settings, Libraries, Roles (`/permissions`) | Reports: `users:write` or `projects:edit`; Audit log: `audit:read`; Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), each section individually gated (H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab; Roles: `permissions:manage` |
 
 #### Object views (`?view=`)
 
@@ -168,7 +170,8 @@ with no view at all the page denies access.
 | --- | --- | --- |
 | People `/users` | All (none) | `users:read`; `accredit:scan` and `activity:scan` read a trimmed list (name, role, badge) from `GET /api/users` (owner decision 1, H22, H25) |
 | | Accreditation (`accreditation`) | `accredit:scan`, `presence:scan` or `logistics:stats` |
-| | Presence and hours (`presence`) | `presence:scan` or `logistics:stats` |
+| | Presence (`presence`) | `presence:scan` or `logistics:stats` |
+| | Hours (`hours`) | `presence:scan` |
 | | Certificates (`certificates`) | `presence:manage` |
 | | Helpers (`helpers`) | `helpdesk:manage` or `helpdesk:coverage` |
 | | Invitations (`invites`) | `invites:manage`; `sponsors:manage` sees sponsor links only (#929) |
@@ -178,8 +181,8 @@ with no view at all the page denies access.
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | `sponsors:manage`; others see the plain list, a representative their companies |
 
-Old addresses redirect to their view: `/logistics/presence?tab=` overview and
-hours to `presence`, people to `accreditation`, certificates to `certificates`;
+Old addresses redirect to their view: `/logistics/presence?tab=` overview to
+`presence`, hours to `hours`, people to `accreditation`, certificates to `certificates`;
 `/logistics/accreditation` to `accreditation`; `/logistics/activities` and
 `/logistics/meals` to `attendance`; `/logistics/rsvps` to `rsvp` (keeping
 `tab=diets`); `/users/invites` to `invites`; `/company-tags` to `stands`;
@@ -198,8 +201,8 @@ the challenge record, `/challenges/:id`, where it is edited (H44). The record
 gathers what used to be spread across pages: besides Content, Judging, Winners
 and Publication, holders of `queue:admin` and the company's representatives see
 its **Queue** (the judging queues that hold it, each opening `/queue/queues/:id`)
-and its **Reviews** (opening `/queue/reviews?challenge=:id` for the full list).
-The global Reviews list stays in Judging. A representative opening `/challenges`
+and its **Reviews** (opening `/projects?challenge=:id` for the full list).
+The global evaluation list lives in the Projects workspace. A representative opening `/challenges`
 lands on their portal's Challenges view.
 
 #### Sponsor logistics
@@ -708,7 +711,7 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/projects/:id` | `/projects` |
 | `/people/:userId` | `/people` |
 | `/queue/queues/:id` | `/queue?tab=queues` |
-| `/queue/reviews/:entryId` | `/queue/reviews` |
+| `/queue/reviews/:entryId` | `/projects` |
 | `/users/:id` | `/users` |
 | `/permissions/:roleId` | `/permissions` |
 | `/help-desk/requests/:id`, `…/requester`, `/help-desk/helpers/:userId` | the originating list or request (`?from=`) |

@@ -46,6 +46,13 @@ describe("calendar activity lanes (H47)", () => {
     const entries = positionDayItems([project(1, 0, 30), project(2, 30, 60)], toY);
     expect(entries[0].top + entries[0].height).toBeLessThanOrEqual(entries[1].top);
   });
+  it("places visually overlapping short activities in separate lanes", () => {
+    const entries = positionDayItems([project(1, 0, 5), project(2, 5, 10)], toY);
+    expect(entries.map(({ lane, laneCount }) => [lane, laneCount])).toEqual([
+      [0, 2],
+      [1, 2],
+    ]);
+  });
 });
 
 describe("the day the program opens on (H47)", () => {

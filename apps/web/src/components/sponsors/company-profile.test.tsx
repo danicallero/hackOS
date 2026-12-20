@@ -75,4 +75,26 @@ describe("company booth status (H44, #935)", () => {
     expect(node.textContent).toContain("diaryCollectedOn");
     expect(node.querySelector("button[aria-pressed='true']")).not.toBeNull();
   });
+
+  it("renders challenges and representatives as page sections", async () => {
+    await render(
+      company({
+        challenges: [{ id: 12, title: "Best AI", summary: "Ship something smart." }],
+        representatives: [
+          {
+            userId: 5,
+            name: "Laura Domínguez",
+            firstName: "Laura",
+            surname: "Domínguez",
+            avatarUrl: null,
+          },
+        ],
+      }),
+    );
+    expect(node.querySelector("a[href='/challenge/12']")?.textContent).toContain("Best AI");
+    expect(node.querySelector("a[href='/people/5?company=7']")?.textContent).toContain(
+      "Laura Domínguez",
+    );
+    expect(node.querySelectorAll("section h2").length).toBe(2);
+  });
 });

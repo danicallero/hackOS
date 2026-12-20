@@ -209,6 +209,7 @@ export function HelpersDirectory({
           }
           empty={{
             title: t(query ? "helpDeskNoMatches" : "helpDeskNoHelpers"),
+            art: "people",
           }}
           filteredEmpty={{
             active: filtered,

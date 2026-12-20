@@ -59,7 +59,7 @@ function ProjectsNavigation() {
           {
             href: "/projects",
             label: t(projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))),
-            current: pathname.startsWith("/projects"),
+            current: pathname.startsWith("/projects") || pathname.startsWith("/queue/reviews"),
           },
         ]
       : []),
@@ -308,14 +308,25 @@ function HelpDeskOptions() {
 }
 
 /** H61-H67: the help desk's title and sibling routes, the same on each of its lists. */
-export function HelpDeskSectionHeader({ meta }: { meta?: React.ReactNode }) {
+export function HelpDeskSectionHeader({
+  meta,
+  actions,
+}: {
+  meta?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
   const { t } = useLocale();
   return (
     <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
-        secondaryActions={<HelpDeskOptions />}
+        secondaryActions={
+          <>
+            {actions}
+            <HelpDeskOptions />
+          </>
+        }
         primaryAction={<RequestHelpAction />}
         nav={<HelpDeskNavigation />}
       />

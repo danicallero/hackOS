@@ -119,7 +119,7 @@ function SettingsForm({
         )}
       </RowGroup>
       {draft.enabled && settings.isMeal && (
-        <EmptyState inline title={t("rsvpMealsNoParticipants")} />
+        <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
       )}
       {invalid && <FieldError>{t(invalid)}</FieldError>}
 
@@ -194,7 +194,7 @@ function LocalizedFields({
   const Field = multiline ? Textarea : Input;
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className="type-label">{label}</legend>
       <div className="grid items-start gap-2 sm:grid-cols-3">
         {LANGS.map((lang) => (
           <Field

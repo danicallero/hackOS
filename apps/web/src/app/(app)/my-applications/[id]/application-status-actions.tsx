@@ -43,7 +43,7 @@ export function ApplicationStatusActions({
       {canConfirm && (
         <StatusSection title={t("youreInConfirmTitle")} description={t("youreInConfirmDesc")}>
           {response?.confirmation_expires_at && (
-            <p className="text-sm font-medium tabular-nums">
+            <p className="type-label tabular-nums">
               {t("deadlineLabel", {
                 date: formatEventDate(response.confirmation_expires_at, language, "dateTime"),
               })}

@@ -91,7 +91,7 @@ export function HoursEditor({
         />
       </div>
       <div className="space-y-3 border-t pt-6">
-        <div className="flex min-h-(--control-height-compact) items-center justify-between gap-3">
+        <div className="flex min-h-control items-center justify-between gap-3">
           <p className="text-sm">
             <span className="block font-medium">{status}</span>
             {schedule.configured && change ? (
@@ -138,7 +138,9 @@ export function HoursEditor({
             setDialog({ editing: window });
           }}
         />
-        {!schedule.windows.length ? <EmptyState inline title={t("helpDeskHoursEmpty")} /> : null}
+        {!schedule.windows.length ? (
+          <EmptyState art="clock" inline title={t("helpDeskHoursEmpty")} />
+        ) : null}
       </div>
       {error && !dialog ? (
         <ContextualError message={apiErrorText(error, t, t("helpDeskSaveError"))} />

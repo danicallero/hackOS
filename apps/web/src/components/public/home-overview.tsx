@@ -53,7 +53,7 @@ export function HomeOverview({
             {screenAnnouncements.map((item) => (
               <article
                 key={item.id}
-                className="border-primary/30 bg-primary/5 rounded-lg border px-4 py-3"
+                className="border-primary/30 bg-primary/5 rounded-surface border px-4 py-3"
               >
                 <h3 className="type-subheading">{item.title}</h3>
                 <p className="mt-1 whitespace-pre-wrap text-pretty text-sm text-muted-foreground">
@@ -72,14 +72,14 @@ export function HomeOverview({
             ))}
           </div>
         ) : (
-          <EmptyState inline title={t("challengesPending")} />
+          <EmptyState art="trophy" inline title={t("challengesPending")} />
         )}
       </PageSection>
       <PageSection prominent title={t("sponsors")}>
         {sponsors.length ? (
           <SponsorGrid sponsors={sponsors} />
         ) : (
-          <EmptyState inline title={t("sponsorsPending")} />
+          <EmptyState art="shop" inline title={t("sponsorsPending")} />
         )}
       </PageSection>
       {collaborators.length > 0 && (

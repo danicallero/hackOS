@@ -18,6 +18,7 @@ import {
   PermissionStateControl,
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
+import { PlainButton } from "@/components/common/plain-button";
 import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { SearchField } from "@/components/common/search-field";
@@ -245,6 +246,7 @@ export function RoleEditor({
         </div>
         {groups.length === 0 ? (
           <EmptyState
+            art="filters"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={() => setCapQuery("")}>
@@ -332,7 +334,7 @@ export function RoleEditor({
       onConfirm={confirmReset}
     >
       {seedDiff && seedDiff.diff.length > 0 && (
-        <ul className="divide-border max-h-64 divide-y overflow-y-auto rounded-md border text-sm">
+        <ul className="divide-border max-h-64 divide-y overflow-y-auto rounded-control border text-sm">
           {seedDiff.diff.map((entry) => (
             <li
               key={entry.capability}
@@ -477,7 +479,7 @@ function CapabilityGroup({
     <TooltipProvider>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button
+          <PlainButton
             type="button"
             className="button-interaction hover:bg-muted/50 flex min-h-10 w-full items-center justify-between gap-2 px-1 text-left"
           >
@@ -489,7 +491,7 @@ function CapabilityGroup({
                 open && "rotate-180",
               )}
             />
-          </button>
+          </PlainButton>
         </CollapsibleTrigger>
         <CollapsibleContent className="divide-border/60 divide-y border-t border-border/60">
           {capabilities.map((cap) => {
@@ -501,7 +503,7 @@ function CapabilityGroup({
                 className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2 pl-1"
               >
                 <div className="min-w-0 flex-1 basis-60">
-                  <p className="text-sm font-medium text-pretty">{capabilityTitle(cap, t)}</p>
+                  <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>
                   {source && (
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -629,7 +631,7 @@ function MembersPanel({
         </div>
       )}
       {role.memberIds.length === 0 ? (
-        <EmptyState inline title={t("noMembersYetPeriod")} />
+        <EmptyState art="people" inline title={t("noMembersYetPeriod")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y border-border/60">
           {!disabled && role.memberIds.length > 1 && (
@@ -678,7 +680,7 @@ function MembersPanel({
                   <div className="min-w-0">
                     <Link
                       href={`/users/${id}`}
-                      className="block truncate text-sm font-medium hover:underline"
+                      className="block truncate type-label hover:underline"
                     >
                       {user ? userDisplayName(user, t) : t("userNumberFallback", { id })}
                     </Link>

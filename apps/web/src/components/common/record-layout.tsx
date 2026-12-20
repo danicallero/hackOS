@@ -3,6 +3,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { PageLayout } from "@/components/common/page-layout";
 import { cn } from "@/lib/utils";
+import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
 /**
  * 3–5 facts under a record's title (docs/ui-standard.md §1, T2): spacing
@@ -14,7 +15,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
   return (
     <ul
       className={cn(
-        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] leading-5",
+        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-meta leading-5",
         className,
       )}
     >
@@ -40,23 +41,41 @@ export function RecordLayout({
   views,
   aside,
   children,
+  wide = false,
+  backdrop,
 }: {
   header: ReactNode;
   views?: ReactNode;
   /** The `PropertyList` panel; omit for records with nothing to list. */
   aside?: ReactNode;
   children: ReactNode;
+  /** A workspace record whose main column takes the whole width. */
+  wide?: boolean;
+  /** Tints the top of person, company and project pages. */
+  backdrop?: HeroBackdropProps;
 }) {
+  const top = (
+    <>
+      {header}
+      {views}
+    </>
+  );
   return (
-    <PageLayout>
-      <div className="space-y-3">
-        {header}
-        {views}
-      </div>
+    <PageLayout width={wide ? "workspace" : "content"}>
+      {backdrop ? (
+        <HeroBackdrop {...backdrop} className="space-y-3">
+          {top}
+        </HeroBackdrop>
+      ) : (
+        <div className="space-y-3">{top}</div>
+      )}
       <div
         className={cn(
-          "grid min-w-0 items-start gap-(--page-section-gap)",
-          aside && "lg:grid-cols-[minmax(0,760px)_300px] lg:gap-10",
+          "relative z-raised grid min-w-0 items-start gap-(--page-section-gap)",
+          aside &&
+            (wide
+              ? "lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10"
+              : "lg:grid-cols-[minmax(0,760px)_300px] lg:gap-10"),
         )}
       >
         {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/DESIGN.md, side-by-side columns). */}

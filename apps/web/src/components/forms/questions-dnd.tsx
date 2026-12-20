@@ -62,7 +62,7 @@ export function SortableSection({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         "relative motion-reduce:transition-none!",
-        isDragging && "rounded-lg outline-2 outline-dashed outline-primary bg-primary/5",
+        isDragging && "rounded-surface outline-2 outline-dashed outline-primary bg-primary/5",
       )}
     >
       <div className={cn(isDragging && "opacity-0")}>
@@ -87,7 +87,7 @@ export function DroppableBlock({
   return (
     <div
       ref={setNodeRef}
-      className={cn(className, isOver && "ring-primary/40 rounded-lg ring-2 ring-offset-2")}
+      className={cn(className, isOver && "ring-primary/40 rounded-surface ring-2 ring-offset-2")}
     >
       {children}
     </div>
@@ -98,7 +98,7 @@ export function DroppableBlock({
 export function EmptyBlockHint() {
   const { t } = useLocale();
   return (
-    <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">
+    <p className="text-muted-foreground rounded-surface border border-dashed p-4 text-center text-sm">
       {t("dropQuestionsHereDesc")}
     </p>
   );

@@ -148,7 +148,7 @@ export function DegreePicker({ value, onChange, onBlur, disabled, id, ...aria }:
           id={listboxId}
           align="start"
           sideOffset={4}
-          className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md"
+          className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating"
         >
           <Command
             shouldFilter={false}

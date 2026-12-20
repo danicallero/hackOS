@@ -118,12 +118,12 @@ export function FieldEditor({
       ref={active ? expandedHeaderRef : undefined}
       className={cn(
         "flex items-center gap-1 rounded-control py-1",
-        active && "bg-card sticky top-2 z-10 border-b border-border/60",
+        active && "bg-card sticky top-2 z-raised border-b border-border/60",
       )}
     >
       {dragHandle}
       <FieldKindIcon kind={field.kind} className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 wrap-break-word px-1 text-sm font-medium">
+      <span className="min-w-0 flex-1 wrap-break-word px-1 type-label">
         {active ? fieldKindLabel(field.kind, t) : field.label[primaryLocale] || field.key}
       </span>
       <IconButton
@@ -364,9 +364,7 @@ export function FieldEditor({
       )}
 
       <details className="border-t pt-4">
-        <summary className="cursor-pointer text-sm font-medium">
-          {t("advancedFieldSettings")}
-        </summary>
+        <summary className="cursor-pointer type-label">{t("advancedFieldSettings")}</summary>
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
@@ -621,7 +619,7 @@ export function FieldEditor({
 
         {field.kind === FILE_KIND && (
           <div className="border-t pt-4">
-            <p className="text-sm font-medium">{t("fileRestrictions")}</p>
+            <p className="type-label">{t("fileRestrictions")}</p>
             <div className="mt-3">
               <FileRestrictionsEditor field={field} onChange={onChange} projectMode={projectMode} />
             </div>
