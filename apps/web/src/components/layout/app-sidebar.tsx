@@ -238,7 +238,7 @@ function WorkspaceGroup({
                 <span className="flex-1 text-left">{t(workspace.label)}</span>
                 <CaretRightIcon
                   aria-hidden
-                  className={`size-3.5 transition-transform duration-180 ease-out motion-reduce:transition-none ${effectiveOpen ? "rotate-90" : ""}`}
+                  className={`size-3.5 transition-transform duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none ${effectiveOpen ? "rotate-90" : ""}`}
                 />
               </button>
             </SidebarGroupLabel>

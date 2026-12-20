@@ -750,14 +750,20 @@ export function ConnectionsGraph({
           height={height}
           aria-hidden="true"
           className="absolute inset-0"
-          style={{ opacity: shown ? 1 : 0, transition: reduced ? undefined : "opacity 600ms" }}
+          style={{
+            opacity: shown ? 1 : 0,
+            transition: reduced ? undefined : "opacity var(--motion-base) var(--ease-out)",
+          }}
         >
           <g ref={worldRef}>
             <g>{edgeEls}</g>
             <g>{nodeEls}</g>
           </g>
           <g
-            style={{ opacity: settled ? 1 : 0, transition: reduced ? undefined : "opacity 400ms" }}
+            style={{
+              opacity: settled ? 1 : 0,
+              transition: reduced ? undefined : "opacity var(--motion-base) var(--ease-out)",
+            }}
             fontFamily="inherit"
             fontSize={placed.fontSize}
             fontWeight={500}

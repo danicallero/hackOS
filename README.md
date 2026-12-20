@@ -176,7 +176,8 @@ pnpm dev:web                          # web only
 pnpm build                            # build every workspace
 pnpm typecheck                        # API, web and mobile
 
-pnpm lint                             # Biome plus the copy, story-ID and size guards
+pnpm lint                             # Biome and repository guards
+pnpm check:patterns                   # UI pattern guard (including baseline)
 pnpm --filter @hackos/api test        # API integration tests (needs pnpm infra:up)
 pnpm --filter @hackos/api test:serial test/<file>.test.ts   # one API test file
 pnpm --filter @hackos/web test        # web unit tests
