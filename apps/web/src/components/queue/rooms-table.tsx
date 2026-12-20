@@ -1,31 +1,17 @@
 "use client";
 
-// The room administration grid (H29, H46): the small, high-frequency fields
-// and enterprise assignments stay editable in place.
+// The room list (H29, H46). docs/ui-standard.md §3: nothing is edited in a row;
+// the row opens the room's side panel, where its name, location and company change.
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { InlineTextCell } from "@/components/common/editable-cells";
-import {
-  EDITABLE_ROW_ACTIONS_WIDTH,
-  EditableRowActions,
-} from "@/components/common/editable-row-actions";
-import { EntityCombobox } from "@/components/common/entity-combobox";
 import { MobileRow } from "@/components/common/mobile-row";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
-import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { Room } from "@/lib/queue";
-import type { EnterpriseSummary } from "@/lib/types";
-
-const GRID = "room";
-
-export type RoomPatch = { name?: string; location?: string | null };
 
 function RoomStatus({ room }: { room: Room }) {
   const { t } = useLocale();
@@ -36,130 +22,53 @@ function RoomStatus({ room }: { room: Room }) {
   );
 }
 
-function RoomEnterpriseCell({
-  room,
-  enterprises,
-  onAssign,
-}: {
-  room: Room;
-  enterprises: EnterpriseSummary[];
-  onAssign: (room: Room, enterpriseId: number | null) => Promise<void>;
-}) {
-  const { t } = useLocale();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const labelId = `room-enterprise-inline-${room.id}`;
-
-  return (
-    <div className="max-w-56 space-y-2">
-      <span id={labelId} className="sr-only">
-        {t("editRoomAssignmentsAria", { room: room.name })}
-      </span>
-      <EntityCombobox
-        options={[{ id: "", name: t("none") }, ...enterprises]}
-        value={room.enterprise_id ? String(room.enterprise_id) : ""}
-        getId={(enterprise) => enterprise.id}
-        getLabel={(enterprise) => enterprise.name}
-        aria-labelledby={labelId}
-        searchPlaceholder={t("searchEnterprisesPlaceholder")}
-        disabled={pending}
-        className="border-transparent bg-transparent px-2 hover:border-border"
-        onChange={async (value) => {
-          const enterpriseId = value ? Number(value) : null;
-          if (enterpriseId === (room.enterprise_id ?? null) || pending) return;
-          setPending(true);
-          setError(null);
-          try {
-            await onAssign(room, enterpriseId);
-          } catch (err) {
-            setError(errorText(err, t, t("couldNotAssignEnterprise")));
-          } finally {
-            setPending(false);
-          }
-        }}
-      />
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function RoomsTable({
   rooms,
-  enterprises,
-  onAssignEnterprise,
   loading,
   error,
   onRetry,
   emptyTitle,
   emptyAction,
-  onSave,
   onOpenEdit,
   onOpenDelete,
 }: {
   rooms: Room[];
-  enterprises: EnterpriseSummary[];
-  onAssignEnterprise: (room: Room, enterpriseId: number | null) => Promise<void>;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
   emptyTitle: string;
   emptyAction: React.ReactNode;
-  onSave: (room: Room, patch: RoomPatch) => Promise<boolean>;
-  onOpenEdit: (roomId: number, trigger?: HTMLButtonElement) => void;
+  onOpenEdit: (roomId: number) => void;
   onOpenDelete: (room: Room) => void;
 }) {
   const { t } = useLocale();
-  const editor = { grid: GRID, errorMessage: t("couldNotUpdateRoom"), errorTitle: t("saveRoom") };
 
   const columns: Column<Room>[] = [
     {
       id: "name",
       header: t("columnRoom"),
-      width: "w-[22%]",
-      headerClassName: "pl-4",
-      className: "pl-4 font-medium",
-      editable: true,
-      cell: (room) => (
-        <InlineTextCell
-          {...editor}
-          fieldLabel={t("columnRoom")}
-          value={room.name}
-          onSave={(name) => onSave(room, { name: name.trim() })}
-        />
-      ),
+      sortValue: (room) => room.name.toLowerCase(),
+      className: "font-medium",
+      cell: (room) => <span className="block truncate">{room.name}</span>,
     },
     {
       id: "location",
       header: t("locationLabel"),
+      sortValue: (room) => room.location ?? "",
       className: "text-muted-foreground",
-      editable: true,
-      cell: (room) => (
-        <InlineTextCell
-          {...editor}
-          fieldLabel={t("locationLabel")}
-          value={room.location ?? ""}
-          placeholder={t("noLocationSet")}
-          onSave={(location) => onSave(room, { location: location.trim() || null })}
-        />
-      ),
+      cell: (room) => room.location,
     },
     {
       id: "enterprise",
       header: t("roomEnterpriseColumn"),
-      width: "w-[30%]",
-      editable: true,
-      cell: (room) => (
-        <RoomEnterpriseCell room={room} enterprises={enterprises} onAssign={onAssignEnterprise} />
-      ),
+      sortValue: (room) => room.enterprise_name ?? "",
+      cell: (room) => room.enterprise_name,
     },
     {
       id: "status",
       header: t("statusColumn"),
-      width: "w-24",
+      width: "w-28",
+      sortValue: (room) => room.status,
       cell: (room) => <RoomStatus room={room} />,
     },
   ];
@@ -174,37 +83,24 @@ export function RoomsTable({
 
   return (
     <DataTable
-      grid={GRID}
       columns={columns}
       data={rooms}
       getRowId={(room) => String(room.id)}
+      onRowClick={(room) => onOpenEdit(room.id)}
+      hideConstantColumns
       loading={loading}
       error={error ? { message: error, onRetry } : undefined}
       empty={{ title: emptyTitle, action: emptyAction }}
-      rowControl={{
-        width: EDITABLE_ROW_ACTIONS_WIDTH,
-        cell: (room) => (
-          <EditableRowActions
-            grid={GRID}
-            name={room.name}
-            onEdit={(trigger) => onOpenEdit(room.id, trigger)}
-            actions={[deleteAction(room)]}
-          />
-        ),
-      }}
+      rowActions={(room) => [deleteAction(room)]}
       renderMobileRow={(room) => (
         <MobileRow
-          title={room.name}
+          title={
+            <button type="button" className="text-left" onClick={() => onOpenEdit(room.id)}>
+              {room.name}
+            </button>
+          }
           name={room.name}
-          actions={[
-            {
-              id: "edit",
-              label: t("editRowAria", { name: room.name }),
-              icon: <PencilIcon aria-hidden="true" />,
-              onSelect: () => onOpenEdit(room.id),
-            },
-            deleteAction(room),
-          ]}
+          actions={[deleteAction(room)]}
         >
           {room.location && (
             <span className="inline-flex min-w-0 items-center gap-1">

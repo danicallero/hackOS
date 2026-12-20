@@ -126,10 +126,12 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     setOffset(0);
   };
   const counts = shown?.counts;
-  const recipientOf = (row: Record) => (row.source === "email" ? labelOf(row) : t("inviteLink"));
   const roleNamesOf = (row: Record) =>
     row.roleIds.map((roleId) => roleNames.get(roleId) ?? `#${roleId}`).join(", ");
   const grantsOf = (row: Record) => row.applicationName ?? row.enterpriseName ?? roleNamesOf(row);
+  // A link has no recipient: it is known by what it grants.
+  const recipientOf = (row: Record) =>
+    row.source === "email" ? labelOf(row) : grantsOf(row) || t("inviteLink");
   const usesOf = (row: Record) =>
     row.maxRedeems === null
       ? t("redeemedUnlimitedLabel", { used: row.redeemedCount })
@@ -142,21 +144,32 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       id: "recipient",
       header: t("recipient"),
       sortable: true,
-      className: "font-medium",
-      cell: recipientOf,
+      cell: (row) =>
+        row.source === "email" ? (
+          <span className="block truncate font-medium">{labelOf(row)}</span>
+        ) : (
+          <div className="min-w-0">
+            <span className="block truncate font-medium">{recipientOf(row)}</span>
+            <span className="text-muted-foreground block truncate text-[13px]">
+              {t("inviteLink")}
+            </span>
+          </div>
+        ),
     },
     {
       id: "grants",
       header: t("rolesTitle"),
       width: "w-[22%]",
       className: "whitespace-normal",
-      cell: (row) => grantsOf(row) || <span className="text-muted-foreground">—</span>,
+      value: grantsOf,
+      cell: grantsOf,
     },
     {
       id: "status",
       header: t("inviteStatus"),
       sortable: true,
       width: "w-28",
+      value: (row) => row.status,
       cell: (row) => (
         <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
       ),
@@ -167,8 +180,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       width: "w-32",
       className: "tabular-nums @max-5xl:hidden",
       headerClassName: "@max-5xl:hidden",
-      cell: (row) =>
-        row.source === "email" ? <span className="text-muted-foreground">—</span> : usesOf(row),
+      cell: (row) => row.source !== "email" && usesOf(row),
     },
     {
       id: "expires",
@@ -286,7 +298,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         ]}
       />
       <DataTable
-        grid="invitation"
+        hideConstantColumns
         tableClassName="min-w-[48rem]"
         columns={columns}
         renderMobileRow={(row) => (
@@ -320,6 +332,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                   id: "copy",
                   label: t("copyInviteLink"),
                   icon: <CopyIcon aria-hidden="true" />,
+                  inline: true,
                   onSelect: () => void copy(row.url as string),
                 },
               ]

@@ -12,13 +12,11 @@ import Link from "next/link";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
-import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -27,13 +25,11 @@ import { type ApplicationForm, grantedRoleNameLabel, windowState } from "@/lib/a
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { applicationsResource, fetchListResource } from "@/lib/list-resources";
-import { matchesSearch } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 
 export default function ApplicationsPage() {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
-  const search = useListSearch();
   const canManage = useCan(CAPABILITIES.APPLICATIONS_MANAGE);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
   // Soft, in-place refresh when another admin creates/edits a form elsewhere.
@@ -61,7 +57,7 @@ export default function ApplicationsPage() {
       cell: (f) => (
         <div className="space-y-0.5">
           <div className="font-medium">{f.name}</div>
-          <div className="text-muted-foreground text-xs">
+          <div className="text-muted-foreground text-[13px]">
             {f.template.length === 1
               ? t("questionCountOne", { count: f.template.length })
               : t("questionCountOther", { count: f.template.length })}
@@ -78,6 +74,7 @@ export default function ApplicationsPage() {
     {
       id: "status",
       header: t("colWindow"),
+      value: (f) => windowState(f, t).label,
       cell: (f) => {
         const w = windowState(f, t);
         return <StatusBadge tone={w.tone}>{w.label}</StatusBadge>;
@@ -89,7 +86,7 @@ export default function ApplicationsPage() {
       sortValue: (f) => f.open_at ?? "",
       cell: (f) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(f.open_at, language, "dateTime") || "—"}
+          {formatEventDate(f.open_at, language, "dateTime")}
         </span>
       ),
     },
@@ -99,7 +96,7 @@ export default function ApplicationsPage() {
       sortValue: (f) => f.close_at ?? "",
       cell: (f) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(f.close_at, language, "dateTime") || "—"}
+          {formatEventDate(f.close_at, language, "dateTime")}
         </span>
       ),
     },
@@ -115,7 +112,8 @@ export default function ApplicationsPage() {
   ];
 
   return (
-    <PageLayout>
+    // docs/ui-standard.md §1, T1s: a handful of forms reads as a short list, with no search.
+    <PageLayout width="reading">
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
       <PageHeader
         title={t("applications")}
@@ -149,21 +147,10 @@ export default function ApplicationsPage() {
       />
 
       <div className="space-y-4">
-        <ListToolbar
-          search={{
-            label: t("searchFormsPlaceholder"),
-            value: search.value,
-            onValueChange: search.setValue,
-          }}
-        />
         <DataTable
           columns={columns}
-          data={forms.filter((f) =>
-            matchesSearch(
-              `${f.name} ${grantedRoleNameLabel(f.granted_role_name, t)}`,
-              search.query,
-            ),
-          )}
+          data={forms}
+          hideConstantColumns
           getRowId={(f) => String(f.id)}
           stateKey="applications-list"
           loading={loading}
@@ -186,7 +173,7 @@ export default function ApplicationsPage() {
                     t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
                       count: form.template.length,
                     }),
-                  ].join(" · ")}
+                  ].join(", ")}
                 </p>
                 <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                   {form.open_at && (
@@ -209,7 +196,6 @@ export default function ApplicationsPage() {
               </Link>
             );
           }}
-          filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           empty={{
             title: t("noApplicationFormsYet"),
             description: canManage ? t("createFirstFormDesc") : t("formsWillAppear"),
