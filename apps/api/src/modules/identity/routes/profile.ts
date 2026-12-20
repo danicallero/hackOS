@@ -1120,6 +1120,51 @@ export function registerProfileRoutes(app: FastifyInstance): void {
   );
 
   api.get(
+    "/api/users/:id/card",
+    {
+      preHandler: requireAnyCapability(...USER_LIST_CAPABILITIES),
+      config: routeAccess({ kind: "capability", anyOf: USER_LIST_CAPABILITIES }),
+      schema: {
+        summary: "Read a person's desk card",
+        description:
+          "One row of GET /api/users as a scanning volunteer sees it (H8, H22, H25): id, name, surname, photo route, badge id, visible role name and confirmed-spot flag. It opens the person record for `accredit:scan` and `activity:scan` holders without `users:read`; email, DNI, diet and every other field stay out for every caller. 404 for an unknown, removed or out-of-scope account.",
+        params: z.object({ id: z.coerce.number().int() }),
+        response: {
+          200: z.object({
+            id: z.number(),
+            name: z.string().nullable(),
+            surname: z.string().nullable(),
+            image: z.string().nullable(),
+            badgeId: z.string().nullable(),
+            visibleRoleName: z.string().nullable(),
+            confirmedSpot: z.boolean(),
+          }),
+        },
+      },
+    },
+    async (req) => {
+      await assertProfileSubjectScope(req.userId as number, req.params.id);
+      const row = await fetchUser(pool, req.params.id);
+      const [visibleRoleName, confirmed] = await Promise.all([
+        getHighestVisibleRoleName(pool, row.id),
+        pool.query(
+          `SELECT 1 FROM application_responses WHERE user_id = $1 AND status = 'confirmed' LIMIT 1`,
+          [row.id],
+        ),
+      ]);
+      return {
+        id: row.id,
+        name: row.name,
+        surname: row.surname,
+        image: photoUrl(row.id, row.photo_key),
+        badgeId: row.badge_id,
+        visibleRoleName,
+        confirmedSpot: (confirmed.rowCount ?? 0) > 0,
+      };
+    },
+  );
+
+  api.get(
     "/api/users/:id/projects",
     {
       preHandler: requireCapability(CAPABILITIES.USERS_READ),

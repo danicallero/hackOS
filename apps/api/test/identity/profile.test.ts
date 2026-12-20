@@ -2282,6 +2282,65 @@ describe("staff user routes (H7)", () => {
     });
   });
 
+  it.each([
+    CAPABILITIES.ACCREDIT_SCAN,
+    CAPABILITIES.ACTIVITY_SCAN,
+  ])("GET /api/users/:id/card gives %s the desk card and nothing else (H8, H22, H25)", async (capability) => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const { makeConfirmed } = await import("../logistics/fixtures.js");
+    const graceId = await createUser({ name: "Grace", email: "grace-card@example.test" });
+    await pool.query(
+      `UPDATE users SET surname = 'Hopper', dni = '12345678Z', badge_id = 'BADGE-CARD',
+              food_intolerance_notes = 'Peanut'
+        WHERE id = $1`,
+      [graceId],
+    );
+    await makeConfirmed(graceId);
+    const volunteer = await createUserWithCapabilities([capability]);
+
+    const res = await a.inject({
+      method: "GET",
+      url: `/api/users/${graceId}/card`,
+      headers: asUser(volunteer),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      id: graceId,
+      name: "Grace",
+      surname: "Hopper",
+      image: null,
+      badgeId: "BADGE-CARD",
+      visibleRoleName: null,
+      confirmedSpot: true,
+    });
+    expect(res.body).not.toContain("grace-card@example.test");
+    expect(res.body).not.toContain("12345678Z");
+    expect(res.body).not.toContain("Peanut");
+  });
+
+  it("GET /api/users/:id/card answers 404 for an unknown person and 403 without a scan or read capability (H8)", async () => {
+    const a = await getApp();
+    const volunteer = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
+    const missing = await a.inject({
+      method: "GET",
+      url: "/api/users/999999/card",
+      headers: asUser(volunteer),
+    });
+    expect(missing.statusCode).toBe(404);
+
+    const subject = await createUser({ name: "Ada" });
+    for (const capability of [CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS]) {
+      const caller = await createUserWithCapabilities([capability]);
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/users/${subject}/card`,
+        headers: asUser(caller),
+      });
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
   it("GET /api/users refuses other logistics capabilities (H8)", async () => {
     const a = await getApp();
     for (const capability of [CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS]) {
