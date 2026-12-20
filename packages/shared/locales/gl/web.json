@@ -4234,6 +4234,7 @@
   "helpDeskNotScheduledCount": "{count} sen quenda prevista",
   "helpDeskTimelineTitle": "Apoio previsto por hora",
   "helpDeskSlotSize": "Tamaño de franxa",
+  "helpDeskCoverageTooManySlots": "Demasiadas franxas: escolle un tramo maior.",
   "helpDeskCategoryUncovered": "Petición aberta sen ninguén dispoñible",
   "helpDeskCategoryNobodyInside": "Previsto, ninguén dentro",
   "helpDeskCoveredTime": "Tempo cuberto",

@@ -4234,6 +4234,7 @@
   "helpDeskNotScheduledCount": "{count} not scheduled",
   "helpDeskTimelineTitle": "Scheduled support by time",
   "helpDeskSlotSize": "Slot size",
+  "helpDeskCoverageTooManySlots": "Too many slots: choose a larger step.",
   "helpDeskCategoryUncovered": "Open request, nobody available",
   "helpDeskCategoryNobodyInside": "Scheduled, nobody inside",
   "helpDeskCoveredTime": "Scheduled time",
