@@ -39,6 +39,8 @@ export default function ChallengeDetailPage() {
     CAPABILITIES.CHALLENGES_MANAGE,
   );
   const canAlert = canAdmin || Boolean(me?.isSponsorRep);
+  // Staff return to the Challenges list; a representative to their portal.
+  const backHref = canAdmin ? "/challenges" : sponsorLogisticsHref("challenges");
   const validId = Number.isFinite(id);
   // Soft, in-place refresh when another admin edits this challenge elsewhere.
   // A failed background refetch keeps the loaded challenge (#1012).
@@ -76,7 +78,7 @@ export default function ChallengeDetailPage() {
     }
     return (
       <div className="space-y-6">
-        <BackLink href={sponsorLogisticsHref("challenges")} label={t("challenges")} />
+        <BackLink href={backHref} label={t("challenges")} />
         <EmptyState
           title={t("challengeNotFoundTitle")}
           description={errorMsg || t("challengeNotLoadedDesc")}
@@ -92,12 +94,13 @@ export default function ChallengeDetailPage() {
       challenge={challenge}
       canAdmin={canAdmin}
       canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
+      showJudgingRecord={canAny(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep)}
       onSaved={() => refetch()}
       renderHeader={({ preview, menuItems }) => (
         <>
           {stale && <StaleDataNotice onRetry={() => refetch()} />}
           <PageHeader
-            context={<BackLink href={sponsorLogisticsHref("challenges")} label={t("challenges")} />}
+            context={<BackLink href={backHref} label={t("challenges")} />}
             title={title}
             state={
               <VisibilityBadge

@@ -45,7 +45,7 @@ export default function CertificateSettingsPage() {
     <EventConfigProvider enabled>
       <SettingsLayout
         title={t("certificateSettingsTitle")}
-        back={{ href: "/logistics/presence?tab=certificates", label: t("certificates") }}
+        back={{ href: "/users?view=certificates", label: t("certificates") }}
         groups={[
           {
             id: "certificates",

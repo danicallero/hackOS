@@ -15,6 +15,7 @@ import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
+import { LifebuoyIcon } from "@phosphor-icons/react/dist/ssr/Lifebuoy";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/ssr/ListNumbers";
 import { LogIcon } from "@phosphor-icons/react/dist/ssr/Log";
 import { MapPinIcon } from "@phosphor-icons/react/dist/ssr/MapPin";
@@ -23,14 +24,21 @@ import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
 import { QuestionIcon } from "@phosphor-icons/react/dist/ssr/Question";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
-import { StorefrontIcon } from "@phosphor-icons/react/dist/ssr/Storefront";
 import { TagIcon } from "@phosphor-icons/react/dist/ssr/Tag";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/ssr/TelevisionSimple";
+import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
+import {
+  anyViewCapability,
+  COMPANY_VIEWS,
+  type ObjectView,
+  PEOPLE_VIEWS,
+  PROGRAMME_VIEWS,
+} from "./object-views";
 import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logistics";
 
 export interface NavItem {
@@ -439,18 +447,40 @@ export const PERSONAL_NAV: NavItem[] = [
  * first, the live event next, configuration last. A workspace is visible
  * whenever at least one of its items is.
  */
+const viewItems = (views: readonly ObjectView[], icon: PhosphorIcon): NavItem[] =>
+  views.map((view) => sub(view.title, view.href, icon, { anyCapability: view.anyCapability }));
+
+/**
+ * The organisation's work, one destination per object (object-first IA):
+ * the same tree for every role, trimmed by capability (H8). Overview first,
+ * configuration last.
+ */
 export const WORKSPACES: Workspace[] = [
+  {
+    id: "overview",
+    label: "logisticsOverview",
+    items: [
+      {
+        title: "logisticsOverview",
+        href: "/logistics/stats",
+        icon: ChartBarIcon,
+        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.STATISTICS_MANAGE],
+        statisticsVisible: true,
+      },
+    ],
+  },
   {
     id: "people",
     label: "workspacePeople",
     items: [
       {
-        title: "users",
+        // A group's first item names what it lists, never the group again.
+        title: "peopleTab",
         href: "/users",
         icon: UsersIcon,
-        capability: CAPABILITIES.USERS_READ,
+        anyCapability: anyViewCapability(PEOPLE_VIEWS),
+        subItems: viewItems(PEOPLE_VIEWS, UsersIcon),
       },
-
       {
         title: "applications",
         href: "/applications",
@@ -461,7 +491,6 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.APPLICATIONS_DECIDE,
         ],
       },
-
       {
         // H8/H55: judges + sponsor reps get a scoped projects view (backend
         // scopes GET /api/repos by their challenges); full access via projects:*.
@@ -475,48 +504,49 @@ export const WORKSPACES: Workspace[] = [
     ],
   },
   {
-    id: "duringEvent",
-    label: "workspaceDuringEvent",
+    id: "companies",
+    label: "workspaceCompanies",
     items: [
-      // Each entry shows only for operators who hold its capability (H55);
-      // scanning itself lives in the mobile app (H22-H26).
       {
-        title: "accreditationAndPresence",
-        href: "/logistics/presence",
-        icon: SealCheckIcon,
-        subItems: [
-          sub("logisticsOverview", "/logistics/presence?tab=overview", SealCheckIcon),
-          sub("peopleTab", "/logistics/presence?tab=people", SealCheckIcon),
-          sub("presenceHoursTab", "/logistics/presence?tab=hours", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_SCAN,
-          }),
-          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_MANAGE,
-          }),
-        ],
+        title: "enterprises",
+        href: "/enterprises",
+        icon: HandshakeIcon,
+        activePaths: ["/company-tags", "/sponsor-faq"],
+        capability: CAPABILITIES.SPONSORS_MANAGE,
+        sponsorVisible: true,
+        subItems: viewItems(COMPANY_VIEWS, HandshakeIcon),
+      },
+      {
+        title: "challenges",
+        href: "/challenges",
+        icon: TrophyIcon,
         anyCapability: [
-          CAPABILITIES.ACCREDIT_SCAN,
-          CAPABILITIES.PRESENCE_SCAN,
-          CAPABILITIES.PRESENCE_MANAGE,
-          CAPABILITIES.LOGISTICS_STATS,
+          CAPABILITIES.SPONSORS_MANAGE,
+          CAPABILITIES.QUEUE_ADMIN,
+          CAPABILITIES.CHALLENGES_MANAGE,
         ],
       },
-
       {
-        title: "mealsAndActivities",
-        href: "/logistics/activities",
-        icon: ClipboardTextIcon,
-        anyCapability: [CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.LOGISTICS_STATS],
+        // Owner decision 2: a representative keeps one portal scoped to their
+        // company (H55, H71, H72); staff reach each view from its object.
+        title: "sponsorLogistics",
+        href: "/sponsor-logistics",
+        icon: PackageIcon,
+        anyCapability: [],
+        sponsorVisible: true,
+        subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
+          sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
+            anyCapability: [],
+            sponsorVisible: true,
+          }),
+        ),
       },
-
-      {
-        title: "rsvpAndDiets",
-        navTitle: "navRsvp",
-        href: "/logistics/rsvps",
-        icon: UserCheckIcon,
-        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
-      },
-
+    ],
+  },
+  {
+    id: "judging",
+    label: "workspaceJudging",
+    items: [
       {
         title: "queueOperations",
         navTitle: "navQueues",
@@ -537,7 +567,6 @@ export const WORKSPACES: Workspace[] = [
         ],
         sponsorVisible: true,
       },
-
       {
         title: "judging",
         navTitle: "navJudging",
@@ -550,9 +579,8 @@ export const WORKSPACES: Workspace[] = [
         ],
         judgeVisible: true,
       },
-
       {
-        title: "reviewsOverview",
+        title: "navReviews",
         href: "/queue/reviews",
         icon: ClipboardTextIcon,
         anyCapability: [CAPABILITIES.QUEUE_ADMIN],
@@ -565,95 +593,44 @@ export const WORKSPACES: Workspace[] = [
     label: "workspaceProgramme",
     items: [
       {
-        title: "manageSchedule",
+        title: "navActivities",
         href: "/schedule",
-        icon: ListNumbersIcon,
-        anyCapability: [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE],
+        icon: CalendarDotsIcon,
+        anyCapability: anyViewCapability(PROGRAMME_VIEWS),
+        subItems: viewItems(PROGRAMME_VIEWS, CalendarDotsIcon),
       },
-
       {
         title: "announcements",
         href: "/announcements",
         icon: MegaphoneIcon,
         capability: CAPABILITIES.ANNOUNCEMENTS_MANAGE,
       },
-
       {
         title: "tvControl",
-        navTitle: "navTv",
+        navTitle: "navScreens",
         href: "/tv/control",
         icon: TelevisionSimpleIcon,
         capability: CAPABILITIES.TV_CONTROL,
       },
-    ],
-  },
-  {
-    id: "sponsors",
-    label: "workspaceSponsors",
-    items: [
       {
-        title: "enterprises",
-        href: "/enterprises",
-        icon: HandshakeIcon,
-        capability: CAPABILITIES.SPONSORS_MANAGE,
-        sponsorVisible: true,
-      },
-
-      {
-        // H55/H71/H72: the same page for a company member and for staff, who
-        // see every company. Each view keeps its own gate.
-        title: "sponsorLogistics",
-        href: "/sponsor-logistics",
-        icon: PackageIcon,
-        activePaths: ["/challenges"],
-        anyCapability: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN],
-        sponsorVisible: true,
-        subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
-          sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
-            anyCapability: view.staff,
-            sponsorVisible: true,
-          }),
-        ),
-      },
-
-      {
-        // #935: which companies attendees can collect by scanning, and the
-        // company tags (NFC tags or wristbands, QR codes) staff define for
-        // them. Staff only (#935).
-        title: "companyTags",
-        navTitle: "navCompanyTags",
-        href: "/company-tags",
-        icon: StorefrontIcon,
-        capability: CAPABILITIES.SPONSORS_MANAGE,
-      },
-
-      {
-        title: "sponsorFaq",
-        href: "/sponsor-faq",
-        icon: QuestionIcon,
-        capability: CAPABILITIES.SPONSORS_MANAGE,
+        title: "navHelpCoverage",
+        href: "/help-desk/coverage",
+        icon: LifebuoyIcon,
+        activePaths: ["/help-desk/hours"],
+        capability: CAPABILITIES.HELPDESK_COVERAGE,
       },
     ],
   },
   {
-    id: "oversight",
-    label: "workspaceOversight",
+    id: "control",
+    label: "workspaceControl",
     items: [
-      {
-        title: "logisticsStats",
-        href: "/logistics/stats",
-        icon: ChartBarIcon,
-        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.STATISTICS_MANAGE],
-        statisticsVisible: true,
-      },
-
       {
         title: "contentReports",
         href: "/reports",
         icon: FlagIcon,
         anyCapability: [CAPABILITIES.USERS_WRITE, CAPABILITIES.PROJECTS_EDIT],
       },
-
       {
         title: "auditLog",
         navTitle: "navAudit",
@@ -683,7 +660,6 @@ export const WORKSPACES: Workspace[] = [
           CAPABILITIES.PROJECTS_EDIT,
         ],
       },
-
       {
         title: "libraries",
         href: "/settings/libraries",

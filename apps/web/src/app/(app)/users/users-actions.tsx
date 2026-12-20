@@ -41,7 +41,7 @@ export function UsersActions({ users }: { users: UserListItem[] }) {
         <DropdownMenuContent align="end">
           {canInvite && (
             <DropdownMenuItem asChild>
-              <Link href="/users/invites">
+              <Link href="/users?view=invites">
                 <EnvelopeSimpleIcon aria-hidden="true" />
                 {t("invitationManagement")}
               </Link>

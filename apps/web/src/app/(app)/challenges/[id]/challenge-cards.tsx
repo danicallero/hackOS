@@ -59,13 +59,13 @@ import {
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { loadStaffProjectPage } from "@/lib/native-projects";
-import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EditorSection } from "../editor-section";
 import { JudgingPanelSection } from "../judging-panel-section";
 import { MandatoryField } from "../mandatory-field";
+import { ChallengeQueueSection, ChallengeReviewsSection } from "./challenge-judging-record";
 import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
@@ -82,7 +82,7 @@ const editSchema = z.object({
 });
 type EditValues = z.infer<typeof editSchema>;
 const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
-const CHALLENGE_TABS = ["content", "judging", "winners", "publish"] as const;
+const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
 /** Links to the tabs this editor used to have. */
 const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
 
@@ -108,11 +108,14 @@ export function EditCard({
   challenge,
   canAdmin,
   canEditTiming,
+  showJudgingRecord,
   onSaved,
   renderHeader,
   aside,
 }: {
   challenge: Challenge;
+  /** Its queue and reviews, for whoever may read them (queue admins, the company, H40, H46). */
+  showJudgingRecord: boolean;
   /**
    * The record header. `preview` reads the unsaved values held here; `menuItems`
    * are this record's rare actions for the header's menu.
@@ -136,7 +139,11 @@ export function EditCard({
     aliases: CHALLENGE_TAB_ALIASES,
   });
   const showWinners = useWinnersRelevant(challenge.id, canAdmin);
-  const tab = requestedTab === "winners" && !showWinners ? "content" : requestedTab;
+  const hiddenTab =
+    (requestedTab === "winners" && !showWinners) ||
+    ((requestedTab === "queue" || requestedTab === "reviews") && !showJudgingRecord);
+  const tab = hiddenTab ? "content" : requestedTab;
+  const ownsData = tab === "winners" || tab === "queue" || tab === "reviews";
   const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
   const [questions, setQuestions] = useState<Question[]>(
     asQuestions(challenge.judging_panel_criteria),
@@ -282,6 +289,12 @@ export function EditCard({
       items={[
         { value: "content" as const, label: t("contentTabLabel"), unsaved: dirtyTabs.content },
         { value: "judging" as const, label: t("judgingTabLabel"), unsaved: dirtyTabs.judging },
+        ...(showJudgingRecord
+          ? [
+              { value: "queue" as const, label: t("challengeQueueTab") },
+              { value: "reviews" as const, label: t("navReviews") },
+            ]
+          : []),
         ...(showWinners ? [{ value: "winners" as const, label: t("winnersTabLabel") }] : []),
         { value: "publish" as const, label: t("publishTabLabel"), unsaved: dirtyTabs.publish },
       ].map(({ value, ...item }) => ({ ...item, href: hrefFor(value), current: tab === value }))}
@@ -408,6 +421,10 @@ export function EditCard({
             </div>
           )}
 
+          {tab === "queue" && <ChallengeQueueSection challengeId={challenge.id} />}
+
+          {tab === "reviews" && <ChallengeReviewsSection challengeId={challenge.id} />}
+
           {tab === "winners" && (
             <div>
               <WinnersCard challengeId={challenge.id} />
@@ -454,8 +471,8 @@ export function EditCard({
             </div>
           )}
         </RecordLayout>
-        {/* Winners owns its data; the bar saves the other views' edits. */}
-        {tab !== "winners" && (
+        {/* Winners, queue and reviews own their data; the bar saves the other views' edits. */}
+        {!ownsData && (
           <ContextualSaveBar
             dirty={hasUnsavedChanges}
             pending={form.formState.isSubmitting}
@@ -476,7 +493,7 @@ export function EditCard({
             try {
               await api.delete(`/api/challenges/${challenge.id}`);
               toast.success(t("challengeDeleted"), { compactTitle: t("deleteChallenge") });
-              router.push(sponsorLogisticsHref("challenges"));
+              router.push("/challenges");
             } catch (err) {
               toast.error(apiErrorText(err, t, t("couldNotDeleteChallenge")), t("deleteChallenge"));
             } finally {

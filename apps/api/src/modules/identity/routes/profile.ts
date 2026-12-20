@@ -10,6 +10,7 @@ import {
   createAuthorizationContext,
   getEffectiveCapabilities,
   getRequestAuthorizationContext,
+  requireAnyCapability,
   requireAuth,
   requireCapability,
   userHasCapability,
@@ -483,6 +484,16 @@ async function applyUserPatch(
   });
 }
 
+/**
+ * Owner decision on the object-first IA (H8, H22, H25): scanning volunteers
+ * find people in the same People list, with only the fields a desk needs.
+ */
+const USER_LIST_CAPABILITIES = [
+  CAPABILITIES.USERS_READ,
+  CAPABILITIES.ACCREDIT_SCAN,
+  CAPABILITIES.ACTIVITY_SCAN,
+] as const;
+
 export function registerProfileRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const selfRemovalPreHandler =
@@ -903,12 +914,12 @@ export function registerProfileRoutes(app: FastifyInstance): void {
   api.get(
     "/api/users",
     {
-      preHandler: requireCapability(CAPABILITIES.USERS_READ),
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.USERS_READ }),
+      preHandler: requireAnyCapability(...USER_LIST_CAPABILITIES),
+      config: routeAccess({ kind: "capability", anyOf: USER_LIST_CAPABILITIES }),
       schema: {
         summary: "List and search users",
         description:
-          '`q` matches name, surname, "name surname"/"surname name", email, badge id, or DNI as a case-insensitive, accent-insensitive substring. `image` is the authenticated account-photo route (#934), or null without a photo.',
+          '`q` matches name, surname, "name surname"/"surname name", email, badge id, or DNI as a case-insensitive, accent-insensitive substring. `image` is the authenticated account-photo route (#934), or null without a photo. `users:read` gets every field. A scanning volunteer (`accredit:scan` or `activity:scan`) without `users:read` gets only what finding someone at a desk needs: id, name, surname, image, badge id, visible role name and confirmed-spot flag; email, language, shirt size, diet, application status, test-account flag and join date are left out.',
         querystring: z.object({
           q: z.string().optional(),
           limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -919,21 +930,21 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             users: z.array(
               z.object({
                 id: z.number(),
-                email: z.string(),
-                emailVerified: z.boolean(),
+                email: z.string().optional(),
+                emailVerified: z.boolean().optional(),
                 name: z.string().nullable(),
                 surname: z.string().nullable(),
                 image: z.string().nullable(),
                 badgeId: z.string().nullable(),
                 visibleRoleName: z.string().nullable(),
-                language: z.string(),
-                shirtSize: z.string().nullable(),
-                foodIntolerances: z.array(z.number()),
-                foodIntoleranceNotes: z.string().nullable(),
-                applicationStatus: z.string().nullable(),
+                language: z.string().optional(),
+                shirtSize: z.string().nullable().optional(),
+                foodIntolerances: z.array(z.number()).optional(),
+                foodIntoleranceNotes: z.string().nullable().optional(),
+                applicationStatus: z.string().nullable().optional(),
                 confirmedSpot: z.boolean(),
-                isTestAccount: z.boolean(),
-                createdAt: z.string(),
+                isTestAccount: z.boolean().optional(),
+                createdAt: z.string().optional(),
               }),
             ),
             total: z.number(),
@@ -943,6 +954,10 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const { q, limit, offset } = req.query;
+      const fullRead = await userHasCapability(
+        getRequestAuthorizationContext(req),
+        CAPABILITIES.USERS_READ,
+      );
       const needle = q?.trim().replace(/\s+/g, " ") || null;
       const filter = needle ? likeTokens(needle) : null;
       // `unaccent` makes name/surname matching accent-insensitive.
@@ -1004,24 +1019,36 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         statusRows.map((r: { user_id: number; status: string }) => [r.user_id, r.status]),
       );
 
-      const users = rows.map((r) => ({
-        id: r.id,
-        email: r.email,
-        emailVerified: r.email_verified,
-        name: r.name,
-        surname: r.surname,
-        image: photoUrl(r.id, r.photo_key),
-        badgeId: r.badge_id,
-        visibleRoleName: r.role,
-        language: r.language,
-        shirtSize: r.shirt_size,
-        foodIntolerances: r.food_intolerances,
-        foodIntoleranceNotes: r.food_intolerance_notes,
-        applicationStatus: statusByUser.get(r.id) ?? null,
-        confirmedSpot: statusByUser.get(r.id) === "confirmed",
-        isTestAccount: r.is_test_account,
-        createdAt: r.created_at.toISOString(),
-      }));
+      const users = rows.map((r) =>
+        fullRead
+          ? {
+              id: r.id,
+              email: r.email,
+              emailVerified: r.email_verified,
+              name: r.name,
+              surname: r.surname,
+              image: photoUrl(r.id, r.photo_key),
+              badgeId: r.badge_id,
+              visibleRoleName: r.role,
+              language: r.language,
+              shirtSize: r.shirt_size,
+              foodIntolerances: r.food_intolerances,
+              foodIntoleranceNotes: r.food_intolerance_notes,
+              applicationStatus: statusByUser.get(r.id) ?? null,
+              confirmedSpot: statusByUser.get(r.id) === "confirmed",
+              isTestAccount: r.is_test_account,
+              createdAt: r.created_at.toISOString(),
+            }
+          : {
+              id: r.id,
+              name: r.name,
+              surname: r.surname,
+              image: photoUrl(r.id, r.photo_key),
+              badgeId: r.badge_id,
+              visibleRoleName: r.role,
+              confirmedSpot: statusByUser.get(r.id) === "confirmed",
+            },
+      );
 
       return {
         users,

@@ -25,7 +25,9 @@ export function ScheduleHeader({
   onCreate,
   items,
   config,
+  nav,
 }: {
+  nav: React.ReactNode;
   canEdit: boolean;
   onCreate: () => void;
   /** The rows currently shown, which is what the export holds. */
@@ -66,7 +68,8 @@ export function ScheduleHeader({
   return (
     <>
       <PageHeader
-        title={t("manageSchedule")}
+        title={t("workspaceProgramme")}
+        nav={nav}
         mobileAction={
           <div className="flex gap-2">
             {create}

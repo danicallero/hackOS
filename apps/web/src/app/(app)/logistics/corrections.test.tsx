@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { AccreditationLookup } from "@/lib/logistics";
 import { useBadgeActions } from "../users/[id]/badge-actions";
-import { RecordExitModal } from "./presence/record-exit-modal";
+import { RecordExitModal } from "../users/views/record-exit-modal";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

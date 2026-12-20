@@ -22,22 +22,19 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorLogisticsTab, sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { ChallengesSheet } from "../challenges/challenges-sheet";
-import { SponsorProgramme } from "../schedule/sponsor-programme";
 import { SponsorScheduleTab } from "../schedule/sponsor-slots-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
 import { RsvpTab } from "./rsvp-tab";
 import { useSponsorLogistics } from "./tabs";
 
 /**
- * Sponsor planning, for a company member or for the organisation with every
- * company (H55, H58, H68, H71, H72); the layout owns its header.
+ * A company member's portal (H55, H58, H68, H71, H72); staff are sent to each
+ * object's own home by the layout. The layout owns the header.
  */
 export default function SponsorLogisticsPage() {
   const { current } = useSponsorLogistics();
   if (!current) return null;
-  const { tab, scope } = current;
-  if (scope === "all") return <OrganisationView key={tab} tab={tab} />;
-  return <CompanyView key={tab} tab={tab} />;
+  return <CompanyView key={current.tab} tab={current.tab} />;
 }
 
 /** `?company=<enterpriseId>` opens the view on that company, once: the address must not keep reapplying it. */
@@ -49,12 +46,6 @@ function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
     if (requested) router.replace(sponsorLogisticsHref(tab), { scroll: false });
   }, [requested, router, tab]);
   return companyId;
-}
-
-function OrganisationView({ tab }: { tab: SponsorLogisticsTab }) {
-  const companyId = useLinkedCompany(tab);
-  if (tab === "schedule") return <SponsorProgramme />;
-  return <ScopedView tab={tab} scope="all" companyId={companyId} />;
 }
 
 /** The companies the person represents, each named once there are several (H44, H68, H72). */

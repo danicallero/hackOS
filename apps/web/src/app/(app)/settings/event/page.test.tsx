@@ -130,7 +130,7 @@ describe("EventSettingsPage", () => {
     ["tab=projectForm", "/projects/settings?tab=form"],
     ["tab=projects&view=form", "/projects/settings?tab=form"],
     ["tab=presence", "/certificates/settings?tab=presence"],
-    ["tab=certificates", "/logistics/presence?tab=certificates"],
+    ["tab=certificates", "/users?view=certificates"],
     ["tab=certificates&view=issued", "/certificates"],
     ["tab=certificates&view=types", "/certificates/settings?tab=types"],
   ])("sends the moved ?%s link to its object", async (query, target) => {

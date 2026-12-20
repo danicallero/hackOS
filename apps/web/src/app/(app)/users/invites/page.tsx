@@ -1,17 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { AccessDenied } from "@/components/common/access-denied";
-import { useLocale } from "@/lib/i18n";
-import { useCan } from "@/lib/session";
-import { invitationScope } from "../invitation-scope";
-import { InvitationsScreen } from "../invitations-tab";
-
+/** Kept for shared links: invitations are a People view (object-first IA, H10). */
 export default function InvitationsPage() {
-  const { t } = useLocale();
-  const canInvite = useCan(CAPABILITIES.INVITES_MANAGE);
-  const canManageSponsors = useCan(CAPABILITIES.SPONSORS_MANAGE);
-  const scope = invitationScope({ canInvite, canManageSponsors });
-  if (!scope) return <AccessDenied ask={t("invitationManagement")} />;
-  return <InvitationsScreen sponsorOnly={scope === "sponsor"} />;
+  redirect("/users?view=invites");
 }

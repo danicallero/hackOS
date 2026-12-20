@@ -107,7 +107,7 @@ describe("SponsorProgramme (H68, H69)", () => {
     act(async () =>
       root.render(
         <LocaleProvider>
-          <SponsorProgramme />
+          <SponsorProgramme nav={null} />
         </LocaleProvider>,
       ),
     );

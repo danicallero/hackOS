@@ -6,7 +6,7 @@ import Link from "next/link";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
 import { errorMessage } from "@/components/logistics/ui";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type ScannableActivity } from "@/lib/logistics";
@@ -39,11 +39,20 @@ export function ActivityRecords() {
       sortValue: (row) => row.name.toLowerCase(),
       cell: (row) => row.name,
     },
-    { id: "type", header: t("columnType"), sortValue: typeOf, attribute: typeOf, cell: typeOf },
+    {
+      id: "type",
+      header: t("columnType"),
+      width: "w-40",
+      sortValue: typeOf,
+      attribute: typeOf,
+      cell: typeOf,
+    },
     ...figures.map(({ id, header }) => ({
       id,
       header,
       align: "right" as const,
+      // Figures sit together at the end instead of spreading across the width.
+      width: "w-28",
       className: "tabular-nums",
       sortValue: (row: ScannableActivity) => row[id],
       cell: (row: ScannableActivity) => row[id],
@@ -78,9 +87,9 @@ export function ActivityRecords() {
       empty={{
         title: t("noRegistrableActivitiesTitle"),
         action: canManageSchedule ? (
-          <Button asChild variant="outline">
-            <Link href="/schedule">{t("manageSchedule")}</Link>
-          </Button>
+          <Link href="/schedule" className={buttonVariants({ variant: "outline" })}>
+            {t("workspaceProgramme")}
+          </Link>
         ) : undefined,
       }}
     />

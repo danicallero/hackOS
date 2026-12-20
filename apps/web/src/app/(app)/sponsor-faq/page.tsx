@@ -10,6 +10,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
@@ -94,7 +95,8 @@ export default function SponsorFaqPage() {
   return (
     <PageLayout>
       <PageHeader
-        title={t("sponsorFaq")}
+        context={<BackLink href="/enterprises" label={t("enterprises")} />}
+        title={t("sponsorPortalSettings")}
         secondaryActions={
           <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
             {preview ? t("editFaq") : t("viewAsSponsor")}

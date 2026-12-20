@@ -119,7 +119,7 @@ test("reviews the full timeline and awards certified hours without changing meas
     if (path === "/api/exports/activities/catalog") body = { activities: [] };
     await route.fulfill({ json: body });
   });
-  await page.goto("/logistics/presence?tab=certificates");
+  await page.goto("/users?view=certificates");
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();

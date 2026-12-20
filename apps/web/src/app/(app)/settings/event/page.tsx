@@ -56,7 +56,7 @@ function movedSection(tab: string | null, view: string | null): string | null {
       : "/projects/settings";
   if (tab === "presence") return "/certificates/settings?tab=presence";
   if (tab === "certificates") {
-    if (view === null) return "/logistics/presence?tab=certificates";
+    if (view === null) return "/users?view=certificates";
     if (view === "issued") return "/certificates";
     return `/certificates/settings?tab=${view}`;
   }

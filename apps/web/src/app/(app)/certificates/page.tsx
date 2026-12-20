@@ -23,7 +23,7 @@ export default function IssuedCertificatesPage() {
     <PageLayout>
       <PageHeader
         title={t("certificateIssuedRegister")}
-        context={<BackLink href="/logistics/presence?tab=certificates" label={t("certificates")} />}
+        context={<BackLink href="/users?view=certificates" label={t("certificates")} />}
         secondaryActions={
           <IconButton asChild label={t("certificateSettingsTitle")} variant="outline">
             <Link href="/certificates/settings">

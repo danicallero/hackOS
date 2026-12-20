@@ -44,17 +44,15 @@ export function PeopleTab() {
   const fullName = (row: PersonDirectoryEntry) =>
     [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
   const href = (row: PersonDirectoryEntry) => personAttendanceHref(row.userId);
-  const state = (row: PersonDirectoryEntry) => (
-    <span className="flex flex-wrap gap-x-4 gap-y-1.5">
-      {/* Outside without event access says the same thing twice: the access state wins. */}
-      {(row.present || row.eventAccess) && (
-        <StatusBadge tone={row.present ? "success" : "neutral"}>
-          {row.present ? t("presenceInside") : t("presenceOutside")}
-        </StatusBadge>
-      )}
-      {!row.eventAccess && <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>}
-    </span>
-  );
+  // One state per row: no event access outranks being inside or outside.
+  const state = (row: PersonDirectoryEntry) =>
+    !row.eventAccess ? (
+      <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
+    ) : (
+      <StatusBadge tone={row.present ? "success" : "neutral"}>
+        {row.present ? t("presenceInside") : t("presenceOutside")}
+      </StatusBadge>
+    );
   const badge = (row: PersonDirectoryEntry) =>
     row.badgeId ? <span className="font-mono text-sm">{row.badgeId}</span> : null;
 

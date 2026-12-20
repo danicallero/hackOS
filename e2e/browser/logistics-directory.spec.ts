@@ -69,7 +69,7 @@ test("logistics directory keeps mixed states visible on narrow screens", async (
     }
     return route.fulfill({ json: { items: [], unreadCount: 0 } });
   });
-  await page.goto("/logistics/presence?tab=people");
+  await page.goto("/users?view=accreditation");
   const person = page.getByRole("link", { name: /Alex Rivera/ });
   await expect(person).toBeVisible();
   for (const label of ["No event access", "Inside"]) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { redirect, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { HeaderHostContext } from "@/components/common/header-actions";
@@ -10,7 +11,7 @@ import { UnderlineNav } from "@/components/common/underline-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
-import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
+import { sponsorLogisticsHref, staffHomeHref } from "@/lib/sponsor-logistics";
 import { useSponsorLogistics } from "./tabs";
 
 /** Title and views stay mounted while only the content below swaps, like Home (H55). */
@@ -18,6 +19,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
   const { t } = useLocale();
   const { me } = useSessionContext();
   const { views, current } = useSponsorLogistics();
+  const companyParam = Number(useSearchParams().get("company")) || undefined;
   const isMobile = useIsMobile();
   const [actionHost, setActionHost] = useState<HTMLElement | null>(null);
   const actionSlot = (
@@ -25,6 +27,8 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
   );
 
   if (me && !current) return <AccessDenied ask={t("sponsorLogistics")} />;
+  // Staff work on each object in its own home (object-first IA); the portal is the company's.
+  if (current?.scope === "all") redirect(staffHomeHref(current.tab, companyParam));
 
   return (
     <PageLayout>

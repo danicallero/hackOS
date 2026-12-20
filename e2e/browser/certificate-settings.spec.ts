@@ -96,7 +96,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
   ).toBeVisible();
   await expect(page.getByRole("link", { name: webEn.certificateReviewAttendance })).toHaveAttribute(
     "href",
-    "/logistics/presence?tab=certificates",
+    "/users?view=certificates",
   );
   await page.screenshot({
     path: `artifacts/settings/presence-policy-${test.info().project.name}.png`,

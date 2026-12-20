@@ -75,7 +75,8 @@ subtitle unless it states a policy or consequence.
 
 **Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never more. Saved
 subsets of one list ("All / Open / Mine") are `UnderlineNav` views of that
-list, not filters and not separate pages.
+list, not filters and not separate pages. An object's `?view=` set is
+`ObjectViewsNav`.
 
 **Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
 section it switches): 40 px row, hairline across the canvas, 2 px indicator
