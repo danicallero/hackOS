@@ -54,7 +54,6 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
           <Skeleton className="h-full w-full rounded-none" />
         )}
       </div>
-      <p className="text-muted-foreground text-sm">{t("draftPreviewHint")}</p>
     </div>
   );
 }
