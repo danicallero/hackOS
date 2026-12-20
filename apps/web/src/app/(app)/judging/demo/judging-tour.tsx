@@ -168,7 +168,7 @@ function TourRing({
       aria-hidden="true"
       data-judging-tour-ring=""
       data-gliding={gliding || undefined}
-      className="border-ring pointer-events-none fixed top-0 left-0 z-40 border-2 opacity-0 motion-safe:data-gliding:transition-[transform,width,height,border-radius] motion-safe:data-gliding:duration-300 motion-safe:data-gliding:ease-out"
+      className="border-ring pointer-events-none fixed top-0 left-0 z-40 border-2 opacity-0 motion-safe:data-gliding:transition-[transform,width,height,border-radius] motion-safe:data-gliding:duration-(--motion-base) motion-safe:data-gliding:ease-(--ease-out)"
     />,
     document.body,
   );
