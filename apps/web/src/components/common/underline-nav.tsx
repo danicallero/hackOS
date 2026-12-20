@@ -3,7 +3,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import Link from "next/link";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
 import {
   DropdownMenu,
@@ -59,6 +59,32 @@ function ItemContent({ item }: { item: ItemBase }) {
       {item.badge ?? (item.count ? <CountChip>{item.count}</CountChip> : null)}
     </>
   );
+}
+
+/**
+ * A view of the same route (`?tab=`, `?view=`) switches through the History API,
+ * which Next mirrors into `useSearchParams`. A router navigation would treat the
+ * new query as a new page: the route's loading fallback would replace the title,
+ * the view row and the record until the payload returned (H55). Modified clicks
+ * still open a new tab.
+ */
+function switchInPlace(event: MouseEvent<HTMLAnchorElement>) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  const target = new URL(event.currentTarget.href);
+  if (target.origin !== window.location.origin || target.pathname !== window.location.pathname)
+    return;
+  event.preventDefault();
+  // A `?…` href drops the fragment; the section the person was reading stays.
+  if (!target.hash) target.hash = window.location.hash;
+  if (target.href !== window.location.href) window.history.replaceState(null, "", target);
 }
 
 const keyOf = (item: UnderlineNavLink | UnderlineNavTab) =>
@@ -140,6 +166,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
         href={item.href}
         aria-current={item.current ? "page" : undefined}
         className={ITEM}
+        onClick={switchInPlace}
       >
         <ItemContent item={item} />
       </Link>
@@ -160,7 +187,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
         {hidden.map((item) =>
           "href" in item ? (
             <DropdownMenuItem key={item.href} asChild>
-              <Link href={item.href}>
+              <Link href={item.href} onClick={switchInPlace}>
                 <ItemContent item={item} />
               </Link>
             </DropdownMenuItem>

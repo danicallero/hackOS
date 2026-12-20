@@ -98,3 +98,53 @@ describe("UnderlineNav (docs/ui-standard.md §3)", () => {
     expect(onValueChange).toHaveBeenCalledWith("a");
   });
 });
+
+describe("links to views of the same route (H55)", () => {
+  const render = () =>
+    act(() =>
+      root.render(
+        <UnderlineNav
+          label="Views"
+          items={[
+            { href: "?tab=profile", label: "Profile", current: true },
+            { href: "?tab=attendance", label: "Attendance", current: false },
+            { href: "/certificates", label: "Certificates", current: false },
+          ]}
+        />,
+      ),
+    );
+  const link = (name: string) =>
+    [...container.querySelectorAll("a")].find((anchor) => anchor.textContent === name)!;
+  const click = (anchor: HTMLAnchorElement, init: MouseEventInit = {}) => {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+    act(() => anchor.dispatchEvent(event));
+    return event;
+  };
+
+  beforeEach(() => window.history.replaceState(null, "", "/users/7?tab=profile"));
+
+  it("switch in place, replacing the entry instead of loading a new page", () => {
+    render();
+    const replace = vi.spyOn(window.history, "replaceState");
+    expect(click(link("Attendance")).defaultPrevented).toBe(true);
+    expect(replace).toHaveBeenCalledWith(
+      null,
+      "",
+      expect.objectContaining({ search: "?tab=attendance" }),
+    );
+    expect(window.location.search).toBe("?tab=attendance");
+  });
+
+  it("leave other routes and modified clicks to the router and the browser", () => {
+    render();
+    const stop = (event: Event) => event.preventDefault();
+    window.addEventListener("click", stop);
+    try {
+      expect(click(link("Certificates")).defaultPrevented).toBe(true);
+      expect(click(link("Attendance"), { metaKey: true }).defaultPrevented).toBe(true);
+      expect(window.location.pathname + window.location.search).toBe("/users/7?tab=profile");
+    } finally {
+      window.removeEventListener("click", stop);
+    }
+  });
+});

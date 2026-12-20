@@ -117,7 +117,9 @@ describe("enterprises table (H43, H44, H45)", () => {
 
   it("changes one enterprise's visibility from its menu", async () => {
     const user = userEvent.setup();
-    await act(async () => user.click(getByRole(row("Acme"), "button", { name: "moreActions" })));
+    await act(async () =>
+      user.click(getByRole(row("Acme"), "button", { name: "rowActionsAria Acme" })),
+    );
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: "makeVisible" })),
     );

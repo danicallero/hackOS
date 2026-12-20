@@ -144,7 +144,9 @@ async function openRowMenu(user: ReturnType<typeof userEvent.setup>, name: strin
   const row = [...container.querySelectorAll("table tbody tr")].find((r) =>
     r.textContent?.includes(name),
   )!;
-  await act(async () => user.click(row.querySelector<HTMLElement>('[aria-label="moreActions"]')!));
+  await act(async () =>
+    user.click(row.querySelector<HTMLElement>('[aria-label^="rowActionsAria"]')!),
+  );
 }
 
 describe("Stands page (#935)", () => {
@@ -264,7 +266,7 @@ describe("Stands page (#935)", () => {
       row.textContent?.includes("Beta"),
     );
     await act(async () =>
-      user.click(betaRow!.querySelector<HTMLElement>('[aria-label="moreActions"]')!),
+      user.click(betaRow!.querySelector<HTMLElement>('[aria-label^="rowActionsAria"]')!),
     );
     await act(async () => user.click(menuItem("standTagLinkNfc")));
     const input = document.querySelector('[role="dialog"] input') as HTMLInputElement;

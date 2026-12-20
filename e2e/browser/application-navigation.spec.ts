@@ -265,6 +265,14 @@ for (const isSponsorRep of [false, true]) {
 // H8, #935: a slow profile read must not hold up switching between a person's views.
 test("staff views stay responsive when the public profile stalls", async ({ page }, info) => {
   await page.clock.install();
+  const viewRouteRequests: string[] = [];
+  await page.route("**/users/20?*", (route) => {
+    if (route.request().headers().rsc === "1") {
+      viewRouteRequests.push(route.request().url());
+      return route.abort();
+    }
+    return route.continue();
+  });
   let releaseProfile = () => {};
   const pendingProfile = new Promise<void>((resolve) => {
     releaseProfile = resolve;
@@ -298,14 +306,14 @@ test("staff views stay responsive when the public profile stalls", async ({ page
     return route.fulfill({ json: {} });
   });
   try {
-    await page.goto("/users/20?tab=overview");
+    await page.goto("/users/20?tab=overview#profile");
     const views = page.getByRole("navigation", { name: "Profile sections" });
     const profileRequest = page.waitForRequest("**/api/users/20/public-profile");
     const profile = views.getByRole("link", { name: "Public profile" });
     await profile.click();
     await profileRequest;
     await expect(profile).toHaveAttribute("aria-current", "page");
-    await expect(page).toHaveURL(/tab=public-profile$/);
+    await expect(page).toHaveURL(/tab=public-profile#profile$/);
     await page.clock.runFor(12_100);
     await expect(page.getByText("The request timed out. Try again.")).toBeVisible();
 
@@ -316,7 +324,8 @@ test("staff views stay responsive when the public profile stalls", async ({ page
     await retry;
     await views.getByRole("link", { name: "Overview" }).click();
     await expect(page.getByRole("heading", { name: "Staff notes", exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/tab=overview$/);
+    await expect(page).toHaveURL(/tab=overview#profile$/);
+    expect(viewRouteRequests).toEqual([]);
   } finally {
     releaseProfile();
   }

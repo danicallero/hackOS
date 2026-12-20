@@ -213,7 +213,7 @@ describe("sponsor merchandising page", () => {
     await renderPage();
     expect(container.textContent).toContain("Rival");
     expect(container.textContent).toContain("Mugs");
-    expect(container.querySelector('[aria-label="moreActions"]')).toBeNull();
+    expect(container.querySelector('[aria-label="rowActionsAria"]')).toBeNull();
     expect(container.querySelector('[data-slot="editable-cell-trigger"]')).toBeNull();
   });
   it("filters by another company's rows while the rep has a single company", async () => {
@@ -294,7 +294,7 @@ describe("sponsor merchandising page", () => {
   });
   it("deletes a row through the confirm dialog", async () => {
     await renderPage();
-    await click("moreActions");
+    await click("rowActionsAria");
     await click(
       [...document.querySelectorAll('[role="menuitem"]')].find(
         (item) => item.textContent === "merchDelete",
