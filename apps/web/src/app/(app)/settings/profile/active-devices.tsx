@@ -9,6 +9,7 @@ import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { PageRow, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -242,9 +243,9 @@ export function ActiveDevices() {
             value={password}
           />
           {passwordError ? (
-            <p id="revoke-session-password-error" role="alert" className="text-destructive text-sm">
+            <FieldError id="revoke-session-password-error" className="pb-0">
               {passwordError}
-            </p>
+            </FieldError>
           ) : null}
         </div>
       </AlertModal>

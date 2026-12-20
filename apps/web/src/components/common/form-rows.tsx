@@ -236,9 +236,17 @@ export function ChoiceRow({
   );
 }
 
-export function FieldError({ id, children }: { id?: string; children: React.ReactNode }) {
+export function FieldError({
+  id,
+  className,
+  children,
+}: {
+  id?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <p id={id} role="alert" className="pb-2 text-sm text-destructive">
+    <p id={id} role="alert" className={cn("pb-2 text-sm text-destructive", className)}>
       {children}
     </p>
   );

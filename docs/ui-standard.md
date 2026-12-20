@@ -243,6 +243,12 @@ In `apps/web/src/app` and domain components:
 - `DataTable searchable` (search belongs to `ListToolbar`), `PageHeader actions`.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
 - `Button` without text used as an icon button (use `IconButton`).
+- Native elements that have a shared component, outside `components/ui`, the shared
+  components themselves and the design-system docs: `<input>` other than radio,
+  checkbox, file or hidden (`Input`, `SearchField`, `PasswordInput`, `DateTimeInput`),
+  `<textarea>`, `<select>`, `<kbd>` (`ShortcutKbd`), `<button>` (`Button`,
+  `IconButton`), an `animate-spin` spinner (`Spinner`), and `<p role="alert">` error
+  text (`FieldError`).
 - Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
   controls, and `duration-*` / `ease-*` utilities.
 - `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in

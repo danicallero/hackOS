@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Section } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -113,6 +114,7 @@ function DesignSystemViews() {
 function Sidebar({ current }: { current: string }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
   const needle = query.trim().toLowerCase();
   const matches = (entry: DesignSystemEntry) =>
     !needle || entryName(entry, t).toLowerCase().includes(needle);
@@ -121,38 +123,54 @@ function Sidebar({ current }: { current: string }) {
     entries: DESIGN_SYSTEM_ENTRIES.filter((entry) => entry.group === group.id && matches(entry)),
   })).filter((group) => group.entries.length > 0);
   return (
-    <aside className="min-w-0 space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pb-8">
-      <Input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        aria-label={t("designSystemSearch")}
-        placeholder={t("designSystemSearch")}
-      />
-      <nav aria-label={t("designSystemTitle")} className="max-h-64 overflow-y-auto lg:max-h-none">
-        {groups.length === 0 && <p className="type-meta">{t("designSystemNoMatches")}</p>}
-        {groups.map((group) => (
-          <div key={group.id} className="mb-4">
-            <p className="type-meta mb-1">{t(group.title)}</p>
-            <ul>
-              {group.entries.map((entry) => (
-                <li key={entry.id}>
-                  <Link
-                    href={designSystemHref(entry.id)}
-                    aria-current={entry.id === current ? "page" : undefined}
-                    className={cn(
-                      "block rounded-control px-2 py-1 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                      entry.id === current && "bg-accent font-medium text-foreground",
-                    )}
-                  >
-                    {entryName(entry, t)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+    <aside className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pb-8">
+      <Button
+        variant="outline"
+        className="w-full justify-between lg:hidden"
+        aria-expanded={open}
+        aria-controls="design-system-navigation"
+        onClick={() => setOpen(!open)}
+      >
+        {t("designSystemBrowse")}
+        <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </Button>
+      <div
+        id="design-system-navigation"
+        className={cn("space-y-4 lg:block", open ? "mt-4" : "hidden")}
+      >
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label={t("designSystemSearch")}
+          placeholder={t("designSystemSearch")}
+        />
+        <nav aria-label={t("designSystemTitle")} className="max-h-64 overflow-y-auto lg:max-h-none">
+          {groups.length === 0 && <p className="type-meta">{t("designSystemNoMatches")}</p>}
+          {groups.map((group) => (
+            <div key={group.id} className="mb-4">
+              <p className="type-meta mb-1">{t(group.title)}</p>
+              <ul>
+                {group.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <Link
+                      href={designSystemHref(entry.id)}
+                      onClick={() => setOpen(false)}
+                      aria-current={entry.id === current ? "page" : undefined}
+                      className={cn(
+                        "block rounded-control px-2 py-1 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        entry.id === current && "bg-accent font-medium text-foreground",
+                      )}
+                    >
+                      {entryName(entry, t)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
     </aside>
   );
 }

@@ -1,14 +1,15 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { SpinnerGapIcon } from "@phosphor-icons/react/dist/csr/SpinnerGap";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
+import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   Select,
@@ -224,20 +225,14 @@ export function StatsVisibility({
       </p>
       {loading ? (
         <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
-          <SpinnerGapIcon className="size-4 animate-spin" aria-hidden="true" />
+          <Spinner />
           {t("loading")}
         </div>
       ) : error && roles.length === 0 ? (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
+        <FieldError className="pb-0">{error}</FieldError>
       ) : (
         <div className="space-y-4">
-          {error && (
-            <p className="text-destructive text-sm" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError className="pb-0">{error}</FieldError>}
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>

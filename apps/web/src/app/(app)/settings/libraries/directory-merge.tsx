@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -74,11 +75,7 @@ export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () 
               setError(null);
             }}
           />
-          {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
+          {error && <FieldError className="pb-0">{error}</FieldError>}
         </div>
       </AlertModal>
     ),
