@@ -441,7 +441,7 @@ function SortablePanel({
       )}
     >
       {editMode && (
-        <div className="bg-muted/30 mb-2 flex flex-wrap items-center gap-1 rounded-control border px-1 py-1">
+        <div className="bg-muted/30 mb-2 flex flex-wrap items-center gap-1 rounded-control px-1 py-1">
           <DragHandle
             attributes={attributes}
             listeners={listeners}

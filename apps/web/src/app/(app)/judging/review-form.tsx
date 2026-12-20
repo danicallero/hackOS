@@ -503,15 +503,12 @@ export function ReviewForm({
           />
         ) : (
           <div className="space-y-5">
-            <div
-              {...judgingAnchor(JUDGING_ANCHORS.criteria)}
-              // Criteria read as rows of one form, not a box per question.
-              className="divide-border/60 divide-y *:rounded-none *:border-0 *:px-0 *:py-4"
-            >
+            <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
               {panel.map((question) => (
                 <QuestionField
                   key={question.key}
                   question={question}
+                  framed={false}
                   value={scores[question.key]}
                   disabled={!canJudge}
                   readOnly={isTextQuestion(question) && textFieldReadOnly(`scores.${question.key}`)}

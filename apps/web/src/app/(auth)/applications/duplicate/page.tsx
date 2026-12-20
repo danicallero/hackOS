@@ -179,13 +179,13 @@ function DuplicateInner() {
         description={view.application_name}
         contentClassName="space-y-6"
       >
-        <ul className="grid gap-2">
+        <ul className="divide-border divide-y border-y">
           {view.accounts.map((account) => (
             <li
               key={account.side}
               className={cn(
-                "space-y-0.5 rounded-control border p-3 text-sm",
-                account.side === view.kept ? "border-primary bg-primary/5" : "border-border",
+                "space-y-0.5 px-3 py-3 text-sm",
+                account.side === view.kept && "bg-primary/5",
               )}
             >
               <p className="break-all font-medium">{account.email}</p>
