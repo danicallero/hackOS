@@ -90,7 +90,7 @@ buttons are outline, never primary.
 - Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
 - Loading shows 8 skeleton rows.
 
-**Records.** `PropertyList` (label 112 px muted, value 14 px; rows 32) is the
+**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px; rows 32) is the
 only place a single field is edited in place: click → popover or select, save
 at once, toast with Undo. Main column sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `RecordViews` (the record's
