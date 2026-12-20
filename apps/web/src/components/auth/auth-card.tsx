@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 interface AuthCardProps {
   title: string;
   description?: ReactNode;
-  /** Confirmation states center the heading and take focus when they appear. */
-  centered?: boolean;
+  /** For a card that holds a reading or a ticket beside its QR; every other card is 448 px. */
+  wide?: boolean;
+  /** Confirmation states take focus when they appear. */
   headingRef?: Ref<HTMLHeadingElement>;
   /** Extra header content under the title (identity, grants). */
   header?: ReactNode;
@@ -23,7 +24,7 @@ interface AuthCardProps {
 export function AuthCard({
   title,
   description,
-  centered,
+  wide,
   headingRef,
   header,
   footer,
@@ -31,13 +32,14 @@ export function AuthCard({
   children,
 }: AuthCardProps) {
   return (
-    <Surface padding="none" className="shadow-floating flex flex-col gap-6 py-6">
-      <div
-        className={cn(
-          "grid auto-rows-min items-start gap-2 px-6",
-          centered && "items-center justify-items-center text-center",
-        )}
-      >
+    <Surface
+      padding="none"
+      className={cn(
+        "shadow-floating flex w-full flex-col gap-6 py-6",
+        wide ? "max-w-3xl" : "max-w-md",
+      )}
+    >
+      <div className="grid auto-rows-min items-start gap-2 px-6">
         <PageTitle title={title} />
         <h1
           ref={headingRef}
@@ -51,9 +53,7 @@ export function AuthCard({
         ) : null}
         {header}
       </div>
-      {children ? (
-        <div className={cn("px-6", centered && "text-center", contentClassName)}>{children}</div>
-      ) : null}
+      {children ? <div className={cn("px-6", contentClassName)}>{children}</div> : null}
       {footer}
     </Surface>
   );
@@ -110,8 +110,8 @@ export function AuthCardFooter({
 /** Placeholder card while the session, an invite lookup or an email link loads. */
 export function AuthLoading({ label }: { label?: string }) {
   return (
-    <Surface padding="none" aria-busy="true" className="py-6">
-      <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+    <Surface padding="none" aria-busy="true" className="w-full max-w-md py-6">
+      <div className="flex flex-col items-start gap-3 px-6 py-10">
         <Spinner className="size-6" />
         {label && (
           <p role="status" className="text-muted-foreground text-sm">

@@ -188,7 +188,7 @@ export function CreateAccount({
 
   if (done) {
     return (
-      <AuthCard centered title={t("accountCreated")} headingRef={confirmationHeading}>
+      <AuthCard title={t("accountCreated")} headingRef={confirmationHeading}>
         <SubmitButton
           onClick={() =>
             // H9/H10/#188: every invitation kind lands somewhere specific
