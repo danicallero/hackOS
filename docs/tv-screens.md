@@ -287,8 +287,10 @@ Nobody can scroll, zoom, or squint at a TV, and the same page has to work on a
   to two lines; on freely wrapping text a transform feeds back into layout
   width. It also needs the measured width to choose a column count, capped at
   the tracks the groups can fill (`roomGridColumns`), so three rooms on a wide
-  wall get three equal columns. The rows share the screen's height and the
-  "presenting now" block takes the extra space. The outer grid packs complete rows
+  wall get three equal columns. Rows are equal in height, and a grid shorter
+  than the screen scales up (to 2x) until it fills it. Challenge titles always reserve
+  two lines and the status sits on the enterprise line, so blocks level
+  across columns. The outer grid packs complete rows
   and distributes spare tracks between the groups already on that row, so a
   sparse final row still fills the wall. A large shared queue may split into
   connected visual segments to use the end of the preceding row: its summary
