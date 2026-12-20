@@ -288,7 +288,7 @@ export function MultiSelectProperty({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([...value]);
-  const key = [...value].sort().join(",");
+  const key = [...value].sort((a, b) => a.localeCompare(b)).join(",");
   const { pending, save } = useImmediateSave(label, key, (next: string) =>
     onSave(next ? next.split(",") : []),
   );
@@ -305,7 +305,7 @@ export function MultiSelectProperty({
           open={open}
           onOpenChange={(next) => {
             if (next) setDraft([...value]);
-            else void save([...draft].sort().join(","));
+            else void save([...draft].sort((a, b) => a.localeCompare(b)).join(","));
             setOpen(next);
           }}
         >

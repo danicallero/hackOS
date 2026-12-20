@@ -183,7 +183,7 @@ function scan(file) {
   visit(source);
 }
 for (const root of roots) walk(root);
-const current = [...new Set(violations)].sort();
+const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;
 else console.log("Pattern guard passed.");
