@@ -43,7 +43,7 @@ interface PositionedItem {
   laneSpan: number;
 }
 /** An hour fits a block's title, time, place and speakers. */
-const HOUR_PX = 96;
+const HOUR_PX = 72;
 
 export function positionDayItems(
   items: PublicScheduleItem[],

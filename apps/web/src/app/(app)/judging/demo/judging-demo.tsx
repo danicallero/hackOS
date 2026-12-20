@@ -197,8 +197,8 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
         type="button"
-        variant="link"
-        className="h-auto p-0"
+        variant="outline"
+        size="xs"
         onClick={startTour}
       >
         {t("judgingTourOpen")}
@@ -206,18 +206,13 @@ function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
       <Button
         {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
         type="button"
-        variant="link"
-        className="h-auto p-0"
+        variant="ghost"
+        size="xs"
         onClick={reset}
       >
         {t("judgingDemoReset")}
       </Button>
-      <Button
-        {...judgingAnchor(JUDGING_ANCHORS.demoExit)}
-        variant="link"
-        className="h-auto p-0"
-        asChild
-      >
+      <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} variant="ghost" size="xs" asChild>
         <Link
           href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
           onClick={(event) => {

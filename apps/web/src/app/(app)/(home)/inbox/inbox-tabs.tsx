@@ -236,7 +236,11 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           }
         />
       ) : items.length === 0 ? (
-        <EmptyState title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
+        <EmptyState
+          inline
+          className="py-2"
+          title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")}
+        />
       ) : (
         <ul className="-mx-3 divide-y divide-border/60">
           {items.map((item) => {
