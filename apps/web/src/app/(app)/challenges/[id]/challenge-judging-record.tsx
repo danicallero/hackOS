@@ -12,7 +12,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { listQueueGroups } from "@/lib/queue";
 import { queueReviewsApi, type ReviewRow } from "@/lib/queue-reviews";
-import { queueSummaryValues } from "@/lib/queue-summary";
 
 /**
  * The challenge record gathers its queue and its reviews (object-first IA,
@@ -39,28 +38,22 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
   if (groups.data && queues.length === 0) {
     return <EmptyState title={t("challengeNoQueue")} description={t("challengeNoQueueDesc")} />;
   }
+  // The tab already names the queue: no section heading repeats it.
   return (
-    <PageSection title={t("challengeQueueTab")}>
-      <RowList>
-        {queues.map((queue) => (
-          <PageRow
-            key={queue.id}
-            href={`/queue/queues/${queue.id}`}
-            title={queue.displayName}
-            subtitle={t(
-              queue.challenges.length > 1 ? "queueSummary" : "queueSummaryWithoutChallenges",
-              queueSummaryValues(t, {
-                challenges: queue.challenges.length,
-                rooms: queue.rooms.length,
-                teams: queue.teams,
-              }),
-            )}
-          />
-        ))}
-      </RowList>
-    </PageSection>
+    <RowList>
+      {queues.map((queue) => (
+        <PageRow
+          key={queue.id}
+          href={`/queue/queues/${queue.id}`}
+          title={queue.displayName}
+          subtitle={queue.rooms.map((room) => room.name).join(", ") || null}
+          trailing={t("queueTeamsInQueue", { count: queue.teams })}
+        />
+      ))}
+    </RowList>
   );
 }
+
 const PREVIEW_SIZE = 25;
 
 export function ChallengeReviewsSection({ challengeId }: { challengeId: number }) {

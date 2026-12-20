@@ -554,7 +554,6 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   return (
     <PageLayout>
       <PageHeader
-        className="flex-row items-start justify-between gap-2"
         title={t("workspacePeople")}
         nav={nav}
         state={
