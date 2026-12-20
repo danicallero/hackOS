@@ -51,7 +51,7 @@ import { ApplicationTab } from "./application-tab";
 import { useBadgeActions, usePersonAccreditation } from "./badge-actions";
 import { useChangeEmail } from "./change-email";
 import { LogsTab } from "./logs-tab";
-import { OverviewTab } from "./overview-tab";
+import { MealPlanSection } from "./meal-plan-section";
 import { PermissionsTab } from "./permissions-tab";
 import { PhysicalActivity } from "./physical-activity";
 import { PresenceSection } from "./presence-tab";
@@ -61,7 +61,6 @@ import { PublicProfileTab } from "./public-profile-tab";
 import { QrTab } from "./qr-tab";
 
 const USER_TABS = [
-  "overview",
   "attendance",
   "application",
   "projects",
@@ -142,6 +141,7 @@ function AttendanceView({ userId, user }: { userId: number; user?: UserDetail })
   return (
     <>
       {user && <QrTab user={user} />}
+      {user?.isSponsorRep && <MealPlanSection userId={userId} />}
       <PresenceSection userId={userId} />
       {user && (
         <PageSection prominent title={t("activityPasses")}>
@@ -158,8 +158,13 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);
   const { tab, hrefFor } = useUrlTab({
     values: USER_TABS,
-    defaultValue: "overview",
-    aliases: { qr: "attendance", permissions: "access", presence: "attendance" },
+    defaultValue: "attendance",
+    aliases: {
+      overview: "attendance",
+      qr: "attendance",
+      permissions: "access",
+      presence: "attendance",
+    },
   });
   const validId = Number.isFinite(userId);
   const {
@@ -261,7 +266,6 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
           label={t("profileSections")}
           items={(
             [
-              ["overview", t("tabOverview")],
               ["attendance", t("attendanceTab")],
               ["application", t("tabApplication")],
               ["projects", t("projects")],
@@ -307,6 +311,14 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(foodIntoleranceNotes) => patch({ foodIntoleranceNotes })}
           />
           <TextProperty
+            label={t("staffNotesLabel")}
+            value={user.notes}
+            maxLength={4000}
+            multiline
+            disabled={!canWrite}
+            onSave={(notes) => patch({ notes })}
+          />
+          <TextProperty
             label={t("dniLabel")}
             value={user.dni}
             maxLength={50}
@@ -330,7 +342,6 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
         </PropertyList>
       }
     >
-      {tab === "overview" && <OverviewTab user={user} onUpdated={load} />}
       {tab === "public-profile" && <PublicProfileTab key={user.id} user={user} onUpdated={load} />}
       {tab === "access" && <PermissionsTab user={user} onChanged={load} />}
       {tab === "attendance" && <AttendanceView userId={user.id} user={user} />}

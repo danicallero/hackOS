@@ -44,10 +44,12 @@ export function StaffChallengeList({
   companyId,
   canCreate,
   canManagePortal,
+  nav,
 }: {
   companyId?: number;
   canCreate: boolean;
   canManagePortal: boolean;
+  nav?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
@@ -140,6 +142,7 @@ export function StaffChallengeList({
     <>
       <PageHeader
         title={t("challenges")}
+        nav={nav}
         primaryAction={!isMobile && create}
         mobileAction={isMobile && create}
         secondaryActions={

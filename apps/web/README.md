@@ -452,7 +452,7 @@ Person, company, activity and project pages are built from `page-section.tsx`
 hairline rows, never cards (`docs/DESIGN.md` §12). A record page (T2) wraps
 them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
 `UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
-the only place a single field is edited in place. Inboxes (T3) use
+the only place a single field is edited in place. `PageHeader` accepts `titleState` for state beside the heading. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
 `SplitView` (`split-view.tsx`).
 
 Date and time inputs (`DateTimeInput`) and every formatter in `lib/datetime.ts`
@@ -908,7 +908,7 @@ Person avatars use `UserAvatar` with the stable user id. Without a loaded photo,
 it renders the shared transparent HackUDC mascot and its deterministic background;
 the social-sharing canvas uses the same choice. See [default avatars](../../docs/directory.md#default-avatars-934-h55).
 
-The profile uses the content canvas with two equal columns from the `xl`
+The Account and Wallet sections use the workspace canvas; their supporting sections share two columns when space permits. The profile uses two equal columns from the `xl`
 breakpoint: personal details and their save footer beside email and password
 settings. Narrower viewports stack these sections. Assigned roles occupy a
 separate full-width section below the editable settings, so their count cannot
@@ -934,7 +934,7 @@ and public chrome for anonymous visitors.
 
 Home and landing sponsors use the shared `SponsorGrid`: ascending enterprise priority,
 theme-aware logos; a logo opens the company page (`/companies/:id`) for signed-in
-viewers and the external website in a new tab for anonymous visitors. `SponsorLogo`
+viewers and the external website in a new tab for anonymous visitors. The public sponsor grid gives every mark padding regardless of the file’s built-in whitespace. `SponsorLogo`
 draws artwork that runs into its own edges (no built-in margin, `useLogoBleed`) at
 82% so it never touches its tile; text-sized inline marks pass `inset={false}`. The calendar toolbar combines search,
 categorical FilterMenu, previous/next date arrows and day/week controls in one desktop

@@ -79,6 +79,34 @@ describe("PropertyList (H55 T2)", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it("saves multiline text only with the save action and cancels with Escape", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    await act(async () =>
+      root.render(
+        <PropertyList title="Details">
+          <TextProperty label="Notes" value="first" multiline onSave={onSave} />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(container.querySelector("button[aria-label='Notes: first']")!),
+    );
+    const input = container.querySelector("textarea")!;
+    await act(async () => user.type(input, "{Enter}second"));
+    expect(onSave).not.toHaveBeenCalled();
+    await act(async () => user.click(container.querySelector("button[aria-label='undo']")!));
+    expect(input.value).toBe("first");
+    await act(async () => user.type(input, "{Enter}second"));
+    await act(async () => user.click(container.querySelector("button[aria-label='save']")!));
+    expect(onSave).toHaveBeenCalledWith("first\nsecond");
+    await act(async () =>
+      user.click(container.querySelector("button[aria-label='Notes: first']")!),
+    );
+    await act(async () => user.keyboard("{Escape}"));
+    expect(container.querySelector("textarea")).toBeNull();
+  });
+
   it("shows a locked value as plain text", async () => {
     await act(async () =>
       root.render(

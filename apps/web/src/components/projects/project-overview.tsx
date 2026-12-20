@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -26,6 +27,7 @@ export function ProjectRecordHeader({
   back,
   state,
   edition,
+  image,
   primaryAction,
   secondaryActions,
 }: {
@@ -33,6 +35,7 @@ export function ProjectRecordHeader({
   back: { href: string; label: string };
   state?: React.ReactNode;
   edition?: string | null;
+  image?: string | null;
   primaryAction?: React.ReactNode;
   secondaryActions?: React.ReactNode;
 }) {
@@ -40,6 +43,14 @@ export function ProjectRecordHeader({
     <PageHeader
       context={<BackLink href={back.href} label={back.label} />}
       title={name}
+      leading={
+        <Avatar size="lg" className="rounded-surface" aria-hidden="true">
+          <AvatarImage src={image ?? undefined} alt="" crossOrigin="use-credentials" />
+          <AvatarFallback className="rounded-surface bg-primary text-primary-foreground">
+            {name.slice(0, 1).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      }
       state={state}
       meta={edition ? <KeyFacts>{edition}</KeyFacts> : undefined}
       primaryAction={primaryAction}
@@ -119,7 +130,7 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
     { label: t("githubUrlLabel"), href: project.githubUrl },
   ].filter((link): link is { label: string; href: string } => Boolean(link.href));
   return (
-    <PropertyList title={t("projectDetailsTitle")}>
+    <PropertyList title={t("projectDetailsTitle")} stacked>
       <Property label={t("surfaceTeam")}>
         {members.length > 0 && <ProjectTeam members={members} />}
       </Property>

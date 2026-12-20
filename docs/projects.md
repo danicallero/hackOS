@@ -182,8 +182,7 @@ same per-queue-group best reviews the reviews API uses: `reviews` (submitted +
 draft, one per queue group the project is judged in), `submitted`, `draft`,
 `nota` (the best submitted nota, null when none), `judges` (everyone who saved
 a version) and `entryId` (the best review: submitted with the highest nota,
-else the latest draft; null without reviews), which opens
-`/queue/reviews/:entryId`. Other callers get no `evaluation` key. The
+else the latest draft; null without reviews). Opening a project from the list leads to its record. Authorized review readers can open a review from its header and choose a challenge when several queues apply. Other callers get no `evaluation` key. The
 `evaluation` filter (`evaluated` = some review submitted, `in_progress` = only
 drafts, `none`) and the `evaluation`/`score` sorts apply before paging and
 return 403 without review access. The web adds the Evaluation and Score
@@ -266,7 +265,7 @@ independently of the ability to create projects.
 ## Unified inspection and administration (H18–H21)
 
 Gallery, a participant's own record and staff inspection use `ProjectOverview`
-for authored answers, team, challenges and queue state. A record title is the page
+for authored answers, team, challenges and queue state. Its header shows the first image as a mark (or an event-colored fallback) and uses the same ambient backdrop as company records. Rich property labels stack above values so queue details remain legible. A record title is the page
 heading; the shared navigation links My projects, Gallery and Manage projects
 according to access. Staff records open in reading mode, including drafts; editing
 is an explicit action. A new empty participant draft still starts in the editor.

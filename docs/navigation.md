@@ -98,9 +98,9 @@ mobile Account tab does. It is a settings page (`docs/ui-standard.md` T4,
 `public` (Public profile), `mentoring`, `attendance` (RSVPs to meals and
 activities; always available with event access, with an explicit empty
 state), `wallet` (ticket and badge, the share image, Certificates),
-`preferences` (language, shirt size, dietary), `account` (identity, Security,
+`account` (identity, language, shirt size, dietary preferences, Security,
 Active devices, Roles, Legal) and `danger` (Danger zone, on its own).
-`?tab=personal` opens `account`.
+`?tab=personal` and `?tab=preferences` open `account`.
 Each part shows only when its API serves the account: passes unless a pure
 applicant, Certificates and Public profile with current event access, Roles
 with at least one role; a section left empty is dropped. One section is
@@ -168,8 +168,7 @@ with no view at all the page denies access.
 
 | Object | View (`?view=`) | Opens with |
 | --- | --- | --- |
-| People `/users` | All (none) | `users:read`; `accredit:scan` and `activity:scan` read a trimmed list (name, role, badge) from `GET /api/users` (owner decision 1, H22, H25) |
-| | Accreditation (`accreditation`) | `accredit:scan`, `presence:scan` or `logistics:stats` |
+| People `/users` | All (none) | `users:read` reads the full directory; `accredit:scan`, `presence:scan` and `logistics:stats` read the operational roster; `activity:scan` alone reads the limited scanner list (H22, H25) |
 | | Presence (`presence`) | `presence:scan` or `logistics:stats` |
 | | Hours (`hours`) | `presence:scan` |
 | | Certificates (`certificates`) | `presence:manage` |
@@ -182,8 +181,8 @@ with no view at all the page denies access.
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | `sponsors:manage`; others see the plain list, a representative their companies |
 
 Old addresses redirect to their view: `/logistics/presence?tab=` overview to
-`presence`, hours to `hours`, people to `accreditation`, certificates to `certificates`;
-`/logistics/accreditation` to `accreditation`; `/logistics/activities` and
+`presence`, hours to `hours`, people to All, certificates to `certificates`;
+`/logistics/accreditation` to All; `/logistics/activities` and
 `/logistics/meals` to `attendance`; `/logistics/rsvps` to `rsvp` (keeping
 `tab=diets`); `/users/invites` to `invites`; `/company-tags` to `stands`;
 `/logistics/presence/:userId` to the person's record, `/users/:id?tab=attendance`.
@@ -196,7 +195,7 @@ Enterprises header: an object's settings live with the object (owner decision 3)
 
 #### Challenges
 
-`/challenges` lists every company's challenges for staff; the whole row opens
+`/challenges` lists every company's challenges for staff and provides a Logistics view for the coordination sheet; the whole row opens
 the challenge record, `/challenges/:id`, where it is edited (H44). The record
 gathers what used to be spread across pages: besides Content, Judging, Winners
 and Publication, holders of `queue:admin` and the company's representatives see
@@ -740,3 +739,5 @@ before it; that day is saved only once a time or day is picked.
 
 All rows save together through `PATCH /api/event/dates`
 ([event configuration](./event-config-wallet.md)).
+
+The People All view also serves accreditation and presence operators with the capability-limited roster; legacy `?view=accreditation` links resolve to All.

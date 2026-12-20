@@ -238,6 +238,12 @@ export function AnnotatedSection({
 }
 
 /** The sections of one settings page, separated by a hairline each. */
-export function SettingsSections({ children }: { children: ReactNode }) {
-  return <div className="space-y-6">{children}</div>;
+export function SettingsSections({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={cn("space-y-6", className)}>{children}</div>;
 }

@@ -2,18 +2,10 @@ import type { MessageKey } from "@/lib/i18n";
 import { canOfferHelp } from "@/lib/mentor-profile";
 import type { Me } from "@/lib/types";
 
-export type ProfileTabId =
-  | "attendance"
-  | "preferences"
-  | "public"
-  | "mentoring"
-  | "wallet"
-  | "account"
-  | "danger";
+export type ProfileTabId = "attendance" | "public" | "mentoring" | "wallet" | "account" | "danger";
 
 export type ProfileSectionId =
   | "personal"
-  | "prefs"
   | "public"
   | "mentor"
   | "share"
@@ -62,11 +54,6 @@ const TABS: TabDef[] = [
       { id: "share", title: "onboardingStepShare" },
       { id: "certificates", title: "certificates" },
     ],
-  },
-  {
-    id: "preferences",
-    title: "preferences",
-    sections: [{ id: "prefs" }],
   },
   {
     id: "account",
