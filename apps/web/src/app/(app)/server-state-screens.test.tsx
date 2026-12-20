@@ -150,7 +150,7 @@ describe("settled requests across screen remounts (#1503)", () => {
     ["profile removal", () => <DangerZone />, ["/api/me/removal-eligibility"]],
     [
       "staff removal",
-      () => <ProfileHeader user={user} onPhotoChanged={noop} />,
+      () => <ProfileHeader user={user} onPhotoChanged={noop} facts={null} />,
       ["/api/users/2/removal-eligibility"],
     ],
     [

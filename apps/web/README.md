@@ -442,7 +442,11 @@ variations are previewed at `/design-system` in the running app.
 
 Person, company, activity and project pages are built from `page-section.tsx`
 (`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
-hairline rows, never cards (`docs/DESIGN.md` §12).
+hairline rows, never cards (`docs/DESIGN.md` §12). A record page (T2) wraps
+them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
+`RecordViews` underline row) beside a `PropertyList` (`property-list.tsx`),
+the only place a single field is edited in place. Inboxes (T3) use
+`SplitView` (`split-view.tsx`).
 
 Date and time inputs (`DateTimeInput`) and every formatter in `lib/datetime.ts`
 work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by

@@ -646,12 +646,15 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/queue/queues/:id` | `/queue?tab=queues` |
 | `/queue/reviews/:entryId` | `/queue/reviews` |
 | `/users/:id` | `/users` |
+| `/permissions/:roleId` | `/permissions` |
 | `/help-desk/requests/:id`, `…/requester`, `/help-desk/helpers/:userId` | the originating list or request (`?from=`) |
 
-`/applications/response/:id` and `/permissions/:roleId` are redirects and have
-no header. `DrilldownBackButton` stays for in-page state (permissions role,
-live-activities settings): it is a state change, not a route, and is styled like
-`BackLink`.
+`/applications/response/:id` and `/logistics/presence/:userId` are redirects
+and have no header; the latter opens the person record's Attendance view
+(`/users/:id?tab=attendance`), the one person record (H22-H24).
+`/permissions/:roleId` is the role record (Permissions, Members and Rules
+views) and returns to `/permissions`, whose views are Roles, Rules and Deleted
+(H8).
 
 ### Dates and times
 

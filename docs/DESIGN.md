@@ -610,9 +610,7 @@ may instead use `aside`, anchored to the trailing edge level with the title
   and scroll return intact. A direct visit or unknown origin uses the canonical
   parent. The origin is kept only in window memory, never persisted. Don't hand-roll arrow links or put "Back to…" buttons in
   `secondaryActions` or empty states. Tab changes inside a record use
-  `replace`, so Back leaves the record in one press. In-page drill-downs that
-  change `?role=`/`tab` state, not the route, use `DrilldownBackButton`, which
-  looks the same.
+  `replace`, so Back leaves the record in one press.
 
 - **Record pages use the same header as every other page.** An avatar goes in
   `leading` and the identity line in `meta` — don't hand-roll a second header

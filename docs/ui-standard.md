@@ -93,6 +93,11 @@ buttons are outline, never primary.
 **Records.** `PropertyList` (label 112 px muted, value 14 px; rows 32) is the
 only place a single field is edited in place: click → popover or select, save
 at once, toast with Undo. Main column sections are `PageSection`s.
+Components: `RecordLayout`, `KeyFacts`, `RecordViews` (the record's
+`UnderlineNav`), `PropertyList` with `Property`, `SelectProperty`,
+`TextProperty`, `MultiSelectProperty`.
+
+**Inboxes.** `SplitView`.
 
 **Sections.**
 - `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
