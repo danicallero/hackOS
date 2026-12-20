@@ -26,3 +26,16 @@ describe("company page back link (H73)", () => {
     expect(html()).toContain('href="/enterprises"');
   });
 });
+
+describe("company page publication (H45)", () => {
+  const visible = { ...enterprise, visibility: "visible" } as Enterprise;
+  const render = (canManage: boolean) =>
+    renderToStaticMarkup(
+      <EnterpriseHeader enterprise={visible} canManage={canManage} onEdit={vi.fn()} />,
+    );
+
+  it("is staff's to set, so a representative is not shown it", () => {
+    expect(render(false)).not.toContain("visibleLabel");
+    expect(render(true)).toContain("visibleLabel");
+  });
+});

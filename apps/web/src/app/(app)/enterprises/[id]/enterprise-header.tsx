@@ -18,7 +18,8 @@ import type { EnterpriseDialogKind } from "./enterprise-dialogs";
 /**
  * The company record's header, the same anatomy attendees see on its page
  * (H43, H44, H73): logo (a control that replaces it), name, publication state
- * and key facts. A representative's only company has no way back.
+ * and key facts. Publication is staff's to set, so representatives don't see
+ * it (H45). A representative's only company has no way back.
  */
 export function EnterpriseHeader({
   enterprise,
@@ -72,7 +73,7 @@ export function EnterpriseHeader({
         </button>
       }
       state={
-        canManage ? (
+        canManage && (
           <button
             type="button"
             className="button-interaction rounded-md"
@@ -80,8 +81,6 @@ export function EnterpriseHeader({
           >
             {state}
           </button>
-        ) : (
-          state
         )
       }
       facts={[
