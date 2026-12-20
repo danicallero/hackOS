@@ -14,10 +14,10 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { RecordViews } from "@/components/common/record-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -190,26 +190,26 @@ function PermissionsPageContent() {
 
   return (
     <PageLayout width="reading">
-      <div className="space-y-3">
-        <PageHeader
-          title={t("rolesTitle")}
-          primaryAction={
-            <Button onClick={() => setCreateOpen(true)}>
-              <PlusIcon aria-hidden="true" /> {t("newRole")}
-            </Button>
-          }
-        />
-        <RecordViews
-          label={t("rolesTitle")}
-          items={(
-            [
-              ["roles", t("rolesTitle")],
-              ["rules", t("grantRulesTitle")],
-              ["deleted", t("deletedRolesView")],
-            ] as const
-          ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
-        />
-      </div>
+      <PageHeader
+        title={t("rolesTitle")}
+        primaryAction={
+          <Button onClick={() => setCreateOpen(true)}>
+            <PlusIcon aria-hidden="true" /> {t("newRole")}
+          </Button>
+        }
+        nav={
+          <UnderlineNav
+            label={t("rolesTitle")}
+            items={(
+              [
+                ["roles", t("rolesTitle")],
+                ["rules", t("grantRulesTitle")],
+                ["deleted", t("deletedRolesView")],
+              ] as const
+            ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+          />
+        }
+      />
       {tab === "rules" && <GrantRulesOverview />}
       {tab === "deleted" && trashPanel}
       {tab !== "roles" ? null : loadError ? (

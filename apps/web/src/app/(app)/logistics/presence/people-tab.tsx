@@ -46,9 +46,12 @@ export function PeopleTab() {
   const href = (row: PersonDirectoryEntry) => personAttendanceHref(row.userId);
   const state = (row: PersonDirectoryEntry) => (
     <span className="flex flex-wrap gap-x-4 gap-y-1.5">
-      <StatusBadge tone={row.present ? "success" : "neutral"}>
-        {row.present ? t("presenceInside") : t("presenceOutside")}
-      </StatusBadge>
+      {/* Outside without event access says the same thing twice: the access state wins. */}
+      {(row.present || row.eventAccess) && (
+        <StatusBadge tone={row.present ? "success" : "neutral"}>
+          {row.present ? t("presenceInside") : t("presenceOutside")}
+        </StatusBadge>
+      )}
       {!row.eventAccess && <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>}
     </span>
   );

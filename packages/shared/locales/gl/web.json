@@ -244,7 +244,6 @@
   "mobileSidebarTitle": "Navegación",
   "mobileSidebarDescription": "Ligazóns persoais e espazos de traballo.",
   "navigationPersonal": "Persoal",
-  "navigationWorkspaces": "Áreas de traballo",
   "navigationPrimary": "Principal",
   "selectAll": "Seleccionar todo",
   "selectRow": "Seleccionar fila",
@@ -4897,5 +4896,15 @@
   "projectSettingsTitle": "Configuración de proxectos",
   "certificateSettingsTitle": "Configuración de certificados",
   "openPersonRecord": "Abrir ficha",
-  "helpDeskOpenRequestPage": "Abrir na súa propia páxina"
+  "helpDeskOpenRequestPage": "Abrir na súa propia páxina",
+  "navHelpDesk": "Axuda",
+  "navProfile": "Perfil",
+  "navRsvp": "RSVP",
+  "navQueues": "Colas",
+  "navJudging": "Avaliación",
+  "navTv": "Pantallas",
+  "navCompanyTags": "Etiquetas",
+  "navAudit": "Auditoría",
+  "navEventSettings": "Evento",
+  "navMyApplications": "Miñas solicitudes"
 }

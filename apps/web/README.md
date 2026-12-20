@@ -10,7 +10,7 @@ backend, one workstream at a time.
 > `deploy/docker-compose.yml`.
 
 Views that share one header (Home, Sponsor logistics) keep it in their route
-`layout.tsx` with `SectionNavigation`. To put a view's buttons on that title
+`layout.tsx` with an `UnderlineNav` in its `nav`. To put a view's buttons on that title
 row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
 does this for its own actions, and drops its `state` and `meta`.
 
@@ -444,7 +444,7 @@ Person, company, activity and project pages are built from `page-section.tsx`
 (`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
 hairline rows, never cards (`docs/DESIGN.md` §12). A record page (T2) wraps
 them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
-`RecordViews` underline row) beside a `PropertyList` (`property-list.tsx`),
+`UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
 the only place a single field is edited in place. Inboxes (T3) use
 `SplitView` (`split-view.tsx`).
 
@@ -461,7 +461,7 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../../docs/ui-
 `PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
 `StatCard`, `StatusBadge`, `CountChip`,
-`EmptyState`, `DataTable`, `TabBar`, `Modal`, `AlertModal`, `Alert` (inline
+`EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
 `FullPageError`,
@@ -494,8 +494,10 @@ catalogs use the 896 px reading canvas. The reading canvas starts on the content
 canvas's left edge; nothing is centred. A full route does not
 imply unlimited width. Mixed record pages keep their table tabs in this canvas;
 constrain only their text/form blocks when needed.
-Use one `PageHeader` (sibling views as `SectionNavigation` in its `nav`), then
-`ListToolbar` (a list's scope is a `TabBar` in its `scope` slot) and content.
+Use one `PageHeader` (sibling views as `UnderlineNav` in its `nav`), then
+`ListToolbar` and content. `UnderlineNav` is the only view switcher: links for
+routes and `?tab=` views, or `value`/`onValueChange` inside a `Tabs` root for
+in-page panels.
 `PageHeader` takes `primaryAction` (the page's create action, never in the
 toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
 `BackLink` is its `context`; every destination reserves that row, so the `h1`
@@ -511,9 +513,9 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
 never a hand-written string. Rules: `docs/DESIGN.md` §9.
 `PageToolbar` is a labeled region for specialized search/filter/view controls.
-`TabBar`
-uses the same segmented style everywhere: `width="full"` stretches it and
-`width="content"` fits the tabs beside other controls. Preserve the specialized fixed judging
+`SegmentedControl` switches the representation of the same data (2–4 options,
+never navigation): `width="full"` stretches it and `width="content"` fits it
+beside other controls. Preserve the specialized fixed judging
 workspace and
 role tree/editor layout.
 
@@ -974,7 +976,7 @@ The calendar retains a full 00:00–24:00 axis. The current event-local time app
 as a red time label in the gutter, a dot and line across today, and a quiet guide
 across other visible dates. It updates every 30 seconds; Today scrolls to it.
 
-Calendar Day/Week reuses the standard content-width TabBar; Today is a secondary
+Calendar Day/Week reuses the content-width `SegmentedControl`; Today is a secondary
 outlined action beside date navigation, rather than a third view toggle.
 
 Day navigation arrows sit at the left/right ends of the calendar day header, including

@@ -222,27 +222,26 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
 - Path changes focus the destination main without moving the viewport during
   browser history restoration; forward navigation starts at the top. Initial
   loads, same-page anchors and query-only filters keep their native behavior.
-- Desktop disclosures support Enter/Space, including collapse of the current
-  workspace. Mobile sheets expose every authorized destination, close after
+- Group labels fold with Enter/Space. Mobile sheets expose every authorized destination, close after
   selecting a link, and retain native modal Escape/focus restoration.
 - Safari follows its own keyboard preference: Option-Tab includes native links;
   enabling **Safari → Settings → Advanced → Press Tab to highlight each item on
   a webpage** makes plain Tab include them. Keep destinations as native links.
 
 
-- Each workspace is a collapsible group. Expanding one persists it as the
-  "last workspace" for that device (`localStorage`, key
-  `hackos-last-workspace`, via `readLastWorkspace`/`writeLastWorkspace` in
-  `lib/nav.ts`); on the next visit, the workspace containing the active route
-  wins, and otherwise the persisted last workspace re-opens.
-  Collapsed to the icon rail (`Sidebar collapsible="icon"`) or on the mobile
-  sheet, the accordion is bypassed and every item stays directly reachable.
-- The sticky top bar carries the **workspace**, never the leaf
-  (`components/layout/header-title.tsx`, resolved by `workspaceForPath`): the
-  page already renders its own name in the `h1`, so naming the nav item there
-  would print the same string twice. Personal-area routes and
-  single-destination workspaces render nothing — the sidebar draws no group
-  header for the latter either, so their label names the leaf.
+- The sidebar is flat (`docs/ui-standard.md` §1): each workspace is a group
+  label with every authorized leaf listed under it. A group label folds its
+  group; the group holding the active route is always open. Folded groups are
+  remembered per account (`localStorage` key
+  `hackos-sidebar-collapsed:<userId>`, via
+  `readCollapsedGroups`/`writeCollapsedGroups` in `lib/nav.ts`). The icon rail
+  (`Sidebar collapsible="icon"`) and the mobile sheet never fold, so every item
+  stays directly reachable.
+- Sidebar labels are one or two words in every language. A destination whose
+  page title is longer sets `navTitle` (a shorter message key) on its
+  `NavItem`; `nav.test.ts` enforces the length for es/gl/en.
+- Single-destination workspaces draw no group header, so their label names
+  the leaf.
 - One name per destination: `nav.ts` and the page `h1` reference the same
   message key. `/timetable` is **Schedule** (the read-only program every
   participant uses) and `/schedule` is **Manage schedule** (the editor); no

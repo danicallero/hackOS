@@ -6,8 +6,8 @@ import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { TabBar } from "@/components/common/tab-bar";
 import { ActivityDetail } from "@/components/public/activity-detail";
 import {
   DayColumns,
@@ -241,7 +241,7 @@ export function ScheduleTimeline({
     <div className="flex h-11 items-center px-2">
       {days.length > 1 ? (
         <Tabs value={activeDay[0]} onValueChange={setSelectedDay} className="min-w-0">
-          <TabBar aria-label={t("calendarDay")}>
+          <SegmentedControl aria-label={t("calendarDay")}>
             {days.map(([key, entries]) => (
               <TabsTrigger key={key} value={key} className="capitalize">
                 {shortDate.format(new Date(entries[0].startsAt))}
@@ -250,7 +250,7 @@ export function ScheduleTimeline({
                 )}
               </TabsTrigger>
             ))}
-          </TabBar>
+          </SegmentedControl>
         </Tabs>
       ) : (
         <span className="min-w-0 flex-1 text-center text-sm font-medium">
@@ -266,10 +266,10 @@ export function ScheduleTimeline({
           {t("today")}
         </Button>
       )}
-      <TabBar aria-label={t("schedule")}>
+      <SegmentedControl aria-label={t("schedule")}>
         <TabsTrigger value="day">{t("calendarDay")}</TabsTrigger>
         <TabsTrigger value="week">{t("calendarWeek")}</TabsTrigger>
-      </TabBar>
+      </SegmentedControl>
     </div>
   );
   return (

@@ -39,7 +39,7 @@ export function ListToolbar({
     // Tabs, search, filter and actions share one grid so the filter chips span the
     // full width below the tab row, and no extra row is spent on the actions.
     return (
-      <div className="@container space-y-3">
+      <div data-slot="list-toolbar" className="@container space-y-3">
         <PageToolbar
           label={t("pageDataControls")}
           className={cn(
@@ -135,7 +135,7 @@ export function ListToolbar({
     </PageToolbar>
   );
   return (
-    <div className="@container space-y-3">
+    <div data-slot="list-toolbar" className="@container space-y-3">
       {toolbar}
       {feedback}
     </div>

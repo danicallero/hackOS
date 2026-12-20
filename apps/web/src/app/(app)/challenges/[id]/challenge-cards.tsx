@@ -21,9 +21,10 @@ import {
   normalizeQuestions,
   PrizeBuilder,
 } from "@/components/common/questionnaire-builder";
-import { RecordLayout, RecordViews } from "@/components/common/record-layout";
+import { RecordLayout } from "@/components/common/record-layout";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
 import {
@@ -276,21 +277,14 @@ export function EditCard({
   );
 
   const views = (
-    <RecordViews
+    <UnderlineNav
       label={t("challengeSections")}
       items={[
-        { value: "content" as const, label: t("contentTabLabel"), dirty: dirtyTabs.content },
-        { value: "judging" as const, label: t("judgingTabLabel"), dirty: dirtyTabs.judging },
-        ...(showWinners
-          ? [{ value: "winners" as const, label: t("winnersTabLabel"), dirty: false }]
-          : []),
-        { value: "publish" as const, label: t("publishTabLabel"), dirty: dirtyTabs.publish },
-      ].map(({ value, label, dirty }) => ({
-        href: hrefFor(value),
-        label,
-        current: tab === value,
-        dirty,
-      }))}
+        { value: "content" as const, label: t("contentTabLabel"), unsaved: dirtyTabs.content },
+        { value: "judging" as const, label: t("judgingTabLabel"), unsaved: dirtyTabs.judging },
+        ...(showWinners ? [{ value: "winners" as const, label: t("winnersTabLabel") }] : []),
+        { value: "publish" as const, label: t("publishTabLabel"), unsaved: dirtyTabs.publish },
+      ].map(({ value, ...item }) => ({ ...item, href: hrefFor(value), current: tab === value }))}
     />
   );
 

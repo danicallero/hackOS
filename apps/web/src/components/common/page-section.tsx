@@ -96,7 +96,7 @@ export function PageRow({
   compact?: boolean;
   /** A short fact held at the row's end. */
   trailing?: ReactNode;
-  /** The row heads a record shown at length, so its title leads in the display face. */
+  /** The row heads a record shown at length, so its title leads at section size. */
   prominent?: boolean;
 }) {
   const className = cn(
@@ -110,7 +110,7 @@ export function PageRow({
         <span
           className={cn(
             "block wrap-anywhere",
-            compact ? "text-sm" : prominent ? "font-display text-xl leading-snug" : "font-medium",
+            compact ? "text-sm" : prominent ? "type-section-title" : "font-medium",
           )}
         >
           {title}

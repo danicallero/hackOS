@@ -19,10 +19,11 @@ import {
   SelectProperty,
   TextProperty,
 } from "@/components/common/property-list";
-import { KeyFacts, RecordLayout, RecordViews } from "@/components/common/record-layout";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { errorMessage } from "@/components/logistics/ui";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
@@ -228,7 +229,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
         </>
       }
       views={
-        <RecordViews
+        <UnderlineNav
           label={t("profileSections")}
           items={(
             [

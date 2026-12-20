@@ -385,13 +385,13 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   return (
     // App-like layout: the room selector pins to the top, the queue panel stays
     // put on the left, and only the right column (project + scoring) scrolls.
-    // At xl we fill the shell from the floating sidebar's 8px top inset to the
+    // At xl we fill the shell from an 8px top inset to the
     // viewport bottom so the outer page never scrolls. Keep the explicit height
     // from shrinking inside the flex parent; otherwise the main's bottom padding
-    // leaves a gap below the panels. The negative margin bridges the main's 2rem
+    // leaves a gap below the panels. The negative margin bridges the main's 1.5rem
     // page padding to that top inset.
     <div
-      className="flex min-h-0 flex-col gap-5 xl:-mt-6 xl:h-[calc(100svh-1rem)] xl:shrink-0 xl:overflow-hidden"
+      className="flex min-h-0 flex-col gap-5 xl:-mt-4 xl:h-[calc(100svh-1rem)] xl:shrink-0 xl:overflow-hidden"
       data-wide
       data-judging-page
     >

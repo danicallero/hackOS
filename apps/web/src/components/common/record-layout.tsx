@@ -1,10 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { Children, isValidElement, type ReactNode, useEffect, useRef } from "react";
-import { CountChip } from "@/components/common/count-chip";
+import { Children, isValidElement, type ReactNode } from "react";
 import { PageLayout } from "@/components/common/page-layout";
-import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,70 +27,6 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
         </li>
       ))}
     </ul>
-  );
-}
-
-export type RecordView = {
-  href: string;
-  label: string;
-  current: boolean;
-  count?: number;
-  /** Marks a view holding unsaved edits. */
-  dirty?: boolean;
-};
-
-function UnsavedDot() {
-  const { t } = useLocale();
-  return (
-    <span className="bg-primary size-1.5 shrink-0 rounded-full">
-      <span className="sr-only">{t("unsavedChanges")}</span>
-    </span>
-  );
-}
-
-/**
- * A record's sibling views as an underline row (40 px, hairline across the
- * canvas). Built here for T2 until the shared `UnderlineNav` lands; same
- * geometry, so swapping it is a rename.
- */
-export function RecordViews({ label, items }: { label: string; items: readonly RecordView[] }) {
-  const list = useRef<HTMLDivElement>(null);
-  const currentHref = items.find((item) => item.current)?.href;
-  // A scrolling row (narrow screens) must not hide the view a deep link opened.
-  useEffect(() => {
-    const row = list.current;
-    if (!currentHref || !row || row.scrollWidth <= row.clientWidth) return;
-    row
-      .querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [currentHref]);
-  return (
-    <nav aria-label={label} className="border-b">
-      <div
-        ref={list}
-        className="-mb-px flex h-10 items-stretch gap-5 overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden"
-      >
-        {items.map(({ href, label: itemLabel, current, count = 0, dirty }) => (
-          <Link
-            key={href}
-            href={href}
-            scroll={false}
-            aria-current={current ? "page" : undefined}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 border-b-2 text-sm whitespace-nowrap outline-none",
-              "focus-visible:ring-ring rounded-t-sm focus-visible:ring-2",
-              current
-                ? "border-foreground text-foreground font-medium"
-                : "text-muted-foreground hover:text-foreground border-transparent",
-            )}
-          >
-            {itemLabel}
-            {count > 0 && <CountChip>{count}</CountChip>}
-            {dirty && <UnsavedDot />}
-          </Link>
-        ))}
-      </div>
-    </nav>
   );
 }
 

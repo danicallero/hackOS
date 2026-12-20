@@ -36,12 +36,14 @@ export function usePersonAccreditation(userId: number) {
   const lastPass = timeline.data?.signals.findLast(
     (signal) => signal.kind === "in" || signal.kind === "out",
   );
+  // "Outside" says nothing about someone the event does not admit (H22).
+  const showPresence = lastPass && (lastPass.kind === "in" || card.data?.hasEventAccess !== false);
   return {
     canAccredit,
     canReadPresence,
     card,
     timeline,
-    inside: lastPass ? lastPass.kind === "in" : null,
+    inside: showPresence ? lastPass.kind === "in" : null,
     reload: () => {
       void card.reload();
       void timeline.reload();

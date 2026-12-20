@@ -19,9 +19,10 @@ import {
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
 import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
-import { KeyFacts, RecordLayout, RecordViews } from "@/components/common/record-layout";
+import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -397,7 +398,7 @@ export function RoleEditor({
         />
       }
       views={
-        <RecordViews
+        <UnderlineNav
           label={t("roleSections")}
           items={(
             [

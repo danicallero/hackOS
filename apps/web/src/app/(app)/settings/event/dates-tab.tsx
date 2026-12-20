@@ -123,7 +123,7 @@ function CountdownRow({ values, saved }: { values: Values; saved: EventDatesConf
   if (phase.kind === "none") return null;
   return (
     <Row className="py-3">
-      <EventPhaseDisplay phase={phase} className="type-page-title tabular-nums" />
+      <EventPhaseDisplay phase={phase} className="type-section-title tabular-nums" />
     </Row>
   );
 }
