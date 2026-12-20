@@ -222,7 +222,6 @@ export function FilterMenu({
                   variant="secondary"
                   size="xs"
                   className="max-w-full font-normal"
-                  aria-label={t("removeItemLabel", { name: `${filter.label}: ${label}` })}
                   onClick={() => {
                     if (filter.type === "multiple") {
                       filter.onChange(filter.value.filter((selected) => selected !== value));
@@ -230,7 +229,10 @@ export function FilterMenu({
                     triggerRef.current?.focus();
                   }}
                 >
-                  <span className="truncate">
+                  <span className="sr-only">
+                    {t("removeItemLabel", { name: `${filter.label}: ${label}` })}
+                  </span>
+                  <span aria-hidden="true" className="truncate">
                     {filter.label}: {label}
                   </span>
                   <XIcon aria-hidden="true" className="size-3.5 shrink-0" />

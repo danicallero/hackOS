@@ -204,15 +204,15 @@ export function StatisticsScopeFilterMenu({
         type="button"
         variant="secondary"
         className="max-w-full min-w-0 font-normal"
-        aria-label={t("removeItemLabel", { name })}
         onClick={() => {
           if (isApplication) deselectApplication(scope.key);
           else onScopeChange(selectedScopeKeys.filter((key) => key !== scope.key));
           triggerRef.current?.focus();
         }}
       >
-        <span className="truncate">
-          {isApplication ? `${scope.name}: ${summary}` : `${t("rolesTitle")}: ${scope.name}`}
+        <span className="sr-only">{t("removeItemLabel", { name })}</span>
+        <span aria-hidden="true" className="truncate">
+          {name}
         </span>
         <XIcon aria-hidden="true" className="size-3.5 shrink-0" />
       </Button>

@@ -89,7 +89,7 @@ describe("UserMenu account photo (#934)", () => {
     expect(image?.getAttribute("src")).toBe("https://api.example/api/users/7/photo?v=abc");
     // The name is visible text, so the photo is decorative here.
     expect(image?.getAttribute("alt")).toBe("");
-    expect(trigger().getAttribute("aria-label")).toBe("Lucía lucia@example.com");
+    expect(trigger().textContent).toBe("Lucía lucia@example.com");
   });
 
   it("uses the assigned mascot without a photo", async () => {
@@ -101,7 +101,7 @@ describe("UserMenu account photo (#934)", () => {
 
     session.me.name = null;
     await act(async () => root.render(<Menu />));
-    expect(trigger().getAttribute("aria-label")).toBe("lucia@example.com");
+    expect(trigger().textContent).toBe("lucia@example.com");
     expect(trigger().textContent).toBe("lucia@example.com");
 
     const user = userEvent.setup();

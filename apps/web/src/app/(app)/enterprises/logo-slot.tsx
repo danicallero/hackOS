@@ -74,11 +74,11 @@ export function LogoSlot({
           variant="outline"
           disabled={disabled || pending !== null}
           loading={pending === "upload"}
-          aria-label={`${hasLogo ? t("replaceLogo") : t("uploadLogo")}: ${label}`}
           onClick={() => input.current?.click()}
         >
           <UploadSimpleIcon aria-hidden="true" className="size-4" />
           {hasLogo ? t("replaceLogo") : t("uploadLogo")}
+          <span className="sr-only">: {label}</span>
         </Button>
         {hasLogo && (
           <Button

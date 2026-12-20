@@ -89,12 +89,13 @@ export function ScheduleDays({
                         type="button"
                         variant="ghost"
                         disabled={disabled}
-                        aria-label={t("helpDeskEditInterval", {
-                          interval: `${dayLabel(day)} ${intervalLabel(interval)}`,
-                        })}
                         onClick={() => onEdit(interval)}
                       >
                         {t("edit")}
+                        <span className="sr-only">
+                          {" "}
+                          {dayLabel(day)} {intervalLabel(interval)}
+                        </span>
                       </Button>
                     ) : null}
                     {onRemove ? (
@@ -102,12 +103,13 @@ export function ScheduleDays({
                         type="button"
                         variant="ghost"
                         disabled={disabled}
-                        aria-label={t("helpDeskRemoveInterval", {
-                          interval: `${dayLabel(day)} ${intervalLabel(interval)}`,
-                        })}
                         onClick={() => onRemove(interval)}
                       >
                         {t("remove")}
+                        <span className="sr-only">
+                          {" "}
+                          {dayLabel(day)} {intervalLabel(interval)}
+                        </span>
                       </Button>
                     ) : null}
                   </div>
@@ -119,10 +121,10 @@ export function ScheduleDays({
                 type="button"
                 variant="ghost"
                 disabled={disabled}
-                aria-label={t("helpDeskAddIntervalOn", { day: dayLabel(day) })}
                 onClick={() => onAddDay(day)}
               >
                 {t("helpDeskAddInterval")}
+                <span className="sr-only">: {dayLabel(day)}</span>
               </Button>
             ) : null}
             <DayTrack intervals={list} labels={index === days.length - 1} />

@@ -390,11 +390,6 @@ export default function QueueDetailPage() {
                         type="button"
                         variant="ghost"
                         disabled={!movable || busy}
-                        aria-label={
-                          displayPosition == null
-                            ? t("moveTeamToPosition", { team: entry.repo_name })
-                            : t("positionHash", { position: displayPosition })
-                        }
                         onClick={() => {
                           setMovePositions((current) => ({
                             ...current,
@@ -404,7 +399,18 @@ export default function QueueDetailPage() {
                         }}
                         className="text-foreground hover:bg-muted/60 w-10 shrink-0 px-1.5 text-sm font-semibold tabular-nums disabled:pointer-events-none disabled:opacity-100"
                       >
-                        {displayPosition == null ? null : `#${displayPosition}`}
+                        {displayPosition == null ? (
+                          <span className="sr-only">
+                            {t("moveTeamToPosition", { team: entry.repo_name })}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="sr-only">
+                              {t("positionHash", { position: displayPosition })}
+                            </span>
+                            <span aria-hidden="true">#{displayPosition}</span>
+                          </>
+                        )}
                       </Button>
                     )}
                     <div className="min-w-0 flex-1">

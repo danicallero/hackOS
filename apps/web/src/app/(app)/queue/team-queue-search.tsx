@@ -371,7 +371,6 @@ function TeamQueueActions({
               variant="outline"
               disabled={busy || !canManualCall}
               title={canManualCall ? t("queueManualAdd") : busyReason}
-              aria-label={t("queueManualAdd")}
             >
               <DoorOpenIcon aria-hidden="true" className="size-3.5" />
               {t("queueManualAdd")}

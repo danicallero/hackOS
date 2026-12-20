@@ -623,12 +623,14 @@ export function PreferencesTab() {
                       variant="ghost"
                       disabled={busy || pendingRemovalCount > 0}
                       className="max-w-full justify-between justify-self-start text-muted-foreground max-sm:px-0"
-                      aria-label={`${enabledChannels.length > 0 ? enabledChannels.map((channel) => channelLabels[channel]).join(", ") : t("notificationsOff")}: ${t("notificationChannelsFor", { label: row.label })}`}
                     >
                       <span className="min-w-0 whitespace-normal text-end">
                         {enabledChannels.length > 0
                           ? enabledChannels.map((channel) => channelLabels[channel]).join(", ")
                           : t("notificationsOff")}
+                      </span>
+                      <span className="sr-only">
+                        : {t("notificationChannelsFor", { label: row.label })}
                       </span>
                       <CaretDownIcon className="size-4 shrink-0" aria-hidden="true" />
                     </Button>
@@ -773,10 +775,10 @@ export function PreferencesTab() {
                         variant="ghost"
                         disabled={busy || removalState === "queued" || removalState === "removing"}
                         onClick={() => enqueueReminderRemoval(category, prefs.channels)}
-                        aria-label={`${removalState === "failed" ? t("retry") : t("turnOff")}: ${label}`}
                         loading={busy}
                       >
                         {removalState === "failed" ? t("retry") : t("turnOff")}
+                        <span className="sr-only">: {label}</span>
                       </Button>
                     </div>
                   </li>

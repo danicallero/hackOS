@@ -18,8 +18,9 @@ export function LanguageSelect() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label={`${t("language")}: ${language.toUpperCase()}`}>
+        <Button variant="ghost">
           <GlobeIcon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{t("language")}: </span>
           <span className="max-sm:sr-only">{language.toUpperCase()}</span>
         </Button>
       </DropdownMenuTrigger>

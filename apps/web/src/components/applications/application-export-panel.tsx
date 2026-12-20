@@ -681,7 +681,6 @@ export function ApplicationExportPanel({
                             className="shrink-0"
                             aria-expanded={expanded}
                             aria-controls={groupId}
-                            aria-label={`${t("applicationExportChooseFields")}: ${group.label}`}
                             disabled={fieldSearch.trim().length > 0}
                             onClick={(event) => {
                               const button = event.currentTarget;
@@ -701,6 +700,7 @@ export function ApplicationExportPanel({
                             }}
                           >
                             {t("applicationExportChooseFields")}
+                            <span className="sr-only">: {group.label}</span>
                             <CaretDownIcon
                               aria-hidden="true"
                               className={expanded ? "rotate-180" : ""}

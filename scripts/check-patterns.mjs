@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
 const roots = ["apps/web/src/app", "apps/web/src/components"];
-const baselinePath = "scripts/check-patterns.baseline.json";
 const primitives = new Set([
   "page-header.tsx",
   "list-toolbar.tsx",
@@ -185,27 +184,6 @@ function scan(file) {
 }
 for (const root of roots) walk(root);
 const current = [...new Set(violations)].sort();
-// Counts per file and rule, not lines: parallel migrations move lines, and only
-// a file gaining a violation should fail.
-const tally = (entries) => {
-  const counts = {};
-  for (const entry of entries) {
-    const key = entry.replace(/:\d+: /, ": ");
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-  return counts;
-};
-const counts = tally(current);
-if (process.argv.includes("--write-baseline")) {
-  const sorted = Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
-  writeFileSync(baselinePath, `${JSON.stringify(sorted, null, 2)}\n`);
-  console.log(`Wrote ${current.length} baseline violations to ${baselinePath}`);
-} else {
-  const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
-  const grown = Object.keys(counts).filter((key) => counts[key] > (baseline[key] ?? 0));
-  for (const key of grown)
-    for (const entry of current.filter((e) => e.replace(/:\d+: /, ": ") === key))
-      console.error(`NEW ${entry}`);
-  if (grown.length) process.exitCode = 1;
-  else console.log(`Pattern guard passed (${current.length} known violations left).`);
-}
+for (const entry of current) console.error(entry);
+if (current.length) process.exitCode = 1;
+else console.log("Pattern guard passed.");

@@ -96,13 +96,9 @@ export function CertificateTypesManager() {
     </StatusBadge>
   );
   const editButton = (type: CertificateType) => (
-    <Button
-      variant="ghost"
-      aria-label={t("editRowAria", { name: type.name[language] })}
-      onClick={() => setEditing(type)}
-      {...editableTableControlProps(GRID)}
-    >
+    <Button variant="ghost" onClick={() => setEditing(type)} {...editableTableControlProps(GRID)}>
       {t("edit")}
+      <span className="sr-only"> {type.name[language]}</span>
     </Button>
   );
   const columns: Column<CertificateType>[] = [

@@ -320,7 +320,9 @@ describe("sponsor merchandising page", () => {
     expect(document.body.textContent).toContain("merchHistoryDeleted");
     await act(async () => {
       await user.click(
-        document.body.querySelector<HTMLButtonElement>("button[aria-label='restoreVersionNamed']")!,
+        [...document.body.querySelectorAll("button")].find((button) =>
+          button.textContent?.startsWith("restore "),
+        )!,
       );
     });
     await act(async () => {

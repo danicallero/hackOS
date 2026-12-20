@@ -23,6 +23,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { IconButton } from "@/components/common/icon-button";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -233,16 +234,14 @@ function CustomFieldBuilder({
               onChange={(event) => update(index, { value: event.target.value })}
             />
           </div>
-          <Button
-            type="button"
+          <IconButton
             variant="ghost"
-            size="icon"
             className="col-start-2 row-start-1 self-end sm:col-start-auto sm:row-start-auto"
-            aria-label={t("removeBackFieldAria", { index: index + 1 })}
+            label={t("removeBackFieldAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
             <TrashIcon aria-hidden="true" className="size-4" />
-          </Button>
+          </IconButton>
         </div>
       ))}
       {value.length < limits.count && (

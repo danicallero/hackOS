@@ -4,10 +4,9 @@ import { closestCenter, DndContext, type DragEndEvent, useDroppable } from "@dnd
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { createContext, useContext, useMemo } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, DataTableRow } from "@/components/common/data-table";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -36,14 +35,14 @@ function SortableEnterpriseRow({
   const bindings = useMemo(() => ({ attributes, listeners }), [attributes, listeners]);
   return (
     <DragBindingsContext.Provider value={bindings}>
-      <TableRow
+      <DataTableRow
         ref={setNodeRef}
         style={{ transform: CSS.Transform.toString(transform), transition }}
         className={cn(props.className, isDragging && "relative z-10 bg-muted opacity-70")}
         onClick={props.onClick}
       >
         {children}
-      </TableRow>
+      </DataTableRow>
     </DragBindingsContext.Provider>
   );
 }

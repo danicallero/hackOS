@@ -183,14 +183,20 @@ export function FileUploadField({
           variant="outline"
           disabled={disabled || uploading}
           aria-labelledby={ariaLabelledBy}
-          aria-label={ariaLabel}
           aria-describedby={describedBy || undefined}
           aria-invalid={invalid}
           onClick={() => inputRef.current?.click()}
           loading={uploading}
         >
-          {<UploadSimpleIcon aria-hidden="true" />}
-          {t("chooseFile")}
+          <UploadSimpleIcon aria-hidden="true" />
+          {ariaLabel ? (
+            <>
+              <span className="sr-only">{ariaLabel}</span>
+              <span aria-hidden="true">{t("chooseFile")}</span>
+            </>
+          ) : (
+            t("chooseFile")
+          )}
         </Button>
       )}
       {uploadError && (

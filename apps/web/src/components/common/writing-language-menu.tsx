@@ -44,10 +44,10 @@ export function WritingLanguageMenu({
           type="button"
           variant="ghost"
           disabled={disabled}
-          aria-label={t("writingLanguage")}
           className="text-muted-foreground gap-1.5"
         >
           <TranslateIcon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{t("writingLanguage")}: </span>
           <span className="text-xs uppercase">{writing}</span>
         </Button>
       </DropdownMenuTrigger>

@@ -43,10 +43,9 @@ export function ScaleButtons({
         <Button
           key={score}
           type="button"
-          size="icon"
           variant={value === score ? "default" : "outline"}
           aria-pressed={value === score}
-          className="text-xs font-semibold"
+          className="w-(--control-height-default) px-0 text-xs font-semibold"
           disabled={disabled}
           onClick={() => onChange(score)}
         >

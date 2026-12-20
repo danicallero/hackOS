@@ -105,7 +105,8 @@ export function SendDecisionsModal({
           {waves.length > 1 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" aria-label={t("decisionWaves")}>
+                <Button type="button" variant="outline">
+                  <span className="sr-only">{t("decisionWaves")}: </span>
                   {t("decisionWave", { wave })}
                   <CaretDownIcon aria-hidden="true" />
                 </Button>

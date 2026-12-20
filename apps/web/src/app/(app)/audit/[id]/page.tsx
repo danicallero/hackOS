@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
+import { DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -211,30 +212,41 @@ export default function AuditEntryPage() {
               </p>
             )}
             {diff && diff.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-muted-foreground text-xs">
-                      <th className="p-2 text-left font-medium">{t("auditFieldLabel")}</th>
-                      <th className="p-2 text-left font-medium">{t("beforeLabel")}</th>
-                      <th className="p-2 text-left font-medium">{t("afterLabel")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {diff.map((d) => (
-                      <tr key={d.key} className="border-border border-t">
-                        <td className="p-2">{getAuditFieldLabel(d.key, t)}</td>
-                        <td className="p-2 wrap-break-word">
-                          {getAuditValueLabel(d.before, d.key, row.entity_type, t)}
-                        </td>
-                        <td className="p-2 wrap-break-word">
-                          {getAuditValueLabel(d.after, d.key, row.entity_type, t)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={[
+                  {
+                    id: "field",
+                    header: t("auditFieldLabel"),
+                    width: "w-48",
+                    cell: (d) => getAuditFieldLabel(d.key, t),
+                  },
+                  {
+                    id: "before",
+                    header: t("beforeLabel"),
+                    cell: (d) => getAuditValueLabel(d.before, d.key, row.entity_type, t),
+                  },
+                  {
+                    id: "after",
+                    header: t("afterLabel"),
+                    cell: (d) => getAuditValueLabel(d.after, d.key, row.entity_type, t),
+                  },
+                ]}
+                data={diff}
+                getRowId={(d) => d.key}
+                renderMobileRow={(d) => (
+                  <div className="space-y-1 py-3 text-sm">
+                    <p className="font-medium">{getAuditFieldLabel(d.key, t)}</p>
+                    <p className="wrap-break-word">
+                      <span className="text-muted-foreground">{t("beforeLabel")}: </span>
+                      {getAuditValueLabel(d.before, d.key, row.entity_type, t)}
+                    </p>
+                    <p className="wrap-break-word">
+                      <span className="text-muted-foreground">{t("afterLabel")}: </span>
+                      {getAuditValueLabel(d.after, d.key, row.entity_type, t)}
+                    </p>
+                  </div>
+                )}
+              />
             )}
           </div>
         </PageSection>

@@ -229,7 +229,7 @@ export interface DataTableProps<T> {
    *  order — lets a caller page through rows in the order actually on
    *  screen, e.g. prev/next inside a detail modal. */
   onVisibleRowsChange?: (rows: T[]) => void;
-  /** Replaces the row element, e.g. with a sortable row; it must render `key={getRowId(row)}`. */
+  /** Replaces the row element, e.g. with a sortable row; it must render a `DataTableRow` with `key={getRowId(row)}`. */
   renderRow?: (
     row: T,
     props: { className?: string; onClick?: (event: React.MouseEvent) => void },
@@ -286,6 +286,9 @@ const alignClass = { left: "text-left", right: "text-right", center: "text-cente
  * Rows are 40 px for one line and 56 for a name over its meta (docs/ui-standard.md §2);
  * a cell marks its meta line with `ROW_META` to get the taller row.
  */
+/** The row element a `renderRow` replacement renders. */
+export const DataTableRow = TableRow;
+
 const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
 
 /** The muted line under a row's name; makes the row an identity row. */

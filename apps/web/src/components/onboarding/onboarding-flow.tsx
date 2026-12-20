@@ -457,12 +457,10 @@ function Overview({
                   type="button"
                   variant="outline"
                   className="touch-target mt-1 shrink-0"
-                  aria-label={t(readOnly ? "onboardingReviewStep" : "onboardingEditStep", {
-                    step: title,
-                  })}
                   onClick={() => onOpen(item.step)}
                 >
                   {t(readOnly ? "onboardingReview" : "edit")}
+                  <span className="sr-only"> {title}</span>
                 </Button>
               )}
             </li>
