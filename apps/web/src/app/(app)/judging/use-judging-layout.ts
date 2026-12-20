@@ -10,7 +10,6 @@ import type { Translate } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 const FOCUS_MODE_KEY = "hackos.judging.focus-layout";
-const TRANSITION_MS = 500;
 const REVIEW_RETURN_GRACE_MS = 1500;
 
 // Per viewer: while a team is in the room, the queue hides, the sidebar
@@ -37,20 +36,10 @@ export function useFocusPreference(stored = true) {
   return { focusMode, changeFocusMode };
 }
 
-// Keeps the form mounted while the column slides out and collapses the sidebar
-// for as long as the expanded layout is engaged.
-export function useExpandedTransition(focusing: boolean) {
+// View project takes the whole canvas: the sidebar folds for as long as it is engaged.
+export function useFocusSidebar(focusing: boolean) {
   const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
   const collapsedForFocusRef = useRef(false);
-  const [formMounted, setFormMounted] = useState(false);
-  useEffect(() => {
-    if (focusing) {
-      setFormMounted(true);
-      return;
-    }
-    const timer = window.setTimeout(() => setFormMounted(false), TRANSITION_MS);
-    return () => window.clearTimeout(timer);
-  }, [focusing]);
   useEffect(() => {
     if (focusing && sidebarOpen) {
       collapsedForFocusRef.current = true;
@@ -60,7 +49,6 @@ export function useExpandedTransition(focusing: boolean) {
       setSidebarOpen(true);
     }
   }, [focusing, sidebarOpen, setSidebarOpen]);
-  return formMounted;
 }
 
 // A project link opens another tab first, then the evaluation follows in its own

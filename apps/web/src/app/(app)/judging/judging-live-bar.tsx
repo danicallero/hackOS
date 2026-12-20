@@ -1,25 +1,28 @@
 "use client";
 
-// The judging top bar (H29): room, live numbers and the room actions. It stays visible in
-// View project, so the numbers never leave the screen.
+// The judging desk's chrome (H29, H35, H39, H40): the room as a quiet select on
+// the title row, the room state with its one action, the rarer actions in one
+// menu, and the live figures pinned under the title. The figures stay visible
+// in View project, so the numbers never leave the screen.
 
-import { AppWindowIcon } from "@phosphor-icons/react/dist/csr/AppWindow";
-import { ArrowsInSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsInSimple";
-import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSimple";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
-import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
+import { LiveBar } from "@/components/common/live-bar";
+import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -29,115 +32,118 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Surface } from "@/components/ui/surface";
+import { useNow } from "@/hooks/use-now";
+import { formatEventClock } from "@/lib/datetime";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { type JudgingDemoForm, judgingDemoHref } from "@/lib/judging-demo-form";
 import { type ChallengeProgress, exportUrls, type Room, type RoomPace } from "@/lib/queue";
+import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
-import { JudgingStats } from "./queue-panel";
 
-export function JudgingTopBar({
+/** The room on screen, as a quiet select beside the title. */
+export function JudgingRoomSelect({
   rooms,
   activeRoomId,
   roomsLoading,
   onSelectRoom,
-  progress,
-  pace,
-  challengeId,
-  judgingForm,
-  onTimingSaved,
-  canJudge,
-  canPause,
-  canExport,
-  focusMode,
-  onFocusModeChange,
-  windowOnLinks,
-  onWindowOnLinksChange,
-  isPaused,
-  busy,
-  onPause,
-  onResume,
 }: {
   rooms: Room[];
   activeRoomId: number | null;
   roomsLoading: boolean;
   onSelectRoom: (roomId: number) => void;
-  progress: ChallengeProgress | null;
-  pace: RoomPace | null;
+}) {
+  const { t } = useLocale();
+  return (
+    <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0">
+      <Select
+        value={activeRoomId ? String(activeRoomId) : ""}
+        onValueChange={(value) => onSelectRoom(Number(value))}
+        disabled={roomsLoading || rooms.length === 0}
+      >
+        <SelectTrigger
+          id="queue-room"
+          aria-label={t("roomLabel")}
+          className="text-muted-foreground hover:text-foreground max-w-80 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+        >
+          <SelectValue placeholder={t("selectRoomPlaceholder")} />
+        </SelectTrigger>
+        <SelectContent>
+          {rooms.map((room) => (
+            <SelectItem key={room.id} value={String(room.id)}>
+              {room.queue_name ? `${room.name}, ${room.queue_name}` : room.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * The room state and its one action (Resume while paused), then every rarer
+ * action in one menu: practise, export (H40), View project, the review window
+ * and Pause (H35).
+ */
+export function JudgingHeaderActions({
+  hasRoom,
+  isPaused,
+  canPause,
+  canJudge,
+  canExport,
+  challengeId,
+  judgingForm,
+  focusMode,
+  onFocusModeChange,
+  windowOnLinks,
+  onWindowOnLinksChange,
+  busy,
+  onPause,
+  onResume,
+}: {
+  hasRoom: boolean;
+  isPaused: boolean;
+  canPause: boolean;
+  canJudge: boolean;
+  canExport: boolean;
   challengeId: number | null | undefined;
   /** The form of the room on screen, for practising with it in the demo. */
   judgingForm: JudgingDemoForm | null;
-  onTimingSaved: () => void;
-  canJudge: boolean;
-  canPause: boolean;
-  canExport: boolean;
   focusMode: boolean;
   onFocusModeChange: (next: boolean) => void;
   windowOnLinks: boolean;
   onWindowOnLinksChange: (next: boolean) => void;
-  isPaused: boolean;
   busy: string | null;
   onPause: () => void;
   onResume: () => void;
 }) {
   const { t } = useLocale();
   const router = useRouter();
-  const { api, demo } = useJudgingSource();
-  const pauseToggleDisabled = !activeRoomId || busy === "pause" || !canPause;
+  const { demo } = useJudgingSource();
+  const [confirmPause, setConfirmPause] = useState(false);
+  const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
   return (
-    <Surface padding="none" className="px-5 py-3">
-      {/* Fluid header (H29, issue #61): room, live numbers and actions share one row and
-          wrap under tight widths (tiling WMs, tablet/mobile) instead of overflowing the card.
-          The numbers live here so they stay visible in View project. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 xl:grid-cols-[12rem_minmax(0,1fr)_auto] 2xl:grid-cols-[14rem_minmax(0,1fr)_auto] 2xl:gap-x-8">
-        <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 sm:max-w-64 xl:max-w-none">
-          <Select
-            value={activeRoomId ? String(activeRoomId) : ""}
-            onValueChange={(value) => onSelectRoom(Number(value))}
-            disabled={roomsLoading || rooms.length === 0}
+    <>
+      {hasRoom && (
+        <StatusBadge tone={isPaused ? "warning" : "success"}>
+          {t(isPaused ? "roomStatePaused" : "roomStateActive")}
+        </StatusBadge>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            // The tour points View project here: it lives in this menu.
+            {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
+            variant="outline"
+            label={t("moreActions")}
           >
-            <SelectTrigger
-              id="queue-room"
-              aria-label={t("roomLabel")}
-              className="w-full *:data-[slot=select-value]:block *:data-[slot=select-value]:text-left"
-            >
-              <SelectValue placeholder={t("selectRoomPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              {rooms.map((room) => (
-                <SelectItem key={room.id} value={String(room.id)}>
-                  {room.queue_name ? `${room.name} - ${room.queue_name}` : room.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <JudgingStats
-          progress={progress}
-          pace={pace}
-          timingAction={
-            challengeId && (
-              <TrackTiming
-                iconOnly
-                challengeId={challengeId}
-                onSaved={onTimingSaved}
-                source={api.timing}
-              />
-            )
-          }
-        />
-
-        <div className="flex shrink-0 items-center gap-1.5">
+            <DotsThreeIcon aria-hidden="true" weight="bold" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
           {!demo && (
-            <IconButton
-              asChild
-              label={t("judgingDemoOpen")}
-              title={t("judgingDemoOpen")}
-              variant="outline"
-            >
+            <DropdownMenuItem asChild>
               <Link
                 href="/judging/demo"
                 onNavigate={(event) => {
@@ -147,123 +153,195 @@ export function JudgingTopBar({
                   router.push(href);
                 }}
               >
-                <GraduationCapIcon aria-hidden="true" className="size-4" />
+                {t("judgingDemoOpen")}
               </Link>
-            </IconButton>
+            </DropdownMenuItem>
+          )}
+          {canExport && challengeId && (
+            <>
+              <DropdownMenuItem asChild>
+                <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
+                  {t("evaluationsExport")}
+                </a>
+              </DropdownMenuItem>
+            </>
           )}
           {canJudge && (
             <>
-              {!demo && (
-                <IconButton
-                  className="hidden lg:inline-flex"
-                  label={t("reviewWindowOnLinks")}
-                  title={t("reviewWindowOnLinks")}
-                  variant={windowOnLinks ? "default" : "outline"}
-                  aria-pressed={windowOnLinks}
-                  onClick={() => onWindowOnLinksChange(!windowOnLinks)}
-                >
-                  <AppWindowIcon aria-hidden="true" className="size-4" />
-                </IconButton>
-              )}
-              {/* The label shows whenever there is room for it; the icon alone below sm. */}
-              <Button
-                {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
-                className="hidden sm:inline-flex"
-                variant={focusMode ? "default" : "outline"}
-                aria-pressed={focusMode}
-                onClick={() => onFocusModeChange(!focusMode)}
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={focusMode}
+                onCheckedChange={(checked) => onFocusModeChange(checked === true)}
               >
-                {focusMode ? (
-                  <ArrowsInSimpleIcon aria-hidden="true" className="size-4" />
-                ) : (
-                  <ArrowsOutSimpleIcon aria-hidden="true" className="size-4" />
-                )}
                 {t("judgingExpanded")}
-              </Button>
-              <IconButton
-                {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
-                className="sm:hidden"
-                label={t("judgingExpanded")}
-                title={t("judgingExpanded")}
-                variant={focusMode ? "default" : "outline"}
-                aria-pressed={focusMode}
-                onClick={() => onFocusModeChange(!focusMode)}
-              >
-                {focusMode ? (
-                  <ArrowsInSimpleIcon aria-hidden="true" className="size-4" />
-                ) : (
-                  <ArrowsOutSimpleIcon aria-hidden="true" className="size-4" />
-                )}
-              </IconButton>
+              </DropdownMenuCheckboxItem>
+              {!demo && (
+                <DropdownMenuCheckboxItem
+                  className="max-lg:hidden"
+                  checked={windowOnLinks}
+                  onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
+                >
+                  {t("reviewWindowOnLinks")}
+                </DropdownMenuCheckboxItem>
+              )}
             </>
           )}
-          {isPaused ? (
-            // Below sm the paused notice carries it, with room for its label.
-            <Button
-              {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-              className="hidden sm:inline-flex"
-              variant="outline"
-              disabled={pauseToggleDisabled}
-              onClick={onResume}
-              loading={busy === "pause"}
-            >
-              <PlayIcon aria-hidden="true" className="size-4" />
-              {t("resume")}
-            </Button>
-          ) : (
-            <AlertModal
-              title={t("pauseRoomTitle")}
-              description={t("pauseRoomDescription")}
-              cancelLabel={t("cancel")}
-              confirmLabel={t("pause")}
-              autoClose
-              onConfirm={onPause}
-              trigger={
-                <IconButton
-                  {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                  label={t("pause")}
-                  title={t("pause")}
-                  variant="outline"
-                  disabled={pauseToggleDisabled}
-                >
-                  <PauseIcon aria-hidden="true" className="size-4" />
-                </IconButton>
-              }
-            />
+          {!isPaused && hasRoom && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+                disabled={pauseDisabled}
+                onSelect={() => setConfirmPause(true)}
+              >
+                {t("pause")}
+              </DropdownMenuItem>
+            </>
           )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertModal
+        open={confirmPause}
+        onOpenChange={setConfirmPause}
+        title={t("pauseRoomTitle")}
+        description={t("pauseRoomDescription")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("pause")}
+        autoClose
+        onConfirm={onPause}
+      />
+      {isPaused && hasRoom && canPause && (
+        <Button
+          {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+          disabled={pauseDisabled}
+          loading={busy === "pause"}
+          onClick={onResume}
+        >
+          <PlayIcon aria-hidden="true" className="size-4" />
+          {t("resume")}
+        </Button>
+      )}
+    </>
+  );
+}
 
-          {canExport && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  label={t("exportData")}
-                  title={t("exportData")}
-                  variant="outline"
-                  disabled={!challengeId}
-                >
-                  <DownloadSimpleIcon aria-hidden="true" className="size-4" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              {challengeId && (
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuItem asChild>
-                    <a href={`${API_URL}${exportUrls(challengeId).queue}`}>
-                      <DownloadSimpleIcon aria-hidden="true" className="size-4" />
-                      {t("queueExportLabel")}
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                      <DownloadSimpleIcon aria-hidden="true" className="size-4" />
-                      {t("evaluationsExport")}
-                    </a>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              )}
-            </DropdownMenu>
-          )}
-        </div>
+/**
+ * H39/H40 live figures: only the ones with data, the pace as a quiet editable
+ * value, one warning when the time per team does not fit, and the feed state.
+ */
+export function JudgingLiveBar({
+  connected,
+  progress,
+  pace,
+  challengeId,
+  onTimingSaved,
+}: {
+  connected: boolean;
+  progress: ChallengeProgress | null;
+  pace: RoomPace | null;
+  challengeId: number | null | undefined;
+  onTimingSaved: () => void;
+}) {
+  const { t } = useLocale();
+  const { api } = useJudgingSource();
+  // H29: refresh only the legacy ETA fallback; authoritative projections come from pace.
+  const now = useNow(30_000);
+  const total = progress
+    ? progress.waiting +
+      progress.called +
+      progress.inProgress +
+      progress.evaluated +
+      progress.disqualified +
+      progress.other
+    : 0;
+  const remaining = progress ? progress.waiting + progress.called + progress.inProgress : null;
+  const estimatedFinish = pace?.estimatedFinishAt
+    ? formatEventClock(pace.estimatedFinishAt)
+    : pace && pace.pendingCount > 0
+      ? formatEventClock(
+          now +
+            (pace.pendingCount / pace.roomCount) *
+              (pace.estimatedCycleMinutes ?? pace.desiredMinutesPerTeam) *
+              60_000,
+        )
+      : null;
+  const shortfall =
+    pace?.insufficientTime && pace.remainingMinutes != null
+      ? Math.max(0, Math.round(pace.requiredMinutes - pace.remainingMinutes))
+      : 0;
+  return (
+    <LiveBar
+      {...judgingAnchor(JUDGING_ANCHORS.stats)}
+      connected={connected}
+      className="min-h-10 py-1.5"
+    >
+      <div className="scrollbar-none flex min-w-0 items-center gap-x-6 gap-y-1 overflow-x-auto text-sm lg:flex-wrap">
+        {progress && total > 0 && (
+          <Figure label={t("queueStatsEvaluated")}>
+            {progress.evaluated}/{total}
+          </Figure>
+        )}
+        {remaining !== null && total > 0 && (
+          <Figure label={t("judgingRemaining")}>{remaining}</Figure>
+        )}
+        {estimatedFinish && (
+          <Figure
+            label={t("queueStatsEstFinish")}
+            className={pace?.exceedsJudgingClose ? "text-destructive" : undefined}
+            title={pace?.exceedsJudgingClose ? t("judgingEstimatedOverrun") : undefined}
+          >
+            {estimatedFinish}
+          </Figure>
+        )}
+        {pace && (
+          <span
+            className={cn(
+              "text-muted-foreground inline-flex items-center gap-1 whitespace-nowrap",
+              pace.autoAdjusted && "text-warning",
+            )}
+            title={pace.autoAdjusted ? t("queueStatsAdjustedHint") : undefined}
+          >
+            {t("judgingPace")}{" "}
+            {t("queueStatsMinutes", { count: Math.round(pace.effectiveMinutesPerTeam) })}
+            {challengeId && (
+              <TrackTiming
+                iconOnly
+                challengeId={challengeId}
+                onSaved={onTimingSaved}
+                source={api.timing}
+              />
+            )}
+          </span>
+        )}
+        {shortfall > 0 && (
+          <span className="text-warning inline-flex items-center gap-1.5 font-medium">
+            <WarningIcon aria-hidden="true" className="size-4" />
+            {t("judgingTimeShortfall", { count: shortfall })}
+          </span>
+        )}
       </div>
-    </Surface>
+    </LiveBar>
+  );
+}
+
+function Figure({
+  label,
+  className,
+  title,
+  children,
+}: {
+  label: string;
+  className?: string;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap" title={title}>
+      <span className="text-muted-foreground">{label}</span>
+      <span className={cn("font-semibold tabular-nums", className)}>{children}</span>
+    </span>
   );
 }

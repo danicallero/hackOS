@@ -2,7 +2,6 @@
 
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { EmptyState } from "@/components/common/empty-state";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SearchField } from "@/components/common/search-field";
@@ -48,33 +47,24 @@ export function TeamSearch({
 }) {
   const { t } = useLocale();
   return (
-    <div className="bg-muted/30 space-y-3 rounded-md border p-3">
+    <div className="space-y-2">
       <SearchField
         id="judging-team-search"
         label={t("searchTeamsAria")}
-        placeholder={t("searchProjectPlaceholder")}
+        placeholder={t("judgingSearchPlaceholder")}
         value={query}
         onValueChange={onQuery}
       />
-      {!trimmed ? (
-        <p className="text-muted-foreground py-2 text-center text-xs">{t("startTypingFindTeam")}</p>
-      ) : searching && results.length === 0 ? (
+      {!trimmed ? null : searching && results.length === 0 ? (
         <div className="flex justify-center py-4">
           <Spinner />
         </div>
       ) : results.length === 0 ? (
-        <EmptyState
-          title={t("noResultsLabel")}
-          action={
-            <Button variant="outline" onClick={() => onQuery("")}>
-              {t("clearSearch")}
-            </Button>
-          }
-        />
+        <p className="text-muted-foreground py-2 text-sm">{t("noResultsLabel")}</p>
       ) : (
-        <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
+        <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto border-b">
           {results.map((entry) => (
-            <li key={entry.id} className="bg-background rounded-md border p-3">
+            <li key={entry.id} className="py-3">
               <p className="truncate text-sm font-medium">{entryLabel(entry, t)}</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <QueueStatusBadge status={entry.status} />

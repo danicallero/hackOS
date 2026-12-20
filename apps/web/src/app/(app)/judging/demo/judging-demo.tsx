@@ -10,7 +10,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -182,44 +181,48 @@ function DemoBanner({ fromBuilder }: { fromBuilder: boolean }) {
   const canUseJudging = useCanUseJudging();
   const { reset, startTour } = useJudgingDemo();
   return (
-    <Alert variant="warning" role="note" {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}>
-      {/* Below md the text leaves room for the sidebar trigger, as page headers do. */}
-      <AlertDescription className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="pl-8 text-pretty group-has-[[data-shell-notice]]/shell:pl-0 md:pl-0">
-          <span className="font-medium">{t("judgingDemoTitle")}</span> · {t("judgingDemoNotice")}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
-            type="button"
-            variant="outline"
-            onClick={startTour}
-          >
-            {t("judgingTourOpen")}
-          </Button>
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
-            type="button"
-            variant="outline"
-            onClick={reset}
-          >
-            {t("judgingDemoReset")}
-          </Button>
-          <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} variant="outline" asChild>
-            <Link
-              href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
-              onClick={(event) => {
-                // Back to the builder, still open in the tab this one came from.
-                if (!fromBuilder || !window.opener) return;
-                event.preventDefault();
-                window.close();
-              }}
-            >
-              {t("judgingDemoExit")}
-            </Link>
-          </Button>
-        </div>
-      </AlertDescription>
-    </Alert>
+    <div
+      role="note"
+      {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
+      className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"
+    >
+      <p className="mr-auto text-pretty">{t("judgingDemoNotice")}</p>
+      <Button
+        {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
+        type="button"
+        variant="link"
+        className="h-auto p-0"
+        onClick={startTour}
+      >
+        {t("judgingTourOpen")}
+      </Button>
+      <Button
+        {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
+        type="button"
+        variant="link"
+        className="h-auto p-0"
+        onClick={reset}
+      >
+        {t("judgingDemoReset")}
+      </Button>
+      <Button
+        {...judgingAnchor(JUDGING_ANCHORS.demoExit)}
+        variant="link"
+        className="h-auto p-0"
+        asChild
+      >
+        <Link
+          href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
+          onClick={(event) => {
+            // Back to the builder, still open in the tab this one came from.
+            if (!fromBuilder || !window.opener) return;
+            event.preventDefault();
+            window.close();
+          }}
+        >
+          {t("judgingDemoExit")}
+        </Link>
+      </Button>
+    </div>
   );
 }
