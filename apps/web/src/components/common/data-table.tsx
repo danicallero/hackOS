@@ -173,6 +173,8 @@ export interface DataTableProps<T> {
   getRowId: (row: T) => string;
   /** Context actions per row: icon buttons, overflowing into "⋯". */
   rowActions?: (row: T) => RowAction[];
+  /** Names the row's "⋯" so each menu is told apart by assistive tech and voice control. */
+  rowName?: (row: T) => string;
   /** Trailing cell for what is not a context action (drag handle, a primary claim button). */
   rowControl?: {
     /** e.g. "w-12"; must fit the widest control. */
@@ -472,6 +474,7 @@ export function DataTable<T>({
   data,
   getRowId,
   rowActions,
+  rowName,
   rowControl,
   onRowClick,
   getRowHref,
@@ -864,7 +867,11 @@ export function DataTable<T>({
                               className={cn("text-right", ROW_CELL)}
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <RowActions actions={rowActions(row)} revealOnRowHover />
+                              <RowActions
+                                actions={rowActions(row)}
+                                menuLabel={rowName && t("rowActionsAria", { name: rowName(row) })}
+                                revealOnRowHover
+                              />
                             </TableCell>
                           )}
                           {rowControl && (

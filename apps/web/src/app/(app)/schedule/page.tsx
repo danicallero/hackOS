@@ -31,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
@@ -47,6 +48,7 @@ import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
 import {
   ScheduleCreateModal,
+  type ScheduleView,
   ScheduleViewSwitch,
   useScheduleView,
 } from "./schedule-calendar-controls";
@@ -403,9 +405,13 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         config={tableConfig}
       />
 
-      <div className="space-y-4">
+      <Tabs
+        value={view}
+        onValueChange={(value) => chooseView(value as ScheduleView)}
+        className="space-y-4"
+      >
         <ListToolbar
-          scope={<ScheduleViewSwitch view={view} onChange={chooseView} />}
+          scope={<ScheduleViewSwitch />}
           search={{
             id: "schedule-search",
             label: t("searchSchedulePlaceholder"),
@@ -438,175 +444,177 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           }
         />
 
-        {view === "calendar" && !error && items !== null && (
-          <ScheduleCalendar
-            items={filtered}
-            canEdit={canEdit}
-            onCreate={(range) => {
-              setCalendarRange(range);
-              setCreateOpen(true);
-            }}
-            onEdit={(item) => {
-              if (canEdit) setEditingItem(item);
-            }}
-            onUpdate={(item) => updateItem(item.id, item)}
-          />
-        )}
-        <div
-          ref={measureSheetTop}
-          hidden={view === "calendar" && !error && items !== null}
-          {...sheetFrame(visibleColumns, columnWidths, canEdit ? 64 : 0)}
-        >
-          <DndContext
-            sensors={rowDragSensors}
-            collisionDetection={closestCenter}
-            onDragEnd={onRowDragEnd}
+        <TabsContent value={view} className="space-y-4">
+          {view === "calendar" && !error && items !== null && (
+            <ScheduleCalendar
+              items={filtered}
+              canEdit={canEdit}
+              onCreate={(range) => {
+                setCalendarRange(range);
+                setCreateOpen(true);
+              }}
+              onEdit={(item) => {
+                if (canEdit) setEditingItem(item);
+              }}
+              onUpdate={(item) => updateItem(item.id, item)}
+            />
+          )}
+          <div
+            ref={measureSheetTop}
+            hidden={view === "calendar" && !error && items !== null}
+            {...sheetFrame(visibleColumns, columnWidths, canEdit ? 64 : 0)}
           >
-            <Table className="table-fixed" style={{ minWidth }}>
-              <colgroup>
-                {canEdit && <col style={{ width: 64 }} />}
-                {visibleColumns.map((id) => (
-                  <col key={id} style={{ width: columnWidths[id] }} />
-                ))}
-                {canEdit && <col style={{ width: 120 }} />}
-              </colgroup>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  {canEdit && (
-                    <TableHead>
-                      <Checkbox
-                        checked={allSelected}
-                        aria-label={t("selectAllAria")}
-                        onCheckedChange={(checked) =>
-                          setSelectedIds(
-                            checked === true ? new Set(filtered.map((i) => i.id)) : new Set(),
-                          )
-                        }
-                      />
-                    </TableHead>
-                  )}
+            <DndContext
+              sensors={rowDragSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={onRowDragEnd}
+            >
+              <Table className="table-fixed" style={{ minWidth }}>
+                <colgroup>
+                  {canEdit && <col style={{ width: 64 }} />}
                   {visibleColumns.map((id) => (
-                    <ResizableHead
-                      key={id}
-                      id={id}
-                      width={columnWidths[id]}
-                      onResize={handleColumnResize}
-                      onResizeEnd={handleColumnResizeEnd}
-                    >
-                      <ColumnLabel id={id} />
-                    </ResizableHead>
+                    <col key={id} style={{ width: columnWidths[id] }} />
                   ))}
-                  {canEdit && <TableHead className="text-right">{t("actionsColumn")}</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {error ? (
+                  {canEdit && <col style={{ width: 120 }} />}
+                </colgroup>
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={visibleColumns.length + 2} className="p-4">
-                      <ContextualError message={error} onRetry={load} />
-                    </TableCell>
+                    {canEdit && (
+                      <TableHead>
+                        <Checkbox
+                          checked={allSelected}
+                          aria-label={t("selectAllAria")}
+                          onCheckedChange={(checked) =>
+                            setSelectedIds(
+                              checked === true ? new Set(filtered.map((i) => i.id)) : new Set(),
+                            )
+                          }
+                        />
+                      </TableHead>
+                    )}
+                    {visibleColumns.map((id) => (
+                      <ResizableHead
+                        key={id}
+                        id={id}
+                        width={columnWidths[id]}
+                        onResize={handleColumnResize}
+                        onResizeEnd={handleColumnResizeEnd}
+                      >
+                        <ColumnLabel id={id} />
+                      </ResizableHead>
+                    ))}
+                    {canEdit && <TableHead className="text-right">{t("actionsColumn")}</TableHead>}
                   </TableRow>
-                ) : items === null ? (
-                  Array.from({ length: 6 }, (_, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder rows.
-                    <TableRow key={i} className="hover:bg-transparent">
-                      {Array.from({ length: visibleColumns.length + 2 }, (_, j) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder cells.
-                        <TableCell key={j}>
-                          <Skeleton className="h-4 w-full max-w-24" />
-                        </TableCell>
-                      ))}
+                </TableHeader>
+                <TableBody>
+                  {error ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={visibleColumns.length + 2} className="p-4">
+                        <ContextualError message={error} onRetry={load} />
+                      </TableCell>
                     </TableRow>
-                  ))
-                ) : groups.length === 0 ? (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={visibleColumns.length + 2} className="p-0">
-                      <div className="sticky left-0 w-full max-w-[calc(100vw-2rem)]">
-                        <EmptyState title={t("noScheduleItemsYet")} />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  groups.map((group) => (
-                    <Fragment key={group.date}>
+                  ) : items === null ? (
+                    Array.from({ length: 6 }, (_, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder rows.
+                      <TableRow key={i} className="hover:bg-transparent">
+                        {Array.from({ length: visibleColumns.length + 2 }, (_, j) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder cells.
+                          <TableCell key={j}>
+                            <Skeleton className="h-4 w-full max-w-24" />
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  ) : groups.length === 0 ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={visibleColumns.length + 2} className="p-0">
+                        <div className="sticky left-0 w-full max-w-[calc(100vw-2rem)]">
+                          <EmptyState title={t("noScheduleItemsYet")} />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    groups.map((group) => (
+                      <Fragment key={group.date}>
+                        <DayGroupHeaderRow
+                          group={group}
+                          colSpan={visibleColumns.length + 2}
+                          droppable={canEdit}
+                          collapsed={collapsedDays.has(group.date)}
+                          onToggle={() =>
+                            setCollapsedDays((prev) => {
+                              const next = new Set(prev);
+                              if (!next.delete(group.date)) next.add(group.date);
+                              return next;
+                            })
+                          }
+                        />
+                        {canEdit && !collapsedDays.has(group.date) && renderInsertSlot(group, 0)}
+                        {(collapsedDays.has(group.date) ? [] : group.items).map((item, index) => (
+                          <Fragment key={item.id}>
+                            <ActivityRow
+                              item={item}
+                              columns={visibleColumns}
+                              canEdit={canEdit}
+                              selected={selectedIds.has(item.id)}
+                              onToggleSelected={(checked) =>
+                                setSelectedIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (checked) next.add(item.id);
+                                  else next.delete(item.id);
+                                  return next;
+                                })
+                              }
+                              onUpdate={(patch) => updateItem(item.id, patch)}
+                              onOpenEdit={() => setEditingItem(item)}
+                              onDuplicate={() => setDuplicatingItem(item)}
+                              onDelete={() => setDeletingItem(item)}
+                              dayKey={scheduleDayKey(item.startsAt)}
+                            />
+                            {canEdit && renderInsertSlot(group, index + 1)}
+                          </Fragment>
+                        ))}
+                      </Fragment>
+                    ))
+                  )}
+                  {canEdit && draftIsNewDay && draft && (
+                    <Fragment key={draft.dayKey}>
                       <DayGroupHeaderRow
-                        group={group}
+                        group={{
+                          date: draft.dayKey,
+                          label: scheduleDayLabel(draft.startsAt, language),
+                          items: [],
+                        }}
                         colSpan={visibleColumns.length + 2}
-                        droppable={canEdit}
-                        collapsed={collapsedDays.has(group.date)}
-                        onToggle={() =>
-                          setCollapsedDays((prev) => {
-                            const next = new Set(prev);
-                            if (!next.delete(group.date)) next.add(group.date);
-                            return next;
-                          })
-                        }
+                        droppable={false}
                       />
-                      {canEdit && !collapsedDays.has(group.date) && renderInsertSlot(group, 0)}
-                      {(collapsedDays.has(group.date) ? [] : group.items).map((item, index) => (
-                        <Fragment key={item.id}>
-                          <ActivityRow
-                            item={item}
-                            columns={visibleColumns}
-                            canEdit={canEdit}
-                            selected={selectedIds.has(item.id)}
-                            onToggleSelected={(checked) =>
-                              setSelectedIds((prev) => {
-                                const next = new Set(prev);
-                                if (checked) next.add(item.id);
-                                else next.delete(item.id);
-                                return next;
-                              })
-                            }
-                            onUpdate={(patch) => updateItem(item.id, patch)}
-                            onOpenEdit={() => setEditingItem(item)}
-                            onDuplicate={() => setDuplicatingItem(item)}
-                            onDelete={() => setDeletingItem(item)}
-                            dayKey={scheduleDayKey(item.startsAt)}
-                          />
-                          {canEdit && renderInsertSlot(group, index + 1)}
-                        </Fragment>
-                      ))}
+                      <DraftActivityRow
+                        colSpan={visibleColumns.length + 2}
+                        draft={draft}
+                        saving={busy}
+                        onCancel={() => setDraft(null)}
+                        onCreate={createDraft}
+                      />
                     </Fragment>
-                  ))
-                )}
-                {canEdit && draftIsNewDay && draft && (
-                  <Fragment key={draft.dayKey}>
-                    <DayGroupHeaderRow
-                      group={{
-                        date: draft.dayKey,
-                        label: scheduleDayLabel(draft.startsAt, language),
-                        items: [],
+                  )}
+                  {canEdit && groups.length > 0 && (
+                    <NewDayDropzoneRow
+                      colSpan={visibleColumns.length + 2}
+                      open={newDayOpen}
+                      onOpen={() => {
+                        setDraft(null);
+                        setNewDayOpen(true);
                       }}
-                      colSpan={visibleColumns.length + 2}
-                      droppable={false}
+                      onCancel={() => setNewDayOpen(false)}
+                      onPickDate={openDraftOnNewDay}
                     />
-                    <DraftActivityRow
-                      colSpan={visibleColumns.length + 2}
-                      draft={draft}
-                      saving={busy}
-                      onCancel={() => setDraft(null)}
-                      onCreate={createDraft}
-                    />
-                  </Fragment>
-                )}
-                {canEdit && groups.length > 0 && (
-                  <NewDayDropzoneRow
-                    colSpan={visibleColumns.length + 2}
-                    open={newDayOpen}
-                    onOpen={() => {
-                      setDraft(null);
-                      setNewDayOpen(true);
-                    }}
-                    onCancel={() => setNewDayOpen(false)}
-                    onPickDate={openDraftOnNewDay}
-                  />
-                )}
-              </TableBody>
-            </Table>
-          </DndContext>
-        </div>
-      </div>
+                  )}
+                </TableBody>
+              </Table>
+            </DndContext>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {creating && (
         <ScheduleCreateModal

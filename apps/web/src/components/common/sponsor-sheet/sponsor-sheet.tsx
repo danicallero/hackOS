@@ -269,6 +269,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
             getRowId={(row) => String(row.id)}
             getRowHref={recordHref ? hrefOf : undefined}
             onRowClick={openRow}
+            rowName={table.rowName}
             rowActions={table.rowActions}
             loading={table.loading}
             empty={{ title: emptyTitle }}

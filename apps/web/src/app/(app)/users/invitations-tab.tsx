@@ -329,6 +329,7 @@ export function InvitationsScreen({
             </span>
           </MobileLinkRow>
         )}
+        rowName={recipientOf}
         rowActions={(row) =>
           row.url
             ? [

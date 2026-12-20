@@ -595,6 +595,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           getRowId={(s) => String(s.enterpriseId)}
           getRowHref={standHref}
           stateKey="stands-list"
+          rowName={(s) => s.name}
           rowActions={(s) => standRowActions(s, actions, t)}
           renderMobileRow={(s) => (
             <StandMobileRow stand={s} rowActions={standRowActions(s, actions, t)} t={t} />

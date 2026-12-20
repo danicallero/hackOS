@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { SegmentedControl } from "@/components/common/segmented-control";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
+import { TabsTrigger } from "@/components/ui/tabs";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
@@ -29,21 +29,14 @@ export function useScheduleView() {
   }
   return [view, chooseView] as const;
 }
-export function ScheduleViewSwitch({
-  view,
-  onChange,
-}: {
-  view: ScheduleView;
-  onChange: (view: ScheduleView) => void;
-}) {
+/** Sits inside the page's `Tabs` root, which also holds the list and calendar panel. */
+export function ScheduleViewSwitch() {
   const { t } = useLocale();
   return (
-    <Tabs value={view} onValueChange={(value) => onChange(value as ScheduleView)}>
-      <SegmentedControl aria-label={t("scheduleView")}>
-        <TabsTrigger value="list">{t("scheduleList")}</TabsTrigger>
-        <TabsTrigger value="calendar">{t("scheduleCalendar")}</TabsTrigger>
-      </SegmentedControl>
-    </Tabs>
+    <SegmentedControl aria-label={t("scheduleView")}>
+      <TabsTrigger value="list">{t("scheduleList")}</TabsTrigger>
+      <TabsTrigger value="calendar">{t("scheduleCalendar")}</TabsTrigger>
+    </SegmentedControl>
   );
 }
 export function ScheduleCreateModal({

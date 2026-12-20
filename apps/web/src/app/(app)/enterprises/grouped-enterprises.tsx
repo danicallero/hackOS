@@ -140,6 +140,7 @@ export function GroupedEnterprises({
                 data={group.items}
                 getRowId={(e) => String(e.id)}
                 getRowHref={enterpriseHref}
+                rowName={(e) => e.name}
                 rowActions={(e) => enterpriseRowActions(e, t, onVisibility)}
                 rowControl={{ width: "w-12", cell: (e) => <RowHandle name={e.name} /> }}
                 renderMobileRow={(e) => (

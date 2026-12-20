@@ -177,6 +177,7 @@ export function PresenceTimeline({
           columns={columns}
           data={rows}
           getRowId={getRowId}
+          rowName={title}
           rowActions={canEdit ? actions : undefined}
           pageSize={25}
           renderMobileRow={mobileRow}

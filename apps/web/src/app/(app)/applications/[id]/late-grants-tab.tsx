@@ -213,6 +213,7 @@ export function LateGrantsTab({ id }: { id: number }) {
         columns={columns}
         data={data?.grants ?? []}
         getRowId={(row) => String(row.user_id)}
+        rowName={(row) => [row.name, row.surname].filter(Boolean).join(" ") || row.email}
         rowActions={rowActions}
         renderMobileRow={(row) => (
           <div className="flex items-start justify-between gap-2.5 px-2 py-3">

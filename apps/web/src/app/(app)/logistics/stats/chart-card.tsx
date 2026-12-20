@@ -20,14 +20,15 @@ const CHART_TYPES: { type: StatsChartType; label: MessageKey }[] = [
 
 /**
  * Why a chart has nothing to draw, or null when it has. Every value at zero is
- * no data; a single point draws an empty axis grid, so it reads as not enough.
+ * no data; a line through a single point draws an empty axis grid, so it reads
+ * as not enough. One bar or a whole pie is still an answer (everyone wore M).
  */
 export function chartEmptyReason(
   rows: StatsChartDatum[],
   type: StatsChartType,
 ): "noDistributionData" | "notEnoughChartData" | null {
   if (!rows.some((row) => row.n !== 0)) return "noDistributionData";
-  if (type !== "globe" && new Set(rows.map((row) => row.label)).size < 2)
+  if (type === "line" && new Set(rows.map((row) => row.label)).size < 2)
     return "notEnoughChartData";
   return null;
 }

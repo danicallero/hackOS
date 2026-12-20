@@ -105,7 +105,12 @@ export function IssuedCertificates() {
   ];
   /** A revoked certificate is only a record: nothing left to download, verify or revoke. */
   const rowControls = (c: Certificate) =>
-    !c.revokedAt && <RowActions actions={[downloadAction(c), ...menuActions(c)]} />;
+    !c.revokedAt && (
+      <RowActions
+        actions={[downloadAction(c), ...menuActions(c)]}
+        menuLabel={t("rowActionsAria", { name: c.recipientName })}
+      />
+    );
   const columns: Column<Certificate>[] = [
     {
       id: "recipient",

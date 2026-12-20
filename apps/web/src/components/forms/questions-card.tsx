@@ -5,11 +5,13 @@
 // the fast path, the buttons are the keyboard-reliable fallback.
 
 import {
+  type CollisionDetection,
   closestCenter,
   DndContext,
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
+  pointerWithin,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { RESERVED_FIELD_KEYS } from "@hackos/shared/applications";
@@ -136,6 +138,20 @@ function buildBlocks(fields: EditableField[], sections: EditableSection[]): Bloc
   }
   return blocks;
 }
+
+// H11: a question lands where the pointer is. The dragged preview is wider and
+// taller than its handle, so its centre alone can pick the zone below the one
+// the pointer shows.
+const questionCollision: CollisionDetection = (args) => {
+  if (args.active.data.current?.type !== "field") return closestCenter(args);
+  const underPointer = pointerWithin({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(
+      (container) => container.data.current?.type !== "section" && container.id !== "sections-end",
+    ),
+  });
+  return underPointer.length > 0 ? underPointer : closestCenter(args);
+};
 
 function isContainerId(id: string): boolean {
   return id === "ungrouped" || id.startsWith("section:") || id.startsWith("after-section:");
@@ -713,7 +729,7 @@ export function QuestionsCard({
         ) : (
           <DndContext
             sensors={dndSensors}
-            collisionDetection={closestCenter}
+            collisionDetection={questionCollision}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onDragCancel={() => setDragActive(null)}

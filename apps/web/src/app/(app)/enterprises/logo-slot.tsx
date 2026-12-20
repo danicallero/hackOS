@@ -77,8 +77,8 @@ export function LogoSlot({
           onClick={() => input.current?.click()}
         >
           <UploadSimpleIcon aria-hidden="true" className="size-4" />
-          {hasLogo ? t("replaceLogo") : t("uploadLogo")}
-          <span className="sr-only">: {label}</span>
+          <span className="sr-only">{`${hasLogo ? t("replaceLogo") : t("uploadLogo")}: ${label}`}</span>
+          <span aria-hidden="true">{hasLogo ? t("replaceLogo") : t("uploadLogo")}</span>
         </Button>
         {hasLogo && (
           <Button

@@ -699,8 +699,10 @@ export function ApplicationExportPanel({
                               });
                             }}
                           >
-                            {t("applicationExportChooseFields")}
-                            <span className="sr-only">: {group.label}</span>
+                            <span className="sr-only">
+                              {`${t("applicationExportChooseFields")}: ${group.label}`}
+                            </span>
+                            <span aria-hidden="true">{t("applicationExportChooseFields")}</span>
                             <CaretDownIcon
                               aria-hidden="true"
                               className={expanded ? "rotate-180" : ""}

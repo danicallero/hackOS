@@ -119,7 +119,7 @@ export function PageHeader({
           >
             {/* docs/ui-standard.md §3: the way back shares the title's row, so no page spends a row on it. */}
             {!leading && context}
-            <Heading className={cn("type-page-title text-balance")}>
+            <Heading className={cn("type-page-title min-w-0 text-balance wrap-anywhere")}>
               {narrowTitle ? (
                 <>
                   <span className="lg:hidden">{narrowTitle}</span>

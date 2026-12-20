@@ -276,6 +276,7 @@ export default function AnnouncementsPage() {
           error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           pageSize={15}
+          rowName={(a) => a.title}
           rowActions={(a) => {
             const edit = editAction(a);
             return [

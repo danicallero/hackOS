@@ -93,6 +93,7 @@ export function RoomsTable({
       loading={loading}
       error={error ? { message: error, onRetry } : undefined}
       empty={{ title: emptyTitle, action: emptyAction }}
+      rowName={(room) => room.name}
       rowActions={(room) => [deleteAction(room)]}
       renderMobileRow={(room) => (
         <MobileRow

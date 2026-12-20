@@ -351,6 +351,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
               getRowHref={enterpriseHref}
               hideConstantColumns
               stateKey="enterprises-table"
+              rowName={(e) => e.name}
               rowActions={(e) => enterpriseRowActions(e, t, rowVisibility)}
               renderMobileRow={(e) => (
                 <EnterpriseMobileRow enterprise={e} onVisibility={rowVisibility} />

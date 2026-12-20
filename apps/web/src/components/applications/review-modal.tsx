@@ -156,7 +156,13 @@ function StatusPillsRow({
         </span>
       )}
       {canRevealReviews && response.review_count > 0 && (
-        <Button type="button" variant="ghost" className="ms-auto sm:ms-0" onClick={onShowReviews}>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          className="ms-auto sm:ms-0"
+          onClick={onShowReviews}
+        >
           {t("viewReviews", { count: response.review_count })}
         </Button>
       )}

@@ -3880,7 +3880,6 @@
   "certificateAttendanceCsv": "Attendance CSV",
   "certificateUdcCsv": "UDC CSV",
   "certificateExportScope": "Exports include participants from the selected university across all review states. The UDC file includes only eligible or approved participants.",
-  "certificateReviewAttendance": "Review attendance",
   "certificatePersonEvidenceCsv": "Participant attendance CSV",
   "certificatePolicyAwardHours": "Hours stated on certificates",
   "certificatePolicyAwardHoursHelp": "Empty uses confirmed attendance. Changing it revokes earlier automatic documents.",
