@@ -62,8 +62,11 @@ describe("ConnectionsView", () => {
     document.body.append(container);
     root = createRoot(container);
     getTvConnections.mockReset();
+    // The poll interval is jittered 15-30 s; pin it so one advance fires exactly one poll.
+    vi.spyOn(Math, "random").mockReturnValue(1);
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => root.unmount());
     container.remove();
     vi.useRealTimers();
