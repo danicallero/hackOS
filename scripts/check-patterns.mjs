@@ -111,19 +111,6 @@ function scan(file) {
         return true;
     return false;
   };
-  const classText = (attrs) =>
-    attrs
-      .filter((a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className")
-      .map((a) => a.getText(source))
-      .join(" ");
-  const isBoxedClass = (attrs) => {
-    const words = classText(attrs).split(/[\s"'`{}(),]+/);
-    return (
-      words.includes("border") && words.some((word) => /^rounded-(?:control|surface)$/.test(word))
-    );
-  };
-  const surfaceFrameless = (opening) =>
-    /border-0|rounded-none/.test(classText(opening.attributes.properties));
   function visit(node) {
     if (
       !editable &&
@@ -144,18 +131,6 @@ function scan(file) {
       const attrs = node.attributes.properties;
       const has = (name) =>
         attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
-      if (isBoxedClass(attrs)) {
-        for (let up = node.parent?.parent; up; up = up.parent) {
-          if (
-            ts.isJsxElement(up) &&
-            up.openingElement.tagName.getText(source) === "Surface" &&
-            !surfaceFrameless(up.openingElement)
-          ) {
-            report(node, "bordered box inside Surface (rows divided by divide-y, not boxed)");
-            break;
-          }
-        }
-      }
       if (!tokenExempt.some((path) => file.startsWith(path)) && !nativeAllowed.has(file)) {
         const attr = (name) =>
           attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);

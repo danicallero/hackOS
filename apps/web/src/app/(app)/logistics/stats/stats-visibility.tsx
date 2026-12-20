@@ -235,14 +235,14 @@ export function StatsVisibility({
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>
-          <div className="divide-border/60 divide-y border-border/60 border-y">
+          <div className="space-y-2">
             {managedRoles.length === 0 ? (
               <p className="text-muted-foreground py-4 text-sm">{t("noStatisticsRoles")}</p>
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);
                 return (
-                  <div key={role.id}>
+                  <div key={role.id} className="overflow-hidden rounded-surface border">
                     <div className="flex min-h-12 items-center">
                       <PlainButton
                         type="button"
@@ -296,7 +296,10 @@ export function StatsVisibility({
                       )}
                     </div>
                     {expanded && (
-                      <div id={`statistics-role-${role.id}`} className="space-y-4 px-4 pb-4">
+                      <div
+                        id={`statistics-role-${role.id}`}
+                        className="space-y-4 border-t px-4 py-4"
+                      >
                         <p className="text-muted-foreground text-xs">
                           {t("statisticsRolePermissionHint", { position: role.position })}
                         </p>

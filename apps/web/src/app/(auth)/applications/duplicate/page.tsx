@@ -301,13 +301,13 @@ function AccountChoice({
       <legend className="float-left mb-2 w-full type-label">
         {t("duplicateKeepAccountLabel")}
       </legend>
-      <div className="clear-both divide-border divide-y border-y">
+      <div className="clear-both grid gap-2">
         {accounts.map((account) => (
           <label
             key={account.side}
             className={cn(
-              "flex cursor-pointer items-center gap-2 px-3 py-3 text-sm",
-              keep === account.side && "bg-primary/5",
+              "flex cursor-pointer items-center gap-2 rounded-control border p-3 text-sm",
+              keep === account.side ? "border-primary bg-primary/5" : "border-border",
             )}
           >
             <input
