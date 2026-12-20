@@ -351,6 +351,7 @@ function UserMobileRow({
 export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const COLUMN_LABEL = useMemo(() => columnLabel(t), [t]);
   const [q, setQ] = usePersistedState("users-list:q", "");
   const query = useDebouncedValue(q.trim(), 250);
@@ -555,9 +556,18 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
         title={t("workspacePeople")}
         nav={nav}
         count={users.length > 0 ? users.length : undefined}
-        primaryAction={canInvite && <InviteUserDialog />}
-        secondaryActions={<UsersActions users={filteredUsers} />}
+        primaryAction={!isMobile && canInvite && <InviteUserDialog />}
+        secondaryActions={!isMobile && <UsersActions users={filteredUsers} />}
+        mobileAction={
+          isMobile && (
+            <UsersActions
+              users={filteredUsers}
+              onInvite={canInvite ? () => setInviteOpen(true) : undefined}
+            />
+          )
+        }
       />
+      {isMobile && canInvite && <InviteUserDialog open={inviteOpen} onOpenChange={setInviteOpen} />}
 
       <div className="space-y-4">
         {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
