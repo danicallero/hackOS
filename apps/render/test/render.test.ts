@@ -87,6 +87,11 @@ describe("renderCampaign", () => {
     ["an unknown field", { fields: { title: "a", sponsor: "b" } }, "has no field sponsor"],
     ["a missing required field", { fields: { title: "  " } }, "needs title"],
     ["an invalid format", { format: "banner" }, "format"],
+    [
+      "a field longer than the template allows",
+      { template: "announcement", fields: { headline: "a".repeat(91), dates: "12-14 March" } },
+      "fewer characters in headline (90)",
+    ],
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(
       { ...request, ...change },

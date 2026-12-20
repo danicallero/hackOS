@@ -111,6 +111,11 @@ export class BrandStage {
       .join("\n");
   }
 
+  /** What the composition uses so far, in the order it asked for it. */
+  sources(): string[] {
+    return [...this.staged.values()].map(({ source }) => describeSource(source));
+  }
+
   async copyTo(projectDir: string): Promise<UsedAsset[]> {
     await mkdir(join(projectDir, "assets"), { recursive: true });
     const used: UsedAsset[] = [];

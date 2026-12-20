@@ -93,6 +93,18 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
   if (missing.length > 0) {
     throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
   }
+  checkLengths(template, fields);
+}
+
+function checkLengths(template: CampaignTemplate, fields: Record<string, string>) {
+  const limits = template.fieldMaxLength ?? {};
+  const tooLong = Object.entries(fields)
+    .filter(([name, value]) => value.length > (limits[name] ?? Number.POSITIVE_INFINITY))
+    .map(([name]) => name);
+  if (tooLong.length > 0) {
+    const detail = tooLong.map((name) => `${name} (${limits[name]})`).join(", ");
+    throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`);
+  }
 }
 
 async function sha256Of(path: string): Promise<string> {

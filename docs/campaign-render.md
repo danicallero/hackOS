@@ -11,7 +11,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string; `brand-sheet` shows the whole library |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/cli.ts` | The command line |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
@@ -54,6 +54,33 @@ the files through `BrandStage`, which copies the ones a composition uses next to
 `index.html` and records the SHA-256 of each in the result. A template that uses art from
 the brand folder without `HACKOS_BRAND_DIR` stops with a message naming it.
 
+## Templates
+
+### `announcement`
+
+The registration or news piece: the cream HackUDC lockup, the text, and a scene with the
+Coruña galleries along the bottom, Emilia waving, a cloud and a flying gull.
+
+| Field | Required | Max | Shown as |
+|---|---|---|---|
+| `headline` | yes | 90 | Arvo title; past 28 characters it shrinks, down to 60 % at 90 |
+| `dates` | yes | 40 | First detail line |
+| `kicker` | no | 40 | Small capitals above the title |
+| `place` | no | 60 | Second detail line |
+| `cta` | no | 40 | Pill under the details (a web address, say) |
+
+A field over its maximum is refused before the engine starts, like an unknown one. The
+text is the request's, in its language; the template adds no copy of its own.
+
+- **Layout per format.** `x-landscape`, `screen` and `square` put the text in a left
+  column with Emilia beside it on the galleries; `instagram-post`, `story` and
+  `screen-vertical` put the text over the scene, and the two tall ones set it 25 % larger.
+  The text always stays inside the format's safe zone; only the scenery reaches the edges.
+- **8 seconds.** Logo and text come in during the first two, Emilia hops in and sways, and
+  the still is taken at 4 s. From 7.2 s text and Emilia fade out, and the cloud and the
+  gull only move in whole cycles, so the last frame matches the first and a screen can
+  loop the MP4.
+
 ## Running it
 
 Requirements: Node 22, FFmpeg and FFprobe on `PATH` (or `HYPERFRAMES_FFMPEG_PATH`) and a
@@ -68,11 +95,18 @@ pnpm --filter @hackos/render render \
   --out renders/story.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template announcement --format screen --locale es --output mp4 \
+  --field kicker="Inscripciones abiertas" --field headline="36 horas para construir lo que quieras" \
+  --field dates="12-14 de marzo de 2027" --field place="Facultad de Informática, A Coruña" \
+  --field cta=hackudc.com --out renders/announcement-screen.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
-invalid (unknown template or field, missing required field, wrong extension) or the engine
+invalid (unknown template or field, missing required field, a field longer than the template
+allows, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.
 
@@ -92,7 +126,8 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
-- The announcement and sponsor templates come in their own PRs; `sample` is a neutral
-  smoke test.
+- The sponsor template comes in its own PR; `sample` stays as a neutral smoke test.
+- A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
+  PRs; today the PNG is the still at 4 s.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a
   local folder.

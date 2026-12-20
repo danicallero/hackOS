@@ -25,6 +25,8 @@ export interface CampaignTemplate {
   stillAtSeconds: number;
   requiredFields: readonly string[];
   optionalFields: readonly string[];
+  /** Tighter than the request's 500 characters where the layout only fits so much text. */
+  fieldMaxLength?: Readonly<Record<string, number>>;
   compose(input: TemplateInput): string;
 }
 
