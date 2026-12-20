@@ -245,6 +245,8 @@ export default function ApplicationDetailPage() {
   }
 
   const w = form ? windowState(form, t) : null;
+  // The funnel summarises responses, so the form's own views go without it.
+  const responseView = tab !== "questions" && tab !== "settings";
   const views = (
     <UnderlineNav
       label={t("applicationWorkspaces")}
@@ -342,13 +344,13 @@ export default function ApplicationDetailPage() {
           />
         )}
 
-        {canStats && Boolean(statsError) && (
+        {canStats && responseView && Boolean(statsError) && (
           <ContextualError
             message={apiErrorText(statsError, t, t("couldNotLoadStatistics"))}
             onRetry={() => refetchStats()}
           />
         )}
-        {canStats && stats?.counts_by_status && <StatsStrip stats={stats} />}
+        {canStats && responseView && stats?.counts_by_status && <StatsStrip stats={stats} />}
 
         {applicationTabs.length > 0 && (
           <>
