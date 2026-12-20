@@ -111,7 +111,7 @@ export default function TvControlPage() {
 
   // Authenticated TV stream keeps every operator's control page in sync. The
   // public wall gets the same invalidation through its payload-free mirror.
-  const { connected } = useEventSource(domainScope(SSE_TOPICS.TV), {
+  const { connected, hasConnected } = useEventSource(domainScope(SSE_TOPICS.TV), {
     events: [EVENTS.TV_MODE_CHANGED, EVENTS.TV_CONFIG_CHANGED],
     onEvent: () => {
       void load();
@@ -205,7 +205,7 @@ export default function TvControlPage() {
       />
 
       <div className="flex flex-col gap-6">
-        <LiveBar className="flex-wrap" connected={connected}>
+        <LiveBar className="flex-wrap" connected={connected} hasConnected={hasConnected}>
           {current && (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}

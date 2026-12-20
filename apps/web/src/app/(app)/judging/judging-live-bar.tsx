@@ -88,9 +88,8 @@ export function JudgingRoomSelect({
 }
 
 /**
- * The room state and its one action (Resume while paused), then every rarer
- * action in one menu: practise, export (H40), View project, the review window
- * and Pause (H35).
+ * Demo mode and the room's pause/resume action stay visible; exports and view
+ * preferences are secondary (H35, H40).
  */
 export function JudgingHeaderActions({
   hasRoom,
@@ -131,13 +130,9 @@ export function JudgingHeaderActions({
   const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
   return (
     <>
-      {hasRoom && (
-        <StatusBadge tone={isPaused ? "warning" : "success"}>
-          {t(isPaused ? "roomStatePaused" : "roomStateActive")}
-        </StatusBadge>
-      )}
+      {hasRoom && isPaused && <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>}
       {!demo && (
-        <Button asChild variant="ghost">
+        <Button asChild variant="outline">
           <Link
             href="/judging/demo"
             onNavigate={(event) => {
@@ -147,8 +142,19 @@ export function JudgingHeaderActions({
               router.push(href);
             }}
           >
-            {t("judgingDemoOpen")}
+            {t("judgingDemoMode")}
           </Link>
+        </Button>
+      )}
+      {!demo && hasRoom && !isPaused && (
+        <Button
+          {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+          variant="outline"
+          disabled={pauseDisabled}
+          loading={busy === "pause"}
+          onClick={() => setConfirmPause(true)}
+        >
+          {t("pause")}
         </Button>
       )}
       <DropdownMenu>
@@ -195,18 +201,6 @@ export function JudgingHeaderActions({
               )}
             </>
           )}
-          {!isPaused && hasRoom && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                disabled={pauseDisabled}
-                onSelect={() => setConfirmPause(true)}
-              >
-                {t("pause")}
-              </DropdownMenuItem>
-            </>
-          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertModal
@@ -241,6 +235,7 @@ export function JudgingHeaderActions({
 export function JudgingLiveBar({
   trailing,
   connected,
+  hasConnected = true,
   progress,
   pace,
   challengeId,
@@ -249,6 +244,7 @@ export function JudgingLiveBar({
   /** Replaces the feed state at the line's end, such as the demo's controls. */
   trailing?: React.ReactNode;
   connected: boolean;
+  hasConnected?: boolean;
   progress: ChallengeProgress | null;
   pace: RoomPace | null;
   challengeId: number | null | undefined;
@@ -334,7 +330,7 @@ export function JudgingLiveBar({
           </span>
         )}
         <span className="ml-auto inline-flex flex-wrap items-center gap-x-4 gap-y-1">
-          {trailing ?? <ConnectionIndicator connected={connected} />}
+          {trailing ?? <ConnectionIndicator connected={connected} hasConnected={hasConnected} />}
         </span>
       </div>
       {/* The track is always mounted so figures arriving later do not grow the bar (H72). */}

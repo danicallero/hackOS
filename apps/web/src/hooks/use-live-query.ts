@@ -87,6 +87,7 @@ export function useLiveQuery<T>(
   /** True while the painted `data` is older than the last failed refetch. */
   stale: boolean;
   connected: boolean;
+  hasConnected: boolean;
   refetch: (trigger?: RealtimeRefetchTrigger) => void;
 } {
   const resourceKeyValue = JSON.stringify(requestedResourceKey);
@@ -268,7 +269,7 @@ export function useLiveQuery<T>(
     [scheduleRefetch],
   );
 
-  const { connected } = useEventSource(scope, {
+  const { connected, hasConnected } = useEventSource(scope, {
     events: eventNames,
     onEvent,
     enabled,
@@ -344,5 +345,5 @@ export function useLiveQuery<T>(
     [refetch, resourceKey],
   );
 
-  return { data, error, loading, stale, connected, refetch: refetchFresh };
+  return { data, error, loading, stale, connected, hasConnected, refetch: refetchFresh };
 }

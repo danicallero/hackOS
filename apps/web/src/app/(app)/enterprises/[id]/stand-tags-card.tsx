@@ -238,24 +238,10 @@ export function StandTagsCard({
         </>
       }
     >
-      {!scannable && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy !== null}
-            loading={busy === "scannable"}
-            onClick={() => void enableScanning()}
-          >
-            {t("standTurnOnScanning")}
-          </Button>
-        </div>
-      )}
       <SectionRecords
         query={{ data: tags, error: loadError, refetch: load }}
         failure={t("standTagsCouldNotLoad")}
-        empty={<EmptyState art="list" inline className="py-3" title={t("standTagsEmpty")} />}
+        empty={<EmptyState inline art="scanNfc" title={t("standTagsEmpty")} />}
       >
         {(rows) => (
           <RowList>
@@ -330,6 +316,20 @@ export function StandTagsCard({
           </RowList>
         )}
       </SectionRecords>
+      {!scannable && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
+          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null}
+            loading={busy === "scannable"}
+            onClick={() => void enableScanning()}
+          >
+            {t("standTurnOnScanning")}
+          </Button>
+        </div>
+      )}
       <LinkNfcDialog
         stand={linking}
         onOpenChange={(open) => {

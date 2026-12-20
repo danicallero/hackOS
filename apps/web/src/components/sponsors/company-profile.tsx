@@ -108,8 +108,31 @@ export function CompanyView({ company, context }: { company: Company; context: R
   const long = (description?.length ?? 0) > 280;
   const hasChallenges = company.challenges.length > 0;
   const hasRepresentatives = company.representatives.length > 0;
-  const hasMainContent = Boolean(description || hasChallenges || company.activities.length > 0);
+  const hasMainContent = hasChallenges || company.activities.length > 0;
   const showTwoColumns = hasMainContent && hasRepresentatives;
+  const about = description && (
+    <div className="space-y-1">
+      <p
+        className={
+          expanded || !long
+            ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
+            : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
+        }
+      >
+        {description}
+      </p>
+      {long && (
+        <Button
+          type="button"
+          variant="link"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? t("showLess") : t("more")}
+        </Button>
+      )}
+    </div>
+  );
 
   const representativesSection = hasRepresentatives ? (
     <PageSection prominent title={t("companyRepresentatives")}>
@@ -140,6 +163,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
         <CompanyRecordHeader
           company={company}
           context={context}
+          about={about}
           state={
             album.entry ? (
               <StatusBadge tone="success">
@@ -210,29 +234,6 @@ export function CompanyView({ company, context }: { company: Company; context: R
               onRetry={album.reload}
             />
           ) : null}
-          {description && (
-            <div className="space-y-1">
-              <p
-                className={
-                  expanded || !long
-                    ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
-                    : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
-                }
-              >
-                {description}
-              </p>
-              {long && (
-                <Button
-                  type="button"
-                  variant="link"
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((v) => !v)}
-                >
-                  {expanded ? t("showLess") : t("more")}
-                </Button>
-              )}
-            </div>
-          )}
           {hasChallenges && (
             <PageSection
               prominent

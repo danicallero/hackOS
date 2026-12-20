@@ -1,8 +1,10 @@
 # Queue operator console
 
 The **All rooms overview** tab in Queue operations is the room-first console for queue
-operators. It shows a card for each unpaused room, then answers the operational questions
-in order: which teams are in each waiting room, and which team is coming next?
+operators. Its live bar counts active rooms, teams at the door, and teams in
+judging queues. Active rooms and paused rooms are shown in separate groups; each room lane
+then answers two questions in order: who is waiting at the door, and which teams
+are next in the queue?
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
@@ -23,21 +25,18 @@ including the queue it serves when assigned.
 Judging shows **No judging rooms available** after a successful room lookup
 returns an empty list. A failed setup request shows its error.
 
-With every room paused, the tab says so with the number of distinct teams still
-in a queue and links to `/judging`, where a room is resumed (H35). With some
-rooms active and others paused, one line below the room cards names the paused
-rooms, gives the number of distinct teams still in their queues and links to
-`/judging`. Rooms start paused, so this keeps a room that was never opened from
-going unnoticed. With no paused room, the line does not appear.
+Paused rooms stay visible in their own group, including when every room starts
+paused. **Open judging desk** links to `/judging`, where an operator can resume
+the selected room (H35). With no paused rooms, that group and action are absent.
 
 Queue operators, queue administrators, panel judges and judges of the room's
 enterprise can pause and resume a room; the judging screen shows the control to
 exactly those people.
 
-Each room card contains the room name, its queue name, one numbered **Waiting
-room** list, and a single **Coming next** entry. Room state, location, waiting
-area counts, and queue positions are intentionally omitted because the
-operator is already looking at the active room's operational view.
+Each room lane contains the room name, its queue name, the **At the door**
+waiting list, and the numbered **Next in queue** list. The active/paused group
+provides room state, and the list headings show their counts. Location is
+intentionally omitted from this operational view.
 
 **Remind waiting room** stays visible on a called team row and repeats the
 original “come to room X and wait” notification without asking the team to
@@ -124,6 +123,10 @@ queue. It must be sized per room and per queue group, and must count distinct
 teams (`repo_id`), not people or challenge memberships. A project entered in
 several challenges of the same shared queue is still one team to call.
 
+For a shared queue, its optional door-buffer setting overrides the room limit
+for every room serving that queue. An empty setting leaves each room's own
+limit in effect.
+
 The operational rule is:
 
 - large or busy queue: keep **two teams** called and waiting at each active
@@ -136,8 +139,8 @@ The operational rule is:
 For an initial event-day policy, treat a queue with five or fewer eligible
 teams remaining as small and use a one-team door buffer. Above five, use two.
 This threshold is an operational starting point, not a domain invariant: it
-should be configurable or tuned from observed travel time, no-shows, and the
-average judging duration.
+can be tuned per shared queue from observed travel time, no-shows, and the
+average judging duration; rooms without a queue override keep their own limit.
 
 The trade-off is intentional. Two teams are the safer default because one
 team can be late or unavailable while the other remains ready. One team is
@@ -193,11 +196,12 @@ database connection and should be run during a quiet operational window.
 
 ## Judging panel layout and evaluation
 
-The top bar of `/judging` holds the room selector, the live numbers (scored,
-average time per team, estimated finish, judging close, pacing target and **Track
-timing**) and two icon actions: the layout toggle (View project) and
-pause/resume. It stays visible in both layouts. Below `md` the page title sits above
-it, beside the sidebar button.
+The top bar of `/judging` holds the room selector, live figures (scored,
+average time per team, estimated finish, judging close and pacing target),
+**Track timing**, **Demo mode**, and a direct **Pause** or **Resume** control.
+The **More actions** menu holds exports and view preferences, not room state.
+The bar stays visible in both layouts. Below `md` the page title sits above it,
+beside the sidebar button.
 
 While nobody is inside, the right column says what the room is waiting for:
 

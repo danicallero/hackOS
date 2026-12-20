@@ -65,7 +65,9 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
 ```
 
 - **`queue_groups`** — `enterprise_id`, `display_name`, `created_by`,
-  timestamps (with the standard `set_updated_at` trigger).
+  optional `max_in_waiting_area`, timestamps (with the standard
+  `set_updated_at` trigger). A shared queue override applies to each serving
+  room; `NULL` keeps each room's own limit.
 - **`queue_group_challenges`** — `(queue_group_id, challenge_id)`, primary key
   on the pair, **`UNIQUE` on `challenge_id` alone**. That unique is the hard
   invariant: a challenge belongs to at most one group, ever — either its own

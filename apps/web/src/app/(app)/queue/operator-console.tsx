@@ -8,7 +8,6 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
-import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,6 +39,7 @@ export function QueueOperatorConsole({
   rooms,
   canOperate,
   connected,
+  hasConnected = true,
   toolbar,
   above,
   onChanged,
@@ -47,6 +47,7 @@ export function QueueOperatorConsole({
   rooms: RoomView[];
   canOperate: boolean;
   connected: boolean;
+  hasConnected?: boolean;
   /** The console's own controls at the live bar's end: search, arrival hints. */
   toolbar?: React.ReactNode;
   /** Rendered between the live bar and the lanes, such as an open search. */
@@ -139,16 +140,8 @@ export function QueueOperatorConsole({
       <LiveBar
         className="flex-wrap"
         connected={connected}
-        action={
-          <>
-            {toolbar}
-            {pausedRooms.length > 0 && (
-              <Button variant="outline" asChild>
-                <Link href="/judging">{t("queueGoToRooms")}</Link>
-              </Button>
-            )}
-          </>
-        }
+        hasConnected={hasConnected}
+        action={toolbar}
       >
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
           {figures.map((figure) =>
@@ -170,19 +163,49 @@ export function QueueOperatorConsole({
         </div>
       </LiveBar>
       {above}
-      <div className="grid gap-x-8 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
-        {[...activeRooms, ...pausedRooms].map((room) => (
-          <RoomLane
-            key={room.room.id}
-            room={room}
-            matchingEntryIds={matchingEntryIds}
-            canOperate={canOperate}
-            busy={busy}
-            onAction={runAction}
-            t={t}
-          />
-        ))}
-      </div>
+      {activeRooms.length > 0 && (
+        <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
+          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+            {activeRooms.map((room) => (
+              <RoomLane
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+              />
+            ))}
+          </div>
+        </LaneSection>
+      )}
+      {pausedRooms.length > 0 && (
+        <LaneSection
+          title={t("roomStatePaused")}
+          count={pausedRooms.length}
+          headingLevel={2}
+          action={
+            <Button variant="outline" size="xs" asChild>
+              <Link href="/judging">{t("queueOpenJudgingDesk")}</Link>
+            </Button>
+          }
+        >
+          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+            {pausedRooms.map((room) => (
+              <RoomLane
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+              />
+            ))}
+          </div>
+        </LaneSection>
+      )}
     </div>
   );
 }
@@ -214,21 +237,18 @@ function RoomLane({
 
   return (
     <section data-room={room.room.id} aria-label={room.room.name} className="min-w-0">
-      <div className="flex h-12 items-start justify-between gap-3">
+      <div className="flex min-h-12 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base leading-6 font-semibold" title={room.room.name}>
+          <h3 className="truncate text-base leading-6 font-semibold" title={room.room.name}>
             {room.room.name}
-          </h2>
+          </h3>
           <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
             {queueName}
           </p>
         </div>
-        <StatusBadge tone={paused ? "warning" : "success"} className="shrink-0 text-sm leading-6">
-          {t(paused ? "roomStatePaused" : "roomStateActive")}
-        </StatusBadge>
       </div>
       <Lane className="mt-2">
-        <LaneSection title={t("judgingAtDoor")} count={called.length}>
+        <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
           <LaneRows
             entries={called}
             render={(entry) => (
@@ -243,7 +263,7 @@ function RoomLane({
             )}
           />
         </LaneSection>
-        <LaneSection title={t("judgingQueue")} count={queued.length}>
+        <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
           <LaneRows
             numbered
             entries={queued}

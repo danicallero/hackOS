@@ -1294,6 +1294,7 @@ Table queue_groups {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
+  max_in_waiting_area integer [note: 'Optional per-room called-team buffer for this queue; NULL uses each room\'s existing limit.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 

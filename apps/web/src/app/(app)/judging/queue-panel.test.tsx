@@ -1,10 +1,11 @@
 import { fireEvent } from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { QueueEntry, RoomView } from "@/lib/queue";
 import { judgingAnchorSelector } from "./judging-anchors";
-import { QueuePanel } from "./queue-panel";
+import { CalledEntryActions, QueuePanel } from "./queue-panel";
 
 const t = (key: string) => key;
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t }) }));
@@ -88,4 +89,36 @@ it("offers no call while the room is paused", () => {
   const { call } = render({ canOperate: true, canJudge: true }, false, true);
   expect(call?.disabled).toBe(true);
   expect(call?.title).toBe("roomIsPaused");
+});
+
+it("lets an operator remind a team to wait at the door again", async () => {
+  const called = { ...entry, status: "called" } as QueueEntry;
+  const onEntryAction = vi.fn();
+  act(() =>
+    root.render(
+      <CalledEntryActions
+        entry={called}
+        busy={null}
+        canJudge={false}
+        canOperate
+        canAdmin={false}
+        onEntryAction={onEntryAction}
+        onMoveToPosition={vi.fn()}
+      />,
+    ),
+  );
+  const more = container.querySelector<HTMLButtonElement>('button[aria-label="moreActions"]');
+  const user = userEvent.setup();
+  await act(async () => user.click(more as HTMLButtonElement));
+  const reminder = [...document.body.querySelectorAll('[role="menuitem"]')].find(
+    (item) => item.textContent === "queueRemindWaiting",
+  );
+  expect(reminder).not.toBeUndefined();
+  await act(async () => user.click(reminder as HTMLElement));
+  expect(onEntryAction).toHaveBeenCalledWith(
+    called,
+    "remind-waiting",
+    undefined,
+    "queueWaitingRoomReminderSent",
+  );
 });

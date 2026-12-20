@@ -4,10 +4,12 @@
 // edits everything, a representative only their own presentation fields.
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { Modal } from "@/components/common/modal";
+import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
+import { CompanyMark } from "@/components/common/company-mark";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
 import {
@@ -16,8 +18,9 @@ import {
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { asI18n } from "@/lib/challenges";
+import { asI18n, textForDisplay } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
+import { socialLinkText } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -31,12 +34,11 @@ import {
 import type { Enterprise } from "../shared";
 import { LogoFields } from "./logo-fields";
 
-export type EnterpriseDialogKind = "details" | "logo" | "publication";
+export type EnterpriseDialogKind = "details" | "logo";
 
 const TITLES: Record<EnterpriseDialogKind, MessageKey> = {
   details: "enterpriseDetailsTab",
   logo: "logoTitle",
-  publication: "publicationTitle",
 };
 
 function toFormValues(e: Enterprise): EnterpriseFormValues {
@@ -57,9 +59,17 @@ function toFormValues(e: Enterprise): EnterpriseFormValues {
 /** The fields a dialog owns: saving never sends, or is blocked by, another's. */
 function dialogKeys(kind: EnterpriseDialogKind, canManage: boolean) {
   if (kind === "logo") return ["logoUrl", "logoNegativeUrl"] as const;
-  if (kind === "publication") return ["visibility", "availableFrom"] as const;
   return canManage
-    ? (["website", "description", "name", "kind", "priority", "representativeLimit"] as const)
+    ? ([
+        "website",
+        "description",
+        "name",
+        "kind",
+        "priority",
+        "representativeLimit",
+        "visibility",
+        "availableFrom",
+      ] as const)
     : (["website", "description"] as const);
 }
 
@@ -133,13 +143,13 @@ export function EnterpriseDialog({
   }
 
   return (
-    <Modal
+    <SidePanelEditor
       open={open}
       onOpenChange={async (open) => {
         if (!open && !saving && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
       }}
       title={t(TITLES[kind])}
-      size={kind === "publication" ? "sm" : "lg"}
+      size="wide"
       footer={
         // Uploads and removals apply at once, so only a typed URL needs saving.
         kind !== "logo" || isDirty ? (
@@ -154,27 +164,83 @@ export function EnterpriseDialog({
           {kind === "details" && (
             <>
               <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
+              <EnterpriseProfilePreview form={form} />
               {canManage && (
-                <div className="grid items-start gap-5 sm:grid-cols-2">
-                  <EnterpriseKindPriorityFields form={form} />
-                  <EnterpriseRepresentativeLimitField form={form} />
-                </div>
+                <>
+                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                    <EnterpriseKindPriorityFields form={form} />
+                    <EnterpriseRepresentativeLimitField form={form} />
+                  </div>
+                  <PublicationFormFields
+                    id="enterprise-publication"
+                    form={form}
+                    scheduled={scheduled}
+                    setScheduled={setScheduled}
+                  />
+                </>
               )}
             </>
           )}
           {kind === "logo" && (
             <LogoFields form={form} enterprise={enterprise} onChanged={onSaved} />
           )}
-          {kind === "publication" && (
-            <PublicationFormFields
-              id="enterprise-publication"
-              form={form}
-              scheduled={scheduled}
-              setScheduled={setScheduled}
-            />
-          )}
         </form>
       </Form>
-    </Modal>
+    </SidePanelEditor>
+  );
+}
+
+function EnterpriseProfilePreview({ form }: { form: UseFormReturn<EnterpriseFormValues> }) {
+  const { t, language } = useLocale();
+  const name = useWatch({ control: form.control, name: "name" });
+  const website = useWatch({ control: form.control, name: "website" });
+  const logoUrl = useWatch({ control: form.control, name: "logoUrl" });
+  const logoNegativeUrl = useWatch({ control: form.control, name: "logoNegativeUrl" });
+  const description = useWatch({ control: form.control, name: "description" });
+  let websiteHref: string | null = null;
+  try {
+    const url = new URL(website);
+    if (url.protocol === "http:" || url.protocol === "https:") websiteHref = url.href;
+  } catch {
+    websiteHref = null;
+  }
+  const displayedDescription = textForDisplay(description, language).trim();
+
+  return (
+    <section className="space-y-3 rounded-surface border p-4">
+      <h3 className="type-subheading">{t("enterpriseProfilePreview")}</h3>
+      <div className="flex min-w-0 items-center gap-4">
+        <CompanyMark
+          name={name}
+          logoUrl={logoUrl || null}
+          logoNegativeUrl={logoNegativeUrl || null}
+          size="large"
+        />
+        <div className="min-w-0 space-y-1">
+          <h4 className="type-subheading wrap-anywhere">{name || t("name")}</h4>
+          {website &&
+            (websiteHref ? (
+              <div className="inline-flex min-w-0 items-center gap-1 text-sm wrap-anywhere">
+                <a
+                  href={websiteHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-foreground hover:underline"
+                >
+                  {socialLinkText(website)}
+                </a>
+                <ArrowSquareOutIcon aria-hidden="true" className="size-3.5" />
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm wrap-anywhere">{website}</p>
+            ))}
+        </div>
+      </div>
+      {displayedDescription && (
+        <p className="max-w-prose whitespace-pre-line text-sm text-pretty wrap-anywhere">
+          {displayedDescription}
+        </p>
+      )}
+    </section>
   );
 }

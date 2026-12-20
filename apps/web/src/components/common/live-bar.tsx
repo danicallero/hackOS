@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export function LiveBar({
   scope,
   connected,
+  hasConnected = true,
   children,
   action,
   className,
@@ -21,6 +22,8 @@ export function LiveBar({
   scope?: React.ReactNode;
   /** `undefined` when the page has no live feed to report. */
   connected?: boolean;
+  /** Avoid showing a reconnection state before the first successful connection. */
+  hasConnected?: boolean;
   /** Inline live figures. */
   children?: React.ReactNode;
   /** The state action (Pause / Resume, Show on screens). */
@@ -39,15 +42,22 @@ export function LiveBar({
     >
       {scope && <div className="min-w-0 sm:w-56">{scope}</div>}
       {children && <div className="min-w-0 flex-1">{children}</div>}
-      {connected !== undefined && <ConnectionIndicator connected={connected} />}
+      {connected !== undefined && hasConnected && <ConnectionIndicator connected={connected} />}
       {action && <div className="ml-auto flex shrink-0 items-center gap-2">{action}</div>}
     </div>
   );
 }
 
 /** A live feed's state: a steady green dot when connected, amber while it reconnects. */
-export function ConnectionIndicator({ connected }: { connected: boolean }) {
+export function ConnectionIndicator({
+  connected,
+  hasConnected = true,
+}: {
+  connected: boolean;
+  hasConnected?: boolean;
+}) {
   const { t } = useLocale();
+  if (!hasConnected) return null;
   return (
     <span
       role="status"
@@ -80,25 +90,28 @@ export function LaneSection({
   title,
   count,
   action,
+  headingLevel = 2,
   children,
   className,
   ...props
 }: {
   title: string;
   count?: React.ReactNode;
+  headingLevel?: 2 | 3 | 4;
   /** One control at the heading's end, such as a search toggle. */
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   "data-judging-anchor"?: string;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : headingLevel === 3 ? "h3" : "h4";
   return (
     <section {...props} className={cn("flex min-h-0 flex-col", className)}>
       <div className="flex h-10 items-center justify-between gap-3 border-b">
-        <h2 className="flex items-center gap-2 text-sm leading-5 font-semibold">
+        <Heading className="flex items-center gap-2 text-sm leading-5 font-semibold">
           {title}
           {count !== undefined && <CountChip>{count}</CountChip>}
-        </h2>
+        </Heading>
         {action}
       </div>
       {children}

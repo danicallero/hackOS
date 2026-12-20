@@ -36,10 +36,22 @@ function room(id: number, isPaused: boolean, waitingRepoIds: number[] = []): Roo
   };
 }
 
-function render(rooms: RoomView[]) {
+function render(
+  rooms: RoomView[],
+  connection: { connected: boolean; hasConnected: boolean } = {
+    connected: true,
+    hasConnected: true,
+  },
+) {
   act(() =>
     root.render(
-      <QueueOperatorConsole rooms={rooms} canOperate={false} connected onChanged={vi.fn()} />,
+      <QueueOperatorConsole
+        rooms={rooms}
+        canOperate={false}
+        connected={connection.connected}
+        hasConnected={connection.hasConnected}
+        onChanged={vi.fn()}
+      />,
     ),
   );
 }
@@ -53,10 +65,9 @@ it("keeps paused rooms on the board after the active ones, with a way to resume 
   render([room(2, true, [7, 8]), room(1, false), room(3, true, [9])]);
 
   expect(lanes()).toEqual(["Room 1", "Room 2", "Room 3"]);
-  expect(container.querySelector('section[data-room="2"]')?.textContent).toContain(
-    "roomStatePaused",
-  );
-  expect(container.querySelector('a[href="/judging"]')?.textContent).toBe("queueGoToRooms");
+  expect(container.textContent).toContain("roomStateActive");
+  expect(container.textContent).toContain("roomStatePaused");
+  expect(container.querySelector('a[href="/judging"]')?.textContent).toBe("queueOpenJudgingDesk");
 });
 
 it("counts active rooms and the teams queued across all rooms in the live bar (H29, H35)", () => {
@@ -81,4 +92,12 @@ it("draws no box around a room: lanes, not cards (T6)", () => {
 
   expect(container.querySelector('[data-slot="surface"]')).toBeNull();
   expect(container.querySelector('[data-slot="lane"]')).not.toBeNull();
+});
+
+it("does not announce reconnecting until the live feed has connected once", () => {
+  render([room(1, false)], { connected: false, hasConnected: false });
+  expect(container.querySelector('[role="status"]')).toBeNull();
+
+  render([room(1, false)], { connected: false, hasConnected: true });
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("liveReconnecting");
 });

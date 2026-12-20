@@ -251,6 +251,7 @@ export interface QueueGroup {
   enterpriseLogoUrl: string | null;
   enterpriseLogoNegativeUrl: string | null;
   displayName: string;
+  maxInWaitingArea: number | null;
   challenges: Array<{ id: number; title: string }>;
   rooms: Array<{ id: number; name: string }>;
   criteria: Question[] | null;
@@ -330,7 +331,7 @@ export const splitQueueGroup = (enterpriseId: number, queueGroupId: number) =>
 
 export const updateQueueGroup = (
   queueGroupId: number,
-  body: { displayName?: string; criteria?: Question[] },
+  body: { displayName?: string; criteria?: Question[]; maxInWaitingArea?: number | null },
 ) => api.patch<QueueGroup>(`/api/queue/groups/${queueGroupId}`, body);
 
 export const getAssignableRooms = (enterpriseId: number) =>

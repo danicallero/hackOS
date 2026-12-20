@@ -5,11 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-const stream = vi.hoisted(() => ({ onEvent: undefined as undefined | ((e: unknown) => void) }));
+const stream = vi.hoisted(() => ({
+  onEvent: undefined as undefined | ((e: unknown) => void),
+  connected: true,
+  hasConnected: true,
+}));
 vi.mock("./use-event-source", () => ({
   useEventSource: (_scope: string, opts: { onEvent: (e: unknown) => void }) => {
     stream.onEvent = opts.onEvent;
-    return { connected: true };
+    return { connected: stream.connected, hasConnected: stream.hasConnected };
   },
 }));
 
@@ -56,6 +60,8 @@ describe("useLiveQuery stale data (#1012)", () => {
     vi.useFakeTimers();
     resetServerStateForTests();
     fetcher.mockReset();
+    stream.connected = true;
+    stream.hasConnected = true;
     container = document.createElement("div");
     root = createRoot(container);
   });
@@ -109,5 +115,25 @@ describe("useLiveQuery stale data (#1012)", () => {
     expect(result.data).toBeNull();
     expect(result.error).toBeInstanceOf(ApiError);
     expect(result.stale).toBe(false);
+  });
+
+  it("exposes whether the stream has connected before", async () => {
+    stream.connected = false;
+    stream.hasConnected = false;
+    fetcher.mockResolvedValueOnce({ n: 1 });
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    await settle();
+    expect(result.connected).toBe(false);
+    expect(result.hasConnected).toBe(false);
+
+    stream.connected = false;
+    stream.hasConnected = true;
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    expect(result.connected).toBe(false);
+    expect(result.hasConnected).toBe(true);
   });
 });

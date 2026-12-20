@@ -35,12 +35,17 @@ const TAB_ANCHORS: Record<string, string> = {
   stand: "enterprise-tags",
 };
 
-function useOldTabLinks(loaded: boolean, canManage: boolean, openDetails: () => void) {
+function useOldTabLinks(
+  loaded: boolean,
+  canManage: boolean,
+  openDetails: () => void,
+  enabled = true,
+) {
   const router = useRouter();
   const tab = useSearchParams().get("tab");
   const handled = useRef(false);
   useEffect(() => {
-    if (!loaded || !tab || handled.current) return;
+    if (!enabled || !loaded || !tab || handled.current) return;
     handled.current = true;
     if (tab === "invitations" && canManage) {
       router.replace("/users?view=invites");
@@ -55,13 +60,21 @@ function useOldTabLinks(loaded: boolean, canManage: boolean, openDetails: () => 
     const url = new URL(window.location.href);
     url.searchParams.delete("tab");
     window.history.replaceState(window.history.state, "", url);
-  }, [loaded, tab, canManage, openDetails, router]);
+  }, [enabled, loaded, tab, canManage, openDetails, router]);
 }
 
-export default function EnterpriseDetailPage() {
+export default function EnterpriseDetailPage({
+  enterpriseId,
+  embedded = false,
+  backHref,
+}: {
+  enterpriseId?: number;
+  embedded?: boolean;
+  backHref?: string;
+} = {}) {
   const { t } = useLocale();
   const params = useParams<{ id: string }>();
-  const id = Number(params.id);
+  const id = enterpriseId ?? Number(params.id);
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [dialog, setDialog] = useState<EnterpriseDialogKind | null>(null);
   const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
@@ -84,10 +97,17 @@ export default function EnterpriseDetailPage() {
   const notFound = !validId || isNotFoundError(shownError);
   const errorMsg = shownError ? apiErrorText(shownError, t, t("couldNotLoadEnterprise")) : "";
   const [openDetails] = useState(() => () => setDialog("details"));
-  useOldTabLinks(Boolean(enterprise), canManage, openDetails);
+  useOldTabLinks(Boolean(enterprise), canManage, openDetails, !embedded);
 
   if (validId && !shownError && !enterprise) {
-    return <SkeletonRecord />;
+    return (
+      <>
+        {embedded && backHref && (
+          <BackLink href={backHref} label={t("companies")} useOrigin={false} />
+        )}
+        <SkeletonRecord />
+      </>
+    );
   }
 
   if (!validId || shownError || !enterprise) {
@@ -95,15 +115,26 @@ export default function EnterpriseDetailPage() {
       const transient =
         !(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500;
       return (
-        <ContextualError
-          message={errorMsg || t("couldNotLoadEnterprise")}
-          onRetry={transient ? () => refetch() : undefined}
-        />
+        <>
+          {embedded && backHref && (
+            <BackLink href={backHref} label={t("companies")} useOrigin={false} />
+          )}
+          <ContextualError
+            message={errorMsg || t("couldNotLoadEnterprise")}
+            onRetry={transient ? () => refetch() : undefined}
+          />
+        </>
       );
     }
     return (
       <div className="space-y-6">
-        <BackLink href="/enterprises" label={t("enterprises")} />
+        {(!embedded || backHref) && (
+          <BackLink
+            href={backHref ?? "/enterprises"}
+            label={embedded ? t("companies") : t("enterprises")}
+            useOrigin={!embedded}
+          />
+        )}
         <EmptyState
           art="warning"
           title={t("enterpriseNotFoundTitle")}
@@ -113,44 +144,26 @@ export default function EnterpriseDetailPage() {
     );
   }
 
+  const record = (
+    <EnterpriseRecord
+      enterprise={enterprise}
+      canManage={canManage}
+      stale={stale}
+      refetch={refetch}
+      setDialog={setDialog}
+      embedded={embedded}
+      backHref={backHref}
+      backLabel={t("companies")}
+    />
+  );
+
   return (
     <>
-      <PageLayout>
-        <HeroBackdrop
-          ambient={companyAmbient({
-            logoUrl: enterprise.logo_url,
-            logoNegativeUrl: enterprise.logo_negative_url,
-          })}
-          className="space-y-(--page-section-gap)"
-        >
-          <EnterpriseHeader enterprise={enterprise} canManage={canManage} onEdit={setDialog} />
-          {stale && <StaleDataNotice onRetry={() => refetch()} />}
-          <EnterpriseAbout enterprise={enterprise} onEdit={setDialog} />
-        </HeroBackdrop>
-        <div className="relative z-raised">
-          <EnterpriseOverview
-            enterprise={enterprise}
-            canManage={canManage}
-            members={
-              <MembersCard
-                enterpriseId={enterprise.id}
-                canManage={canManage}
-                representativeLimit={enterprise.representative_limit}
-              />
-            }
-            tags={
-              canManage ? (
-                <StandTagsCard
-                  enterpriseId={enterprise.id}
-                  enterpriseName={enterprise.name}
-                  scannable={enterprise.stand_scannable}
-                  onScannableChange={() => refetch()}
-                />
-              ) : undefined
-            }
-          />
-        </div>
-      </PageLayout>
+      {embedded ? (
+        <div className="space-y-(--page-section-gap)">{record}</div>
+      ) : (
+        <PageLayout>{record}</PageLayout>
+      )}
       {displayedDialog && (
         <EnterpriseDialog
           key={dialogKey}
@@ -162,6 +175,74 @@ export default function EnterpriseDetailPage() {
           onSaved={() => refetch()}
         />
       )}
+    </>
+  );
+}
+
+function EnterpriseRecord({
+  enterprise,
+  canManage,
+  stale,
+  refetch,
+  setDialog,
+  embedded,
+  backHref,
+  backLabel,
+}: {
+  enterprise: Enterprise;
+  canManage: boolean;
+  stale: boolean;
+  refetch: () => void;
+  setDialog: (kind: EnterpriseDialogKind | null) => void;
+  embedded: boolean;
+  backHref?: string;
+  backLabel: string;
+}) {
+  return (
+    <>
+      <HeroBackdrop
+        ambient={companyAmbient({
+          logoUrl: enterprise.logo_url,
+          logoNegativeUrl: enterprise.logo_negative_url,
+        })}
+        className="space-y-(--page-section-gap)"
+      >
+        <EnterpriseHeader
+          enterprise={enterprise}
+          canManage={canManage}
+          onEdit={setDialog}
+          headingLevel={embedded ? 2 : 1}
+          backHref={backHref}
+          backLabel={backLabel}
+          embedded={embedded}
+          about={<EnterpriseAbout enterprise={enterprise} />}
+        />
+        {stale && <StaleDataNotice onRetry={() => refetch()} />}
+      </HeroBackdrop>
+      <div className="relative z-raised">
+        <EnterpriseOverview
+          enterprise={enterprise}
+          canManage={canManage}
+          onEdit={() => setDialog("details")}
+          members={
+            <MembersCard
+              enterpriseId={enterprise.id}
+              canManage={canManage}
+              representativeLimit={enterprise.representative_limit}
+            />
+          }
+          tags={
+            canManage ? (
+              <StandTagsCard
+                enterpriseId={enterprise.id}
+                enterpriseName={enterprise.name}
+                scannable={enterprise.stand_scannable}
+                onScannableChange={() => refetch()}
+              />
+            ) : undefined
+          }
+        />
+      </div>
     </>
   );
 }

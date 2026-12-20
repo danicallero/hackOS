@@ -442,7 +442,7 @@ Controls deliberately lacking hover behavior, including touch-only surfaces.
 Status: active
 Scope: module:web
 Source: user-correction
-Date: 2026-11-04
+Date: 2026-12-20
 
 ### Trigger
 Building or applying a shared page/surface pattern across web routes.
@@ -464,6 +464,8 @@ contract, and use established Phosphor icons only where they identify a useful a
 state or content distinction. Do not decorate a form with an isolated symbol
 or repeat an obvious heading with an icon; accessible hiding does not make
 a visually redundant icon useful.
+When revising an existing section, check the section action and empty-state
+contracts before adding control rows or replacing a shared state component.
 When reusing public landing content inside the app, omit sections already owned
 by sibling routes and exercise their links in both session states; shared data
 does not justify duplicate destinations or sending signed-in users out of the shell.
