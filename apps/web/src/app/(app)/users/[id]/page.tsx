@@ -30,7 +30,7 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { LANGS, languageName, pickText, useLocale } from "@/lib/i18n";
+import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import type { UserDetail } from "@/lib/types";
@@ -86,30 +86,27 @@ function PresenceState({ inside }: { inside: boolean | null }) {
   );
 }
 
-/** H22: what the desk checks before handing over a badge. */
-function AccreditationProperties({ card }: { card: AccreditationLookup }) {
-  const { t } = useLocale();
-  return (
-    <>
-      <Property label={t("badge")}>
-        {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
-      </Property>
-      <Property label={t("eventAccessProperty")}>
-        {card.hasEventAccess ? (
-          t("booleanYes")
-        ) : (
-          <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
-        )}
-      </Property>
-      <Property label={t("confirmedSpotProperty")}>
-        {card.confirmed ? (
-          t("booleanYes")
-        ) : (
-          <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
-        )}
-      </Property>
-    </>
-  );
+/** H22: what the desk checks before handing over a badge, as separate panel rows. */
+function accreditationProperties(card: AccreditationLookup, t: Translate) {
+  return [
+    <Property key="badge" label={t("badge")}>
+      {card.currentBadge && <span className="font-mono">{card.currentBadge}</span>}
+    </Property>,
+    <Property key="access" label={t("eventAccessProperty")}>
+      {card.hasEventAccess ? (
+        t("booleanYes")
+      ) : (
+        <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>
+      )}
+    </Property>,
+    <Property key="confirmed" label={t("confirmedSpotProperty")}>
+      {card.confirmed ? (
+        t("booleanYes")
+      ) : (
+        <StatusBadge tone="warning">{t("notConfirmed")}</StatusBadge>
+      )}
+    </Property>,
+  ];
 }
 
 function AttendanceView({ userId, user }: { userId: number; user?: UserDetail }) {
@@ -248,7 +245,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       }
       aside={
         <PropertyList title={t("profileDetails")}>
-          {card && <AccreditationProperties card={card} />}
+          {card && accreditationProperties(card, t)}
           <SelectProperty
             label={t("shirtSize")}
             value={user.shirtSize}
@@ -349,7 +346,7 @@ function AttendanceRecord({
       aside={
         card.data ? (
           <PropertyList title={t("profileDetails")}>
-            <AccreditationProperties card={card.data} />
+            {accreditationProperties(card.data, t)}
             <Property label={t("dniLabel")}>{card.data.dni}</Property>
             <Property label={t("shirtSize")}>{card.data.shirtSize}</Property>
             <Property label={t("foodLabel")}>
