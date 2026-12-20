@@ -22,7 +22,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters, reading width |
 | **T2 Record** | One person, company, project, challenge, role, form | way back + title + one state → key facts line → `UnderlineNav` → main column (max 760) + `PropertyList` panel (300, sticky) |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
-| **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once |
+| **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
 | **T6 Live console** | Judging desk, rooms overview, TV control | sticky `LiveBar` (scope + connection) → lanes |
 | **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
