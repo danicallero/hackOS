@@ -177,9 +177,8 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     },
     {
       name: "open / onOpenChange",
-      type: "controlled (required)",
+      type: "controlled",
       description: "dsPropSidePanelOpenOnopenchange",
-      required: true,
     },
     { name: "footer", type: "ReactNode", description: "dsPropSidePanelFooter" },
     { name: "description / icon", type: "string / Icon", description: "dsPropSidePanelHeader" },
@@ -369,6 +368,7 @@ export const SKELETON_DOC: ComponentDoc = {
       name: "SkeletonIdentity avatar / lines, SkeletonTile avatar",
       type: "string (the real avatar's size classes) / 2 | 3",
       description: "dsPropSkeletonIdentity",
+      required: true,
     },
     {
       name: "SkeletonRegion delayed",
@@ -438,8 +438,13 @@ export const TOAST_DOC: ComponentDoc = {
   props: [
     {
       name: "toast.success / info / error",
-      type: "(title, options?) => void",
+      type: "(title, options?) => string",
       description: "dsPropToastToastSuccessInfoError",
+    },
+    {
+      name: "toast.warning / loading / promise / dismiss",
+      type: "functions",
+      description: "dsPropToastOther",
     },
     { name: "options.description", type: "string", description: "dsPropToastOptionsDescription" },
     { name: "options.action", type: "{ label, onClick }", description: "dsPropToastOptionsAction" },
@@ -516,6 +521,7 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
       name: "PageRow href / leading / trailing",
       type: "string | null / ReactNode",
       description: "dsPropPageRowSlots",
+      required: true,
     },
     {
       name: "PageRow compact / live / prominent",

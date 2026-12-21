@@ -120,6 +120,12 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
       required: true,
     },
     { name: "compact", type: "boolean", default: "false", description: "dsPropCompanyMarkCompact" },
+    {
+      name: "size",
+      type: '"default" | "large"',
+      default: '"default"',
+      description: "dsPropCompanyMarkSize",
+    },
   ],
   related: ["user-avatar"],
 };
@@ -209,8 +215,8 @@ export const ROW_ACTIONS_DOC: ComponentDoc = {
       description: "dsPropRowActionsActions",
       required: true,
     },
-    { name: "inline", type: "boolean", description: "dsPropRowActionsInline" },
-    { name: "destructive", type: "boolean", description: "dsPropRowActionsDestructive" },
+    { name: "actions[].inline", type: "boolean", description: "dsPropRowActionsInline" },
+    { name: "actions[].destructive", type: "boolean", description: "dsPropRowActionsDestructive" },
     { name: "menuLabel", type: "string", description: "dsPropRowActionsMenuLabel" },
     {
       name: "revealOnRowHover",
@@ -271,7 +277,11 @@ export const TABLE_ADD_ROW_DOC: ComponentDoc = {
       description: "dsPropTableAddRowDraft",
       required: true,
     },
-    { name: "saving / ready", type: "boolean", description: "dsPropTableAddRowSaving" },
+    {
+      name: "TableDraftRow saving / ready",
+      type: "boolean",
+      description: "dsPropTableAddRowSaving",
+    },
   ],
   related: ["row-actions", "empty-state"],
 };

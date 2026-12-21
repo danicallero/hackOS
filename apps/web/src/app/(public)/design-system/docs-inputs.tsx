@@ -173,6 +173,19 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
       description: "dsPropDateTimeInputNull",
     },
     { name: "min / max", type: "string", description: "dsPropDateTimeInputRange" },
+    {
+      name: "size",
+      type: '"default" | "lg"',
+      default: '"default"',
+      description: "dsPropDateTimeInputSize",
+    },
+    {
+      name: "clearable / onClear",
+      type: "boolean / () => void",
+      description: "dsPropDateTimeInputClear",
+    },
+    { name: "suggestedDate", type: "string", description: "dsPropDateTimeInputSuggested" },
+    { name: "disabled", type: "boolean", description: "dsPropDateTimeInputDisabled" },
   ],
   related: ["input", "timezone-picker"],
 };
@@ -347,7 +360,12 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
   ),
   props: [
     { name: "label", type: "ReactNode", description: "dsPropRadioGroupLabel", required: true },
-    { name: "value", type: "string | number | null", description: "dsPropRadioGroupValue" },
+    {
+      name: "value",
+      type: "string | number | null",
+      description: "dsPropRadioGroupValue",
+      required: true,
+    },
     {
       name: "onValueChange",
       type: "(value) => void",
@@ -361,6 +379,18 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
       description: "dsPropRadioGroupVariant",
     },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    {
+      name: "layout",
+      type: '"stack" | "inline" | "grid"',
+      default: '"stack"',
+      description: "dsPropRadioGroupLayout",
+    },
+    {
+      name: "showLabel",
+      type: "boolean",
+      default: "false",
+      description: "dsPropRadioGroupShowLabel",
+    },
   ],
   related: ["choice-card", "segmented-control"],
 };

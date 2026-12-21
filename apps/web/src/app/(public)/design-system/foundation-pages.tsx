@@ -16,83 +16,116 @@ interface ColorRow {
   bg: string;
 }
 
-const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly ColorRow[] }[] = [
-  {
-    id: "surfaces",
-    title: "designSystemColorSurfaces",
-    rows: [
-      { token: "--surface-canvas", bg: "bg-surface-canvas" },
-      { token: "--surface-1", bg: "bg-surface-1" },
-      { token: "--surface-2", bg: "bg-surface-2" },
-      { token: "--surface-overlay", bg: "bg-surface-overlay" },
-      { token: "--surface-inset", bg: "bg-surface-inset" },
-      { token: "--background", bg: "bg-background" },
-      { token: "--foreground", bg: "bg-foreground" },
-      { token: "--card", bg: "bg-card" },
-      { token: "--popover", bg: "bg-popover" },
-      { token: "--muted", bg: "bg-muted" },
-      { token: "--secondary", bg: "bg-secondary" },
-      { token: "--accent", bg: "bg-accent" },
-      { token: "--hackos-shell", bg: "bg-shell" },
-      { token: "--sidebar", bg: "bg-sidebar" },
-    ],
-  },
-  {
-    id: "actions",
-    title: "designSystemColorActions",
-    rows: [
-      { token: "--primary", bg: "bg-primary" },
-      { token: "--primary-foreground", bg: "bg-primary-foreground" },
-      { token: "--destructive", bg: "bg-destructive" },
-      { token: "--border", bg: "bg-border" },
-      { token: "--input", bg: "bg-input" },
-      { token: "--ring", bg: "bg-ring" },
-    ],
-  },
-  {
-    id: "status",
-    title: "designSystemColorStatus",
-    rows: [
-      { token: "--success", bg: "bg-success" },
-      { token: "--warning", bg: "bg-warning" },
-      { token: "--info", bg: "bg-info" },
-      { token: "--destructive", bg: "bg-destructive" },
-    ],
-  },
-  {
-    id: "charts",
-    title: "designSystemColorCharts",
-    rows: [
-      { token: "--chart-1", bg: "bg-chart-1" },
-      { token: "--chart-2", bg: "bg-chart-2" },
-      { token: "--chart-3", bg: "bg-chart-3" },
-      { token: "--chart-4", bg: "bg-chart-4" },
-      { token: "--chart-5", bg: "bg-chart-5" },
-    ],
-  },
-  {
-    id: "schedule",
-    title: "designSystemColorSchedule",
-    rows: [
-      { token: "--schedule-activity", bg: "bg-schedule-activity" },
-      { token: "--schedule-meal", bg: "bg-schedule-meal" },
-      { token: "--schedule-games", bg: "bg-schedule-games" },
-      { token: "--schedule-workshop", bg: "bg-schedule-workshop" },
-      { token: "--schedule-talk", bg: "bg-schedule-talk" },
-      { token: "--schedule-ceremony", bg: "bg-schedule-ceremony" },
-      { token: "--schedule-deadline", bg: "bg-schedule-deadline" },
-      { token: "--schedule-other", bg: "bg-schedule-other" },
-    ],
-  },
-  {
-    id: "scrim",
-    title: "designSystemColorScrim",
-    rows: [
-      { token: "--scrim", bg: "bg-scrim" },
-      { token: "--on-scrim", bg: "bg-scrim text-on-scrim" },
-    ],
-  },
-];
+export const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly ColorRow[] }[] =
+  [
+    {
+      id: "surfaces",
+      title: "designSystemColorSurfaces",
+      rows: [
+        { token: "--surface-canvas", bg: "bg-surface-canvas" },
+        { token: "--surface-1", bg: "bg-surface-1" },
+        { token: "--surface-2", bg: "bg-surface-2" },
+        { token: "--surface-overlay", bg: "bg-surface-overlay" },
+        { token: "--surface-inset", bg: "bg-surface-inset" },
+        { token: "--background", bg: "bg-background" },
+        { token: "--foreground", bg: "bg-foreground" },
+        { token: "--card", bg: "bg-card" },
+        { token: "--popover", bg: "bg-popover" },
+        { token: "--muted", bg: "bg-muted" },
+        { token: "--secondary", bg: "bg-secondary" },
+        { token: "--accent", bg: "bg-accent" },
+        { token: "--hackos-shell", bg: "bg-shell" },
+        { token: "--sidebar", bg: "bg-sidebar" },
+        { token: "--card-foreground", bg: "bg-card-foreground" },
+        { token: "--popover-foreground", bg: "bg-popover-foreground" },
+        { token: "--secondary-foreground", bg: "bg-secondary-foreground" },
+        { token: "--muted-foreground", bg: "bg-muted-foreground" },
+        { token: "--accent-foreground", bg: "bg-accent-foreground" },
+        { token: "--field-foreground", bg: "bg-(--field-foreground)" },
+        { token: "--hero-default", bg: "bg-(--hero-default)" },
+      ],
+    },
+    {
+      id: "actions",
+      title: "designSystemColorActions",
+      rows: [
+        { token: "--primary", bg: "bg-primary" },
+        { token: "--primary-foreground", bg: "bg-primary-foreground" },
+        { token: "--destructive", bg: "bg-destructive" },
+        { token: "--destructive-foreground", bg: "bg-destructive-foreground" },
+        { token: "--border", bg: "bg-border" },
+        { token: "--input", bg: "bg-input" },
+        { token: "--ring", bg: "bg-ring" },
+      ],
+    },
+    {
+      id: "status",
+      title: "designSystemColorStatus",
+      rows: [
+        { token: "--success", bg: "bg-success" },
+        { token: "--warning", bg: "bg-warning" },
+        { token: "--info", bg: "bg-info" },
+        { token: "--success-foreground", bg: "bg-success-foreground" },
+        { token: "--warning-foreground", bg: "bg-warning-foreground" },
+        { token: "--destructive", bg: "bg-destructive" },
+      ],
+    },
+    {
+      id: "charts",
+      title: "designSystemColorCharts",
+      rows: [
+        { token: "--chart-1", bg: "bg-chart-1" },
+        { token: "--chart-2", bg: "bg-chart-2" },
+        { token: "--chart-3", bg: "bg-chart-3" },
+        { token: "--chart-4", bg: "bg-chart-4" },
+        { token: "--chart-5", bg: "bg-chart-5" },
+      ],
+    },
+    {
+      id: "schedule",
+      title: "designSystemColorSchedule",
+      rows: [
+        { token: "--schedule-activity", bg: "bg-schedule-activity" },
+        { token: "--schedule-meal", bg: "bg-schedule-meal" },
+        { token: "--schedule-games", bg: "bg-schedule-games" },
+        { token: "--schedule-workshop", bg: "bg-schedule-workshop" },
+        { token: "--schedule-talk", bg: "bg-schedule-talk" },
+        { token: "--schedule-ceremony", bg: "bg-schedule-ceremony" },
+        { token: "--schedule-deadline", bg: "bg-schedule-deadline" },
+        { token: "--schedule-other", bg: "bg-schedule-other" },
+      ],
+    },
+    {
+      id: "sidebar",
+      title: "designSystemColorSidebar",
+      rows: [
+        { token: "--sidebar-foreground", bg: "bg-sidebar-foreground" },
+        { token: "--sidebar-primary", bg: "bg-sidebar-primary" },
+        { token: "--sidebar-primary-foreground", bg: "bg-sidebar-primary-foreground" },
+        { token: "--sidebar-accent", bg: "bg-sidebar-accent" },
+        { token: "--sidebar-accent-foreground", bg: "bg-sidebar-accent-foreground" },
+        { token: "--sidebar-border", bg: "bg-sidebar-border" },
+        { token: "--sidebar-ring", bg: "bg-sidebar-ring" },
+      ],
+    },
+    {
+      id: "print",
+      title: "designSystemColorPrint",
+      rows: [
+        { token: "--print", bg: "bg-print" },
+        { token: "--print-dark", bg: "bg-print-dark" },
+        { token: "--print-ink", bg: "bg-print-ink" },
+      ],
+    },
+    {
+      id: "scrim",
+      title: "designSystemColorScrim",
+      rows: [
+        { token: "--scrim", bg: "bg-scrim" },
+        { token: "--on-scrim", bg: "bg-scrim text-on-scrim" },
+      ],
+    },
+  ];
 
 /** Section ids and headings of each foundation page, for the "On this page" list. */
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
@@ -113,6 +146,7 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
   motion: [
     { id: "duration", title: "designSystemMotionDuration" },
     { id: "easing", title: "designSystemMotionEasing" },
+    { id: "venue-screens", title: "designSystemMotionVenue" },
   ],
   "empty-art": [{ id: "empty-art", title: "designSystemArtTitle" }],
 };
@@ -136,7 +170,7 @@ function ColorTable({ rows }: { rows: readonly ColorRow[] }) {
                 <Sample className={`${SAMPLE_BOX} ${row.bg}`} prop={prop} dark={dark} />
               </TableCell>
             ))}
-            <NameCells token={row.token} utility={row.bg.split(" ")[0]} />
+            <NameCells token={row.token} utility={row.bg.split(" ").at(-1) ?? row.bg} />
           </TableRow>
         );
       })}
@@ -163,23 +197,30 @@ interface SizeRow {
   axis: "width" | "height";
 }
 
-const RHYTHM: readonly SizeRow[] = [
+export const RHYTHM: readonly SizeRow[] = [
   { token: "--space-related", utility: "gap-(--space-related)", axis: "width" },
   { token: "--space-within-section", utility: "gap-(--space-within-section)", axis: "width" },
   { token: "--page-section-gap", utility: "gap-(--page-section-gap)", axis: "width" },
 ];
 
-const CONTROLS: readonly SizeRow[] = [
+export const CONTROLS: readonly SizeRow[] = [
   { token: "--control-height-inline", utility: "h-control-xs", axis: "height" },
   { token: "--control-height-default", utility: "h-control", axis: "height" },
   { token: "--control-height-prominent", utility: "h-control-lg", axis: "height" },
   { token: "--target-min", utility: "size-(--target-min)", axis: "height" },
   { token: "--target-touch", utility: "size-(--target-touch)", axis: "height" },
+  {
+    token: "--control-height-textarea",
+    utility: "min-h-(--control-height-textarea)",
+    axis: "height",
+  },
+  { token: "--shell-trigger-room", utility: "pl-(--shell-trigger-room)", axis: "width" },
 ];
 
-const WIDTHS: readonly SizeRow[] = [
+export const WIDTHS: readonly SizeRow[] = [
   { token: "--page-width-content", utility: "max-w-(--page-width-content)", axis: "width" },
   { token: "--page-width-reading", utility: "max-w-(--page-width-reading)", axis: "width" },
+  { token: "--page-width-record", utility: "max-w-(--page-width-record)", axis: "width" },
   { token: "--editor-width", utility: "w-(--editor-width)", axis: "width" },
   { token: "--editor-width-wide", utility: "w-(--editor-width-wide)", axis: "width" },
   { token: "--editor-width-expanded", utility: "w-(--editor-width-expanded)", axis: "width" },
@@ -234,12 +275,13 @@ export function SpacingPage() {
   );
 }
 
-const RADII = [
+export const RADII = [
   ["--radius-control", "rounded-control"],
   ["--radius-surface", "rounded-surface"],
   ["--radius-overlay", "rounded-overlay"],
   ["--radius-frame", "rounded-frame"],
   ["--radius-button", "rounded-button"],
+  ["--radius-mark", "rounded-mark"],
 ] as const;
 
 export function RadiusPage() {
@@ -261,7 +303,7 @@ export function RadiusPage() {
   );
 }
 
-const SHADOWS = [
+export const SHADOWS = [
   ["--shadow-floating", "shadow-floating", "shadow-floating"],
   ["--shadow-overlay", "shadow-overlay", "shadow-overlay"],
 ] as const;
@@ -288,13 +330,16 @@ export function ShadowPage() {
   );
 }
 
-const LAYERS = [
+export const LAYERS = [
   ["z-raised", "relative z-raised"],
   ["z-sticky", "relative z-sticky"],
   ["z-pinned", "relative z-pinned"],
   ["z-nav", "relative z-nav"],
   ["z-overlay", "relative z-overlay"],
   ["z-docked", "relative z-docked"],
+  ["z-composer", "relative z-composer"],
+  ["z-drag", "relative z-drag"],
+  ["z-toast", "relative z-(--z-toast)"],
 ] as const;
 
 export function ZIndexPage() {
@@ -311,7 +356,10 @@ export function ZIndexPage() {
                 className={`${sample} inline-flex h-8 min-w-12 items-center justify-center rounded-control border bg-card text-xs`}
               />
             </TableCell>
-            <NameCells token={`--${utility}`} utility={utility} />
+            <NameCells
+              token={`--${utility}`}
+              utility={utility === "z-toast" ? "z-(--z-toast)" : utility}
+            />
           </TableRow>
         ))}
       </TokenTable>
@@ -319,7 +367,7 @@ export function ZIndexPage() {
   );
 }
 
-const TYPES = [
+export const TYPES = [
   "type-page-title",
   "type-section-title",
   "type-subheading",
@@ -407,13 +455,39 @@ export function OpacityPage() {
             <NameCells token={`/${step}`} utility={utility} />
           </TableRow>
         ))}
+        <TableRow>
+          <TableCell>
+            <Sample
+              prop="opacity"
+              className="h-8 w-16 rounded-control bg-foreground opacity-(--button-disabled-opacity)"
+            />
+          </TableCell>
+          <NameCells
+            token="--button-disabled-opacity"
+            utility="opacity-(--button-disabled-opacity)"
+          />
+        </TableRow>
       </TokenTable>
     </DocSection>
   );
 }
 
-const DURATIONS = ["--motion-instant", "--motion-fast", "--motion-base", "--motion-slow"] as const;
-const EASINGS = ["--ease-out", "--ease-in", "--ease-move"] as const;
+export const DURATIONS = [
+  "--motion-instant",
+  "--motion-fast",
+  "--motion-base",
+  "--motion-slow",
+] as const;
+export const EASINGS = ["--ease-out", "--ease-in", "--ease-move"] as const;
+export const VENUE_MOTION = [
+  "--tv-motion-enter",
+  "--tv-motion-update",
+  "--tv-motion-move",
+  "--tv-motion-scene",
+  "--tv-motion-attention",
+  "--tv-ease-out",
+  "--tv-ease-in-out",
+] as const;
 
 function RawRow({
   token,
@@ -472,12 +546,21 @@ export function MotionPage() {
       </DocSection>
       <DocSection id="easing" title="designSystemMotionEasing">
         <TokenTable
-          columns={["designSystemColValue", "designSystemColToken", "designSystemColPreview"]}
+          columns={["designSystemColValue", "designSystemColToken", "designSystemColUtility"]}
         >
           {EASINGS.map((token) => (
             <RawRow key={token} token={token} utility={`ease-(${token})`}>
               <EasingTrack easing={token} />
             </RawRow>
+          ))}
+        </TokenTable>
+      </DocSection>
+      <DocSection id="venue-screens" title="designSystemMotionVenue">
+        <TokenTable
+          columns={["designSystemColValue", "designSystemColToken", "designSystemColUtility"]}
+        >
+          {VENUE_MOTION.map((token) => (
+            <RawRow key={token} token={token} utility={`var(${token})`} />
           ))}
         </TokenTable>
       </DocSection>
