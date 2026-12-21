@@ -114,5 +114,12 @@ requests opened with how many were merged. Only activity inside the hacking
 window counts (`hacking_starts_at`/`hacking_ends_at`, else the event window).
 Fixture projects are excluded. Select it on `/tv/control` as **GitHub activity**.
 
+`GET /api/tv/pulse` (same access and cache) feeds the pulse view: `totals`
+(commits, pull requests, merged, active teams), 24 equal `buckets` across the
+window (the last 24 hours in hourly buckets when the window is open), each with
+its commits, pull requests, merged pull requests (by `merged_at`) and distinct
+active projects, which draw the mini charts under the live screen's figures. It applies the ranking's filters and carries only the member name
+or bare login, the team name and timestamps: no emails, SHAs, ids or URLs.
+
 Not covered: line counts, squashed-merge author attribution beyond GitHub's own
 login, and anti-gaming checks for empty or bulk commits.

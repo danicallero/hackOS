@@ -21,7 +21,7 @@ vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
-vi.mock("@/components/common/brand", () => ({ Brand: () => <span /> }));
+vi.mock("@/components/common/brand", () => ({ EventLockup: () => <span /> }));
 vi.mock("./connections-graph", () => ({
   ConnectionsGraph: ({ nodes, edges }: { nodes: unknown[]; edges: unknown[] }) => (
     <div data-testid="graph" data-nodes={nodes.length} data-edges={edges.length} />

@@ -1,6 +1,5 @@
 "use client";
 
-import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   PublicAnnouncement,
@@ -8,24 +7,31 @@ import type {
   PublicSponsor,
 } from "@/components/public/public-types";
 import { EventPhaseDisplay, EventTimer, useEventPhase } from "@/components/public/timer";
-import { useElementSize } from "@/hooks/use-element-size";
 import { useNow } from "@/hooks/use-now";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
-import {
-  bestSponsorColumns,
-  type LiveScreenConfig,
-  resolveTimer,
-  type TvVenueConfig,
-  upcomingWindow,
-} from "@/lib/tv";
+import { type LiveScreenConfig, resolveTimer, type TvVenueConfig, upcomingWindow } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { announcementContent } from "./announcement-content";
+import { ConnectionsCanvas, useTvConnections } from "./connections-view";
+import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { MarqueeText } from "./marquee-text";
 import { SponsorMark } from "./sponsor-mark";
+import {
+  KpiTile,
+  ProjectRanking,
+  PulseBlock,
+  seriesOf,
+  TV_TONE,
+  TvBlock,
+  TvLabel,
+  useTvGithub,
+  useTvPulse,
+} from "./tv-blocks";
 import { TvHeader, TvScreen } from "./tv-screen";
 import { WifiQr } from "./wifi-qr";
+
+export { EmbeddedAnnouncement };
 
 /**
  * The everyday screen (H42): one view combining the countdown, what's coming
@@ -43,75 +49,7 @@ import { WifiQr } from "./wifi-qr";
 const SCHEDULE_ROW_MIN_EM = 3.6;
 const SCHEDULE_ROW_MAX_EM = 5.5;
 
-/** Matches the `gap-[0.75em]` on the sponsor grid at the 1x scale it is measured against. */
-const SPONSOR_GAP_PX = 12;
 const SCHEDULE_TICK_MS = 20_000;
-
-/**
- * How much of the hacking window is gone, 0..1 — null when the window isn't
- * configured or the countdown is pointing somewhere else entirely.
- */
-function hackingProgress(event: PublicEvent | null, now: number): number | null {
-  const start = event?.hackingStartsAt ? new Date(event.hackingStartsAt).getTime() : null;
-  const end = event?.hackingEndsAt ? new Date(event.hackingEndsAt).getTime() : null;
-  if (start === null || end === null || end <= start) return null;
-  return Math.min(1, Math.max(0, (now - start) / (end - start)));
-}
-
-function Countdown({
-  config,
-  event,
-  showProgress,
-}: {
-  config: LiveScreenConfig;
-  event: PublicEvent | null;
-  showProgress: boolean;
-}) {
-  const { t } = useLocale();
-  const phase = useEventPhase(event);
-  const resolved = resolveTimer(config, event);
-  const now = useNow(30_000);
-  const progress = showProgress ? hackingProgress(event, now) : null;
-
-  // Not `leading-none`: the frame clips overflow, and a line box exactly as
-  // tall as the glyphs shaves anything with a descender or accent.
-  const timeClassName = "block font-mono text-[8em] leading-[1.05] font-semibold tabular-nums";
-  const labelClassName = "text-muted-foreground max-w-full text-[1.25em] font-medium text-balance";
-
-  return (
-    <div className="flex min-w-0 flex-col items-center justify-center gap-[0.5em] text-center">
-      {resolved.kind === "fixed" ? (
-        <>
-          <p className={labelClassName}>{resolved.label ?? t("timeRemaining")}</p>
-          <EventTimer endsAt={resolved.endsAt} className={timeClassName} />
-        </>
-      ) : (
-        <EventPhaseDisplay
-          phase={phase}
-          className={timeClassName}
-          labelClassName={labelClassName}
-        />
-      )}
-      {/* The digits say how long is left; the bar says how far in we are —
-          legible in the half-second someone glances up from a laptop. */}
-      {progress !== null && (
-        <div
-          className="bg-muted mt-[0.5em] h-[0.35em] w-[75%] overflow-hidden rounded-full"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-          aria-label={t("hackingWindow")}
-        >
-          <div
-            className="bg-primary h-full rounded-full transition-[width] duration-(--motion-base) ease-(--ease-out)"
-            style={{ width: `${progress * 100}%` }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function ScheduleBlock({
   schedule,
@@ -156,17 +94,15 @@ export function ScheduleBlock({
   );
 
   const format = useMemo(
-    () => eventDateFormat(language, "weekdayClock", timezone),
+    () => eventDateFormat(language, "weekdayClock24", timezone),
     [language, timezone],
   );
 
   return (
     <section className={cn("flex min-h-0 flex-col gap-[0.75em]", grow && "flex-1")}>
-      {showHeading && (
-        <h2 className="text-muted-foreground shrink-0 text-[1em] font-medium">{t("schedule")}</h2>
-      )}
+      {showHeading && <TvLabel className="shrink-0">{t("schedule")}</TvLabel>}
       {ordered.length === 0 ? (
-        <p className="text-muted-foreground text-[1.5em]">{t("scheduleEmptyDesc")}</p>
+        <p className="text-[1.5em] opacity-70">{t("scheduleEmptyDesc")}</p>
       ) : (
         <div
           ref={viewportRef}
@@ -187,11 +123,11 @@ export function ScheduleBlock({
                   key={item.id}
                   style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
                   className={cn(
-                    "flex items-center gap-[1em] rounded-[0.4em] border-b px-[0.6em] transition-opacity duration-(--motion-base)",
+                    "border-(--brand-ink)/20 flex items-center gap-[1em] border-b px-[0.6em] transition-opacity duration-(--motion-base)",
                     done && "opacity-30",
                     // What's happening next is the one row anyone is looking
                     // for: it gets the accent, everything else stays quiet.
-                    isNext && "border-primary/30 bg-primary/5 border-l-[0.25em] border-l-primary",
+                    isNext && `${TV_TONE.yellow} border-(--brand-ink) border-[0.14em]`,
                   )}
                 >
                   {/* Sized by its own content, never a fixed box: a clipped
@@ -200,7 +136,7 @@ export function ScheduleBlock({
                     dateTime={item.startsAt}
                     className={cn(
                       "shrink-0 whitespace-nowrap text-[1.25em] tabular-nums",
-                      isNext ? "font-semibold" : "text-muted-foreground",
+                      isNext ? "font-bold" : "opacity-70",
                     )}
                   >
                     {format.format(new Date(item.startsAt))}
@@ -214,7 +150,7 @@ export function ScheduleBlock({
                     <MarqueeText text={item.title} />
                   </span>
                   {item.location && (
-                    <span className="text-muted-foreground max-w-[10em] shrink-0 text-[1.1em]">
+                    <span className="max-w-[10em] shrink-0 text-[1.1em] opacity-70">
                       <MarqueeText text={item.location} />
                     </span>
                   )}
@@ -228,95 +164,146 @@ export function ScheduleBlock({
   );
 }
 
-function SponsorsBlock({
-  sponsors,
-  portrait,
-  compact,
-}: {
-  sponsors: PublicSponsor[];
-  portrait: boolean;
-  compact: boolean;
-}) {
-  // Hooks before the empty-list bail-out: sponsors arrive from a fetch, so
-  // this component legitimately renders empty first and populated after.
-  const { ref, width, height } = useElementSize<HTMLUListElement>();
-  const columns = bestSponsorColumns({
-    count: sponsors.length,
-    width,
-    height,
-    gap: SPONSOR_GAP_PX,
-    maxColumns: portrait ? 5 : 3,
-  });
-  if (sponsors.length === 0) return null;
-  return (
-    <section className="flex min-h-0 flex-1 flex-col">
-      {/* Tiles stay logo-shaped and take the fewest columns that still fit the
-          block, so the same six sponsors read as bigger marks on a bigger
-          screen instead of the same small ones with more empty space. */}
-      <ul
-        ref={ref}
-        className="grid min-h-0 flex-1 content-center gap-[0.75em]"
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-      >
-        {sponsors.map((sponsor) => (
-          <li
-            key={sponsor.enterpriseId}
-            className={cn(
-              "bg-muted/40 flex aspect-3/2 items-center justify-center overflow-hidden rounded-[0.6em]",
-              compact ? "p-[0.65em]" : "p-[0.9em]",
-            )}
-          >
-            <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+/** Share of the hacking window already gone, null when there is no window to measure. */
+function hackingProgress(event: PublicEvent | null, now: number): number | null {
+  const start = event?.hackingStartsAt ? Date.parse(event.hackingStartsAt) : null;
+  const end = event?.hackingEndsAt ? Date.parse(event.hackingEndsAt) : null;
+  if (start === null || end === null || end <= start) return null;
+  return Math.min(1, Math.max(0, (now - start) / (end - start)));
 }
 
-/** A compact, always-readable integrated notice. The full-screen variant is
- * selected by the display shell before any mode renders; this one deliberately
- * lives inside each view so it never covers operational content. */
-export function EmbeddedAnnouncement({
-  announcement,
-  compact = false,
-}: {
-  announcement: PublicAnnouncement;
-  compact?: boolean;
-}) {
-  const { language } = useLocale();
-  const content = announcementContent(announcement, language);
+const SEGMENTS = 24;
+
+const SEGMENT_SIZE = "0.8em";
+
+/**
+ * Squares that fill as the window passes. The red one is a separate marker: it
+ * slides to the next square with an arc and then keeps bobbing, so the wall
+ * shows time moving even between jumps.
+ */
+function SegmentBar({ progress, label }: { progress: number; label: string }) {
+  const current = Math.min(SEGMENTS - 1, Math.floor(progress * SEGMENTS));
   return (
-    <article
-      className={cn(
-        "border-primary/30 bg-primary/5 min-w-0 rounded-[0.6em] border-l-[0.3em] p-[0.9em]",
-        compact && "p-[0.7em]",
-      )}
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={Math.round(progress * 100)}
+      className="relative flex shrink-0 justify-between px-[2em] pt-[0.75em] pb-[0.7em]"
     >
-      <h2 className={cn("text-[1.2em] font-semibold text-balance", compact && "text-[1.05em]")}>
-        <MarqueeText text={content.title} />
-      </h2>
-      {content.body && (
-        <p
+      {Array.from({ length: SEGMENTS }, (_, index) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed positional segments.
+          key={index}
           className={cn(
-            "text-muted-foreground mt-[0.25em] text-[0.95em]",
-            compact && "text-[0.85em]",
+            "size-[0.8em] shrink-0 transition-colors duration-(--tv-motion-update) ease-(--tv-ease-in-out)",
+            index < current && "bg-(--brand-ink)",
+            index > current && "bg-(--brand-ink)/20",
           )}
-        >
-          <MarqueeText text={content.body} />
-        </p>
-      )}
-    </article>
+        />
+      ))}
+      <span
+        className="pointer-events-none absolute bottom-[0.7em] block size-[0.8em] transition-[left] duration-(--tv-motion-move) ease-(--tv-ease-in-out)"
+        style={{
+          left: `calc(2em + (100% - 4em - ${SEGMENT_SIZE}) * ${current / (SEGMENTS - 1)})`,
+        }}
+      >
+        <span key={current} className="block size-full motion-safe:animate-[tv-hop_900ms_ease-out]">
+          <span className="block size-full bg-(--brand-red) motion-safe:animate-[tv-bob_1100ms_linear_900ms_infinite]" />
+        </span>
+      </span>
+    </div>
   );
 }
 
-/** One credential line: a fixed-width label box, then the value. The label box
- * never shrinks, so the value can never be printed over it. */
-function WifiRow({ label, children }: { label: string; children: React.ReactNode }) {
+/**
+ * The hacking countdown, living in the top bar: the label small above the
+ * digits and a progress bar along the bottom edge of the block.
+ */
+function CountdownHeader({
+  config,
+  event,
+}: {
+  config: LiveScreenConfig;
+  event: PublicEvent | null;
+}) {
+  const { t } = useLocale();
+  const phase = useEventPhase(event);
+  const resolved = resolveTimer(config, event);
+  const now = useNow(30_000);
+  const showProgress = config.timer.target === "auto" || config.timer.target === "hackingEndsAt";
+  const progress =
+    showProgress && phase.kind !== "hacking-starts-in" ? hackingProgress(event, now) : null;
+  const label =
+    resolved.kind === "fixed"
+      ? (resolved.label ?? t("timeRemaining"))
+      : phase.kind === "none" || phase.kind === "hacking-remaining"
+        ? t("timeRemaining")
+        : phase.label;
+  const digits = "block font-display text-[3em] leading-[1.1] font-bold";
   return (
-    <div className="flex items-baseline gap-[1em]">
-      <dt className="text-muted-foreground w-[7em] shrink-0 text-[0.95em] font-medium">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
+    <div className="flex min-w-[34em] flex-col">
+      <div className="flex flex-1 items-end justify-between gap-[1.5em] px-[2em] pt-[0.6em] pb-0">
+        <p className="font-display text-[1.5em] font-bold whitespace-nowrap">{label}</p>
+        {resolved.kind === "fixed" ? (
+          <EventTimer endsAt={resolved.endsAt} className={digits} fixedCells />
+        ) : phase.kind === "none" ? (
+          <EventTimer endsAt={null} className={digits} fixedCells />
+        ) : (
+          <EventPhaseDisplay phase={phase} className={digits} labelClassName="sr-only" fixedCells />
+        )}
+      </div>
+      {progress !== null && <SegmentBar progress={progress} label={t("hackingWindow")} />}
+    </div>
+  );
+}
+
+/** Pixels per second the sponsor strip travels, in em so it scales with the wall. */
+const TICKER_EM_PER_SECOND = 2.5;
+const TICKER_ITEM_EM = 13;
+/** Enough copies per half that the strip always covers a wide wall, whatever the sponsor count. */
+const TICKER_MIN_ITEMS = 12;
+
+/** Sponsor logos on an ink strip, all drawn solid white, passing continuously. */
+function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
+  const { t } = useLocale();
+  if (sponsors.length === 0) return null;
+  const repeats = Math.max(1, Math.ceil(TICKER_MIN_ITEMS / sponsors.length));
+  const half = Array.from({ length: repeats }, (_, copy) => copy).flatMap((copy) =>
+    sponsors.map((sponsor) => ({ sponsor, key: `${sponsor.enterpriseId}-${copy}` })),
+  );
+  const seconds = (half.length * TICKER_ITEM_EM) / TICKER_EM_PER_SECOND;
+  const row = (suffix: string) =>
+    half.map(({ sponsor, key }) => (
+      <li
+        key={`${key}-${suffix}`}
+        aria-hidden={suffix === "b" ? true : undefined}
+        className="flex h-[3.2em] w-[10em] shrink-0 items-center justify-center"
+      >
+        <SponsorMark
+          sponsor={sponsor}
+          className="max-h-full max-w-full object-contain brightness-0 invert"
+        />
+      </li>
+    ));
+  return (
+    <div className={cn(TV_TONE.ink, "flex min-w-0 flex-1 items-stretch")}>
+      <h2
+        className={cn(
+          TV_TONE.yellow,
+          "font-display flex shrink-0 items-center px-[1.5em] text-[1.4em] font-bold",
+        )}
+      >
+        {t("sponsors")}
+      </h2>
+      <div className="relative flex min-w-0 flex-1 items-center overflow-hidden py-[0.9em]">
+        <ul
+          className="flex w-max gap-[3em] px-[1.5em] motion-safe:animate-[tv-ticker_1s_linear_infinite]"
+          style={{ animationDuration: `${seconds}s` }}
+        >
+          {row("a")}
+          {row("b")}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -324,41 +311,40 @@ function WifiRow({ label, children }: { label: string; children: React.ReactNode
 function WifiBlock({
   venue,
   showPassword,
-  showQr,
 }: {
   venue: TvVenueConfig | null;
   showPassword: boolean;
-  showQr: boolean;
 }) {
-  const { t } = useLocale();
   const wifi = venue?.wifi;
   if (!wifi) return null;
   return (
-    <div className="flex min-w-0 items-center gap-[1.25em]">
-      {showQr ? (
-        <WifiQr wifi={wifi} size="5em" className="shrink-0 p-[0.45em]" />
-      ) : (
-        <WifiHighIcon className="size-[1.75em] shrink-0" aria-hidden="true" />
-      )}
-      {/* Network above password, values aligned on a fixed label column — the
-          value is what someone is copying off the wall. Deliberately rows of
-          two boxes rather than grid tracks: an auto/fr track squeezed below
-          its content overlaps the label with the value instead of wrapping,
-          and a label the value is printed on top of is worse than one that
-          runs a little wide. */}
-      <dl className="flex min-w-0 flex-col gap-[0.2em]">
-        <WifiRow label={t("networkLabel")}>
-          <span className="text-[1.5em] font-semibold whitespace-nowrap">{wifi.ssid}</span>
-        </WifiRow>
+    <div
+      className={cn(TV_TONE.ink, "flex shrink-0 items-stretch gap-[1.5em] px-[1.8em] py-[0.7em]")}
+    >
+      {/* Network on top, password below, the join code in the corner: the
+          credentials are the one thing every attendee needs from the wall. */}
+      <div className="flex min-w-0 flex-col justify-between gap-[0.4em]">
+        <p className="text-[1.75em] font-bold whitespace-nowrap">{wifi.ssid}</p>
         {showPassword && wifi.password && (
-          <WifiRow label={t("password")}>
-            <span className="font-mono text-[1.5em] font-semibold whitespace-nowrap">
-              {wifi.password}
-            </span>
-          </WifiRow>
+          <p className="font-mono text-[1.75em] font-bold whitespace-nowrap">{wifi.password}</p>
         )}
-      </dl>
+      </div>
+      <WifiQr wifi={wifi} size="6em" className="shrink-0 self-end p-[0.4em]" />
     </div>
+  );
+}
+
+/** The graph in a dark block of its own: it paints a flat canvas whatever the theme. */
+function GraphPanel({ invalidation }: { invalidation: number }) {
+  const { data } = useTvConnections(invalidation);
+  if (!data || data.nodes.length === 0) return null;
+  return (
+    <TvBlock
+      tone="ink"
+      className="dark relative min-h-0 flex-[3] overflow-hidden border-b-[0.14em] border-(--brand-ink)"
+    >
+      <ConnectionsCanvas data={data} />
+    </TvBlock>
   );
 }
 
@@ -369,6 +355,7 @@ export function LiveScreen({
   sponsors,
   venue,
   announcement,
+  invalidation = 0,
   fill = false,
 }: {
   config: LiveScreenConfig;
@@ -377,65 +364,110 @@ export function LiveScreen({
   sponsors: PublicSponsor[];
   venue: TvVenueConfig | null;
   announcement?: PublicAnnouncement;
+  /** Bumped by the public TV stream; refreshes the pulse, the ranking and the graph. */
+  invalidation?: number;
   /** See `TvScreen`'s `fill` prop — used by the TV control page's draft preview. */
   fill?: boolean;
 }) {
+  const { t, language } = useLocale();
+  const pulse = useTvPulse(invalidation);
+  const github = useTvGithub(invalidation);
   const showWifi = config.wifi.show && Boolean(venue?.wifi);
+  const buckets = pulse?.buckets ?? [];
+  const totals = pulse?.totals ?? { commits: 0, pullRequests: 0, merged: 0, activeTeams: 0 };
+  const rule = "border-(--brand-ink)";
+  const cell = "border-r-[0.14em] border-(--brand-ink)";
   return (
     <TvScreen fill={fill}>
       {({ portrait }) => (
         <>
-          <TvHeader eventName={event.name} />
-          <div
-            className={cn(
-              "flex min-h-0 flex-1 gap-[2em] p-[2.5em]",
-              portrait ? "flex-col" : "flex-row",
-            )}
-          >
-            <div className="flex min-h-0 flex-1 flex-col gap-[2.75em]">
-              {config.timer.show && (
-                <Countdown
-                  config={config}
-                  event={event}
-                  showProgress={
-                    config.timer.target === "auto" || config.timer.target === "hackingEndsAt"
-                  }
-                />
-              )}
-              {config.schedule.show && (
-                <ScheduleBlock
-                  schedule={schedule}
-                  visible={config.schedule.upcoming}
-                  timezone={event.timezone}
-                  grow={!portrait || !config.sponsors.show}
-                />
-              )}
-            </div>
-            {(config.sponsors.show || announcement) && (
-              <aside
+          <TvHeader eventName={event.name}>
+            {config.timer.show && <CountdownHeader config={config} event={event} />}
+          </TvHeader>
+          <div className={cn("flex min-h-0 flex-1", portrait ? "flex-col" : "flex-row")}>
+            <div className="flex min-h-0 min-w-0 flex-[3] flex-col">
+              <div
                 className={cn(
-                  "flex min-h-0 flex-col gap-[1em]",
-                  portrait ? "w-full flex-1" : "w-[26%] shrink-0 border-l pl-[2em]",
+                  "grid shrink-0 border-b-[0.14em]",
+                  rule,
+                  portrait ? "grid-cols-2" : "grid-cols-4",
                 )}
               >
-                {config.sponsors.show && (
-                  <SponsorsBlock
-                    sponsors={sponsors}
-                    portrait={portrait}
-                    compact={Boolean(announcement)}
+                <KpiTile
+                  tone="blue"
+                  label={t("githubCommits")}
+                  value={totals.commits}
+                  series={seriesOf(buckets, "commits")}
+                  className={cell}
+                />
+                <KpiTile
+                  tone="red"
+                  label={t("githubPullRequests")}
+                  value={totals.pullRequests}
+                  series={seriesOf(buckets, "pullRequests")}
+                  className={cell}
+                />
+                <KpiTile
+                  tone="ink"
+                  label={t("tvMergedPullRequests")}
+                  value={totals.merged}
+                  series={seriesOf(buckets, "merged")}
+                  className={cell}
+                />
+                <KpiTile
+                  tone="cream"
+                  label={t("tvActiveTeams")}
+                  value={totals.activeTeams}
+                  series={seriesOf(buckets, "projects")}
+                />
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col">
+                <GraphPanel invalidation={invalidation} />
+                <TvBlock tone="cream" className="min-h-[13em] flex-[1]">
+                  <PulseBlock
+                    buckets={buckets}
+                    title={t("tvPulseTitle")}
+                    legend={t("tvPulseLegend")}
+                    language={language}
+                    timezone={event.timezone}
                   />
+                </TvBlock>
+              </div>
+            </div>
+            <aside
+              className={cn(
+                "flex min-h-0 flex-col",
+                portrait ? "flex-1 border-t-[0.14em]" : "w-[32%] shrink-0 border-l-[0.14em]",
+                rule,
+              )}
+            >
+              <TvBlock tone="ink" className="shrink-0 px-[1.5em] py-[0.7em]">
+                <h2 className="font-display text-[1.75em] font-bold">{t("tvTopProjects")}</h2>
+              </TvBlock>
+              <TvBlock tone="cream" className={cn("min-h-0 flex-1 border-b-[0.14em]", rule)}>
+                {github && github.projects.length > 0 ? (
+                  <ProjectRanking rows={github.projects} limit={3} />
+                ) : (
+                  <p className="p-[1.5em] text-[1.4em]">{t("githubNoActivity")}</p>
                 )}
-                {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
-              </aside>
-            )}
+              </TvBlock>
+              {config.schedule.show && (
+                <TvBlock tone="cream" className="flex min-h-0 flex-[1.3] flex-col p-[1.5em]">
+                  <ScheduleBlock
+                    schedule={schedule}
+                    visible={Math.min(config.schedule.upcoming, 3)}
+                    timezone={event.timezone}
+                    grow
+                  />
+                </TvBlock>
+              )}
+              {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
+            </aside>
           </div>
-          {showWifi && (
-            <footer className="shrink-0 border-t px-[2.5em] py-[1em]">
-              <WifiBlock
-                venue={venue}
-                showPassword={config.wifi.showPassword}
-                showQr={config.wifi.showQr}
-              />
+          {(config.sponsors.show || showWifi) && (
+            <footer className={cn("flex shrink-0 items-stretch border-t-[0.14em]", rule)}>
+              {config.sponsors.show && <SponsorStrip sponsors={sponsors} />}
+              {showWifi && <WifiBlock venue={venue} showPassword={config.wifi.showPassword} />}
             </footer>
           )}
         </>

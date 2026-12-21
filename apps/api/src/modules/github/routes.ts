@@ -40,6 +40,7 @@ import {
   saveUserAuthorization,
   selectableRepos,
   teamActivity,
+  tvPulse,
   unlinkAccount,
   unlinkRepo,
 } from "./service.js";
@@ -393,10 +394,23 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Read the GitHub activity ranking",
         description:
-          "Top committers and pull-request authors, per person and per project team, counted inside the hacking window. Shared cache, 15 s.",
+          "Projects and people ranked by commits inside the hacking window; every row also carries its pull requests and how many were merged. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "github", 15, leaderboard),
+  );
+
+  r.get(
+    "/api/tv/pulse",
+    {
+      ...routeAccessOption({ kind: "public", anonymousCategory: "public-tv" }),
+      schema: {
+        summary: "Read the GitHub activity pulse",
+        description:
+          "Commit and pull-request totals, a 24-bucket timeline across the hacking window (the last 24 hours in hourly buckets when the window is open) and the 10 latest events with author name and team, for the TV. No emails, SHAs or repository URLs. Shared cache, 15 s.",
+      },
+    },
+    () => sharedCache("tv", "pulse", 15, tvPulse),
   );
 }
 

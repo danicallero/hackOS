@@ -843,3 +843,50 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: none;
   }
 }
+
+/* TV sponsor strip: the list is rendered twice, so sliding by half its width loops seamlessly. */
+@keyframes tv-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* TV: a block that just changed is washed in cream and fades back, so a glance catches what moved. */
+@keyframes tv-wash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tv-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.4em);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes tv-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  40% {
+    transform: translateY(-0.3em);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.8, 0.3);
+  }
+}

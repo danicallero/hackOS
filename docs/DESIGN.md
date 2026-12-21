@@ -1503,6 +1503,14 @@ Venue screens (`apps/web/src/app/(public)/tv/`) are read-only, unattended, and
 viewed from across a room. Full behavior in [`tv-screens.md`](./tv-screens.md);
 the rules that bind UI work:
 
+- **Brand blocks.** Flat blocks in the HackUDC palette, one boundary drawn once.
+  Yellow means "now" (countdown, current agenda item, who is at the door), red is
+  the single live accent, blue names a queue, cream carries the section name.
+  No rounding, no shadows (the TV mark and charts excepted).
+- **Fixed digits.** Arvo has no tabular figures: numbers that change use
+  `FixedDigits`. The TV clock is 24 h.
+- **Marquee, never ellipsis.** Overflowing names use `MarqueeText`: rest, one
+  eased lap, rest, each text on its own phase. Static labels stay outside it.
 - **Never scroll the page.** `TvScreen` is `h-dvh` with `overflow-hidden`.
   Content that doesn't fit must shrink, window, or marquee — never rely on a
   scrollbar nobody can reach.

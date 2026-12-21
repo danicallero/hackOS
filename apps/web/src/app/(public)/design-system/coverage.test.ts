@@ -9,6 +9,7 @@ const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
+  FixedDigits: "TV-only fixed-width digit cells; shown by the TV screens in the TV docs",
   AppShell: "authenticated shell: wraps every page, shown whole by the patterns",
   AuthGuard: "redirect gate with no markup of its own",
   MaintenanceGate: "swaps the whole app for the maintenance screen",

@@ -294,12 +294,14 @@ describe("GitHub webhook and ranking", () => {
     const res = await server.inject({ method: "GET", url: "/api/tv/github" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.commits.people).toEqual([
-      { name: "ada", count: 2 },
-      { name: "bob", count: 1 },
+    expect(body.people).toEqual([
+      { name: "ada", commits: 2, pullRequests: 0, merged: 0 },
+      { name: "bob", commits: 1, pullRequests: 1, merged: 1 },
     ]);
-    expect(body.commits.teams[0]).toEqual({ name: "Team A", count: 2 });
-    expect(body.pullRequests.teams).toEqual([{ name: "Team B", count: 1, merged: 1 }]);
+    expect(body.projects).toEqual([
+      { name: "Team A", commits: 2, pullRequests: 0, merged: 0 },
+      { name: "Team B", commits: 1, pullRequests: 1, merged: 1 },
+    ]);
   });
 });
 
@@ -391,7 +393,7 @@ describe("account link", () => {
       ],
     });
     const body = (await server.inject({ method: "GET", url: "/api/tv/github" })).json();
-    expect(body.commits.people.map((row: { name: string }) => row.name).sort()).toEqual([
+    expect(body.people.map((row: { name: string }) => row.name).sort()).toEqual([
       "Ada Lovelace",
       "grace",
     ]);
