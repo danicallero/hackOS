@@ -5,6 +5,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import {
   CAMPAIGN_FORMATS,
   type CampaignRenderResult,
+  campaignOutputFormat,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
 import { type BrandLibrary, type BrandRoots, BrandStage } from "./brand/library.js";
@@ -38,7 +39,7 @@ export async function renderCampaign(
     throw new RenderRequestError(`The output path must end in .${request.output}`);
   }
 
-  const format = CAMPAIGN_FORMATS[request.format];
+  const format = campaignOutputFormat(CAMPAIGN_FORMATS[request.format], request.output);
   const stage = new BrandStage(brand, brandRoots);
   const html = template.compose({
     formatId: request.format,

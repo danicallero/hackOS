@@ -1,16 +1,15 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { at, type Box, img, need, px, TAG_OUTLINE } from "../blocks/art.js";
+import { EASE_OUT, ENTRANCES, exitAndKeyframes, POP } from "../blocks/motion.js";
 import { qrSvg, qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
-import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
+import { isLinkPreview, linkPreviewPiece, type Piece } from "./announcement-link-preview.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
 /** Every entrance has settled by then and the exit has not started. */
 const STILL_AT = 4;
 const EXIT_AT = 7.2;
-const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
-const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-
 /**
  * #1420: the registration announcement, a copy of the 2027 registration poster published
  * by @gpul_ (`cartel-registro-16x9`): the lockup with its edition tag, the headline in a
@@ -21,7 +20,8 @@ const POP = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * places) because only the words change, and every word comes from the request.
  *
  * The 16:9 formats keep the poster's geometry; the others stack the same blocks at the same
- * sizes. Text and cast leave before the end, so screens can loop the MP4.
+ * sizes. The link preview is a composition of its own (`announcement-link-preview.ts`). Text
+ * and cast leave before the end, so screens can loop the MP4.
  */
 export const announcementTemplate: CampaignTemplate = {
   id: "announcement",
@@ -70,13 +70,6 @@ export const POSTER = {
   skyTop: "#d9edfb",
   red: "#bf2100",
 } as const;
-
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 /**
  * Where every block goes, in design units: the poster is drawn on a `canvas` wide canvas
@@ -447,21 +440,6 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
   };
 }
 
-const px = (value: number) => `${Math.round(value)}px`;
-const at = (box: Box) =>
-  `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
-
-function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
-  const placed = brand.use(asset);
-  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
-}
-
-function need(assets: Readonly<Record<string, BrandAsset>>, name: string, library: BrandLibrary) {
-  const asset = assets[name];
-  if (!asset) throw new Error(`${library.id} has no ${name}`);
-  return asset;
-}
-
 /** Lucide icons, as the poster uses: map, users, calendar with days and clock. */
 const ICONS: Record<string, string> = {
   place:
@@ -696,7 +674,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #edition { height: ${px(TAG.height)}; padding: 0 44px 0 40px; display: flex; align-items: center;
         background: ${c.red}; color: ${c.cream}; font: 700 34px/1 Inter, sans-serif;
         text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap;
-        clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); }
+        clip-path: ${TAG_OUTLINE}; }
       #bubble { background: ${c.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
       #bubble h1 { font-weight: 700; font-family: Arvo, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;
         text-align: center; max-width: calc(100% - 260px); }
@@ -731,12 +709,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #light-clip img { position: absolute; }
       #emilia-wrap img { position: absolute; }
       /* Motion: the poster settles in the first second, Emilia sways and the stamp spins in. */
-      /* Whatever has no entrance of its own fades in, so the first frame is the empty sky. */
-      :where(#stage > *) { animation: fade 600ms linear 300ms both; }
-      .in { animation: rise 800ms ${EASE_OUT} 500ms both; }
-      .rise { animation: rise 800ms ${EASE_OUT} 300ms both; }
-      .pop { animation: pop 700ms ${POP} 250ms both; transform-origin: 80% 100%; }
-      .slide { animation: slide 800ms ${EASE_OUT} 700ms both; }
+      ${ENTRANCES}
       #lockup { animation: fall 700ms ${EASE_OUT} both; }
       #edition { animation: slide 700ms ${EASE_OUT} 200ms both; }
       #tail { animation: fade 400ms linear 600ms both; }
@@ -745,21 +718,11 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #shrimp { animation: perch 800ms ${POP} 900ms both; }
       #emilia-wrap { animation: fade 600ms linear 300ms both, sway 2.8s ease-in-out 1.6s 2; }
       #stamp { animation: spin 900ms ${POP} 1s both; }
-      #stage { animation: out 600ms ease-in ${EXIT_AT}s forwards; }
-      @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
-      @keyframes fall { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: none; } }
-      @keyframes slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-      @keyframes pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-      @keyframes perch { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: none; } }
-      @keyframes sway { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-      @keyframes spin { from { opacity: 0; transform: scale(0.3) rotate(-90deg); } to { opacity: 1; transform: none; } }
-      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-      @keyframes out { to { opacity: 0; } }`;
+      ${exitAndKeyframes(EXIT_AT)}`;
 }
 
-function composeAnnouncement(input: TemplateInput): string {
-  const { format, locale, brand, fields } = input;
-  const { width, height } = format;
+function posterPiece(input: TemplateInput): Piece {
+  const { format, brand, fields } = input;
   const layout = posterLayout(format, fields);
   const { library } = brand;
   const badge = img(brand, need(library.partners, "mlh", library), layout.badge, "badge");
@@ -775,12 +738,21 @@ function composeAnnouncement(input: TemplateInput): string {
       ${footer(input, layout)}
       ${badge}
     </div>`;
+  return { stage, css: styles(layout, input) };
+}
+
+function composeAnnouncement(input: TemplateInput): string {
+  const { format, locale } = input;
+  const { width, height } = format;
+  const { stage, css } = isLinkPreview(format)
+    ? linkPreviewPiece(input, EXIT_AT)
+    : posterPiece(input);
   return `<!doctype html>
 <html lang="${locale}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${width}, height=${height}" />
-    <style>${styles(layout, input)}
+    <style>${css}
     </style>
   </head>
   <body>

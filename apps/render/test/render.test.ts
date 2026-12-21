@@ -73,6 +73,16 @@ describe("renderCampaign", () => {
     expect(await readdir(join(dir, "out"))).toEqual(["story.png"]);
   });
 
+  it("renders and reports an odd-sided format as a video with even sides", async () => {
+    const outPath = join(dir, "link-preview.mp4");
+    const result = await renderCampaign(
+      { ...request, format: "link-preview", output: "mp4" },
+      { ...brand, engine, outPath, timeoutMs: 1000 },
+    );
+    expect(result).toMatchObject({ width: 1200, height: 628 });
+    expect(engine.jobs[0]?.html).toContain('data-width="1200" data-height="628"');
+  });
+
   it("gives a video the template's duration", async () => {
     const outPath = join(dir, "screen.mp4");
     const result = await renderCampaign(

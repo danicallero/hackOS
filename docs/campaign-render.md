@@ -7,11 +7,11 @@ epic: a local lab with no database, API or web surface yet.
 
 | Where | What |
 |---|---|
-| `packages/shared/src/campaign-render.ts` | The engine-independent contract: the six formats with their safe zones, the request schema and the result shape |
+| `packages/shared/src/campaign-render.ts` | The engine-independent contract: the seven formats with their safe zones, the size of each output, the request schema and the result shape |
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, and `text-fit.ts`, which measures text and shrinks it to its block |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, and `text-fit.ts`, which measures text and shrinks it to its block; `art.ts` places brand art and `motion.ts` holds the shared entrances and exit |
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -30,6 +30,11 @@ and a SHA-256, which is what a stored result needs to be reproduced later.
 | `x-landscape` | 1600×900 | 60, 80, 60, 80 |
 | `screen` | 1920×1080 | 54, 96, 54, 96 (5 % title-safe) |
 | `screen-vertical` | 1080×1920 | 96, 54, 96, 54 (5 % title-safe) |
+| `link-preview` | 1200×627 (1.91:1) | 48 on every side: clear of rounded corners and of X's 2:1 trim |
+
+`link-preview` is the image of a shared link (Open Graph) and a LinkedIn post. A feed shows it
+about 500 px wide, so 28 px of type there are 12 on screen. An MP4 only takes even sides, so
+its video is 1200×628 (`campaignOutputFormat`), and the result says so.
 
 Templates lay out each format on their own; nothing crops one image into the others.
 
@@ -48,6 +53,7 @@ git named by `HACKOS_BRAND_DIR`:
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
+| `partners/` | `gpul-cream.svg` | The GPUL mark on the crab's laptop, cut from the published share image `og-es.svg` |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
 
 `HACKOS_BRAND_DIR=… pnpm --filter @hackos/render brand:check` checks that every file
@@ -80,6 +86,9 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
 
+`link-preview` draws `headline`, `edition` and the four facts; the other fields are accepted
+and not drawn there (see below).
+
 A field over its maximum is refused before the engine starts, like an unknown one; a field
 left out is not drawn. The text is the request's, in its language; the template adds no
 copy of its own.
@@ -92,7 +101,16 @@ copy of its own.
   organizer row at the bottom, with the post going behind it. The square has no height left
   under the text, so its QR card docks on the frame's right edge beside the facts, with the
   address card under it; with the published text
-  every format shows the code at 300 px or more, and with the longest texts at 290 or more.
+  every one of these six shows the code at 300 px or more, and with the longest texts at 290 or more.
+- **Link preview.** `link-preview` is not the poster: it copies the 2027 share images of
+  hackudc.com (`og-es`, `og-es-fechas`) with the navy lockup and its tag over the galleries,
+  the headline in Arvo on one line or two, whichever is larger, and a navy ribbon with the date
+  and the other facts under it, on one row or two. Without a date the next fact leads the
+  ribbon; without facts there is no ribbon and the galleries show whole. It leaves out `lead`,
+  `infoLabel`, `cta`, `qr`, `stamp`, `organizer` and `partners`: the reader is already on the
+  link, the app prints its title and domain beside the image, and that text would be too
+  small to read. GPUL shows on the crab's laptop and MLH on its badge. The code is in
+  `announcement-link-preview.ts`.
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
@@ -174,8 +192,8 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
-- The sponsor, places-left counter and information templates come in their own PRs, as
-  does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
+- The sponsor, places-left counter and information templates come in their own PRs;
+  `sample` stays as a neutral smoke test.
 - A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
   PRs; today the PNG is the still at 4 s.
 - On the servers the brand folder will live in hackOS storage, per edition; today it is a

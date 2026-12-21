@@ -26,11 +26,16 @@ const LOGO_GROUND: Record<LogoColor, string> = {
   black: "cream",
 };
 
+/** Portrait formats wrap the rows into more lines and a link preview is short: a smaller unit. */
+function sheetUnit(ratio: number, side: number): number {
+  if (ratio < 1) return Math.round(side / 75);
+  return Math.round(side / (ratio > 1.85 ? 70 : 60));
+}
+
 function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
   const { width, height, safe } = format;
   const { palette, logos, characters, illustrations } = brand.library;
-  // Portrait formats wrap the same rows into more lines, so they get a smaller unit.
-  const unit = Math.round(Math.min(width, height) / (width < height ? 75 : 60));
+  const unit = sheetUnit(width / height, Math.min(width, height));
   const image = (asset: BrandAsset, boxHeight: number) => {
     const placed = brand.use(asset);
     const boxWidth = Math.round((boxHeight * placed.width) / placed.height);

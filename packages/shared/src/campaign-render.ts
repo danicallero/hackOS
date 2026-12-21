@@ -30,7 +30,9 @@ const even = (inset: number): SafeInsets => ({
 
 /**
  * Story and reel insets follow the area Instagram covers with its header and reply bar;
- * screens keep the 5 % title-safe margin of broadcast displays.
+ * screens keep the 5 % title-safe margin of broadcast displays. A link preview keeps 48 px:
+ * apps round its corners, X trims it to 2:1 (13.5 px off the top and the bottom), and a feed
+ * shows it about 500 px wide, where 48 px are 20.
  */
 export const CAMPAIGN_FORMATS = {
   "instagram-post": { width: 1080, height: 1350, safe: even(80) },
@@ -43,6 +45,7 @@ export const CAMPAIGN_FORMATS = {
     height: 1920,
     safe: { top: 96, right: 54, bottom: 96, left: 54 },
   },
+  "link-preview": { width: 1200, height: 627, safe: even(48) },
 } as const satisfies Record<string, CampaignFormat>;
 
 export type CampaignFormatId = keyof typeof CAMPAIGN_FORMATS;
@@ -55,6 +58,19 @@ export const CAMPAIGN_FORMAT_IDS = Object.keys(CAMPAIGN_FORMATS) as [
 export const CAMPAIGN_RENDER_OUTPUTS = ["png", "mp4"] as const;
 
 export type CampaignRenderOutput = (typeof CAMPAIGN_RENDER_OUTPUTS)[number];
+
+/**
+ * The format as a file: an MP4 only takes even sides, so an odd one (the link preview's
+ * 627) gains a pixel that the template draws, instead of the black row the encoder adds.
+ */
+export function campaignOutputFormat(
+  format: CampaignFormat,
+  output: CampaignRenderOutput,
+): CampaignFormat {
+  if (output === "png") return format;
+  const evenSide = (side: number) => side + (side % 2);
+  return { ...format, width: evenSide(format.width), height: evenSide(format.height) };
+}
 
 export const CAMPAIGN_FIELD_MAX_LENGTH = 500;
 

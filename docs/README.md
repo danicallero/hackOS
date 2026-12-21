@@ -65,7 +65,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Sponsor planning](./sponsor-planning.md) | Claimable schedule slots, company activities and how they stay in sync (H68, H69) |
 | [Account deletion](./account-deletion.md) | Data inventory, retention boundary and anonymization flows (H54) |
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
-| [Campaign rendering](./campaign-render.md) | The render contract, the six formats and the HyperFrames command line (#1420) |
+| [Campaign rendering](./campaign-render.md) | The render contract, the seven formats and the HyperFrames command line (#1420) |
 | [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, options, exclusions and headcounts |
 | [Content reports](./content-reports.md) | Reports of projects and profiles, and the organizer inbox (H18) |
 | [Duplicate applications](./duplicate-applications.md) | Finding one person's two applications, merge proposals and the applicant's choice (H13, H54) |
