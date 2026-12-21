@@ -70,7 +70,7 @@ object LiveUpdateCardViews {
     val progress = content.progress
     val hasAction = actionIntent != null && content.actionLabel != null
     if (progress != null && !hasAction) {
-      views.setImageViewBitmap(R.id.lu_track, LiveUpdateArt.track(context, width, progress, card.trackLabels, card.currentStop))
+      track(context, views, R.id.lu_track_day, R.id.lu_track_night, width, progress, card.trackLabels, card.currentStop)
       card.currentStop?.let { stop -> card.trackLabels.getOrNull(stop)?.let { views.setContentDescription(R.id.lu_track, it) } }
     } else {
       views.setViewVisibility(R.id.lu_track, View.GONE)
@@ -81,7 +81,7 @@ object LiveUpdateCardViews {
       if (progress != null) {
         // Leave room for the button so the track keeps its nominal size.
         val trackWidth = (width * 0.62f).toInt()
-        views.setImageViewBitmap(R.id.lu_bar, LiveUpdateArt.track(context, trackWidth, progress, emptyList(), null))
+        track(context, views, R.id.lu_bar_day, R.id.lu_bar_night, trackWidth, progress, emptyList(), null)
       } else {
         views.setViewVisibility(R.id.lu_bar, View.INVISIBLE)
       }
@@ -90,6 +90,23 @@ object LiveUpdateCardViews {
       views.setOnClickPendingIntent(R.id.lu_action, actionIntent)
     }
     return views
+  }
+
+  /** A bitmap keeps its colors, so each mode gets one and the host's resources pick. */
+  private fun track(
+    context: Context,
+    views: RemoteViews,
+    dayId: Int,
+    nightId: Int,
+    width: Int,
+    progress: LiveUpdateProgress,
+    labels: List<String>,
+    currentStop: Int?,
+  ) {
+    for ((id, night) in listOf(dayId to false, nightId to true)) {
+      val themed = LiveUpdateArt.themed(context, night)
+      views.setImageViewBitmap(id, LiveUpdateArt.track(themed, width, progress, labels, currentStop))
+    }
   }
 
   private fun metric(
@@ -135,7 +152,8 @@ object LiveUpdateCardViews {
     return SpannableString(value).apply {
       setSpan(RelativeSizeSpan(0.55f), slash, value.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       setSpan(
-        ForegroundColorSpan(LiveUpdateArt.color(context, R.color.hackos_lu_secondary)),
+        // A span keeps its color, so it takes the gray that reads in both modes.
+        ForegroundColorSpan(LiveUpdateArt.color(context, R.color.hackos_lu_neutral)),
         slash,
         value.length,
         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,

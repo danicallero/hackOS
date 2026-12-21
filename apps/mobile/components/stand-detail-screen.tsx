@@ -29,6 +29,7 @@ import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { canManageStands } from "@/lib/tabs";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors, type } from "@/theme";
@@ -294,6 +295,7 @@ function TagRow({ tag, busy, onRemove }: { tag: StandTag; busy: boolean; onRemov
   const removeLabel = t("standsRemoveTagFor", { code: tag.label ?? tag.code });
   return (
     <Swipeable
+      {...swipeGestureProps()}
       enabled={!busy}
       overshootRight={false}
       rightThreshold={40}

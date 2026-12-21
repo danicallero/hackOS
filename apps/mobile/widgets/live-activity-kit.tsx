@@ -16,6 +16,7 @@ import {
   multilineTextAlignment,
   padding,
 } from "@expo/ui/swift-ui/modifiers";
+import { ACTIVITY_KINDS, activityKind } from "@hackos/shared/activity-kinds";
 import type { LiveActivityEnvironment } from "expo-widgets";
 import type { ComponentProps } from "react";
 
@@ -255,7 +256,14 @@ export const liveActivityKit = () => {
   };
 };
 
-export type LiveActivityKit = ReturnType<typeof liveActivityKit>;
+/** H26: injected as data, since the extension cannot import the shared table. */
+const KIND_SYMBOLS = Object.fromEntries(
+  ACTIVITY_KINDS.map((kind) => [kind, activityKind(kind).symbol as SFSymbol]),
+);
+
+export type LiveActivityKit = ReturnType<typeof liveActivityKit> & {
+  kindSymbols: Record<string, SFSymbol | undefined>;
+};
 
 type KitLayout<P, R> = (props: P, environment: LiveActivityEnvironment, kit: LiveActivityKit) => R;
 
@@ -267,5 +275,6 @@ type KitLayout<P, R> = (props: P, environment: LiveActivityEnvironment, kit: Liv
 export function withLiveActivityKit<P, R>(
   layout: KitLayout<P, R>,
 ): (props: P, environment: LiveActivityEnvironment) => R {
-  return `function(props,environment){return (${layout})(props,environment,(${liveActivityKit})())}` as never;
+  const kit = `Object.assign((${liveActivityKit})(),{kindSymbols:${JSON.stringify(KIND_SYMBOLS)}})`;
+  return `function(props,environment){return (${layout})(props,environment,${kit})}` as never;
 }

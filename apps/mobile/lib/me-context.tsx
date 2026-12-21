@@ -45,6 +45,8 @@ interface MeContextValue {
   clear: () => void;
   /** Editions the user can view, newest first; empty until loaded. */
   editions: EditionSummary[];
+  editionsError: Error | null;
+  retryEditions: () => void;
   /** Key of the edition being viewed; null is the current edition. */
   viewedEdition: string | null;
   /** View another edition (null = current); rejects, and stays put, when the server is unreachable. */
@@ -64,21 +66,27 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const base = useMe();
   const epoch = useSyncExternalStore(subscribeEdition, getEditionEpoch, getEditionEpoch);
   const [editions, setEditions] = useState<EditionSummary[]>([]);
+  const [editionsError, setEditionsError] = useState<Error | null>(null);
   const meId = base.me?.id ?? null;
   const online = base.me !== null && !base.offline;
   const { refetch } = base;
   const loadEditions = useCallback(
     () =>
       apiFetch<MyEditionsResponse>("/api/me/editions")
-        .then((response) => response.editions)
-        .catch(() => null),
+        .then((response) => {
+          setEditionsError(null);
+          return response.editions;
+        })
+        .catch((cause) => {
+          setEditionsError(cause instanceof Error ? cause : new Error(String(cause)));
+          return null;
+        }),
     [],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: epoch re-reads the list after a switch.
   useEffect(() => {
     if (!online) return;
     let active = true;
-    // On failure the selector simply stays hidden; every screen still works.
     void loadEditions().then((list) => {
       if (active && list) setEditions(list);
     });
@@ -131,8 +139,18 @@ export function MeProvider({ children }: { children: ReactNode }) {
   );
   const viewedEdition = getViewedEdition();
   const value = useMemo(
-    () => ({ ...base, editions, viewedEdition, switchEdition }),
-    [base, editions, viewedEdition, switchEdition],
+    () => ({
+      ...base,
+      editions,
+      editionsError,
+      retryEditions: () =>
+        void loadEditions().then((list) => {
+          if (list) setEditions(list);
+        }),
+      viewedEdition,
+      switchEdition,
+    }),
+    [base, editions, editionsError, loadEditions, viewedEdition, switchEdition],
   );
   useLayoutEffect(() => {
     setServerEventIdentity(value.me?.id ?? null);

@@ -43,6 +43,7 @@ import {
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { listDetailLayout } from "@/lib/window-size";
 import { colors, space, type } from "@/theme";
@@ -317,11 +318,8 @@ export function ProjectGalleryScreen() {
     },
     [search, challengeIds, snapshotKey],
   );
-  useEffect(() => {
-    void fetchChallengeCatalogue(language)
-      .then(setChallenges)
-      .catch(() => {});
-  }, [language]);
+  const readChallenges = useCallback(() => fetchChallengeCatalogue(language), [language]);
+  const catalogue = useRead(readChallenges, setChallenges);
   // A new filter swaps in its remembered result at once, or empties until it loads.
   useEffect(() => {
     if (snapshotKeyRef.current === snapshotKey) return;
@@ -334,10 +332,8 @@ export function ProjectGalleryScreen() {
   }, [snapshotKey]);
   const refreshQuietly = useCallback(() => {
     void load(1, true);
-    void fetchChallengeCatalogue(language)
-      .then(setChallenges)
-      .catch(() => {});
-  }, [load, language]);
+    void catalogue.retry();
+  }, [load, catalogue.retry]);
   const streamDown = useStreamRefresh(refreshQuietly, {
     publicContent: true,
     domains: [SSE_TOPICS.PROJECTS, SSE_TOPICS.DIRECTORY],
@@ -422,6 +418,9 @@ export function ProjectGalleryScreen() {
               justifyContent: empty && (!error || closed) ? "center" : undefined,
             }}
           >
+            {catalogue.error ? (
+              <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
+            ) : null}
             {error && !closed ? (
               <RequestFeedback
                 error={error}

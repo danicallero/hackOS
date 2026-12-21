@@ -37,6 +37,7 @@ import { useMeContext } from "@/lib/me-context";
 import { durationMinutes, guaranteedMinutesTotal } from "@/lib/presence-timeline";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { has } from "@/lib/tabs";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, type } from "@/theme";
@@ -733,6 +734,7 @@ function SignalCard({
     >
       {editable ? (
         <Swipeable
+          {...swipeGestureProps()}
           renderRightActions={() => <SignalCardActions onEdit={onEdit} onDelete={onDelete} />}
           rightThreshold={40}
           overshootRight={false}

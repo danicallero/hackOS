@@ -89,11 +89,7 @@ const LOAD_MORE_THRESHOLD = 130;
 const LOAD_MORE_BANDS = 12;
 const LOAD_MORE_END_DISTANCE = 24;
 
-/**
- * Android's scroll recognizer must participate in notification-row swipes:
- * without this native gesture boundary, a mostly vertical drag can be claimed
- * by Swipeable and reveal the delete action instead of scrolling the inbox.
- */
+/** #626: registers the list's scroll, so an activating scroll cancels a row's swipe. */
 function NotificationScrollGestureBoundary({
   enabled,
   gesture,

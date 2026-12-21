@@ -1,3 +1,4 @@
+import { type ActivityKind, toActivityKind } from "@hackos/shared/activity-kinds";
 import {
   ACCREDITATION_LIVE_ACTIVITY_SUBJECT,
   type AccreditationLiveProps,
@@ -507,18 +508,28 @@ function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpd
   };
 }
 
-function activityGlyph(category: string): LiveUpdateGlyph {
-  if (category === "meal") return "meal";
-  if (category === "talk" || category === "workshop") return "mic";
-  if (category === "ceremony") return "star";
-  return "people";
+/** H26: keyed by the shared table, so a new kind does not compile without a glyph. */
+export const ACTIVITY_KIND_GLYPHS: Record<ActivityKind, LiveUpdateGlyph> = {
+  activity: "sparkles",
+  meal: "meal",
+  games: "games",
+  workshop: "workshop",
+  talk: "mic",
+  ceremony: "star",
+  deadline: "flag",
+  other: "calendar",
+};
+
+function activityGlyph(category: string, unknown: LiveUpdateGlyph): LiveUpdateGlyph {
+  const kind = toActivityKind(category);
+  return kind ? ACTIVITY_KIND_GLYPHS[kind] : unknown;
 }
 
 function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   const { labels } = props;
   const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
-  const icon = activityGlyph(props.category);
+  const icon = activityGlyph(props.category, "people");
   const base = {
     id: androidLiveUpdateId("activity", activityLiveActivitySubject(props.activityId)),
     url: props.url,
@@ -577,14 +588,6 @@ function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   };
 }
 
-/** Mirrors the iOS attendee widget's symbols (`ActivityKind.symbol`). */
-function attendeeGlyph(category: string): LiveUpdateGlyph {
-  if (category === "deadline") return "flag";
-  if (category === "activity") return "sparkles";
-  if (["meal", "talk", "workshop", "ceremony"].includes(category)) return activityGlyph(category);
-  return "calendar";
-}
-
 /**
  * H59 attendee activity: upcoming counts down to the start, live ("Live ·
  * name") to the end with the elapsed time as the track. No action: the whole
@@ -595,7 +598,7 @@ function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdate
   const live = props.phase === "live";
   const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
-  const icon = attendeeGlyph(props.category);
+  const icon = activityGlyph(props.category, "calendar");
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;
   const nowLabel = live ? labels.live || labels.now || null : null;
   const title = nowLabel ? `${nowLabel} · ${props.name}` : props.name;

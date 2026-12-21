@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
-import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,6 +20,7 @@ import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
 import { listScannerActivities, listScannerPeople } from "@/lib/scanner-db";
 import { scannerQueueHealth, scannerTransactionState } from "@/lib/scanner-state";
 import type { PendingScan, ScannerActivity, ScannerPerson } from "@/lib/scanner-types";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -505,12 +506,11 @@ function SwipeableQueueRow({
   if (!deletable) return <>{children}</>;
   return (
     <Swipeable
+      {...swipeGestureProps()}
       renderRightActions={(progress) => (
         <DeleteRevealAction progress={progress} onDelete={onDelete} />
       )}
       rightThreshold={40}
-      // Android: the default 10px activation trips on the horizontal drift of a vertical scroll.
-      dragOffsetFromRight={Platform.OS === "android" ? -32 : undefined}
     >
       {children}
     </Swipeable>

@@ -83,6 +83,7 @@ import {
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useRead } from "@/lib/use-read";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
@@ -307,18 +308,10 @@ export function ScheduleDetailScreen({
   const staffItem = adminItem ?? (item?.notes !== undefined ? item : null);
   const hasStaffItem = staffItem !== null && staffItem !== undefined;
   const [audienceRoles, setAudienceRoles] = useState<{ id: number; name: string }[]>([]);
-  useEffect(() => {
-    if (!staffOpen || !hasStaffItem) return;
-    let cancelled = false;
-    void fetchScheduleAudienceRoles()
-      .then((roles) => {
-        if (!cancelled) setAudienceRoles(roles);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [staffOpen, hasStaffItem]);
+  const audienceRead = useRead(
+    staffOpen && hasStaffItem ? fetchScheduleAudienceRoles : null,
+    setAudienceRoles,
+  );
   const showStaffPublishAt = staffItem?.visibility === "hidden";
   const eventZone = useEventTimeZone();
   const zoneHint = eventZoneHint(language, eventZone);
@@ -614,6 +607,9 @@ export function ScheduleDetailScreen({
               <StaleDataBanner updatedAt={staleSince} />
               {adminError && (editing || !adminItem) && canReadFull ? (
                 <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
+              ) : null}
+              {audienceRead.error ? (
+                <RequestFeedback error={audienceRead.error} onRetry={audienceRead.retry} />
               ) : null}
               {notifications.error ? (
                 <RequestFeedback

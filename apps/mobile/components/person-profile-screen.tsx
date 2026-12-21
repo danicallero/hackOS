@@ -155,9 +155,14 @@ export function PersonProfileScreen({
       setState({ status: "missing" });
       return;
     }
-    const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch(() => null);
     let personId = userId;
     setLoadError(null);
+    const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch((cause) => {
+      if (request === requestId.current) {
+        setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+      }
+      return null;
+    });
     // H63: the same person reads the same from a contact, an activity or a request, so where the
     // help desk would show this reader their helper profile, it joins in. A refusal means this
     // reader has no helper view of them.

@@ -12,6 +12,8 @@ export type LiveUpdateGlyph =
   | "queue"
   | "meal"
   | "mic"
+  | "games"
+  | "workshop"
   | "star"
   | "calendar"
   | "flag"

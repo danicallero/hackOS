@@ -48,6 +48,7 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import type { ScannerPerson, ScannerSnapshot, ScanPayload } from "@/lib/scanner-types";
 import { useSideRegion } from "@/lib/side-region";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
@@ -270,6 +271,7 @@ export function PersonOperationsScreen({
     if (!embedded && person) navigation.setOptions({ title: fullName, headerTitle: "" });
   }, [embedded, fullName, navigation, person]);
   const [detailsPending, setDetailsPending] = useState(false);
+  const [detailsError, setDetailsError] = useState<Error | null>(null);
   // The hero spans the viewport while the content keeps its readable column.
   const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
   const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
@@ -297,6 +299,7 @@ export function PersonOperationsScreen({
   const {
     timeline,
     guaranteedMinutes,
+    error: presenceError,
     refresh: refreshPresence,
   } = usePresenceSummary({
     userId,
@@ -333,6 +336,7 @@ export function PersonOperationsScreen({
         setLoadState("ready");
         if (canAccredit) {
           setDetailsPending(true);
+          setDetailsError(null);
           try {
             const details = await scannerFetch<PersonDetails>("/api/accreditation/lookup-user", {
               method: "POST",
@@ -351,8 +355,11 @@ export function PersonOperationsScreen({
             });
             setLoadState("ready");
             return;
-          } catch {
-            /* Fall through to the local-only card, e.g. while offline. */
+          } catch (cause) {
+            // The local card stands in, without the fields only the server has.
+            if (request === profileRequest.current) {
+              setDetailsError(cause instanceof Error ? cause : new Error(String(cause)));
+            }
           } finally {
             if (request === profileRequest.current) setDetailsPending(false);
           }
@@ -996,6 +1003,12 @@ export function PersonOperationsScreen({
           {loadState === "error" && loadError ? (
             <RequestFeedback error={loadError} onRetry={() => void load()} />
           ) : null}
+          {detailsError ? (
+            <RequestFeedback error={detailsError} onRetry={() => void load()} />
+          ) : null}
+          {presenceError ? (
+            <RequestFeedback error={presenceError} onRetry={() => void refreshPresence()} />
+          ) : null}
 
           <View
             onLayout={(event) => {
@@ -1104,6 +1117,7 @@ export function PersonOperationsScreen({
                     }}
                   >
                     <Swipeable
+                      {...swipeGestureProps()}
                       renderRightActions={() => (
                         <AccreditationRevealActions
                           onReplace={confirmReplaceBadge}
