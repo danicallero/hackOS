@@ -388,9 +388,12 @@ describe("label placement next to the dot", () => {
     const leaf = nodeRadius(1, "person", 1);
     const hub = nodeRadius(30, "person", 1);
     expect(hub / leaf).toBeGreaterThan(1.5);
-    // Readable from across the room: no person is smaller than 8 px per unit, no company than 34.
+    // Readable from across the room: no person is smaller than 8 px per unit, no company than 40.
     expect(leaf).toBeGreaterThanOrEqual(8);
-    expect(nodeRadius(0, "company", 1)).toBeGreaterThanOrEqual(34);
+    expect(nodeRadius(0, "company", 1)).toBeGreaterThanOrEqual(40);
+    // Sponsors grow with the people connected to them, inside fixed bounds.
+    expect(nodeRadius(300, "company", 1)).toBeGreaterThan(nodeRadius(10, "company", 1));
+    expect(nodeRadius(100_000, "company", 1)).toBeLessThanOrEqual(80);
     expect(nodeRadius(10_000, "person", 1)).toBeLessThan(nodeRadius(0, "company", 1));
     expect(nodeRadius(1, "person", 2)).toBeCloseTo(leaf * 2);
   });

@@ -517,7 +517,11 @@ export function selectLabels(
 }
 
 /** Largest person radius (units); every company is bigger than this. */
-const PERSON_MAX = 36;
+const _PERSON_MAX = 36;
+/** Company radius bounds in units and the degree at which a company reaches the top one. */
+const COMPANY_MIN = 40;
+const COMPANY_MAX = 80;
+const COMPANY_FULL_DEGREE = 400;
 /** Person radius curve: `PERSON_BASE * degree^PERSON_EXPONENT`, softly capped. */
 const PERSON_BASE = 2.9;
 const PERSON_EXPONENT = 0.568;
@@ -540,8 +544,15 @@ export function personRadius(degree: number): number {
  * companies render their logo and always start above the biggest person.
  */
 export function nodeRadius(degree: number, kind: "person" | "company", unit: number): number {
-  const d = Math.sqrt(Math.max(1, degree));
-  if (kind === "company") return unit * Math.max(34, Math.min(70, PERSON_MAX + 8 + d * 1.5));
+  // Log scale between a floor above every person and a ceiling at ~400 connected people, so a
+  // sponsor everyone has met reads bigger than one few have, without swallowing the screen.
+  if (kind === "company")
+    return (
+      unit *
+      (COMPANY_MIN +
+        (COMPANY_MAX - COMPANY_MIN) *
+          Math.min(1, Math.log1p(degree) / Math.log1p(COMPANY_FULL_DEGREE)))
+    );
   return unit * Math.max(8, personRadius(degree));
 }
 

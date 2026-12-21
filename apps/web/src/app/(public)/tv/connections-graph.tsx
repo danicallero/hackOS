@@ -224,10 +224,12 @@ export function ConnectionsGraph({
   // Rescale the settled layout to its own bounds, padded by the biggest logo, so the
   // first frame is centered and nothing is clipped whatever shape the force pass took.
   const world = useMemo(() => {
-    // ~6% margin, never less than a logo's radius, so nothing is clipped.
-    const logo = nodeRadius(0, "company", unit) * 1.1;
+    // ~6% margin, never less than the widest company plate (a name plate is 1.5 radii to a side),
+    // plus room under the graph for the legend.
+    const logo = nodeRadius(Number.POSITIVE_INFINITY, "company", unit) * 1.6;
     const padX = Math.min(Math.max(logo, width * 0.06), width * 0.2);
-    const padY = Math.min(Math.max(logo, height * 0.06), height * 0.2);
+    const padTop = Math.min(Math.max(logo, height * 0.06), height * 0.2);
+    const padBottom = padTop + 70 * unit;
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
@@ -244,7 +246,7 @@ export function ConnectionsGraph({
     for (const [id, p] of positions)
       map.set(id, {
         x: padX + ((p.x - minX) / spanX) * (width - padX * 2),
-        y: padY + ((p.y - minY) / spanY) * (height - padY * 2),
+        y: padTop + ((p.y - minY) / spanY) * (height - padTop - padBottom),
       });
     return map;
   }, [positions, width, height, unit]);

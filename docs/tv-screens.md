@@ -79,7 +79,7 @@ only the people the view can name carry one; every other person has a null label
 - Companies are drawn as their logo inside a cream square plate (SVG `<image>`, the plain logo variant since the plate is light), always bigger
   than any person, with no name label (their logo is the node). Each URL is probed off-DOM, a failed variant
   falls back to the other, and a company with no loadable logo is a cream
-  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies never under 34 px; named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. The logos are the already-public sponsor URLs (`logoUrl`,
+  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies 40 to 80 px by a log scale of the people connected to them (full size at 400); named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. The logos are the already-public sponsor URLs (`logoUrl`,
   `logoNegativeUrl` on company nodes); the web app sets no CSP and `<image>` needs
   no CORS since nothing reads pixels.
 - Sections: `detectSections` (shared with the API, which uses it to decide whose name
