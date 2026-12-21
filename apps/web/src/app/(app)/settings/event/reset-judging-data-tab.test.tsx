@@ -53,7 +53,7 @@ describe("ResetJudgingDataTab", () => {
   it("opens a single confirmation that stays locked until the phrase is typed", async () => {
     await act(async () => button("reviewJudgingDataReset")?.click());
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-    expect(document.body.textContent).toContain("resetJudgingDataDeletesProjects");
+    expect(document.body.textContent).toContain("resetJudgingDataFinalDescription");
     expect(button("wipeJudgingData")?.disabled).toBe(true);
 
     await type("WIPE Q");
@@ -67,6 +67,16 @@ describe("ResetJudgingDataTab", () => {
       acknowledgeIrreversible: true,
     });
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it("reads Cancel then the destructive action at every width", async () => {
+    await act(async () => button("reviewJudgingDataReset")?.click());
+    const actions = [...document.querySelectorAll('[role="alertdialog"] button')].map(
+      (b) => b.textContent,
+    );
+    expect(actions.indexOf("cancel")).toBeLessThan(actions.indexOf("wipeJudgingData"));
+    const row = button("cancel")?.parentElement;
+    expect(row?.className).not.toContain("reverse");
   });
 
   it("keeps the dialog open when the reset fails", async () => {

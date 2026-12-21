@@ -188,9 +188,6 @@ export function SharedQueueEditor({
               </h3>
               <TryJudgingForm title={name} questions={questions} />
             </div>
-            <p className="text-muted-foreground text-sm text-pretty">
-              {t("sharedQueueReviewDescription")}
-            </p>
             {outdated && edited && (
               <Alert variant="warning" role="status">
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-3">

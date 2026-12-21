@@ -26,6 +26,7 @@ export function offerRetimeUndo(
   toast.success(t("schedulePublishedTimeChanged"), {
     compactTitle: t("toastMoveActivity"),
     duration: UNDO_MS,
+    position: "bottom-center",
     action: {
       label: t("undo"),
       onClick: () => {

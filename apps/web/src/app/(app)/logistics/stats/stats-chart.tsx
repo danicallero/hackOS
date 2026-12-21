@@ -96,6 +96,7 @@ export function StatsChart({
   title,
   height,
   note,
+  legend = true,
   onLegendChange,
 }: {
   data: StatsChartDatum[];
@@ -104,6 +105,8 @@ export function StatsChart({
   height?: number | string;
   /** A line between the chart and its data, e.g. what the chart leaves out. */
   note?: React.ReactNode;
+  /** Off when the figures beside the chart already name each colour. */
+  legend?: boolean;
   /** Receives the series the reader can show or hide, so a menu can offer them by keyboard. */
   onLegendChange?: (legend: ChartLegend) => void;
 }) {
@@ -152,7 +155,14 @@ export function StatsChart({
         legendNames.map((name) => [name, selectedRef.current[name] ?? true]),
       );
       chart.setOption(
-        createStatsChartOption(data, type, title, readChartPalette(element), selectedRef.current),
+        createStatsChartOption(
+          data,
+          type,
+          title,
+          readChartPalette(element),
+          selectedRef.current,
+          legend,
+        ),
         { notMerge: true, lazyUpdate: true },
       );
     };
@@ -198,7 +208,7 @@ export function StatsChart({
       chart.off("mouseout", clearLegend);
       chart.off("globalout", clearLegend);
     };
-  }, [data, legendNames, title, type]);
+  }, [data, legend, legendNames, title, type]);
 
   useEffect(() => {
     onLegendChange?.({
@@ -253,6 +263,7 @@ function createStatsChartOption(
   title: string,
   palette: ChartPalette,
   selected: Record<string, boolean>,
+  showLegend = true,
 ): StatsChartOption {
   const cumulative = data.some((row) => row.daily !== undefined);
   const legendCounts = new Map<string, number>();
@@ -285,6 +296,7 @@ function createStatsChartOption(
       },
     },
     legend: {
+      show: showLegend,
       type: "scroll",
       selected,
       data: [...legendCounts].map(([name, count]) => ({
@@ -388,7 +400,7 @@ function createStatsChartOption(
       title: {
         text: String(total),
         left: "center",
-        top: "39%",
+        top: showLegend ? "39%" : "middle",
         textStyle: {
           color: palette.foreground,
           fontFamily: palette.fontFamily,
@@ -400,8 +412,8 @@ function createStatsChartOption(
         {
           name: "",
           type: "pie",
-          radius: ["46%", "66%"],
-          center: ["50%", "44%"],
+          radius: showLegend ? ["46%", "66%"] : ["68%", "92%"],
+          center: ["50%", showLegend ? "44%" : "50%"],
           avoidLabelOverlap: true,
           label: { show: false },
           labelLine: { show: false },

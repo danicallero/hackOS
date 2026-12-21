@@ -107,6 +107,7 @@ describe("ScheduleCalendar", () => {
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(toasts.success).toHaveBeenCalledTimes(undo ? 1 : 0);
     if (undo) {
+      expect(toasts.success.mock.calls[0][1].position).toBe("bottom-center");
       const action = toasts.success.mock.calls[0][1].action;
       expect(action.label).toBe("undo");
       await act(async () => action.onClick());

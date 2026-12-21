@@ -23,7 +23,6 @@ export function ResetJudgingDataTab() {
   const [pending, setPending] = useState(false);
   const [resetComplete, setResetComplete] = useState(false);
   const phraseId = useId();
-  const phraseHelpId = useId();
   const phraseLabel = t("resetJudgingDataPhrase");
 
   function openReview() {
@@ -87,30 +86,19 @@ export function ResetJudgingDataTab() {
         pending={pending}
         confirmDisabled={phrase.trim() !== phraseLabel}
         destructive
-        reverseActions
         onConfirm={() => void wipeJudgingData()}
       >
-        <div className="space-y-4">
-          <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-pretty text-sm">
-            <li>{t("resetJudgingDataDeletesProjects")}</li>
-            <li>{t("resetJudgingDataDeletesQueueAndJudging")}</li>
-            <li>{t("resetJudgingDataClearsChallengeMappings")}</li>
-            <li>{t("resetJudgingDataPreservesEventSetup")}</li>
-          </ul>
-          <div className="space-y-2">
-            <Label htmlFor={phraseId}>{t("resetJudgingDataPhraseLabel")}</Label>
-            <Input
-              id={phraseId}
-              value={phrase}
-              onChange={(event) => setPhrase(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby={phraseHelpId}
-            />
-            <p id={phraseHelpId} className="text-muted-foreground text-sm">
-              {t("resetJudgingDataPhraseHelp", { phrase: phraseLabel })}
-            </p>
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor={phraseId}>
+            {t("resetJudgingDataPhraseLabel", { phrase: phraseLabel })}
+          </Label>
+          <Input
+            id={phraseId}
+            value={phrase}
+            onChange={(event) => setPhrase(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
         </div>
       </AlertModal>
     </>

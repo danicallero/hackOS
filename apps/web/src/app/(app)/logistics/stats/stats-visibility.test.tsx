@@ -33,7 +33,10 @@ let root: Root;
 beforeEach(async () => {
   api.get.mockReset().mockResolvedValue({
     access: rows,
-    roles: [{ id: 4, name: "Mentor", position: 3, general_state: "inherit" }],
+    roles: [
+      { id: 4, name: "Mentor", position: 3, general_state: "inherit" },
+      { id: 5, name: "Organiser", position: 1, general_state: "allow" },
+    ],
     scopes: [{ key: scope, panelKeys: ["overview", "shirt-sizes"] }],
   });
   api.put.mockReset().mockResolvedValue({});
@@ -53,6 +56,18 @@ afterEach(() => {
 });
 
 describe("StatsVisibility", () => {
+  it("keeps the trailing slot on rows without Remove so statuses end at one edge", () => {
+    const rows = [...document.querySelectorAll('[role="dialog"] div.min-h-12')];
+    expect(rows).toHaveLength(2);
+    const slots = rows.map((row) => row.lastElementChild);
+    expect(slots.map((slot) => slot?.className)).toEqual([
+      slots[0]?.className,
+      slots[0]?.className,
+    ]);
+    expect(slots[0]?.querySelector("button")).not.toBeNull();
+    expect(slots[1]?.querySelector("button")).toBeNull();
+  });
+
   it("removes a role at once and puts its panel states back on Undo", async () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Mentor");
     const remove = document.querySelector<HTMLButtonElement>('[aria-label="removeStatisticsRole"]');
@@ -63,7 +78,9 @@ describe("StatsVisibility", () => {
     });
     expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain("Mentor");
 
-    const action = toasts.success.mock.calls[0][1].action;
+    const options = toasts.success.mock.calls[0][1];
+    expect(options.position).toBe("bottom-center");
+    const action = options.action;
     expect(action.label).toBe("undo");
     await act(async () => action.onClick());
     expect(api.put.mock.calls.map(([, body]) => body)).toEqual([

@@ -217,6 +217,7 @@ export function StatsVisibility({
       toast.success(t("statisticsRoleRemoved", { name: role.name }), {
         compactTitle: t("panelVisibility"),
         duration: 6_000,
+        position: "bottom-center",
         action: { label: t("undo"), onClick: () => void restoreRoleAccess(removed) },
       });
     } catch (err) {
@@ -237,10 +238,8 @@ export function StatsVisibility({
       open={open}
       onOpenChange={onOpenChange}
       title={t("panelVisibility")}
+      fitContent
     >
-      <p className="text-muted-foreground mb-4 text-pretty text-sm">
-        {t("statisticsVisibilityHint")}
-      </p>
       {loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={3} compact />
@@ -301,17 +300,20 @@ export function StatsVisibility({
                           )}
                         </StatusBadge>
                       </PlainButton>
-                      {role.general_state !== "allow" && (
-                        <IconButton
-                          label={t("removeStatisticsRole", { name: role.name })}
-                          variant="ghost"
-                          className="mr-3 shrink-0 text-muted-foreground hover:text-destructive"
-                          disabled={pending !== null}
-                          onClick={() => void removeRoleAccess(role)}
-                        >
-                          <TrashIcon aria-hidden="true" />
-                        </IconButton>
-                      )}
+                      {/* The slot stays when there is nothing to remove, so every row's status ends at the same edge. */}
+                      <div className="mr-3 flex size-control shrink-0 items-center justify-center">
+                        {role.general_state !== "allow" && (
+                          <IconButton
+                            label={t("removeStatisticsRole", { name: role.name })}
+                            variant="ghost"
+                            className="text-muted-foreground hover:text-destructive"
+                            disabled={pending !== null}
+                            onClick={() => void removeRoleAccess(role)}
+                          >
+                            <TrashIcon aria-hidden="true" />
+                          </IconButton>
+                        )}
+                      </div>
                     </div>
                     {expanded && (
                       <div
@@ -331,7 +333,7 @@ export function StatsVisibility({
                             return (
                               <div
                                 key={panel}
-                                className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 py-3"
                               >
                                 <span className="min-w-0 flex-1 type-label">
                                   {panelLabel(panel, panelLabels, language, t)}

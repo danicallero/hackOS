@@ -273,7 +273,10 @@ export function ScheduleCalendar({
           ))}
         </ul>
         {canEdit && (
-          <label htmlFor={extraDayId} className="flex items-center gap-2 text-sm">
+          <label
+            htmlFor={extraDayId}
+            className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap"
+          >
             {t("scheduleCalendarAddDay")}
             <DateTimeInput
               id={extraDayId}

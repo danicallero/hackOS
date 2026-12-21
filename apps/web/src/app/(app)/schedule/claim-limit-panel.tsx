@@ -107,6 +107,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
         if (!next) void requestClose();
       }}
       title={t("slotClaimLimit")}
+      fitContent
       footer={
         <>
           <Button variant="outline" disabled={saving} onClick={() => void requestClose()}>
@@ -128,27 +129,33 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
           <SkeletonForm fields={3} />
         </SkeletonRegion>
       ) : (
-        <div className="space-y-(--page-section-gap)">
-          <div className="space-y-2">
-            <Label htmlFor="slot-claim-limit">{t("slotClaimLimitPerCompany")}</Label>
-            <Input
-              id="slot-claim-limit"
-              type="number"
-              min={1}
-              max={50}
-              value={limit}
-              aria-invalid={!validLimit(limit)}
-              onChange={(e) => setLimit(e.target.value)}
-            />
-          </div>
+        <div className="grid grid-cols-[minmax(0,max-content)_5rem] items-center gap-x-4 gap-y-2">
+          <Label htmlFor="slot-claim-limit">{t("slotClaimLimitPerCompany")}</Label>
+          <Input
+            id="slot-claim-limit"
+            type="number"
+            min={1}
+            max={50}
+            value={limit}
+            aria-invalid={!validLimit(limit)}
+            onChange={(e) => setLimit(e.target.value)}
+          />
           {saved.companies.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="type-label">{t("slotClaimLimitByCompany")}</legend>
-              <ul className="space-y-(--space-related)">
+            <>
+              <h3
+                id="slot-claim-limit-companies"
+                className="type-label col-span-2 pt-(--space-related)"
+              >
+                {t("slotClaimLimitByCompany")}
+              </h3>
+              <ul
+                aria-labelledby="slot-claim-limit-companies"
+                className="col-span-2 grid grid-cols-subgrid gap-y-2"
+              >
                 {saved.companies.map((company) => {
                   const raw = companyLimits[company.id] ?? "";
                   return (
-                    <li key={company.id} className="flex items-center justify-between gap-3">
+                    <li key={company.id} className="col-span-2 grid grid-cols-subgrid items-center">
                       <Label
                         htmlFor={`company-limit-${company.id}`}
                         className="min-w-0 truncate font-normal"
@@ -160,7 +167,6 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
                         type="number"
                         min={1}
                         max={50}
-                        className="w-20"
                         placeholder={limit}
                         value={raw}
                         aria-invalid={raw.trim() !== "" && !validLimit(raw)}
@@ -172,7 +178,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
                   );
                 })}
               </ul>
-            </fieldset>
+            </>
           )}
         </div>
       )}

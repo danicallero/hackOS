@@ -134,7 +134,7 @@ test("calendar retains view and supports drag, keyboard and undo", async ({ page
   });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(5);
-  // The Undo toast sits over the toolbar's end until it expires.
+  // The Undo toast stays at the bottom centre until it expires (H59).
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
     timeout: 10_000,
   });

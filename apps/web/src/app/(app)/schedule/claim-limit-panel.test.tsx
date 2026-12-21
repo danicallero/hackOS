@@ -72,6 +72,19 @@ describe("ClaimLimitPanel", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("lays every limit input in one column of the same size", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].map(
+      (input) => input.getBoundingClientRect(),
+    );
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) {
+      expect(Math.round(box.left)).toBe(Math.round(boxes[0].left));
+      expect(Math.round(box.width)).toBe(Math.round(boxes[0].width));
+      expect(Math.round(box.height)).toBe(Math.round(boxes[0].height));
+    }
+  });
+
   it("refuses a limit outside 1 to 50", async () => {
     await type("#company-limit-7", "51");
     expect(save()?.disabled).toBe(true);
