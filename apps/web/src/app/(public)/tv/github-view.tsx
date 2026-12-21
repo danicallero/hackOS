@@ -433,10 +433,12 @@ function RotatingBoard({
   data,
   pulse,
   current,
+  slot,
 }: {
   data: BoardData;
   pulse: TvPulse | null;
   current: ViewId;
+  slot: number;
 }) {
   const { t } = useLocale();
   return (
@@ -452,6 +454,7 @@ function RotatingBoard({
         {current === "hourly" && <HourlyBoard pulse={pulse} />}
         {current === "people" && <PeopleBoard rows={data.people} />}
       </div>
+      <RotationProgress slot={slot} periodMs={VIEW_SECONDS * 1000} />
     </TvBlock>
   );
 }
@@ -614,7 +617,7 @@ export function GithubView({
                     portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_28em]",
                   )}
                 >
-                  <RotatingBoard data={data} pulse={pulse} current={current} />
+                  <RotatingBoard data={data} pulse={pulse} current={current} slot={slot} />
                   <aside
                     className={cn(
                       "flex min-h-0 min-w-0 flex-col",
@@ -627,7 +630,6 @@ export function GithubView({
                     {!portrait && <VolumeBlock pulse={pulse} />}
                   </aside>
                 </div>
-                <RotationProgress slot={slot} now={now} periodMs={VIEW_SECONDS * 1000} />
                 <Tape rows={data.projects} />
               </>
             ) : (

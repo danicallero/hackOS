@@ -864,6 +864,22 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* TV: the clock's colon is on for the first half of every second. */
+@keyframes tv-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes tv-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @keyframes tv-row-in {
   from {
     opacity: 0;

@@ -67,9 +67,7 @@ export function PublishedWinners({
             </li>
           ))}
         </ol>
-        {pages > 1 && (
-          <RotationProgress slot={Math.floor(now / 15000)} now={now} periodMs={15000} />
-        )}
+        {pages > 1 && <RotationProgress slot={Math.floor(now / 15000)} periodMs={15000} />}
       </TvBody>
     </TvScreen>
   );

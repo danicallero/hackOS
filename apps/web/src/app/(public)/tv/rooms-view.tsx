@@ -375,7 +375,6 @@ export function RoomsView({
                   <>
                     <RotationProgress
                       slot={Math.floor(now / PAGE_MS)}
-                      now={now}
                       periodMs={PAGE_MS}
                       className="h-[0.35em] shrink-0 bg-(--brand-cream)/15"
                     />

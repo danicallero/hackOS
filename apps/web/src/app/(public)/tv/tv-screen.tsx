@@ -72,7 +72,19 @@ function TvClock({ className }: { className?: string }) {
   const now = new Date(useNow(30_000));
   return (
     <time className={cn("font-mono tabular-nums", className)} dateTime={now.toISOString()}>
-      {clockFormatter.format(now)}
+      {clockFormatter.formatToParts(now).map((part, index) =>
+        part.type === "literal" ? (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions of one formatted time.
+            key={index}
+            className="motion-safe:animate-[tv-blink_1s_steps(1,end)_infinite]"
+          >
+            {part.value}
+          </span>
+        ) : (
+          part.value
+        ),
+      )}
     </time>
   );
 }
