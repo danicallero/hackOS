@@ -73,7 +73,7 @@ export function SortMenu<T>({
       >
         <SelectTrigger
           aria-label={t("sortOrder")}
-          className="size-control shrink-0 justify-center p-0 [&>svg:last-child]:hidden"
+          className="w-(--control-height-default) shrink-0 justify-center p-0 [&>svg:last-child]:hidden"
         >
           <ArrowsDownUpIcon aria-hidden="true" className="text-foreground" />
         </SelectTrigger>
