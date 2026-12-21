@@ -39,7 +39,7 @@ export function InlineConfirm({
     <section
       aria-label={title}
       className={cn(
-        "flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4",
+        "flex flex-col gap-3 rounded-surface border border-border bg-muted/40 p-4",
         className,
       )}
     >
