@@ -854,6 +854,27 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* TV: the progress line of the board's current view and its rows arriving like a split-flap update. */
+@keyframes tv-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes tv-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* TV: the board's next view arrives with a short fade and a slight rise. */
 @keyframes tv-view-in {
   from {
