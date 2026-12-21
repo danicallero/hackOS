@@ -20,7 +20,6 @@ import {
   type GithubChallenge,
   type GithubProject,
   type GithubRow,
-  MiniLine,
   TV_TONE,
   TvBlock,
   TvMarkIcon,
@@ -28,6 +27,7 @@ import {
   useTvPulse,
 } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
+import { ViewTransition } from "./view-transition";
 
 const BOARD_MIN_ROWS = 4;
 const MAX_ROW_EM = "9em";
@@ -120,7 +120,7 @@ function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNod
 function rowEnter(index: number) {
   return {
     className: "motion-safe:animate-[tv-row-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]",
-    style: { animationDelay: `${index * 40}ms` },
+    style: { animationDelay: `${250 + index * 60}ms` },
   };
 }
 
@@ -131,17 +131,10 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   useFlipList(listRef, shown.map(({ row }) => row.key).join("|"));
   // A tie at the top has no single leader to highlight.
   const leader = shown[1]?.rank === 1 ? -1 : 0;
+  const topCommits = Math.max(1, ...shown.map(({ row }) => row.commits));
   return (
     <>
-      <BoardHeader
-        title={title}
-        labels={[
-          "12 h",
-          <TvMarkIcon key="c" icon={GitCommitIcon} label={t("githubCommits")} />,
-          <TvMarkIcon key="p" icon={GitPullRequestIcon} label="PRs" />,
-          "vs 1 h",
-        ]}
-      />
+      <BoardHeader title={title} />
       <ol
         ref={listRef}
         className="grid min-h-0 flex-1 content-start"
@@ -158,40 +151,40 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
               data-flip-key={row.key}
               style={enter.style}
               className={cn(
-                BOARD_ROW,
-                "border-b border-(--brand-ink)/15",
+                "grid min-h-0 grid-cols-[2.2em_minmax(0,1fr)_auto] items-center gap-x-[0.9em] border-b border-(--brand-ink)/15 px-[1em]",
                 enter.className,
-                lead && "bg-(--brand-yellow)",
               )}
             >
               <span
                 className={cn(
-                  "font-display w-[1.5em] text-center text-[2.2em] font-bold",
-                  lead && "bg-(--brand-ink) text-(--brand-yellow)",
+                  "font-display text-center text-[3.4em] leading-none font-bold",
+                  lead ? "text-(--brand-red)" : "text-(--brand-ink)/45",
                 )}
               >
                 {rank}
               </span>
-              <span className="font-display min-w-0 text-[2.6em] font-bold">
-                <MarqueeText text={row.name} />
-              </span>
-              <MiniLine
-                strong
-                series={row.series}
-                className="h-[3.4em] w-full text-(--brand-ink)"
-              />
-              <CountUp
-                value={row.commits}
-                className="font-display justify-self-end text-[3.2em] font-bold"
-              />
-              <CountUp
-                value={row.pullRequests}
-                className="font-display justify-self-end text-[2.2em] font-bold"
-              />
-              <Chip
-                delta={row.delta}
-                className={cn("text-[1.9em]", lead && row.delta > 0 && "bg-(--brand-cream)")}
-              />
+              <div className="flex min-w-0 flex-col gap-[0.25em]">
+                <span className="font-display min-w-0 text-[2.6em] leading-[1.1] font-bold">
+                  <MarqueeText text={row.name} />
+                </span>
+                <div className="h-[1.1em] bg-(--brand-ink)/10">
+                  <div
+                    className={cn(
+                      "h-full origin-left transition-[width] duration-(--tv-motion-move) ease-(--tv-ease-in-out)",
+                      lead ? "bg-(--brand-red)" : "bg-(--brand-ink)",
+                    )}
+                    style={{ width: `${Math.max(2, (row.commits / topCommits) * 100)}%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-[0.6em]">
+                <Chip delta={row.delta} className="text-[1.9em]" />
+                <CountUp
+                  value={row.commits}
+                  className="font-display min-w-[2.2em] text-right text-[4em] leading-none font-bold"
+                />
+                <TvMarkIcon icon={GitCommitIcon} label={t("githubCommits")} />
+              </div>
             </li>
           );
         })}
@@ -458,7 +451,7 @@ function RotatingBoard({
   const { t } = useLocale();
   return (
     <TvBlock tone="cream" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div key={current} className="flex min-h-0 flex-1 flex-col">
+      <ViewTransition viewKey={current}>
         {current === "projects" && (
           <TickerBoard title={t("tvProjects")} rows={projectRows(data.projects)} />
         )}
@@ -468,7 +461,7 @@ function RotatingBoard({
         {current === "heat" && <HeatmapBoard projects={data.projects} />}
         {current === "hourly" && <HourlyBoard pulse={pulse} />}
         {current === "people" && <PeopleBoard rows={data.people} />}
-      </div>
+      </ViewTransition>
       <RotationProgress slot={slot} periodMs={VIEW_SECONDS * 1000} />
     </TvBlock>
   );
@@ -596,11 +589,7 @@ export function GithubView({
     <TvScreen>
       {({ portrait }) => (
         <>
-          <TvHeader
-            title={portrait ? undefined : t("modeGithub")}
-            icon={GitCommitIcon}
-            eventName={event.name}
-          >
+          <TvHeader eventName={event.name}>
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
           <TvBody className="p-0">

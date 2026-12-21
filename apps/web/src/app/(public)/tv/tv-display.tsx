@@ -42,6 +42,7 @@ import { RoomsView } from "./rooms-view";
 import { SponsorMark } from "./sponsor-mark";
 import { TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
+import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
 
 /** Matches the `gap-[1.25em]` on the sponsor wall at the 1x scale it is measured against. */
@@ -450,11 +451,8 @@ function TvView({
     return null;
   })();
   return (
-    <div
-      key={mode}
-      className="h-dvh w-dvw motion-safe:animate-[tv-view-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]"
-    >
+    <ViewTransition viewKey={mode} className="h-dvh w-dvw">
       {screen}
-    </div>
+    </ViewTransition>
   );
 }

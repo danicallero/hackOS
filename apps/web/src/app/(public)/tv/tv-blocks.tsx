@@ -76,13 +76,24 @@ export function TvLabel({
 export function TvBlock({
   tone = "cream",
   className,
+  stagger,
   children,
 }: {
   tone?: TvTone;
   className?: string;
+  /** Position in the entrance sequence of a view; blocks without one just arrive with the view. */
+  stagger?: number;
   children: React.ReactNode;
 }) {
-  return <section className={cn(TV_TONE[tone], "min-w-0", className)}>{children}</section>;
+  return (
+    <section
+      className={cn(TV_TONE[tone], "min-w-0", className)}
+      data-stagger={stagger === undefined ? undefined : ""}
+      style={stagger === undefined ? undefined : ({ "--i": stagger } as React.CSSProperties)}
+    >
+      {children}
+    </section>
+  );
 }
 
 /** The single divider weight every screen uses. */
@@ -160,8 +171,10 @@ export function KpiTile({
   value,
   series,
   className,
+  stagger,
 }: {
   tone: TvTone;
+  stagger?: number;
   label: string;
   value: number;
   series: number[];
@@ -170,6 +183,7 @@ export function KpiTile({
   return (
     <TvBlock
       tone={tone}
+      stagger={stagger}
       className={cn(
         "relative flex min-h-[11em] flex-col overflow-hidden px-[1.5em] py-[1em]",
         className,
