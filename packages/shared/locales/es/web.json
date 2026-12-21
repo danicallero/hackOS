@@ -1308,7 +1308,6 @@
   "savedAnswerLabel": "Respuesta {number}",
   "couldNotSaveDraft": "No se ha podido guardar tu borrador.",
   "fillRequiredFields": "Rellena todos los campos obligatorios.",
-  "applicationSubmissionNoticeTitle": "Solicitud enviada",
   "applicationSubmissionNoticeDecision": "Estate atento: cuando tomemos una decisión te escribiremos desde {sender}.",
   "applicationSubmissionNoticeSpam": "Añade esa dirección a tus contactos y, si no ves el correo, revisa Promociones y spam. La aceptación tiene un plazo de confirmación.",
   "couldNotSubmitApplication": "No se ha podido enviar tu solicitud.",

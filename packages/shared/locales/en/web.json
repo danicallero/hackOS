@@ -1308,7 +1308,6 @@
   "savedAnswerLabel": "Answer {number}",
   "couldNotSaveDraft": "Could not save your draft.",
   "fillRequiredFields": "Fill in all required fields.",
-  "applicationSubmissionNoticeTitle": "Application submitted",
   "applicationSubmissionNoticeDecision": "Keep an eye out: when we make a decision, we will email you from {sender}.",
   "applicationSubmissionNoticeSpam": "Add that address to your contacts and, if you don’t see the email, check Promotions and spam. An acceptance has a confirmation deadline.",
   "couldNotSubmitApplication": "Could not submit your application.",

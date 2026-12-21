@@ -33,7 +33,11 @@ export interface RunOptions {
   notify?: () => void;
 }
 
-type RunAction = (label: string, fn: () => Promise<unknown>, options?: RunOptions) => Promise<void>;
+type RunAction = (
+  label: string,
+  fn: () => Promise<unknown>,
+  options?: RunOptions,
+) => Promise<unknown>;
 
 /** Admin decisions stay available without competing with the review forum. */
 export function DecisionMenu({

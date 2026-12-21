@@ -194,6 +194,41 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
     }
   }, [position]);
 
+  // Resting in the dialog's bottom corner, it would cover the last fields:
+  // the dialog reserves the panel's height at the end of its body
+  // (--review-composer-clearance) and the panel follows the dialog's edge.
+  const [anchor, setAnchor] = useState<{ right: number; bottom: number } | null>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    let dialog: HTMLElement | null = null;
+    for (let node = panel?.parentElement; node && !dialog; node = node.parentElement) {
+      dialog = node.querySelector<HTMLElement>('[data-slot="dialog-content"]');
+    }
+    if (!panel || !dialog) return;
+    const owner = dialog;
+    const measure = () => {
+      const rect = owner.getBoundingClientRect();
+      owner.style.setProperty(
+        "--review-composer-clearance",
+        `${panel.getBoundingClientRect().height}px`,
+      );
+      setAnchor({
+        right: Math.max(16, window.innerWidth - rect.right + 16),
+        bottom: Math.max(16, window.innerHeight - rect.bottom + 16),
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(owner);
+    observer.observe(panel);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      owner.style.removeProperty("--review-composer-clearance");
+    };
+  }, []);
+
   useEffect(() => {
     function handleResize() {
       setPosition((current) => (current ? clampPosition(current.left, current.top) : current));
@@ -261,15 +296,17 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
 
   const panelStyle: CSSProperties = position
     ? { left: position.left, top: position.top }
-    : {
-        bottom: "1rem",
-        right:
-          props.dockSide === "left"
-            ? "max(1rem, calc(50% - 42.5rem))"
-            : props.dockSide === "right"
-              ? "max(1rem, calc(50% - 11.5rem))"
-              : "max(1rem, calc(50% - 27rem))",
-      };
+    : anchor
+      ? anchor
+      : {
+          bottom: "1rem",
+          right:
+            props.dockSide === "left"
+              ? "max(1rem, calc(50% - 42.5rem))"
+              : props.dockSide === "right"
+                ? "max(1rem, calc(50% - 11.5rem))"
+                : "max(1rem, calc(50% - 27rem))",
+        };
 
   const dragHandle = (
     <IconButton

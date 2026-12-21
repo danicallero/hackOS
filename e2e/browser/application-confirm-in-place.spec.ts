@@ -67,11 +67,17 @@ test("revoking a spot is confirmed inside the review modal", async ({ page }) =>
   const dialog = page.getByRole("dialog", { name: "Casey Applicant" });
   await expect(dialog).toBeVisible();
 
+  const answers = dialog.getByRole("heading", { name: "Answers" });
+  const answersTop = (await answers.boundingBox())?.y;
   await dialog.getByRole("button", { name: "Decide" }).click();
   await page.getByRole("menuitem", { name: "Revoke spot" }).click();
 
-  const confirmation = dialog.getByRole("group", { name: "Revoke spot" });
+  const confirmation = dialog.getByRole("region", { name: "Revoke spot" });
   await expect(confirmation).toBeVisible();
+  // It floats over the record instead of pushing it down, and no second
+  // decision can start while it is open.
+  expect((await answers.boundingBox())?.y).toBe(answersTop);
+  await expect(dialog.getByRole("button", { name: "Decide" })).toBeDisabled();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   await shot(page, "review-revoke");
@@ -135,9 +141,13 @@ test("a duplicate proposal is compared in a side panel and confirmed in place", 
   await expect(panel).toBeVisible();
   await shot(page, "duplicates-panel");
 
+  const footer = panel.getByRole("button", { name: "Not the same person" }).locator("../..");
+  const footerBox = await footer.boundingBox();
   await panel.getByRole("button", { name: "Propose merge" }).click();
-  const confirmation = panel.getByRole("group", { name: "Send the merge proposal?" });
+  const confirmation = panel.getByRole("region", { name: "Send the merge proposal?" });
   await expect(confirmation).toBeVisible();
+  // The confirmation takes the actions' place without resizing the footer.
+  expect(await footer.boundingBox()).toEqual(footerBox);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   await shot(page, "duplicates-confirm");
@@ -211,7 +221,8 @@ test("submitting an application shows the decision sender inline", async ({ page
 
   const notice = page.getByRole("status").filter({ hasText: "applications@example.test" });
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText("Application submitted");
+  // The stepper and status already say it was submitted; the notice only adds what comes next.
+  await expect(notice).not.toContainText("Application submitted");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await shot(page, "submission-notice");
 });

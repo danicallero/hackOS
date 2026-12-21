@@ -45,7 +45,7 @@ vi.mock("@/hooks/use-live-query", () => ({
           status: "review",
           submitted_at: "2026-01-01T10:00:00Z",
           dni: null,
-          responses: { motivation: "First" },
+          responses: { motivation: "First", travel_mode: "Train" },
         },
         {
           id: 12,
@@ -128,14 +128,21 @@ describe("DuplicatesTab comparison", () => {
     const panel = document.querySelector('[role="dialog"]');
     expect(panel?.textContent).toContain("duplicateCompareTitle");
     expect(panel?.getAttribute("data-slot")).toBe("sheet-content");
+    // An answer the form no longer asks reads as words, not as its raw key.
+    expect(panel?.textContent).toContain("Travel mode");
+    expect(panel?.textContent).not.toContain("travel_mode");
 
     await act(async () => buttonNamed("duplicatePropose").click());
 
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-    const confirmation = document.querySelector('[role="group"]');
+    const confirmation = document.querySelector('[data-slot="inline-confirm"][aria-label]');
     expect(confirmation?.getAttribute("aria-label")).toBe("duplicateProposeConfirmTitle");
     expect(document.activeElement?.textContent).toBe("cancel");
+    // The confirmation takes the actions' cell, so the footer keeps its height.
+    const actions = buttonNamed("duplicateDismiss").parentElement;
+    expect(actions?.hasAttribute("inert")).toBe(true);
+    expect(actions?.parentElement).toBe(confirmation?.parentElement);
     expect(mocks.post).not.toHaveBeenCalled();
 
     await act(async () => buttonNamed("duplicateProposeSend").click());
@@ -144,7 +151,7 @@ describe("DuplicatesTab comparison", () => {
       "/api/applications/7/duplicates/merges",
       {
         response_ids: [11, 12],
-        field_sources: { motivation: 11 },
+        field_sources: { motivation: 11, travel_mode: 11 },
         submitted_from_response_id: 11,
       },
       expect.objectContaining({ headers: expect.any(Object) }),
@@ -157,7 +164,10 @@ describe("DuplicatesTab comparison", () => {
     await act(async () => buttonNamed("duplicatePropose").click());
     await act(async () => buttonNamed("cancel").click());
 
-    expect(document.querySelector('[role="group"]')).toBeNull();
+    expect(document.querySelector('[data-slot="inline-confirm"][aria-label]')).toBeNull();
+    expect(document.querySelector('[data-slot="inline-confirm"]')?.hasAttribute("inert")).toBe(
+      true,
+    );
     expect(buttonNamed("duplicateDismiss")).toBeTruthy();
     expect(mocks.post).not.toHaveBeenCalled();
   });

@@ -50,6 +50,10 @@ describe("InlineConfirm", () => {
       "Revoke spot",
     );
     expect(document.activeElement).toBe(button("Cancel"));
+    // Focus arrives programmatically, which browsers do not mark :focus-visible.
+    expect(button("Cancel").hasAttribute("data-focus-visible")).toBe(true);
+    // It may open under the pointer that asked for it: no hover colour until it moves.
+    expect(button("Revoke spot").getAttribute("data-hover-armed")).toBe("false");
 
     act(() => button("Cancel").click());
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -85,5 +89,28 @@ describe("InlineConfirm", () => {
     });
     expect(onCancel).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("keeps its geometry hidden and takes no focus while inactive", () => {
+    act(() =>
+      root.render(
+        <InlineConfirm
+          title="Send the merge proposal?"
+          description="Both addresses get an email."
+          cancelLabel="Cancel"
+          confirmLabel="Send"
+          variant="bar"
+          active={false}
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />,
+      ),
+    );
+
+    const section = container.querySelector("section");
+    expect(section?.hasAttribute("inert")).toBe(true);
+    expect(section?.getAttribute("aria-label")).toBeNull();
+    expect(section?.className).toContain("invisible");
+    expect(document.activeElement).not.toBe(button("Cancel"));
   });
 });

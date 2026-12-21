@@ -98,15 +98,11 @@ export function SubmissionNotice({ waitlist, sender }: { waitlist: boolean; send
       ) : (
         <CheckCircleIcon aria-hidden="true" />
       )}
-      {!waitlist && <AlertTitle>{t("applicationSubmissionNoticeTitle")}</AlertTitle>}
       <AlertDescription>
         <p className="text-pretty">
           {waitlist
-            ? t("waitlistSenderNotice", { sender })
-            : t("applicationSubmissionNoticeDecision", { sender })}
-        </p>
-        <p className="text-pretty">
-          {waitlist ? t("waitlistJoinedSpam") : t("applicationSubmissionNoticeSpam")}
+            ? `${t("waitlistSenderNotice", { sender })} ${t("waitlistJoinedSpam")}`
+            : `${t("applicationSubmissionNoticeDecision", { sender })} ${t("applicationSubmissionNoticeSpam")}`}
         </p>
       </AlertDescription>
     </Alert>

@@ -860,8 +860,12 @@ without context are not an adequate mobile adaptation.
   a backdrop click as Cancel; it never executes the destructive action.
   A pending confirmation cannot dismiss while its mutation is in flight.
   A confirmation started inside a dialog or side panel is an `InlineConfirm`
-  in that surface (review: at the top of the body; side panel: in place of
-  its footer actions), with Cancel focused; never a second stacked dialog. A dirty editor must not silently
+  in that surface, with Cancel focused; never a second stacked dialog. In the
+  review dialog it floats over the top of the body without moving the
+  answers, and Decide is disabled until it closes. In a side panel it takes
+  the footer actions' cell (`variant="bar"`, `active`) so the footer keeps its
+  height. It is a neutral box with no tint or shadow, Cancel before the
+  action at every width, and a failed action keeps it open. A dirty editor must not silently
   discard input: retain it or use the existing discard guard. Pending writes
   cannot submit twice. Do not automatically close on a failed save.
 - Application review puts mobile candidate navigation beside Close. At 360 px

@@ -518,7 +518,11 @@ export function ReviewModal({
   }
 
   /** Runs a decision action, keeps the modal open, and optionally refreshes the parent. */
-  async function run(label: string, fn: () => Promise<unknown>, options: RunOptions = {}) {
+  async function run(
+    label: string,
+    fn: () => Promise<unknown>,
+    options: RunOptions = {},
+  ): Promise<boolean> {
     setBusy(true);
     try {
       await fn();
@@ -529,8 +533,10 @@ export function ReviewModal({
       if (options.refresh !== false) await onChanged();
       if (options.notify) options.notify();
       else toast.success(label, { compactTitle: t("toastDecisions") });
+      return true;
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailed")), t("toastDecisions"));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -628,7 +634,7 @@ export function ReviewModal({
     <DecisionMenu
       status={st}
       returnOnSend={returnOnSend}
-      busy={busy}
+      busy={busy || pendingConfirmation !== null}
       run={run}
       responseId={response.id}
       canOverride={canOverride}
@@ -865,16 +871,11 @@ export function ReviewModal({
           </>
         }
       >
-        <section className="space-y-4" aria-label={t("applicationFilesLabel")} tabIndex={-1}>
-          {reviewPage === "reviews" ? (
-            <ReviewsPage
-              reviews={response.reviews}
-              avgScore={response.avg_score}
-              reviewCount={response.review_count}
-              onBack={() => setReviewPage("application")}
-            />
-          ) : (
-            <>
+        {pendingConfirmation && reviewPage === "application" && (
+          // Zero-height and sticky: the confirmation floats over the top of the
+          // body wherever it is scrolled, instead of pushing the record down.
+          <div className="sticky top-0 z-sticky h-0">
+            <div className="bg-popover pb-(--space-related)">
               {pendingConfirmation === "revoke" && (
                 <InlineConfirm
                   title={t("revokeSpot")}
@@ -885,9 +886,10 @@ export function ReviewModal({
                   pending={busy}
                   onCancel={() => setConfirming(null)}
                   onConfirm={() => {
+                    // A failure keeps the confirmation open beside its toast (H13).
                     void run(t("spotRevoked"), () =>
                       api.post(`/api/responses/${response.id}/revoke-spot`),
-                    ).finally(() => setConfirming(null));
+                    ).then((done) => done && setConfirming(null));
                   }}
                 />
               )}
@@ -904,11 +906,23 @@ export function ReviewModal({
                       t("reaccepted"),
                       () => api.post(`/api/responses/${response.id}/re-accept`, undefined),
                       { refresh: false, nextStatus: "accepted" },
-                    ).finally(() => setConfirming(null));
+                    ).then((done) => done && setConfirming(null));
                   }}
                 />
               )}
-
+            </div>
+          </div>
+        )}
+        <section className="space-y-4" aria-label={t("applicationFilesLabel")} tabIndex={-1}>
+          {reviewPage === "reviews" ? (
+            <ReviewsPage
+              reviews={response.reviews}
+              avgScore={response.avg_score}
+              reviewCount={response.review_count}
+              onBack={() => setReviewPage("application")}
+            />
+          ) : (
+            <>
               <div className="border-border border-b pb-3">
                 <StatusPillsRow
                   response={response}
@@ -1038,6 +1052,15 @@ export function ReviewModal({
                 <div className="lg:hidden">
                   <InlineReviewPanel {...reviewComposerProps} />
                 </div>
+              )}
+              {showInlineReview && (
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "hidden h-(--review-composer-clearance) lg:block",
+                    files.length > 0 && "2xl:hidden",
+                  )}
+                />
               )}
             </>
           )}

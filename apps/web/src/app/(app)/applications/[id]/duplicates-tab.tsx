@@ -295,6 +295,27 @@ export function DuplicatesTab({
   );
 }
 
+/** A question the form no longer asks has only its key left: show it as words. */
+function keyLabel(key: string): string {
+  const words = key.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Marks which of the pair an answer belongs to once the two columns stack. */
+function PairTag({ index, className }: { index: number; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "text-muted-foreground w-3 shrink-0 text-xs font-semibold sm:hidden",
+        className,
+      )}
+    >
+      {index === 0 ? "A" : "B"}
+    </span>
+  );
+}
+
 const hasValue = (value: unknown) =>
   value !== undefined &&
   value !== null &&
@@ -356,7 +377,7 @@ function ComparePanel({
       .map(
         (key): TemplateField => ({
           key,
-          label: { es: key, gl: key, en: key },
+          label: { es: keyLabel(key), gl: keyLabel(key), en: keyLabel(key) },
           kind: "text",
           required: false,
         }),
@@ -436,7 +457,7 @@ function ComparePanel({
       toast.success(t("duplicateProposeSent"), { compactTitle: proposeLabel });
       await onDone();
     } catch (err) {
-      setConfirmOpen(false);
+      // The confirmation stays open so the reviewer can send again or cancel (H13).
       showErrorToast(err, proposeLabel);
     } finally {
       setPending(null);
@@ -453,32 +474,17 @@ function ComparePanel({
       title={t("duplicateCompareTitle")}
       size="expanded"
       footer={
-        confirmOpen ? (
-          // A proposal emails both owners at once and has no undo (H13).
-          <InlineConfirm
-            className="w-full"
-            title={t(
-              choice
-                ? "duplicateChoiceConfirmTitle"
-                : removal
-                  ? "duplicateRemovalConfirmTitle"
-                  : "duplicateProposeConfirmTitle",
+        // Both states share one cell, so opening the confirmation cannot
+        // resize the footer or move the panel's content (H13).
+        <div className="grid w-full">
+          <div
+            inert={confirmOpen}
+            aria-hidden={confirmOpen || undefined}
+            className={cn(
+              "col-start-1 row-start-1 flex flex-col gap-2 self-end sm:flex-row sm:justify-between",
+              confirmOpen && "invisible",
             )}
-            description={t(
-              choice
-                ? "duplicateChoiceConfirmDesc"
-                : removal
-                  ? "duplicateRemovalConfirmDesc"
-                  : "duplicateProposeConfirmDesc",
-            )}
-            cancelLabel={t("cancel")}
-            confirmLabel={t("duplicateProposeSend")}
-            pending={pending === "propose"}
-            onCancel={() => setConfirmOpen(false)}
-            onConfirm={() => void propose()}
-          />
-        ) : (
-          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+          >
             <Button
               variant="outline"
               disabled={pending !== null}
@@ -493,17 +499,50 @@ function ComparePanel({
               </Button>
             )}
           </div>
-        )
+          {canPropose && (
+            // A proposal emails both owners at once and has no undo (H13).
+            <InlineConfirm
+              variant="bar"
+              active={confirmOpen}
+              className="col-start-1 row-start-1 self-end"
+              title={t(
+                choice
+                  ? "duplicateChoiceConfirmTitle"
+                  : removal
+                    ? "duplicateRemovalConfirmTitle"
+                    : "duplicateProposeConfirmTitle",
+              )}
+              description={t(
+                choice
+                  ? "duplicateChoiceConfirmDesc"
+                  : removal
+                    ? "duplicateRemovalConfirmDesc"
+                    : "duplicateProposeConfirmDesc",
+              )}
+              cancelLabel={t("cancel")}
+              confirmLabel={t("duplicateProposeSend")}
+              pending={pending === "propose"}
+              onCancel={() => setConfirmOpen(false)}
+              onConfirm={() => void propose()}
+            />
+          )}
+        </div>
       }
     >
       <div className="space-y-(--page-section-gap)">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {pair.map((response) => (
-            <div key={response.id} className="min-w-0 space-y-(--space-related)">
-              <Person response={response} t={t} />
-              <StatusBadge tone={applicationStatusTone(response.status)}>
-                {applicationStatusLabel(response.status, t)}
-              </StatusBadge>
+        <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
+          {pair.map((response, index) => (
+            <div key={response.id} className="flex min-w-0 items-start gap-2">
+              <PairTag index={index} className="leading-6" />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="truncate font-medium">{response.name ?? "—"}</span>
+                  <StatusBadge tone={applicationStatusTone(response.status)} className="shrink-0">
+                    {applicationStatusLabel(response.status, t)}
+                  </StatusBadge>
+                </div>
+                <div className="text-muted-foreground truncate text-xs">{response.email}</div>
+              </div>
             </div>
           ))}
         </div>
@@ -578,16 +617,17 @@ function ChoiceRow({
         <>
           <p className="text-muted-foreground text-xs font-medium">{label}</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            {options.map((option) => (
+            {options.map((option, index) => (
               <div
                 key={option.id}
                 className={cn(
-                  "min-w-0 whitespace-pre-wrap break-words rounded-control border p-2.5 text-sm",
+                  "flex min-w-0 gap-2 rounded-control border p-2.5 text-sm",
                   selected === option.id ? "border-primary bg-primary/5" : "border-border",
                   option.disabled && "text-muted-foreground",
                 )}
               >
-                {option.text}
+                <PairTag index={index} className="leading-5" />
+                <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
               </div>
             ))}
           </div>
@@ -603,11 +643,16 @@ function ChoiceRow({
           value={selected}
           onValueChange={onSelect}
         >
-          {options.map((option) => (
+          {options.map((option, index) => (
             <RadioOption
               key={option.id}
               value={option.id}
-              label={<span className="whitespace-pre-wrap break-words">{option.text}</span>}
+              label={
+                <span className="flex min-w-0 gap-2">
+                  <PairTag index={index} className="leading-5" />
+                  <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
+                </span>
+              }
               disabled={option.disabled}
             />
           ))}
