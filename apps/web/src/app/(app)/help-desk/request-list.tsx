@@ -21,6 +21,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -232,6 +233,7 @@ export function RequestTable({
   // H65: the inbox lists open requests in queue order, oldest first.
   return (
     <SplitView
+      ruled={false}
       label={t("helpDeskAllRequests")}
       storageKey={`help-desk-${audience}`}
       items={rows}
@@ -382,7 +384,7 @@ export function RequestDetail({
     },
   ];
   return (
-    <article className="space-y-6">
+    <article className="space-y-(--page-section-gap)">
       <div className="space-y-3">
         <RequestStatus request={request} />
         <p className="whitespace-pre-line wrap-anywhere text-pretty">{request.description}</p>
@@ -559,20 +561,15 @@ export function ClaimAction({
             <span className="text-muted-foreground block">{request.location}</span>
           </p>
           <fieldset disabled={pending} className="space-y-2">
-            <legend className="sr-only">{t("helpDeskClaim")}</legend>
-            {(["on_my_way", "meet_at"] as const).map((value) => (
-              <label key={value} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`${id}-mode`}
-                  value={value}
-                  checked={mode === value}
-                  onChange={() => setMode(value)}
-                  className="accent-primary size-4"
-                />
-                {t(value === "on_my_way" ? "helpDeskOnWay" : "helpDeskMeetAt")}
-              </label>
-            ))}
+            <RadioGroup
+              label={t("helpDeskClaim")}
+              name={`${id}-mode`}
+              value={mode}
+              onValueChange={setMode}
+            >
+              <RadioOption value="on_my_way" label={t("helpDeskOnWay")} />
+              <RadioOption value="meet_at" label={t("helpDeskMeetAt")} />
+            </RadioGroup>
             {mode === "meet_at" ? (
               <div className="space-y-2 pt-2">
                 <Label htmlFor={`${id}-destination`}>{t("helpDeskDestination")}</Label>

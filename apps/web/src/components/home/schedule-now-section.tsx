@@ -77,7 +77,7 @@ export function ScheduleNowSection({
   return (
     <div
       className={cn(
-        "grid items-start gap-8",
+        "grid items-start gap-(--page-section-gap)",
         live.length > 0 && next.length > 0 && "lg:grid-cols-2",
       )}
     >

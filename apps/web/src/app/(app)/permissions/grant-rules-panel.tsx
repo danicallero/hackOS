@@ -335,7 +335,11 @@ export function GrantRulesPanel({
         }
       >
         <Form {...form}>
-          <form id="grant-rule-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            id="grant-rule-form"
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="triggerMode"

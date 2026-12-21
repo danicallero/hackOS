@@ -22,6 +22,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -168,22 +169,28 @@ export function JudgingHeaderActions({
             <DotsThreeIcon aria-hidden="true" weight="bold" />
           </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuContent align="end" className="w-60">
           {canExport && challengeId && (
             <>
+              <DropdownMenuLabel className="text-muted-foreground">
+                {t("judgingMenuExport")}
+              </DropdownMenuLabel>
               <DropdownMenuItem asChild>
                 <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                  {t("evaluationsExport")}
+                  {t("judgingExportEvaluations")}
                 </a>
               </DropdownMenuItem>
             </>
           )}
           {canJudge && (
             <>
-              <DropdownMenuSeparator />
+              {canExport && challengeId && <DropdownMenuSeparator />}
+              <DropdownMenuLabel className="text-muted-foreground">
+                {t("judgingMenuView")}
+              </DropdownMenuLabel>
               <DropdownMenuCheckboxItem
                 checked={focusMode}
                 onCheckedChange={(checked) => onFocusModeChange(checked === true)}
@@ -196,7 +203,7 @@ export function JudgingHeaderActions({
                   checked={windowOnLinks}
                   onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
                 >
-                  {t("reviewWindowOnLinks")}
+                  {t("judgingLinksInWindow")}
                 </DropdownMenuCheckboxItem>
               )}
             </>
@@ -283,7 +290,7 @@ export function JudgingLiveBar({
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
@@ -324,7 +331,7 @@ export function JudgingLiveBar({
           </span>
         )}
         {shortfall > 0 && (
-          <span className="text-warning inline-flex items-center gap-1.5 font-medium">
+          <span className="text-warning inline-flex items-center gap-(--space-related) font-medium">
             <WarningIcon aria-hidden="true" className="size-4" />
             {t("judgingTimeShortfall", { count: shortfall })}
           </span>
@@ -358,7 +365,10 @@ function Figure({
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap" title={title}>
+    <span
+      className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
+      title={title}
+    >
       <span className="text-muted-foreground">{label}</span>
       <span className={cn("font-semibold tabular-nums", className)}>{children}</span>
     </span>

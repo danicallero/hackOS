@@ -103,7 +103,7 @@ export function LinkInvite({
     <AuthCard
       title={t("inviteOpenedAs", { name })}
       header={<p className="text-muted-foreground text-sm break-all">{me.email}</p>}
-      contentClassName="space-y-5"
+      contentClassName="space-y-(--page-section-gap)"
     >
       {wrongAccount ? (
         <p className="text-sm">{t("inviteForOtherEmail", { email: boundEmail })}</p>

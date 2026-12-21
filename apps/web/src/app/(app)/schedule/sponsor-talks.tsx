@@ -50,7 +50,7 @@ export function SponsorTalks({
         return (
           <li
             key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
-            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-(--page-section-gap)"
           >
             <div className="min-w-0 space-y-3">
               <div className="space-y-0.5">

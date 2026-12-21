@@ -77,6 +77,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("inputs", "language-select", "LanguageSelect"),
   component("inputs", "timezone-picker", "TimezonePicker"),
   component("inputs", "choice-card", "ChoiceCard"),
+  component("inputs", "radio-group", "RadioGroup"),
   component("inputs", "markdown-field", "MarkdownField"),
   component("inputs", "form-rows", "FormRows"),
   component("inputs", "form", "Form"),

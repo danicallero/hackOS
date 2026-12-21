@@ -37,6 +37,23 @@ export const radius = {
 } as const;
 
 /**
+ * Stacking ladder, low to high. Each step names a role; compare only within one stacking
+ * context. `bandContent` and `bandControl` sit over a screen's `band` (blur or title surface,
+ * whose own zIndex reaches past its wrapper on Android).
+ */
+export const zIndex = {
+  raised: 1,
+  band: 5,
+  bandContent: 6,
+  bandControl: 7,
+  control: 10,
+  overlay: 20,
+  scannerControl: 30,
+  drawer: 40,
+  viewerControl: 200,
+} as const;
+
+/**
  * Apple's text styles. `compact` (14) is the app's one off-ramp step for
  * dense secondary lines. Weight is part of the style so a role never drifts.
  */

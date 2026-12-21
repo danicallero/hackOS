@@ -22,6 +22,7 @@ import {
 } from "@/lib/profile-photo-expansion";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors } from "@/theme/colors";
+import { zIndex } from "@/theme/tokens";
 
 /** A drag this far (a share of the screen's height) or a fling this fast closes the viewer. */
 const DISMISS_SHARE = 0.12;
@@ -238,7 +239,7 @@ export function ProfilePhotoViewer({
                   position: "absolute",
                   right: CONTROL_INSET + side.right,
                   top: insets.top + 8,
-                  zIndex: 200,
+                  zIndex: zIndex.viewerControl,
                 }}
               >
                 {editControl}

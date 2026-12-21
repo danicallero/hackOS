@@ -35,6 +35,7 @@ import {
   isOwnCompanyMoved,
   type NavItem,
   PERSONAL_NAV,
+  personalProjectsNavItem,
   projectsNavItem,
   readCollapsedGroups,
   WORKSPACES,
@@ -251,7 +252,7 @@ export function AppSidebar() {
   const ownCompanies = useOwnCompanies();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
-  const { me, canAny } = useSessionContext();
+  const { me, canAny, isPureApplicant } = useSessionContext();
   const userId = me?.id ?? null;
   const managesProjects = canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
@@ -267,7 +268,10 @@ export function AppSidebar() {
     },
   });
 
-  const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanies);
+  const personalItems = withOwnCompany(
+    PERSONAL_NAV.filter(isVisible).map((item) => personalProjectsNavItem(item, isPureApplicant)),
+    ownCompanies,
+  );
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
     items: workspace.items
       .filter((item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanies))
@@ -286,7 +290,7 @@ export function AppSidebar() {
                 asChild
                 size="lg"
                 tooltip="hackOS"
-                className="flex-1 gap-2.5 px-1 hover:bg-transparent"
+                className="flex-1 gap-3 px-1 hover:bg-transparent"
               >
                 <Link
                   href="/event"

@@ -92,7 +92,7 @@ export function ProjectRecord({
       backdrop={{ ambient }}
       header={header}
       aside={
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <ProjectProperties project={project} showQueue={showQueue} />
           {asideExtra}
         </div>
@@ -167,7 +167,7 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
                   href={link.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 hover:underline"
+                  className="inline-flex items-center gap-(--space-related) hover:underline"
                 >
                   {link.label}
                   <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />

@@ -15,7 +15,10 @@ export function StaffMentoring({ userId }: { userId: number }) {
   const helper = useHelperProfileOf(userId);
   if (!helper.data?.eligible) return null;
   return (
-    <section aria-labelledby="staff-mentoring" className="max-w-4xl space-y-4 border-t pt-8">
+    <section
+      aria-labelledby="staff-mentoring"
+      className="max-w-4xl space-y-4 border-t pt-(--page-section-gap)"
+    >
       <h2 id="staff-mentoring" className="type-section-title">
         {t("profileMentoringTitle")}
       </h2>

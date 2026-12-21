@@ -67,6 +67,8 @@ export {
   useRouterTabBarScrollBottomInset,
 } from "@/lib/router-tabs-inset";
 
+import { zIndex } from "@/theme/tokens";
+
 export const MAX_DIRECT_TABS = 4;
 export const MAX_TABS_WITHOUT_OVERFLOW = MAX_DIRECT_TABS + 1;
 export const ROUTER_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
@@ -583,7 +585,14 @@ function RouterTabsContent({
     return (
       <View
         pointerEvents="box-none"
-        style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
+        style={{
+          bottom: 0,
+          left: 0,
+          position: "absolute",
+          right: 0,
+          top: 0,
+          zIndex: zIndex.control,
+        }}
         testID={`${testID}-vertical`}
       >
         <NativeSideBar
@@ -646,7 +655,7 @@ function RouterTabsContent({
         paddingTop: tabBarVerticalPadding,
         position: "absolute",
         right: 0,
-        zIndex: 10,
+        zIndex: zIndex.control,
       }}
     >
       {NativeTabBar && nativeGesture ? (
@@ -770,7 +779,7 @@ function VerticalTabBar({
         position: "absolute",
         top: 0,
         width: size,
-        zIndex: 10,
+        zIndex: zIndex.control,
         // The side the system reserved; the tab content is padded away from it.
         ...(edge === "right" ? { right: 0 } : { left: 0 }),
       }}

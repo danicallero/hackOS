@@ -125,7 +125,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return (
           <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
-              <Row className="flex-wrap gap-x-6 gap-y-2 py-3">
+              <Row className="flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3">
                 <ToggleField
                   id={`${id}-enabled`}
                   label={t("onboardingSettingEnabled")}
@@ -148,7 +148,10 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                 />
               </Row>
               <Row>
-                <fieldset disabled={!item.enabled} className="flex flex-wrap gap-x-6 gap-y-2 py-3">
+                <fieldset
+                  disabled={!item.enabled}
+                  className="flex flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3"
+                >
                   <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
                     {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
                   </legend>

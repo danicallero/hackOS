@@ -72,6 +72,7 @@ import {
 } from "@/theme/layout-activity-pane";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
 import { SCREEN_TITLE } from "@/theme/screen-title";
+import { zIndex } from "@/theme/tokens";
 
 interface ActivityScanResult {
   scanId?: string;
@@ -575,7 +576,7 @@ export function ActivityScannerScreen({
             position: "absolute",
             right: 0,
             top: PANE_CONTROL_TOP,
-            zIndex: 30,
+            zIndex: zIndex.scannerControl,
           }}
         >
           {peopleOpen ? (
@@ -601,7 +602,12 @@ export function ActivityScannerScreen({
       ) : (
         <View
           pointerEvents="box-none"
-          style={{ position: "absolute", top: insets.top, right: gutter, zIndex: 30 }}
+          style={{
+            position: "absolute",
+            top: insets.top,
+            right: gutter,
+            zIndex: zIndex.scannerControl,
+          }}
         >
           {queueStatus}
         </View>

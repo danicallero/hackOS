@@ -69,6 +69,19 @@
   /* Plates that stay white in both themes so QR codes and logos scan and read. */
   --print: #fff;
   --print-dark: #171717;
+  --print-ink: #000;
+  /* Stacking ladder behind the z-* utilities in globals.css; toasts sit above every layer. */
+  --z-raised: 10;
+  --z-sticky: 20;
+  --z-pinned: 30;
+  --z-nav: 40;
+  --z-overlay: 50;
+  --z-docked: 60;
+  --z-composer: 70;
+  --z-drag: 80;
+  --z-toast: 100;
+  /* Hero wash of a record with no colour of its own. */
+  --hero-default: #007aff;
   /* Elevation ladder (H72, H55; docs/DESIGN.md §2): light layers step darker
      and carry a shadow; the contact shadow keeps the edge crisp on any tint. */
   --hackos-shadow-floating:

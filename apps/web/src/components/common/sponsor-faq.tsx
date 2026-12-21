@@ -29,7 +29,7 @@ export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
     return <EmptyState art="list" inline title={t("noSponsorFaqYet")} />;
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {items.map((item, index) =>
         item.kind === "text" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.

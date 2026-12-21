@@ -364,7 +364,7 @@ function TeamQueueActions({
   const canDisqualify = canAdmin && !["completed", "disqualified"].includes(entry.status);
   const busyReason = t("queueActionBlockedBusy");
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
+    <div className="flex shrink-0 flex-wrap items-center gap-(--space-related) sm:justify-end">
       {showManualCall && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

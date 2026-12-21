@@ -59,6 +59,7 @@ import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
+import { zIndex } from "@/theme/tokens";
 
 interface PersonDetails extends ScannerPerson {
   shirtSize?: string | null;
@@ -1041,7 +1042,7 @@ export function PersonOperationsScreen({
               profileWidths.header = event.nativeEvent.layout.width;
               setHeaderWidth(profileWidths.header);
             }}
-            style={{ gap: 2, zIndex: 1 }}
+            style={{ gap: 2, zIndex: zIndex.raised }}
           >
             {/* Staff match the photo to the person in front of them (#934); the
                 header is the person profile's: blurred photo hero, centered avatar.

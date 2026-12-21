@@ -79,7 +79,7 @@ export function buildResponseColumns({
       align: "right",
       sortable: true,
       cell: (r) => (
-        <span className="inline-flex items-center gap-1.5 text-sm">
+        <span className="inline-flex items-center gap-(--space-related) text-sm">
           {r.reviews.some((review) => review.author_id === meId && review.score != null) && (
             <CheckCircleIcon className="text-success size-3.5" aria-label={t("reviewedByYou")} />
           )}

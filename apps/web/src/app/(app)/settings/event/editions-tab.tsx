@@ -238,7 +238,7 @@ function CreateEditionModal({
       }
     >
       <form id={formId} onSubmit={submit} className="space-y-4 py-1" noValidate>
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`${formId}-name`}>{t("editionName")}</Label>
           <Input
             id={`${formId}-name`}
@@ -247,7 +247,7 @@ function CreateEditionModal({
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`${formId}-key`}>{t("editionKey")}</Label>
           <Input
             id={`${formId}-key`}
@@ -257,7 +257,7 @@ function CreateEditionModal({
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`${formId}-starts`}>{t("editionStartsAt")}</Label>
             <DateTimeInput
               id={`${formId}-starts`}
@@ -267,7 +267,7 @@ function CreateEditionModal({
               onChange={setStartsAt}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`${formId}-ends`}>{t("editionEndsAt")}</Label>
             <DateTimeInput
               id={`${formId}-ends`}

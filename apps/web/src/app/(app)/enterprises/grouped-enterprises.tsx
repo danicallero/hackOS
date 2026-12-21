@@ -122,7 +122,7 @@ export function GroupedEnterprises({
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-      <div className="space-y-8">
+      <div className="space-y-(--page-section-gap)">
         {groups.map((group) => (
           <DropSection
             key={group.priority ?? "none"}

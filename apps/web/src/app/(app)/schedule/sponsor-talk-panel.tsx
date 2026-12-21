@@ -164,7 +164,7 @@ export function SponsorTalkPanel({
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-(--page-section-gap)">
         {error && <ContextualError message={error} />}
 
         <RowGroup>

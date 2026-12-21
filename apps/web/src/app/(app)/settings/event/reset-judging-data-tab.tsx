@@ -143,7 +143,7 @@ export function ResetJudgingDataTab() {
           </>
         }
       >
-        <div className="space-y-5 pb-1">
+        <div className="space-y-(--page-section-gap) pb-1">
           <div className="space-y-2">
             <Label htmlFor={phraseId}>{t("resetJudgingDataPhraseLabel")}</Label>
             <Input

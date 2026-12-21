@@ -135,7 +135,7 @@ test("review modal honours the standard view, view all and personal choices", as
   await page.screenshot({ path: testInfo.outputPath("review-standard-view.png") });
   const viewAll = async () => {
     await dialog.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: "View all details" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show all details" }).click();
     // The menu swallows a second open while it is still closing.
     await expect(page.getByRole("menu")).toHaveCount(0);
   };

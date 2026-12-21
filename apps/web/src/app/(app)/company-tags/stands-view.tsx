@@ -102,7 +102,7 @@ function withTag(stand: StandSummary, tag: StandTag): StandSummary {
 function TagList({ stand }: { stand: StandSummary }) {
   if (stand.tags.length === 0) return null;
   return (
-    <ul className="flex max-w-xl flex-wrap gap-1.5">
+    <ul className="flex max-w-xl flex-wrap gap-(--space-related)">
       {stand.tags.map((tag) => (
         <li key={tag.id} className="min-w-0 max-w-full">
           <CompanyTagChip tag={tag} />

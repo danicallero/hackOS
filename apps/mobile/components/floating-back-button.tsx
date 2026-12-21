@@ -4,6 +4,7 @@ import { LegacyHeaderIconButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
 import { useBarTop } from "@/lib/vertical-bar-edge";
 import { CONTROL_INSET, radius } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 /**
  * The back control pinned to a hero screen's top-left corner: the same 44pt
@@ -14,7 +15,7 @@ export function FloatingBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
   const top = useBarTop();
   return (
-    <View style={{ left: CONTROL_INSET, position: "absolute", top, zIndex: 10 }}>
+    <View style={{ left: CONTROL_INSET, position: "absolute", top, zIndex: zIndex.control }}>
       <GlassView
         colorScheme="auto"
         glassEffectStyle="regular"

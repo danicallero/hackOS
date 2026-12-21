@@ -68,6 +68,7 @@ export function SplitView<T>({
   selectedKey,
   onSelectedKeyChange,
   toolbar,
+  ruled = true,
   empty,
   storageKey,
 }: {
@@ -83,6 +84,8 @@ export function SplitView<T>({
   onSelectedKeyChange: (key: string | null) => void;
   /** Search and filters over the list column. */
   toolbar?: ReactNode;
+  /** A rule above the split; off under a view navigation that already draws one. */
+  ruled?: boolean;
   /** Shown instead of the list (and the detail) when `items` is empty. */
   empty: ReactNode;
   /** Remembers the list width per inbox. */
@@ -173,10 +176,10 @@ export function SplitView<T>({
     return (
       <div
         data-slot="split-view"
-        className="min-w-0 border-t"
+        className={cn("min-w-0", ruled && "border-t")}
         style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
       >
-        {toolbar && <div className="py-3 md:w-(--split-list-width) md:pr-4">{toolbar}</div>}
+        {toolbar && <div className="pb-3 md:w-(--split-list-width) md:py-3 md:pr-4">{toolbar}</div>}
         {empty}
       </div>
     );
@@ -187,12 +190,12 @@ export function SplitView<T>({
   return (
     <div
       data-slot="split-view"
-      className="flex min-w-0 items-start border-t"
+      className={cn("flex min-w-0 items-start", ruled && "border-t")}
       style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
     >
       {showList && (
         <div className="min-w-0 max-md:w-full md:sticky md:top-0 md:w-(--split-list-width) md:shrink-0">
-          {toolbar && <div className="py-3 md:pr-4">{toolbar}</div>}
+          {toolbar && <div className="pb-3 md:py-3 md:pr-4">{toolbar}</div>}
           <ul
             ref={listRef}
             aria-label={label}

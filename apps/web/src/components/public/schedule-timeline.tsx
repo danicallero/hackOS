@@ -325,7 +325,10 @@ export function ScheduleTimeline({
           </IconButton>
         </>
       )}
-      <span aria-live="polite" className="flex min-w-0 items-center gap-1.5 ps-1 type-label">
+      <span
+        aria-live="polite"
+        className="flex min-w-0 items-center gap-(--space-related) ps-1 type-label"
+      >
         <span className="block truncate first-letter:uppercase">
           {dateFormatter.format(new Date(activeDay[1][0].startsAt))}
         </span>
@@ -446,7 +449,7 @@ export function ScheduleTimeline({
                     left: `calc(${(lane * 100) / laneCount}% + 2px)`,
                   }}
                 >
-                  <span className="flex w-full min-w-0 shrink-0 items-center gap-1.5">
+                  <span className="flex w-full min-w-0 shrink-0 items-center gap-(--space-related)">
                     <span className={timeBlockTitleClass(itemHeight)}>{item.title}</span>
                     {itemHeight >= 42 && (liveIds.has(item.id) || nextIds.has(item.id)) && (
                       <NowBadge live={liveIds.has(item.id)} />

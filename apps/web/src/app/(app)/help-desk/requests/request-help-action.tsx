@@ -10,7 +10,7 @@ import { useCan } from "@/lib/session";
 import { RequestEditor } from "./request-editor";
 
 /** H64: the help desk's primary header action, on every help desk page. */
-export function RequestHelpAction() {
+export function RequestHelpAction({ compact = false }: { compact?: boolean }) {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_REQUEST);
   const router = useRouter();
@@ -22,8 +22,15 @@ export function RequestHelpAction() {
   return (
     <>
       <Button disabled={hours.closed} onClick={() => setOpen(true)}>
-        <QuestionIcon aria-hidden="true" />
-        {t("helpDeskRequestHelp")}
+        {!compact && <QuestionIcon aria-hidden="true" />}
+        {compact ? (
+          <>
+            <span aria-hidden="true">{t("helpDeskRequestShort")}</span>
+            <span className="sr-only">{t("helpDeskRequestHelp")}</span>
+          </>
+        ) : (
+          t("helpDeskRequestHelp")
+        )}
       </Button>
       <RequestEditor
         open={open}

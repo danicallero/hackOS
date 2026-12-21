@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { FieldError } from "@/components/common/form-rows";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -107,15 +108,15 @@ function DeleteAccountInner() {
           phase.kind === "verified" ? t("removalLinkVerifiedTitle") : t("removalLinkInvalidTitle")
         }
         description={
-          phase.kind === "error" ? (
-            <span role="alert">{phase.message}</span>
-          ) : phase.kind === "verified" ? (
-            t("removalLinkVerifiedDesc")
-          ) : (
-            t("removalLinkInvalidDesc")
-          )
+          phase.kind === "error"
+            ? undefined
+            : phase.kind === "verified"
+              ? t("removalLinkVerifiedDesc")
+              : t("removalLinkInvalidDesc")
         }
+        contentClassName="flex flex-col gap-3"
       >
+        {phase.kind === "error" && <ContextualError message={phase.message} />}
         <Button asChild variant="outline" className="w-full">
           <Link href="/login">{t("backToSignIn")}</Link>
         </Button>

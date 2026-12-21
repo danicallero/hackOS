@@ -285,7 +285,7 @@ export default function LogisticsStatsPage() {
                 <Button variant="secondary" onClick={() => setEditMode(false)}>
                   {t("finishCustomizePanel")}
                 </Button>
-              ) : (
+              ) : canManageVisibility ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <IconButton variant="outline" label={t("moreActions")}>
@@ -297,14 +297,17 @@ export default function LogisticsStatsPage() {
                       <SquaresFourIcon aria-hidden="true" />
                       {t("customizePanel")}
                     </DropdownMenuItem>
-                    {canManageVisibility && (
-                      <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
-                        <EyeIcon aria-hidden="true" />
-                        {t("panelVisibility")}
-                      </DropdownMenuItem>
-                    )}
+                    <DropdownMenuItem onSelect={() => setVisibilityOpen(true)}>
+                      <EyeIcon aria-hidden="true" />
+                      {t("panelVisibility")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              ) : (
+                <Button variant="outline" onClick={() => setEditMode(true)}>
+                  <SquaresFourIcon aria-hidden="true" />
+                  {t("customizePanel")}
+                </Button>
               ))}
             {!isMobile && (
               <StatsExportMenu

@@ -51,6 +51,7 @@ import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
 
@@ -934,7 +935,7 @@ export function DescriptionEditor({
           position: "absolute",
           right: space.lg + side.right,
           top: chromeTop,
-          zIndex: 7,
+          zIndex: zIndex.bandControl,
         }}
       >
         {menu}

@@ -126,7 +126,7 @@ export function QueuesPanel() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}
@@ -348,7 +348,7 @@ function EnterpriseQueuesCard({
         size="xl"
       >
         {stage === "pick" && (
-          <div className="space-y-5 pb-1">
+          <div className="space-y-(--page-section-gap) pb-1">
             <h3 className="type-section-title">{t("sharedQueueStepChoose")}</h3>
             <div className="space-y-2">
               <Label htmlFor={`queue-name-${enterpriseId}`}>{t("queueName")}</Label>
@@ -405,7 +405,7 @@ function EnterpriseQueuesCard({
         )}
 
         {stage === "review" && preview && (
-          <div className="space-y-5 pb-1">
+          <div className="space-y-(--page-section-gap) pb-1">
             <h3 className="type-section-title">{t("sharedQueueStepReview")}</h3>
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">

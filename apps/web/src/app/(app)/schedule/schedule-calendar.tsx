@@ -263,10 +263,10 @@ export function ScheduleCalendar({
   const kinds = [...new Set(items.map((i) => toActivityKind(i.type) ?? DEFAULT_ACTIVITY_KIND))];
   return (
     <div ref={root} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-(--page-section-gap) gap-y-2">
         <ul className="type-label flex flex-wrap items-center gap-x-4 gap-y-1">
           {kinds.map((kind) => (
-            <li key={kind} className="inline-flex items-center gap-1.5">
+            <li key={kind} className="inline-flex items-center gap-(--space-related)">
               <span
                 aria-hidden="true"
                 className={cn("size-3 rounded-control border-l-4", SCHEDULE_CATEGORY_STYLES[kind])}

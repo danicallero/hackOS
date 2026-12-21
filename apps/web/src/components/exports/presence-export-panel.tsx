@@ -50,7 +50,7 @@ export function PresenceExportPanel({
       footer={null}
     >
       <div className="flex flex-wrap items-end gap-3">
-        <div className="w-32 space-y-1.5">
+        <div className="w-32 space-y-(--space-related)">
           <Label htmlFor="export-min-hours">{t("minHoursLabel")}</Label>
           <Input
             id="export-min-hours"

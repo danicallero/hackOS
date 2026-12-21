@@ -136,22 +136,28 @@ export function StaffChallengeList({
   );
   const filtered = query.trim().length > 0 || companies.length > 0;
 
+  const settings = portal.data && (
+    <SponsorPageSettings
+      page="challenges"
+      settings={portal.data}
+      canManage={canManagePortal}
+      onChange={() => void portal.reload()}
+    />
+  );
   return (
     <>
       <PageHeader
         title={t("challenges")}
         primaryAction={!isMobile && create}
-        mobileAction={isMobile && create}
-        secondaryActions={
-          portal.data && (
-            <SponsorPageSettings
-              page="challenges"
-              settings={portal.data}
-              canManage={canManagePortal}
-              onChange={() => void portal.reload()}
-            />
+        mobileAction={
+          isMobile && (
+            <div className="flex items-center gap-2">
+              {settings}
+              {create}
+            </div>
           )
         }
+        secondaryActions={!isMobile && settings}
       />
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
       <div className="space-y-4">

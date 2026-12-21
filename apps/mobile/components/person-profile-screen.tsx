@@ -61,6 +61,7 @@ import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 /** The back circle and its gap: the docked title starts clear of it. */
 const BACK_ROOM = 16 + 44 + 8;
@@ -630,7 +631,7 @@ export function PersonProfileScreen({
             position: "absolute",
             right: 16 + side.right,
             top: barTop,
-            zIndex: 6,
+            zIndex: zIndex.bandContent,
           }}
         >
           <RolePill icon={iconForRole(roleName)} label={roleName} />

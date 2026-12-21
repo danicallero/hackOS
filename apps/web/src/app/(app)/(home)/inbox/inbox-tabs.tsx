@@ -33,6 +33,7 @@ import { PageSection } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Spinner } from "@/components/common/spinner";
+import { Dot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -278,12 +279,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                         )}
                       >
                         {subject}
-                        {unread && (
-                          <span
-                            aria-hidden
-                            className="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
-                          />
-                        )}
+                        {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
                       </h2>
                       <time
                         dateTime={item.created_at}
@@ -310,14 +306,14 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                 </PlainButton>
 
                 {isOpen && (
-                  <div id={`message-${item.id}`} className="mx-3 space-y-5 pb-4">
+                  <div id={`message-${item.id}`} className="mx-3 space-y-(--page-section-gap) pb-4">
                     {body && (
                       <p className="whitespace-pre-line wrap-break-word text-sm leading-relaxed">
                         {body}
                       </p>
                     )}
                     {details.length > 0 && (
-                      <dl className="grid max-w-xl gap-x-6 gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
                           <div key={d.key} className="contents">
                             <dt className="text-muted-foreground">{d.key}</dt>
@@ -598,7 +594,7 @@ export function PreferencesTab() {
   ];
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-(--page-section-gap)">
       <PageSection prominent title={t("notificationChannels")}>
         <div className="divide-y divide-border/60">
           {rows.map((row) => {
@@ -686,7 +682,7 @@ export function PreferencesTab() {
             title={t("addReminder")}
             icon={CalendarDotsIcon}
           >
-            <div className="space-y-6">
+            <div className="space-y-(--page-section-gap)">
               <div className="space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
@@ -771,7 +767,7 @@ export function PreferencesTab() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {(removalState === "queued" || removalState === "removing") && (
-                        <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+                        <span className="text-muted-foreground inline-flex items-center gap-(--space-related) text-xs">
                           <Spinner className="size-3.5" />
                           {t(removalState === "queued" ? "removalQueued" : "removingReminder")}
                         </span>

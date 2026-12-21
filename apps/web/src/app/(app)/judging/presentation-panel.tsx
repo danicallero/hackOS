@@ -14,7 +14,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LaneSection } from "@/components/common/live-bar";
-import { StatusBadge } from "@/components/common/status-badge";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -93,9 +93,6 @@ export function PresentationPanel({
       title={t("judgingInRoom")}
       action={
         <div className="flex items-center gap-3">
-          <StatusBadge tone={isPresenting ? "success" : "info"}>
-            {t(isPresenting ? "judgingStepPresenting" : "judgingStepInRoom")}
-          </StatusBadge>
           {canSendBack && (
             <Button
               {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
@@ -270,10 +267,12 @@ function ProjectInfo({
           ]
         : [];
 
-  const memberNames = members
-    .map((member) => `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email)
-    .filter(Boolean)
-    .join(", ");
+  const teamMembers = members
+    .map((member) => ({
+      member,
+      label: `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email,
+    }))
+    .filter(({ label }) => Boolean(label));
   const projectLink = { label: t("openProject"), href: projectHref(entry.repo_id) };
   return (
     <div className="space-y-4">
@@ -285,7 +284,7 @@ function ProjectInfo({
       )}
       <nav
         aria-label={t("projectLinks")}
-        className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 pt-4 text-sm"
+        className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 border-t border-border/60 pt-4 text-sm"
       >
         {[projectLink, ...links].map((link) => (
           <a
@@ -304,7 +303,7 @@ function ProjectInfo({
         {activity && (
           <span className="text-muted-foreground ml-auto inline-flex items-center gap-4 tabular-nums">
             <span
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center gap-(--space-related)"
               title={t("githubCommits")}
               role="img"
               aria-label={`${t("githubCommits")}: ${activity.commits}`}
@@ -313,7 +312,7 @@ function ProjectInfo({
               {activity.commits}
             </span>
             <span
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center gap-(--space-related)"
               title={t("githubPullRequests")}
               role="img"
               aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
@@ -329,9 +328,22 @@ function ProjectInfo({
           </span>
         )}
       </nav>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-(--page-section-gap) gap-y-2 text-sm">
         <dt className="text-muted-foreground">{t("membersLabel")}</dt>
-        <dd className="text-pretty">{memberNames}</dd>
+        <dd className="flex flex-wrap gap-x-4 gap-y-(--space-related)">
+          {teamMembers.map(({ member, label }) => (
+            <span key={member.userId ?? member.email} className="inline-flex items-center gap-2">
+              <UserAvatar
+                decorative
+                name={label}
+                userId={member.userId ?? undefined}
+                image={member.image}
+                className="size-6"
+              />
+              {label}
+            </span>
+          ))}
+        </dd>
         {queues.length > 0 && (
           <>
             <dt className="text-muted-foreground">{t("judgingChallenges")}</dt>
