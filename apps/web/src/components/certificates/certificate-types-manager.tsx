@@ -6,9 +6,9 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { editableTableControlProps } from "@/components/common/editable-table-grid";
 import { MobileRow } from "@/components/common/mobile-row";
-import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SegmentedControl } from "@/components/common/segmented-control";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 const GRID = "certificate-type";
+const FORM_ID = "certificate-type-form";
 
 const blank = () => ({ es: "", gl: "", en: "" });
 const newDefinition = (): CertificateTypeInput => ({
@@ -119,7 +120,7 @@ export function CertificateTypesManager() {
   return (
     <>
       {/* Shown as a settings section (H24): the row opens its editor; the list grows from its end. */}
-      <div className="space-y-2">
+      <div className="grid content-start gap-2">
         <DataTable
           grid={GRID}
           columns={columns}
@@ -151,34 +152,33 @@ export function CertificateTypesManager() {
           {t("certificateCreateType")}
         </Button>
       </div>
-      <Modal
-        open={editorOpen}
-        onOpenChange={(open) => !open && setEditing(undefined)}
-        title={t(editor?.original ? "certificateEditType" : "certificateCreateType")}
-        size="lg"
-      >
-        {editor && (
-          <DefinitionEditor
-            key={editorKey}
-            original={editor.original}
-            roles={catalog.data?.roles ?? []}
-            challenges={catalog.data?.challenges ?? []}
-            onSaved={() => {
-              catalog.reload();
-              setEditing(undefined);
-            }}
-          />
-        )}
-      </Modal>
+      {editor && (
+        <DefinitionEditor
+          key={editorKey}
+          open={editorOpen}
+          onClose={() => setEditing(undefined)}
+          original={editor.original}
+          roles={catalog.data?.roles ?? []}
+          challenges={catalog.data?.challenges ?? []}
+          onSaved={() => {
+            catalog.reload();
+            setEditing(undefined);
+          }}
+        />
+      )}
     </>
   );
 }
 function DefinitionEditor({
+  open,
+  onClose,
   original,
   roles,
   challenges,
   onSaved,
 }: {
+  open: boolean;
+  onClose: () => void;
   original: CertificateType | null;
   roles: { id: number; name: string }[];
   challenges: { id: number; title: string; mandatory: boolean }[];
@@ -279,190 +279,216 @@ function DefinitionEditor({
     </div>
   );
   return (
-    <form onSubmit={(event) => void save(event)} className="space-y-(--page-section-gap)">
-      {error && <ContextualError message={error} />}
-      <fieldset disabled={pending} className="space-y-(--page-section-gap)">
-        <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
-        <SegmentedControl
-          label={t("language")}
-          value={locale}
-          onValueChange={setLocale}
-          items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
-        />
-        <div className="space-y-2">
-          <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
-          <Input
-            id="type-name"
-            value={draft.name[locale]}
-            onChange={(e) => patch({ name: { ...draft.name, [locale]: e.target.value } })}
-            maxLength={500}
-            required
+    <SidePanelEditor
+      open={open}
+      onOpenChange={(next) => !next && !pending && onClose()}
+      title={t(original ? "certificateEditType" : "certificateCreateType")}
+      size="wide"
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+            {t("cancel")}
+          </Button>
+          <SubmitButton form={FORM_ID} pending={pending}>
+            {t("saveChanges")}
+          </SubmitButton>
+        </>
+      }
+    >
+      <form
+        id={FORM_ID}
+        onSubmit={(event) => void save(event)}
+        className="space-y-(--page-section-gap)"
+      >
+        {error && <ContextualError message={error} />}
+        <fieldset disabled={pending} className="grid min-w-0 gap-(--page-section-gap)">
+          <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
+          <SegmentedControl
+            label={t("language")}
+            value={locale}
+            onValueChange={setLocale}
+            items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="type-title">{t("certificateDocumentTitle")}</Label>
-          <Input
-            id="type-title"
-            value={draft.title[locale]}
-            onChange={(e) => patch({ title: { ...draft.title, [locale]: e.target.value } })}
-            maxLength={500}
-            required
-          />
-        </div>
-        {original?.legacyVariant && !acceptedSpot && (
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="type-custom-text"
-              checked={draft.body !== null}
-              onCheckedChange={(value) => patch({ body: value === true ? blank() : null })}
-            />
-            <Label htmlFor="type-custom-text">{t("certificateCustomWording")}</Label>
-          </div>
-        )}
-        {draft.body && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline">
-                    {t("certificateInsertField")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {FIELDS.map(([field, label]) => (
-                    <DropdownMenuItem
-                      key={field}
-                      onSelect={() =>
-                        patch({
-                          body: {
-                            ...draft.body!,
-                            [locale]: `${draft.body?.[locale] ?? ""}{${field}}`,
-                          },
-                        })
-                      }
-                    >
-                      {t(label)}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <Textarea
-              id="type-body"
-              value={draft.body[locale]}
-              onChange={(e) => patch({ body: { ...draft.body!, [locale]: e.target.value } })}
-              maxLength={12000}
-              rows={6}
+          <div className="grid content-start gap-2">
+            <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
+            <Input
+              id="type-name"
+              value={draft.name[locale]}
+              onChange={(e) => patch({ name: { ...draft.name, [locale]: e.target.value } })}
+              maxLength={500}
               required
             />
           </div>
-        )}
-        <section className="space-y-3">
-          <h3 className="type-subheading">{t("certificateEditorRecipients")}</h3>
-          {toggle("enabled", "certificateTypeEnabled")}
-          {toggle("selfService", "certificateSelfService")}
-          {acceptedSpot && <p className="text-sm">{t("certificateAllEventAccess")}</p>}
-          {!acceptedSpot && (
+          <div className="grid content-start gap-2">
+            <Label htmlFor="type-title">{t("certificateDocumentTitle")}</Label>
+            <Input
+              id="type-title"
+              value={draft.title[locale]}
+              onChange={(e) => patch({ title: { ...draft.title, [locale]: e.target.value } })}
+              maxLength={500}
+              required
+            />
+          </div>
+          {original?.legacyVariant && !acceptedSpot && (
             <div className="flex items-center gap-2">
               <Checkbox
-                id="type-all-accounts"
-                checked={draft.audienceRoleIds === null}
-                onCheckedChange={(v) => patch({ audienceRoleIds: v === true ? null : [] })}
+                id="type-custom-text"
+                checked={draft.body !== null}
+                onCheckedChange={(value) => patch({ body: value === true ? blank() : null })}
               />
-              <Label htmlFor="type-all-accounts">{t("certificateAllAccounts")}</Label>
+              <Label htmlFor="type-custom-text">{t("certificateCustomWording")}</Label>
             </div>
           )}
-          {draft.audienceRoleIds !== null && (
-            <div className="space-y-2">
-              <Label htmlFor="type-role-ids">{t("certificateRecipientRoles")}</Label>
-              <MultiSelect
-                id="type-role-ids"
-                options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
-                value={draft.audienceRoleIds.map(String)}
-                onChange={(ids) => patch({ audienceRoleIds: ids.map(Number) })}
-              />
-            </div>
-          )}
-          {toggle("allowGuests", "certificateAllowGuests")}
-        </section>
-        <section className="space-y-3">
-          <h3 className="type-subheading">{t("certificateEditorRules")}</h3>
-          {toggle("attendancePolicy", "certificateUseAttendancePolicy")}
-          {toggle("requiresActivity", "certificateRequiresTalk")}
-          {toggle("requiresEventEnd", "certificateRequiresEventEnd")}
-          <div className="space-y-2">
-            <Label htmlFor="type-demo-requirement">{t("certificateDemoRequirement")}</Label>
-            <Select
-              value={draft.demoRequirement}
-              disabled={acceptedSpot}
-              onValueChange={(v) =>
-                patch({
-                  demoRequirement: v as CertificateTypeInput["demoRequirement"],
-                  demoChallengeId: v === "challenge" ? (challenges[0]?.id ?? null) : null,
-                })
-              }
-            >
-              <SelectTrigger id="type-demo-requirement" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectItem value="none">{t("certificateDemoNone")}</SelectItem>
-                <SelectItem value="any">{t("certificateDemoAny")}</SelectItem>
-                <SelectItem value="mandatory">{t("certificateDemoMandatory")}</SelectItem>
-                <SelectItem value="challenge">{t("certificateDemoChallenge")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {draft.demoRequirement === "challenge" && (
-            <Select
-              value={draft.demoChallengeId == null ? "" : String(draft.demoChallengeId)}
-              onValueChange={(v) => patch({ demoChallengeId: Number(v) })}
-            >
-              <SelectTrigger aria-label={t("certificateDemoChallenge")} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {challenges.map((challenge) => (
-                  <SelectItem key={challenge.id} value={String(challenge.id)}>
-                    {challenge.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {!acceptedSpot && (
-            <div className="space-y-2">
-              <Label htmlFor="type-exempt-roles">{t("certificateExemptRoles")}</Label>
-              <MultiSelect
-                id="type-exempt-roles"
-                options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
-                value={(draft.exemptRoleIds ?? []).map(String)}
-                onChange={(ids) => patch({ exemptRoleIds: ids.map(Number) })}
+          {draft.body && (
+            <div className="grid content-start gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline">
+                      {t("certificateInsertField")}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    {FIELDS.map(([field, label]) => (
+                      <DropdownMenuItem
+                        key={field}
+                        onSelect={() =>
+                          patch({
+                            body: {
+                              ...draft.body!,
+                              [locale]: `${draft.body?.[locale] ?? ""}{${field}}`,
+                            },
+                          })
+                        }
+                      >
+                        {t(label)}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <Textarea
+                id="type-body"
+                value={draft.body[locale]}
+                onChange={(e) => patch({ body: { ...draft.body!, [locale]: e.target.value } })}
+                maxLength={12000}
+                rows={6}
+                required
               />
             </div>
           )}
-          <div className="space-y-2">
-            <Label htmlFor="type-identity-policy">{t("certificateIdentificationPolicy")}</Label>
-            <Select
-              value={draft.identityPolicy}
-              onValueChange={(v) =>
-                patch({ identityPolicy: v as CertificateTypeInput["identityPolicy"] })
-              }
-            >
-              <SelectTrigger id="type-identity-policy" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectItem value="none">{t("certificateNameOnly")}</SelectItem>
-                <SelectItem value="optional">{t("certificateIdOptional")}</SelectItem>
-                <SelectItem value="required">{t("certificateIdRequired")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </section>
-      </fieldset>
-      <SubmitButton pending={pending}>{t("saveChanges")}</SubmitButton>
-    </form>
+          {/* A heading leads its checkboxes; fields after the group keep the form's field gap. */}
+          <section className="space-y-(--page-section-gap)">
+            <div className="space-y-3">
+              <h3 className="type-subheading">{t("certificateEditorRecipients")}</h3>
+              {toggle("enabled", "certificateTypeEnabled")}
+              {toggle("selfService", "certificateSelfService")}
+              {toggle("allowGuests", "certificateAllowGuests")}
+              {acceptedSpot ? (
+                <p className="text-sm">{t("certificateAllEventAccess")}</p>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="type-all-accounts"
+                    checked={draft.audienceRoleIds === null}
+                    onCheckedChange={(v) => patch({ audienceRoleIds: v === true ? null : [] })}
+                  />
+                  <Label htmlFor="type-all-accounts">{t("certificateAllAccounts")}</Label>
+                </div>
+              )}
+            </div>
+            {draft.audienceRoleIds !== null && (
+              <div className="grid content-start gap-2">
+                <Label htmlFor="type-role-ids">{t("certificateRecipientRoles")}</Label>
+                <MultiSelect
+                  id="type-role-ids"
+                  options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
+                  value={draft.audienceRoleIds.map(String)}
+                  onChange={(ids) => patch({ audienceRoleIds: ids.map(Number) })}
+                />
+              </div>
+            )}
+          </section>
+          <section className="space-y-(--page-section-gap)">
+            <div className="space-y-3">
+              <h3 className="type-subheading">{t("certificateEditorRules")}</h3>
+              {toggle("attendancePolicy", "certificateUseAttendancePolicy")}
+              {toggle("requiresActivity", "certificateRequiresTalk")}
+              {toggle("requiresEventEnd", "certificateRequiresEventEnd")}
+            </div>
+            <div className="grid content-start gap-2">
+              <Label htmlFor="type-demo-requirement">{t("certificateDemoRequirement")}</Label>
+              <Select
+                value={draft.demoRequirement}
+                disabled={acceptedSpot}
+                onValueChange={(v) =>
+                  patch({
+                    demoRequirement: v as CertificateTypeInput["demoRequirement"],
+                    demoChallengeId: v === "challenge" ? (challenges[0]?.id ?? null) : null,
+                  })
+                }
+              >
+                <SelectTrigger id="type-demo-requirement" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("certificateDemoNone")}</SelectItem>
+                  <SelectItem value="any">{t("certificateDemoAny")}</SelectItem>
+                  <SelectItem value="mandatory">{t("certificateDemoMandatory")}</SelectItem>
+                  <SelectItem value="challenge">{t("certificateDemoChallenge")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {draft.demoRequirement === "challenge" && (
+              <Select
+                value={draft.demoChallengeId == null ? "" : String(draft.demoChallengeId)}
+                onValueChange={(v) => patch({ demoChallengeId: Number(v) })}
+              >
+                <SelectTrigger aria-label={t("certificateDemoChallenge")} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {challenges.map((challenge) => (
+                    <SelectItem key={challenge.id} value={String(challenge.id)}>
+                      {challenge.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {!acceptedSpot && (
+              <div className="grid content-start gap-2">
+                <Label htmlFor="type-exempt-roles">{t("certificateExemptRoles")}</Label>
+                <MultiSelect
+                  id="type-exempt-roles"
+                  options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
+                  value={(draft.exemptRoleIds ?? []).map(String)}
+                  onChange={(ids) => patch({ exemptRoleIds: ids.map(Number) })}
+                />
+              </div>
+            )}
+            <div className="grid content-start gap-2">
+              <Label htmlFor="type-identity-policy">{t("certificateIdentificationPolicy")}</Label>
+              <Select
+                value={draft.identityPolicy}
+                onValueChange={(v) =>
+                  patch({ identityPolicy: v as CertificateTypeInput["identityPolicy"] })
+                }
+              >
+                <SelectTrigger id="type-identity-policy" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("certificateNameOnly")}</SelectItem>
+                  <SelectItem value="optional">{t("certificateIdOptional")}</SelectItem>
+                  <SelectItem value="required">{t("certificateIdRequired")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </section>
+        </fieldset>
+      </form>
+    </SidePanelEditor>
   );
 }

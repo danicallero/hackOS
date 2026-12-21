@@ -18,7 +18,7 @@ vi.mock("@/lib/certificates", () => ({
   certificatesApi: {},
   certificateTypesApi: { issued },
 }));
-vi.mock("./issue-certificate-dialog", () => ({ IssueCertificateDialog: () => null }));
+vi.mock("./issue-certificate-panel", () => ({ IssueCertificatePanel: () => null }));
 vi.mock("@/components/common/modal", () => ({ Modal: () => null }));
 vi.mock("@/components/common/page-section", () => ({
   PageSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,

@@ -4,7 +4,7 @@
 
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   type DecisionChoice,
   DecisionChoiceItems,
@@ -33,7 +33,11 @@ export interface RunOptions {
   notify?: () => void;
 }
 
-type RunAction = (label: string, fn: () => Promise<unknown>, options?: RunOptions) => Promise<void>;
+type RunAction = (
+  label: string,
+  fn: () => Promise<unknown>,
+  options?: RunOptions,
+) => Promise<unknown>;
 
 /** Admin decisions stay available without competing with the review forum. */
 export function DecisionMenu({
@@ -54,14 +58,17 @@ export function DecisionMenu({
   run: RunAction;
   responseId: number;
   canOverride: boolean;
+  /** Both send an email at once, so the caller confirms first and takes focus. */
   onRequestRevoke: () => void;
-  /** Both send an email at once, so the caller confirms first. */
   onRequestReaccept: () => void;
   onAccepted: () => void;
   waves?: DecisionWaves;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  // Opened once the menu has closed, so its focus return cannot take focus
+  // back from the confirmation.
+  const confirmationRequest = useRef<(() => void) | null>(null);
   const reviewActions =
     status === "review" || status === "waitlist" || status === "waitlist_internal";
   const canWaitlist =
@@ -260,12 +267,23 @@ export function DecisionMenu({
             </DropdownMenuItem>
           )}
           {(status === "rejected" || status === "declined" || status === "expired") && (
-            <DropdownMenuItem disabled={busy} onSelect={onRequestReaccept}>
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => {
+                confirmationRequest.current = onRequestReaccept;
+              }}
+            >
               {t("reaccept")}
             </DropdownMenuItem>
           )}
           {(status === "accepted" || status === "confirmed") && (
-            <DropdownMenuItem variant="destructive" disabled={busy} onSelect={onRequestRevoke}>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={busy}
+              onSelect={() => {
+                confirmationRequest.current = onRequestRevoke;
+              }}
+            >
               {t("revokeSpot")}
             </DropdownMenuItem>
           )}
@@ -313,7 +331,18 @@ export function DecisionMenu({
           {t("decide")}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52" style={{ direction: "ltr" }}>
+      <DropdownMenuContent
+        align="end"
+        className="min-w-52"
+        style={{ direction: "ltr" }}
+        onCloseAutoFocus={(event) => {
+          const request = confirmationRequest.current;
+          if (!request) return;
+          confirmationRequest.current = null;
+          event.preventDefault();
+          request();
+        }}
+      >
         {items}
       </DropdownMenuContent>
     </DropdownMenu>

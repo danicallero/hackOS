@@ -33,7 +33,13 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 import { EDITOR_SIZES, MODAL_SIZES, SURFACE_PADDINGS, union } from "./doc-props";
-import { ConfirmationModal, DecisionModal, EditorTrigger, ToastDemo } from "./overlay-demos";
+import {
+  ConfirmationModal,
+  DecisionModal,
+  EditorTrigger,
+  InlineConfirmationDemo,
+  ToastDemo,
+} from "./overlay-demos";
 
 function ModalSizes() {
   return (
@@ -99,6 +105,7 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
   preview: (
     <Preview>
       <ConfirmationModal />
+      <InlineConfirmationDemo />
     </Preview>
   ),
   props: [

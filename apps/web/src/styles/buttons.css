@@ -128,6 +128,12 @@
     .button-link:not(:disabled, [aria-disabled="true"]):hover {
       text-decoration-color: currentColor;
     }
+
+    /* A button that appeared under a resting pointer (InlineConfirm) waits for it to move. */
+    .button[data-hover-armed="false"]:hover {
+      background-color: var(--button-background);
+      border-color: var(--button-border);
+    }
   }
 
   /* The public specimen uses these attributes to display states side by side. */
@@ -157,6 +163,7 @@
 
   /* A solid, offset perimeter stays visible beside filled and outlined controls. */
   .button:focus-visible,
+  .button[data-focus-visible]:focus,
   .button[data-preview-state="focus"] {
     outline: 2px solid var(--ring);
     outline-offset: 3px;

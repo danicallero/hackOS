@@ -236,12 +236,15 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   useEffect(() => source.subscribe?.(() => onLocalChange()), [source]);
 
   const mutate = useCallback(
-    async (key: string, action: () => Promise<unknown>, success: string) => {
+    async (key: string, action: () => Promise<unknown>, success: string, undo?: () => void) => {
       setBusy(key);
       setActionError(null);
       try {
         await action();
-        toast.success(success, { compactTitle: t("judging") });
+        toast.success(success, {
+          compactTitle: t("judging"),
+          ...(undo && { duration: 6_000, action: { label: t("undo"), onClick: undo } }),
+        });
         refreshRoomView();
       } catch (err) {
         showQueueError(t, err, t("queueActionFailed"));
@@ -449,7 +452,13 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       onWindowOnLinksChange={changeWindowOnLinks}
       busy={busy}
       onPause={() =>
-        activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
+        activeRoomId &&
+        mutate(
+          "pause",
+          () => api.pauseRoom(activeRoomId),
+          t("roomPaused"),
+          () => mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed")),
+        )
       }
       onResume={resumeRoom}
     />

@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { createContext, useContext, useId } from "react";
@@ -12,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -161,9 +162,7 @@ export function ComboboxShell({
     "aria-required": ariaRequired,
   };
 
-  const caret = (
-    <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
-  );
+  const caret = <CaretDownIcon aria-hidden="true" className={selectChevron} />;
 
   return (
     <PopoverPrimitive.Root
@@ -181,10 +180,7 @@ export function ComboboxShell({
             {...triggerProps}
             type="button"
             variant="outline"
-            className={cn(
-              "w-full min-w-0 max-w-full justify-between rounded-control font-normal",
-              className,
-            )}
+            className={cn(pickerTrigger, className)}
           >
             <span
               className={cn("flex-1 truncate text-left", label == null && "text-muted-foreground")}

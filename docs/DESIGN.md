@@ -162,7 +162,8 @@ Motion, contrast and transparency follow the system preferences, in
   makes `--ring` the full foreground color, in both themes.
 - `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
   (public top bar, notification trigger) opaque. The dimming scrim
-  behind modals is not a surface and stays.
+  behind modals is not a surface and stays. Side panels are opaque like
+  dialogs: page text and hairlines showing through a panel read as its own.
 - **Route transitions.** Navigating between top-level routes crossfades the
   content region only: `(app)/template.tsx` wraps the page in React's
   `<ViewTransition>` (`experimental.viewTransition` in `next.config.ts`), and
@@ -666,6 +667,9 @@ may instead use `aside`, anchored to the trailing edge level with the title
   content. Show the gear only to people who can change something in it.
   The instructions themselves are reading content: Markdown, above the sheet,
   in a section each account can collapse.
+- **One left edge under the title on phones.** Only the title row makes room for
+  the sidebar control; `state`, `meta` and `description` return to the page edge
+  shared by the actions and content below.
 - **Header navigation gives way before the title.** Where the content column is
   too narrow for title, sibling navigation and actions, `PageHeader` moves the
   navigation to its own row.
@@ -848,17 +852,30 @@ without context are not an adequate mobile adaptation.
   the viewport height minus 32 px on desktop, the whole screen below `sm`,
   with the PDF as its only content.
 - Modal `lg` (672 px) and `xl` (896 px) exist only for the specialized review
-  tools. Modal width is capped by viewport minus 32 px, height by
+  tools listed under Maintained exceptions. A record's detail, a preview or an
+  editor that wants more than `md` is a `SidePanelEditor` (`wide`/`expanded`) or
+  a route; reaching for `lg` is the sign that it outgrew the dialog. Modal width is capped by viewport minus 32 px, height by
   `100dvh - 32px`; the body is the only scrolling region. Side panels use a
   12 px desktop inset; below `sm` they take the full viewport and respect the
   bottom safe area.
 - Dialogs and side panels are placed with insets, never a resting `transform`
   (see Lists that open).
+- Footer actions read Cancel, then the confirming or destructive action, at every
+  width: side by side on desktop, stacked in the same order on phones.
 - Both use the shared overlay/backdrop, close affordance and focus management.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
   a backdrop click as Cancel; it never executes the destructive action.
-  A pending confirmation cannot dismiss while its mutation is in flight. A dirty editor must not silently
+  Dialog actions read in one order at every width: Cancel, then the
+  confirming action; below `sm` they stack in that same order.
+  A pending confirmation cannot dismiss while its mutation is in flight.
+  A confirmation started inside a dialog or side panel is an `InlineConfirm`
+  in that surface, with Cancel focused; never a second stacked dialog. In the
+  review dialog it floats over the top of the body without moving the
+  answers, and Decide is disabled until it closes. In a side panel it takes
+  the footer actions' cell (`variant="bar"`, `active`) so the footer keeps its
+  height. It is a neutral box with no tint or shadow, Cancel before the
+  action at every width, and a failed action keeps it open. A dirty editor must not silently
   discard input: retain it or use the existing discard guard. Pending writes
   cannot submit twice. Do not automatically close on a failed save.
 - Application review puts mobile candidate navigation beside Close. At 360 px
@@ -994,6 +1011,26 @@ Two smells that mean a dialog has outgrown itself: it scrolls internally on a
 laptop, or it contains its own tabs, its own list *and* its own form. Both mean
 it should have been a route.
 
+**One overlay at a time.** A `Modal` or `AlertModal` never opens from inside
+another `Modal`, `AlertModal` or `SidePanelEditor`. A confirmation that belongs
+to something in a panel unfolds in place, next to that thing (version history's
+Restore), with Cancel focused and Escape cancelling it before it closes the
+panel. A step that needs a second dialog means the first one should have been a
+panel or a route. A dialog opened while a panel is open counts too, even when
+its JSX sits beside the panel's. `components/common/modal-nesting.test.ts` fails
+on a dialog written inside another overlay's JSX (its props included); its
+baseline lists the nestings that predate the rule and only shrinks.
+
+**Reversible actions undo, they do not confirm.** `AlertModal` is only for an
+action that cannot be taken back: deleting, sending, resetting, anything whose
+reverse the API does not offer. When an endpoint or an opposite transition can
+restore the previous state (archive and unarchive, withdraw and submit again,
+a property set back to its old value), run the action at once and show a toast
+whose action is Undo (`toast.success(message, { action: { label: t("undo"),
+onClick } })`, 6 s), naming the consequence in the message. Undo calls the
+reverse through the same checks; when it fails, its error is shown like any other.
+Never offer Undo the API cannot honour.
+
 ### Side-panel editor anatomy
 
 **A focused editor is a companion to the current page, not a replacement for
@@ -1016,7 +1053,7 @@ anything else.
 
 | Job | Use | Not |
 | --- | --- | --- |
-| Confirm an irreversible/destructive action | `AlertModal` (Cancel then the confirm action, in that order at every width; stacked on phones) | `Modal` with a red button, `window.confirm` |
+| Confirm an irreversible/destructive action | `AlertModal` (Cancel then the confirm action, in that order at every width; stacked on phones); from inside a dialog or side panel, `InlineConfirm` | `Modal` with a red button, `window.confirm`, an `AlertModal` stacked on a dialog |
 | A short, self-contained dialog that passed the test above | `Modal` (controlled or `trigger`) | Hand-rolled Radix Dialog; anything the table above sends to a route |
 | A single-record editor opened from a list or workspace | `SidePanelEditor` | Recreating a right sheet's focus, close, header and footer behavior in a route component |
 | Report a failed load/submit in place | `ContextualError` (+ retry) | A toast alone |
@@ -1054,6 +1091,12 @@ scroll because the dialog is short.
 
 - Use `Select`, `DropdownMenu`, `Popover` or the shared pickers. Never position a
   list by hand (`absolute` + `z-50`).
+- Every trigger that opens a list of options (`Select`, `MultiSelect`,
+  `EntityCombobox`, `UserPicker` and the other pickers) draws the same field: input
+  border and shadow, `h-control`, 12 px inset and one down caret
+  (`selectChevron`/`pickerTrigger` in `components/ui/field-styles.ts`). A field
+  wrapping a `Select` uses `grid content-start gap-2` (as `FormItem` does), not
+  `space-y-*`, which adds a gap after the trigger for Radix's hidden native select.
 - The overlay only provides the focus and scroll-lock scope (the portal
   container). Never pass it as `collisionBoundary`.
 - A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
@@ -1594,7 +1637,8 @@ architecture: [`mobile.md`](./mobile.md).**
     is a compact row under it, never a pill.
   - Activities on a person or company are such rows (title, date and place).
     The timeline and its cards belong to the agenda only.
-  - Long lists show three entries and open the rest in a glass sheet.
+  - Long lists show three entries and open the rest in a glass sheet; the web's
+    `LimitedSection` unfolds the rest in place instead.
   - Controls float on glass; the title joins them once it scrolls away.
   - Web mirrors them with `components/common/page-section.tsx` (`PageSection`,
     `RowList`, `PageRow`, `LimitedSection`), `ChallengeRow` and

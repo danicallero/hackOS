@@ -177,7 +177,9 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
   list.
 - `Modal` (384 / 512 px) for a short decision.
 - `AlertModal` for an irreversible action, naming the target and the
-  consequence, with Cancel focused.
+  consequence, with Cancel focused. A reversible one runs at once with Undo
+  (§4). Started inside a dialog or side panel, the same confirmation is an
+  `InlineConfirm` in that surface, never a second dialog.
 - A dialog that needs scrolling or a second dialog becomes a page. Never raw
   `ui/dialog`.
 

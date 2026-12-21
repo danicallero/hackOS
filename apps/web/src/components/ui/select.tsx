@@ -15,7 +15,7 @@ import {
 import { cn } from "@/lib/utils"
 
 import { useFieldControlProps } from "./field-context"
-import { fieldControl } from "./field-styles"
+import { fieldControl, selectChevron } from "./field-styles"
 
 function Select({
   ...props
@@ -80,7 +80,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <CaretDownIcon aria-hidden="true" className="size-4 opacity-50" />
+        <CaretDownIcon aria-hidden="true" className={selectChevron} />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
