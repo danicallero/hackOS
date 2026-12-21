@@ -1,7 +1,30 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
-import { qrSvg, qrTarget } from "../blocks/qr.js";
+import {
+  ADDRESS_CSS,
+  addressCard,
+  at,
+  type Box,
+  BUBBLE_CSS,
+  BUBBLE_PAD,
+  bubble,
+  EDITION_CSS,
+  editionTag,
+  HEADLINE_LINE,
+  header,
+  headlineLines,
+  headlineSize,
+  headlineWidth,
+  img,
+  LOCKUP,
+  need,
+  POSTER,
+  px,
+  QR_CARD,
+  qrCard,
+  TWO_LINES,
+} from "../blocks/poster.js";
+import { qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
-import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -62,22 +85,6 @@ export const announcementTemplate: CampaignTemplate = {
   compose: composeAnnouncement,
 };
 
-/** The poster's own colors, read from the published SVG. */
-export const POSTER = {
-  ink: "#141244",
-  cream: "#fafbfb",
-  sky: "#a8d3f1",
-  skyTop: "#d9edfb",
-  red: "#bf2100",
-} as const;
-
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
 /**
  * Where every block goes, in design units: the poster is drawn on a `canvas` wide canvas
  * and scaled to the format. Boxes are in those units.
@@ -107,17 +114,11 @@ export interface PosterLayout {
 }
 
 /** Sizes of the poster's blocks, in the units of its 1920 × 1080 artboard. */
-const LOCKUP = { width: 618, height: 132 };
-const TAG_GAP = 32;
-const HEADLINE_SIZE = 90;
-const HEADLINE_LINE = 1.07;
-const BUBBLE_PAD = 46;
 const LEAD_SIZE = 30;
 const LEAD_LINE = 41;
 const FACT_SIZE = 32;
 const FACT_ROW = 62;
 const FACT_COLUMN = 555;
-const QR_CARD = { width: 516, height: 507 };
 const PILL = { width: 470, height: 107 };
 const STAMP_R = 70;
 const FOOTER_HEIGHT = 125;
@@ -132,45 +133,9 @@ const BADGE_RATIO = 688 / 392.79;
 /** A fact's icon and the gap after it. */
 const FACT_ICON = 54;
 
-/** The edition tag: its notched ends, its text and the space between the letters. */
-const TAG = { height: 56, padding: 84, size: 34, letterSpacing: 0.01 };
-/** The address card's padding, and what it keeps clear before the stamp's edge. */
-const PILL_PADDING = 28;
+/** What the address card keeps clear before the stamp's edge. */
 const STAMP_GAP = 8;
-const CTA_SIZE = 38;
-const INFO_SIZE = 21;
 const LABEL_SIZE = 19;
-
-/** As on the poster: the bubble and the 16:9 lead hold two lines. */
-const TWO_LINES = 2;
-
-/** The headline's size: the poster's, shrunk until it takes two lines and no word is cut. */
-export const headlineSize = (headline: string, lineWidth: number): number =>
-  fitLines("arvoBold", headline.toUpperCase(), {
-    max: HEADLINE_SIZE,
-    room: lineWidth,
-    lines: TWO_LINES,
-  });
-
-/** The edition tag, shrunk to end before `right`. */
-function editionTag(edition: string | undefined, lockup: Box, right: number) {
-  const left = lockup.left + lockup.width + TAG_GAP;
-  const text = (edition ?? "").toUpperCase();
-  const { letterSpacing } = TAG;
-  const size = fitSize("interBold", text, {
-    max: TAG.size,
-    room: right - left - TAG.padding,
-    letterSpacing,
-  });
-  const width = edition ? TAG.padding + size * textWidth("interBold", text, letterSpacing) : 0;
-  return { left, top: lockup.top + 38, width, height: TAG.height, size };
-}
-
-/** The headline's line width inside a bubble: the bubble less its sparkles. */
-const headlineWidth = (bubbleWidth: number) => bubbleWidth - 260;
-
-const headlineLines = (headline: string, size: number, room: number) =>
-  wrappedLines("arvoBold", headline.toUpperCase(), { size, room });
 
 /** The poster's lead takes two lines: its size, less for a longer text. */
 const posterLeadSize = (lead: string, room: number) =>
@@ -447,21 +412,6 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
   };
 }
 
-const px = (value: number) => `${Math.round(value)}px`;
-const at = (box: Box) =>
-  `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
-
-function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
-  const placed = brand.use(asset);
-  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
-}
-
-function need(assets: Readonly<Record<string, BrandAsset>>, name: string, library: BrandLibrary) {
-  const asset = assets[name];
-  if (!asset) throw new Error(`${library.id} has no ${name}`);
-  return asset;
-}
-
 /** Lucide icons, as the poster uses: map, users, calendar with days and clock. */
 const ICONS: Record<string, string> = {
   place:
@@ -488,19 +438,6 @@ function facts(fields: Record<string, string>, layout: PosterLayout): string {
   );
   if (items.length === 0) return "";
   return `<ul id="facts" class="in cols-${layout.facts.columns}" style="${at(layout.facts)}">${items.join("")}</ul>`;
-}
-
-const SPARKS = '<path d="M9 5 37 17M1 29h39M9 53l28-12"/>';
-
-function bubble(fields: Record<string, string>, layout: PosterLayout): string {
-  const b = layout.bubble;
-  const tail = `<svg id="tail" viewBox="0 0 100 80" style="left:${px(b.left + b.width - 115)};top:${px(b.top + b.height - 34)};width:${px(100)};height:${px(84)}"><path d="M0 2 C30 30 60 50 95 80 C80 60 70 40 60 0 Z"/></svg>`;
-  const sparkTop = b.top + b.height / 2 - 29;
-  return `<div id="bubble" class="pop" style="${at(b)}">
-        <svg class="spark" viewBox="0 0 41 58" style="left:46px;top:${px(sparkTop - b.top)}">${SPARKS}</svg>
-        <h1 style="font-size:${px(layout.headline.size)}">${escapeHtml(fields.headline ?? "")}</h1>
-        <svg class="spark flip" viewBox="0 0 41 58" style="right:46px;top:${px(sparkTop - b.top)}">${SPARKS}</svg>
-      </div>${tail}`;
 }
 
 function footer(input: TemplateInput, layout: PosterLayout): string {
@@ -549,39 +486,19 @@ function scene(input: TemplateInput, layout: PosterLayout): string {
 }
 
 /** The QR card with the shrimp on it; nothing when the piece has no link to encode. */
-function qr(input: TemplateInput, layout: PosterLayout): string {
-  const { brand, fields } = input;
+function qr({ brand, fields }: TemplateInput, layout: PosterLayout): string {
   const target = qrTarget(fields);
   if (!target) return "";
-  const card = layout.qr;
-  // The card is already light, so two modules of quiet zone plus its margin scan well.
-  const inset = (card.width * 16) / QR_CARD.width;
-  const side = Math.min(card.width, card.height) - 2 * inset;
-  const code = qrSvg(target, { color: POSTER.ink, quietZone: 2, shape: "rounded" });
-  return `<div id="qr" class="card rise" style="${at(card)}"></div>
-      <div id="qr-code" class="rise" style="${at({ left: card.left + (card.width - side) / 2, top: card.top + (card.height - side) / 2, width: side, height: side })}">${code}</div>
+  return `${qrCard(target, layout.qr)}
       ${img(brand, need(brand.library.characters, "shrimp", brand.library), layout.shrimp, "shrimp")}`;
 }
 
 /** The address card and its stamp; each shows whenever it has text of its own. */
 function address(fields: Record<string, string>, layout: PosterLayout): string {
-  return `${pill(fields, layout)}${stamp(fields.stamp, layout)}`;
-}
-
-/** The web address under its small label, or the label alone in the address's place. */
-function pill(fields: Record<string, string>, layout: PosterLayout): string {
-  const main = fields.cta ?? fields.infoLabel;
-  if (!main) return "";
-  const { width } = layout.pill;
-  const stampLeft = layout.stamp.x - layout.stamp.r - layout.pill.left;
-  const room = fields.stamp ? stampLeft - STAMP_GAP - PILL_PADDING : width - 2 * PILL_PADDING;
-  const size = fitSize("interBold", main, { max: CTA_SIZE, room });
-  const label = fields.cta ? fields.infoLabel : undefined;
-  const labelSize = fitSize("interRegular", label ?? "", { max: INFO_SIZE, room });
-  const labelSpan = label
-    ? `<span id="info-label" style="font-size:${px(labelSize)}">${escapeHtml(label)}</span>`
-    : "";
-  return `<div id="pill" class="slide" style="${at(layout.pill)}">${labelSpan}<span id="cta" style="font-size:${px(size)}">${escapeHtml(main)}</span></div>`;
+  const { pill, stamp: ring } = layout;
+  const keepClear = pill.left + pill.width - (ring.x - ring.r) + STAMP_GAP;
+  const card = addressCard(fields, pill, fields.stamp ? { keepClear } : {});
+  return `${card}${stamp(fields.stamp, layout)}`;
 }
 
 /** Inside the stamp's ring, with a little air. */
@@ -655,19 +572,6 @@ function stamp(text: string | undefined, layout: PosterLayout): string {
   return `<div id="stamp" style="${at({ left: x - r, top: y - r, width: 2 * r, height: 2 * r })}"><span>${first}${rows}</span></div>`;
 }
 
-function header(input: TemplateInput, layout: PosterLayout): string {
-  const { brand, fields } = input;
-  const { library } = brand;
-  const lockup = layout.lockup;
-  const logoHeight = 80;
-  const logo = need(library.logos, "horizontal-cream", library);
-  const logoWidth = (logoHeight * logo.width) / logo.height;
-  const edition = fields.edition
-    ? `<span id="edition" style="left:${px(layout.tag.left)};top:${px(layout.tag.top)};font-size:${px(layout.tag.size)}">${escapeHtml(fields.edition)}</span>`
-    : "";
-  return `<div id="lockup" style="${at(lockup)}">${img(brand, logo, { left: (lockup.width - logoWidth) / 2, top: (lockup.height - logoHeight) / 2, width: logoWidth, height: logoHeight }, "logo")}</div>${edition}`;
-}
-
 function lead(fields: Record<string, string>, layout: PosterLayout): string {
   if (!fields.lead) return "";
   const box = layout.lead;
@@ -693,16 +597,8 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #lockup { background: ${c.ink}; border-radius: 26px; }
       #lockup img { position: absolute; }
       #qr-code svg { display: block; width: 100%; height: 100%; }
-      #edition { height: ${px(TAG.height)}; padding: 0 44px 0 40px; display: flex; align-items: center;
-        background: ${c.red}; color: ${c.cream}; font: 700 34px/1 Inter, sans-serif;
-        text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap;
-        clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); }
-      #bubble { background: ${c.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
-      #bubble h1 { font-weight: 700; font-family: Arvo, serif; line-height: ${HEADLINE_LINE}; text-transform: uppercase;
-        text-align: center; max-width: calc(100% - 260px); }
-      #tail { position: absolute; fill: ${c.cream}; }
-      .spark { position: absolute; width: 41px; height: 58px; fill: none; stroke: ${c.sky}; stroke-width: 6; stroke-linecap: round; }
-      .spark.flip { transform: scaleX(-1); }
+      ${EDITION_CSS}
+      ${BUBBLE_CSS}
       #lead { font: 400 ${px(layout.lead.size)}/${px(LEAD_LINE)} Inter, sans-serif; }
       #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
         justify-content: start; column-gap: 0; row-gap: ${px(FACT_ROW - 44)}; font: 700 ${px(layout.facts.size)}/44px Arvo, serif; }
@@ -711,11 +607,7 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #facts small { font-size: 0.8em; }
       #facts svg { width: 34px; height: 34px; flex: none; fill: none; stroke: ${c.ink};
         stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-      #pill { background: ${c.ink}; color: ${c.cream}; border-radius: 30px; padding: 18px 28px;
-        display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-      #info-label { font: 400 21px/1.2 Inter, sans-serif; }
-      #cta { font: 700 38px/1.1 Inter, sans-serif; white-space: nowrap; }
-      #info-label { white-space: nowrap; }
+      ${ADDRESS_CSS}
       #stamp { border-radius: 50%; background: ${c.sky}; border: 6px solid ${c.cream};
         display: flex; align-items: center; justify-content: center; }
       #stamp span { display: flex; flex-direction: column; align-items: center; transform: rotate(8deg);
@@ -766,8 +658,8 @@ function composeAnnouncement(input: TemplateInput): string {
   const stage = `<div id="stage">
       <div id="frame" style="${at(layout.frame)}"></div>
       ${scene(input, layout)}
-      ${header(input, layout)}
-      ${bubble(fields, layout)}
+      ${header(brand, fields.edition, layout)}
+      ${bubble(fields.headline ?? "", layout.headline.size, layout.bubble)}
       ${lead(fields, layout)}
       ${facts(fields, layout)}
       ${qr(input, layout)}

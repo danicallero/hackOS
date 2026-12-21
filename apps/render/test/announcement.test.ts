@@ -4,14 +4,13 @@ import {
   type CampaignFormatId,
 } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
+import { type Box, headlineSize } from "../src/blocks/poster.js";
 import { textWidth } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { BrandStage } from "../src/brand/library.js";
 import {
   announcementTemplate,
-  type Box,
   fitStamp,
-  headlineSize,
   type PosterLayout,
   posterLayout,
 } from "../src/templates/announcement.js";
