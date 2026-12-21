@@ -2,14 +2,18 @@
 
 import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
+import { useRef } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
 import type { PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
+import { CountUp } from "./count-up";
+import { useFlipList } from "./flip-list";
 import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
+import { RotationProgress } from "./rotation-progress";
 import {
   type GithubChallenge,
   type GithubProject,
@@ -109,22 +113,6 @@ function BoardHeader({ title, labels }: { title: string; labels?: string[] }) {
   );
 }
 
-/** Always-on strip above the tape: it fills left to right over each view's turn, then starts again. */
-function ViewProgress({ slot, now }: { slot: number; now: number }) {
-  return (
-    <div className="h-[0.35em] shrink-0 bg-(--brand-ink)/10" aria-hidden="true">
-      <div
-        key={slot}
-        className="h-full bg-(--brand-ink)/60 motion-safe:animate-[tv-progress_linear_both]"
-        style={{
-          animationDuration: `${VIEW_SECONDS}s`,
-          animationDelay: `-${now % (VIEW_SECONDS * 1000)}ms`,
-        }}
-      />
-    </div>
-  );
-}
-
 function rowEnter(index: number) {
   return {
     className: "motion-safe:animate-[tv-row-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]",
@@ -135,12 +123,15 @@ function rowEnter(index: number) {
 function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   const { t } = useLocale();
   const shown = ranked(rows.slice(0, 7));
+  const listRef = useRef<HTMLOListElement>(null);
+  useFlipList(listRef, shown.map(({ row }) => row.key).join("|"));
   // A tie at the top has no single leader to highlight.
   const leader = shown[1]?.rank === 1 ? -1 : 0;
   return (
     <>
       <BoardHeader title={title} labels={["12 h", t("githubCommits"), "PRs", "1 h"]} />
       <ol
+        ref={listRef}
         className="grid min-h-0 flex-1 content-start"
         style={{
           gridTemplateRows: `repeat(${Math.max(BOARD_MIN_ROWS, shown.length)}, minmax(0, ${MAX_ROW_EM}))`,
@@ -152,6 +143,7 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
           return (
             <li
               key={row.key}
+              data-flip-key={row.key}
               style={enter.style}
               className={cn(
                 BOARD_ROW,
@@ -176,12 +168,12 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
                 series={row.series}
                 className="h-[3.4em] w-full text-(--brand-ink)"
               />
-              <FixedDigits
-                text={String(row.commits)}
+              <CountUp
+                value={row.commits}
                 className="font-display justify-self-end text-[3.2em] font-bold"
               />
-              <FixedDigits
-                text={String(row.pullRequests)}
+              <CountUp
+                value={row.pullRequests}
                 className="font-display justify-self-end text-[2.2em] font-bold"
               />
               <Chip
@@ -635,7 +627,7 @@ export function GithubView({
                     {!portrait && <VolumeBlock pulse={pulse} />}
                   </aside>
                 </div>
-                <ViewProgress slot={slot} now={now} />
+                <RotationProgress slot={slot} now={now} periodMs={VIEW_SECONDS * 1000} />
                 <Tape rows={data.projects} />
               </>
             ) : (

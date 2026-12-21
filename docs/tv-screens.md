@@ -415,3 +415,7 @@ so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
 `styles/theme.css` are slower than the app's, because a wall is read from far
 away. `TvMark` (the little TV with antennas) sits next to the event lockup in
 the header.
+
+### Motion on the boards (H18, H41)
+
+Figures on the boards ease from the old value to the new one (`CountUp`), ranked rows slide to their new place when the order changes (`useFlipList`), and every rotating screen shows a strip that fills over its turn (`RotationProgress`: GitHub views, room pages, winner pages). The winners page reveals the lowest place first and the winner last. All of it is off under `prefers-reduced-motion`.

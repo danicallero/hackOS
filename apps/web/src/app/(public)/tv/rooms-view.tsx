@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
+import { RotationProgress } from "./rotation-progress";
 import { TV_TONE, type TvTone } from "./tv-blocks";
 import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
@@ -370,7 +371,17 @@ export function RoomsView({
                     />
                   ))}
                 </div>
-                {pages.length > 1 && <PageMarks count={pages.length} current={pageIndex} />}
+                {pages.length > 1 && (
+                  <>
+                    <RotationProgress
+                      slot={Math.floor(now / PAGE_MS)}
+                      now={now}
+                      periodMs={PAGE_MS}
+                      className="h-[0.35em] shrink-0 bg-(--brand-cream)/15"
+                    />
+                    <PageMarks count={pages.length} current={pageIndex} />
+                  </>
+                )}
                 {announcement && (
                   <div className="shrink-0">
                     <EmbeddedAnnouncement announcement={announcement} compact />

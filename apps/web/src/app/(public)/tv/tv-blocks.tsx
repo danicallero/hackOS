@@ -2,9 +2,9 @@
 
 import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { useEffect, useState } from "react";
-import { FixedDigits } from "@/components/common/fixed-digits";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { CountUp } from "./count-up";
 import { MarqueeText } from "./marquee-text";
 
 /**
@@ -167,8 +167,9 @@ export function KpiTile({
       <TvLabel className="relative text-[1.1em] tracking-[0.06em] whitespace-nowrap opacity-100">
         {label}
       </TvLabel>
-      <FixedDigits
-        text={compactNumber(value)}
+      <CountUp
+        value={value}
+        format={compactNumber}
         className="font-display relative text-[4.5em] leading-[1.05] font-bold"
       />
     </TvBlock>
@@ -298,10 +299,7 @@ export function ProjectRanking({ rows, limit }: { rows: GithubRow[]; limit: numb
             <span className="min-w-0 flex-1 text-[1.75em] font-semibold">
               <MarqueeText text={row.name} />
             </span>
-            <FixedDigits
-              text={String(row.commits)}
-              className="font-display text-[1.9em] font-bold"
-            />
+            <CountUp value={row.commits} className="font-display text-[1.9em] font-bold" />
           </div>
           <div className="h-[0.5em] bg-(--brand-ink)/10">
             <div
