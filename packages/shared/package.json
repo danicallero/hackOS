@@ -44,7 +44,7 @@
     "./forms": "./src/forms.ts",
     "./help-desk": "./src/help-desk.ts",
     "./held-list": "./src/held-list.ts",
-    "./lost-art": "./src/lost-art.ts",
+    "./mascot-art": "./src/mascot-art.ts",
     "./art-rotation": "./src/art-rotation.ts",
     "./places": "./src/places.ts",
     "./phone": "./src/phone.ts",

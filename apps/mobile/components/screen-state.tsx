@@ -1,10 +1,10 @@
-import { GENERIC_LOST_ART } from "@hackos/shared/lost-art";
+import { GENERIC_LOST_ART } from "@hackos/shared/mascot-art";
 import { useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useWindowDimensions, View } from "react-native";
 import { ArtDrawing } from "@/components/art-drawing";
 import { ActionButton, EmptyState } from "@/components/native-ui";
-import { BRAND_LOST_ART } from "@/lib/brand-artwork";
+import { BRAND_MASCOT } from "@/lib/brand-artwork";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -37,7 +37,7 @@ export function ScreenState({
         icon={icon}
         art={
           notFound ? (
-            <ArtDrawing kind="lost" variants={BRAND_LOST_ART ?? GENERIC_LOST_ART} />
+            <ArtDrawing kind="lost" variants={BRAND_MASCOT?.lost ?? [GENERIC_LOST_ART]} />
           ) : undefined
         }
         title={title}

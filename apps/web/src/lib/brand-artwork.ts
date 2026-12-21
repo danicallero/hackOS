@@ -1,4 +1,4 @@
-import { type ArtVariants, EMILIA_LOST_ART, EMILIA_SEARCH_ART } from "@hackos/shared/lost-art";
+import { EMILIA_ART, type MascotArtKind } from "@hackos/shared/mascot-art";
 
 /**
  * Illustration for the auth footer and the error pages. A deployment rebrands
@@ -15,16 +15,13 @@ interface Art {
 export interface BrandArtwork {
   /** Standing figure with a transparent background and its feet on the bottom edge: rests on the auth footer's line and fills the error pages. */
   mascot: Art;
-  /** The mascot on "not found" screens, as line art of the empty-state set. */
-  lost: ArtVariants;
-  /** The mascot on "no results" states, likewise. */
-  search: ArtVariants;
+  /** The mascot on the empty-state kinds it draws, as SVG markup of that set. */
+  emptyArt: Record<MascotArtKind, readonly string[]>;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
   mascot: { src: "/errors/emilia-404.png", width: 310, height: 720 },
-  lost: EMILIA_LOST_ART,
-  search: EMILIA_SEARCH_ART,
+  emptyArt: EMILIA_ART,
 };
 
 /**

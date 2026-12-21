@@ -1,4 +1,4 @@
-import { type ArtVariants, EMILIA_LOST_ART, EMILIA_SEARCH_ART } from "@hackos/shared/lost-art";
+import { EMILIA_ART, type MascotArtKind } from "@hackos/shared/mascot-art";
 
 /**
  * The deployment's event artwork for the app (see BRANDING.md): the mobile counterpart of
@@ -17,8 +17,5 @@ export const BRAND_EVENT_LOCKUP = {
   label: "HackUDC 2027",
 } as const;
 
-/** The mascot on "not found" screens; `null` draws the generic art. */
-export const BRAND_LOST_ART: ArtVariants | null = EMILIA_LOST_ART;
-
-/** The mascot on "no results" states; `null` keeps the search symbol. */
-export const BRAND_SEARCH_ART: ArtVariants | null = EMILIA_SEARCH_ART;
+/** The mascot on empty states; `null` draws the generic art and symbols. */
+export const BRAND_MASCOT: Record<MascotArtKind, readonly string[]> | null = EMILIA_ART;

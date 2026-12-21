@@ -1,7 +1,7 @@
 "use client";
 
 import { createArtRotation } from "@hackos/shared/art-rotation";
-import { type ArtShape, type ArtVariants, GENERIC_LOST_ART } from "@hackos/shared/lost-art";
+import { GENERIC_LOST_ART } from "@hackos/shared/mascot-art";
 import { useLayoutEffect, useState } from "react";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
@@ -89,38 +89,23 @@ const rotation = createArtRotation(
   (key, value) => window.localStorage.setItem(`hackos:art:${key}`, value),
 );
 
-/** A drawing kept as data, shared with mobile. */
-function drawing(shapes: readonly ArtShape[]) {
-  return shapes.map((shape) => (
-    <path
-      key={`${shape.d}${shape.shift ?? 0}`}
-      d={shape.d}
-      transform={shape.shift ? `translate(${shape.shift} ${shape.shift})` : undefined}
-      fill={
-        shape.fill === "ink"
-          ? "currentColor"
-          : shape.fill === "accent"
-            ? "var(--secondary)"
-            : "none"
-      }
-      stroke={shape.width === 0 ? "none" : undefined}
-      strokeWidth={shape.width || undefined}
-      strokeDasharray={shape.dash}
-    />
-  ));
+/** Markup shared with mobile; it is constant, never user input. */
+function drawing(markup: string) {
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: constants from mascot-art.
+  return <g dangerouslySetInnerHTML={{ __html: markup }} />;
 }
 
 /** The kinds the mascot draws when the deployment has one; their variants take turns. */
-const MASCOT: Partial<Record<EmptyArtKind, ArtVariants>> = BRAND_ARTWORK
-  ? { lost: BRAND_ARTWORK.lost, search: BRAND_ARTWORK.search }
-  : { lost: GENERIC_LOST_ART };
+const MASCOT: Partial<Record<EmptyArtKind, readonly string[]>> = BRAND_ARTWORK?.emptyArt ?? {
+  lost: [GENERIC_LOST_ART],
+};
 
 /**
  * The variant for this appearance. It is chosen after mount, so the server's
  * markup matches and no other variant is painted first.
  */
 function useVariant(kind: EmptyArtKind, count: number, fixed?: number) {
-  const [variant, setVariant] = useState<number | null>(fixed ?? null);
+  const [variant, setVariant] = useState<number | null>(fixed ?? (count < 2 ? 0 : null));
   useLayoutEffect(() => {
     if (fixed !== undefined || count < 2) return setVariant(fixed ?? 0);
     setVariant(rotation.acquire(kind, count));
@@ -479,7 +464,7 @@ export function EmptyArt({
       <g filter="url(#empty-art-rough)">
         <g filter="url(#empty-art-grit)">
           {mascot
-            ? variant !== null && drawing(mascot[variant] ?? [])
+            ? variant !== null && drawing(mascot[variant] ?? "")
             : ART[kind as Exclude<EmptyArtKind, "lost">]}
         </g>
       </g>

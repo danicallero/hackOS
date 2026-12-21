@@ -717,9 +717,9 @@ The `EmptyState` and `PageState` contract is in
 - An empty state adds an action only when the page has no other way out (#299).
 - `EmptyState` takes no icon and no tinted container. The one exception is `art`: a page or panel whose
   whole content is the empty state may show one `EmptyArt` doodle (original
-  hand-drawn line art, never brand artwork) and is then centred in the room
+  hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) and is then centred in the room
   left; inline and in-section empties show the same doodle at a smaller size. Every
-  kind lives in `empty-art.tsx` (`lost`, for a missing page or record only, and `search`, for a search with no results, are the mascot from `brand-artwork.ts`, whose variants take turns on each appearance), is drawn with two stroke weights only (2.8 main, 2.2
+  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance), is drawn with two stroke weights only (2.8 main, 2.2
   detail) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
   by a search or filters, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
@@ -963,7 +963,7 @@ A deployment's look comes from these places; change nothing else:
 |---|---|
 | Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--secondary`, `--muted`, `--hackos-shell`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
-| Illustration on the auth screens (flyer, landmark, mascot) and on "not found" and "no results" states (`lost`, `search`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
+| Illustration on the auth screens (flyer, landmark, mascot) and on empty states (`emptyArt`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
 | Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |

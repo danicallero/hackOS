@@ -36,7 +36,7 @@ import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { BRAND_SEARCH_ART } from "@/lib/brand-artwork";
+import { BRAND_MASCOT } from "@/lib/brand-artwork";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
@@ -1292,8 +1292,8 @@ export function EmptyState({
 }) {
   const drawing =
     art ??
-    (icon === "magnifyingglass" && BRAND_SEARCH_ART ? (
-      <ArtDrawing kind="search" variants={BRAND_SEARCH_ART} />
+    (icon === "magnifyingglass" && BRAND_MASCOT ? (
+      <ArtDrawing kind="search" variants={BRAND_MASCOT.search} />
     ) : null);
   return (
     <View style={{ alignItems: "center", gap: 10, paddingHorizontal: 32, paddingVertical: 52 }}>
