@@ -157,7 +157,7 @@ export default function CompaniesTab() {
               ))}
             </RowList>
           ) : (
-            <EmptyState art="filters" title={t("noResultsLabel")} />
+            <EmptyState art="search" title={t("noResultsLabel")} />
           )}
         </PageSection>
       )}

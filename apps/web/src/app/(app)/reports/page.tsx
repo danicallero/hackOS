@@ -188,7 +188,7 @@ export default function ReportsPage() {
           empty={
             query.trim() || status !== "all" ? (
               <EmptyState
-                art="filters"
+                art="search"
                 title={t("noResultsLabel")}
                 action={
                   <Button

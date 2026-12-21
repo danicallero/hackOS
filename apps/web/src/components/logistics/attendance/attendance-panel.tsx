@@ -232,7 +232,7 @@ export function AttendancePanel({ view }: { view: AttendanceView }) {
           )}
           {shownCount === 0 && filtered ? (
             <EmptyState
-              art="filters"
+              art="search"
               title={t("noFilteredResults")}
               action={
                 <Button variant="outline" onClick={clear}>

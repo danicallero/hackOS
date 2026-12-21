@@ -211,7 +211,7 @@ function EmptyStates({ withArt }: { withArt?: boolean }) {
         action={<Button>{t("designSystemSampleInvite")}</Button>}
       />
       <EmptyState
-        art={withArt ? "filters" : undefined}
+        art={withArt ? "search" : undefined}
         title={t("noResultsLabel")}
         action={<Button variant="outline">{t("clearFilters")}</Button>}
       />

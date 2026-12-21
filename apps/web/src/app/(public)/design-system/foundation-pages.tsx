@@ -585,7 +585,7 @@ export function EmptyArtPage() {
       </ul>
       <div className="grid gap-6 md:grid-cols-2">
         <EmptyState art="list" inline title={t("designSystemSampleEmpty")} />
-        <EmptyState art="filters" inline title={t("noResultsLabel")} />
+        <EmptyState art="search" inline title={t("noResultsLabel")} />
       </div>
     </DocSection>
   );

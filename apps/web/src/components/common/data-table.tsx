@@ -684,7 +684,7 @@ export function DataTable<T>({
   function renderEmptyState() {
     return filteredEmpty?.active ? (
       <EmptyState
-        art="filters"
+        art="search"
         title={filteredEmpty?.title ?? t("noFilteredResults")}
         action={
           <Button type="button" variant="outline" onClick={filteredEmpty.onClear}>

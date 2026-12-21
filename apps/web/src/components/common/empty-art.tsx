@@ -33,7 +33,6 @@ export type EmptyArtKind =
   | "warning"
   | "star"
   | "history"
-  | "filters"
   | "lost";
 
 /**
@@ -405,24 +404,6 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
       <path d="M22 44l10 8 8-10" />
       <path d="M60 34v18l12 8" />
       <path d="M96 14l4-5M102 22l7-2" />
-    </>
-  ),
-  filters: (
-    <>
-      <path
-        d="M14 48c0-16 15-28 38-28s42 10 41 28-17 30-40 30-39-12-39-30z"
-        fill="var(--secondary)"
-        stroke="none"
-      />
-      <path d="M28 14h30l16 16v50c0 3-2 5-5 5H28c-3 0-5-2-5-5V19c0-3 2-5 5-5z" />
-      <path d="M58 14v16h16" />
-      <path d="M33 46h22M33 58h14" />
-      <path
-        d="M80 48c11-1 20 7 20 18s-8 20-19 20-20-8-20-19 8-18 19-19z"
-        fill="var(--background)"
-      />
-      <path d="M74 60l12 12M86 60l-12 12" />
-      <path d="M94 80l14 14" />
     </>
   ),
   folder: (
