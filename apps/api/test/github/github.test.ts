@@ -320,6 +320,56 @@ describe("GitHub webhook and ranking", () => {
   });
 });
 
+describe("challenge ranking on the TV board", () => {
+  it("counts a multi-challenge project in each challenge and skips mandatory ones (H18)", async () => {
+    const server = await getApp();
+    await pool.query(
+      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
+       VALUES (1, now() - interval '1 day', now() + interval '1 day')
+       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
+         hacking_ends_at = EXCLUDED.hacking_ends_at`,
+    );
+    const ownerId = await createUser();
+    const { rows: enterprises } = await pool.query(
+      `INSERT INTO enterprises (name) VALUES ($1) RETURNING id`,
+      [`tv-enterprise-${crypto.randomUUID()}`],
+    );
+    const { rows: sponsors } = await pool.query(
+      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
+      [enterprises[0].id, ownerId],
+    );
+    const challenge = async (title: string, mandatory: boolean) =>
+      (
+        await pool.query(
+          `INSERT INTO challenges (author, title, mandatory) VALUES ($1, $2, $3) RETURNING id`,
+          [sponsors[0].id, title, mandatory],
+        )
+      ).rows[0].id as number;
+    const sponsorA = await challenge("Sponsor A", false);
+    const sponsorB = await challenge("Sponsor B", false);
+    const everyone = await challenge("Everyone", true);
+    const repo = await project("Multi");
+    await link(repo, 300);
+    for (const id of [sponsorA, sponsorB, everyone])
+      await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [
+        repo,
+        id,
+      ]);
+    await webhook(server, "push", {
+      repository: { id: 300 },
+      commits: [{ id: "m1", author: { username: "ada" }, timestamp: new Date().toISOString() }],
+    });
+    const body = (await server.inject({ method: "GET", url: "/api/tv/github" })).json();
+    expect(body.challenges.map((row: { title: string }) => row.title).sort()).toEqual([
+      "Sponsor A",
+      "Sponsor B",
+    ]);
+    for (const row of body.challenges) {
+      expect(row).toMatchObject({ projects: 1, commits: 1, pullRequests: 0 });
+    }
+  });
+});
+
 describe("account link", () => {
   it("starts account authorization without admission, event access or a project (H1, H18)", async () => {
     const server = await getApp();

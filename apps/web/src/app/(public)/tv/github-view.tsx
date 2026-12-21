@@ -110,12 +110,13 @@ function BoardHeader({ title, labels }: { title: string; labels?: string[] }) {
   );
 }
 
-function ViewProgress({ now, view }: { now: number; view: ViewId }) {
+/** Always-on strip above the tape: it fills left to right over each view's turn, then starts again. */
+function ViewProgress({ slot, now }: { slot: number; now: number }) {
   return (
-    <div className="h-[0.4em] shrink-0 bg-(--brand-ink)/10" aria-hidden="true">
+    <div className="h-[0.35em] shrink-0 bg-(--brand-ink)/10" aria-hidden="true">
       <div
-        key={view}
-        className="h-full bg-(--brand-ink) motion-safe:animate-[tv-progress_linear_both]"
+        key={slot}
+        className="h-full bg-(--brand-ink)/60 motion-safe:animate-[tv-progress_linear_both]"
         style={{
           animationDuration: `${VIEW_SECONDS}s`,
           animationDelay: `-${now % (VIEW_SECONDS * 1000)}ms`,
@@ -442,15 +443,18 @@ function availableViews(data: BoardData): ViewId[] {
   return views;
 }
 
-function RotatingBoard({ data, pulse }: { data: BoardData; pulse: TvPulse | null }) {
+function RotatingBoard({
+  data,
+  pulse,
+  current,
+}: {
+  data: BoardData;
+  pulse: TvPulse | null;
+  current: ViewId;
+}) {
   const { t } = useLocale();
-  const now = useNow(1000);
-  const views = availableViews(data);
-  // Wall-clock driven, so every screen in the venue shows the same view at the same moment.
-  const current = views[Math.floor(now / (VIEW_SECONDS * 1000)) % views.length] ?? "index";
   return (
     <TvBlock tone="cream" className="flex min-h-0 min-w-0 flex-col">
-      <ViewProgress now={now} view={current} />
       <div key={current} className="flex min-h-0 flex-1 flex-col">
         {current === "projects" && (
           <TickerBoard title={t("tvProjects")} rows={projectRows(data.projects)} />
@@ -583,6 +587,11 @@ export function GithubView({
   const { t } = useLocale();
   const data = useTvGithub(invalidation);
   const pulse = useTvPulse(invalidation);
+  const now = useNow(1000);
+  const views = data ? availableViews(data) : [];
+  // Wall-clock driven, so every screen in the venue shows the same view at the same moment, each for the same time.
+  const slot = Math.floor(now / (VIEW_SECONDS * 1000));
+  const current = views[slot % Math.max(1, views.length)] ?? "index";
   const up = (data?.projects ?? [])
     .filter((project) => project.delta > 0)
     .sort((a, b) => b.delta - a.delta)
@@ -611,7 +620,7 @@ export function GithubView({
                     portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_28em]",
                   )}
                 >
-                  <RotatingBoard data={data} pulse={pulse} />
+                  <RotatingBoard data={data} pulse={pulse} current={current} />
                   <aside
                     className={cn(
                       "flex min-h-0 min-w-0 flex-col",
@@ -624,6 +633,7 @@ export function GithubView({
                     {!portrait && <VolumeBlock projects={data.projects} />}
                   </aside>
                 </div>
+                <ViewProgress slot={slot} now={now} />
                 <Tape rows={data.projects} />
               </>
             ) : (

@@ -541,8 +541,8 @@ export async function leaderboard() {
   const challengeScope =
     "ch.mandatory = false AND ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
   const challengeRows = await pool.query(
-    `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(DISTINCT (c.repo_id, c.sha))::int AS commits,
-            count(DISTINCT (p.repo_id, p.number))::int AS "pullRequests"
+    `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(DISTINCT (c.repo_id, c.sha)) FILTER (WHERE c.sha IS NOT NULL)::int AS commits,
+            count(DISTINCT (p.repo_id, p.number)) FILTER (WHERE p.number IS NOT NULL)::int AS "pullRequests"
        FROM project_challenges pc
        JOIN challenges ch ON ch.id = pc.challenge_id
        JOIN repos r ON r.id = pc.repo_id
