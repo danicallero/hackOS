@@ -43,8 +43,8 @@ import {
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { ReviewViewMenu, useReviewView } from "@/components/applications/review-view-menu";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
-import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
+import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type FieldValue, templateFieldId } from "@/components/common/template-field-control";
@@ -279,8 +279,7 @@ export function ReviewModal({
   const [editValues, setEditValues] = useState<Record<string, unknown>>(response.responses);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [savingEdit, setSavingEdit] = useState(false);
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const [confirmReaccept, setConfirmReaccept] = useState(false);
+  const [confirming, setConfirming] = useState<"revoke" | "reaccept" | null>(null);
   const [rejectionReason, setRejectionReason] = useState(response.rejection_reason ?? null);
   const [savingReason, setSavingReason] = useState(false);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
@@ -395,6 +394,7 @@ export function ReviewModal({
     setEditValues({ ...response.responses });
     setEditErrors({});
     setEditing(false);
+    setConfirming(null);
     setActiveFileIndex(0);
     setReviewPage("application");
   }, [response.id, me?.id, canReview]);
@@ -518,7 +518,11 @@ export function ReviewModal({
   }
 
   /** Runs a decision action, keeps the modal open, and optionally refreshes the parent. */
-  async function run(label: string, fn: () => Promise<unknown>, options: RunOptions = {}) {
+  async function run(
+    label: string,
+    fn: () => Promise<unknown>,
+    options: RunOptions = {},
+  ): Promise<boolean> {
     setBusy(true);
     try {
       await fn();
@@ -529,8 +533,10 @@ export function ReviewModal({
       if (options.refresh !== false) await onChanged();
       if (options.notify) options.notify();
       else toast.success(label, { compactTitle: t("toastDecisions") });
+      return true;
     } catch (err) {
       toast.error(apiErrorText(err, t, t("actionFailed")), t("toastDecisions"));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -616,16 +622,30 @@ export function ReviewModal({
       () => toast.error(t("couldNotCopyResponseLink")),
     );
   };
+  // Both send the applicant an email at once and have no undo endpoint, so they
+  // are confirmed in place rather than in a dialog stacked on this one (H13).
+  const pendingConfirmation =
+    confirming === "revoke" && (st === "accepted" || st === "confirmed")
+      ? "revoke"
+      : confirming === "reaccept" && (st === "rejected" || st === "declined" || st === "expired")
+        ? "reaccept"
+        : null;
   const decisionMenu = canDecide ? (
     <DecisionMenu
       status={st}
       returnOnSend={returnOnSend}
-      busy={busy}
+      busy={busy || pendingConfirmation !== null}
       run={run}
       responseId={response.id}
       canOverride={canOverride}
-      onRequestRevoke={() => setConfirmRevoke(true)}
-      onRequestReaccept={() => setConfirmReaccept(true)}
+      onRequestRevoke={() => {
+        setReviewPage("application");
+        setConfirming("revoke");
+      }}
+      onRequestReaccept={() => {
+        setReviewPage("application");
+        setConfirming("reaccept");
+      }}
       onAccepted={showApplicantAcceptedToast}
       waves={decisionWaves}
     />
@@ -851,6 +871,48 @@ export function ReviewModal({
           </>
         }
       >
+        {pendingConfirmation && reviewPage === "application" && (
+          // Zero-height and sticky: the confirmation floats over the top of the
+          // body wherever it is scrolled, instead of pushing the record down.
+          <div className="sticky top-0 z-sticky h-0">
+            <div className="bg-popover pb-(--space-related)">
+              {pendingConfirmation === "revoke" && (
+                <InlineConfirm
+                  title={t("revokeSpot")}
+                  description={t("revokeSpotWarning")}
+                  cancelLabel={t("cancel")}
+                  confirmLabel={t("revokeSpot")}
+                  destructive
+                  pending={busy}
+                  onCancel={() => setConfirming(null)}
+                  onConfirm={() => {
+                    // A failure keeps the confirmation open beside its toast (H13).
+                    void run(t("spotRevoked"), () =>
+                      api.post(`/api/responses/${response.id}/revoke-spot`),
+                    ).then((done) => done && setConfirming(null));
+                  }}
+                />
+              )}
+              {pendingConfirmation === "reaccept" && (
+                <InlineConfirm
+                  title={t("reaccept")}
+                  description={t("reacceptWarning")}
+                  cancelLabel={t("cancel")}
+                  confirmLabel={t("reaccept")}
+                  pending={busy}
+                  onCancel={() => setConfirming(null)}
+                  onConfirm={() => {
+                    void run(
+                      t("reaccepted"),
+                      () => api.post(`/api/responses/${response.id}/re-accept`, undefined),
+                      { refresh: false, nextStatus: "accepted" },
+                    ).then((done) => done && setConfirming(null));
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        )}
         <section className="space-y-4" aria-label={t("applicationFilesLabel")} tabIndex={-1}>
           {reviewPage === "reviews" ? (
             <ReviewsPage
@@ -991,41 +1053,17 @@ export function ReviewModal({
                   <InlineReviewPanel {...reviewComposerProps} />
                 </div>
               )}
+              {showInlineReview && (
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "hidden h-(--review-composer-clearance) lg:block",
+                    files.length > 0 && "2xl:hidden",
+                  )}
+                />
+              )}
             </>
           )}
-
-          <AlertModal
-            open={confirmRevoke}
-            onOpenChange={setConfirmRevoke}
-            title={t("revokeSpot")}
-            description={t("revokeSpotWarning")}
-            cancelLabel={t("cancel")}
-            confirmLabel={t("revokeSpot")}
-            destructive
-            pending={busy}
-            onConfirm={() => {
-              void run(t("spotRevoked"), () =>
-                api.post(`/api/responses/${response.id}/revoke-spot`),
-              ).finally(() => setConfirmRevoke(false));
-            }}
-          />
-
-          <AlertModal
-            open={confirmReaccept}
-            onOpenChange={setConfirmReaccept}
-            title={t("reaccept")}
-            description={t("reacceptWarning")}
-            cancelLabel={t("cancel")}
-            confirmLabel={t("reaccept")}
-            pending={busy}
-            onConfirm={() => {
-              void run(
-                t("reaccepted"),
-                () => api.post(`/api/responses/${response.id}/re-accept`, undefined),
-                { refresh: false, nextStatus: "accepted" },
-              ).finally(() => setConfirmReaccept(false));
-            }}
-          />
         </section>
       </Modal>
     </FileViewerDocking>
