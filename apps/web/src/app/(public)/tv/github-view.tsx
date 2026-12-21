@@ -13,7 +13,7 @@ import { DEFAULT_LIVE_CONFIG, type TvVenueConfig } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
 import { useFlipList } from "./flip-list";
-import { CountdownHeader, ScheduleBlock, SponsorStrip, WifiBlock } from "./live-screen";
+import { CountdownHeader, ScheduleColumn, SponsorStrip, WifiBlock } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import {
@@ -613,14 +613,7 @@ export function GithubView({
                     <MoversBlock title={t("tvRising")} rows={up} tone="yellow" />
                     <MoversBlock title={t("tvFalling")} rows={down} tone="ink" />
                     {!portrait && (
-                      <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col p-[1.5em]">
-                        <ScheduleBlock
-                          schedule={schedule}
-                          visible={3}
-                          timezone={event.timezone}
-                          grow
-                        />
-                      </TvBlock>
+                      <ScheduleColumn schedule={schedule} visible={3} timezone={event.timezone} />
                     )}
                   </aside>
                 </div>

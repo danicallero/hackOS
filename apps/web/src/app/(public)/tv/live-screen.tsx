@@ -134,8 +134,6 @@ export function ScheduleBlock({
               const isNext = index === firstUpcomingIndex;
               const startsAt = new Date(item.startsAt);
               const day = dayFormat.format(startsAt);
-              const newDay =
-                index === 0 || day !== dayFormat.format(new Date(ordered[index - 1].startsAt));
               return (
                 <li
                   key={item.id}
@@ -161,16 +159,14 @@ export function ScheduleBlock({
                     >
                       {timeFormat.format(startsAt)}
                     </span>
-                    {newDay && (
-                      <span
-                        className={cn(
-                          "mt-[0.25em] tracking-[0.08em] uppercase opacity-70",
-                          large ? "text-[1.1em]" : "text-[0.8em]",
-                        )}
-                      >
-                        {day}
-                      </span>
-                    )}
+                    <span
+                      className={cn(
+                        "mt-[0.3em] tracking-[0.08em] uppercase opacity-70",
+                        large ? "text-[1.1em]" : "text-[0.8em]",
+                      )}
+                    >
+                      {day}
+                    </span>
                   </time>
                   <div className="flex min-w-0 flex-col">
                     <span
@@ -419,6 +415,37 @@ function LiveStage({ invalidation, pulse }: { invalidation: number; pulse: React
   );
 }
 
+/** The programme under the same ink heading the project ranking uses, so the column reads as one. */
+export function ScheduleColumn({
+  schedule,
+  visible,
+  timezone,
+  stagger,
+}: {
+  schedule: PublicScheduleItem[];
+  visible: number;
+  timezone: string;
+  stagger?: number;
+}) {
+  const { t } = useLocale();
+  return (
+    <>
+      <TvBlock tone="ink" stagger={stagger} className="shrink-0 px-[1.5em] py-[0.7em]">
+        <h2 className="font-display text-[1.75em] font-bold">{t("schedule")}</h2>
+      </TvBlock>
+      <TvBlock tone="cream" className="flex min-h-0 flex-[1.3] flex-col px-[1.5em] py-[0.5em]">
+        <ScheduleBlock
+          schedule={schedule}
+          visible={visible}
+          timezone={timezone}
+          grow
+          showHeading={false}
+        />
+      </TvBlock>
+    </>
+  );
+}
+
 export function LiveScreen({
   config,
   event,
@@ -531,18 +558,12 @@ export function LiveScreen({
                 )}
               </TvBlock>
               {config.schedule.show && (
-                <TvBlock
-                  tone="cream"
+                <ScheduleColumn
+                  schedule={schedule}
+                  visible={Math.min(config.schedule.upcoming, 3)}
+                  timezone={event.timezone}
                   stagger={6}
-                  className="flex min-h-0 flex-[1.3] flex-col p-[1.5em]"
-                >
-                  <ScheduleBlock
-                    schedule={schedule}
-                    visible={Math.min(config.schedule.upcoming, 3)}
-                    timezone={event.timezone}
-                    grow
-                  />
-                </TvBlock>
+                />
               )}
               {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
             </aside>
