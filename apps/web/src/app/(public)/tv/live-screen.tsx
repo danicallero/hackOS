@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   PublicAnnouncement,
   PublicEvent,
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { ConnectionsCanvas, useTvConnections } from "./connections-view";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { MarqueeText } from "./marquee-text";
+import { RotationProgress } from "./rotation-progress";
 import { SponsorMark } from "./sponsor-mark";
 import {
   KpiTile,
@@ -130,7 +131,7 @@ export function ScheduleBlock({
                     done && "opacity-30",
                     // What's happening next is the one row anyone is looking
                     // for: it gets the accent, everything else stays quiet.
-                    isNext && `${TV_TONE.yellow} border-(--brand-ink) border-[0.14em]`,
+                    isNext && `${TV_TONE.ink} border-(--brand-ink) border-[0.14em]`,
                   )}
                 >
                   {/* Sized by its own content, never a fixed box: a clipped
@@ -345,16 +346,49 @@ function WifiBlock({
   );
 }
 
-/** The graph in a dark block of its own: it paints a flat canvas whatever the theme. */
-function GraphPanel({ invalidation }: { invalidation: number }) {
+const STAGE_MS = 14_000;
+
+/**
+ * The live wall's changing middle: the graph, the pulse and the full ranking take turns on the
+ * wall clock while the KPIs, the side column and the footer stay put, so the screen keeps moving
+ * without ever losing its anchors. Views with no data are skipped.
+ */
+function LiveStage({
+  invalidation,
+  pulse,
+  ranking,
+}: {
+  invalidation: number;
+  pulse: React.ReactNode;
+  ranking: React.ReactNode;
+}) {
   const { data } = useTvConnections(invalidation);
-  if (!data || data.nodes.length === 0) return null;
+  const views = useMemo(() => {
+    const list: Array<{ id: string; tone: "ink" | "cream"; body: React.ReactNode }> = [];
+    if (data && data.nodes.length > 0)
+      list.push({ id: "graph", tone: "ink", body: <ConnectionsCanvas data={data} /> });
+    list.push({ id: "pulse", tone: "cream", body: pulse });
+    if (ranking) list.push({ id: "ranking", tone: "cream", body: ranking });
+    return list;
+  }, [data, pulse, ranking]);
+  const [slot, setSlot] = useState(() => Math.floor(Date.now() / STAGE_MS));
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setSlot(Math.floor(Date.now() / STAGE_MS)),
+      STAGE_MS - (Date.now() % STAGE_MS),
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+  const view = views[slot % views.length];
   return (
-    <TvBlock
-      tone="ink"
-      className="dark relative min-h-0 flex-[3] overflow-hidden border-b-[0.14em] border-(--brand-ink)"
-    >
-      <ConnectionsCanvas data={data} />
+    <TvBlock tone={view.tone} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        key={view.id}
+        className="flex min-h-0 flex-1 flex-col motion-safe:animate-[tv-view-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]"
+      >
+        {view.body}
+      </div>
+      {views.length > 1 && <RotationProgress slot={slot} periodMs={STAGE_MS} />}
     </TvBlock>
   );
 }
@@ -432,9 +466,9 @@ export function LiveScreen({
                   series={seriesOf(buckets, "projects")}
                 />
               </div>
-              <div className="flex min-h-0 flex-1 flex-col">
-                <GraphPanel invalidation={invalidation} />
-                <TvBlock tone="cream" className="min-h-[13em] flex-[1]">
+              <LiveStage
+                invalidation={invalidation}
+                pulse={
                   <PulseBlock
                     buckets={buckets}
                     title={t("tvPulseTitle")}
@@ -442,8 +476,13 @@ export function LiveScreen({
                     language={language}
                     timezone={event.timezone}
                   />
-                </TvBlock>
-              </div>
+                }
+                ranking={
+                  github && github.projects.length > 0 ? (
+                    <ProjectRanking rows={github.projects} limit={8} />
+                  ) : null
+                }
+              />
             </div>
             <aside
               className={cn(

@@ -189,6 +189,10 @@ the deterministic winner.
 Deleting an announcement broadcasts a public-content invalidation so an
 indefinite message disappears from already-open screens immediately.
 
+### The live screen's stage
+
+The header, the four KPIs, the side column (top three projects and the programme, whose next row is ink, not yellow) and the sponsor and Wi-Fi footer never move. The middle block rotates every 14 s by wall clock between the connections graph, the activity pulse and the full ranking (views without data are skipped), each arriving with the shared fade and rise and a progress strip (H18, H41).
+
 ### The live screen's payload
 
 Both an override and a slot item carry the same shape, normalized by
