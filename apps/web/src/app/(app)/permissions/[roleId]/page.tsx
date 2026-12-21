@@ -16,7 +16,7 @@ import { toast } from "@/lib/toast";
 import { RoleEditor } from "../role-editor";
 import { useRoles } from "../use-roles";
 
-/** H8: one role's record, opened from the roles list. */
+/** H8 */
 export default function RolePage() {
   const canManage = useCan(CAPABILITIES.PERMISSIONS_MANAGE);
   const { t } = useLocale();

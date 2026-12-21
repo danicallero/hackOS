@@ -20,10 +20,7 @@ export const SOCIAL_ICON: Record<SocialKind, PhosphorIcon> = {
   other: LinkSimpleIcon,
 };
 
-/**
- * A person's public links (#935). The address stays visible next to the
- * icon, so readers can see where a link goes before following it.
- */
+/** #935. The address stays visible so readers see where a link goes before following it. */
 export function SocialLinks({ links, className }: { links: SocialLink[]; className?: string }) {
   const { t } = useLocale();
   if (links.length === 0) return null;

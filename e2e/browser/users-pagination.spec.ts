@@ -46,8 +46,7 @@ async function openRoster(page: Page) {
   return { offsets, pagination };
 }
 
-// The roster is split into three scenarios so each stays well inside the test
-// timeout on slow runners (the single combined scenario timed out on Firefox).
+// Split so each scenario fits the test timeout on Firefox.
 test("the roster paginates beyond 200 with 50 users per page", async ({ page }) => {
   const { offsets, pagination } = await openRoster(page);
   await expect(page.getByRole("link", { name: /^Person 050 Roster/ })).toBeVisible();

@@ -14,21 +14,15 @@ import { cn } from "@/lib/utils";
 
 export interface RowAction {
   id: string;
-  /** Accessible name, hover title and menu text. */
   label: string;
   icon: React.ReactNode;
   onSelect?: () => void;
-  /** Opens in a new tab instead of running `onSelect`. */
   href?: string;
   destructive?: boolean;
-  /**
-   * Visible text instead of an icon button. Only for a row's single action that
-   * takes effect at once and that no icon names on its own (revoke, undo).
-   */
+  /** Only for a row's single immediate action that no icon names (revoke, undo). */
   showLabel?: boolean;
   disabled?: boolean;
   loading?: boolean;
-  /** In a table row: the screen's main task, an icon beside "⋯"; everything else is in the menu. */
   inline?: boolean;
 }
 
@@ -41,13 +35,11 @@ export function rowActionSlots(count: number): number {
 
 const mainTask = (action: RowAction) => Boolean(action.inline || action.showLabel);
 
-/** Slots a table row's strip takes: its one main-task icon, then "⋯" for the rest. */
 export function tableRowActionSlots(actions: readonly RowAction[]): number {
   const inline = actions.some((action) => mainTask(action) && !action.destructive) ? 1 : 0;
   return inline + (actions.length > inline ? 1 : 0);
 }
 
-/** The one context-action strip for table rows: icon buttons, then "⋯". */
 export function RowActions({
   actions,
   slots = MAX_ROW_ACTION_SLOTS,
@@ -58,16 +50,13 @@ export function RowActions({
   actions: RowAction[];
   menuLabel?: string;
   menuOnly?: boolean;
-  /**
-   * docs/ui-standard.md §3: in a table row "⋯" appears on row hover or focus,
-   * and stays visible on touch, where there is no hover.
-   */
+  /** docs/ui-standard.md §3: "⋯" stays visible on touch, where there is no hover. */
   revealOnRowHover?: boolean;
-  /** Fewer for narrow rows; 1 puts every action in the menu. */
+  /** 1 puts every action in the menu. */
   slots?: number;
 }) {
   const { t } = useLocale();
-  // A destructive action never sits one click away in a row; it lives in the menu.
+  // A destructive action never sits one click away in a row.
   const safe = menuOnly
     ? []
     : actions.filter((action) => !action.destructive && (!revealOnRowHover || mainTask(action)));

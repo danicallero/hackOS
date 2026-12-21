@@ -9,7 +9,7 @@ import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useCan } from "@/lib/session";
 
-/** Where an eligible helper publishes their profile; null once it is published or when they cannot offer help (H61, H66). */
+/** H61, H66 */
 export function usePublishProfileHref(): string | null {
   const canOffer = useCan(CAPABILITIES.HELPDESK_OFFER);
   const profile = useOwnHelperProfile().data;
@@ -22,7 +22,7 @@ export function usePublishProfileHref(): string | null {
   );
 }
 
-/** H61, H66: a helper cannot claim requests until their profile is published. */
+/** H61, H66 */
 export function PublishProfileNotice({ compact = false }: { compact?: boolean }) {
   const { t } = useLocale();
   const canOffer = useCan(CAPABILITIES.HELPDESK_OFFER);
@@ -30,7 +30,7 @@ export function PublishProfileNotice({ compact = false }: { compact?: boolean })
   const profile = own.data;
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  // Holds the notice's row until the profile settles so a late notice does not push the request down (H72).
+  // Holds the row so a late notice does not push the request down (H72).
   if (!compact && canOffer && !profile && !own.error) {
     return <div aria-hidden="true" className="min-h-control" />;
   }

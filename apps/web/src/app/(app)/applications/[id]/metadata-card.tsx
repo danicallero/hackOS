@@ -1,6 +1,6 @@
 "use client";
 
-// Form metadata editor (H11): trilingual name/description, window, limits.
+// H11
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
@@ -34,8 +34,6 @@ import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
 
-// Runtime validator is built inside the component with useMemo so its error
-// message can be localized via t("required"). Type is defined separately.
 type MetaValues = {
   name: string;
   description: string;
@@ -63,8 +61,7 @@ export function MetadataCard({
   const { t } = useLocale();
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const { roles: allRoles, error: rolesError, reload: reloadRoles } = useRoles();
-  // A protected role (system:superadmin today, CLI-only, H8) is never
-  // offerable as a grantable role — the assign route would 403 it anyway.
+  // The assign route 403s protected roles (H8).
   const roles = useMemo(() => allRoles.filter((role) => !role.isProtected), [allRoles]);
   const localizedMetaSchema = useMemo(
     () =>
@@ -117,7 +114,7 @@ export function MetadataCard({
     }
     try {
       setSaveState("saving");
-      // PATCH /api/applications/:id (APPLICATIONS_MANAGE) — audited server-side (H11/H53).
+      // Audited server-side (H11, H53).
       await api.patch<ApplicationForm>(`/api/applications/${form.id}`, {
         name: values.name.trim(),
         description: values.description.trim() || null,

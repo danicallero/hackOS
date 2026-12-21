@@ -1,6 +1,6 @@
 "use client";
 
-// A demo project on its own page, where "Open project" leads (H18, H39).
+// H18, H39
 
 import { useParams } from "next/navigation";
 import { useMemo } from "react";

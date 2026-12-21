@@ -11,10 +11,7 @@ import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * The dietary answer (#933). Data already given, usually on the invite form, is read
- * back to be confirmed or changed; after acceptance it can only be read (H7).
- */
+/** #933. After acceptance it is read-only (H7). */
 export function DietaryStep(props: StepProps) {
   const { t } = useLocale();
   const { me } = useSessionContext();

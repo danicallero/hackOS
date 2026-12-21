@@ -8,12 +8,7 @@ import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { useLocale } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 
-/**
- * H1: an unverified account can sign in but can't do anything transactional.
- * We surface that state persistently until they verify, with an in-place resend
- * action. The current page is carried through as `next` (#188) so verification
- * brings them right back where they were interrupted.
- */
+/** H1: an unverified account cannot do anything transactional. `next` (#188) brings them back. */
 export function VerificationBanner() {
   const me = useMe();
   const { t } = useLocale();

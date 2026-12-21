@@ -1,7 +1,6 @@
 "use client";
 
-// A company on one page (H43, H44, H73): everything is read here, short edits
-// open in dialogs.
+// H43, H44, H73
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -28,7 +27,7 @@ import { EnterpriseOverview } from "./enterprise-overview";
 import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
 
-/** Old `?tab=` links land on the section, or the dialog, that replaced the tab. */
+/** Keeps old `?tab=` links working. */
 const TAB_ANCHORS: Record<string, string> = {
   members: "enterprise-members",
   judges: "enterprise-members",
@@ -80,7 +79,6 @@ export default function EnterpriseDetailPage({
   const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const validId = Number.isFinite(id);
-  // Soft, in-place refresh when another admin edits this enterprise elsewhere.
   // A failed background refetch keeps the loaded enterprise (#1012).
   const {
     data: enterprise,

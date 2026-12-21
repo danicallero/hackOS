@@ -5,7 +5,7 @@ import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { SkeletonCardGrid, SkeletonRegion, SkeletonToolbar } from "@/components/common/skeletons";
 import { GALLERY_GRID } from "./gallery-project-card";
 
-/** H18: immediate navigation feedback mirrors the final catalog geometry. */
+/** H18 */
 export default function GalleryLoading() {
   return (
     <PageLayout width="workspace">

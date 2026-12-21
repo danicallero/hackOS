@@ -2,8 +2,7 @@
 
 import { EmptyState } from "@/components/common/empty-state";
 
-// Assigned roles and effective capabilities (H8), plus sponsor/enterprise
-// memberships (H43).
+// H8, H43
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";

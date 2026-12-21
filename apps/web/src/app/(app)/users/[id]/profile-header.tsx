@@ -1,6 +1,6 @@
 "use client";
 
-// Profile identity header and the account-removal action it exposes (H10).
+// H10
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -49,11 +49,10 @@ export function ProfileHeader({
 }: {
   user: UserDetail;
   onPhotoChanged: () => unknown;
-  /** The record's one changing state (presence at the venue). */
   state?: React.ReactNode;
   facts: React.ReactNode;
   primaryAction?: React.ReactNode;
-  /** Record actions that are not the primary one; account removal is added last. */
+  /** Account removal is appended after these. */
   menuItems?: React.ReactNode;
   dialogs?: React.ReactNode;
 }) {
@@ -104,7 +103,7 @@ export function ProfileHeader({
 
 type AccountRemoval = ReturnType<typeof useAccountRemoval>;
 
-/** Removal eligibility and the confirmed request, for admin:all only (H10). */
+/** H10 */
 function useAccountRemoval(user: UserDetail) {
   const { t } = useLocale();
   const router = useRouter();
@@ -203,7 +202,6 @@ function RemovalAlerts({ removal }: { removal: AccountRemoval }) {
   );
 }
 
-/** The confirmation behind the record menu's removal item. */
 function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: AccountRemoval }) {
   const { t } = useLocale();
   const { canDelete, open, setOpen, pending, eligibility, remove } = removal;

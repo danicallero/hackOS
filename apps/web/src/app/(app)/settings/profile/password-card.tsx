@@ -54,8 +54,7 @@ export function PasswordRow() {
     const { error } = await authClient.changePassword({
       currentPassword: values.currentPassword,
       newPassword: values.newPassword,
-      // Keep this browser signed in with Better Auth's replacement session,
-      // while closing every other session that could still hold the old secret.
+      // Keeps this browser signed in while closing sessions that could still hold the old secret.
       revokeOtherSessions: true,
     });
     if (error) {

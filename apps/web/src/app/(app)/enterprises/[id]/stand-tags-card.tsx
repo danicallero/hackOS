@@ -1,9 +1,6 @@
 "use client";
 
-// Company tags (#935): NFC tags or wristbands (by serial number) and printable
-// QR codes that attendees scan to collect this company in their event diary.
-// Staff only (sponsors:manage). Tags belong to the company, never to a rep's
-// profile.
+// #935: tags belong to the company, never to a representative's profile.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
@@ -41,7 +38,7 @@ import { LinkNfcDialog } from "../../company-tags/link-nfc-dialog";
 
 export type { StandTag };
 
-/** The tag link the printed QR holds (the API's `companyTagUrl` on this web host). */
+/** Must match the API's `companyTagUrl`. */
 function companyTagLink(code: string): string {
   return `${window.location.origin}/s/${encodeURIComponent(code)}`;
 }
@@ -127,7 +124,6 @@ export function StandTagsCard({
 }: {
   enterpriseId: number;
   enterpriseName: string;
-  /** Staff decide which stands attendees can collect (`stand_scannable`). */
   scannable: boolean;
   onScannableChange?: (scannable: boolean) => void;
 }) {
@@ -188,7 +184,7 @@ export function StandTagsCard({
 
   async function download(tag: StandTag) {
     try {
-      // The API renders the printable SVG, the same file the staff zip export produces.
+      // The API renders the SVG so it matches the staff zip export.
       await apiDownload(standQrSvgPath(enterpriseId, tag.id), `${tag.code}.svg`);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("standQrCouldNotDownload")), t("standTagDownloadQr"));

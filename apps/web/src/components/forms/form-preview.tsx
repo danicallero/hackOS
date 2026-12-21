@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/common/empty-state";
 
 import { MultiSelect } from "@/components/common/multi-select";
 
-// Read-only preview of the form as an applicant sees it (H11).
+// H11
 
 import { useState } from "react";
 import { LinkifiedText } from "@/components/common/linkified-text";
@@ -25,7 +25,7 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
-/** Read-only preview of the form as an applicant sees it, beside the builder (H11). */
+/** H11 */
 export function FormPreviewSheet({
   open,
   onOpenChange,
@@ -114,12 +114,7 @@ function FieldGroupFields({ fields, locale }: { fields: TemplateField[]; locale:
   );
 }
 
-/**
- * The disabled answer control alone, matching a field's kind — no label. Used
- * both inside `FieldPreviewRow` and directly by the active `FieldEditor` for
- * kinds with nothing else to configure beyond title/type (text/date/etc — the
- * choice kinds render their editable `OptionsEditor` instead).
- */
+/** No label: the active `FieldEditor` supplies its own. */
 function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; locale: Language }) {
   const { t } = useLocale();
   const opts = f.options ?? [];
@@ -183,13 +178,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   );
 }
 
-/**
- * Read-only rendering of one field exactly as an applicant would see it:
- * label + a disabled answer control matching its kind + help text. Shared by
- * the builder's preview panel and, unfocused, by the question card itself —
- * a question shows its live preview until you click into it to edit (see
- * `FieldEditor` in forms/field-editor).
- */
+/** Also the question card's unfocused state. */
 export function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: Language }) {
   const { t } = useLocale();
   const label = pickText(f.label, locale) || t("primaryApplicantLabel");

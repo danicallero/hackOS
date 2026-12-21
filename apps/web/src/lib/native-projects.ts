@@ -2,11 +2,11 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { api } from "./api";
 import { invalidateServerState } from "./server-state";
 
-/** H16–H21: one native project and the applications form contract. */
+// H16–H21
 export interface NativeProject {
   id: number;
   evaluation?: ProjectEvaluation;
-  /** The edition the project belongs to (links to past editions stay valid). */
+  /** Set so links to past editions stay valid. */
   edition?: { eventKey: string; name: string };
   canEdit: boolean;
   isMember?: boolean;
@@ -56,11 +56,7 @@ export interface ProjectDefinition {
   template: TemplateField[];
   sections: FormSection[];
 }
-/**
- * "My projects" list: the member's projects, whether they may create one, and
- * pending invitations, as one cache entry (#1495). `invalidateProjectReads`
- * drops it after any project mutation.
- */
+/** One cache entry so `invalidateProjectReads` covers the whole list (#1495). */
 export const MY_PROJECTS_KEY = ["projects", "mine"] as const;
 export interface MyProjectInvite {
   id: number;
@@ -113,12 +109,11 @@ export type StaffProjectSort = "id" | "name" | "commits" | "pullRequests" | "eva
 
 export type StaffProjectEvaluationFilter = "evaluated" | "in_progress" | "none";
 
-/** Review aggregate of a project; only sent to viewers who may see reviews (H46, H55). */
+/** Only sent to viewers who may see reviews (H46, H55). */
 export interface ProjectEvaluation {
   reviews: number;
   submitted: number;
   draft: number;
-  /** Best submitted nota. */
   nota: number | null;
   judges: string[];
   /** The review to open; null while nothing has been reviewed. */
@@ -145,7 +140,7 @@ export interface StaffProjectPage {
   counts: { draft: number; submitted: number };
 }
 
-/** Server-filtered, server-sorted page of the staff project list (H18, H46). */
+// H18, H46
 export function loadStaffProjectPage(
   query: StaffProjectQuery,
   signal?: AbortSignal,
@@ -163,7 +158,7 @@ export interface ProjectActivity {
   pullRequests: number;
 }
 
-/** GitHub activity of the projects on screen; unlinked projects are absent. */
+/** Unlinked projects are absent from the result. */
 export async function loadProjectActivity(
   repoIds: number[],
   signal?: AbortSignal,

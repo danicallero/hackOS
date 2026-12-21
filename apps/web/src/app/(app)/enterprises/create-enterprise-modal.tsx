@@ -57,7 +57,6 @@ export function CreateEnterpriseModal({
   const darkPreview = useObjectUrl(darkLogo);
   const [scheduledPublish, setScheduledPublish] = useState(false);
 
-  // Reset the form each time the modal opens so stale input never lingers.
   useEffect(() => {
     if (open) {
       reset();
@@ -75,8 +74,6 @@ export function CreateEnterpriseModal({
 
   async function onSubmit(values: EnterpriseFormValues) {
     try {
-      // POST /api/enterprises (createEnterpriseBody). Empty strings → null so
-      // optional fields are omitted; availableFrom is coerced to a Date server-side.
       const created = await api.post<Enterprise>("/api/enterprises", {
         name: values.name,
         website: values.website || null,

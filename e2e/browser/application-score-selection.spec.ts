@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H13/H14: select by average across pages; search only returned review notes.
+// H13/H14
 for (const manager of [true, false]) {
   test(`score selection and review search: ${manager ? "manager" : "reviewer"}`, async ({
     page,

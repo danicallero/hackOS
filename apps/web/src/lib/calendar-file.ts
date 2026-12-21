@@ -1,4 +1,4 @@
-/** H45: an activity as an iCalendar file, for "add to calendar". */
+/** H45. */
 export function calendarFile(event: {
   id: number;
   title: string;

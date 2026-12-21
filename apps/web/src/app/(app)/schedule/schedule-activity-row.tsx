@@ -1,9 +1,6 @@
 "use client";
 
-// One activity in the Manage Schedule table (H59): the drag handle, the
-// selection checkbox, every column wired to its editor in schedule-cells.tsx,
-// and the row actions. Its own file because it is far past the ~150-line mark
-// the web README puts on a colocated component.
+// H59
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
@@ -58,12 +55,6 @@ import {
   SELECT_COLUMN,
 } from "./schedule-table-config";
 
-// The row-level pieces of the Manage Schedule table (H59): the day heading, the
-// "+" that inserts a row between two others, the draft row it opens, the
-// new-date strip, and the activity row itself — which wires each column to its
-// editor in schedule-cells.tsx. Extracted from page.tsx, which the page-size
-// ratchet keeps to the page itself.
-
 export function ActivityRow({
   item,
   dayKey,
@@ -91,8 +82,7 @@ export function ActivityRow({
   const audienceRoles = useAudienceRoles();
 
   async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<boolean> {
-    // Both ends go up together: an end of 00:00 on a 23:00 item means midnight
-    // *tonight*, so the counterpart may have rolled a day (H59).
+    // H59: both ends go up together because the edit may roll the other one a day.
     const next = withTimeOfDayAcrossMidnight(item.startsAt, item.endsAt, field, hhmm);
     if (!next.ok) {
       if (next.reason === "rolledWindowTooLong") {
@@ -221,12 +211,11 @@ export function ActivityRow({
 
   const status = scheduleStatus(item);
   const sponsorship = sponsorshipStates(item);
-  // The holder is named by its mark, so its company logo would say it twice.
+  // The holder is named by its mark, so its logo would say it twice.
   const links = item.claimedBy
     ? { ...item, enterprises: item.enterprises?.filter((e) => e.id !== item.claimedBy?.id) }
     : item;
-  // An item that's already shown has nothing left to schedule, so the cell
-  // reads instead of edits (H59).
+  // H59
   const publishAtDisabledHint =
     item.visibility === "shown" ? t("publishDateAlreadyShownHint") : undefined;
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -450,10 +439,8 @@ export function ActivityRow({
       )}
     >
       {canEdit && (
-        // The selection checkbox is a grid cell like any other, so arrow keys
-        // reach it — selecting rows for the bulk actions shouldn't need a
-        // mouse (H59). The drag handle stays out: reordering has its own
-        // keyboard path via the Move-to-date action.
+        // H59: the checkbox is a grid cell so selection works from the keyboard; the drag handle is
+        // not, as reordering has the Move-to-date action.
         <TableCell
           data-schedule-cell="true"
           data-schedule-row={item.id}
@@ -491,9 +478,8 @@ export function ActivityRow({
         </TableCell>
       ))}
       {canEdit && (
-        // Also a grid cell, so ArrowRight off the last column lands on the row
-        // actions instead of dead-ending; Tab from there walks the three
-        // buttons natively, which is why this one trigger doesn't take Tab.
+        // A grid cell so ArrowRight reaches the actions; this trigger leaves Tab to the native
+        // order.
         <TableCell
           className="text-right"
           data-schedule-cell="true"

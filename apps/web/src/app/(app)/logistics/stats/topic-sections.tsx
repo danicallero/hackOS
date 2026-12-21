@@ -5,7 +5,7 @@ import { PageSection } from "@/components/common/page-section";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { DataPhase } from "./model";
 
-/** H27: the questions each phase answers, in reading order; each is a link target (`#meals`). */
+/** H27: each topic is a link target (`#meals`). */
 export const PHASE_TOPICS = {
   before: [],
   during: [
@@ -21,10 +21,7 @@ export const PHASE_TOPICS = {
   ],
 } as const satisfies Record<DataPhase, readonly { value: string; label: MessageKey }[]>;
 
-/**
- * A phase's topics as anchored sections of one page, never a second level of
- * tabs (docs/ui-standard.md T5).
- */
+/** docs/ui-standard.md T5: anchored sections, never a second level of tabs. */
 export function TopicSections({
   phase,
   topics,

@@ -3,15 +3,11 @@
 import { useEffect, useRef } from "react";
 import { useEventSource } from "./use-event-source";
 
-/** Coalesces a burst of near-simultaneous domain events into one reload. */
 const LIVE_RELOAD_DEBOUNCE_MS = 200;
 
 /**
- * Soft, in-place refresh for a view that owns its own loader (form state it
- * must not clobber, a partially optimistic list). Calls `reload` once per
- * debounced burst of matching SSE events on `scope`; there is no nonce to
- * thread through an effect. Pass `enabled: false` (or an empty `scope`) to
- * pause. Prefer `useLiveQuery` when the page can simply render a read model.
+ * For views that own their loader and must not clobber form or optimistic state.
+ * Prefer `useLiveQuery` for a plain read model.
  */
 export function useLiveReload(
   scope: string,

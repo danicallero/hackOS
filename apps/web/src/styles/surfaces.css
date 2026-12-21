@@ -1,4 +1,3 @@
-/* Shared page and overlay geometry. Colors follow the active edition/theme. */
 :root {
   --page-width-content: 80rem;
   --page-width-reading: 56rem;
@@ -45,8 +44,7 @@ body {
   padding-bottom: var(--cookie-notice-inset, 0px);
 }
 
-/* Edge shadows on a table's scroller that appear only toward the side it can
-   still scroll, so a clipped table reads as scrollable (#1178). */
+/* Shadows show only toward the side that can still scroll (#1178). */
 .table-scroll-cue > [data-slot="table-container"] {
   background:
     linear-gradient(to right, var(--color-shell) 30%, transparent) left center / 1.5rem 100%

@@ -1,15 +1,6 @@
 "use client";
 
-// H12/H15: draft, submit and view an application; confirm or decline a place
-// only after the acceptance decision has been sent.
-//
-// Endpoints (applicant-only):
-//   GET  /api/public/applications/:id          → an open form + current template
-//   GET  /api/applications/:id/response         → my saved response + its form snapshot
-//   PUT  /api/applications/:id/response          → create/update my draft
-//   POST /api/applications/:id/response/submit   → submit (returns decision_sender)
-//   POST /api/me/responses/:responseId/confirm   → confirm my place (H15)
-//   POST /api/me/responses/:responseId/decline   → decline my place (H15)
+// H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -99,8 +90,7 @@ export default function MyApplicationDetailPage() {
   const latestAnswerRevision = useRef(0);
   const hasLocalEditsRef = useRef(false);
 
-  // A background live-refresh shouldn't flash the whole page away — only
-  // the very first load (before there's anything to show) should.
+  // Only the first load may blank the page; live refreshes keep it on screen.
   const hasLoadedRef = useRef(false);
   const formRef = useRef<PublicForm | null>(null);
   const responseRef = useRef<MyResponseDetail | null>(null);
@@ -109,10 +99,9 @@ export default function MyApplicationDetailPage() {
     tRef.current = t;
   }, [t]);
 
-  // Mirror the API's enrichment so shirt-size + dietary fields render in the form
-  // (participant/mentor) rather than being pulled silently from the profile (H12).
-  // The owned response carries the immutable template version used for its
-  // answers, so the form stays readable after the public application closes.
+  // H12: mirrors the API's enrichment so the applicant sees these fields instead of having them
+  // filled silently from the profile. The owned response carries its immutable template version, so
+  // it stays readable after the public application closes.
   const template =
     response?.template ??
     (form
@@ -135,9 +124,7 @@ export default function MyApplicationDetailPage() {
 
   const load = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
-    // The public form (template) is only served while the window is open; a
-    // closed form 404s but the applicant may still have a response to view. The
-    // intolerance dictionary feeds the dietary field for participant/mentor forms.
+    // The public form 404s once closed, but the applicant may still have a response to view.
     const [formRes, respRes, intolRes] = await Promise.allSettled([
       api.get<PublicForm>(`/api/public/applications/${id}`, { credentials: "include" }),
       api.get<MyResponseDetail>(`/api/applications/${id}/response`),
@@ -184,18 +171,15 @@ export default function MyApplicationDetailPage() {
     );
     setForm(formRef.current);
     setResponse(responseRef.current);
-    // Seed answers from the saved response, then prefill the appended shirt-size
-    // and dietary fields from the profile so the applicant doesn't re-enter data
-    // the API already knows (H12). Saved values always win over the profile.
+    // H12: saved answers win over profile data.
     const seeded = seedApplicationValues(nextResponse, nextForm, me);
-    // A reload can race with typing (for example, after a session refresh).
-    // Keep local answers and their save state until their autosave catches up.
+    // A reload can race with typing (e.g. after a session refresh): keep local answers until
+    // autosave catches up.
     if (!hasLocalEditsRef.current) {
       setValues(seeded);
       setSaveState("saved");
     }
-    // Background reloads (session refresh, live updates) must not wipe the
-    // highlights of fields the applicant still has to fix.
+    // Background reloads must not wipe the highlights of fields still to be fixed.
     if (!hasLoadedRef.current) setFieldErrors({});
     hasLoadedRef.current =
       hasLoadedRef.current ||
@@ -209,30 +193,17 @@ export default function MyApplicationDetailPage() {
     load();
   }, [load]);
 
-  // Soft, in-place refresh instead of a hard reload when staff decides on
-  // this application elsewhere — but never while the answers are editable,
-  // since `load` reseeds `values` from the server and would silently
-  // discard an in-progress draft (it's only saved client-side until
-  // "Save draft"/submit).
-  const editableRef = useRef(false);
-  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () => {
-    if (!editableRef.current) void load();
-  });
-
-  const status = confirmationExpired ? "expired" : response?.status; // already masked by the API
+  const status = confirmationExpired ? "expired" : response?.status;
   const timelineResponse =
     confirmationExpired && response ? { ...response, status: "expired" } : response;
-  // Closed forms can still render the saved snapshot. The public form endpoint
-  // is available after close only for invitees or a returned draft with
-  // allow_resubmit_after_close, so editing/submitting remains server-gated.
+  // The public form stays available after close only to invitees or a returned draft with
+  // allow_resubmit_after_close; the server gates editing and submitting.
   const editable = !!form && !formError && !responseError && (!response || status === "draft");
-  // editableRef mirrors the editable state so the live-refresh effect can read it
-  // without adding editable to its dependency array (which would cause thrashing).
-  useEffect(() => {
-    editableRef.current = editable;
-  }, [editable]);
-  // Accepted + decision sent (the API only unmasks to 'accepted' once sent) means
-  // the applicant now holds a confirmation window (H15).
+  // No live refresh while editable: `load` reseeds `values` and would discard an unsaved draft.
+  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () => {
+    if (!editable) void load();
+  });
+  // H15: the API only unmasks 'accepted' once the decision is sent.
   const canConfirm = status === "accepted" && !responseError;
   // H12: the form endpoint 404s once the window ends and no bypass applies.
   const closed =
@@ -241,8 +212,8 @@ export default function MyApplicationDetailPage() {
     !formError &&
     !!response?.close_at &&
     new Date(response.close_at) <= new Date();
-  // H11/H12: the form has no places left. Staff-returned drafts are not a new
-  // application for a place, so they keep the normal wording.
+  // H11, H12: a staff-returned draft is not a new request for a place, so it keeps the normal
+  // wording.
   const joiningWaitlist =
     editable && form?.waitlist_enabled === true && !response?.allow_resubmit_after_close;
 
@@ -301,11 +272,10 @@ export default function MyApplicationDetailPage() {
     setSaveState("saving");
     setActionError(null);
     try {
-      // Persist the latest values first so a brand-new response exists to submit.
+      // A brand-new response must exist before it can be submitted.
       await api.put<MyResponseDetail>(`/api/applications/${id}/response`, { responses: values });
-      // Sensitive/logistics data lives on the user row. It's now filled in the
-      // form itself (enriched fields), so lift shirt size + dietary data from the
-      // answers — falling back to the profile if a field wasn't shown (H12).
+      // H12: shirt size and dietary data live on the user row; fall back to the profile for fields
+      // that were not shown.
       const foodIds = Array.isArray(values.food_intolerances)
         ? (values.food_intolerances as string[]).map(Number)
         : (me?.foodIntolerances ?? []);
@@ -337,8 +307,7 @@ export default function MyApplicationDetailPage() {
       setSubmissionNotice(true);
     } catch (err) {
       setSaveState("error");
-      // The form turned into a waitlist while it was being filled in: show the
-      // warning and ask again instead of joining a list nobody was told about.
+      // H11: the form became a waitlist mid-fill; reload so nobody joins one without being warned.
       if (err instanceof ApiError && err.code === "waitlist_required") void load();
       if (err instanceof ApiError) {
         const nextErrors = fieldErrorsFromApi(err, t, template, lang);
@@ -404,8 +373,7 @@ export default function MyApplicationDetailPage() {
         headers: { "Idempotency-Key": confirmKeyRef.current.key },
       });
       toast.success(t("placeConfirmedSeeYou"), { compactTitle: t("confirmPlace") });
-      // H15: a confirmed place unlocks onboarding; offer it right away instead of
-      // leaving the share card and profile steps for a later sign-in.
+      // H15
       await refresh();
       const journey = me ? await onboardingAfterConfirm(me, `/my-applications/${id}`) : null;
       if (journey) return void router.push(journey);
@@ -470,7 +438,6 @@ export default function MyApplicationDetailPage() {
 
   const retry = () => void load();
 
-  // Neither an open form nor an existing response — nothing to show.
   if (!form && !response) {
     return loadError ? (
       <PageLayout width="content">
@@ -490,7 +457,7 @@ export default function MyApplicationDetailPage() {
   }
 
   const title = form?.name ?? response?.application_name ?? t("yourApplicationFallback");
-  // The form's introduction guides filling it in; once answers are locked it is noise.
+  // The introduction only guides filling in the form.
   const description = editable
     ? (form?.description ?? response?.application_description ?? undefined)
     : undefined;
@@ -577,10 +544,8 @@ export default function MyApplicationDetailPage() {
               onBlur={validateOnBlur}
             />
           ) : form || response?.template ? (
-            // An empty saved template is still a valid form snapshot.
             <EmptyState art="document" inline title={t("formHasNoQuestions")} />
           ) : (
-            // No template available (closed form): show stored answers read-only.
             <ReadOnlyAnswers responses={response?.responses ?? {}} />
           )}
           {editable && (

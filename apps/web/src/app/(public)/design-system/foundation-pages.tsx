@@ -127,7 +127,6 @@ export const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: reado
     },
   ];
 
-/** Section ids and headings of each foundation page, for the "On this page" list. */
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
   colour: COLOR_GROUPS.map(({ id, title }) => ({ id, title })),
   spacing: [
@@ -193,7 +192,6 @@ export function ColourPage() {
 interface SizeRow {
   token: string;
   utility: string;
-  /** The property the sample is sized with. */
   axis: "width" | "height";
 }
 

@@ -33,7 +33,6 @@ describe("SubmissionNotice", () => {
     act(() => root.render(<SubmissionNotice waitlist={false} sender="team@example.test" />));
 
     const notice = container.querySelector('[role="status"]');
-    // The stepper and status already say it was submitted.
     expect(notice?.querySelector('[data-slot="alert-title"]')).toBeNull();
     expect(notice?.querySelectorAll("p")).toHaveLength(1);
     expect(notice?.textContent).toContain("applicationSubmissionNoticeDecision:team@example.test");

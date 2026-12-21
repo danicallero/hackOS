@@ -1,9 +1,6 @@
 "use client";
 
-// Generic type-ahead user combobox: type a name/email, pick from a dropdown.
-// Mirrors UniversityPicker's pattern (Command + Popover) but is backend-agnostic
-// — callers supply the search function so this works against /api/users,
-// /api/projects/member-candidates, or any other user-search endpoint.
+// Backend-agnostic: callers supply `search`.
 
 import { useEffect, useRef, useState } from "react";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
@@ -38,18 +35,15 @@ export function UserPicker({
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
 }: {
-  /** Selected user id as a string, or "" when unset. */
   value: string;
   onChange: (value: string, user: UserOption | null) => void;
   onBlur?: () => void;
-  /** Resolves the dropdown options for a (possibly empty) query. */
   search: (query: string) => Promise<UserOption[]>;
   disabled?: boolean;
   className?: string;
   placeholder?: string;
-  /** Query length below which `search` isn't called at all. */
   minQueryLength?: number;
-  /** Called with each current (non-stale) result set; callers own any preselection. */
+  /** Current (non-stale) results only. */
   onResults?: (query: string, users: UserOption[]) => void;
   id?: string;
   "aria-labelledby"?: string;

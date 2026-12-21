@@ -23,7 +23,6 @@ import {
 
 type Phase = "before" | "during" | "after";
 
-/** T5 Dashboard: one band of figures under the views, each linking to its list, then charts. */
 export function DashboardSpecimen() {
   const { t } = useLocale();
   const [phase, setPhase] = useState<Phase>("before");
@@ -88,7 +87,6 @@ export function DashboardSpecimen() {
   );
 }
 
-/** T6 Live console: the pinned live bar (scope, figures, connection, state action), then lanes. */
 export function ConsoleSpecimen() {
   const { t } = useLocale();
   const [paused, setPaused] = useState(false);

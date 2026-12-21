@@ -1,7 +1,6 @@
 "use client";
 
-// The event-level switch and lead time of the schedule-item reminder (H45, H51).
-// People's own opt-ins stay in their preferences.
+// H45, H51
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import {
@@ -24,7 +23,6 @@ const PATH = "/api/notifications/automation";
 
 interface Draft {
   scheduleRemindersEnabled: boolean;
-  /** Null while the field is empty or out of range. */
   scheduleReminderLeadMinutes: number | null;
 }
 

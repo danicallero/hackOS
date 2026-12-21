@@ -7,7 +7,7 @@ import type { LogisticsStats } from "@/lib/logistics";
 import { hourlyFlowRows } from "./event-series";
 import type { StatsChartDatum } from "./stats-chart";
 
-/** H27: chart datasets shared by the during (operations) and after (results) phases. */
+/** H27 */
 export function useEventChartRows(stats: LogisticsStats | null): {
   hourly: StatsChartDatum[];
   roles: StatsChartDatum[];

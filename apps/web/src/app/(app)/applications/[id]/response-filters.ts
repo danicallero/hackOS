@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-/** H13: multiselect membership is exact; false and zero are real answers. */
+/** H13: false and zero are real answers. */
 export function answerValues(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(answerValues);
   if (value == null || value === "") return [];
@@ -18,9 +18,8 @@ export function answerValues(value: unknown): string[] {
 export type ScoreComparison = "gt" | "lt" | "eq";
 
 /**
- * Review, outbox and sent decisions are one pipeline: a search or an answer
- * filter (say, one university) set in one tab stays when moving to the next.
- * Status and "your review" stay per tab because each tab holds other statuses.
+ * Search and answer filters carry across review, outbox and sent. Status and
+ * "your review" stay per tab because each tab holds other statuses.
  */
 export function useSharedResponseFilters() {
   const [search, setSearch] = useState("");

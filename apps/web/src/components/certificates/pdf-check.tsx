@@ -19,10 +19,8 @@ type Result =
   | { kind: "error" };
 
 /**
- * #1083: checks a downloaded PDF against the stored copies. The file is hashed in the
- * browser and only its SHA-256 is sent. With `code`, says whether the file is that
- * certificate's copy; without it, finds the certificate the file belongs to. Renders the
- * button and, on its own line, the result: place it inside a wrapping flex row.
+ * #1083: the file is hashed in the browser and only its SHA-256 is sent. Place inside a wrapping
+ * flex row: the result takes its own line.
  */
 export function PdfCheck({ code }: { code?: string }) {
   const { t } = useLocale();

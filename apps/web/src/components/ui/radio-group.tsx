@@ -18,10 +18,9 @@ interface RadioGroupState {
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
 
 /**
- * One question with a single answer: native radios in a named fieldset, so arrow keys,
- * Tab stops and announcements come from the platform. `list` options sit as plain rows
- * (or inline); `card` options are bordered tiles for answers that carry a consequence.
- * Two to four short options that switch a view are a `SegmentedControl` instead.
+ * Native radios in a fieldset so arrow keys, Tab stops and announcements come from
+ * the platform. `card` is for answers that carry a consequence; a short view switch
+ * is a `SegmentedControl`.
  */
 export function RadioGroup<V extends RadioValue>({
   label,
@@ -37,7 +36,6 @@ export function RadioGroup<V extends RadioValue>({
   children,
 }: {
   label: React.ReactNode;
-  /** Draws the legend; by default it only names the group for assistive technology. */
   showLabel?: boolean;
   labelClassName?: string;
   value: V | null;

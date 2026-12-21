@@ -21,10 +21,7 @@ import { PendingSections } from "./company-pending";
 
 type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => unknown };
 
-/**
- * Each thing the company prepares for the event with where to do it, its
- * people, and the FAQ for its reps or the tags for staff (H58, H73).
- */
+/** H58, H73 */
 export function EnterpriseOverview({
   enterprise,
   canManage,

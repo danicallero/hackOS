@@ -54,8 +54,7 @@ export function OverviewTab() {
     { ...presenceQuery, resourceKey: ["logistics", "presence", "conflicts"] },
   );
 
-  // H24/H27: each read model keeps its own failure and retry path so one
-  // outage cannot make another operational dataset look empty or unknown.
+  // H24/H27: separate failure and retry per read, so one outage cannot make other data look empty.
   const loadError = (
     query: { error: unknown; refetch: () => void },
     fallback = t("attendanceDataUnavailable"),

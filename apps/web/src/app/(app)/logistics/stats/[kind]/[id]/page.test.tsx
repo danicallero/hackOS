@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ActivityStatisticsPage from "./page";
 
-// H27: a meal's or activity's live figures are a page of their own, linked from the During tables.
+// H27
 
 const route = vi.hoisted(() => ({ params: { kind: "meals", id: "5" }, can: true }));
 vi.mock("next/navigation", () => ({

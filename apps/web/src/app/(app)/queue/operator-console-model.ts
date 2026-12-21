@@ -8,7 +8,6 @@ interface OperatorEntryRow {
   entry: QueueEntry;
   kind: OperatorEntryKind;
   room: RoomView;
-  /** Waiting teams may be called into any room serving this queue group. */
   destinationRooms?: RoomView[];
 }
 
@@ -18,10 +17,8 @@ function queueKey(room: RoomView): string {
 }
 
 /**
- * Build the rows that matter for a queue operator. "Attention" deliberately
- * shows every called team plus only the next waiting team per room; the
- * waiting filter exposes the full queue without making the default board
- * noisy when a challenge has many entries (H29-H34).
+ * H29-H34: only the next waiting team per room, so the default board stays quiet on long
+ * queues.
  */
 export function operatorRows(room: RoomView, filter: OperatorQueueFilter): OperatorEntryRow[] {
   const rows: OperatorEntryRow[] = [];
@@ -42,9 +39,8 @@ export function operatorRows(room: RoomView, filter: OperatorQueueFilter): Opera
 }
 
 /**
- * Merge room projections into the operator's single arrival lane. A shared
- * queue appears once even when three rooms serve it; called and active entries
- * remain attached to their concrete room (H29/H30/H41/H46).
+ * H29, H30, H41, H46: a queue shared by several rooms appears once; called and active entries
+ * stay with their room.
  */
 export function operatorRowsForRooms(
   rooms: RoomView[],
@@ -80,10 +76,7 @@ export function sortOperatorRows(rows: OperatorEntryRow[]): OperatorEntryRow[] {
   return [...rows].sort((a, b) => {
     const kindDifference = kindOrder[a.kind] - kindOrder[b.kind];
     if (kindDifference !== 0) return kindDifference;
-    // A called entry has no waiting-line position anymore (it already
-    // entered the waiting room), so every called row now ties on position —
-    // order the called bucket by call time instead, matching roomView.called
-    // (reads.ts: `ORDER BY called_at ASC`).
+    // Called entries have no position; order them by call time like the API (reads.ts).
     if (a.kind === "called") {
       const calledAtA = a.entry.called_at ? Date.parse(a.entry.called_at) : Number.MAX_SAFE_INTEGER;
       const calledAtB = b.entry.called_at ? Date.parse(b.entry.called_at) : Number.MAX_SAFE_INTEGER;

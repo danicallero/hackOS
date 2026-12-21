@@ -27,10 +27,7 @@ export function sponsorMode(values: ScheduleInput): SponsorMode {
   return values.sponsorReference === true ? "reference" : "none";
 }
 
-/**
- * H68: who the organisation gives the slot to, staged until the editor's Save.
- * An untouched field follows what the server says.
- */
+/** H68: an untouched field follows the server. */
 export function useSlotAssignment(
   slotId: number | undefined,
   claim: { id: number; name: string } | null,
@@ -90,7 +87,7 @@ export function useSlotAssignment(
   };
 }
 
-/** H68: the verb that saves an assignment taking the slot from its holder, or null. */
+/** H68 */
 export function takeawayLabel(
   assignment: Pick<ReturnType<typeof useSlotAssignment>, "enterpriseId" | "takesSlotAway">,
 ): "slotRelease" | "slotReassign" | null {
@@ -169,7 +166,7 @@ export function SlotAssignment({
 }) {
   const { t } = useLocale();
   const { claim, companies, enterpriseId, activityId } = assignment;
-  // The holder stays selectable and named while the options load, or if it is no longer listed.
+  // The holder stays selectable while options load or if no longer listed.
   const options = companies ?? [];
   const listed =
     claim && !options.some((company) => company.id === claim.id)

@@ -1,8 +1,6 @@
 "use client";
 
-// H48/H59: day-grouped schedule management with inline edits and bulk publishing.
-// Participants use /timetable; never fall back to its public feed here.
-// Column preferences persist locally and across devices via /api/me/ui-prefs.
+// H48, H59: participants use /timetable; never fall back to its public feed here.
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
@@ -89,7 +87,7 @@ export default function SchedulePage() {
   const current = resolveView(allowedViews(PROGRAMME_VIEWS, canAny), requested);
 
   if (!current) {
-    // H68: a company representative without a staff view books hours from their portal.
+    // H68
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("schedule"));
     return <AccessDenied ask={t("workspaceProgramme")} />;
   }
@@ -103,7 +101,6 @@ export default function SchedulePage() {
 function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNode }) {
   const { t, language } = useLocale();
 
-  // Stale-while-revalidate: a remount paints the last schedule at once.
   const [items, setItems] = useState<PublicScheduleItem[] | null>(
     () => peekServerState<{ items: PublicScheduleItem[] }>(scheduleResource.key)?.items ?? null,
   );
@@ -169,7 +166,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deletingItem);
   const { open: moveOpen, value: moved, key: moveKey } = useOverlayPresence(moveToDateItem);
 
-  // H59: shift both ends in one PATCH to preserve duration and satisfy date validation.
+  // H59: both ends shift in one PATCH to satisfy date validation.
   const moveItemToDate = useCallback(
     async (item: PublicScheduleItem, targetDate: string) => {
       const nextStartsAt = withDate(item.startsAt, targetDate);
@@ -225,48 +222,30 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   const visibleColumns = tableConfig.order.filter(
     (id) => REQUIRED_COLUMNS.includes(id) || !tableConfig.hidden.includes(id),
   );
-  // H59: intrinsic min-width with fixed layout inflates columns in Firefox.
+  // H59: without an intrinsic min-width, fixed layout inflates columns in Firefox.
   const minWidth = visibleColumns.reduce((sum, id) => sum + columnWidths[id], canEdit ? 184 : 0);
 
-  // H59: the draft's index is the slot between rows where "+" was clicked;
-  // a day key without an existing group creates a new date section.
+  // H59: a day key without a group creates a new date section.
   const [draft, setDraft] = useState<ScheduleDraft | null>(null);
   const [newDayOpen, setNewDayOpen] = useState(false);
   const draftIsNewDay = draft !== null && !groups.some((group) => group.date === draft.dayKey);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: setState setters are stable and unnecessary for biome, but the React Compiler wants them listed to preserve this useCallback's memoization.
-  const openDraft = useCallback(
-    (group: DayGroup, index: number) => {
-      const previous = index > 0 ? group.items[index - 1] : null;
-      const next = index < group.items.length ? group.items[index] : null;
-      const window = draftWindowBetween(
-        previous?.endsAt ?? null,
-        next?.startsAt ?? null,
-        group.date,
-      );
-      if (!window) return;
-      setNewDayOpen(false);
-      setDraft({ dayKey: group.date, index, ...window });
-    },
-    [setNewDayOpen, setDraft],
-  );
+  const openDraft = useCallback((group: DayGroup, index: number) => {
+    const previous = index > 0 ? group.items[index - 1] : null;
+    const next = index < group.items.length ? group.items[index] : null;
+    const window = draftWindowBetween(previous?.endsAt ?? null, next?.startsAt ?? null, group.date);
+    if (!window) return;
+    setNewDayOpen(false);
+    setDraft({ dayKey: group.date, index, ...window });
+  }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: setState setters are stable and unnecessary for biome, but the React Compiler wants them listed to preserve this useCallback's memoization.
-  const openDraftOnNewDay = useCallback(
-    (dayKey: string) => {
-      const window = draftWindowBetween(null, null, dayKey);
-      if (!window) return;
-      setNewDayOpen(false);
-      setDraft({ dayKey, index: 0, ...window });
-    },
-    [setNewDayOpen, setDraft],
-  );
+  const openDraftOnNewDay = useCallback((dayKey: string) => {
+    const window = draftWindowBetween(null, null, dayKey);
+    if (!window) return;
+    setNewDayOpen(false);
+    setDraft({ dayKey, index: 0, ...window });
+  }, []);
 
-  // Creates from the draft row with nothing but a title: the slot it was
-  // inserted at already decided when it happens, and every other field is
-  // editable in the row itself once it exists (the full editor stays one
-  // click away in the row's actions).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: setState setters are stable and unnecessary for biome, but the React Compiler wants them listed to preserve this useCallback's memoization.
   const createDraft = useCallback(
     async (title: string) => {
       if (!draft) return;
@@ -289,10 +268,9 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         setBusy(false);
       }
     },
-    [draft, load, t, setDraft, setBusy],
+    [draft, load, t],
   );
 
-  /** Either the draft row itself, when it was inserted here, or the "+" that opens it. */
   function renderInsertSlot(group: DayGroup, index: number) {
     if (draft && !draftIsNewDay && draft.dayKey === group.date && draft.index === index) {
       return (

@@ -4,12 +4,7 @@ import type { RoleGrantRule, RoleTemplate, UserListItem } from "@/lib/types";
 
 export { ALL_TRIGGER_EVENTS };
 
-/**
- * Human label for a trigger_event constant (H8). The registry itself
- * (packages/shared/src/role-grant-triggers.ts) is the single source of the
- * event strings; this maps each one to its own translated label, the same
- * pattern capability-presentation.ts uses for the capability catalog.
- */
+/** H8 */
 const TRIGGER_EVENT_LABEL_KEYS: Record<string, MessageKey> = {
   [TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED]: "triggerEventSponsorEnterpriseLinked",
   [TRIGGER_EVENTS.SPONSOR_ENTERPRISE_UNLINKED]: "triggerEventSponsorEnterpriseUnlinked",
@@ -22,12 +17,7 @@ export function triggerEventLabel(event: string, t: Translate): string {
   return key ? t(key) : event;
 }
 
-/**
- * Human label for a rule's trigger, covering BOTH mutually-exclusive kinds
- * (H8): a fixed trigger_event (triggerEventLabel above) or
- * sourceRoleId — "when this role is assigned" — which has no fixed registry
- * entry since the role itself IS the admin-chosen parameter.
- */
+/** H8: `sourceRoleId` triggers have no registry entry because the role is the parameter. */
 export function ruleTriggerLabel(
   rule: Pick<RoleGrantRule, "triggerEvent" | "sourceRoleId" | "sourceRoleName">,
   t: Translate,
@@ -118,8 +108,8 @@ const TEMPLATE_COPY_KEYS: Record<string, { name: MessageKey; description: Messag
 };
 
 /**
- * UI labels are deliberately local rather than API-provided strings. Backend keys may use
- * dashes, underscores, or colons; normalizing keeps the API contract key-only.
+ * Labels are local so the API contract stays key-only; backend keys may use dashes, underscores
+ * or colons.
  */
 function templateCopyKeys(templateKey: string) {
   return TEMPLATE_COPY_KEYS[templateKey.replaceAll(/[^a-z]/gi, "").toLowerCase()] ?? null;
@@ -142,12 +132,11 @@ export function permissionTemplateDescription(
   return keys ? t(keys.description) : t("permissionTemplateDescription");
 }
 
-/** The API only permits an existing wildcard holder to create/reset this template. */
+/** The API only permits an existing wildcard holder to create or reset this template. */
 export function templateRequiresWildcardAuthority(template: Pick<RoleTemplate, "capabilities">) {
   return template.capabilities.includes("*");
 }
 
-/** Display name for a user directory entry, falling back to email / "User #id". */
 export function userDisplayName(
   user: Pick<UserListItem, "id" | "name" | "surname" | "email">,
   t: Translate,

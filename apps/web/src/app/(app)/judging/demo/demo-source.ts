@@ -14,12 +14,12 @@ import {
 
 let sourceCount = 0;
 
-/** Runs engine work as a request would: later, and failing as a rejection. */
+/** Async, with failures as rejections, like a real request. */
 function respond<T>(work: () => T): Promise<T> {
   return Promise.resolve().then(work);
 }
 
-/** The judging workspace's data and actions, answered by the simulation (H29-H39). */
+/** H29-H39 */
 export function createDemoSource(
   engine: JudgingDemoEngine,
   content: JudgingDemoContent,

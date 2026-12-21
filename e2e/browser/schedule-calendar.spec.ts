@@ -92,7 +92,7 @@ test("calendar retains view and supports drag, keyboard and undo", async ({ page
   });
   await page.reload();
   await expect(first).toBeVisible();
-  // H59: a published activity moves at once; the toast's Undo writes the old time back.
+  // H59
   await first.focus();
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => updates.length).toBe(1);
@@ -123,7 +123,7 @@ test("calendar retains view and supports drag, keyboard and undo", async ({ page
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(4);
-  // The planner scrolls inside its own viewport; bring the moved block's bottom edge into it.
+  // The planner scrolls inside its own viewport.
   await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const resized = await second.boundingBox();
   if (!resized) throw new Error("Missing moved item");
@@ -134,7 +134,7 @@ test("calendar retains view and supports drag, keyboard and undo", async ({ page
   });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(5);
-  // The Undo toast stays at the bottom centre until it expires (H59).
+  // H59: the Undo toast covers the bottom centre until it expires.
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
     timeout: 10_000,
   });
@@ -191,7 +191,7 @@ test("an activity can be dragged onto another day", async ({ page }) => {
   if (!item || !next) throw new Error("Missing calendar columns");
   await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
   await page.mouse.down();
-  // Sideways only, to the next day's column: the hour is kept.
+  // Sideways only, so the hour is kept.
   await page.mouse.move(next.x + next.width / 2, item.y + item.height / 2, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(1);

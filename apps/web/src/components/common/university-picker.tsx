@@ -1,10 +1,6 @@
 "use client";
 
-// University autocomplete for the "university" application field kind (H12).
-// Searches the public directory (GET /api/public/universities?q=) and lets an
-// applicant propose a missing one (POST /api/public/universities/propose). The
-// stored value is the university id as a string, keyed by the field in the
-// response object; only the id is persisted, never a free-text name.
+// H12. Only the university id is stored, never a free-text name.
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
@@ -38,14 +34,12 @@ export function UniversityPicker({
   "aria-invalid": ariaInvalid,
   "aria-required": ariaRequired,
 }: {
-  /** Selected university id as a string, or "" when unset. */
   value: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
   disabled?: boolean;
   className?: string;
   placeholder?: string;
-  /** Shows the "add <query>" option for authenticated users when no exact match exists. */
   allowPropose?: boolean;
   id?: string;
   "aria-labelledby"?: string;
@@ -59,18 +53,15 @@ export function UniversityPicker({
   const [query, setQuery] = useState("");
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [proposing, setProposing] = useState(false);
-  // The id/name pair last resolved via the by-id lookup below (a preset value
-  // not present in the current search page, e.g. a reloaded draft) — kept
-  // alongside its id so a stale label can't outlive a `value` change.
+  // The id is kept with its name so a stale label cannot outlive a `value` change.
   const [resolvedLabel, setResolvedLabel] = useState<{ id: string; name: string } | null>(null);
 
   function retrySearch() {
     setSearchAttempt((attempt) => attempt + 1);
   }
 
-  // The list is only needed once the picker opens; a closed picker must not
-  // cost a request on every page that renders it (#1227). Results carry their
-  // query so stale ones read as loading until the current query has answered.
+  // A closed picker must not cost a request on every page that renders it (#1227). Results carry
+  // their query so stale ones read as loading until the current query has answered.
   const trimmedQuery = query.trim();
   const { result, error: searchError } = useDebouncedSearch(
     query,
@@ -92,10 +83,6 @@ export function UniversityPicker({
 
   const knownLabel = value ? (options.find((o) => String(o.id) === value)?.name ?? null) : null;
 
-  // Resolves the label for a preset value not in the current search page
-  // (draft reload). `knownLabel`/the `resolvedLabel.id === value` check below
-  // mean a `value` change clears the stale label without this effect having
-  // to do it itself.
   useEffect(() => {
     if (!value || knownLabel || resolvedLabel?.id === value) return;
     let active = true;
@@ -119,8 +106,6 @@ export function UniversityPicker({
     onChange(String(u.id));
     onBlur?.();
     setResolvedLabel({ id: String(u.id), name: u.name });
-    // A changed selection is just that: it must not leave the previous search
-    // text around to look like a second catalog proposal.
     setQuery("");
     setOpen(false);
   }

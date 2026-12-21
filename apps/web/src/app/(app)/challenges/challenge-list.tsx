@@ -36,10 +36,7 @@ import { toast } from "@/lib/toast";
 
 type Company = { id: number; name: string };
 
-/**
- * Challenges for staff: every company's challenges as one index; the row
- * opens the challenge record, where it is edited (object-first IA, H44, H71).
- */
+/** H44, H71 */
 export function StaffChallengeList({
   companyId,
   canCreate,
@@ -229,7 +226,7 @@ export function StaffChallengeList({
   );
 }
 
-/** A challenge starts with its company and a title; the record holds the rest (H44). */
+/** H44 */
 function NewChallengeModal({
   open,
   onOpenChange,

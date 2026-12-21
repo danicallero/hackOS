@@ -8,9 +8,6 @@ import { describe, expect, it } from "vitest";
 const SRC = resolve(process.cwd(), "src");
 const DIALOGS = new Set(["Modal", "AlertModal"]);
 const OVERLAYS = new Set([...DIALOGS, "SidePanelEditor"]);
-// The nestings that predate the rule. The list only shrinks: moving one of these confirmations
-// inline must also delete its line here.
-const BASELINE: string[] = [];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -58,6 +55,6 @@ describe("dialog nesting", () => {
     const found = sourceFiles(SRC).flatMap((file) =>
       nestedDialogs(file, readFileSync(file, "utf8")),
     );
-    expect(found.sort()).toEqual([...BASELINE].sort());
+    expect(found).toEqual([]);
   });
 });

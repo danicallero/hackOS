@@ -14,10 +14,7 @@ import {
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-// DataTable calls useRouter() to navigate on a row click. jsdom mounts no App
-// Router, so without this every render throws "invariant expected app router to
-// be mounted" before any assertion runs. Exposing push as a spy also makes the
-// row-click navigation path assertable instead of merely unblocked.
+// jsdom mounts no App Router, so useRouter() would throw on every render.
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -207,7 +204,6 @@ describe("DataTable accessibility and interactions", () => {
     render(<ReviewTable />);
     const sortButton = container.querySelector("th button") as HTMLButtonElement;
     await act(async () => sortButton.click());
-    // Ascending leaves the sequence unchanged; descending changes it once.
     expect(report).toHaveBeenCalledTimes(1);
     await act(async () => sortButton.click());
     expect(report).toHaveBeenCalledTimes(2);
@@ -306,7 +302,6 @@ describe("DataTable accessibility and interactions", () => {
     expect(cell?.getAttribute("tabindex")).toBe("0");
     expect(cell?.getAttribute("aria-label")).toBeNull();
     expect(cell?.textContent).toBe("Ada");
-    // Hover shows it too, on the same <td> the overflow was measured on.
     expect(cell?.getAttribute("title")).toBe("Ada");
     expect(cell?.isConnected).toBe(true);
     act(() => cell?.focus());
@@ -338,7 +333,6 @@ describe("DataTable accessibility and interactions", () => {
     await act(async () => {
       await userEvent.click(cell as Element);
     });
-    // getRowHref wins over onRowClick when both are supplied.
     expect(routerPush).toHaveBeenCalledExactlyOnceWith("/people/2");
     expect(onRowClick).not.toHaveBeenCalled();
   });
@@ -694,12 +688,10 @@ describe("DataTable accessibility and interactions", () => {
     expect(button("Published").getAttribute("aria-label")).toBe(
       "Sort by Published (key 2, Ascending)",
     );
-    // The hint tooltip must not remount the header button (keeps keyboard focus).
     expect(button("Grade")).toBe(grade);
     const headers = container.querySelectorAll("th");
     expect(headers[0]?.getAttribute("aria-sort")).toBe("descending");
     expect(headers[1]?.getAttribute("aria-sort")).toBe("none");
-    // A plain click goes back to sorting by that column alone.
     act(() => button("Published").click());
     expect(button("Published").getAttribute("aria-label")).toBe("Sort by Published");
   });

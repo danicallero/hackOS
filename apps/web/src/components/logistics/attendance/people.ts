@@ -68,7 +68,6 @@ export function applyFacets<T>(people: readonly T[], facets: readonly Facet<T>[]
   );
 }
 
-/** How many people each of the facet's values matches under the other facets. */
 export function facetCounts<T>(
   people: readonly T[],
   facets: readonly Facet<T>[],

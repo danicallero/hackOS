@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-// #1083: a certificate page is for whoever holds the code, never a search result. Its link
-// preview is the generic verification card (lib/share-destination), with no code in it.
+// #1083: a certificate page is for whoever holds the code, so its link preview carries no code.
 export const metadata: Metadata = {
   title: "hackOS",
   description: undefined,

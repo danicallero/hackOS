@@ -2,7 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// #1083: full evidence, a deliberate award of hours, and university-scoped CSVs.
+// #1083
 test("reviews the full timeline and awards certified hours without changing measured time", async ({
   page,
 }) => {
@@ -143,7 +143,7 @@ test("reviews the full timeline and awards certified hours without changing meas
   const hours = page.getByRole("spinbutton", { name: webEn.columnHours });
   const reason = page.getByRole("textbox", { name: webEn.certificateOverrideReason });
   await expect(hours).toHaveValue("36.5");
-  // docs/design-web.md § Page layout: the paired fields share one baseline, label and control.
+  // docs/design-web.md § Page layout
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     const [hoursBox, reasonBox] = await Promise.all([hours.boundingBox(), reason.boundingBox()]);
     expect(hoursBox?.y).toBe(reasonBox?.y);

@@ -45,7 +45,7 @@ export default function PublicChallengePage() {
     error: winnersError,
     refetch: refetchWinners,
   } = usePublishedWinners(`/api/public/challenges/${encodeURIComponent(id)}/winners`);
-  // H49: an unavailable public feed is different from a successful lookup with no matching id.
+  // H49: an unavailable feed differs from a lookup with no matching id.
   const {
     data: feed,
     error: challengeError,

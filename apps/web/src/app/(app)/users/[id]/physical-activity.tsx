@@ -1,6 +1,6 @@
 "use client";
 
-// Meals and registrable activities consumed by this person (H25-H26).
+// H25-H26
 
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";

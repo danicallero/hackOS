@@ -39,10 +39,8 @@ export default function ChallengeDetailPage() {
     CAPABILITIES.CHALLENGES_MANAGE,
   );
   const canAlert = canAdmin || Boolean(me?.isSponsorRep);
-  // Staff return to the Challenges list; a representative to their portal.
   const backHref = canAdmin ? "/challenges" : sponsorLogisticsHref("challenges");
   const validId = Number.isFinite(id);
-  // Soft, in-place refresh when another admin edits this challenge elsewhere.
   // A failed background refetch keeps the loaded challenge (#1012).
   const {
     data: challenge,

@@ -4,10 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 import { setEventTimeZone } from "@/lib/event-time";
 
-/**
- * Shared setup for the From / To dialog tests (H62, H64): a fresh React root in
- * the event zone UTC for every test, handed to the suite through `onMount`.
- */
+/** H62, H64 */
 export function setupMountedRoot(onMount: (root: Root, container: HTMLDivElement) => void) {
   let root: Root;
   let container: HTMLDivElement;
@@ -27,7 +24,6 @@ export function setupMountedRoot(onMount: (root: Root, container: HTMLDivElement
 
 export const dialog = () => getByRole(document.body, "dialog");
 
-/** Sets a dialog field the way a user edit does, so React sees the change. */
 export async function typeInto(label: string, value: string) {
   const input = getByLabelText(dialog(), label) as HTMLInputElement;
   await act(async () => {
@@ -37,7 +33,7 @@ export async function typeInto(label: string, value: string) {
   });
 }
 
-/** Module mocks shared by the dialog suites: load them from `vi.mock` with `await import`. */
+/** Load from `vi.mock` with `await import`. */
 export const apiMock = { api: { put: vi.fn() }, ApiError: class extends Error {} };
 export const i18nMock = {
   useLocale: () => ({
@@ -52,6 +48,5 @@ export const dateTimeInputMock = {
   ),
 };
 
-/** Two stated intervals on one event day, for the editors' fixtures. */
 export const first = { startsAt: "2027-02-27T10:00:00.000Z", endsAt: "2027-02-27T12:00:00.000Z" };
 export const second = { startsAt: "2027-02-27T14:00:00.000Z", endsAt: "2027-02-27T16:00:00.000Z" };

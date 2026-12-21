@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, shellUser, test } from "./fixtures";
 
-// H53: system executor, human initiator and related actions remain distinct.
+// H53
 test("shows private field edits and follows related request actions", async ({ page }, info) => {
   await installApplicationReviewFixture(page.context());
   await page.route("**/api/me", (route) =>
@@ -57,7 +57,7 @@ test("shows private field edits and follows related request actions", async ({ p
   await page.screenshot({ path: info.outputPath("audit-related-actions.png"), fullPage: true });
 });
 
-// H53: long real-world field lists must not push the subject and actor offscreen.
+// H53
 test("keeps audit content visible in wide and compact layouts", async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await installApplicationReviewFixture(page.context());
@@ -99,7 +99,7 @@ test("keeps audit content visible in wide and compact layouts", async ({ page },
       json: new URL(route.request().url()).pathname.endsWith("/actions")
         ? { items: [{ action: "updated", entity_type: "application" }] }
         : {
-            // Two sources keep the Source column: a constant column is hidden (docs/ui-standard.md §3).
+            // docs/ui-standard.md §3 hides a constant column, so two sources are needed.
             items: [
               row,
               { ...row, id: 4, action: "created", source: "web", changed_fields: ["name"] },
@@ -159,7 +159,7 @@ test("keeps audit content visible in wide and compact layouts", async ({ page },
   }
 });
 
-// H53: broadcast copy is public content, distinct from private review notes.
+// H53: broadcast copy is public content, unlike private review notes.
 test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await installApplicationReviewFixture(page.context());
@@ -204,7 +204,7 @@ test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("audit-public-broadcast.png"), fullPage: true });
 });
 
-// H53: operational identifiers remain evidence; automatic exits are system-originated.
+// H53
 test("shows identifier evidence and system attribution", async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await installApplicationReviewFixture(page.context());

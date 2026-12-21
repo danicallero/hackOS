@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 
-/** H69: speakers without an account, listed by name. */
+/** H69: speakers without an account. */
 export function GuestSpeakersField({
   value,
   onChange,

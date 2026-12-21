@@ -60,7 +60,7 @@ export default function ProjectsPage() {
   const { t, language } = useLocale();
   const { can, canAny, me } = useSessionContext();
   const canEdit = can(CAPABILITIES.PROJECTS_EDIT);
-  // Same audience as the reviews API: queue admins and sponsor representatives (H46).
+  // Same audience as the reviews API (H46).
   const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
   const allowed =
     canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
@@ -68,7 +68,7 @@ export default function ProjectsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [submission, setSubmission] = useState("");
-  // A challenge record links here already filtered to that challenge (H40).
+  // H40
   const linkedChallenge = useSearchParams()?.get("challenge");
   const [challengeId, setChallengeId] = useState(linkedChallenge ?? "");
   const [evaluationFilter, setEvaluationFilter] = useState("");

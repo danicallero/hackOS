@@ -1,7 +1,6 @@
 "use client";
 
-// The room's live figures and its queue lane (H29-H35): the waiting room, the
-// challenge queue and the per-entry actions. The workspace owns the data.
+// H29-H35
 
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
@@ -39,10 +38,7 @@ import { entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { TeamSearch } from "./team-search";
 
-/**
- * The desk's rail (H29-H34, H37): search, the teams at the door and the
- * challenge queue, each row with its own actions. No box around it.
- */
+/** H29-H34, H37 */
 export function QueuePanel({
   view,
   pace,
@@ -68,9 +64,8 @@ export function QueuePanel({
 }: {
   view: RoomView;
   pace: RoomPace | null;
-  /** H35: nobody is called while the room is paused. */
+  /** H35 */
   isPaused: boolean;
-  /** A team is in the room, so bringing in the next one is not the step at hand. */
   roomOccupied: boolean;
   canOperate: boolean;
   canJudge: boolean;
@@ -88,7 +83,7 @@ export function QueuePanel({
   onAddWaiting: (entry: QueueSearchResult) => void;
   onReEnter: (entry: QueueSearchResult, position: "top" | "bottom") => void;
   onOpenReview: (entry: QueueSearchResult) => void;
-  /** Only passed to those who may change this room's waiting capacity. */
+  /** Absent for those who may not change the room's capacity. */
   onSaveQuota?: (quota: number) => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -127,7 +122,6 @@ export function QueuePanel({
         renderTrailing={(entry) => (
           <CalledEntryActions
             inline
-            // One primary on screen: the team first at the door.
             primary={!roomOccupied && entry.id === calledEntries[0]?.id}
             entry={entry}
             busy={busy}
@@ -196,7 +190,7 @@ export function QueuePanel({
                 {...judgingAnchor(JUDGING_ANCHORS.call, entry.id)}
                 variant="outline"
                 size="xs"
-                // H35: a paused room calls nobody until it resumes.
+                // H35
                 disabled={cannotAct || blocked || isPaused}
                 title={isPaused ? t("roomIsPaused") : undefined}
                 onClick={() => onManualCall(entry, "called")}
@@ -233,10 +227,6 @@ export type EntryActionHandler = (
   label: string,
 ) => void;
 
-/**
- * Actions for a team at the door: Notify / Bring in / a round "More" menu for the
- * rarer moves (requeue, no-show, disqualify), all in one row of buttons.
- */
 export function CalledEntryActions({
   entry,
   busy,
@@ -253,9 +243,7 @@ export function CalledEntryActions({
   canJudge: boolean;
   canOperate: boolean;
   canAdmin: boolean;
-  /** Bring in and Notify as buttons; otherwise every action sits in the menu. */
   inline?: boolean;
-  /** Bring in as the screen's one primary action. */
   primary?: boolean;
   onEntryAction: EntryActionHandler;
   onMoveToPosition: (entry: QueueEntry, position: number) => void;
@@ -482,16 +470,11 @@ function QueueList({
 }: {
   title: string;
   count: React.ReactNode;
-  /** One control at the heading's end, such as the search toggle. */
   action?: React.ReactNode;
-  /** Rendered between the heading and the rows, such as an open search. */
   above?: React.ReactNode;
   entries: QueueEntry[];
-  /** Prefix each team with its place in the queue. */
   numbered?: boolean;
-  /** One muted line under the team. */
   renderMeta?: (entry: QueueEntry) => React.ReactNode;
-  /** Actions at the row's end. */
   renderTrailing?: (entry: QueueEntry) => React.ReactNode;
   "data-judging-anchor"?: string;
 }) {
@@ -532,7 +515,7 @@ function QueueList({
   );
 }
 
-/** H30: a team's next place in the queue, typed as a number. */
+/** H30 */
 function MoveToPositionDialog({
   entry,
   open,
@@ -595,7 +578,7 @@ function MoveToPositionDialog({
   );
 }
 
-/** H30: a waiting team's one action is Call; reordering it sits in the menu. */
+/** H30 */
 function WaitingEntryMenu({
   entry,
   busy,

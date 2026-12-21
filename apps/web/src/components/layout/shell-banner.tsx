@@ -1,14 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/**
- * A notice that opens the content canvas (verify email, finish onboarding).
- * It is an inline, bordered notice on the page's gutters, aligned with the
- * content's left edge, and the page continues below it, instead of a
- * full-bleed strip glued to the viewport edge. The action sits at the trailing
- * edge; on narrow screens the notice is one compact row above the title row,
- * which holds the sidebar control. It stacks above a hero's tint, which runs up
- * behind it to the window top.
- */
+/** Stacks above a hero's tint, which runs up behind it to the window top. */
 export function ShellBanner({
   tone,
   icon,

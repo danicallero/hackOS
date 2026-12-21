@@ -14,9 +14,8 @@ import {
   withTimeOfDayAcrossMidnight,
 } from "./schedule-model";
 
-// H45/H47/H48/H59: the roster, its inputs and its CSV read the EVENT's clock
-// (Europe/Madrid here), whatever zone the browser (process TZ) is in. Run
-// under several TZ values: `TZ=America/Los_Angeles vitest run`.
+// H45, H47, H48, H59: everything reads the event's clock, whatever the process TZ. Run under
+// several, e.g. `TZ=America/Los_Angeles vitest run`.
 
 const t = ((key: string) => key) as Translate;
 

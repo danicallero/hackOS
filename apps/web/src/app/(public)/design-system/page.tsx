@@ -18,12 +18,7 @@ import {
 } from "./registry";
 import { designSystemHref } from "./samples";
 
-/**
- * The living reference of the design system, laid out like a documentation
- * site: foundations and components documented with live values, then the page
- * patterns built from them with synthetic data (R51). Nothing here reads or
- * changes application data.
- */
+/** Specimens use synthetic data; nothing here reads or changes application data. */
 export default function DesignSystemPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-shell lg:h-dvh lg:overflow-hidden">
@@ -74,7 +69,6 @@ function DesignSystemViews() {
           {entry.anatomy && <p className="type-meta">{t(entry.anatomy)}</p>}
         </header>
         {Specimen ? (
-          // A screen shown inside the page: the frame bounds the specimen's own canvas.
           <Surface
             as="section"
             padding="none"

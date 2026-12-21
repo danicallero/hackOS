@@ -1,6 +1,4 @@
-// Key-level diff between an audit_log row's `before`/`after` snapshots (H53),
-// for the detail route. Shallow only — these are flat domain-object
-// snapshots in practice, not deeply nested documents.
+// H53. Shallow: audit snapshots are flat domain objects.
 
 type AuditDiffStatus = "added" | "removed" | "changed";
 
@@ -37,7 +35,7 @@ export function auditLastEditedAt(after: unknown): string | null {
     : null;
 }
 
-/** Null when before/after aren't both plain objects — caller should fall back to raw JSON panels. */
+/** Null unless both sides are plain objects or empty. */
 export function diffAuditSnapshot(before: unknown, after: unknown): AuditDiffRow[] | null {
   const beforeIsObj = before === null || before === undefined || isPlainObject(before);
   const afterIsObj = after === null || after === undefined || isPlainObject(after);
@@ -58,7 +56,7 @@ export function diffAuditSnapshot(before: unknown, after: unknown): AuditDiffRow
 
   const rows: AuditDiffRow[] = [];
   for (const key of keys) {
-    // H8/H53: compare permission states by capability, not array position.
+    // H8/H53: compare by capability, not array position.
     if (key === "capabilities" && Array.isArray(beforeObj[key]) && Array.isArray(afterObj[key])) {
       const states = (value: unknown[]) =>
         Object.fromEntries(
@@ -74,7 +72,7 @@ export function diffAuditSnapshot(before: unknown, after: unknown): AuditDiffRow
         rows.push({ ...row, key: `${key}.${row.key}` });
       continue;
     }
-    // H53: onboarding decisions are listed per step, so compare by step name.
+    // H53: compare onboarding steps by name.
     if (key === "steps" && Array.isArray(beforeObj[key]) && Array.isArray(afterObj[key])) {
       const statuses = (value: unknown[]) =>
         Object.fromEntries(

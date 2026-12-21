@@ -2,7 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// #1083: guests stay manageable in the issued register after the issuance dialog closes.
+// #1083
 test("issues a guest talk certificate and searches, downloads and revokes it in the register", async ({
   page,
 }) => {
@@ -125,7 +125,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  // Revoke is destructive, so it lives in the row menu (docs/ui-standard.md §3).
+  // docs/ui-standard.md §3
   const narrowMenu = page.getByRole("button", { name: "Actions for Grace Hopper", exact: true });
   const menu = (await narrowMenu.isVisible())
     ? narrowMenu
@@ -158,7 +158,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   });
 });
 
-// #1083: type content and recipient rules are editable without fixed recipient groups or hours.
+// #1083
 test("edits trilingual wording and recipient rules for a certificate type", async ({ page }) => {
   const tr = (text: string) => ({ en: text, es: text, gl: text });
   const type = {
@@ -246,7 +246,7 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
   });
 });
 
-// #1083: accepted spot follows event access, not attendance eligibility.
+// #1083: the accepted spot follows event access, not attendance.
 test("downloads the predefined accepted spot certificate without any attendance hours", async ({
   page,
 }) => {

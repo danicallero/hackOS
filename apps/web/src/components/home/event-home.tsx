@@ -6,10 +6,7 @@ import { useNextSteps } from "@/hooks/use-next-steps";
 import { ForYouSection } from "./company-step";
 import { ScheduleNowSection, useViewerSchedule } from "./schedule-now-section";
 
-/**
- * Home answers "what now?" first: this person's pending items, then the
- * program's current and next activities, then the event information.
- */
+/** Home answers "what now?" first. */
 export function EventHome() {
   const next = useNextSteps();
   const schedule = useViewerSchedule();

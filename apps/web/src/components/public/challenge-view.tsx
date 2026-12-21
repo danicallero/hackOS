@@ -24,10 +24,7 @@ export function asPrizes(value: unknown): ChallengePrize[] {
   );
 }
 
-/**
- * T2 header of a challenge (docs/ui-standard.md §1; H45, H48): the company's
- * 40 px logo, the title, and the company as the key fact.
- */
+/** docs/ui-standard.md §1; H45, H48 */
 export function ChallengeRecordHeader({
   title,
   enterprise,
@@ -72,7 +69,7 @@ export function ChallengeRecordHeader({
   );
 }
 
-/** Description, criteria and prizes as the record's main column (H45). */
+/** H45 */
 export function ChallengeContent({
   description,
   criteria,
@@ -105,7 +102,6 @@ export function ChallengeContent({
   );
 }
 
-/** The prizes, linked to their pages when they have one; `compact` inside a `PropertyList`. */
 export function PrizeList({
   prizes,
   compact = false,

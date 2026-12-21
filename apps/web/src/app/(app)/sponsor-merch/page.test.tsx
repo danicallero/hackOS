@@ -50,8 +50,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.resetAllMocks();
   viewport.mobile = false;
-  // Persisted filters/sort/page live in web storage; a leftover value would leak
-  // into the next test's rows.
+  // Persisted filters live in web storage and would leak into the next test.
   window.sessionStorage.clear();
   vi.mocked(api.get).mockImplementation((async (path: string) =>
     path === "/api/sponsor-pages/merch"
@@ -140,8 +139,7 @@ async function type(target: string, text: string) {
   const field = document.querySelector<HTMLElement>(target)!;
   await act(async () => {
     await user.type(field, text);
-    // Enter hands focus back to the cell on the next frame; a timer, because an
-    // unpainted test page may never run animation frames.
+    // A timer, because an unpainted test page may never run animation frames.
     await new Promise<void>((resolve) => setTimeout(resolve, 20));
   });
 }

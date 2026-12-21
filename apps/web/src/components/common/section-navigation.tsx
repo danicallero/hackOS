@@ -34,8 +34,8 @@ import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 /**
- * Sibling routes of one workspace share this view-transition name, so the
- * title and tabs stay put while only the content below crossfades.
+ * Sibling routes share this view-transition name, so title and tabs stay put while the content
+ * crossfades.
  */
 export const SECTION_HEADER_TRANSITION = { viewTransitionName: "section-header" } as const;
 
@@ -100,7 +100,6 @@ function HomeNavigation() {
   return <UnderlineNav label={t("home")} items={items} />;
 }
 
-/** Shared parent headers keep the same title, width and navigation tracks on sibling routes. */
 export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
@@ -166,7 +165,7 @@ export function ProjectsSectionHeader({
   );
 }
 
-/** H64: why Request help is disabled, shown to the people who would use it. */
+/** H64 */
 function HelpDeskClosed() {
   const allowed = useSessionContext().can(CAPABILITIES.HELPDESK_REQUEST);
   const hours = useHelpdeskSchedule(allowed);
@@ -186,7 +185,7 @@ function HelpDeskNavigation() {
   );
   const canRequest = can(CAPABILITIES.HELPDESK_REQUEST);
   const helper = can(CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible === true;
-  // H64-H66: helping and asking are the request list's two views, beside the team.
+  // H64-H66
   const onRequests =
     pathname === "/help-desk" ||
     pathname.startsWith("/help-desk/requests") ||
@@ -262,7 +261,7 @@ function HelpDeskNavigation() {
   );
 }
 
-/** H61/H67: Hours, Coverage and the caller's own support profile live in the header's options menu. */
+/** H61/H67 */
 function HelpDeskOptions({ withPublish = false }: { withPublish?: boolean }) {
   const { t } = useLocale();
   const { can } = useSessionContext();
@@ -289,7 +288,7 @@ function HelpDeskOptions({ withPublish = false }: { withPublish?: boolean }) {
       visible: can(CAPABILITIES.HELPDESK_COVERAGE),
     },
     {
-      // Eligibility covers accepted mentors before their role is assigned.
+      // Accepted mentors are eligible before their role is assigned.
       href: "/settings/profile?tab=mentoring",
       label: t("helpDeskMySupportProfile"),
       icon: UserCircleIcon,
@@ -324,7 +323,7 @@ function HelpDeskOptions({ withPublish = false }: { withPublish?: boolean }) {
   );
 }
 
-/** H61-H67: the help desk's title and sibling routes, the same on each of its lists. */
+/** H61-H67 */
 export function HelpDeskSectionHeader({
   meta,
   actions,

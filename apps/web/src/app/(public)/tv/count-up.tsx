@@ -4,7 +4,6 @@ import { FixedDigits } from "@/components/common/fixed-digits";
 
 const COUNT_MS = 900;
 
-/** Eases from the figure on screen to the new one so a change is seen arriving, not swapped. */
 export function CountUp({
   value,
   format = String,

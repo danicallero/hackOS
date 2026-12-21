@@ -23,7 +23,7 @@ export interface MerchRow {
 
 const sponsorsScope = domainScope(SSE_TOPICS.SPONSORS);
 
-/** Managers read every company's records; a rep reads only their own (H43, H55). */
+/** H43, H55 */
 export function useCompanyChallenges(enterpriseId: number, canManage: boolean) {
   return useLiveQuery(
     async () => {
@@ -50,7 +50,6 @@ export function useCompanyMerch(enterpriseId: number) {
   );
 }
 
-/** The company's talks, or one empty entry when it could still book an hour; nothing otherwise. */
 export function useCompanyTalks(enterpriseId: number) {
   return useLiveQuery(
     async () => {
@@ -65,7 +64,7 @@ export function useCompanyTalks(enterpriseId: number) {
   );
 }
 
-/** The organisation's deadline for each planning page (H71, H73). */
+/** H71, H73 */
 export function useSponsorPageDeadlines() {
   return useLiveQuery(
     async (signal) => {
@@ -86,7 +85,7 @@ export function useSponsorPageDeadlines() {
   );
 }
 
-/** H73: a company's records and what each still needs, for its page and for Home. */
+/** H73 */
 export function useCompanyPending(enterpriseId: number, canManage: boolean) {
   const challenges = useCompanyChallenges(enterpriseId, canManage);
   const merch = useCompanyMerch(enterpriseId);

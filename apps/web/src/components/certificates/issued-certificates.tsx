@@ -36,7 +36,7 @@ import { IssueCertificatePanel } from "./issue-certificate-panel";
 const PAGE_SIZE = 15;
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** #1083: named guest documents remain manageable after the issuance dialog closes. */
+/** #1083: guest documents stay manageable after the issuance dialog closes. */
 export function IssuedCertificates() {
   const { t, language } = useLocale();
   const [search, setSearch] = useState("");

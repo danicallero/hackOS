@@ -9,7 +9,7 @@ import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { MessagesTab } from "./inbox-tabs";
 
-/** H50: the inbox's two saved subsets are views; its settings sit behind the gear (H51). */
+/** H50, H51 */
 export default function InboxPage() {
   const { t } = useLocale();
   const unreadOnly = useSearchParams().get("view") === "unread";

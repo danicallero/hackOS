@@ -1,8 +1,4 @@
-/**
- * Formatters and constants shared across the judging route's files (H29-H40).
- * No JSX and no fetching — anything here must stay trivially importable from
- * every panel in this directory.
- */
+/** H29-H40 */
 
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Question } from "@hackos/shared/questions";
@@ -13,10 +9,7 @@ import type { Translate } from "@/lib/i18n";
 import type { QueueEntry } from "@/lib/queue";
 import type { Language } from "@/lib/types";
 
-/**
- * Stable empty panel. Shared identity matters: this is read into `useEffect`
- * dependency lists, and a fresh `[]` per render would retrigger them forever.
- */
+/** Shared identity: a fresh `[]` per render would retrigger dependent effects forever. */
 export const EMPTY_PANEL: Question[] = [];
 
 export function challengeName(
@@ -46,12 +39,7 @@ export function secondsLabel(value: number | null | undefined): string {
   return `${sign}${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 }
 
-/**
- * Keep queue errors scannable: a short context stays in Sileo's compact pill
- * while the server's useful explanation becomes the expandable description.
- * H30 gets a localized explanation because the API conflict message is a
- * transport-level invariant, not user-facing copy.
- */
+/** H30 is localized because the API conflict message is not user-facing copy. */
 export function queueErrorToastContent(
   err: unknown,
   t: Translate,

@@ -369,7 +369,6 @@ describe("claiming help (H66)", () => {
   });
 });
 
-/** The list column of the inbox, without the open request beside it. */
 const listText = () =>
   container.querySelector(`ul[aria-label="helpDeskAllRequests"]`)?.textContent ?? "";
 

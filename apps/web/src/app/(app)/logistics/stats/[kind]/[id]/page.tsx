@@ -38,7 +38,7 @@ const LOGISTICS_EVENTS = [
 const MEAL_PLAN_EVENTS = [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED];
 const KINDS: ActivityStatisticsKind[] = ["meals", "activities"];
 
-/** H27: one meal's or activity's live figures, opened from the During tables. */
+/** H27 */
 export default function ActivityStatisticsPage() {
   const { t } = useLocale();
   const params = useParams<{ kind: string; id: string }>();

@@ -33,7 +33,6 @@ type Subset = "all" | "confirmed" | "waiting";
 const inSubset = (subset: Subset) => (person: SamplePerson) =>
   subset === "all" || person.confirmed === (subset === "confirmed");
 
-/** T1 Index: saved subsets are views, search and filters sit in the toolbar, rows open the record. */
 export function IndexSpecimen() {
   const { t, language } = useLocale();
   const [subset, setSubset] = useState<Subset>("all");
@@ -169,7 +168,6 @@ export function IndexSpecimen() {
   );
 }
 
-/** T3 Inbox: the list beside the open item; the first one opens on arrival. */
 export function InboxSpecimen() {
   const { t, language } = useLocale();
   const [selected, setSelected] = useState<string | null>(null);

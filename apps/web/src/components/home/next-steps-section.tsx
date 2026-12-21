@@ -20,7 +20,6 @@ export interface StepRow {
   href: string;
   action: MessageKey;
   urgent?: boolean;
-  /** Only to look at: the person waits for someone else. */
   waiting?: boolean;
 }
 
@@ -118,13 +117,13 @@ function stepRow(
   }
 }
 
-/** H12, H15, H20, H38: what this person has to do now; absent when nothing is pending. */
+/** H12, H15, H20, H38 */
 export function NextStepsSection({
   next,
   company,
 }: {
   next: ReturnType<typeof useNextSteps>;
-  /** What the representative's company still has to do (H73), after any call to a room. */
+  /** H73: after any call to a room. */
   company?: StepRow | null;
 }) {
   const { t, language } = useLocale();

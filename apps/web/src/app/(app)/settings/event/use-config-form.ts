@@ -1,7 +1,6 @@
 "use client";
 
-// One category of the event configuration: its own form, save scope and
-// unsaved-changes report over `PUT /api/event` (R011).
+// R011
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
@@ -37,7 +36,7 @@ export function useConfigForm<V extends FieldValues>({
     defaultValues,
   });
   const { reset, formState } = form;
-  // The subscription lets react-hook-form preserve dirty values during reset.
+  // Reading dirtyFields subscribes, so react-hook-form preserves dirty values during reset.
   void formState.dirtyFields;
   const [, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
 

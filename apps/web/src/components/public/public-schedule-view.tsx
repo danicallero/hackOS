@@ -38,11 +38,8 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 
 /**
- * The public schedule combines the event and activity reads required by H47.
- * Each read has its own retryable failure state so a rejected request cannot
- * leave the public page in an infinite loading state. `/timetable` is the one
- * route for signed-in and signed-out viewers; its title lives in the Home
- * layout. Search and categorical filters are owned here so both shells share controls.
+ * H47. Each read fails and retries on its own, so a rejected request cannot leave the page loading
+ * forever.
  */
 export function PublicScheduleView() {
   const { t, language } = useLocale();
@@ -52,19 +49,14 @@ export function PublicScheduleView() {
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
-  // The viewer's own audience filter (H59 follow-up) — options are exactly
-  // the segments actually present in what this caller received, never a
-  // static list, so it's always as permissive (and no more) as their real
-  // access. See schedule-audience-filter.tsx.
+  // H59 follow-up: options come from what this caller received, never a static list.
   const [segmentFilter, setSegmentFilter] = useState<Set<ViewerScheduleSegment>>(new Set());
-  // Companion filter by activity kind (talk/workshop/meal/…) — independent of
-  // the audience filter above, so a viewer can combine "just mentor items"
-  // with "just workshops" instead of picking one axis.
+  // Independent of the audience filter, so the two combine.
   const [search, setSearch] = useState("");
   const [locations, setLocations] = useState<string[]>([]);
   const [companyFilter, setCompanyFilter] = useState<Set<string>>(new Set());
   const [kindFilter, setKindFilter] = useState<Set<ActivityKind>>(new Set());
-  // The signed-in attendee's own answers (RSVP), so what they said they will attend is one filter away.
+  // The signed-in attendee's own RSVP answers.
   const { me } = useSessionContext();
   const rsvps = useRsvps(me?.hasEventAccess ? me.id : null);
   const answers = useMemo(
@@ -90,9 +82,7 @@ export function PublicScheduleView() {
     setScheduleError(null);
     try {
       const { items } = await logisticsApi.viewerSchedule();
-      // Resolve each item's title/description into the viewer's language here
-      // (H50 extension) so ScheduleTimeline and everything downstream can
-      // keep reading plain item.title/item.description unchanged.
+      // H50: resolved here so everything downstream keeps reading plain title/description.
       setItems(items.map((item) => ({ ...item, ...resolveScheduleText(item, language) })));
     } catch (error) {
       setScheduleError(apiErrorText(error, t, t("couldNotLoadSchedule")));
@@ -101,8 +91,6 @@ export function PublicScheduleView() {
     }
   }, [t, language]);
 
-  // Fetch event and schedule on mount or language change; callbacks manage independent
-  // error/loading states for decoupled failure recovery, making setState expected here.
   useEffect(() => {
     void Promise.all([loadEvent(), loadSchedule()]);
   }, [loadEvent, loadSchedule]);
@@ -230,13 +218,7 @@ export function PublicScheduleView() {
       ) : (
         event &&
         displayedItems && (
-          /* showResponsible is safe unconditionally: the API only ever
-             includes contactNote/owners for callers entitled to see them
-             (staff, or a sponsor rep on their own sponsor-tagged items) —
-             this page reuses that same /api/public/activities payload for
-             /timetable for every viewer, so a sponsor rep landing here
-             (the "schedule" nav item has no sponsor gate) still sees the
-             contact info the API already sent. */
+          /* The API only includes contactNote/owners for callers entitled to them, so showResponsible needs no gate. */
           <ScheduleTimeline
             renderToolbar={(controls) => (
               <ListToolbar

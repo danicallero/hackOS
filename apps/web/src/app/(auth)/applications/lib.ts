@@ -1,11 +1,6 @@
 "use client";
 
-// Shared state machine behind the token-based confirm/decline landing pages
-// (H15): both /applications/confirm and /applications/decline POST an email
-// token only after a button press, then distinguish expired vs. invalid-link
-// vs. generic failure. Colocated here since it has exactly these two
-// consumers (README "Page structure": sibling routes may import a logic
-// module by relative path).
+// H15: the token is POSTed only after a button press.
 
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -27,12 +22,12 @@ interface UseTokenActionResult<T> {
   result: T | null;
   errorMsg: string;
   linkInvalid: boolean;
-  /** The failure can clear by itself (R038); a deterministic one never offers Retry. */
+  /** A deterministic failure never offers Retry (R038). */
   retryable: boolean;
   retry: () => Promise<void>;
 }
 
-/** Runs only on an explicit user action; retries keep their idempotency key. */
+/** Retries reuse the idempotency key. */
 export function useTokenAction<T>({
   token,
   endpoint,
@@ -94,14 +89,13 @@ export function useTokenAction<T>({
   return { state, result, errorMsg, linkInvalid, retryable, retry: run };
 }
 
-/** The confirm endpoint signals an expired confirmation window either way (H15). */
+/** H15: the confirm endpoint signals an expired window in two shapes. */
 export function isConfirmExpiredError(err: unknown): boolean {
   if (!(err instanceof ApiError) || !err.details || typeof err.details !== "object") return false;
   const details = err.details as { code?: unknown; expired?: unknown };
   return details.code === "confirmation_expired" || details.expired === true;
 }
 
-/** Both expired link tokens and expired decision windows need the same guidance. */
 export function isDeclineExpiredError(err: unknown): boolean {
   if (!(err instanceof ApiError) || !err.details || typeof err.details !== "object") return false;
   const details = err.details as { code?: unknown; status?: unknown };

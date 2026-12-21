@@ -49,7 +49,7 @@ function fixtureKindLabel(kind: FixtureAccount["kind"], t: Translate): string {
   return kind === "staff" ? t("staff") : t("participant");
 }
 
-/** Admin-only control for the synthetic accounts used by App Store review (docs/reviewer-fixtures.md). */
+/** Synthetic accounts for App Store review (docs/reviewer-fixtures.md). */
 export default function ReviewAccountsPage() {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.ADMIN_ALL);

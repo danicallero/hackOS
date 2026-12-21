@@ -90,7 +90,7 @@ export function askedActivities(members: readonly Member[]): AskedActivity[] {
   return [...byId.values()].sort((a, b) => a.item.startsAt.localeCompare(b.item.startsAt));
 }
 
-/** People by activity, read-only (H43, H55). */
+/** H43, H55 */
 export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
   const { t } = useLocale();
   const me = useMe();
@@ -167,7 +167,6 @@ export function ActivityName({ item }: { item: AskedActivity["item"] }) {
   );
 }
 
-/** A person's name, with the link to change the viewer's own answers when they were asked any. */
 export function PersonCell({ member, description }: { member: Member; description?: string }) {
   const { t } = useLocale();
   const me = useMe();
@@ -205,7 +204,7 @@ export function PersonCell({ member, description }: { member: Member; descriptio
   );
 }
 
-/** Only a given answer is drawn: blank cells stay blank (docs/ui-standard.md §3), named for screen readers. */
+/** docs/ui-standard.md §3: blank cells stay blank, named for screen readers. */
 export function AnswerCell({ member, activityId }: { member: Member; activityId: number }) {
   const { t } = useLocale();
   const item = member.items.find((candidate) => candidate.activityId === activityId);
@@ -239,7 +238,6 @@ function Answer({ state }: { state: AnswerState }) {
   return <AnswerBadge state={state}>{t(ANSWER_STATES[state].label)}</AnswerBadge>;
 }
 
-/** The answers an activity has, each with its count and name; a state nobody is in takes no line. */
 export function CompactTotals({ totals }: { totals: AskedActivity["totals"] }) {
   const { t } = useLocale();
   return (

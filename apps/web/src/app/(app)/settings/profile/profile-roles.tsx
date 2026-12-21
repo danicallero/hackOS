@@ -6,7 +6,7 @@ import { capabilityGroups, capabilityTitle } from "@/lib/capability-presentation
 import { useLocale } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
 
-/** H8: the assigned roles and the capabilities they grant, read-only. */
+/** H8 */
 export function ProfileRoles({ me }: { me: Me }) {
   const { t } = useLocale();
   const visibleRoleId = me.roles.find((role) => role.isVisible)?.id;

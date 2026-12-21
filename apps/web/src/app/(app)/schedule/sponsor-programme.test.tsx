@@ -185,7 +185,6 @@ describe("SponsorProgramme (H68, H69)", () => {
     session.held = ["sponsors:manage"];
     await render();
     expect(hours()).toHaveLength(3);
-    // The instructions editor is the only control; the hours themselves are not actionable.
     expect(container.querySelectorAll("button, a")).toHaveLength(1);
   });
 });

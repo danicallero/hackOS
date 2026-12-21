@@ -6,11 +6,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { KeyFacts } from "@/components/common/record-layout";
 import { socialLinkText } from "@/lib/directory";
 
-/**
- * One header for a company, read by attendees (`/companies/[id]`) or managed
- * by staff and its representatives (`/enterprises/[id]`): the logo, name,
- * website, company facts and description stay together (H44, H73).
- */
+/** Shared by the attendee and management pages so both show the same facts (H44, H73). */
 export function CompanyRecordHeader({
   company,
   context,
@@ -32,9 +28,7 @@ export function CompanyRecordHeader({
   /** Replaces the plain logo, for a control that edits that same image. */
   logo?: React.ReactNode;
   state?: React.ReactNode;
-  /** Facts ahead of the website, each with a key. */
   facts?: React.ReactNode[];
-  /** Company description and any editing actions that belong with it. */
   about?: React.ReactNode;
   primaryAction?: React.ReactNode;
   secondaryActions?: React.ReactNode;

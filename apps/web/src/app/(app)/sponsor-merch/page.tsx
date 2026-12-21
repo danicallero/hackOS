@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 
-/** Kept for shared links: the merchandising sheet is a view of sponsor Logistics (H55). */
+/** H55: kept for shared links. */
 export default async function SponsorMerchPage({
   searchParams,
 }: {

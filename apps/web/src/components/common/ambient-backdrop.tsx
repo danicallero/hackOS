@@ -3,27 +3,22 @@
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-/** Opaque to 60% of the hero, then fading into the page, so content below sits on the plain page. */
 const MASK = "linear-gradient(to bottom, #000 60%, transparent 100%)";
 
 export interface Ambient {
-  /** Image URLs the page already shows, so the backdrop reuses their requests. */
+  /** URLs the page already shows, so the backdrop reuses their requests. */
   urls: string[];
-  /** The visible one. */
   active: string;
-  /** The visible one in dark mode when it differs (a negative logo). */
+  /** Differs in dark mode for a negative logo. */
   activeDark?: string;
   /** Must match how the page loads the images, or the browser fetches them again. */
   crossOrigin?: "use-credentials";
 }
 
 /**
- * The image itself behind a hero (H18, H44, H48): enlarged and blurred until no
- * shape survives, under a veil of the page color strong enough for AA text
- * contrast, cross-fading when the visible image changes (instant under reduced
- * motion). It spans the window from its top to the bottom of the hero, behind
- * the sidebar, and scrolls with the hero, so text after the hero never
- * sits on color. Place it as the first child of a positioned hero.
+ * H18, H44, H48: the hero image blurred until no shape survives, under a veil of page color strong
+ * enough for AA text contrast. It scrolls with the hero so later text never sits on color. Place it
+ * as the first child of a positioned hero.
  */
 export function AmbientBackdrop({ urls, active, activeDark, crossOrigin }: Ambient) {
   const ref = useRef<HTMLDivElement>(null);

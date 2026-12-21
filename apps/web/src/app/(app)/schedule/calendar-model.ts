@@ -59,7 +59,6 @@ export function calendarDays(
   return [...new Set(days)].sort((a, b) => (a < b ? -1 : 1));
 }
 
-/** Minutes on the calendar's axis, where each row in `days` is one day long. */
 export function rowSpan(item: Range, days: string[], zone: string): Span {
   const span = wallSpan(item, zone);
   const base = days.indexOf(span.day) * DAY_MINUTES;
@@ -91,7 +90,7 @@ const validRange = (startsAt: string | null, endsAt: string | null): Range | nul
 export const createdRange = (span: Span, days: string[], zone: string) =>
   validRange(instantAt(span.start, days, zone), instantAt(span.end, days, zone, "end"));
 
-/** The range a pointer drag to `next` asks for, or null when that wall time does not exist. */
+/** Null when that wall time does not exist. */
 export function draggedRange(
   item: Range,
   mode: EditMode,
@@ -108,7 +107,7 @@ export function draggedRange(
   );
 }
 
-/** A keyboard step in real minutes, so it can cross a daylight-saving gap. */
+/** Steps in real minutes so it can cross a daylight-saving gap. */
 export function nudgedRange(item: Range, mode: EditMode, minutes: number): Range {
   const start = Date.parse(item.startsAt);
   const end = Date.parse(item.endsAt);
@@ -125,7 +124,6 @@ export function nudgedRange(item: Range, mode: EditMode, minutes: number): Range
   return { startsAt: new Date(from).toISOString(), endsAt: new Date(to).toISOString() };
 }
 
-/** Where a piece is drawn: never too narrow to see or press, never past midnight. */
 export function visualPiece(start: number, end: number): Span {
   const length = Math.max(end - start, SNAP_MINUTES);
   const from = Math.min(start, DAY_MINUTES - length);
@@ -167,7 +165,7 @@ export function calendarLanes<T extends CalendarItemRange>(
   return rows;
 }
 
-/** Lanes across each run of overlapping pieces, so a lone item spans the whole day column. */
+/** Clusters overlaps so a lone item spans the whole day column. */
 export function clusterWidths<T extends CalendarItemRange>(
   pieces: CalendarPiece<T>[],
 ): ReadonlyMap<number, number> {

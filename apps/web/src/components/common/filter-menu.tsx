@@ -35,11 +35,8 @@ import { cn } from "@/lib/utils";
 export interface FilterOption {
   value: string;
   label: string;
-  /** Optional semantic CSS color for categorical identity. */
   color?: string;
-  /** Status tone, rendered with the same dot the list uses for that state. */
   tone?: Tone;
-  /** How many records this option would match; shown at the trailing edge. */
   count?: number;
 }
 
@@ -75,11 +72,7 @@ function clearFilter(filter: FilterDefinition) {
   else filter.onChange(filter.resetValue);
 }
 
-/** One categorical filter menu; controlled values stay owned by each list. */
-/**
- * docs/ui-standard.md §3: a labelled "Filter" button with the applied count,
- * and the applied values as removable chips on the same row.
- */
+/** docs/ui-standard.md §3 */
 export function FilterMenu({
   filters,
   className,
@@ -99,8 +92,8 @@ export function FilterMenu({
   const active = filters.filter((filter) => activeValues(filter).length > 0);
   const activeCount = active.reduce((total, filter) => total + activeValues(filter).length, 0);
 
-  // A multiple-choice category stays in one menu on every viewport, so
-  // selecting chips cannot move a hover submenu out from under the pointer.
+  // Multiple-choice stays in one menu so selecting chips cannot move a hover submenu from under the
+  // pointer.
   useEffect(() => {
     if (!open || (!isMobile && !mobileFilterId)) return;
     const selector = mobileFilterId ? "[data-filter-menu-back]" : '[role^="menuitem"]';
@@ -119,7 +112,6 @@ export function FilterMenu({
       className={cn(
         "flex min-w-0 items-center gap-2",
         !scrollChips && "flex-wrap",
-        // On a phone the trigger sits beside the search and the chips take their own row below.
         isMobile && "contents",
         className,
       )}
@@ -314,7 +306,6 @@ function OptionContent({ option }: { option: FilterOption }) {
 
 const SEARCH_THRESHOLD = 7;
 
-/** Best matches first: names that start with the query, then those containing it. */
 function matchOptions(options: readonly FilterOption[], query: string): FilterOption[] {
   const needle = normalizeSearchText(query);
   if (!needle) return [...options];
@@ -360,8 +351,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           aria-label={`${t("search")}: ${filter.label}`}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            // Menu typeahead and shortcuts must not steal what is typed here;
-            // arrows still move into the list and Escape still closes the menu.
+            // Menu typeahead must not steal typing; arrows and Escape still reach the menu.
             if (event.key === "Enter") {
               event.preventDefault();
               event.stopPropagation();
@@ -415,8 +405,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           <DropdownMenuCheckboxItem
             key={option.value}
             checked={checked}
-            // Multi-select reads as a checklist: every option shows its box, not
-            // only the selected ones, so unselected rows don't look like plain text.
+            // Multi-select shows every box so unselected rows don't look like plain text.
             className="pl-2 [&>span:first-child]:hidden"
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={() => toggle(option)}

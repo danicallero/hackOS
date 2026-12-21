@@ -1,7 +1,6 @@
 "use client";
 
-// H11/H12: waitlist wording around an application. The applicant must know,
-// before filling in and before submitting, that there is no place for them.
+// H11, H12: the applicant must know there is no place before filling in and before submitting.
 
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
@@ -13,7 +12,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 
-/** Shown above the form while it is a waitlist. */
 export function WaitlistFormNotice() {
   const { t } = useLocale();
   return (
@@ -25,7 +23,6 @@ export function WaitlistFormNotice() {
   );
 }
 
-/** Required confirmation before the submit button becomes available. */
 export function WaitlistAck({
   checked,
   disabled,
@@ -82,12 +79,10 @@ export function WithdrawWaitlistModal({
   );
 }
 
-/** What happens next, right after submitting: the address decisions come from. */
 export function SubmissionNotice({ waitlist, sender }: { waitlist: boolean; sender: string }) {
   const { t } = useLocale();
   const ref = useRef<HTMLDivElement>(null);
-  // The answers above it collapse to read-only on submit, so the notice can
-  // land outside the viewport.
+  // Submitting collapses the answers above, which can leave this notice outside the viewport.
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest" });
   }, []);

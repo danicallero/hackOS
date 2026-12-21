@@ -54,13 +54,8 @@ const dateTime = (value: string, timezone: string, language: Language) =>
 
 export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   const { language, t } = useLocale();
-  // The landing page is worth visiting whether or not you're signed in
-  // already (schedule, challenges, sponsors), so its entry point should never
-  // read "Log in" to someone who already has a session — send them straight
-  // into the app instead of back through the sign-in form.
   const { status, me } = useSessionContext();
-  // Someone signed in who already attends (a sponsor, staff, an admitted
-  // participant) is not invited to apply; their own forms stay in the app (H12, H55).
+  // Someone who already attends is not invited to apply (H12, H55).
   const offerApply = status !== "authenticated" || mayNeedPlace(me);
   const appHref = status === "authenticated" ? "/event" : "/login";
   const appLabel = status === "authenticated" ? t("goToApp") : t("logIn");
@@ -96,9 +91,8 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
         sponsors: sponsorResult.items.filter((item) => item.kind !== "collaborator"),
         collaborators: sponsorResult.items.filter((item) => item.kind === "collaborator"),
         challenges: challengeResult.items,
-        // Only announcements actually being shown on a venue screen right now
-        // (H50/H41-H42) belong on the public site — everything else on this
-        // feed exists purely for notification delivery, never for display.
+        // H50/H41-H42: only announcements placed on a screen are public; the rest of the feed is
+        // notification delivery.
         screenAnnouncements: announcementResult.items.filter(
           (item) => item.screenPlacement !== "none",
         ),
@@ -113,8 +107,6 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     void load();
   }, [load]);
-  // The browser tab should read the configured event's name, not a generic
-  // product title, once it's loaded.
   useEffect(() => {
     if (!embedded && content?.event.name) document.title = content.event.name;
   }, [content, embedded]);
@@ -123,7 +115,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
     <div className="relative min-w-0">
       {!embedded && <PublicTopBar />}
       {!embedded && <AppStoreNotice />}
-      {/* Embedded in the app shell, whose canvas is already the page's only <main> (#1172). */}
+      {/* The app shell already provides the page's only <main> (#1172). */}
       <Landmark
         id={embedded ? undefined : "main-content"}
         tabIndex={embedded ? undefined : -1}
@@ -212,7 +204,6 @@ function PublicPageContent({
               </Link>
             </Button>
           )}
-          {/* The header already carries this link; the hero repeats it only as its sole action. */}
           {openApplications.length === 0 && (
             <Button size="lg" asChild>
               <Link href={appHref}>{appLabel}</Link>
@@ -262,7 +253,7 @@ function PublicPageContent({
           <SectionHeading id="applications-title">{t("openApplications")}</SectionHeading>
           <div className="mt-6 grid gap-3 md:grid-cols-2">
             {openApplications.map((form) => (
-              // The hero carries the one Apply action; each form is a way into its own page (#188).
+              // #188
               <Link
                 key={form.id}
                 href={withReturnPath("/signup", `/my-applications/${form.id}`)}
@@ -405,10 +396,8 @@ function PublicPageContent({
   );
 }
 
-// The jump links are visible only while focused, so moving focus to the heading
-// collapses them and shifts the layout above the target. Scroll after that
-// collapse; the native anchor jump lands before it and leaves the heading under
-// the sticky header in Firefox and WebKit.
+// The jump links collapse when focus moves to the heading, shifting the layout. A native anchor
+// jump lands before that and leaves the heading under the sticky header in Firefox and WebKit.
 function jumpToSection(event: React.MouseEvent<HTMLAnchorElement>, id: string) {
   const heading = document.getElementById(id);
   if (!heading || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

@@ -11,7 +11,7 @@ const SORTABLE = new Set<StaffProjectSort>([
   "score",
 ]);
 
-/** The list sorts by one column on the server; a header click chain beyond the first key is ignored. */
+/** The server sorts by one column, so further sort keys are dropped. */
 export function sortQuery(sort: readonly SortKey[]): Pick<StaffProjectQuery, "sort" | "dir"> {
   const [first] = sort;
   if (!first || !SORTABLE.has(first.id as StaffProjectSort)) return {};

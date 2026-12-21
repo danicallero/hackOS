@@ -1,18 +1,10 @@
-/**
- * Small browser read-model policy for authenticated API resources. It is not
- * a second session model: SessionProvider supplies the identity boundary.
- * Entries are deliberately short-lived: callers invalidate exact resource
- * keys after mutations or domain SSE signals, then re-read Postgres state.
- */
+// Not a second session model: SessionProvider supplies the identity boundary.
+// Callers invalidate after mutations and SSE signals, then re-read the API.
 export type ServerStateKey = readonly unknown[];
 
-/** Settled data is reusable for this long; a later mount re-reads the API. */
 const DATA_TTL_MS = 30_000;
 
-/**
- * Stale-while-revalidate window: settled data older than the TTL may still be
- * painted instantly on mount (`peekServerState`) while a fresh read runs.
- */
+/** Older data may still be painted on mount while a fresh read runs. */
 const STALE_PAINT_MS = 5 * 60_000;
 
 type Entry = {
@@ -36,7 +28,7 @@ function scopedKey(key: ServerStateKey): string {
   return `${identity ?? "anonymous"}:${serialize(key)}`;
 }
 
-/** Called only by the existing session boundary when the authenticated user changes. */
+/** Only the session boundary calls this. */
 export function setServerStateIdentity(nextIdentity: string | number | null): void {
   if (identity === nextIdentity) return;
   identity = nextIdentity;
@@ -46,7 +38,7 @@ export function setServerStateIdentity(nextIdentity: string | number | null): vo
   for (const listener of identityListeners) listener();
 }
 
-/** Drop every cached read and make mounted readers refetch (edition switch, edition lifecycle changes). */
+/** For edition switches and lifecycle changes. */
 export function invalidateAllServerState(): void {
   epoch += 1;
   for (const entry of entries.values()) entry.controller?.abort();
@@ -54,7 +46,7 @@ export function invalidateAllServerState(): void {
   for (const listener of identityListeners) listener();
 }
 
-/** Identity epoch snapshot for `useSyncExternalStore`; changes with every identity switch. */
+/** For `useSyncExternalStore`. */
 export function serverStateEpoch(): number {
   return epoch;
 }
@@ -66,7 +58,6 @@ export function subscribeServerStateEpoch(listener: () => void): () => void {
   };
 }
 
-/** Replace an exact resource with data a mutation already returned. */
 export function writeServerState<T>(key: ServerStateKey, data: T): void {
   const k = scopedKey(key);
   entries.get(k)?.controller?.abort();
@@ -74,7 +65,6 @@ export function writeServerState<T>(key: ServerStateKey, data: T): void {
   for (const listener of writeListeners) listener(serialize(key), data);
 }
 
-/** Observe `writeServerState` so every reader of a key follows a mutation's result. */
 export function subscribeServerStateWrites(
   listener: (serializedKey: string, data: unknown) => void,
 ): () => void {
@@ -84,19 +74,13 @@ export function subscribeServerStateWrites(
   };
 }
 
-/** Abort and forget an exact resource, so its next read is authoritative. */
 export function invalidateServerState(key: ServerStateKey): void {
   const entry = entries.get(scopedKey(key));
   entry?.controller?.abort();
   entries.delete(scopedKey(key));
 }
 
-/**
- * Age every settled resource under a key prefix past the TTL, so its next read
- * goes to the API. For a change that reaches views that are not mounted (a list
- * left behind while its detail page mutates it): unlike `invalidateServerState`
- * the data stays paintable and in-flight reads are left alone.
- */
+/** Unlike `invalidateServerState`, data stays paintable and in-flight reads continue: for unmounted views. */
 export function expireServerStatePrefix(prefix: ServerStateKey): void {
   const start = `${identity ?? "anonymous"}:${serialize(prefix).slice(0, -1)}`;
   const expired = Date.now() - DATA_TTL_MS;
@@ -108,23 +92,14 @@ export function expireServerStatePrefix(prefix: ServerStateKey): void {
   }
 }
 
-/**
- * Settled data for an exact resource, fresh or stale (up to five minutes), or
- * `undefined`. For painting a mount instantly; it never starts a request, so
- * callers still revalidate in the background (stale-while-revalidate).
- */
+/** Never starts a request; callers revalidate. */
 export function peekServerState<T>(key: ServerStateKey): T | undefined {
   const entry = entries.get(scopedKey(key));
   if (entry?.data === undefined || Date.now() - (entry.at ?? 0) >= STALE_PAINT_MS) return undefined;
   return entry.data as T;
 }
 
-/**
- * One in-flight GET per active identity/resource. A response can populate the
- * cache only if the identity epoch and entry still match the request that made
- * it, preventing an old login or invalidated request from winning a race.
- * Previous settled data stays peekable until the new response replaces it.
- */
+// The epoch and entry check stops an old login or an invalidated request from winning the race.
 function fetchInto<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -155,7 +130,6 @@ function fetchInto<T>(
   return request;
 }
 
-/** Reuse settled data younger than the TTL; otherwise read the API. */
 export function readServerState<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -167,7 +141,6 @@ export function readServerState<T>(
   return fetchInto(key, fetcher);
 }
 
-/** Always read the API (joining an in-flight read); the result replaces the cache. */
 export function revalidateServerState<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -175,7 +148,6 @@ export function revalidateServerState<T>(
   return fetchInto(key, fetcher);
 }
 
-/** Test-only cleanup for deterministic identity/cache tests. */
 export function resetServerStateForTests(): void {
   for (const entry of entries.values()) entry.controller?.abort();
   entries.clear();

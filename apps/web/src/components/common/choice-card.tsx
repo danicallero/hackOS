@@ -14,10 +14,7 @@ const NEXT_KEYS: Record<string, number> = {
   ArrowLeft: -1,
 };
 
-/**
- * A question answered by picking one `ChoiceCard` with `checked`. The arrow keys move
- * the answer like any radio group; the step's own primary acts on it.
- */
+/** Arrow keys move the answer like any radio group; the step's own primary button acts on it. */
 export function ChoiceGroup({
   label,
   labelledBy,
@@ -56,9 +53,7 @@ export function ChoiceGroup({
 }
 
 /**
- * One answer to a question that is a decision, with its consequence beside it.
- * Without `checked` it acts at once (a caret shows it moves on); with it, it is a
- * radio and belongs in a `role="radiogroup"`.
+ * Without `checked` it acts at once; with it, it is a radio and belongs in a `role="radiogroup"`.
  */
 export function ChoiceCard({
   icon: ChoiceIcon,

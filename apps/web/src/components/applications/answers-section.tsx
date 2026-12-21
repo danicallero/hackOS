@@ -1,14 +1,11 @@
 "use client";
 
-import { EmptyState } from "@/components/common/empty-state";
-
-// The answers, staff notes and all-reviews panels shown inside the review modal.
-
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -59,7 +56,7 @@ export function AnswersSection({
   savingEdit: boolean;
   saveEdit: () => Promise<void>;
   answerFields: TemplateField[];
-  /** Read-only summary view: birth years read as ages. */
+  /** Birth years read as ages. */
   compactView: boolean;
   answerSections: FormSection[];
   answerValues: Record<string, unknown>;
@@ -176,8 +173,7 @@ export function AnswersSection({
   );
 }
 
-/** H13: a resubmitted response shows the rejections it went through, so the
- *  re-review starts from why it came back. */
+/** H13 */
 export function PreviousRejections({ rejections }: { rejections: PreviousRejection[] }) {
   const { t, language } = useLocale();
   if (rejections.length === 0) return null;
@@ -209,7 +205,7 @@ export function PreviousRejections({ rejections }: { rejections: PreviousRejecti
 
 const LANGUAGE_TAGS = { es: "spanishTag", gl: "galicianTag", en: "englishTag" } as const;
 
-/** Optional rejection reason, written in the applicant's language (H14). */
+/** H14 */
 export function RejectionReasonCard({
   reason,
   editable,

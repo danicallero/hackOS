@@ -45,11 +45,7 @@ import type { Language } from "@/lib/types";
 import { HoursInput } from "./hours-input";
 import { IssueCertificatePanel } from "./issue-certificate-panel";
 
-/**
- * #1083: one row per certificate type. Download issues the document the first
- * time and always returns the same stored copy. `staff` adds revoking,
- * the person's other documents and the certified-hours review.
- */
+/** #1083: download issues the document the first time and then always returns that stored copy. */
 export function CertificatesPanel({
   staffUserId,
   onChanged,

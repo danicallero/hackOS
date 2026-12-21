@@ -13,7 +13,6 @@ export type {
 } from "@hackos/shared/help-desk";
 export { validAvailability } from "@hackos/shared/help-desk";
 
-/** A request as it is read here: `requesterProfile` is the requester's public profile, null when not shared. */
 export type HelpRequest = ApiHelpRequest & { requesterProfile?: DirectoryEntry | null };
 
 export const REQUEST_STATUS: Record<HelpRequest["status"], MessageKey> = {

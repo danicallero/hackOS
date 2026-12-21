@@ -24,7 +24,6 @@ import {
   settingsToDraft,
 } from "@/lib/rsvp";
 
-/** What the host needs to fold the RSVP settings into its own Save. */
 export interface RsvpSaveController {
   enabled: boolean;
   dirty: boolean;
@@ -34,14 +33,8 @@ export interface RsvpSaveController {
 }
 
 /**
- * Organizer RSVP editor for one schedule entry (schedule:manage): enable the
- * RSVP, who is asked, name/description/date overrides and live counts. Answers
- * are always optional. Meals can never ask participants.
- *
- * It has no Save of its own: the settings use a separate endpoint from the
- * entry, so the host (the schedule editor) calls `controller.save()` from its
- * own Save and uses `dirty`/`invalid` for its unsaved-changes guard and
- * disabled state.
+ * schedule:manage. Meals can never ask participants. It has no Save of its own because the settings
+ * use a separate endpoint: the host calls `controller.save()` from its Save.
  */
 export function CateringSettingsPanel({
   scheduleId,
@@ -211,7 +204,6 @@ function LocalizedFields({
   );
 }
 
-/** Live headcounts for one activity: answers and who is still missing. */
 export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   const { t } = useLocale();
   return (

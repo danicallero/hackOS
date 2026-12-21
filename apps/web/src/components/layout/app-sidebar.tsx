@@ -45,7 +45,7 @@ import {
 import { useSessionContext } from "@/lib/session";
 import { setCommandPaletteOpen } from "@/lib/shortcuts";
 
-/** Overlaid on the icon's top-right corner — only shown collapsed to the icon rail, where there's no label to anchor a dot to. */
+/** Only on the collapsed icon rail, where there is no label to anchor a dot to. */
 function UnreadIconDot() {
   return (
     <span
@@ -55,7 +55,7 @@ function UnreadIconDot() {
   );
 }
 
-/** Pushed to the end of the row next to the label — hidden once collapsed (the icon dot takes over then). */
+/** Hidden on the collapsed rail, where the icon dot takes over. */
 function UnreadLabelDot() {
   return (
     <span
@@ -77,7 +77,6 @@ function NavLink({
 }: {
   item: NavItem;
   showUnreadDot: boolean;
-  /** A workspace supplies its deepest matching route so only one leaf is selected. */
   isActive?: boolean;
 }) {
   const pathname = usePathname();
@@ -123,10 +122,7 @@ function NavLink({
   );
 }
 
-/**
- * Opens quick search without the shortcut (#1182). Expanded, it shows the
- * shortcut inline; collapsed to the icon rail, its tooltip carries both.
- */
+/** #1182 */
 function QuickSearchButton() {
   const { t } = useLocale();
   const { state, isMobile, setOpenMobile } = useSidebar();
@@ -162,11 +158,7 @@ function QuickSearchButton() {
   );
 }
 
-/**
- * A titled group of destinations: a quiet uppercase label over flat 32 px rows.
- * The label folds the group (chevron on hover); the group holding the current
- * page always stays open. The icon rail and the mobile sheet show every row.
- */
+/** The group holding the current page always stays open. */
 function NavGroup({
   label,
   items,
@@ -190,7 +182,6 @@ function NavGroup({
         .filter((path) => matchesPath(pathname, path))
         .map((path) => path.length),
     );
-  // The deepest matching route wins so only one row is selected.
   const activeItem = items.reduce<NavItem | null>(
     (closest, item) =>
       matchedLength(item) > (closest ? matchedLength(closest) : 0) ? item : closest,
@@ -237,14 +228,7 @@ function NavGroup({
   );
 }
 
-/**
- * Operator-console-style left navigation (docs/ui-standard.md §1): a flat
- * 240 px rail with a stable personal area (`PERSONAL_NAV`) and additive,
- * capability-gated workspaces (`WORKSPACES`) from `lib/nav.ts` (H55: "al
- * cambiar los permisos, sus pestañas cambian"). Groups fold, and the folding
- * is remembered per account. Collapses to an icon rail where each item keeps
- * its label as a tooltip.
- */
+/** docs/ui-standard.md §1. H55: "al cambiar los permisos, sus pestañas cambian". */
 export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useLocale();
@@ -345,7 +329,7 @@ export function AppSidebar() {
   );
 }
 
-/** The sidebar toggle with its ⌘B hint (#1182), in the rail header and the mobile shell. */
+/** #1182 */
 function SidebarToggle(props: ComponentProps<typeof SidebarTrigger>) {
   const { t } = useLocale();
   return (
@@ -355,11 +339,10 @@ function SidebarToggle(props: ComponentProps<typeof SidebarTrigger>) {
   );
 }
 
-/** Keeps H50/H51 unread notifications discoverable from the mobile shell control. */
+/** H50/H51: unread notifications stay discoverable on phones. */
 export function NotificationSidebarTrigger({ className }: { className?: string }) {
   const unreadCount = useUnreadCount();
 
-  // Same outline icon button as the page header actions beside it.
   return (
     <SidebarToggle
       className={className}

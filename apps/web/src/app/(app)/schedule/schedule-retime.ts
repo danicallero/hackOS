@@ -14,10 +14,7 @@ export function retimed(before: PublicScheduleItem, after: { startsAt: string; e
   );
 }
 
-/**
- * H59: attendees see a published activity's new time at once, so the change is
- * confirmed afterwards with an Undo that writes the previous time back.
- */
+/** H59: attendees see the new time at once, so it is confirmed afterwards with an Undo. */
 export function offerRetimeUndo(
   t: Translate,
   before: PublicScheduleItem,

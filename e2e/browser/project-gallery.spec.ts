@@ -2,8 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { expect, shellUser, test } from "./fixtures";
 
-// SSR must receive fixtures through HTTP: browser request interception cannot
-// exercise the server's audience forwarding or rendering-cache boundary (H17/H60).
+// H17/H60: browser interception cannot reach server rendering, so fixtures are served over HTTP.
 test.describe("server-rendered gallery", () => {
   test.skip(
     !process.env.E2E_GALLERY_API_PORT,
@@ -182,11 +181,11 @@ test.describe("server-rendered gallery", () => {
     const closed = await page.request.get("/gallery");
     const closedHtml = await closed.text();
     expect(closedHtml).not.toContain("Neural Beans");
-    // #1013: API server copy never reaches the page; the localized reason does.
+    // #1013
     expect(closedHtml).not.toContain("Gallery closed");
     expect(closedHtml).toContain("No tienes permiso para hacer esto.");
     opened = true;
-    // The filter lists the full catalogue even though the page's project has no challenges.
+    // The filter lists the whole catalogue, not only the page's challenges.
     const listing = await (await page.request.get("/gallery")).text();
     expect(listing).toContain("Mejor hack");
     expect(listing).toContain("Más útil");

@@ -5,7 +5,7 @@ import { responsesApiJson } from "./responses-stub";
 const longName =
   "Ingeniería de Sistemas de Telecomunicación y Tecnologías de la Información ".repeat(2);
 
-// H12: directory selections stay usable inside confirmation and response editors.
+// H12
 for (const directory of ["degrees", "universities"] as const) {
   for (const width of [390, 1440]) {
     test(`${directory} normalization at ${width}px`, async ({ page }, info) => {
@@ -68,7 +68,7 @@ for (const directory of ["degrees", "universities"] as const) {
       await picker.click();
       await expect(option).toBeVisible();
       await option.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
-      // The center must be painted by the option, rather than clipped by the modal.
+      // Visibility alone would pass for an option clipped by the modal.
       expect(
         await option.evaluate((node) => {
           const box = node.getBoundingClientRect();

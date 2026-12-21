@@ -27,7 +27,7 @@ export function DuringPanel({
   mealPlans = [],
 }: {
   stats: LiveStatsState;
-  /** #933: planned sponsor headcounts, keyed into the meal rows by activity. */
+  /** #933 */
   mealPlans?: MealPlanSummary[];
 }) {
   const { language, t } = useLocale();
@@ -48,7 +48,7 @@ export function DuringPanel({
     const value = percent(part, whole);
     return value === null ? "" : `${value}%`;
   };
-  // The API groups people without a role under its own key, not a role name.
+  // The API groups people without a role under this key.
   const roleName = (role: string) => (role === "Unassigned" ? t("roleUnassigned") : role);
   const roleColumns: Column<RoleAttendance>[] = [
     {
@@ -302,7 +302,6 @@ export function DuringPanel({
   );
 }
 
-/** A count with its share muted beside it; a zero or a share of nothing shows the count alone. */
 function Count({ value, of }: { value: number; of: string }) {
   return (
     <span className="tabular-nums">

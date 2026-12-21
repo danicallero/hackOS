@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import ProjectsPage from "./page";
 
-// H46, H55: the projects table carries each project's evaluation for reviewers.
+// H46, H55
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),

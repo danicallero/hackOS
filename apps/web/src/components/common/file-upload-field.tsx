@@ -1,9 +1,6 @@
 "use client";
 
-// Upload control for the "file" application field kind (H12). The template field
-// carries allowed_file_types / max_file_size_mb; the server re-validates both
-// (apps/api/src/modules/applications/upload.routes.ts). On success the
-// returned object URL is stored as the field's value in the response object.
+// H12: the server re-validates type and size (apps/api/src/modules/applications/upload.routes.ts).
 
 import { fieldUploadMaxMb } from "@hackos/shared/forms";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
@@ -41,24 +38,19 @@ export function FileUploadField({
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
 }: {
-  /** Owning application; the upload route stores the file under this id. */
   applicationId?: number;
-  /** H16: projects share the upload control with their own scoped route. */
+  /** H16 */
   uploadPath?: string;
   downloadUrl?: string;
-  /** The uploaded file's original name, when the caller knows it (project files, H16). */
   fileName?: string;
-  /** Existing response being corrected by staff; absent for applicant-owned uploads. */
+  /** Set when staff correct a response; absent for applicant uploads. */
   responseId?: number;
-  /** Template field key the upload is attached to, used in the upload route path. */
   fieldKey: string;
-  /** The stored object URL, or "" when nothing is uploaded yet. */
   value: string;
   onChange: (url: string) => void;
   onBlur?: () => void;
-  /** File extensions accepted (e.g. [".pdf", ".png"]); unset allows any type. */
   allowedTypes?: string[];
-  /** The field's own limit in MB; never above the upload cap. */
+  /** Never above the upload cap. */
   maxSizeMb?: number;
   disabled?: boolean;
   id?: string;
@@ -115,7 +107,7 @@ export function FileUploadField({
           }),
         },
       );
-      // Store the private object key; reads resolve to a presigned URL on demand.
+      // Store the private object key, not a URL.
       const key = payload.objectKey ?? payload.key;
       if (!key) throw new Error(t("uploadFailed"));
       setUploadedUrl(payload.url ? new URL(payload.url, API_URL).toString() : null);
@@ -221,9 +213,8 @@ export function FileUploadField({
 }
 
 /**
- * A photo over the cap is compressed on device (JPEG when the field accepts
- * it, otherwise its own format) instead of refused; other files are unchanged.
- * A photo that still cannot fit falls through to the size check.
+ * A photo over the cap is compressed on device instead of refused; one that still cannot fit falls
+ * through to the size check.
  */
 async function shrinkPhoto(file: File, allowedTypes: string[] | undefined, maxMb: number) {
   const maxBytes = Math.min(maxMb * 1024 * 1024, PHOTO_MAX_BYTES);

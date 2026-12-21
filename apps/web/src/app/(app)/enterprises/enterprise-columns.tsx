@@ -44,7 +44,7 @@ function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
   );
 }
 
-/** docs/ui-standard.md §3: read-only cells; a field is changed in the company's record. */
+/** docs/ui-standard.md §3 */
 export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
   return [
     {
@@ -80,7 +80,6 @@ export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
       id: "visibility",
       width: "w-52",
       header: t("colVisibility"),
-      // Visible first, then scheduled by date, then hidden.
       sortValue: (e) => (e.visibility === "visible" ? "0" : `1${e.available_from ?? "~"}`),
       cell: (e) => <PublicationCell visibility={e.visibility} availableFrom={e.available_from} />,
     },

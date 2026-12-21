@@ -3,12 +3,7 @@ import type { MyHelperProfile } from "@/app/(app)/help-desk/model";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 
-/**
- * A person's helper profile (H61): the caller's own, or, for user management,
- * another person's (`subjectId`). Every reader of the same person shares the
- * key, so a save in My profile updates the public profile form and help desk
- * navigation.
- */
+/** H61. One key per person, so a save in My profile reaches every reader. */
 export function useHelperProfileOf(subjectId?: number, enabled = true) {
   return useServerResource(
     subjectId === undefined ? ["helpdesk", "own-profile"] : ["helpdesk", "profile-of", subjectId],
@@ -23,5 +18,5 @@ export function useHelperProfileOf(subjectId?: number, enabled = true) {
   );
 }
 
-/** The caller's own helper profile (H61). */
+/** H61. */
 export const useOwnHelperProfile = () => useHelperProfileOf();

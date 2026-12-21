@@ -1,4 +1,4 @@
-// H53: localized audit actions, subjects, sources and executor attribution.
+// H53.
 
 import type { Translate } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
@@ -7,7 +7,6 @@ import { AUDIT_ACTIONS, AUDIT_ENTITIES, AUDIT_SOURCES } from "./audit-catalog";
 import { formatDiffValue } from "./audit-diff";
 import { capabilityTitle } from "./capability-presentation";
 
-/** "queue_regenerate" -> "Queue regenerate", "queue_group.clear" -> "Queue group: Clear" */
 function humanizeAction(action: string): string {
   return action
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -22,7 +21,6 @@ function humanizeAction(action: string): string {
     .join(": ");
 }
 
-/** Raw action -> i18n key in web.json, for the actions worth hand-written copy. */
 const ACTION_LABEL_KEYS: Record<string, string> = {
   review_scored: "auditActionReviewEdited",
   staff_notes_updated: "auditActionStaffNotesEdited",
@@ -45,7 +43,7 @@ export function getAuditEntityLabel(entityType: string, t: Translate): string {
   return key ? t(key as Parameters<Translate>[0]) : humanizeAction(entityType);
 }
 
-/** H53: "University: UDC" when the subject has a name, "University #12" otherwise. */
+/** H53. */
 export function entityRef(
   row: Pick<AuditRow, "entity_type" | "entity_id" | "entity_label">,
   t: Translate,
@@ -76,11 +74,6 @@ export function getAuditActorLabel(row: AuditRow, t: Translate): string {
   return t("auditActorUnknown");
 }
 
-/**
- * One plain-language sentence describing what happened, for the detail
- * route. Falls back to a generic "{actor} performed {action} on {entity}"
- * for the long tail of actions that don't have curated copy.
- */
 export function getAuditSummary(
   row: Pick<AuditRow, "action" | "entity_type" | "entity_id" | "entity_label" | "after">,
   actorLabel: string,
@@ -137,7 +130,7 @@ function onboardingStepLabel(step: string, t: Translate): string {
   return key ? t(key) : humanizeAction(step);
 }
 
-/** H53: known operational fields use the same copy as the review UI. */
+/** H53. */
 export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field.startsWith("capabilities."))
     return capabilityTitle(field.slice("capabilities.".length), t) || humanizeAction(field);

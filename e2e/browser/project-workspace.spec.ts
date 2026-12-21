@@ -102,7 +102,6 @@ for (const editable of [true, false]) {
       fullPage: true,
       animations: "disabled",
     });
-    // The back arrow keeps a gap from the floating sidebar button on phones.
     if ((page.viewportSize()?.width ?? 1024) < 768) {
       const trigger = await page.locator("button[data-sidebar='trigger']").boundingBox();
       const arrow = await page.locator("[data-back-link] svg").boundingBox();
@@ -112,7 +111,7 @@ for (const editable of [true, false]) {
       await expect(page.getByRole("button", { name: "Edit project", exact: true })).toHaveCount(0);
       return;
     }
-    // #1484: the destructive label starts at the content edge, where the title row's way back starts.
+    // #1484
     const edge = async (locator: ReturnType<typeof page.locator>) =>
       locator.evaluate((node) => {
         const range = document.createRange();
@@ -286,7 +285,7 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   await expect(submit).toBeVisible();
   await expect(edit).toBeVisible();
   const [submitBox, editBox] = [await submit.boundingBox(), await edit.boundingBox()];
-  // docs/ui-standard.md §3: the one primary action sits at the header's trailing edge.
+  // docs/ui-standard.md §3
   expect(submitBox?.x).toBeGreaterThan(editBox?.x ?? Number.POSITIVE_INFINITY);
   await mkdir("artifacts/project-workspace", { recursive: true });
   await page.screenshot({

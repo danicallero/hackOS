@@ -96,10 +96,13 @@ describe("OnboardingEntry never gates the app", () => {
     expect(mocks.read).not.toHaveBeenCalled();
   });
 
-  it("ignores a failed read", async () => {
+  it("keeps the app usable and reports a failed read", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     mocks.read.mockRejectedValue(new Error("down"));
     await mount();
     expect(container.textContent).toBe("app");
     expect(mocks.replace).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("[onboarding] state not read", expect.any(Error));
+    warn.mockRestore();
   });
 });

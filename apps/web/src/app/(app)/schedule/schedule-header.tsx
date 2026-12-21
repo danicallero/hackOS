@@ -19,7 +19,7 @@ import { ClaimLimitPanel } from "./claim-limit-panel";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
 import type { TableConfig } from "./schedule-table-config";
 
-/** Title and page actions on one row, so the programme starts higher (H59, H70). */
+/** H59, H70 */
 export function ScheduleHeader({
   canEdit,
   onCreate,
@@ -30,7 +30,6 @@ export function ScheduleHeader({
   nav: React.ReactNode;
   canEdit: boolean;
   onCreate: () => void;
-  /** The rows currently shown, which is what the export holds. */
   items: PublicScheduleItem[];
   config: TableConfig;
 }) {

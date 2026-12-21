@@ -19,11 +19,7 @@ const CHART_TYPES: { type: StatsChartType; label: MessageKey }[] = [
   { type: "globe", label: "chartTypeGlobe" },
 ];
 
-/**
- * Why a chart has nothing to draw, or null when it has. Every value at zero is
- * no data; a line through a single point draws an empty axis grid, so it reads
- * as not enough. One bar or a whole pie is still an answer (everyone wore M).
- */
+/** A line through one point draws an empty grid; one bar or a whole pie is still an answer. */
 export function chartEmptyReason(
   rows: StatsChartDatum[],
   type: StatsChartType,
@@ -39,10 +35,6 @@ export const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartT
 
 type ChartCardProps = React.ComponentProps<typeof ChartCard>;
 
-/**
- * A panel with nothing to draw gets no box: its title joins one muted line at
- * the section's end, so empty frames never outnumber the charts.
- */
 export function NoDataYet({ titles }: { titles: string[] }) {
   const { t } = useLocale();
   if (titles.length === 0) return null;
@@ -51,7 +43,6 @@ export function NoDataYet({ titles }: { titles: string[] }) {
   );
 }
 
-/** Charts two to a row; those without data are named in one line after them. */
 export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
   const full = charts.filter(hasData);
   const empty = charts.filter((chart) => !hasData(chart));
@@ -69,11 +60,7 @@ export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
   );
 }
 
-/**
- * H27: every statistics chart (before, during, after) is a `ChartPanel` whose
- * `⋯` switches bar/pie/line and exports its rows; city answers (`allowGlobe`)
- * can also be drawn on a globe.
- */
+/** H27 */
 export function ChartCard({
   title,
   rows,
@@ -93,10 +80,8 @@ export function ChartCard({
 }) {
   const { t } = useLocale();
   const [legend, setLegend] = useState<ChartLegend | null>(null);
-  // A globe preference never leaks into a panel that cannot draw one.
   const shownType = chartType === "globe" && !allowGlobe ? "bar" : chartType;
-  // H27: a city question's long tail of one-person towns swamps bars, pies and
-  // lines; those charts keep cities with two or more people, the globe keeps all.
+  // H27: one-person towns swamp bars, pies and lines; the globe keeps all.
   const plotted =
     allowGlobe && rows.some((row) => row.n > 1) ? rows.filter((row) => row.n > 1) : rows;
   const singles = rows.length - plotted.length;

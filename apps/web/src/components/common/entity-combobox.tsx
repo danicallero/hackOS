@@ -1,10 +1,6 @@
 "use client";
 
-// Type-ahead combobox over an already-loaded, in-memory option list — for
-// pickers like "enterprise" or "activity" where the full set is small enough
-// to fetch once but too long to scan as a flat native <select> (H43, H26).
-// Filters client-side via cmdk's built-in fuzzy match. For a picker backed by
-// a paginated/server-searched endpoint instead, use UserPicker's pattern.
+// H43, H26: for sets small enough to fetch once; for server-searched endpoints follow UserPicker.
 
 import { useState } from "react";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
@@ -27,12 +23,10 @@ export function EntityCombobox<T>({
   "aria-describedby": ariaDescribedBy,
 }: {
   options: T[];
-  /** Selected option id as a string, or "" when unset. */
+  /** "" when unset. */
   value: string;
   onChange: (value: string) => void;
-  /** Extracts the id `value` compares against, from an option. */
   getId: (option: T) => string | number;
-  /** Extracts the display/searchable text for an option. */
   getLabel: (option: T) => string;
   disabled?: boolean;
   className?: string;

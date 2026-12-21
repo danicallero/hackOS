@@ -1,9 +1,7 @@
 "use client";
 
-// Shared GET /api/event fetch so every settings category starts from the same
-// snapshot without six duplicate requests, while each category still owns its
-// own PUT (the API accepts partial bodies — fields it omits are left
-// unchanged, so one category's save can never clobber another's edits).
+// One shared fetch; each category saves only its own fields (the API takes partial bodies), so
+// saves cannot clobber each other.
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { createContext, useContext, useEffect } from "react";
@@ -22,7 +20,7 @@ interface EventConfigContextValue {
   status: "loading" | "ready" | "error";
   error: string | null;
   retry: () => void;
-  /** Merges a freshly-saved config into shared state so other tabs' previews stay current. */
+  /** So other tabs' previews stay current. */
   applyConfig: (next: EventConfig) => void;
 }
 
@@ -74,17 +72,13 @@ export function useEventConfig(): EventConfigContextValue {
   return ctx;
 }
 
-/**
- * Keeps H48 schedule and H28 wallet settings actionable while their shared
- * event snapshot is loading or unavailable instead of rendering blank tabs.
- */
+/** H48, H28: actionable instead of a blank tab while the snapshot loads or fails. */
 export function EventConfigLoadState() {
   const { t } = useLocale();
   const { status, error, retry } = useEventConfig();
 
   if (status === "ready") return null;
 
-  // No title: the page heading already names the open section (docs/design-web.md).
   return status === "error" ? (
     <ContextualError message={error ?? t("couldNotLoadEventSettings")} onRetry={retry} />
   ) : (

@@ -1,8 +1,6 @@
 "use client";
 
-// Certificate settings behind the certificates view's gear (H24, owner
-// decision 3): the types, the issuing policy and the presence policy that
-// decides their hours. One capability; each form keeps its own save (R011).
+// H24; each form keeps its own save (R011).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useSearchParams } from "next/navigation";

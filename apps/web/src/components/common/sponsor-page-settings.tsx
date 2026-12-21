@@ -22,11 +22,11 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-/** `dueDate` is the organisation's deadline for the page, `YYYY-MM-DD` (H71, H73). */
+/** `YYYY-MM-DD` (H71, H73). */
 export type SponsorPage = { body: I18nText; shared: boolean; dueDate: string | null };
 export type SponsorPageKey = "challenges" | "merch" | "schedule";
 
-/** H71: the header gear holding a planning page's sharing switch, and its instructions and deadline editor. */
+/** H71 */
 export function SponsorPageSettings({
   page,
   settings,

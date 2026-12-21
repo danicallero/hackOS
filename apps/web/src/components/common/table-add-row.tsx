@@ -9,13 +9,10 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** A cell inside `TableDraftRow`, avoiding direct `ui/table` imports in feature modules. */
+/** Keeps direct `ui/table` imports out of feature modules. */
 export { TableCell as TableDraftCell };
 
-/**
- * docs/ui-standard.md §3: the "+" under a table that appends an empty row. It
- * shows on hover or focus, and always on touch or under an empty table.
- */
+/** docs/ui-standard.md §3 */
 export function TableAddRow({
   label,
   colSpan,
@@ -50,7 +47,7 @@ export function TableAddRow({
   );
 }
 
-/** The row being written. Enter saves from any field and Escape drops it. */
+/** Enter saves and Escape drops the row. */
 export function TableDraftRow({
   onSave,
   onCancel,

@@ -43,7 +43,6 @@ const STATUS_COLOR = {
   cancelled: "text-muted-foreground",
 };
 
-/** Who the request is for: always its one requester. */
 function requestFor(request: HelpRequest, t: Translate) {
   return request.requester?.displayName ?? t("helpDeskRemovedAccount");
 }
@@ -55,7 +54,6 @@ function topicNames(request: HelpRequest, t: Translate) {
   ].join(" · ");
 }
 
-/** Challenge, topics and sponsor preference as one quiet line under the need. */
 function contextLine(request: HelpRequest, t: Translate, position?: number) {
   return [
     request.challenge?.name,
@@ -67,7 +65,7 @@ function contextLine(request: HelpRequest, t: Translate, position?: number) {
     .join(" · ");
 }
 
-/** H66: the meeting arrangement the requesting side must act on. */
+/** H66 */
 function meetingText(request: HelpRequest, t: Translate, concise = false) {
   if (!request.claim) return null;
   if (concise && request.claim.mode === "on_my_way")
@@ -81,7 +79,6 @@ function meetingText(request: HelpRequest, t: Translate, concise = false) {
   });
 }
 
-/** Detail variant of the meeting line: the helper's name opens their profile. */
 function MeetingLine({ request, t, href }: { request: HelpRequest; t: Translate; href: string }) {
   const text = meetingText(request, t);
   const helper = request.claim?.helper;
@@ -99,7 +96,7 @@ function MeetingLine({ request, t, href }: { request: HelpRequest; t: Translate;
   );
 }
 
-/** H64: a helper opens the requester's public profile when they share one. */
+/** H64 */
 function RequesterLink({ request, source }: { request: HelpRequest; source?: string }) {
   return (
     <Link
@@ -121,12 +118,7 @@ export function RequestStatus({ request }: { request: HelpRequest }) {
   );
 }
 
-/**
- * H64-H66 dense request list, following the Users table: the need and its
- * topics lead each row, then state and time. Identity and location appear only
- * in the helper inbox. Rows open the
- * request; in the helper inbox an open request can be claimed in place.
- */
+/** H64-H66: identity and location appear only in the helper inbox. */
 export function RequestTable({
   requests,
   reload,
@@ -135,13 +127,11 @@ export function RequestTable({
   returnHref,
   meId,
 }: {
-  /** Helper view: offers to hide what other helpers took or closed. */
   meId?: number;
   requests: HelpRequest[];
   returnHref?: string;
   reload: () => void;
   onClaimed?: () => void;
-  /** `helper`: the inbox; `requester`: my requests. */
   audience: "helper" | "requester";
 }) {
   const { t, language } = useLocale();
@@ -230,7 +220,7 @@ export function RequestTable({
     setHandledBy("all");
   };
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // H65: the inbox lists open requests in queue order, oldest first.
+  // H65: queue order, oldest first.
   return (
     <SplitView
       ruled={false}
@@ -312,7 +302,6 @@ export function RequestTable({
   );
 }
 
-/** One request with everything the caller may do with it (detail page). */
 export function RequestDetail({
   request,
   reload,
@@ -495,10 +484,7 @@ export function RequestDetail({
   );
 }
 
-/**
- * H66: Claim opens a short dialog: on my way to the stated location, or come
- * to a location I give. A lost concurrent claim stays visible and refreshes.
- */
+/** H66: a lost concurrent claim stays visible and refreshes. */
 export function ClaimAction({
   request,
   reload,

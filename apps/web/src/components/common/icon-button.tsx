@@ -3,10 +3,7 @@ import { Button } from "@/components/ui/button";
 
 type ButtonProps = ComponentProps<typeof Button>;
 
-/**
- * Icon-only action with a required accessible name and a token-backed hit
- * area. Use `size="icon-xs"` for controls inside rows or chips.
- */
+/** Use `size="icon-xs"` inside rows or chips. */
 export function IconButton({
   label,
   size = "icon",

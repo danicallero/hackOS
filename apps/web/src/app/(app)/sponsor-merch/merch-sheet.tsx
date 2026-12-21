@@ -24,7 +24,7 @@ import { MerchVersionHistory } from "./version-history";
 
 type Data = { enterprises: SheetCompany[]; items: Item[]; settings: SponsorPage };
 
-/** H72: merchandising as an embeddable sheet; the host supplies layout and heading. */
+/** H72 */
 export function MerchSheet({
   scope,
   companyId,

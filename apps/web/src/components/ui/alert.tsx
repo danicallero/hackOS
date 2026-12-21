@@ -28,8 +28,7 @@ function Alert({
   variant,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  // Only failures and cautions interrupt a screen reader; informational and
-  // success notes are announced politely.
+  // Only failures and cautions may interrupt a screen reader.
   const role = variant === "destructive" || variant === "warning" ? "alert" : "status"
   return (
     <div

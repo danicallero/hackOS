@@ -3,7 +3,7 @@ import type { HelpdeskSchedule } from "@hackos/shared/help-desk";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
-/** H64: the one-line reason a new request cannot be sent, with the reopening moment when known. */
+/** H64 */
 export function HelpdeskClosedNotice({
   schedule,
   id,

@@ -13,11 +13,7 @@ import { useLocale } from "@/lib/i18n";
 import { listQueueGroups } from "@/lib/queue";
 import { queueReviewsApi, type ReviewRow } from "@/lib/queue-reviews";
 
-/**
- * The challenge record gathers its queue and its reviews (object-first IA,
- * H40, H46): the queue's own record and the global Reviews list stay one
- * click away.
- */
+/** H40, H46 */
 export function ChallengeQueueSection({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
   const groups = useServerResource(["challenge", challengeId, "queue-groups"], () =>
@@ -44,7 +40,6 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
       />
     );
   }
-  // The tab already names the queue: no section heading repeats it.
   return (
     <RowList>
       {queues.map((queue) => (

@@ -12,7 +12,7 @@ import {
   scheduleDuplicateForm,
 } from "./schedule-form-modal";
 
-// #966: any activity can show its audience a Live Activity, with or without audience roles.
+// #966
 
 vi.mock("@/lib/logistics", () => ({
   logisticsApi: {

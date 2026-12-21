@@ -3,20 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 
 interface DebouncedSearchOptions {
-  /** Search only while true (typically: the picker is open). */
   enabled?: boolean;
   delayMs?: number;
-  /** Trimmed queries shorter than this are not searched. */
   minLength?: number;
   /** Change it to repeat an unchanged query (a retry button). */
   retryKey?: number;
 }
 
 /**
- * Debounced remote search for pickers. The latest `fetcher` runs once the
- * query settled; a superseded or unmounted search is aborted and its answer
- * dropped. The previous result stays visible while the next one loads, and a
- * failure is reported as `error` rather than substituted by an empty list.
+ * Superseded searches are aborted; the previous result stays while the next loads,
+ * and a failure is `error`, never an empty list.
  */
 export function useDebouncedSearch<T>(
   query: string,

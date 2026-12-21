@@ -9,12 +9,8 @@ export interface SegmentedOption<V extends string> {
 }
 
 /**
- * Changes how the same data is shown (Table | Calendar), never which data or
- * which page: views are an `UnderlineNav` (docs/ui-standard.md §3). 2–4
- * options, as wide as they are, at the toolbar's end. Native radios in one
- * group: arrow keys, Tab stops and announcements come from the platform, and
- * with no panels there is no `aria-controls` to dangle. On a narrow viewport
- * the line scrolls and the selected option stays in view.
+ * docs/ui-standard.md §3: changes how data is shown, never which data. Native radios give arrow
+ * keys, Tab stops and announcements, with no panels for `aria-controls` to dangle on.
  */
 export function SegmentedControl<V extends string>({
   label,

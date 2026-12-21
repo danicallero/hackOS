@@ -48,7 +48,8 @@ export default function StaffProjectPage() {
   );
   const reviewsError = reviews.error;
   const reloadReviews = reviews.reload;
-  // A toast, not an inline block: the error arrives after first paint and must not push the editor down (H72).
+  // A toast, not an inline block: the error arrives after first paint and must not push the editor
+  // down (H72).
   useEffect(() => {
     if (!reviewsError) return;
     showErrorToast(reviewsError, t("couldNotLoadReviews"), {

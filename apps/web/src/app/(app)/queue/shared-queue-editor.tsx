@@ -30,11 +30,7 @@ import { showErrorToast, toast } from "@/lib/toast";
 
 const selectionKey = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
 
-/**
- * H46: one panel creates a shared queue. The merged judging form follows the
- * chosen challenges until it is edited; after that a change of challenges asks
- * to rebuild it rather than discarding the edits.
- */
+/** H46: after the merged form is edited, changing challenges asks before rebuilding it. */
 export function SharedQueueEditor({
   open,
   enterprise,

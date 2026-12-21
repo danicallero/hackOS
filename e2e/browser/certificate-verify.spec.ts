@@ -2,8 +2,7 @@ import { createHash } from "node:crypto";
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { expect, test } from "./fixtures";
 
-// #1083: the public verification page keeps the document visible on narrow screens
-// and checks a downloaded PDF against the stored copies without uploading it.
+// #1083
 const pdf = Buffer.from("%PDF-1.7 fixture");
 const fingerprint = createHash("sha256").update(pdf).digest("hex");
 const code = "abcdefghijklmnopqrstuvwx";

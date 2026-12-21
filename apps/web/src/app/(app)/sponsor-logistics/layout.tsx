@@ -14,7 +14,7 @@ import { useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { useSponsorLogistics } from "./tabs";
 
-/** Title and views stay mounted while only the content below swaps, like Home (H55). */
+/** H55 */
 export default function SponsorLogisticsLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLocale();
   const { me } = useSessionContext();

@@ -4,12 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/**
- * Confirms an irreversible action from inside a dialog or side panel, where a
- * second dialog would stack on the first (docs/design-web.md § Is it a dialog at
- * all?). `box` floats over the body it interrupts; `bar` takes the place of a
- * footer's actions without a frame of its own.
- */
+/** docs/design-web.md § Is it a dialog at all? */
 export function InlineConfirm({
   title,
   description,
@@ -30,18 +25,17 @@ export function InlineConfirm({
   destructive?: boolean;
   pending?: boolean;
   variant?: "box" | "bar";
-  /** Inactive, it keeps its geometry hidden so swapping it in cannot resize its owner. */
+  /** Inactive, it keeps its geometry so swapping it in cannot resize its owner. */
   active?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
   className?: string;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // Focus moves here programmatically after a menu or button click, which
-  // browsers do not mark :focus-visible, so the ring is asked for explicitly.
+  // Browsers do not mark programmatic focus after a click as :focus-visible, so the ring is asked
+  // for explicitly.
   const [initialFocus, setInitialFocus] = useState(false);
-  // The confirmation can open right under the pointer that requested it; the
-  // buttons must not greet it already in their hover colour.
+  // It can open under the requesting pointer; the buttons must not start in hover colour.
   const [pointerMoved, setPointerMoved] = useState(false);
   useEffect(() => {
     if (!active) return;

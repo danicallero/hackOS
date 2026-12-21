@@ -12,7 +12,7 @@ import {
 import { languageName, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
-/** A compact language menu for routes without the authenticated account menu; pairs with `ThemeToggle`. */
+/** For routes without the authenticated account menu. */
 export function LanguageSelect() {
   const { language, setLanguage, t } = useLocale();
   return (

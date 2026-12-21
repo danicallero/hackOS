@@ -6,15 +6,12 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** Shared with the loading placeholder of the screens that show a code. */
 export const QR_SIZE = 220;
 
-/** A code's placeholder at the size the real one draws. */
 export function SkeletonQrCode() {
   return <Skeleton style={{ width: QR_SIZE }} className="aspect-square max-w-full" />;
 }
 
-/** QR code card with the encoded value shown as text and a copy button. */
 export function QrCode({
   value,
   label,
@@ -23,14 +20,11 @@ export function QrCode({
   showValue = true,
   showLabel = true,
 }: {
-  /** Encoded content; renders a "not available" placeholder card when null/undefined. */
   value: string | null | undefined;
-  /** Caption under the code and title on the SVG, e.g. the ticket/badge id. */
   label: string;
   className?: string;
   variant?: "card" | "plain";
   showValue?: boolean;
-  /** Hide the caption when a heading next to the code already names it. */
   showLabel?: boolean;
 }) {
   const { t } = useLocale();

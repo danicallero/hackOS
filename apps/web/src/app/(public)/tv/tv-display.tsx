@@ -44,7 +44,7 @@ import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
 
-/** Matches the `gap-[1.25em]` on the sponsor wall at the 1x scale it is measured against. */
+/** Matches the sponsor wall's `gap-[1.25em]` at 1x scale. */
 const SPONSOR_WALL_GAP_PX = 20;
 
 type TvData = {
@@ -59,14 +59,9 @@ type TvData = {
 
 type ScreenPlacement = NonNullable<PublicAnnouncement["screenPlacement"]>;
 
-/** Same cadence as the tv library's mode-slot rotation, for a consistent feel
- * across the venue whenever more than one notice shares a placement. */
 const ANNOUNCEMENT_ROTATION_MS = DEFAULT_ROTATION_SECONDS * 1000;
 
-/** The public feed is already filtered to the announcement's validity window.
- * When exactly one notice occupies this placement, show it; when several do,
- * rotate through them by wall-clock time (not per-mount state) so every venue
- * display lands on the same one at the same moment. */
+/** Rotates by wall-clock time so every display shows the same notice at once. */
 export function activeAnnouncement(
   announcements: PublicAnnouncement[],
   placement: ScreenPlacement,
@@ -136,9 +131,6 @@ function SponsorsView({
       </TvHeader>
       <TvBody className="gap-[1em]">
         {sponsors.length ? (
-          // The whole screen belongs to the logos here: tiles split it evenly
-          // and each logo fills its tile, so few sponsors read as large marks
-          // instead of small ones stranded in the middle of a 4K wall.
           <ul
             ref={ref}
             className="flex min-h-0 flex-1 flex-wrap content-center justify-center gap-[1.25em]"
@@ -165,16 +157,7 @@ function SponsorsView({
   );
 }
 
-/**
- * Full-screen Wi-Fi. Reads the venue's configured credentials first so a
- * manual selection can show this with nobody at the control page. Credentials
- * only ever come from the event's venue configuration.
- *
- * Two ways in, side by side and given equal weight: scan the code, or read
- * the credentials. The password is the largest thing on the screen because
- * typing it from across a room is the job this screen exists for — mono,
- * letter-spaced, on its own plate so it never blends into the prose around it.
- */
+/** Credentials only come from the event's venue configuration. */
 function WifiView({
   venue,
   event,
@@ -195,10 +178,6 @@ function WifiView({
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
           <TvBody className="items-center justify-center">
-            {/* Two equal ways in — scan it, or read it — set side by side and
-                centered as one block, rather than a small card adrift in a
-                large screen. The QR's white plate is the only "card" here;
-                a second frame around everything would just add noise. */}
             <div
               className={cn(
                 "mx-auto grid w-full max-w-[78em] items-center gap-[4em]",
@@ -217,9 +196,8 @@ function WifiView({
                   </p>
                 )}
               </div>
-              {/* Only when the credentials came from venue config: a QR built
-                  from a half-typed operator payload would fail to connect
-                  anyone. */}
+              {/* Only from venue config: a QR built from a half-typed operator payload would
+                  fail to connect. */}
               {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
             </div>
             {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
@@ -260,9 +238,10 @@ function FullscreenAnnouncement({
   );
 }
 
-/** `activeAnnouncement` derives its pick purely from `Date.now()`, so nothing
- * re-renders the screen when a rotation boundary passes on its own — this
- * forces one on a fixed cadence well below the rotation interval. */
+/**
+ * `activeAnnouncement` reads `Date.now()`, so something must re-render when a rotation boundary
+ * passes.
+ */
 function useAnnouncementRotationTick(): void {
   useNow(1000);
 }
@@ -272,14 +251,10 @@ export function TvDisplay() {
   const [data, setData] = useState<TvData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
-  // Bumped on every public invalidation so views with their own endpoint (the
-  // connections graph) can refetch without opening a second event stream.
+  // Lets views with their own endpoint refetch without a second event stream.
   const [invalidation, setInvalidation] = useState(0);
 
-  // The initial snapshot is the only time the display needs every resource.
-  // Subsequent SSE updates are intentionally scoped below so React keeps the
-  // active view and its unchanged props in place instead of repainting it from
-  // a freshly replaced page-wide data object.
+  // SSE updates refresh in place so the active view is not repainted from scratch.
   const load = useCallback(async () => {
     const currentRequest = ++requestId.current;
     try {
@@ -295,21 +270,17 @@ export function TvDisplay() {
           }),
           getTvVenueConfig(),
         ]);
-      // A slower older response must never overwrite the state obtained after
-      // an SSE event (for example, a mode change followed by a queue update).
+      // A slower, older response must not overwrite newer state.
       if (currentRequest !== requestId.current) return;
-      // The wall's language is an operator setting (TV control), never a
-      // signed-in caller's own account preference — LocaleProvider skips that
-      // sync on this route, so this is the only place `language` changes here.
+      // The wall's language is an operator setting; LocaleProvider skips account sync on this
+      // route.
       const language = venue.language ?? "es";
       setLanguage(language);
       setData({
         state,
         event,
         rooms,
-        // H50 extension: resolve each item's title/description into the TV's
-        // configured language here so ScheduleBlock keeps reading plain
-        // item.title/item.description unchanged.
+        // H50
         schedule: schedule.items.map((item) => ({
           ...item,
           ...resolveScheduleText(item, language),
@@ -329,10 +300,7 @@ export function TvDisplay() {
     void load();
   }, [load]);
 
-  // The public TV stream carries every projection invalidation this screen
-  // needs (queue/TV plus public content). Always refetch sanitized projections
-  // rather than deriving screen state from an SSE payload: raw queue events
-  // stay on the operational-only channel.
+  // Refetch sanitized projections; raw queue events stay on the operational channel.
   const refreshPublicProjection = useJitteredCallback(() => {
     setInvalidation((count) => count + 1);
     void load();
@@ -346,11 +314,7 @@ export function TvDisplay() {
   return <TvView data={data} error={error} invalidation={invalidation} />;
 }
 
-/**
- * Split from the data-loading shell so the rotation hook can run against a
- * resolved state without every loading branch having to satisfy the rules of
- * hooks.
- */
+/** Split from the loading shell so the rotation hook runs only on resolved state. */
 function TvView({
   data,
   error,
@@ -384,16 +348,13 @@ function TvView({
       </div>
     );
 
-  // This is a content layer, not a competing TV mode: it has priority over
-  // the selected base mode and disappears at the
-  // announcement's own expiry (or when it is deleted).
+  // Overrides the selected mode until the announcement expires or is deleted.
   const fullscreenAnnouncement = activeAnnouncement(data.announcements, "fullscreen");
   if (fullscreenAnnouncement) {
     return <FullscreenAnnouncement announcement={fullscreenAnnouncement} event={data.event} />;
   }
   const embeddedAnnouncement = activeAnnouncement(data.announcements, "embedded");
 
-  // Each mode arrives with a short fade so a change of scene reads as a deliberate cut, not a flash.
   const screen = (() => {
     if (mode === "live")
       return (
