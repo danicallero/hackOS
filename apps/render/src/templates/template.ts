@@ -32,6 +32,8 @@ export interface CampaignTemplate {
   optionalImages?: readonly string[];
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
+  /** Fields that choose between set values instead of showing words. */
+  fieldValues?: Readonly<Record<string, readonly string[]>>;
   compose(input: TemplateInput): string;
 }
 

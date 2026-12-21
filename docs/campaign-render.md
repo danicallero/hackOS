@@ -11,8 +11,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, and `text-fit.ts`, which measures text and shrinks it to its block |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, and `poster.ts`, the parts of the 2027 poster every piece repeats |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` and `sponsor` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -99,7 +99,46 @@ copy of its own.
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
   7.2 s everything fades, so the last frame matches the first and a screen can loop the MP4.
 
+### `sponsor`
+
+The welcome of one sponsor: the structure of the 2026 posts (a gold folder holding the logo,
+the package as a code tag, a big welcome) in the look of the 2027 poster. The folder's cover
+carries the sponsor's name and its tab the package; the logo is on a sheet that comes out of
+it. The octopus, the crab with the laptop and the scallop are the cast, with A Coruña's
+galleries behind. It takes one image, `logo` (required).
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 40 | The welcome in the speech bubble, as in `announcement` |
+| `sponsor` (required) | 40 | The name on the cover, in one line or two |
+| `package` | 12 | The code tag on the tab; `root`, `<root>` and `</root>` are the same. The tab is red for `root`, navy for `admin`, sky for `user` and cream for `collab`; any other name gets the red one, and without it the tab is plain |
+| `lead` | 140 | A short paragraph, shrunk to its box |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta` | 24, 24 | The address card, as in `announcement` |
+| `qr` | 120 | What the QR code opens; without it, the web address. With neither there is no code |
+| `logoSurface` | | `light` (white, the default) or `dark` (navy): the sheet behind the logo |
+
+- **The logo.** Any proportion: it is drawn whole, as large as the sheet allows with 36 units
+  clear on every side, above the tab or, when that makes it larger, down to the cover beside
+  it. White, so a logo saved on a white box shows no box; a light logo without a
+  background needs `logoSurface=dark`, which the template cannot find out by itself. Give it
+  cropped to the drawing, since empty margins make it look smaller, and at least 1000 px on
+  its long side.
+- **Layout per shape.** Wide formats put the text on the left and the folder as tall as the
+  frame on the right, with the crab on the streetlight; near-square ones put the text and the
+  QR code in a column beside the folder; taller ones put them in a row under it. The choice
+  depends on the aspect ratio and the safe zone, not on the format's name. No text goes under
+  20 px in the six formats, even at its maximum length.
+- **8 seconds.** The first frame is the closed folder with the name and the package. It opens,
+  the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
+  everything goes back and the folder closes, so the last frame is the first.
+
 ## Blocks
+
+### Poster parts (`src/blocks/poster.ts`)
+
+The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
+address card, with their CSS, so every 2027 piece draws them alike.
 
 ### QR code (`src/blocks/qr.ts`)
 
@@ -150,6 +189,13 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field organizer="Organiza:" --field partners="Colabora:" --out renders/announcement-screen.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template sponsor --format instagram-post --locale es --output png \
+  --image logo=nimbora.png --field headline="¡Bienvenido, patrocinador!" \
+  --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
+  --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
+  --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
@@ -160,7 +206,7 @@ never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows, wrong extension) or the engine
+allows or outside its set values, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.
 
@@ -180,7 +226,7 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
-- The sponsor, places-left counter and information templates come in their own PRs, as
+- The places-left counter and information templates come in their own PRs, as
   does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
 - A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
   PRs; today the PNG is the still at 4 s.
