@@ -342,12 +342,7 @@ export function RoomsView({
         );
         return (
           <>
-            <TvHeader
-              compact
-              title={t("judgingRoomsTitle")}
-              icon={UsersIcon}
-              eventName={event.name}
-            >
+            <TvHeader title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name}>
               <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
             </TvHeader>
             {page.length === 0 ? (

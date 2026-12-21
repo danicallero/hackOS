@@ -509,29 +509,29 @@ function MoversBlock({
   );
 }
 
-/** Commits per hour across every ranked project; the hour in progress is outlined, not coloured by direction. */
-function VolumeBlock({ projects }: { projects: GithubProject[] }) {
+/** The same commits and PRs per slot as the hour-by-hour view, kept beside every other view. */
+function VolumeBlock({ pulse }: { pulse: TvPulse | null }) {
   const { t } = useLocale();
-  const hours = Array.from({ length: HOURS }, (_, hour) =>
-    projects.reduce((sum, project) => sum + (project.series[hour] ?? 0), 0),
-  );
-  const max = Math.max(1, ...hours);
+  const slots = pulse?.buckets ?? [];
+  const max = Math.max(1, ...slots.map((slot) => slot.commits + slot.pullRequests));
   return (
     <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col px-[1.5em] py-[0.8em]">
       <h2 className={LABEL}>{t("tvVolume")}</h2>
       <div className="flex min-h-0 flex-1 items-end gap-[0.3em] pt-[0.6em]" aria-hidden="true">
-        {hours.map((value, hour) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: one bar per hour slot.
-            key={hour}
-            className={cn(
-              "min-h-[0.2em] flex-1 transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)",
-              hour === HOURS - 1
-                ? "border-[0.15em] border-(--brand-yellow) bg-(--brand-ink)"
-                : "bg-(--brand-ink)/55",
-            )}
-            style={{ height: `${(value / max) * 100}%` }}
-          />
+        {slots.map((slot, index) => (
+          <div key={slot.startsAt} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+            <span
+              className="block bg-(--brand-blue) transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)"
+              style={{ height: `${(slot.pullRequests / max) * 100}%` }}
+            />
+            <span
+              className={cn(
+                "block min-h-[0.2em] transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)",
+                index === slots.length - 1 ? "bg-(--brand-yellow)" : "bg-(--brand-ink)",
+              )}
+              style={{ height: `${(slot.commits / max) * 100}%` }}
+            />
+          </div>
         ))}
       </div>
     </TvBlock>
@@ -632,7 +632,7 @@ export function GithubView({
                   >
                     <MoversBlock title={t("tvRising")} rows={up} tone="yellow" />
                     <MoversBlock title={t("tvFalling")} rows={down} tone="ink" />
-                    {!portrait && <VolumeBlock projects={data.projects} />}
+                    {!portrait && <VolumeBlock pulse={pulse} />}
                   </aside>
                 </div>
                 <ViewProgress slot={slot} now={now} />

@@ -141,16 +141,16 @@ function SponsorsView({
           // instead of small ones stranded in the middle of a 4K wall.
           <ul
             ref={ref}
-            className="grid min-h-0 flex-1 gap-[1.25em]"
-            style={{
-              gridTemplateColumns: `repeat(${Math.min(columns, sponsors.length)}, minmax(0, 1fr))`,
-              gridAutoRows: "minmax(0, 1fr)",
-            }}
+            className="flex min-h-0 flex-1 flex-wrap content-center justify-center gap-[1.25em]"
           >
             {sponsors.map((sponsor) => (
               <li
                 key={sponsor.enterpriseId}
-                className="bg-(--brand-cream) border-(--brand-ink) flex items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
+                style={{
+                  flexBasis: `calc((100% - ${(columns - 1) * 1.25}em) / ${columns})`,
+                  maxWidth: "34em",
+                }}
+                className="bg-(--brand-cream) border-(--brand-ink) flex aspect-3/2 items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
               >
                 <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
               </li>

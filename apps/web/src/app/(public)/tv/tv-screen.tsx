@@ -87,33 +87,22 @@ export function TvHeader({
   title,
   icon: Icon,
   eventName,
-  compact = false,
   children,
 }: {
   title?: string;
   icon?: PhosphorIcon;
   eventName?: string | null;
-  /** Rooms fit their dense card grid with a slightly shorter version of the
-   * same bar; the information and hierarchy never change between modes. */
-  compact?: boolean;
   /** Extra blocks between the title and the clock, e.g. the hacking countdown. */
   children?: React.ReactNode;
 }) {
   return (
     <header
       className={cn(
-        "flex shrink-0 items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)",
-        compact ? "text-[0.85em]" : "",
+        // One fixed height so the bar never jumps when the mode changes.
+        "flex h-[6em] shrink-0 items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)",
       )}
     >
-      <div
-        className={cn(
-          TV_TONE.ink,
-          "flex min-w-0 flex-1 items-center gap-[1em]",
-          "px-[1.5em]",
-          compact ? "py-[0.7em]" : "py-[1.1em]",
-        )}
-      >
+      <div className={cn(TV_TONE.ink, "flex min-w-0 flex-1 items-center gap-[1em]", "px-[1.5em]")}>
         <EventLockup className="h-[3.4em] shrink-0" />
         <TvMark />
         <span className="sr-only">{eventName}</span>
