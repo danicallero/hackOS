@@ -62,8 +62,9 @@ test("reviews the full timeline and awards certified hours without changing meas
           issuerName: "GPUL",
         },
       };
-    if (path === "/api/users/7/certificate-evidence")
+    if (path === "/api/users/7/certificate-evidence" || path === "/api/presence/timeline/7")
       body = {
+        person: { name: "Ada", surname: "Lovelace" },
         certaintyWindowMinutes: 720,
         activities: [],
         conflicts: [],
@@ -126,8 +127,9 @@ test("reviews the full timeline and awards certified hours without changing meas
   await page.getByRole("button", { name: webEn.filtersLabel }).click();
   await page.getByRole("menuitem", { name: webEn.certificateUniversity }).click();
   await page.getByRole("menuitemradio", { name: "Universidade da Coruña" }).click();
-  await expect(page.getByRole("button", { name: /^Grace Hopper/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Ada Lovelace/ }).click();
+  await expect(page.getByRole("link", { name: /^Grace Hopper/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Ada Lovelace/ }).click();
+  await expect(page).toHaveURL(/\/users\/7\?tab=attendance$/);
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
   await expect(page.getByText("Midnight workshop", { exact: true })).toBeVisible();
   await page.screenshot({
@@ -157,7 +159,8 @@ test("reviews the full timeline and awards certified hours without changing meas
     fullPage: true,
     animations: "disabled",
   });
-  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /^Grace Hopper/ })).toHaveCount(0);
   const request = page.waitForRequest((r) =>
     r.url().includes("/api/certificates/participants/export.csv"),
   );

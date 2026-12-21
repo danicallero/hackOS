@@ -50,7 +50,7 @@ The hours policy above is shared. Each certificate type then adds its own requir
 | `exemptRoleIds` | Holders of these roles (for example organizers) skip the hours policy, the event-end wait and the presentation. An exempt person's stated hours are their award, else the policy's `awardHours`, else measured hours; **Attendance hours** with none of them answers `certificate_hours_not_met`. |
 
 Staff can skip the event-end and presentation requirements for one person by issuing from the
-dialog with an override reason (audited as usual). `availableCertificateTypes` returns each type's
+issue panel with an override reason (audited as usual). `availableCertificateTypes` returns each type's
 `availability` (the reason, or `null`) so the profile shows why a type is not downloadable yet.
 Accepted spot cannot take any of these (database check). Moving the presentation switch from the
 global policy to the type is a delta from the first version: the migration turns it into
@@ -192,7 +192,7 @@ Accounts can hold separate certificates for different talks.
 The settings register (`GET /api/certificates/issued`) defaults to guests.
 Search by recipient name, certificate type, talk/activity or verification code,
 filter valid/revoked documents, download the stored copy, and revoke
-with a reason. Guest documents remain here after the issuance dialog closes;
+with a reason. Guest documents remain here after the issue panel closes;
 they need no account to be found or downloaded again. Revoked records stay
 searchable while all PDF access returns 409. Attendance-award changes affect
 attendance-policy documents only, preserving unrelated speaker/staff documents.
@@ -254,8 +254,13 @@ tab): choose a language and press **Download** on a type's row, which issues the
 document the first time and always returns the same stored copy. Staff with
 `presence:manage` get the same rows for a person, plus a row menu (verify, revoke),
 their other documents (other languages, talks, revoked) and the certified-hours
-review. In the attendance review the evidence timeline and this panel sit side by
-side; the roster opens on pending reviews, or on attendees when none are waiting.
+review. The attendance review roster opens on pending reviews, or on attendees
+when none are waiting; each row opens the person's record on its Attendance view,
+where the evidence timeline sits above this panel (`presence:manage` alone reads
+the timeline through `GET /api/users/:id/certificate-evidence`). The roster keeps
+its search, filters, sort and page for the session, so returning continues the
+review where it was left.
+Issuing a certificate and editing a certificate type open as side panels.
 Event settings → Certificates is split into Issued certificates (default), Certificate
 types and Policy.
 Mobile screens are not built yet.

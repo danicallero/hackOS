@@ -693,7 +693,7 @@ suite alone.
   offline scanner components.
 - `packages/shared/locales/{en,es,gl}/{mobile,web}.json` plus legal copy in
   `apps/web/src/components/legal/{privacy-copy,terms-copy}.ts`.
-- `apps/web/src/app/(app)/users/review-fixtures-dialog.tsx`: admin-only
+- `apps/web/src/app/(app)/users/review-accounts/page.tsx`: admin-only
   generation and safe usage-status control; operating instructions are in
   `docs/reviewer-fixtures.md`.
 - `docs/{audits/implementation-notes,mobile,mobile-release,background-workers,api-reference,README}.md`.

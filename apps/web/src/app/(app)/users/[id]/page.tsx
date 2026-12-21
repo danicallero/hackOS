@@ -44,12 +44,13 @@ import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { apiAssetUrl } from "@/lib/directory";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
-import { useCan } from "@/lib/session";
+import { useCan, useSessionContext } from "@/lib/session";
 import { showErrorToast } from "@/lib/toast";
 import type { UserCard, UserDetail } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { ApplicationTab } from "./application-tab";
 import { useBadgeActions, usePersonAccreditation } from "./badge-actions";
+import { CertificateEvidence, useCertificateEvidence } from "./certificate-evidence";
 import { useChangeEmail } from "./change-email";
 import { LogsTab } from "./logs-tab";
 import { MealPlanSection } from "./meal-plan-section";
@@ -79,9 +80,15 @@ export default function UserProfilePage() {
   const userId = Number(useParams<{ id: string }>().id);
   const canRead = useCan(CAPABILITIES.USERS_READ);
   const canScanActivity = useCan(CAPABILITIES.ACTIVITY_SCAN);
+  const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
   const accreditation = usePersonAccreditation(userId);
   if (canRead) return <FullRecord userId={userId} accreditation={accreditation} />;
-  if (accreditation.canAccredit || canScanActivity || accreditation.canReadPresence)
+  if (
+    accreditation.canAccredit ||
+    canScanActivity ||
+    accreditation.canReadPresence ||
+    canCertificates
+  )
     return (
       <DeskRecord
         userId={userId}
@@ -130,20 +137,27 @@ function personBackdrop(userId: number, image: string | null | undefined) {
   };
 }
 
+/** #1083: the certificates view opens each person here, next to their presence evidence. */
 function AttendanceView({ userId, user }: { userId: number; user?: UserDetail }) {
   const { t } = useLocale();
+  const { canAny } = useSessionContext();
   const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
+  const canReadPresence = canAny(CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS);
   return (
     <>
       {user && <QrTab user={user} />}
       {user?.isSponsorRep && <MealPlanSection userId={userId} />}
-      <PresenceSection userId={userId} />
+      {canCertificates && !canReadPresence ? (
+        <CertificateEvidence userId={userId} />
+      ) : (
+        <PresenceSection userId={userId} />
+      )}
       {user && (
         <PageSection prominent title={t("activityPasses")}>
           <PhysicalActivity userId={userId} embedded />
         </PageSection>
       )}
-      {user && canCertificates ? <CertificatesPanel staffUserId={userId} /> : null}
+      {canCertificates && <CertificatesPanel staffUserId={userId} />}
     </>
   );
 }
@@ -375,6 +389,12 @@ function DeskRecord({
 }) {
   const { t } = useLocale();
   const { card: lookup, timeline } = accreditation;
+  const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
+  const readsAttendance = accreditation.canReadPresence || canCertificates;
+  const evidence = useCertificateEvidence(
+    userId,
+    canCertificates && !accreditation.canReadPresence,
+  );
   const desk = useServerResource(
     ["users", "card", userId],
     (signal) => api.get<UserCard>(`/api/users/${userId}/card`, { signal }),
@@ -401,7 +421,7 @@ function DeskRecord({
       action: { label: t("retry"), onClick: reloadLookup },
     });
   }, [lookupError, reloadLookup, t]);
-  const person = desk.data ?? lookup.data ?? timeline.data?.person;
+  const person = desk.data ?? lookup.data ?? timeline.data?.person ?? evidence.data?.person;
   const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
 
   if (desk.error && isNotFoundError(desk.error))
@@ -490,9 +510,9 @@ function DeskRecord({
         />
       }
       // Without presence there is nothing else to read, so the properties take the main column.
-      aside={accreditation.canReadPresence ? properties : undefined}
+      aside={readsAttendance ? properties : undefined}
     >
-      {accreditation.canReadPresence ? <AttendanceView userId={userId} /> : properties}
+      {readsAttendance ? <AttendanceView userId={userId} /> : properties}
       {badge.dialogs}
     </RecordLayout>
   );

@@ -19,7 +19,7 @@ import { PresenceSection } from "./users/[id]/presence-tab";
 import { ProfileHeader } from "./users/[id]/profile-header";
 import { QrTab } from "./users/[id]/qr-tab";
 import { InvitationsScreen } from "./users/invitations-tab";
-import { ReviewFixturesDialog } from "./users/review-fixtures-dialog";
+import ReviewAccountsPage from "./users/review-accounts/page";
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
@@ -165,11 +165,7 @@ describe("settled requests across screen remounts (#1503)", () => {
       ["/api/invites/enterprise-options"],
       "inviteUser",
     ],
-    [
-      "review fixtures",
-      () => <ReviewFixturesDialog open onOpenChange={noop} />,
-      ["/api/admin/review-fixtures"],
-    ],
+    ["review accounts", () => <ReviewAccountsPage />, ["/api/admin/review-fixtures"]],
     ["grant rule editor", () => <GrantRulesPanel />, ["/api/role-grant-rules", "/api/enterprises"]],
     [
       "help request form",

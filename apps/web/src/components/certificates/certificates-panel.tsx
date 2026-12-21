@@ -42,7 +42,7 @@ import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { IssueCertificateDialog } from "./issue-certificate-dialog";
+import { IssueCertificatePanel } from "./issue-certificate-panel";
 
 /**
  * #1083: one row per certificate type. Download issues the document the first
@@ -186,7 +186,7 @@ export function CertificatesPanel({
                 {t("certificatePersonEvidenceCsv")}
               </Button>
             )}
-            <IssueCertificateDialog userId={staffUserId} onIssued={() => void load()} />
+            <IssueCertificatePanel userId={staffUserId} onIssued={() => void load()} />
           </div>
         )}
       </div>

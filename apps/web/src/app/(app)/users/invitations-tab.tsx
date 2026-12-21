@@ -7,7 +7,6 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimpl
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
@@ -61,6 +60,7 @@ const STATUS_LABEL_KEY = {
 } as const;
 
 const labelOf = (row: Record) => row.email ?? row.url ?? "";
+const rowKey = (row: Record) => `${row.source}:${row.id}`;
 
 function statusLabel(status: InvitationStatus, t: Translate): string {
   return t(STATUS_LABEL_KEY[status]);
@@ -84,6 +84,8 @@ export function InvitationsScreen({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Record | null>(null);
   const [expiring, setExpiring] = useState(false);
+  // Withdrawing cannot be undone, so it asks first, inside the panel rather than over it.
+  const [confirmingExpire, setConfirmingExpire] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
 
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
@@ -213,6 +215,7 @@ export function InvitationsScreen({
         await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
       setSelected(null);
+      setConfirmingExpire(null);
       reload();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotWithdrawLink")), t("toastWithdrawInvite"));
@@ -346,7 +349,7 @@ export function InvitationsScreen({
         data={shown?.items ?? []}
         sort={sort}
         onSortChange={changeSort}
-        getRowId={(row) => `${row.source}:${row.id}`}
+        getRowId={rowKey}
         onRowClick={setSelected}
         skeletonMeta
         loading={loading && shown === null}
@@ -361,12 +364,36 @@ export function InvitationsScreen({
       />
       <SidePanelEditor
         open={selected !== null}
-        onOpenChange={(open) => !open && setSelected(null)}
+        onOpenChange={(open) => {
+          if (open || expiring) return;
+          setSelected(null);
+          setConfirmingExpire(null);
+        }}
         icon={selected?.source === "email" ? EnvelopeSimpleIcon : LinkIcon}
         title={selected?.source === "email" ? labelOf(selected) : t("inviteLink")}
         className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
         footer={
-          selected ? (
+          selected && confirmingExpire === rowKey(selected) ? (
+            <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              <div className="min-w-0 flex-1 basis-60 text-sm" role="alert">
+                <p className="font-medium">{t("withdrawLinkTitle")}</p>
+                <p className="text-muted-foreground text-pretty">{t("withdrawLinkDesc")}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  autoFocus
+                  disabled={expiring}
+                  onClick={() => setConfirmingExpire(null)}
+                >
+                  {t("cancel")}
+                </Button>
+                <Button variant="destructive" loading={expiring} onClick={() => void expire()}>
+                  {t("expire")}
+                </Button>
+              </div>
+            </div>
+          ) : selected ? (
             <div className="flex flex-wrap gap-2">
               {selected.source === "email" && selected.status === "active" && selected.token && (
                 <Button
@@ -389,20 +416,9 @@ export function InvitationsScreen({
                 </Button>
               )}
               {selected.status === "active" && (
-                <AlertModal
-                  trigger={
-                    <Button variant="destructive">
-                      <ProhibitIcon className="size-4" aria-hidden="true" /> {t("expire")}
-                    </Button>
-                  }
-                  title={t("withdrawLinkTitle")}
-                  description={t("withdrawLinkDesc")}
-                  cancelLabel={t("cancel")}
-                  confirmLabel={t("expire")}
-                  destructive
-                  pending={expiring}
-                  onConfirm={() => void expire()}
-                />
+                <Button variant="destructive" onClick={() => setConfirmingExpire(rowKey(selected))}>
+                  <ProhibitIcon className="size-4" aria-hidden="true" /> {t("expire")}
+                </Button>
               )}
             </div>
           ) : undefined
