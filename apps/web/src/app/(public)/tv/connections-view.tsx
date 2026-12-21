@@ -8,9 +8,11 @@ import type { PublicAnnouncement, PublicEvent } from "@/components/public/public
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useLocale } from "@/lib/i18n";
 import { DEFAULT_LIVE_CONFIG, getTvConnections } from "@/lib/tv";
-import { ConnectionsGraph } from "./connections-graph";
+import { ConnectionsGraph, STEP_MS } from "./connections-graph";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { CountdownHeader } from "./live-screen";
+import { RotationProgress } from "./rotation-progress";
+import { compactNumber, TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
 /** Poll window; each cycle waits a random time inside it so screens drift apart. */
@@ -74,12 +76,19 @@ export function useTvConnections(invalidation = 0) {
 }
 
 /** The graph itself with its accessible label, for any block that has a box for it. */
-export function ConnectionsCanvas({ data }: { data: TvConnectionsResponse }) {
+export function ConnectionsCanvas({
+  data,
+  onStep,
+}: {
+  data: TvConnectionsResponse;
+  onStep?: Parameters<typeof ConnectionsGraph>[0]["onStep"];
+}) {
   const { t } = useLocale();
   return (
     <ConnectionsGraph
       nodes={data.nodes}
       edges={data.edges}
+      onStep={onStep}
       label={t("connectionsGraphLabel", {
         people: data.totals.people,
         companies: data.totals.companies,
@@ -89,8 +98,45 @@ export function ConnectionsCanvas({ data }: { data: TvConnectionsResponse }) {
   );
 }
 
+/** What the marks mean and how many of each there are: the graph itself carries no text. */
+function Legend({ totals }: { totals: TvConnectionsResponse["totals"] }) {
+  const { t } = useLocale();
+  const rows = [
+    [
+      <span key="p" className="size-[0.9em] rounded-full bg-(--brand-blue)" />,
+      t("connectionsTotalPeople"),
+      totals.people,
+    ],
+    [
+      <span
+        key="c"
+        className="h-[0.9em] w-[1.5em] border-[0.14em] border-(--brand-ink) bg-(--brand-cream)"
+      />,
+      t("connectionsTotalCompanies"),
+      totals.companies,
+    ],
+    [
+      <span key="l" className="h-[0.18em] w-[1.5em] bg-(--brand-blue)" />,
+      t("connectionsTotalLinks"),
+      totals.connections,
+    ],
+  ] as const;
+  return (
+    <ul className="absolute bottom-[1.5em] left-[1.5em] flex gap-[2em] border-[0.14em] border-(--brand-ink) bg-(--brand-cream) px-[1.2em] py-[0.7em] text-(--brand-ink)">
+      {rows.map(([swatch, label, value]) => (
+        <li key={label} className="flex items-center gap-[0.6em] text-[1.5em] font-semibold">
+          {swatch}
+          <span>{label}</span>
+          <span className="font-display font-bold">{compactNumber(value)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * Full-screen attendee/company connections graph (#934, #935).
+ * Full-screen attendee/company connections graph (#934, #935): the graph owns the
+ * screen, with a legend for what the marks are and a strip for the tour's turn.
  */
 export function ConnectionsView({
   event,
@@ -99,60 +145,82 @@ export function ConnectionsView({
 }: {
   event: PublicEvent;
   invalidation?: number;
-  /** Active integrated announcement, shown as a bottom-right popup over the graph. */
+  /** Active integrated announcement, shown as a bottom-right plate over the graph. */
   announcement?: PublicAnnouncement;
 }) {
   const { t } = useLocale();
   const { data, failed } = useTvConnections(invalidation);
-
+  const [focus, setFocus] = useState({ slot: 0, rotates: false });
+  const onStep = useCallback(
+    (next: { slot: number; rotates: boolean }) =>
+      setFocus((current) =>
+        current.slot === next.slot && current.rotates === next.rotates ? current : next,
+      ),
+    [],
+  );
   const empty = data !== null && data.nodes.length === 0;
 
   return (
-    // Always the dark wall look: this view paints its own flat canvas, header included.
-    <TvScreen className="dark bg-background text-foreground">
-      {() => (
-        <>
-          <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name}>
-            <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
-          </TvHeader>
-          <TvBody className="relative gap-[1em] p-[1.5em]">
+    <TvScreen>
+      <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
+      <TvBody className="p-0">
+        <TvBlock
+          tone="ink"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="relative min-h-0 flex-1">
             {!data ? (
               failed ? (
                 <TvEmpty text={t("connectionsUnavailable")} />
               ) : (
-                <div className="grid flex-1 place-items-center" role="status" aria-busy="true">
+                <div className="grid size-full place-items-center" role="status" aria-busy="true">
                   <Spinner className="size-10" />
                   <span className="sr-only">{t("loadingTvDisplay")}</span>
                 </div>
               )
             ) : empty ? (
-              <TvEmpty text={t("connectionsEmpty")} />
+              <div className="grid size-full place-content-center justify-items-center gap-[1.2em] text-center text-(--brand-cream)">
+                <UsersThreeIcon
+                  aria-hidden="true"
+                  weight="duotone"
+                  className="size-[8em] text-(--brand-blue)"
+                />
+                <p className="font-display text-[3.4em] leading-[1.1] font-bold">
+                  {t("connectionsEmpty")}
+                </p>
+              </div>
             ) : (
               <>
-                <div className="min-h-0 flex-1">
-                  <ConnectionsCanvas data={data} />
-                </div>
-                {(data.truncated || failed) && (
-                  <p className="text-muted-foreground text-[1.1em]">
-                    {failed ? t("tvReconnecting") : t("connectionsTruncated")}
-                  </p>
-                )}
+                <ConnectionsCanvas data={data} onStep={onStep} />
+                <Legend totals={data.totals} />
               </>
             )}
-            {/* A popup, not a band: the graph owns the whole screen, so the
-                notice floats over its bottom-right corner on an opaque plate. */}
+            {failed && data && (
+              <p className="absolute top-[1em] right-[1.5em] text-[1.1em] text-(--brand-cream)">
+                {t("tvReconnecting")}
+              </p>
+            )}
             {announcement && (
               <div
                 data-testid="connections-announcement"
                 role="status"
-                className="bg-background absolute right-[1.5em] bottom-[1.5em] z-raised w-[26em] max-w-[45%] rounded-[0.6em] shadow-[0_0.4em_1.6em_rgba(0,0,0,0.6)]"
+                className="z-raised absolute right-[1.5em] bottom-[1.5em] w-[26em] max-w-[45%] border-[0.14em] border-(--brand-ink) bg-(--brand-cream) text-(--brand-ink)"
               >
                 <EmbeddedAnnouncement announcement={announcement} compact />
               </div>
             )}
-          </TvBody>
-        </>
-      )}
+          </div>
+          {focus.rotates && (
+            <RotationProgress
+              slot={focus.slot}
+              periodMs={STEP_MS}
+              className="h-[0.35em] shrink-0 bg-(--brand-cream)/15"
+            />
+          )}
+        </TvBlock>
+      </TvBody>
     </TvScreen>
   );
 }

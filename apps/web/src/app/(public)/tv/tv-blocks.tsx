@@ -1,6 +1,7 @@
 "use client";
 
 import type { TvPulse } from "@hackos/shared/tv-pulse";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ export function useTvPulse(invalidation = 0): TvPulse | null {
     let cancelled = false;
     const load = () =>
       api
-        .get<TvPulse>("/api/tv/pulse")
+        .get<TvPulse>("/api/tv/pulse", { credentials: "omit" })
         .then((next) => !cancelled && setPulse(next))
         .catch(() => undefined);
     void load();
@@ -75,19 +76,40 @@ export function TvLabel({
 export function TvBlock({
   tone = "cream",
   className,
+  stagger,
   children,
 }: {
   tone?: TvTone;
   className?: string;
+  /** Position in the entrance sequence of a view; blocks without one just arrive with the view. */
+  stagger?: number;
   children: React.ReactNode;
 }) {
-  return <section className={cn(TV_TONE[tone], "min-w-0", className)}>{children}</section>;
+  return (
+    <section
+      className={cn(TV_TONE[tone], "min-w-0", className)}
+      data-stagger={stagger === undefined ? undefined : ""}
+      style={stagger === undefined ? undefined : ({ "--i": stagger } as React.CSSProperties)}
+    >
+      {children}
+    </section>
+  );
 }
 
 /** The single divider weight every screen uses. */
 export const TV_RULE = "border-(--brand-ink)";
 
 /** Thousands grouped for a wall: 12400 → 12.4k, so the figure stays one glance wide. */
+/** A Phosphor mark standing in for a word, with the word kept for screen readers. */
+export function TvMarkIcon({ icon: Icon, label }: { icon: PhosphorIcon; label: string }) {
+  return (
+    <>
+      <Icon className="size-[2.2em]" weight="bold" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
 export function compactNumber(value: number): string {
   if (value >= 10_000) return `${Math.round(value / 100) / 10}k`;
   return String(value);
@@ -149,8 +171,10 @@ export function KpiTile({
   value,
   series,
   className,
+  stagger,
 }: {
   tone: TvTone;
+  stagger?: number;
   label: string;
   value: number;
   series: number[];
@@ -159,6 +183,7 @@ export function KpiTile({
   return (
     <TvBlock
       tone={tone}
+      stagger={stagger}
       className={cn(
         "relative flex min-h-[11em] flex-col overflow-hidden px-[1.5em] py-[1em]",
         className,
@@ -271,7 +296,7 @@ export function useTvGithub(invalidation = 0): GithubActivity | null {
     let cancelled = false;
     const load = () =>
       api
-        .get<GithubActivity>("/api/tv/github")
+        .get<GithubActivity>("/api/tv/github", { credentials: "omit" })
         .then((next) => !cancelled && setData(next))
         .catch(() => undefined);
     void load();

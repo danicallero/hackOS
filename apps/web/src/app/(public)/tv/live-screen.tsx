@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   PublicAnnouncement,
   PublicEvent,
@@ -8,7 +8,6 @@ import type {
 } from "@/components/public/public-types";
 import { EventPhaseDisplay, EventTimer, useEventPhase } from "@/components/public/timer";
 import { useNow } from "@/hooks/use-now";
-import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { type LiveScreenConfig, resolveTimer, type TvVenueConfig, upcomingWindow } from "@/lib/tv";
@@ -16,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { ConnectionsCanvas, useTvConnections } from "./connections-view";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { MarqueeText } from "./marquee-text";
+import { RotationProgress } from "./rotation-progress";
 import { SponsorMark } from "./sponsor-mark";
 import {
   KpiTile,
@@ -29,6 +29,7 @@ import {
   useTvPulse,
 } from "./tv-blocks";
 import { TvHeader, TvScreen } from "./tv-screen";
+import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
 
 export { EmbeddedAnnouncement };
@@ -96,8 +97,18 @@ export function ScheduleBlock({
     [schedule, now, visible],
   );
 
-  const format = useMemo(
-    () => eventDateFormat(language, "weekdayClock24", timezone),
+  const timeFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(language, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: timezone,
+      }),
+    [language, timezone],
+  );
+  const dayFormat = useMemo(
+    () => new Intl.DateTimeFormat(language, { weekday: "short", timeZone: timezone }),
     [language, timezone],
   );
 
@@ -121,49 +132,57 @@ export function ScheduleBlock({
             {ordered.map((item, index) => {
               const done = firstUpcomingIndex === -1 || index < firstUpcomingIndex;
               const isNext = index === firstUpcomingIndex;
+              const startsAt = new Date(item.startsAt);
+              const day = dayFormat.format(startsAt);
               return (
                 <li
                   key={item.id}
                   style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
                   className={cn(
-                    "border-(--brand-ink)/20 flex items-center gap-[1em] border-b px-[0.6em] transition-opacity duration-(--motion-base)",
+                    "border-(--brand-ink)/15 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[0.9em] border-b pr-[0.4em] pl-[0.9em] transition-opacity duration-(--motion-base)",
+                    isNext && "shadow-[inset_0.4em_0_0_var(--brand-red)]",
                     done && "opacity-30",
-                    // What's happening next is the one row anyone is looking
-                    // for: it gets the accent, everything else stays quiet.
-                    isNext && `${TV_TONE.yellow} border-(--brand-ink) border-[0.14em]`,
                   )}
                 >
-                  {/* Sized by its own content, never a fixed box: a clipped
-                      or scrolling clock is worse than a slightly wider column. */}
                   <time
                     dateTime={item.startsAt}
                     className={cn(
-                      large
-                        ? "min-w-[9em] shrink-0 whitespace-nowrap text-[1.9em] tabular-nums"
-                        : "shrink-0 whitespace-nowrap text-[1.25em] tabular-nums",
-                      isNext ? "font-bold" : "opacity-70",
+                      "flex flex-col items-start leading-none whitespace-nowrap tabular-nums",
+                      large ? "w-[5em]" : "w-[4.2em]",
                     )}
                   >
-                    {format.format(new Date(item.startsAt))}
-                  </time>
-                  <span
-                    className={cn(
-                      large ? "min-w-0 flex-1 text-[2.4em]" : "min-w-0 flex-1 text-[1.4em]",
-                      isNext ? "font-semibold" : "font-medium",
-                    )}
-                  >
-                    <MarqueeText text={item.title} />
-                  </span>
-                  {item.location && (
                     <span
                       className={cn(
-                        "shrink-0 opacity-70",
-                        large ? "max-w-[12em] text-[1.6em]" : "max-w-[10em] text-[1.1em]",
+                        "font-display font-bold",
+                        large ? "text-[2.4em]" : "text-[1.5em]",
                       )}
                     >
-                      <MarqueeText text={item.location} />
+                      {timeFormat.format(startsAt)}
                     </span>
-                  )}
+                    <span
+                      className={cn(
+                        "mt-[0.3em] tracking-[0.08em] uppercase opacity-70",
+                        large ? "text-[1.1em]" : "text-[0.8em]",
+                      )}
+                    >
+                      {day}
+                    </span>
+                  </time>
+                  <div className="flex min-w-0 flex-col">
+                    <span
+                      className={cn(
+                        "font-display min-w-0 leading-[1.15] font-bold",
+                        large ? "text-[2.4em]" : "text-[1.4em]",
+                      )}
+                    >
+                      <MarqueeText text={item.title} />
+                    </span>
+                    {item.location && (
+                      <span className={cn("opacity-70", large ? "text-[1.4em]" : "text-[0.95em]")}>
+                        <MarqueeText text={item.location} />
+                      </span>
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -275,7 +294,13 @@ const TICKER_ITEM_EM = 13;
 const TICKER_MIN_ITEMS = 12;
 
 /** Sponsor logos on an ink strip, all drawn solid white, passing continuously. */
-function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
+export function SponsorStrip({
+  sponsors,
+  compact = false,
+}: {
+  sponsors: PublicSponsor[];
+  compact?: boolean;
+}) {
   const { t } = useLocale();
   if (sponsors.length === 0) return null;
   const repeats = Math.max(1, Math.ceil(TICKER_MIN_ITEMS / sponsors.length));
@@ -288,7 +313,10 @@ function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
       <li
         key={`${key}-${suffix}`}
         aria-hidden={suffix === "b" ? true : undefined}
-        className="flex h-[3.2em] w-[10em] shrink-0 items-center justify-center"
+        className={cn(
+          "flex shrink-0 items-center justify-center",
+          compact ? "h-[2.2em] w-[7em]" : "h-[3.2em] w-[10em]",
+        )}
       >
         <SponsorMark
           sponsor={sponsor}
@@ -306,7 +334,12 @@ function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
       >
         {t("sponsors")}
       </h2>
-      <div className="relative flex min-w-0 flex-1 items-center overflow-hidden py-[0.9em]">
+      <div
+        className={cn(
+          "relative flex min-w-0 flex-1 items-center overflow-hidden",
+          compact ? "py-[0.5em]" : "py-[0.9em]",
+        )}
+      >
         <ul
           className="flex w-max gap-[3em] px-[1.5em] motion-safe:animate-[tv-ticker_1s_linear_infinite]"
           style={{ animationDuration: `${seconds}s` }}
@@ -319,7 +352,7 @@ function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
   );
 }
 
-function WifiBlock({
+export function WifiBlock({
   venue,
   showPassword,
 }: {
@@ -330,32 +363,86 @@ function WifiBlock({
   if (!wifi) return null;
   return (
     <div
-      className={cn(TV_TONE.ink, "flex shrink-0 items-stretch gap-[1.5em] px-[1.8em] py-[0.7em]")}
+      className={cn(TV_TONE.ink, "flex shrink-0 items-stretch gap-[1.2em] px-[1.4em] py-[0.4em]")}
     >
       {/* Network on top, password below, the join code in the corner: the
           credentials are the one thing every attendee needs from the wall. */}
       <div className="flex min-w-0 flex-col justify-between gap-[0.4em]">
-        <p className="text-[1.75em] font-bold whitespace-nowrap">{wifi.ssid}</p>
+        <p className="text-[1.3em] font-bold whitespace-nowrap">{wifi.ssid}</p>
         {showPassword && wifi.password && (
-          <p className="font-mono text-[1.75em] font-bold whitespace-nowrap">{wifi.password}</p>
+          <p className="font-mono text-[1.3em] font-bold whitespace-nowrap">{wifi.password}</p>
         )}
       </div>
-      <WifiQr wifi={wifi} size="6em" className="shrink-0 self-end p-[0.4em]" />
+      <WifiQr wifi={wifi} size="4.2em" className="shrink-0 self-end p-[0.3em]" />
     </div>
   );
 }
 
-/** The graph in a dark block of its own: it paints a flat canvas whatever the theme. */
-function GraphPanel({ invalidation }: { invalidation: number }) {
+const STAGE_MS = 14_000;
+
+/**
+ * The live wall's changing middle: the graph and the pulse take turns on the
+ * wall clock while the KPIs, the side column and the footer stay put, so the screen keeps moving
+ * without ever losing its anchors. Views with no data are skipped.
+ */
+function LiveStage({ invalidation, pulse }: { invalidation: number; pulse: React.ReactNode }) {
   const { data } = useTvConnections(invalidation);
-  if (!data || data.nodes.length === 0) return null;
+  const views = useMemo(() => {
+    const list: Array<{ id: string; tone: "ink" | "cream"; body: React.ReactNode }> = [];
+    if (data && data.nodes.length > 0)
+      list.push({ id: "graph", tone: "ink", body: <ConnectionsCanvas data={data} /> });
+    list.push({ id: "pulse", tone: "cream", body: pulse });
+    return list;
+  }, [data, pulse]);
+  const [slot, setSlot] = useState(() => Math.floor(Date.now() / STAGE_MS));
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setSlot(Math.floor(Date.now() / STAGE_MS)),
+      STAGE_MS - (Date.now() % STAGE_MS),
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+  const view = views[slot % views.length];
   return (
-    <TvBlock
-      tone="ink"
-      className="dark relative min-h-0 flex-[3] overflow-hidden border-b-[0.14em] border-(--brand-ink)"
-    >
-      <ConnectionsCanvas data={data} />
-    </TvBlock>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ViewTransition viewKey={view.id}>
+        <TvBlock tone={view.tone} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {view.body}
+        </TvBlock>
+      </ViewTransition>
+      {views.length > 1 && <RotationProgress slot={slot} periodMs={STAGE_MS} />}
+    </div>
+  );
+}
+
+/** The programme under the same ink heading the project ranking uses, so the column reads as one. */
+export function ScheduleColumn({
+  schedule,
+  visible,
+  timezone,
+  stagger,
+}: {
+  schedule: PublicScheduleItem[];
+  visible: number;
+  timezone: string;
+  stagger?: number;
+}) {
+  const { t } = useLocale();
+  return (
+    <>
+      <TvBlock tone="ink" stagger={stagger} className="shrink-0 px-[1.5em] py-[0.7em]">
+        <h2 className="font-display text-[1.75em] font-bold">{t("schedule")}</h2>
+      </TvBlock>
+      <TvBlock tone="cream" className="flex min-h-0 flex-[1.3] flex-col px-[1.5em] py-[0.5em]">
+        <ScheduleBlock
+          schedule={schedule}
+          visible={visible}
+          timezone={timezone}
+          grow
+          showHeading={false}
+        />
+      </TvBlock>
+    </>
   );
 }
 
@@ -406,6 +493,7 @@ export function LiveScreen({
               >
                 <KpiTile
                   tone="blue"
+                  stagger={0}
                   label={t("githubCommits")}
                   value={totals.commits}
                   series={seriesOf(buckets, "commits")}
@@ -413,6 +501,7 @@ export function LiveScreen({
                 />
                 <KpiTile
                   tone="red"
+                  stagger={1}
                   label={t("githubPullRequests")}
                   value={totals.pullRequests}
                   series={seriesOf(buckets, "pullRequests")}
@@ -420,6 +509,7 @@ export function LiveScreen({
                 />
                 <KpiTile
                   tone="ink"
+                  stagger={2}
                   label={t("tvMergedPullRequests")}
                   value={totals.merged}
                   series={seriesOf(buckets, "merged")}
@@ -427,14 +517,15 @@ export function LiveScreen({
                 />
                 <KpiTile
                   tone="cream"
+                  stagger={3}
                   label={t("tvActiveTeams")}
                   value={totals.activeTeams}
                   series={seriesOf(buckets, "projects")}
                 />
               </div>
-              <div className="flex min-h-0 flex-1 flex-col">
-                <GraphPanel invalidation={invalidation} />
-                <TvBlock tone="cream" className="min-h-[13em] flex-[1]">
+              <LiveStage
+                invalidation={invalidation}
+                pulse={
                   <PulseBlock
                     buckets={buckets}
                     title={t("tvPulseTitle")}
@@ -442,8 +533,8 @@ export function LiveScreen({
                     language={language}
                     timezone={event.timezone}
                   />
-                </TvBlock>
-              </div>
+                }
+              />
             </div>
             <aside
               className={cn(
@@ -452,10 +543,14 @@ export function LiveScreen({
                 rule,
               )}
             >
-              <TvBlock tone="ink" className="shrink-0 px-[1.5em] py-[0.7em]">
+              <TvBlock tone="ink" stagger={4} className="shrink-0 px-[1.5em] py-[0.7em]">
                 <h2 className="font-display text-[1.75em] font-bold">{t("tvTopProjects")}</h2>
               </TvBlock>
-              <TvBlock tone="cream" className={cn("min-h-0 flex-1 border-b-[0.14em]", rule)}>
+              <TvBlock
+                tone="cream"
+                stagger={5}
+                className={cn("min-h-0 flex-1 border-b-[0.14em]", rule)}
+              >
                 {github && github.projects.length > 0 ? (
                   <ProjectRanking rows={github.projects} limit={3} />
                 ) : (
@@ -463,14 +558,12 @@ export function LiveScreen({
                 )}
               </TvBlock>
               {config.schedule.show && (
-                <TvBlock tone="cream" className="flex min-h-0 flex-[1.3] flex-col p-[1.5em]">
-                  <ScheduleBlock
-                    schedule={schedule}
-                    visible={Math.min(config.schedule.upcoming, 3)}
-                    timezone={event.timezone}
-                    grow
-                  />
-                </TvBlock>
+                <ScheduleColumn
+                  schedule={schedule}
+                  visible={Math.min(config.schedule.upcoming, 3)}
+                  timezone={event.timezone}
+                  stagger={6}
+                />
               )}
               {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
             </aside>

@@ -19,7 +19,6 @@ import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
-import { fetchPublicAnnouncements } from "@/lib/public-content";
 import { getAllRoomViews, type RoomView } from "@/lib/queue";
 import {
   bestSponsorColumns,
@@ -42,6 +41,7 @@ import { RoomsView } from "./rooms-view";
 import { SponsorMark } from "./sponsor-mark";
 import { TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
+import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
 
 /** Matches the `gap-[1.25em]` on the sponsor wall at the 1x scale it is measured against. */
@@ -290,7 +290,9 @@ export function TvDisplay() {
           getAllRoomViews(),
           logisticsApi.publicSchedule(),
           api.get<{ items: PublicSponsor[] }>("/api/public/sponsors?kind=sponsor"),
-          fetchPublicAnnouncements<PublicAnnouncement>(),
+          api.get<{ items: PublicAnnouncement[] }>("/api/announcements/public", {
+            credentials: "omit",
+          }),
           getTvVenueConfig(),
         ]);
       // A slower older response must never overwrite the state obtained after
@@ -425,7 +427,16 @@ function TvView({
       );
     if (mode === "wifi")
       return <WifiView venue={data.venue} event={data.event} announcement={embeddedAnnouncement} />;
-    if (mode === "github") return <GithubView event={data.event} invalidation={invalidation} />;
+    if (mode === "github")
+      return (
+        <GithubView
+          event={data.event}
+          schedule={data.schedule}
+          sponsors={data.sponsors}
+          venue={data.venue}
+          invalidation={invalidation}
+        />
+      );
     if (mode === TV_CONNECTIONS_MODE)
       return (
         <ConnectionsView
@@ -441,11 +452,8 @@ function TvView({
     return null;
   })();
   return (
-    <div
-      key={mode}
-      className="h-dvh w-dvw motion-safe:animate-[tv-view-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]"
-    >
+    <ViewTransition viewKey={mode} className="h-dvh w-dvw">
       {screen}
-    </div>
+    </ViewTransition>
   );
 }

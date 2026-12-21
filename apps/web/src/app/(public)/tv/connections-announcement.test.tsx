@@ -55,7 +55,7 @@ describe("ConnectionsView announcement popup", () => {
     container.remove();
   });
 
-  it("renders no popup without an announcement", async () => {
+  it("renders no announcement block without one", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);

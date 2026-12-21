@@ -387,8 +387,13 @@ describe("label placement next to the dot", () => {
   it("sizes people strongly by degree and keeps every company bigger", () => {
     const leaf = nodeRadius(1, "person", 1);
     const hub = nodeRadius(30, "person", 1);
-    expect(hub / leaf).toBeGreaterThan(3);
-    expect(leaf).toBeLessThan(6);
+    expect(hub / leaf).toBeGreaterThan(1.5);
+    // Readable from across the room: no person is smaller than 8 px per unit, no company than 34.
+    expect(leaf).toBeGreaterThanOrEqual(8);
+    expect(nodeRadius(0, "company", 1)).toBeGreaterThanOrEqual(34);
+    // Sponsors grow with the people connected to them, inside fixed bounds.
+    expect(nodeRadius(300, "company", 1)).toBeGreaterThan(nodeRadius(10, "company", 1));
+    expect(nodeRadius(100_000, "company", 1)).toBeLessThanOrEqual(52);
     expect(nodeRadius(10_000, "person", 1)).toBeLessThan(nodeRadius(0, "company", 1));
     expect(nodeRadius(1, "person", 2)).toBeCloseTo(leaf * 2);
   });
@@ -409,7 +414,9 @@ describe("label placement next to the dot", () => {
   });
 
   it("grows company logos slower than the camera zoom", () => {
-    expect(apparentRadius(4, "company", 1, 4) / apparentRadius(4, "company", 1, 1)).toBeCloseTo(2);
+    expect(apparentRadius(4, "company", 1, 4) / apparentRadius(4, "company", 1, 1)).toBeCloseTo(
+      Math.SQRT2,
+    );
     expect(apparentRadius(4, "person", 1, 4) / apparentRadius(4, "person", 1, 1)).toBeCloseTo(4);
   });
 });

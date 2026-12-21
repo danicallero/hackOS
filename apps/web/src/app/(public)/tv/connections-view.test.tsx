@@ -79,11 +79,13 @@ describe("ConnectionsView", () => {
     expect(container.querySelector("[aria-busy=true]")).not.toBeNull();
   });
 
-  it("renders the graph without a stats row", async () => {
+  it("renders the graph beside the totals", async () => {
     getTvConnections.mockResolvedValue(snapshot());
     await render();
     expect(container.querySelector("[data-testid=graph]")?.getAttribute("data-nodes")).toBe("2");
     expect(container.querySelector("[data-testid=graph]")).not.toBeNull();
+    expect(container.textContent).toContain("connectionsTotalPeople");
+    expect(container.textContent).toContain("connectionsTotalLinks");
     expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
@@ -96,10 +98,10 @@ describe("ConnectionsView", () => {
     expect(container.querySelector("[data-testid=graph]")).toBeNull();
   });
 
-  it("notes truncated snapshots", async () => {
+  it("does not call out a truncated snapshot: the totals already say what exists", async () => {
     getTvConnections.mockResolvedValue(snapshot({ truncated: true }));
     await render();
-    expect(container.textContent).toContain("connectionsTruncated");
+    expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
   it("shows an error only when nothing was ever loaded", async () => {

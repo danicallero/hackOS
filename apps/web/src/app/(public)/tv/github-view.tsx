@@ -5,27 +5,29 @@ import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { useRef } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
-import type { PublicEvent } from "@/components/public/public-types";
+import type { PublicEvent, PublicSponsor } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
-import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
+import type { PublicScheduleItem } from "@/lib/logistics";
+import { DEFAULT_LIVE_CONFIG, type TvVenueConfig } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
 import { useFlipList } from "./flip-list";
-import { CountdownHeader } from "./live-screen";
+import { CountdownHeader, ScheduleColumn, SponsorStrip, WifiBlock } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import {
   type GithubChallenge,
   type GithubProject,
   type GithubRow,
-  MiniLine,
   TV_TONE,
   TvBlock,
+  TvMarkIcon,
   useTvGithub,
   useTvPulse,
 } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
+import { ViewTransition } from "./view-transition";
 
 const BOARD_MIN_ROWS = 4;
 const MAX_ROW_EM = "9em";
@@ -96,25 +98,6 @@ function Chip({ delta, className }: { delta: number; className?: string }) {
 }
 
 /** Quiet header strip: the view title over a progress line that runs for the view's 14 s. */
-/** The commit mark stands in for the word wherever a column or a change counts commits. */
-function CommitMark({ label }: { label: string }) {
-  return (
-    <>
-      <GitCommitIcon className="size-[2.2em]" weight="bold" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </>
-  );
-}
-
-function PullRequestMark({ label }: { label: string }) {
-  return (
-    <>
-      <GitPullRequestIcon className="size-[2.2em]" weight="bold" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </>
-  );
-}
-
 function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNode[] }) {
   return (
     <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
@@ -137,7 +120,7 @@ function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNod
 function rowEnter(index: number) {
   return {
     className: "motion-safe:animate-[tv-row-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]",
-    style: { animationDelay: `${index * 40}ms` },
+    style: { animationDelay: `${250 + index * 60}ms` },
   };
 }
 
@@ -148,17 +131,10 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   useFlipList(listRef, shown.map(({ row }) => row.key).join("|"));
   // A tie at the top has no single leader to highlight.
   const leader = shown[1]?.rank === 1 ? -1 : 0;
+  const topCommits = Math.max(1, ...shown.map(({ row }) => row.commits));
   return (
     <>
-      <BoardHeader
-        title={title}
-        labels={[
-          "12 h",
-          <CommitMark key="c" label={t("githubCommits")} />,
-          <PullRequestMark key="p" label="PRs" />,
-          "vs 1 h",
-        ]}
-      />
+      <BoardHeader title={title} />
       <ol
         ref={listRef}
         className="grid min-h-0 flex-1 content-start"
@@ -175,40 +151,40 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
               data-flip-key={row.key}
               style={enter.style}
               className={cn(
-                BOARD_ROW,
-                "border-b border-(--brand-ink)/15",
+                "grid min-h-0 grid-cols-[2.2em_minmax(0,1fr)_auto] items-center gap-x-[0.9em] border-b border-(--brand-ink)/15 px-[1em]",
                 enter.className,
-                lead && "bg-(--brand-yellow)",
               )}
             >
               <span
                 className={cn(
-                  "font-display w-[1.5em] text-center text-[2.2em] font-bold",
-                  lead && "bg-(--brand-ink) text-(--brand-yellow)",
+                  "font-display text-center text-[3.4em] leading-none font-bold",
+                  lead ? "text-(--brand-red)" : "text-(--brand-ink)/45",
                 )}
               >
                 {rank}
               </span>
-              <span className="font-display min-w-0 text-[2.6em] font-bold">
-                <MarqueeText text={row.name} />
-              </span>
-              <MiniLine
-                strong
-                series={row.series}
-                className="h-[3.4em] w-full text-(--brand-ink)"
-              />
-              <CountUp
-                value={row.commits}
-                className="font-display justify-self-end text-[3.2em] font-bold"
-              />
-              <CountUp
-                value={row.pullRequests}
-                className="font-display justify-self-end text-[2.2em] font-bold"
-              />
-              <Chip
-                delta={row.delta}
-                className={cn("text-[1.9em]", lead && row.delta > 0 && "bg-(--brand-cream)")}
-              />
+              <div className="flex min-w-0 flex-col gap-[0.25em]">
+                <span className="font-display min-w-0 text-[2.6em] leading-[1.1] font-bold">
+                  <MarqueeText text={row.name} />
+                </span>
+                <div className="h-[1.1em] bg-(--brand-ink)/10">
+                  <div
+                    className={cn(
+                      "h-full origin-left transition-[width] duration-(--tv-motion-move) ease-(--tv-ease-in-out)",
+                      lead ? "bg-(--brand-red)" : "bg-(--brand-ink)",
+                    )}
+                    style={{ width: `${Math.max(2, (row.commits / topCommits) * 100)}%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-[0.6em]">
+                <Chip delta={row.delta} className="text-[1.9em]" />
+                <CountUp
+                  value={row.commits}
+                  className="font-display min-w-[2.2em] text-right text-[4em] leading-none font-bold"
+                />
+                <TvMarkIcon icon={GitCommitIcon} label={t("githubCommits")} />
+              </div>
             </li>
           );
         })}
@@ -240,7 +216,7 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
         <div className="grid grid-cols-[minmax(0,1fr)_5em] items-center gap-x-[1.5em] px-[1.5em] py-[0.7em]">
           <h2 className="font-display text-[2em] font-bold">{t("tvViewHeat")}</h2>
           <p className={cn(LABEL, "justify-self-end")}>
-            <CommitMark label={t("githubCommits")} />
+            <TvMarkIcon icon={GitCommitIcon} label={t("githubCommits")} />
           </p>
         </div>
       </div>
@@ -375,8 +351,8 @@ function PeopleBoard({ rows }: { rows: GithubRow[] }) {
         <div className={cn("grid items-center gap-x-[1.2em] px-[1.5em] py-[0.7em]", columns)}>
           <h2 className="font-display col-span-2 text-[2em] font-bold">{t("githubPeople")}</h2>
           {[
-            <CommitMark key="c" label={t("githubCommits")} />,
-            <PullRequestMark key="p" label="PRs" />,
+            <TvMarkIcon key="c" icon={GitCommitIcon} label={t("githubCommits")} />,
+            <TvMarkIcon key="p" icon={GitPullRequestIcon} label="PRs" />,
             t("tvMergedPullRequests"),
           ].map((label, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed column positions.
@@ -475,7 +451,7 @@ function RotatingBoard({
   const { t } = useLocale();
   return (
     <TvBlock tone="cream" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div key={current} className="flex min-h-0 flex-1 flex-col">
+      <ViewTransition viewKey={current}>
         {current === "projects" && (
           <TickerBoard title={t("tvProjects")} rows={projectRows(data.projects)} />
         )}
@@ -485,7 +461,7 @@ function RotatingBoard({
         {current === "heat" && <HeatmapBoard projects={data.projects} />}
         {current === "hourly" && <HourlyBoard pulse={pulse} />}
         {current === "people" && <PeopleBoard rows={data.people} />}
-      </div>
+      </ViewTransition>
       <RotationProgress slot={slot} periodMs={VIEW_SECONDS * 1000} />
     </TvBlock>
   );
@@ -514,7 +490,7 @@ function MoversBlock({
       >
         <span className="flex items-center justify-between gap-[1em]">
           {title}
-          <CommitMark label={t("githubCommits")} />
+          <TvMarkIcon icon={GitCommitIcon} label={t("githubCommits")} />
         </span>
       </h2>
       <ol className="px-[1.5em] py-[0.4em]">
@@ -535,35 +511,6 @@ function MoversBlock({
           </li>
         ))}
       </ol>
-    </TvBlock>
-  );
-}
-
-/** The same commits and PRs per slot as the hour-by-hour view, kept beside every other view. */
-function VolumeBlock({ pulse }: { pulse: TvPulse | null }) {
-  const { t } = useLocale();
-  const slots = pulse?.buckets ?? [];
-  const max = Math.max(1, ...slots.map((slot) => slot.commits + slot.pullRequests));
-  return (
-    <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col px-[1.5em] py-[0.8em]">
-      <h2 className={LABEL}>{t("tvVolume")}</h2>
-      <div className="flex min-h-0 flex-1 items-end gap-[0.3em] pt-[0.6em]" aria-hidden="true">
-        {slots.map((slot, index) => (
-          <div key={slot.startsAt} className="flex h-full min-w-0 flex-1 flex-col justify-end">
-            <span
-              className="block bg-(--brand-blue) transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)"
-              style={{ height: `${(slot.pullRequests / max) * 100}%` }}
-            />
-            <span
-              className={cn(
-                "block min-h-[0.2em] transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)",
-                index === slots.length - 1 ? "bg-(--brand-yellow)" : "bg-(--brand-ink)",
-              )}
-              style={{ height: `${(slot.commits / max) * 100}%` }}
-            />
-          </div>
-        ))}
-      </div>
     </TvBlock>
   );
 }
@@ -593,7 +540,7 @@ function Tape({ rows }: { rows: GithubProject[] }) {
     <div
       className={cn(
         TV_TONE.blue,
-        "relative flex shrink-0 items-center overflow-hidden border-t-[0.14em] py-[0.8em]",
+        "relative flex shrink-0 items-center overflow-hidden border-b-[0.14em] py-[0.8em]",
         RULE,
       )}
     >
@@ -610,9 +557,15 @@ function Tape({ rows }: { rows: GithubProject[] }) {
 
 export function GithubView({
   event,
+  schedule,
+  sponsors,
+  venue,
   invalidation = 0,
 }: {
   event: PublicEvent;
+  schedule: PublicScheduleItem[];
+  sponsors: PublicSponsor[];
+  venue: TvVenueConfig | null;
   invalidation?: number;
 }) {
   const { t } = useLocale();
@@ -636,20 +589,17 @@ export function GithubView({
     <TvScreen>
       {({ portrait }) => (
         <>
-          <TvHeader
-            title={portrait ? undefined : t("modeGithub")}
-            icon={GitCommitIcon}
-            eventName={event.name}
-          >
+          <TvHeader eventName={event.name}>
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
           <TvBody className="p-0">
             {data ? (
               <>
+                <Tape rows={data.projects} />
                 <div
                   className={cn(
                     "grid min-h-0 flex-1",
-                    portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_28em]",
+                    portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_32%]",
                   )}
                 >
                   <RotatingBoard data={data} pulse={pulse} current={current} slot={slot} />
@@ -662,15 +612,22 @@ export function GithubView({
                   >
                     <MoversBlock title={t("tvRising")} rows={up} tone="yellow" />
                     <MoversBlock title={t("tvFalling")} rows={down} tone="ink" />
-                    {!portrait && <VolumeBlock pulse={pulse} />}
+                    {!portrait && (
+                      <ScheduleColumn schedule={schedule} visible={3} timezone={event.timezone} />
+                    )}
                   </aside>
                 </div>
-                <Tape rows={data.projects} />
               </>
             ) : (
               <TvEmpty text={t("githubNoActivity")} />
             )}
           </TvBody>
+          {(sponsors.length > 0 || venue?.wifi) && (
+            <footer className={cn("flex shrink-0 items-stretch border-t-[0.14em]", RULE)}>
+              <SponsorStrip sponsors={sponsors} compact />
+              <WifiBlock venue={venue} showPassword />
+            </footer>
+          )}
         </>
       )}
     </TvScreen>

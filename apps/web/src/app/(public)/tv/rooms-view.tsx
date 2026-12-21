@@ -1,6 +1,5 @@
 "use client";
 
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
@@ -18,12 +17,12 @@ import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 /** A page holds at most this many rooms: past it, cards would drop under a readable size. */
 export const ROOMS_PER_PAGE = 15;
 const PAGE_MS = 15_000;
-/** The ink behind the grid shows through a 0.14em gap, so every boundary is drawn once. */
+/** Ink between the rooms of one queue; the queues themselves sit on cream, so each reads as its own dark block. */
 const SEAM = "gap-[0.3em]";
 /** Between queues the seam is heavier, so a shared queue reads as one block. */
-const GROUP_SEAM = "gap-x-[0.8em] gap-y-[1.4em]";
+const GROUP_SEAM = "gap-[1em]";
 /** Rooms of one queue use the same column gap as queues, so columns line up across rows. */
-const ROOM_SEAM = "gap-x-[0.8em] gap-y-[0.3em]";
+const ROOM_SEAM = "gap-x-[0.8em] gap-y-[0.8em]";
 
 export interface RoomGroup {
   id: string;
@@ -144,7 +143,7 @@ const DOOR_NAMES = 5;
 
 /**
  * One room, in the order a team walks up to it: the room's name with the team
- * inside beside it, then who must be at the door (yellow, the point of the wall).
+ * inside beside it, then who must be at the door (the point of the wall).
  */
 function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: Translate }) {
   const paused = Boolean(room.state?.is_paused);
@@ -187,7 +186,7 @@ function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: T
         )}
       </Block>
       <Block
-        tone={door.length > 0 ? "yellow" : "cream"}
+        tone="cream"
         changeKey={door.map((entry) => entry.id).join(",")}
         className={cn(
           "flex min-h-0 flex-1 flex-col gap-[0.3em] overflow-hidden px-[1.1em] pt-[0.9em] pb-[0.8em]",
@@ -241,7 +240,7 @@ function GroupBlock({
   const challenge = group.challenge;
   return (
     <article
-      className={cn("flex min-h-0 min-w-0 flex-col bg-(--brand-ink)", SEAM)}
+      className={cn("flex min-h-0 min-w-0 flex-col bg-(--brand-ink) p-[0.4em]", SEAM)}
       style={{ gridColumn: `span ${span}`, gridRow: `span ${rows}` }}
     >
       {challenge && (
@@ -343,7 +342,7 @@ export function RoomsView({
         );
         return (
           <>
-            <TvHeader title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name}>
+            <TvHeader eventName={event.name}>
               <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
             </TvHeader>
             {page.length === 0 ? (
@@ -354,7 +353,7 @@ export function RoomsView({
             ) : (
               <>
                 <div
-                  className={cn("grid min-h-0 flex-1 bg-(--brand-ink) pb-[0.8em]", GROUP_SEAM)}
+                  className={cn("grid min-h-0 flex-1 bg-(--brand-cream) p-[1em]", GROUP_SEAM)}
                   style={{
                     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
                     gridAutoRows: "minmax(0, 1fr)",

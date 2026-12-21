@@ -51,11 +51,11 @@ screen cannot grant judging access.
 | Mode | Shows |
 | --- | --- |
 | `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (white logos on ink) and the Wi-Fi name, password and QR |
-| `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and, in yellow, who must be at the door. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
+| `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and who must be at the door; the top bar carries no mode title here. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
 | `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
-| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens, plus the run of active hours), hour by hour (busiest hour, projects active now, merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column keeps the three biggest risers and fallers against the previous hour and an hourly volume chart, and a blue tape of every project passes along the bottom with a strip filling left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
+| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens, plus the run of active hours), hour by hour (busiest hour, projects active now, merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
 Only the seven modes above are valid in a Valkey selection. Migration 0404
@@ -68,21 +68,18 @@ mode. The countdown remains available as a block of the `live` composition.
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
 (#934, #935). Only people who share their networking profile are in the data, and
-only the people the view can name carry one; every other person has a null label. There is no stats row, legend or caption: the header and the graph
-are all there is. Display rules:
+only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. Above 60 people the overview draws only the best connected fifth; a section brings back the quieter people linked to its group. The overview names every person the API names; a section names its own people. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
-  org-roam-ui: flat dark canvas (always dark, whatever the theme), thin translucent
+  org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
   straight links (lower opacity on hubs), every person the same single flat color (no glow), radius from
   `personRadius(degree)` (power law `2.9*d^0.568` through a tanh soft cap at 34 px at 1000 px
   height: leaf ~5.8 px diameter, 4 → 12.6, 10 → 20.8, 50 → 44.6, 120 → 58.4; fixed scale, never
   normalized to the snapshot; no controls). Communities steer only the camera and dimming, never color.
-- Companies are drawn *as* their logo (SVG `<image>`, no frame), always bigger
-  than any person, with no name label (their logo is the node). The negative logo is used on dark
-  canvases, the plain one on light; each URL is probed off-DOM, a failed variant
-  falls back to the other, and a company with no loadable logo is a neutral
-  disc with a ring and its initial, the same footprint as a logo. We never clip or
-  frame a logo: a rounded tile in the demo is part of the seeded SVG itself. The logos are the already-public sponsor URLs (`logoUrl`,
+- Companies are drawn as their logo inside a cream square plate (SVG `<image>`, the plain logo variant since the plate is light), always bigger
+  than any person, with no name label (their logo is the node). Each URL is probed off-DOM, a failed variant
+  falls back to the other, and a company with no loadable logo is a cream
+  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies 34 to 52 px by a log scale of the people connected to them (full size at 400); named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. The logos are the already-public sponsor URLs (`logoUrl`,
   `logoNegativeUrl` on company nodes); the web app sets no CSP and `<image>` needs
   no CORS since nothing reads pixels.
 - Sections: `detectSections` (shared with the API, which uses it to decide whose name
@@ -191,6 +188,14 @@ the deterministic winner.
 
 Deleting an announcement broadcasts a public-content invalidation so an
 indefinite message disappears from already-open screens immediately.
+
+### Public data only
+
+Every read the wall makes (`/api/tv/*`, the public schedule, sponsors, event and announcements) omits session cookies, so a signed-in organiser opening `/tv` sees exactly what an anonymous visitor does: no staff-only schedule items, no audience-targeted announcements (H59).
+
+### The live screen's stage
+
+The header, the four KPIs, the side column (top three projects and the programme, whose next row is ink, not yellow) and the sponsor and Wi-Fi footer never move. The middle block rotates every 14 s by wall clock between the connections graph, the activity pulse and the full ranking (views without data are skipped), each arriving with the shared fade and rise and a progress strip (H18, H41).
 
 ### The live screen's payload
 
