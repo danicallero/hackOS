@@ -2,7 +2,8 @@
 
 import { createArtRotation } from "@hackos/shared/art-rotation";
 import { GENERIC_LOST_ART } from "@hackos/shared/mascot-art";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { boil } from "@/components/common/boiling-line";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
@@ -40,27 +41,6 @@ export type EmptyArtKind =
  * strokes in the text color over one soft accent blob. They carry no meaning
  * of their own, so they are hidden from assistive technology.
  */
-const GRIT = (
-  <filter
-    id="empty-art-grit"
-    filterUnits="userSpaceOnUse"
-    x="-10"
-    y="-10"
-    width="140"
-    height="110"
-    colorInterpolationFilters="sRGB"
-  >
-    <feTurbulence type="fractalNoise" baseFrequency="0.25" numOctaves="2" seed="3" result="grain" />
-    <feDisplacementMap
-      in="SourceGraphic"
-      in2="grain"
-      scale="1.2"
-      xChannelSelector="R"
-      yChannelSelector="G"
-    />
-  </filter>
-);
-
 const HAND_ON_PHONE = (
   <>
     <g transform="translate(8 0) rotate(-6 66 30)">
@@ -422,8 +402,12 @@ export function EmptyArt({
 }) {
   const mascot = MASCOT[kind];
   const variant = useVariant(kind, mascot?.length ?? 1, fixed);
+  const id = `empty-art${useId().replace(/\W/g, "-")}`;
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => (svg.current ? boil(svg.current) : undefined), []);
   return (
     <svg
+      ref={svg}
       viewBox="0 0 120 90"
       overflow="visible"
       aria-hidden="true"
@@ -437,7 +421,7 @@ export function EmptyArt({
     >
       {/* A low-frequency displacement roughens every stroke like a pen on paper. */}
       <filter
-        id="empty-art-rough"
+        id={`${id}-rough`}
         filterUnits="userSpaceOnUse"
         x="-10"
         y="-10"
@@ -453,6 +437,7 @@ export function EmptyArt({
           result="noise"
         />
         <feDisplacementMap
+          data-boil=""
           in="SourceGraphic"
           in2="noise"
           scale="2.4"
@@ -460,9 +445,33 @@ export function EmptyArt({
           yChannelSelector="G"
         />
       </filter>
-      {GRIT}
-      <g filter="url(#empty-art-rough)">
-        <g filter="url(#empty-art-grit)">
+      <filter
+        id={`${id}-grit`}
+        filterUnits="userSpaceOnUse"
+        x="-10"
+        y="-10"
+        width="140"
+        height="110"
+        colorInterpolationFilters="sRGB"
+      >
+        <feTurbulence
+          data-boil=""
+          type="fractalNoise"
+          baseFrequency="0.25"
+          numOctaves="2"
+          seed="3"
+          result="grain"
+        />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="grain"
+          scale="1.2"
+          xChannelSelector="R"
+          yChannelSelector="G"
+        />
+      </filter>
+      <g filter={`url(#${id}-rough)`}>
+        <g filter={`url(#${id}-grit)`}>
           {mascot
             ? variant !== null && drawing(mascot[variant] ?? "")
             : ART[kind as Exclude<EmptyArtKind, "lost">]}

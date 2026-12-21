@@ -5491,7 +5491,7 @@
   "dsFoundationTypographyPurpose": "Type styles are used to set the size and weight of text. Titles name the object; body text is the exception.",
   "dsFoundationOpacityPurpose": "Opacity steps are used to soften fills, and one token dims disabled buttons. Keep text contrast above the minimum in both themes.",
   "dsFoundationMotionPurpose": "Motion tokens are used to time transitions. Feedback never waits for an animation, and reduced motion removes it.",
-  "dsFoundationArtPurpose": "Empty-state art marks an empty list without text. Draw from this set; the mascot drawings are brand artwork, so other deployments see the generic ones.",
+  "dsFoundationArtPurpose": "Empty-state art marks an empty list without text. Draw from this set; the mascot drawings are brand artwork, so other deployments see the generic ones. Outlines jitter continuously, and hold still when reduced motion is on.",
   "dsPrincipleLayoutTitle": "Layout",
   "dsPrincipleCopyTitle": "Copy",
   "dsPrincipleActionsTitle": "Actions",

@@ -289,6 +289,11 @@ input. Exits are shorter than entrances. `prefers-reduced-motion`: opacity
 only, at most 100 ms. Components consume the tokens; no `duration-*` or
 `ease-*` utilities in screens.
 
+`EmptyArt` outlines "boil": a continuous loop of three redraws at 5 fps, with no
+movement or change of pose, only while on screen in a visible tab, and still
+under `prefers-reduced-motion`. It lives in `boiling-line.ts`; drawings do not
+animate on their own.
+
 ## 6. Enforced bans (`pnpm check:patterns`)
 
 In `apps/web/src/app` and domain components:

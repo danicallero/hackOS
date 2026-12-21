@@ -5491,7 +5491,7 @@
   "dsFoundationTypographyPurpose": "Os estilos tipográficos úsanse para fixar o tamaño e o peso do texto. Os títulos nomean o obxecto; o texto corrido é a excepción.",
   "dsFoundationOpacityPurpose": "Os pasos de opacidade suavizan recheos e un token atenúa os botóns desactivados. Mantén o contraste do texto por riba do mínimo nos dous temas.",
   "dsFoundationMotionPurpose": "Os tokens de movemento úsanse para temporizar transicións. O feedback nunca agarda a unha animación, e o movemento reducido elimínaa.",
-  "dsFoundationArtPurpose": "O debuxo de estado baleiro sinala unha lista baleira sen texto. Usa este conxunto; a mascota é arte de marca, así que outros despregamentos ven os debuxos xenéricos.",
+  "dsFoundationArtPurpose": "O debuxo de estado baleiro sinala unha lista baleira sen texto. Usa este conxunto; a mascota é arte de marca, así que outros despregamentos ven os debuxos xenéricos. O contorno vibra de xeito continuo e queda quieto con movemento reducido.",
   "dsPrincipleLayoutTitle": "Maquetación",
   "dsPrincipleCopyTitle": "Texto",
   "dsPrincipleActionsTitle": "Accións",
