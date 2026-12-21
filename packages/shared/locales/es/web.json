@@ -2627,7 +2627,6 @@
   "nextShort": "Siguiente",
   "nextInQueue": "Siguiente en la cola",
   "waitingCountSuffix": "{count} esperando",
-  "judgingRoomsTitle": "Salas de evaluación",
   "judgingRoomsEmptyDesc": "No hay salas de evaluación configuradas.",
   "scheduleEmptyDesc": "Aún no se ha publicado el programa.",
   "sponsorsEmptyDesc": "Aún no se han publicado patrocinadores.",

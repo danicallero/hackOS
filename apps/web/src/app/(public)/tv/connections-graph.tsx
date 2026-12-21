@@ -147,7 +147,7 @@ interface NodeState {
 }
 /** Scale of a node's group: logos grow with sqrt(zoom), dimmed nodes keep their screen size. */
 export function nodeScale(st: NodeState, company: boolean, zoom: number): number {
-  const base = company ? zoom ** -0.5 : zoom ** -0.3;
+  const base = company ? zoom ** -0.75 : zoom ** -0.3;
   return st.s * (base + ((company ? 0.4 : 1) / zoom - base) * st.d);
 }
 const DIM_ALPHA = 0.28;
@@ -155,6 +155,8 @@ interface EdgeState {
   o: number;
   w: number;
 }
+/** Under this many people everyone is drawn in the overview; above it only the best connected fifth (at least this many). */
+const OVERVIEW_PEOPLE_MIN = 60;
 const NO_GHOSTS = { nodes: [] as TvConnectionNode[], edges: [] as TvConnectionEdge[] };
 
 export function ConnectionsGraph({
@@ -285,15 +287,26 @@ export function ConnectionsGraph({
   }, [edges]);
 
   const kinds = useMemo(() => new Map(nodes.map((n) => [n.id, n.kind])), [nodes]);
-  // Lit = the section's people and every company they connect to.
+  // A crowded overview shows only the best connected people; a section brings back the
+  // quieter ones linked to its group.
+  const hubs = useMemo(() => {
+    const people = nodes.filter((n) => n.kind === "person");
+    if (people.length <= OVERVIEW_PEOPLE_MIN) return null;
+    const keep = Math.max(OVERVIEW_PEOPLE_MIN, Math.ceil(people.length * 0.2));
+    return new Set(
+      [...people]
+        .sort((a, b) => b.degree - a.degree || (a.id < b.id ? -1 : 1))
+        .slice(0, keep)
+        .map((n) => n.id),
+    );
+  }, [nodes]);
+  // Lit = the section's people, every company they connect to and the people they link to.
   const lit = useMemo(() => {
     if (!section) return null;
     const set = new Set<string>([...section.people, ...section.companies]);
-    for (const id of section.people)
-      for (const other of adjacency.get(id) ?? [])
-        if (kinds.get(other) === "company") set.add(other);
+    for (const id of section.people) for (const other of adjacency.get(id) ?? []) set.add(other);
     return set;
-  }, [section, adjacency, kinds]);
+  }, [section, adjacency]);
   const members = useMemo(
     () => (section ? new Set([...section.people, ...section.companies]) : null),
     [section],
@@ -342,7 +355,13 @@ export function ConnectionsGraph({
       const p = world.get(node.id);
       if (!p) continue;
       if (first) {
-        sc.nodes.set(node.id, { x: p.x, y: p.y, o: 0.92, s: 1, d: 0 });
+        sc.nodes.set(node.id, {
+          x: p.x,
+          y: p.y,
+          o: hubs && node.kind === "person" && !hubs.has(node.id) ? 0 : 0.92,
+          s: 1,
+          d: 0,
+        });
         continue;
       }
       const at = replaced
@@ -358,7 +377,7 @@ export function ConnectionsGraph({
     if (!first)
       for (const edge of edges)
         if (!sc.edges.has(edgeKey(edge))) sc.edges.set(edgeKey(edge), { o: 0, w: 0.7 * unit });
-  }, [nodes, edges, world, adjacency, unit, width, height]);
+  }, [nodes, edges, world, adjacency, unit, width, height, hubs]);
 
   // Removed nodes and edges stay mounted (as "ghosts") while they fade out, then drop.
   const history = useRef<{ cur: Snapshot; prev: Snapshot | null }>({
@@ -423,18 +442,22 @@ export function ConnectionsGraph({
       const w = world.get(id);
       let to: NodeState;
       if (ghost || !w) to = { x: st.x, y: st.y, o: 0, s: 0.3, d: st.d };
-      else if (!lit) to = { x: w.x, y: w.y, o: 0.92, s: 1, d: 0 };
-      else {
+      else if (!lit) {
+        const quiet = hubs && el.dataset.company === undefined && !hubs.has(id);
+        to = { x: w.x, y: w.y, o: quiet ? 0 : 0.92, s: 1, d: 0 };
+      } else {
         const company = el.dataset.company !== undefined;
         const r = nodeRadius(degrees.get(id) ?? 0, company ? "company" : "person", unit);
-        const seen = inFrame(w, (company ? r * target.zoom ** 0.5 : r * target.zoom) + 3);
+        const seen = inFrame(w, (company ? r * target.zoom ** 0.25 : r * target.zoom) + 3);
         if (company) {
           // A logo is shown only whole, inside the frame, and only if the section reaches it.
           if (lit.has(id) && seen) to = { x: w.x, y: w.y, o: 1, s: 1, d: 0 };
           else to = { x: w.x, y: w.y, o: seen ? DIM_ALPHA : 0, s: 1, d: 1 };
         } else if (lit.has(id) && seen) to = { x: w.x, y: w.y, o: 1, s: 1, d: 0 };
-        // Out of focus, or cut by the frame edge: small and faint, or gone if it would be clipped.
-        else to = { x: w.x, y: w.y, o: seen ? DIM_ALPHA : 0, s: 1, d: 1 };
+        // Out of focus, or cut by the frame edge: small and faint, or gone if it would be clipped
+        // (quiet people are never drawn faint: they only exist inside a group's view).
+        else
+          to = { x: w.x, y: w.y, o: seen && !(hubs && !hubs.has(id)) ? DIM_ALPHA : 0, s: 1, d: 1 };
       }
       focused.set(id, to.d === 0 && to.o > 0);
       const from = { ...st };
@@ -485,7 +508,10 @@ export function ConnectionsGraph({
       const to: EdgeState = ghost
         ? { o: 0, w: es.w }
         : {
-            o: linkAlpha(pd, lit ? (on ? "focus" : "dim") : "overview", companyDegree(aId, bId)),
+            o:
+              entryById.get(aId)?.to.o === 0 || entryById.get(bId)?.to.o === 0
+                ? 0
+                : linkAlpha(pd, lit ? (on ? "focus" : "dim") : "overview", companyDegree(aId, bId)),
             w: (on ? 1.4 : 0.7) * unit,
           };
       edgeEntries.push({
@@ -613,6 +639,7 @@ export function ConnectionsGraph({
     members,
     personDegree,
     companyDegree,
+    hubs,
     unit,
     logos,
     world,

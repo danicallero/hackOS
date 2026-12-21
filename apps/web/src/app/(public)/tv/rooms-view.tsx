@@ -1,6 +1,5 @@
 "use client";
 
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
@@ -144,7 +143,7 @@ const DOOR_NAMES = 5;
 
 /**
  * One room, in the order a team walks up to it: the room's name with the team
- * inside beside it, then who must be at the door (yellow, the point of the wall).
+ * inside beside it, then who must be at the door (the point of the wall).
  */
 function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: Translate }) {
   const paused = Boolean(room.state?.is_paused);
@@ -187,7 +186,7 @@ function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: T
         )}
       </Block>
       <Block
-        tone={door.length > 0 ? "yellow" : "cream"}
+        tone="cream"
         changeKey={door.map((entry) => entry.id).join(",")}
         className={cn(
           "flex min-h-0 flex-1 flex-col gap-[0.3em] overflow-hidden px-[1.1em] pt-[0.9em] pb-[0.8em]",
@@ -343,7 +342,7 @@ export function RoomsView({
         );
         return (
           <>
-            <TvHeader title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name}>
+            <TvHeader eventName={event.name}>
               <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
             </TvHeader>
             {page.length === 0 ? (

@@ -519,8 +519,8 @@ export function selectLabels(
 /** Largest person radius (units); every company is bigger than this. */
 const _PERSON_MAX = 36;
 /** Company radius bounds in units and the degree at which a company reaches the top one. */
-const COMPANY_MIN = 40;
-const COMPANY_MAX = 80;
+const COMPANY_MIN = 34;
+const COMPANY_MAX = 52;
 const COMPANY_FULL_DEGREE = 400;
 /** Person radius curve: `PERSON_BASE * degree^PERSON_EXPONENT`, softly capped. */
 const PERSON_BASE = 2.9;
@@ -565,7 +565,7 @@ export function apparentRadius(
   zoom: number,
 ): number {
   const r = nodeRadius(degree, kind, unit);
-  return kind === "company" ? r * Math.sqrt(zoom) : r * zoom;
+  return kind === "company" ? r * zoom ** 0.25 : r * zoom;
 }
 
 export interface Snapshot {

@@ -51,7 +51,7 @@ screen cannot grant judging access.
 | Mode | Shows |
 | --- | --- |
 | `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (white logos on ink) and the Wi-Fi name, password and QR |
-| `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and, in yellow, who must be at the door. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
+| `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and who must be at the door; the top bar carries no mode title here. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
 | `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
@@ -68,7 +68,7 @@ mode. The countdown remains available as a block of the `live` composition.
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
 (#934, #935). Only people who share their networking profile are in the data, and
-only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. The overview names every person the API names; a section names its own people. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
+only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. Above 60 people the overview draws only the best connected fifth; a section brings back the quieter people linked to its group. The overview names every person the API names; a section names its own people. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
   org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
@@ -79,7 +79,7 @@ only the people the view can name carry one; every other person has a null label
 - Companies are drawn as their logo inside a cream square plate (SVG `<image>`, the plain logo variant since the plate is light), always bigger
   than any person, with no name label (their logo is the node). Each URL is probed off-DOM, a failed variant
   falls back to the other, and a company with no loadable logo is a cream
-  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies 40 to 80 px by a log scale of the people connected to them (full size at 400); named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. The logos are the already-public sponsor URLs (`logoUrl`,
+  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies 34 to 52 px by a log scale of the people connected to them (full size at 400); named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. The logos are the already-public sponsor URLs (`logoUrl`,
   `logoNegativeUrl` on company nodes); the web app sets no CSP and `<image>` needs
   no CORS since nothing reads pixels.
 - Sections: `detectSections` (shared with the API, which uses it to decide whose name

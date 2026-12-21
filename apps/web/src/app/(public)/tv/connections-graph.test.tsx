@@ -395,7 +395,7 @@ describe("nodeScale", () => {
     expect(nodeScale(st, false, 4) * 4).toBeCloseTo(1);
     expect(nodeScale({ ...st, d: 0 }, false, 4)).toBeCloseTo(4 ** -0.3);
     expect(nodeScale(st, true, 4) * 4).toBeLessThan(0.5);
-    expect(nodeScale({ ...st, d: 0 }, true, 4)).toBeCloseTo(0.5);
+    expect(nodeScale({ ...st, d: 0 }, true, 4)).toBeCloseTo(4 ** -0.75);
   });
 });
 
