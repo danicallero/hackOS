@@ -10,15 +10,7 @@ const DIALOGS = new Set(["Modal", "AlertModal"]);
 const OVERLAYS = new Set([...DIALOGS, "SidePanelEditor"]);
 // The nestings that predate the rule. The list only shrinks: moving one of these confirmations
 // inline must also delete its line here.
-const BASELINE = [
-  "app/(app)/applications/[id]/duplicates-tab.tsx AlertModal inside Modal",
-  "app/(app)/help-desk/requests/request-editor.tsx AlertModal inside Modal",
-  "app/(app)/logistics/stats/stats-visibility.tsx AlertModal inside Modal",
-  "app/(app)/schedule/schedule-form-modal.tsx AlertModal inside SidePanelEditor",
-  "app/(app)/users/invitations-tab.tsx AlertModal inside SidePanelEditor",
-  "components/applications/review-modal.tsx AlertModal inside Modal",
-  "components/applications/review-modal.tsx AlertModal inside Modal",
-];
+const BASELINE: string[] = [];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -295,9 +295,13 @@ function DefinitionEditor({
         </>
       }
     >
-      <form id={FORM_ID} onSubmit={(event) => void save(event)} className="space-y-5">
+      <form
+        id={FORM_ID}
+        onSubmit={(event) => void save(event)}
+        className="space-y-(--page-section-gap)"
+      >
         {error && <ContextualError message={error} />}
-        <fieldset disabled={pending} className="grid min-w-0 gap-5">
+        <fieldset disabled={pending} className="grid min-w-0 gap-(--page-section-gap)">
           <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
           <SegmentedControl
             label={t("language")}
@@ -375,7 +379,7 @@ function DefinitionEditor({
             </div>
           )}
           {/* A heading leads its checkboxes; fields after the group keep the form's field gap. */}
-          <section className="space-y-5">
+          <section className="space-y-(--page-section-gap)">
             <div className="space-y-3">
               <h3 className="type-subheading">{t("certificateEditorRecipients")}</h3>
               {toggle("enabled", "certificateTypeEnabled")}
@@ -406,7 +410,7 @@ function DefinitionEditor({
               </div>
             )}
           </section>
-          <section className="space-y-5">
+          <section className="space-y-(--page-section-gap)">
             <div className="space-y-3">
               <h3 className="type-subheading">{t("certificateEditorRules")}</h3>
               {toggle("attendancePolicy", "certificateUseAttendancePolicy")}

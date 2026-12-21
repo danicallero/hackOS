@@ -5,7 +5,6 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { createContext, useContext, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import {
   Command,
   CommandEmpty,
@@ -13,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -162,9 +162,7 @@ export function ComboboxShell({
     "aria-required": ariaRequired,
   };
 
-  const caret = (
-    <CaretDownIcon aria-hidden="true" className={selectChevron} />
-  );
+  const caret = <CaretDownIcon aria-hidden="true" className={selectChevron} />;
 
   return (
     <PopoverPrimitive.Root
@@ -182,10 +180,7 @@ export function ComboboxShell({
             {...triggerProps}
             type="button"
             variant="outline"
-            className={cn(
-              pickerTrigger,
-              className,
-            )}
+            className={cn(pickerTrigger, className)}
           >
             <span
               className={cn("flex-1 truncate text-left", label == null && "text-muted-foreground")}

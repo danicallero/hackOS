@@ -450,7 +450,7 @@ export function InvitationsScreen({
         }
       >
         {selected && (
-          <div className="space-y-6">
+          <div className="space-y-(--page-section-gap)">
             <PropertyList
               title={selected.source === "email" ? labelOf(selected) : t("inviteLink")}
               fold={false}

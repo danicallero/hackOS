@@ -156,7 +156,11 @@ function IssueForm({
           <p className="text-sm text-muted-foreground">{t("certificateGuestRegisterHelp")}</p>
         </div>
       ) : (
-        <form id={FORM_ID} onSubmit={(event) => void submit(event)} className="space-y-(--page-section-gap)">
+        <form
+          id={FORM_ID}
+          onSubmit={(event) => void submit(event)}
+          className="space-y-(--page-section-gap)"
+        >
           {error && <ContextualError message={error} />}
           {Boolean(types.error) && (
             <ContextualError
@@ -248,7 +252,7 @@ function IssueForm({
               </div>
             )}
             {identity && (
-              <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+              <div className="grid items-start gap-x-4 gap-y-(--page-section-gap) sm:grid-cols-2">
                 <div className="grid content-start gap-2">
                   <Label htmlFor="issue-document-kind">{t("certificateDocumentKind")}</Label>
                   <Select
@@ -276,7 +280,7 @@ function IssueForm({
                 </div>
               </div>
             )}
-            <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+            <div className="grid items-start gap-x-4 gap-y-(--page-section-gap) sm:grid-cols-2">
               <div className="grid content-start gap-2">
                 <Label htmlFor="issue-certificate-language">{t("language")}</Label>
                 <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
