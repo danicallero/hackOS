@@ -1087,7 +1087,7 @@
   "connectionsTotalPeople": "Persoas",
   "connectionsTotalCompanies": "Empresas",
   "connectionsTotalLinks": "Conexións",
-  "connectionsEmpty": "Aínda non hai conexións. Aparecerán aquí a medida que os asistentes se coñezan no evento.",
+  "connectionsEmpty": "Aínda non hai conexións",
   "connectionsUnavailable": "O grafo de conexións non está dispoñible agora mesmo. Reintentando…",
   "connectionsTruncated": "Móstrase unha parte da rede. Os totais inclúen a todo o mundo.",
   "githubShareMoreRepos": "Compartir máis repositorios",

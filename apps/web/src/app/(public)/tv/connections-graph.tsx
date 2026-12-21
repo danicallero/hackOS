@@ -2,9 +2,7 @@
 
 import {
   detectSections,
-  namedPeople,
   type Section,
-  TV_NAMED_PER_SECTION,
   type TvConnectionEdge,
   type TvConnectionNode,
 } from "@hackos/shared/tv-connections";
@@ -792,12 +790,11 @@ export function ConnectionsGraph({
     const candidates: LabelCandidate[] = [];
     const obstacles: Obstacle[] = [];
     // Every node of the view is an obstacle, named or not.
-    // The overview names everyone the API names; a section names its own people.
-    const named = shownSection
-      ? new Set(namedPeople(shownSection))
-      : new Set(
-          nodes.filter((node) => node.kind === "person" && node.label).map((node) => node.id),
-        );
+    // Biggest first: the largest nodes are named in every view, and zooming into a group leaves
+    // room for more of its people.
+    const named = new Set(
+      nodes.filter((node) => node.kind === "person" && node.label).map((node) => node.id),
+    );
     for (const node of nodes) {
       const at = project(node.id);
       if (!at) continue;
@@ -817,7 +814,7 @@ export function ConnectionsGraph({
     const em = ref.current ? Number.parseFloat(getComputedStyle(ref.current).fontSize) || 16 : 16;
     const fontSize = Math.max(20, em * 1.9);
     return {
-      labels: selectLabels(candidates, width, height, fontSize, TV_NAMED_PER_SECTION, obstacles),
+      labels: selectLabels(candidates, width, height, fontSize, shownSection ? 14 : 8, obstacles),
       fontSize,
     };
   }, [rest, shownSection, world, width, height, nodes, unit, ref]);

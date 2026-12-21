@@ -181,7 +181,16 @@ export function ConnectionsView({
                 </div>
               )
             ) : empty ? (
-              <TvEmpty text={t("connectionsEmpty")} />
+              <div className="grid size-full place-content-center justify-items-center gap-[1.2em] text-center text-(--brand-cream)">
+                <UsersThreeIcon
+                  aria-hidden="true"
+                  weight="duotone"
+                  className="size-[8em] text-(--brand-sky)"
+                />
+                <p className="font-display text-[3.4em] leading-[1.1] font-bold">
+                  {t("connectionsEmpty")}
+                </p>
+              </div>
             ) : (
               <>
                 <ConnectionsCanvas data={data} onStep={onStep} />
