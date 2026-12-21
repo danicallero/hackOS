@@ -197,7 +197,7 @@ function SegmentBar({ progress, label }: { progress: number; label: string }) {
           className={cn(
             "size-[0.8em] shrink-0 transition-colors duration-(--tv-motion-update) ease-(--tv-ease-in-out)",
             index < current && "bg-(--brand-ink)",
-            index > current && "bg-(--brand-ink)/20",
+            index > current && "bg-(--brand-ink)/45",
           )}
         />
       ))}

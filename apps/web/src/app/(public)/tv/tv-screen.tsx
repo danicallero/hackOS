@@ -123,7 +123,7 @@ export function TvHeader({
           className={cn(
             TV_TONE.cream,
             "flex shrink-0 items-center gap-[0.5em] border-l-[0.14em] border-(--brand-ink)",
-            "px-[1.5em]",
+            "px-[2em]",
           )}
         >
           {Icon && <Icon className="size-[1.6em] shrink-0" aria-hidden="true" />}
@@ -147,7 +147,7 @@ export function TvHeader({
           "px-[1.5em]",
         )}
       >
-        <TvClock className="text-[2em] font-bold" />
+        <TvClock className="text-[2.6em] font-bold" />
       </div>
     </header>
   );
