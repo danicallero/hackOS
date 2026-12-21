@@ -125,12 +125,13 @@ export function MultiSelect({
               eat half the control and push the trigger (and its placeholder) into
               the middle of the box instead of leaving it left-aligned. */}
             {value.length > 0 && (
-              <span className="relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain mr-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span className="pointer-events-none relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain mr-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {visibleValues.map((v) => (
                   <span
                     key={v}
                     data-slot="multi-select-value"
-                    className="bg-secondary text-secondary-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                    // The pill takes the pointer so the row scrolls under it.
+                    className="pointer-events-auto bg-secondary text-secondary-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
                   >
                     {labelOf(v)}
                     <IconButton

@@ -64,7 +64,7 @@ for (const fields of [template, []]) {
     await next("sendBack");
     await next("viewProject");
     await at(JUDGING_ANCHORS.viewProject).click();
-    await page.getByRole("menuitemcheckbox", { name: "View project", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show project details", exact: true }).click();
     await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Orballo reads the rain gauges");
     if (fields.length > 0)
       await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("What did you learn?");
