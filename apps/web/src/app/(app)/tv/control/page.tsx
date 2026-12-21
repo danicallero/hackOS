@@ -49,13 +49,13 @@ import { LiveSettings } from "./live-settings";
 
 function buildModes(
   t: ReturnType<typeof useLocale>["t"],
-): Array<{ value: TvControlMode; label: string; detail: string }> {
+): Array<{ value: TvControlMode; label: string; detail?: string }> {
   return [
-    { value: "live", label: t("modeLive"), detail: t("modeLiveDetail") },
-    { value: "rooms", label: t("modeRooms"), detail: t("modeRoomsDetail") },
-    { value: "schedule", label: t("schedule"), detail: t("modeScheduleDetail") },
-    { value: "sponsors", label: t("sponsors"), detail: t("modeSponsorsDetail") },
-    { value: "wifi", label: t("modeWifi"), detail: t("modeWifiDetail") },
+    { value: "live", label: t("modeLive") },
+    { value: "rooms", label: t("modeRooms") },
+    { value: "schedule", label: t("schedule") },
+    { value: "sponsors", label: t("sponsors") },
+    { value: "wifi", label: t("modeWifi") },
     { value: "github", label: t("modeGithub"), detail: t("modeGithubDetail") },
     { value: "connections", label: t("modeConnections"), detail: t("modeConnectionsDetail") },
   ];

@@ -205,5 +205,5 @@ export function errorDetailsValues(details: unknown): Record<string, string> {
  * in all three locales when adding a reason that a user can trigger.
  */
 export function errorReasonCopyKey(reason: string): string {
-  return `apiError_${reason}`;
+  return `apiError_${reason.toLowerCase()}`;
 }

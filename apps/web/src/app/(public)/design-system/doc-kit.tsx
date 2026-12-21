@@ -69,7 +69,7 @@ export function useComputedValue(prop: string | readonly string[]) {
             : ((style as unknown as Record<string, string>)[name] ?? ""),
         ).trim(),
       );
-    setValue(key.split(",").map(read).join(" · "));
+    setValue(key.split(",").map(read).join(", "));
   }, [key, theme]);
   return [ref, value] as const;
 }

@@ -283,9 +283,7 @@ export function ActivityRow({
           />
         ) : item.type ? (
           scheduleTypeLabel(item.type, t)
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       case "audience":
         return canEdit ? (
           <EditableAudienceCell
@@ -340,7 +338,7 @@ export function ActivityRow({
             className="text-muted-foreground block truncate px-1 py-0.5"
             title={publishAtDisabledHint}
           >
-            —
+            {t("notSet")}
           </span>
         ) : item.publishAt ? (
           formatEventDate(item.publishAt, language, "dateTime")
@@ -359,9 +357,7 @@ export function ActivityRow({
           <span className="block truncate" title={item.location}>
             {item.location}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       case "item":
         return (
           <PlainButton
@@ -398,9 +394,7 @@ export function ActivityRow({
           <span className="block truncate" title={ownerNames(item)}>
             {ownerNames(item)}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       case "notes":
         return canEdit ? (
           <EditableTextCell
@@ -412,9 +406,7 @@ export function ActivityRow({
           <span className="block truncate" title={item.notes}>
             {item.notes}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       default:
         return null;
     }

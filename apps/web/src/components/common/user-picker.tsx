@@ -17,7 +17,7 @@ export interface UserOption {
 
 export function userOptionLabel(user: UserOption): string {
   const name = [user.name, user.surname].filter(Boolean).join(" ").trim();
-  return name ? `${name} · ${user.email}` : user.email;
+  return name ? `${name}, ${user.email}` : user.email;
 }
 
 export function UserPicker({

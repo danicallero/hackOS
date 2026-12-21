@@ -479,7 +479,7 @@ function RowVariants() {
           <PageRow href={null} title="Static row" trailing="12" />
         </RowList>
       </MatrixRow>
-      <MatrixRow label="compact · live">
+      <MatrixRow label="compact, live">
         <RowList>
           <PageRow href={null} compact title="Belongs to the row above" />
           <PageRow href={null} live title="Room 2" subtitle="Running late" />

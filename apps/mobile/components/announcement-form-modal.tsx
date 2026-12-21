@@ -323,7 +323,7 @@ export function AnnouncementFormModal({
       >
         {destinationText}
       </Text>
-      <Section title={`${t("announcementTitleLabel")} · ${t("spanishTag")}`}>
+      <Section title={`${t("announcementTitleLabel")}, ${t("spanishTag")}`}>
         <TextInput
           accessibilityLabel={t("announcementTitleLabel")}
           onChangeText={(title) =>
@@ -342,7 +342,7 @@ export function AnnouncementFormModal({
         />
       </Section>
 
-      <Section title={`${t("announcementBodyLabel")} · ${t("spanishTag")}`}>
+      <Section title={`${t("announcementBodyLabel")}, ${t("spanishTag")}`}>
         <TextInput
           ref={(r) => {
             bodyRefs.current.es = r;
@@ -383,7 +383,7 @@ export function AnnouncementFormModal({
         {(["gl", "en"] as const).map((language) => (
           <View key={language} style={{ gap: 8 }}>
             <Section
-              title={`${t("announcementTitleLabel")} · ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
+              title={`${t("announcementTitleLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
             >
               <TextInput
                 accessibilityLabel={t("announcementTitleLabel")}
@@ -411,7 +411,7 @@ export function AnnouncementFormModal({
               />
             </Section>
             <Section
-              title={`${t("announcementBodyLabel")} · ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
+              title={`${t("announcementBodyLabel")}, ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
             >
               <TextInput
                 ref={(r) => {

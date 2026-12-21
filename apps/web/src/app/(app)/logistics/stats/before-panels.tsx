@@ -33,6 +33,7 @@ import {
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { KpiStrip } from "@/components/common/kpi-strip";
+import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import {
   SkeletonChartPanel,
   SkeletonKpiStrip,
@@ -269,9 +270,7 @@ export function BeforePanels({
     );
   };
   const renderedKeys = editMode ? gridKeys : visibleKeys.filter((key) => !isEmptyPanel(key));
-  const emptyTitles = editMode
-    ? []
-    : visibleKeys.filter(isEmptyPanel).map((key) => panelTitle(key, labels, t));
+  const hasEmptyPanels = !editMode && visibleKeys.some(isEmptyPanel);
 
   const sensors = useSortableSensors();
 
@@ -397,7 +396,7 @@ export function BeforePanels({
           )}
         </DragOverlay>
       </DndContext>
-      <NoDataYet titles={emptyTitles} />
+      {hasEmptyPanels && <NoDataYet />}
     </div>
   );
 }
@@ -711,10 +710,7 @@ function FunnelKpis({
   const rate = overview?.confirmation_rate;
   const averageHours =
     overview?.average_confirmation_time_hours ?? stats.time_to_confirm_hours?.avg ?? null;
-  const secondary = [
-    `${t("funnelRejected")} ${f.rejectedTotal}`,
-    `${t("funnelDroppedOut")} ${f.declined + f.leftWaitlist + f.expired}`,
-    `${t("waitlist")} ${f.waitlist}`,
+  const details = [
     rate != null ? `${t("confirmationRate")} ${Math.round(rate * 100)}%` : null,
     averageHours != null
       ? `${t("averageConfirmationTime")} ${t("hoursShort", { value: Math.round(averageHours) })}`
@@ -750,7 +746,20 @@ function FunnelKpis({
           },
         ]}
       />
-      <p className="text-muted-foreground text-sm">{secondary.join(", ")}</p>
+      <CountFacts
+        items={[
+          { label: t("funnelRejected"), count: f.rejectedTotal },
+          { label: t("funnelDroppedOut"), count: f.declined + f.leftWaitlist + f.expired },
+          { label: t("waitlist"), count: f.waitlist },
+        ]}
+      />
+      {details.length > 0 && (
+        <KeyFacts>
+          {details.map((detail) => (
+            <span key={detail}>{detail}</span>
+          ))}
+        </KeyFacts>
+      )}
     </div>
   );
 }

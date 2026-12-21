@@ -360,6 +360,7 @@ export function CertificatesPanel({
               </div>
               <div className="@lg:pt-5.5">
                 <SubmitButton
+                  variant="outline"
                   pending={pending === "approve"}
                   disabled={
                     pending !== null ||

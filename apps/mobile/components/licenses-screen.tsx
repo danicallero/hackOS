@@ -120,7 +120,7 @@ export function LicenseScreen({ name }: { name: string }) {
               selectable
               style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
             >
-              {entry.version} · {entry.license}
+              {entry.version}, {entry.license}
             </Text>
             {entry.source ? <SourceLink url={entry.source} /> : null}
           </View>

@@ -35,12 +35,9 @@ export const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartT
 
 type ChartCardProps = React.ComponentProps<typeof ChartCard>;
 
-export function NoDataYet({ titles }: { titles: string[] }) {
+export function NoDataYet() {
   const { t } = useLocale();
-  if (titles.length === 0) return null;
-  return (
-    <EmptyState inline art="chart" title={t("statsNoDataYet", { titles: titles.join(", ") })} />
-  );
+  return <EmptyState inline art="chart" title={t("statsNoDataYet")} />;
 }
 
 export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
@@ -55,7 +52,7 @@ export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
           ))}
         </div>
       )}
-      <NoDataYet titles={empty.map((chart) => chart.title)} />
+      {empty.length > 0 && <NoDataYet />}
     </div>
   );
 }

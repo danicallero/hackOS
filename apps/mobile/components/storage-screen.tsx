@@ -86,17 +86,20 @@ export default function StorageScreen() {
       <Section title={t("storageDataTitle")} footer={t("storageFooter")}>
         <InfoRow
           label={t("storageOfflineData")}
-          value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : "—"}
+          value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : ""}
+          loading={!storageUsage}
         />
         <Separator />
         <InfoRow
           label={t("storageDownloadedFiles")}
-          value={storageUsage ? formatBytes(storageUsage.downloadedFilesBytes) : "—"}
+          value={storageUsage ? formatBytes(storageUsage.downloadedFilesBytes) : ""}
+          loading={!storageUsage}
         />
         <Separator />
         <InfoRow
           label={t("storageTotal")}
-          value={storageUsage ? formatBytes(storageUsage.totalBytes) : "—"}
+          value={storageUsage ? formatBytes(storageUsage.totalBytes) : ""}
+          loading={!storageUsage}
         />
         <Separator />
         <ActionButton

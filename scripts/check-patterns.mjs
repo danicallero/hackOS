@@ -125,6 +125,16 @@ function scan(file) {
         return true;
     return false;
   };
+  /** Whether the node sits in the `action` prop of a `PageSection`. */
+  const inSectionAction = (node) => {
+    for (let parent = node.parent; parent; parent = parent.parent)
+      if (ts.isJsxAttribute(parent))
+        return (
+          parent.name.getText(source) === "action" &&
+          parent.parent.parent.tagName.getText(source) === "PageSection"
+        );
+    return false;
+  };
   function visit(node) {
     if (
       !editable &&
@@ -194,6 +204,37 @@ function scan(file) {
       if (/^CaretRight(?:Icon)?$/.test(tag) && inCell(node)) report(node, "chevron in table cell");
       if (!editable && cellControl.test(tag) && inCell(node))
         report(node, "form control in table cell");
+      // docs/ui-standard.md §3: the toolbar's search applies as it is typed.
+      if (
+        tag === "ListToolbar" &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "actions" &&
+            /MagnifyingGlassIcon/.test(a.getText(source)),
+        )
+      )
+        report(node, "search button beside the search field");
+      // docs/ui-standard.md §3: one primary per view, and it belongs to the header.
+      if ((tag === "Button" || tag === "SubmitButton") && inSectionAction(node)) {
+        const variant = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "variant",
+        );
+        if (!variant || variant.initializer?.getText(source) === '"default"')
+          report(node, "primary button as a section action (variant outline)");
+      }
+      // `truncate` does nothing on an inline link: the text runs over its neighbours.
+      if (/^(?:a|Link)$/.test(tag)) {
+        const classes = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
+        );
+        const words = classes?.getText(source).split(/[\s"'`{}(),=]+/) ?? [];
+        if (
+          words.includes("truncate") &&
+          !words.some((word) => /^(?:block|inline-block|flex|inline-flex|grid)$/.test(word))
+        )
+          report(node, "truncate on an inline link (add block)");
+      }
       if (tag === "DataTable" && has("searchable")) report(node, "DataTable searchable");
       if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
       // docs/ui-standard.md §3: UnderlineNav is the only view switcher.

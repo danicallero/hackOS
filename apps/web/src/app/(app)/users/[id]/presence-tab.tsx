@@ -140,7 +140,7 @@ export function PresenceSection({ userId }: { userId: number }) {
               </Button>
             )}
             {canEdit && (
-              <Button type="button" onClick={() => setAddingSignal(true)}>
+              <Button type="button" variant="outline" onClick={() => setAddingSignal(true)}>
                 <PlusIcon className="size-4" aria-hidden="true" />
                 {t("addPresenceSignal")}
               </Button>

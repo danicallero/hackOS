@@ -344,7 +344,7 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
     </Preview>
   ),
   variantNotes: [
-    { label: "onEdit · href", text: "dsDocEditableActionsEdit" },
+    { label: "onEdit, href", text: "dsDocEditableActionsEdit" },
     { label: "icons", text: "dsDocEditableActionsIcons" },
   ],
   variants: (

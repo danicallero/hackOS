@@ -112,7 +112,7 @@ export function diffAuditSnapshot(before: unknown, after: unknown): AuditDiffRow
 }
 
 export function formatDiffValue(value: unknown): string {
-  if (value === undefined) return "—";
+  if (value === undefined) return "";
   if (value === null) return "null";
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);

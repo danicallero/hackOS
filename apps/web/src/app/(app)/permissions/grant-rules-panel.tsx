@@ -263,8 +263,8 @@ export function GrantRulesPanel({
                   <p className="truncate type-label">{ruleTriggerLabel(rule, t)}</p>
                   <p className="text-muted-foreground truncate text-xs">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}
-                    {scopedRole ? "" : ` · ${rule.roleName}`}
-                    {rule.enterpriseName ? ` · ${rule.enterpriseName}` : ""}
+                    {scopedRole ? "" : `, ${rule.roleName}`}
+                    {rule.enterpriseName ? `, ${rule.enterpriseName}` : ""}
                   </p>
                 </PlainButton>
                 {!disabled && (

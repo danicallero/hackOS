@@ -158,12 +158,12 @@ export function VersionHistoryPanel({
                       <dt className="text-muted-foreground font-medium">{change.field}</dt>
                       <dd className="min-w-0 break-words">
                         <span className="text-muted-foreground line-through">
-                          {change.before || "—"}
+                          {change.before || t("notSet")}
                         </span>
                         <span aria-hidden="true" className="px-2">
                           →
                         </span>
-                        <span>{change.after || "—"}</span>
+                        <span>{change.after || t("notSet")}</span>
                       </dd>
                     </div>
                   ))}

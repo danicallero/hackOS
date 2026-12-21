@@ -241,7 +241,8 @@ export interface DataTableProps<T> {
   loading?: boolean;
   /** Makes placeholder rows as tall as `ROW_META` rows, so nothing jumps on load. */
   skeletonMeta?: boolean;
-  empty?: {
+  /** What is missing, in the list's own words: there is no generic "nothing to show". */
+  empty: {
     title: string;
     description?: string;
     action?: React.ReactNode;
@@ -643,10 +644,10 @@ export function DataTable<T>({
       />
     ) : (
       <EmptyState
-        art={empty?.art ?? "list"}
-        title={empty?.title ?? t("nothingToShow")}
-        description={empty?.description}
-        action={empty?.action}
+        art={empty.art ?? "list"}
+        title={empty.title}
+        description={empty.description}
+        action={empty.action}
       />
     );
   }
@@ -1027,73 +1028,66 @@ export function DataTable<T>({
           </div>
         )}
         {/* H72: the footer is held so arriving rows never push the page down. */}
-        {pageSize && (sorted.length > pageSize || pageSizeOptions || loading) && (
-          <nav
-            className={cn(
-              "flex flex-wrap items-center justify-between gap-3 border-t p-3",
-              renderMobileRow &&
-                pageSizeOptions?.length &&
-                sorted.length <= Math.min(...pageSizeOptions) &&
-                "@max-3xl:hidden",
-            )}
-            aria-label={t("tablePagination")}
-          >
-            {pageSizeOptions && (
-              <div className="flex items-center gap-2">
-                <label htmlFor={pageSizeId} className="text-muted-foreground text-xs">
-                  {t("rowsPerPage")}
-                </label>
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(value) => {
-                    setPreferredPageSize(Number(value));
-                    setPage(0);
-                  }}
-                >
-                  <SelectTrigger id={pageSizeId} disabled={loading}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pageSizeOptions.map((size) => (
-                      <SelectItem key={size} value={String(size)}>
-                        {size}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <span
-              role="status"
-              aria-live="polite"
-              className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
+        {pageSize &&
+          (loading || sorted.length > Math.min(pageSize, ...(pageSizeOptions ?? []))) && (
+            <nav
+              className="flex flex-wrap items-center justify-between gap-3 border-t p-3"
+              aria-label={t("tablePagination")}
             >
-              {t("paginationSummary", {
-                start: sorted.length ? current * pageSize + 1 : 0,
-                end: Math.min((current + 1) * pageSize, sorted.length),
-                total: sorted.length,
-                page: current + 1,
-                pages: pageCount,
-              })}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                disabled={loading || current === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
+              {pageSizeOptions && (
+                <div className="flex items-center gap-2">
+                  <label htmlFor={pageSizeId} className="text-muted-foreground text-xs">
+                    {t("rowsPerPage")}
+                  </label>
+                  <Select
+                    value={String(pageSize)}
+                    onValueChange={(value) => {
+                      setPreferredPageSize(Number(value));
+                      setPage(0);
+                    }}
+                  >
+                    <SelectTrigger id={pageSizeId} disabled={loading}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {pageSizeOptions.map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
               >
-                {t("previous")}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={loading || current >= pageCount - 1}
-                onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-              >
-                {t("next")}
-              </Button>
-            </div>
-          </nav>
-        )}
+                {t("rangeOfTotal", {
+                  start: sorted.length ? current * pageSize + 1 : 0,
+                  end: Math.min((current + 1) * pageSize, sorted.length),
+                  total: sorted.length,
+                })}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  disabled={loading || current === 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  {t("previous")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={loading || current >= pageCount - 1}
+                  onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                >
+                  {t("next")}
+                </Button>
+              </div>
+            </nav>
+          )}
         {selectable && (
           <p role="status" aria-live="polite" className="sr-only">
             {t("selectionCount", { count: selectedCount })}

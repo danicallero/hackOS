@@ -15,8 +15,8 @@ describe("judging helpers", () => {
 
     expect(secondsLabel(65.9)).toBe("01:05");
 
-    expect(secondsLabel(null)).toBe("—");
-    expect(secondsLabel(undefined)).toBe("—");
+    expect(secondsLabel(null)).toBe("");
+    expect(secondsLabel(undefined)).toBe("");
   });
 
   it("moves H30 details into an automatically expanded toast description", () => {

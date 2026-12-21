@@ -1,3 +1,4 @@
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
@@ -276,9 +277,7 @@ function ReminderRow({
   useEventTimeZone();
   const time = formatEventTime(startsAt, language, { hour: "2-digit", minute: "2-digit" });
   const day = formatEventTime(startsAt, language, { weekday: "short" });
-  const meta = [item.type ? scheduleTypeLabel(item.type, t) : null, item.location]
-    .filter(Boolean)
-    .join(", ");
+  const meta = [scheduleTypeMeta(item.type, t), item.location].filter(Boolean).join(", ");
 
   return (
     <View

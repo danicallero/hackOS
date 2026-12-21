@@ -57,7 +57,7 @@ export function Challenges({
   entry: Pick<DirectoryEntry, "challenges">;
   nameOf: ChallengeName;
 }) {
-  if (entry.challenges.length === 0) return <span className="text-muted-foreground">—</span>;
+  if (entry.challenges.length === 0) return null;
   return (
     <span className="text-muted-foreground wrap-break-word text-sm">
       {entry.challenges.map((challenge) => nameOf(challenge)).join(", ")}
@@ -97,7 +97,6 @@ export function personColumns<R extends PersonRowModel>(
   t: Translate,
   nameOf: ChallengeName,
 ): Column<R>[] {
-  const dash = <span className="text-muted-foreground">—</span>;
   return [
     {
       id: "name",
@@ -122,14 +121,12 @@ export function personColumns<R extends PersonRowModel>(
           <span className="wrap-break-word">
             {row.person.projects.map((project) => project.name).join(", ")}
           </span>
-        ) : (
-          dash
-        ),
+        ) : null,
     },
     {
       id: "challenges",
       header: t("challenges"),
-      cell: (row) => (row.person ? <Challenges entry={row.person} nameOf={nameOf} /> : dash),
+      cell: (row) => (row.person ? <Challenges entry={row.person} nameOf={nameOf} /> : null),
     },
     {
       id: "location",
@@ -137,9 +134,7 @@ export function personColumns<R extends PersonRowModel>(
       cell: (row) =>
         row.person?.locationNote ? (
           <span className="wrap-break-word">{row.person.locationNote}</span>
-        ) : (
-          dash
-        ),
+        ) : null,
     },
     {
       id: "actions",

@@ -149,7 +149,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
   ]) {
     const info = page.getByRole("button", {
-      name: `${outcome} · Pending decisions by wave`,
+      name: `${outcome}, Pending decisions by wave`,
       exact: true,
     });
     const subtotal = info.locator("..");

@@ -136,6 +136,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
         getRowId={(project) => String(project.id)}
         getRowHref={(project) => `/projects/${project.id}`}
         loading={resource.loading}
+        empty={{ title: t("noProjectsYet") }}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

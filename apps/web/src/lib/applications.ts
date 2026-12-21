@@ -239,9 +239,9 @@ export const toLocalInput = (iso: string | null | undefined): string =>
 export const fromLocalInput = fromDatetimeLocal;
 
 export function fmtScore(avg: number | string | null): string {
-  if (avg === null || avg === undefined || avg === "") return "—";
+  if (avg === null || avg === undefined || avg === "") return "";
   const n = Number(avg);
-  return Number.isFinite(n) ? n.toFixed(1) : "—";
+  return Number.isFinite(n) ? n.toFixed(1) : "";
 }
 
 // Mirrors the API's isWindowOpen for display only.

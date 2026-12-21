@@ -205,7 +205,7 @@ export function InviteUserDialog({
             expiration === "never" ? t("linkNeverExpires") : t("sevenDays"),
           ]
             .filter(Boolean)
-            .join(" · "),
+            .join(", "),
         });
       }
       onChanged?.(method);

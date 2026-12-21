@@ -106,7 +106,7 @@ export function IntervalDialog({
             role={message ? "alert" : undefined}
             className={message ? "text-destructive text-sm" : "text-muted-foreground text-sm"}
           >
-            {message ?? [note, zoneHint].filter(Boolean).join(" · ")}
+            {message ?? [note, zoneHint].filter(Boolean).join(", ")}
           </p>
         </fieldset>
         {error ? (

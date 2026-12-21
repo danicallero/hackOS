@@ -39,7 +39,7 @@ export function ProjectListRow({
         ? challenge.title
         : challenge.title[language] || challenge.title.en,
     )
-    .join(" · ");
+    .join(", ");
   const team = project.members
     .filter((member) => member.status === "active" && member.name)
     .map((member) => member.name)
@@ -73,7 +73,7 @@ export function ProjectListRow({
         )}
         {(challenges || team) && (
           <p className="text-muted-foreground truncate text-xs">
-            {[challenges, team].filter(Boolean).join("  ·  ")}
+            {[challenges, team].filter(Boolean).join(", ")}
           </p>
         )}
       </div>

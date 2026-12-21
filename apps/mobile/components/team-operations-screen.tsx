@@ -1335,8 +1335,12 @@ function QueueDetailView({
                     {historyActionLabel(row, t)}
                   </Text>
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                    {[row.actor_name, row.actor_surname].filter(Boolean).join(" ") || "—"} ·{" "}
-                    {formatDeviceClock(row.created_at, undefined)}
+                    {[
+                      [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
+                      formatDeviceClock(row.created_at, undefined),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                   </Text>
                   {row.reason ? (
                     <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>

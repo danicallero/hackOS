@@ -1,6 +1,6 @@
 "use client";
 
-import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { CalendarPlusIcon } from "@phosphor-icons/react/dist/csr/CalendarPlus";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { Markdown } from "@/components/common/markdown";
@@ -68,7 +68,6 @@ export function ActivityDetail({
   showResponsible: boolean;
 }) {
   const { t } = useLocale();
-  const kind = toActivityKind(item.type);
   const owners = (item.owners ?? [])
     .map((owner) => owner.freeTextName || [owner.name, owner.surname].filter(Boolean).join(" "))
     .filter(Boolean)
@@ -77,10 +76,8 @@ export function ActivityDetail({
     <div className="space-y-(--page-section-gap) text-sm">
       <div className="space-y-2">
         <ActivityStatus item={item} />
-        {item.type && (
-          <p className="text-muted-foreground capitalize">
-            {kind ? t(activityKindLabelKey(kind)) : item.type}
-          </p>
+        {scheduleTypeMeta(item.type, t) && (
+          <p className="text-muted-foreground">{scheduleTypeMeta(item.type, t)}</p>
         )}
         {item.location && (
           <p className="flex items-start gap-2 text-pretty text-muted-foreground">

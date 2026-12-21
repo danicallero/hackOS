@@ -114,7 +114,7 @@ describe("claiming help (H66)", () => {
     );
     expect(container.querySelector("time")?.getAttribute("datetime")).toBe(expected);
     const helper = getByRole(container, "region", { name: "helpDeskHelperColumn" });
-    expect(helper.textContent).toContain("Mentor · Acme");
+    expect(helper.textContent).toContain("Mentor, Acme");
     expect(helper.querySelector("[data-photo]")?.getAttribute("data-photo")).toBe("/bea.jpg");
     expect(getByRole(helper, "link").getAttribute("href")).toBe("/help-desk/helpers/7");
   });

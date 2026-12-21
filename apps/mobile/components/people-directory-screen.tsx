@@ -736,7 +736,7 @@ const PersonRow = memo(function PersonRow({
           numberOfLines={1}
           style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
         >
-          {roleDisplayName(person.role, t)} · {person.badgeId ?? t("scannerNoBadge")}
+          {roleDisplayName(person.role, t)}, {person.badgeId ?? t("scannerNoBadge")}
         </Text>
         {participantWarning ? (
           <View style={{ alignItems: "center", flexDirection: "row", gap: 5 }}>

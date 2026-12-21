@@ -108,7 +108,7 @@ export function LateGrantsTab({ id }: { id: number }) {
       cell: (row) => (
         <div className="min-w-0">
           <div className="truncate font-medium">
-            {[row.name, row.surname].filter(Boolean).join(" ") || "—"}
+            {[row.name, row.surname].filter(Boolean).join(" ")}
           </div>
           <div className="text-muted-foreground truncate text-xs">{row.email}</div>
         </div>

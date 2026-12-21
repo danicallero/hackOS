@@ -410,7 +410,7 @@ const QueueRow = memo(function QueueRow({
             numberOfLines={2}
             style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}
           >
-            {scannerOperationLabel(scan, t)} · {detailLabel(scan, activitiesById, t)}
+            {scannerOperationLabel(scan, t)}, {detailLabel(scan, activitiesById, t)}
           </Text>
         </View>
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
@@ -418,7 +418,7 @@ const QueueRow = memo(function QueueRow({
       <Text style={{ ...type.caption, color: colors.secondaryLabel, paddingLeft: 29 }}>
         {formatDateTime(scan.createdAt, "")}
         {scan.attempts > 0
-          ? ` · ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
+          ? `, ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
           : ""}
       </Text>
       {scan.lastError ? (
@@ -470,7 +470,7 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
 }) {
   const { t } = useLocale();
   const context = scan
-    ? `${subjectLabel(scan, peopleIndex) ?? scannerOperationLabel(scan, t)} · ${detailLabel(scan, activitiesById, t)}`
+    ? `${subjectLabel(scan, peopleIndex) ?? scannerOperationLabel(scan, t)}, ${detailLabel(scan, activitiesById, t)}`
     : null;
   return (
     <View style={{ gap: 5, padding: 16 }}>

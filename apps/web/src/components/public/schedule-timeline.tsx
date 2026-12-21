@@ -1,6 +1,7 @@
 "use client";
 
-import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
+import { toActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -459,7 +460,8 @@ export function ScheduleTimeline({
                     <span className="block max-w-full shrink-0 truncate text-xs opacity-80">
                       {/* Side-by-side items are narrow: the time is the useful part. */}
                       {laneCount === 1 &&
-                        `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
+                        scheduleTypeMeta(item.type, t) &&
+                        `${scheduleTypeMeta(item.type, t)}, `}
                       {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
                       {itemHeight < 88 && item.location && `, ${item.location}`}
                     </span>

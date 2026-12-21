@@ -1,3 +1,4 @@
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { Link, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { NativeHeaderHeightMeasuredContext } from "expo-router/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -93,7 +94,6 @@ import {
   SCHEDULE_POLL_MS,
   type ScheduleInput,
   type ScheduleItem,
-  scheduleTypeLabel,
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
@@ -1342,7 +1342,7 @@ function ScheduleRow({
       ? (now - startsAt) / (endsAt - startsAt)
       : null;
   const selected = selection?.selectedId === item.id;
-  const typeLabel = item.type ? scheduleTypeLabel(item.type, t) : null;
+  const typeLabel = scheduleTypeMeta(item.type, t);
   const hosts = (item.enterprises ?? []).map((company) => company.name).join(", ");
   const meta = [typeLabel, item.location].filter(Boolean).join(", ");
   const reminderLabel =

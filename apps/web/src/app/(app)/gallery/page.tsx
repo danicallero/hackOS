@@ -96,7 +96,6 @@ export default async function GalleryPage({
       <GalleryRefresh />
       <ProjectsSectionHeader />
       <GalleryToolbar
-        key={`${query.search ?? ""}:${query.challengeId ?? ""}:${query.winnersOnly ?? ""}`}
         search={query.search ?? ""}
         challengeId={query.challengeId ?? ""}
         winnersOnly={query.winnersOnly === "true"}

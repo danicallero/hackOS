@@ -140,9 +140,11 @@ function StatusPillsRow({
 }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-xs", className)}>
-      <span className="text-muted-foreground shrink-0 tabular-nums">
-        {t("reviewAverageScore", { score: fmtScore(response.avg_score) })}
-      </span>
+      {fmtScore(response.avg_score) && (
+        <span className="text-muted-foreground shrink-0 tabular-nums">
+          {t("reviewAverageScore", { score: fmtScore(response.avg_score) })}
+        </span>
+      )}
       {reviewedByMe && (
         <span
           className="inline-flex shrink-0 items-center gap-1 text-muted-foreground"

@@ -1,9 +1,24 @@
 "use client";
 
 import { Children, isValidElement, type ReactNode } from "react";
+import { CountChip } from "@/components/common/count-chip";
 import { PageLayout } from "@/components/common/page-layout";
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
+
+/** DESIGN §10.7: a count is a chip, not a sentence. */
+export function CountFacts({ items }: { items: Array<{ label: string; count: number }> }) {
+  return (
+    <KeyFacts>
+      {items.map((item) => (
+        <span key={item.label} className="flex items-center gap-2">
+          {item.label}
+          <CountChip>{item.count}</CountChip>
+        </span>
+      ))}
+    </KeyFacts>
+  );
+}
 
 /** docs/ui-standard.md §1, T2: never separated by a "·". */
 export function KeyFacts({ children, className }: { children: ReactNode; className?: string }) {

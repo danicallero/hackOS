@@ -86,7 +86,7 @@ export default function QueueOperationsPage() {
       const data = event.data as Record<string, unknown>;
       const team = typeof data.team_name === "string" ? data.team_name : t("challengeFallback");
       const room = typeof data.room_name === "string" ? data.room_name : null;
-      toast.info(room ? `${team} · ${room}` : team, {
+      toast.info(room ? `${team}, ${room}` : team, {
         compactTitle: t("toastNotifyEntry"),
         description: t("teamAskedToEnter"),
         duration: 5_000,

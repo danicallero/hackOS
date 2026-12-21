@@ -18,7 +18,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { auditChangedFields, auditLastEditedAt, diffAuditSnapshot } from "@/lib/audit-diff";
 import {
   entityRef,
-  getActionLabel,
   getAuditActorLabel,
   getAuditEntityHref,
   getAuditFieldLabel,
@@ -73,6 +72,10 @@ export default function AuditEntryPage() {
   const changedFields = [
     ...new Set([...(row.changed_fields ?? []), ...auditChangedFields(row.after)]),
   ];
+  // Edits to private content leave only the field name; the rest are rows in the table.
+  const omittedFields = changedFields.filter(
+    (field) => !diff?.some(({ key }) => key === field || key.endsWith(`.${field}`)),
+  );
   const lastEditedAt = row.last_edited_at ?? auditLastEditedAt(row.after);
   const hasContext = Boolean(row.reason || row.ip || row.user_agent);
 
@@ -80,10 +83,10 @@ export default function AuditEntryPage() {
     <PageLayout width="reading">
       <PageHeader
         context={<BackLink href="/audit" label={t("auditLog")} />}
-        title={getActionLabel(row.action, t)}
+        title={entityRef(row, t)}
         meta={
           <span className="text-muted-foreground text-xs">
-            #{row.id} · {formatEventDate(row.created_at, language, "dateTime")}
+            {formatEventDate(row.created_at, language, "dateTime")}
           </span>
         }
         state={
@@ -184,10 +187,10 @@ export default function AuditEntryPage() {
       {(changedFields.length > 0 || (diff && diff.length > 0)) && (
         <PageSection prominent title={t("auditChangedFieldsTitle")}>
           <div className="space-y-3">
-            {changedFields.length > 0 && (
+            {omittedFields.length > 0 && (
               <>
                 <ul className="list-inside list-disc text-sm">
-                  {changedFields.map((field) => (
+                  {omittedFields.map((field) => (
                     <li key={field}>
                       {getAuditFieldLabel(
                         row.entity_type === "onboarding_step_state" ? `steps.${field}` : field,
@@ -218,26 +221,27 @@ export default function AuditEntryPage() {
                   {
                     id: "before",
                     header: t("beforeLabel"),
-                    cell: (d) => getAuditValueLabel(d.before, d.key, row.entity_type, t),
+                    cell: (d) => getAuditValueLabel(d.before, d.key, row.entity_type, t, language),
                   },
                   {
                     id: "after",
                     header: t("afterLabel"),
-                    cell: (d) => getAuditValueLabel(d.after, d.key, row.entity_type, t),
+                    cell: (d) => getAuditValueLabel(d.after, d.key, row.entity_type, t, language),
                   },
                 ]}
                 data={diff}
                 getRowId={(d) => d.key}
+                empty={{ title: t("auditNoChangeDetails"), art: "history" }}
                 renderMobileRow={(d) => (
                   <div className="space-y-1 py-3 text-sm">
                     <p className="font-medium">{getAuditFieldLabel(d.key, t)}</p>
                     <p className="wrap-break-word">
                       <span className="text-muted-foreground">{t("beforeLabel")}: </span>
-                      {getAuditValueLabel(d.before, d.key, row.entity_type, t)}
+                      {getAuditValueLabel(d.before, d.key, row.entity_type, t, language)}
                     </p>
                     <p className="wrap-break-word">
                       <span className="text-muted-foreground">{t("afterLabel")}: </span>
-                      {getAuditValueLabel(d.after, d.key, row.entity_type, t)}
+                      {getAuditValueLabel(d.after, d.key, row.entity_type, t, language)}
                     </p>
                   </div>
                 )}

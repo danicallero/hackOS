@@ -125,7 +125,7 @@ export function PendingRemovalScreen({
     setSignOutFailed(false);
     try {
       const result = await signOut();
-      if (result.error) throw new Error(result.error.message || t("signOutError"));
+      if (result.error) throw new Error(t("signOutError"));
     } catch (cause) {
       setError(errorText(cause, t, t("signOutError")));
       setSignOutFailed(true);
