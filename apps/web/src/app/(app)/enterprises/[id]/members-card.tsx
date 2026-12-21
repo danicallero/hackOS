@@ -4,6 +4,7 @@
 // are listed so they can be removed; the UI does not create those links.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
@@ -21,6 +22,7 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { UserList } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { mutateMembership } from "./membership-mutation";
 import { RepresentativeInvites } from "./representative-invites";
 
@@ -132,6 +134,10 @@ export function MembersCard({
             onClick={() => setInvitesOpen((open) => !open)}
           >
             {t("inviteLink")}
+            <CaretDownIcon
+              aria-hidden="true"
+              className={cn("size-4 transition-transform", invitesOpen && "rotate-180")}
+            />
           </Button>
         )
       }

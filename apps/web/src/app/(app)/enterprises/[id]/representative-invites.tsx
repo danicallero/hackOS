@@ -76,7 +76,7 @@ export function RepresentativeInvites({
       ) : links?.length ? (
         <div className="divide-y divide-border/60">
           {links.map((link) => (
-            <div key={link.id} className="space-y-2 py-3">
+            <div key={link.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
               <p className="break-all text-sm">{`${window.location.origin}/claim-account?token=${link.token}`}</p>
               <p className="text-muted-foreground text-sm">
                 {t("representativeInviteDetails", {

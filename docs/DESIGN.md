@@ -854,6 +854,8 @@ without context are not an adequate mobile adaptation.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
   a backdrop click as Cancel; it never executes the destructive action.
+  Dialog actions read in one order at every width: Cancel, then the
+  confirming action; below `sm` they stack in that same order.
   A pending confirmation cannot dismiss while its mutation is in flight. A dirty editor must not silently
   discard input: retain it or use the existing discard guard. Pending writes
   cannot submit twice. Do not automatically close on a failed save.
@@ -962,8 +964,8 @@ contract), which wins over this table; inventory in `apps/web/README.md`; live
 examples in `/design-system`.**
 
 Shared dialogs and sheets (H55) use the shadcn New York/Radix backdrop:
-`bg-black/50`, without backdrop blur. Dialog content uses the opaque `bg-popover`
-surface so underlying page text cannot interfere with the dialog. Both backdrop and content use
+`bg-black/50`, without backdrop blur. Dialog and side-panel content use the
+opaque `bg-popover` surface so underlying page text cannot show through. Both backdrop and content use
 `z-index: 50`; the portal renders the content after the backdrop.
 
 ### Is it a dialog at all?

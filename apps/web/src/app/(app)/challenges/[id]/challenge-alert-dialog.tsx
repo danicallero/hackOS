@@ -41,6 +41,8 @@ export function ChallengeAlertDialog({
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
+    // The panel is portaled out of the challenge editor's form, but React still bubbles submit to it.
+    event.stopPropagation();
     if (!complete || sending) return;
     setSending(true);
     try {
@@ -67,7 +69,7 @@ export function ChallengeAlertDialog({
 
   return (
     <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
         <MegaphoneIcon aria-hidden="true" className="size-4" />
         {t("sendChallengeAlert")}
       </Button>
@@ -84,7 +86,7 @@ export function ChallengeAlertDialog({
           </SubmitButton>
         }
       >
-        <form id="challenge-alert-form" onSubmit={send} className="space-y-5">
+        <form id="challenge-alert-form" onSubmit={send} className="space-y-6">
           {canTargetParticipants && (
             <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">
               <Checkbox
@@ -95,10 +97,10 @@ export function ChallengeAlertDialog({
               {t("challengeAlertAllParticipants")}
             </label>
           )}
-          <div className="space-y-4">
-            {(["en", "es", "gl"] as const).map((language) => (
-              <fieldset className="space-y-2" key={language}>
-                <legend className="type-label">{t(languageKeys[language])}</legend>
+          {(["en", "es", "gl"] as const).map((language) => (
+            <fieldset className="space-y-4" key={language}>
+              <legend className="type-subheading">{t(languageKeys[language])}</legend>
+              <div className="space-y-2">
                 <Label htmlFor={`alert-title-${language}`}>{t("challengeAlertTitle")}</Label>
                 <Input
                   id={`alert-title-${language}`}
@@ -107,6 +109,8 @@ export function ChallengeAlertDialog({
                   }
                   value={title[language]}
                 />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor={`alert-body-${language}`}>{t("messageLabel")}</Label>
                 <Textarea
                   id={`alert-body-${language}`}
@@ -115,9 +119,9 @@ export function ChallengeAlertDialog({
                   }
                   value={body[language]}
                 />
-              </fieldset>
-            ))}
-          </div>
+              </div>
+            </fieldset>
+          ))}
         </form>
       </SidePanelEditor>
     </>
