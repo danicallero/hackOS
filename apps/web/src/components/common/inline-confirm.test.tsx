@@ -46,7 +46,7 @@ describe("InlineConfirm", () => {
       ),
     );
 
-    expect(container.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe(
+    expect(container.querySelector("section[aria-label]")?.getAttribute("aria-label")).toBe(
       "Revoke spot",
     );
     expect(document.activeElement).toBe(button("Cancel"));

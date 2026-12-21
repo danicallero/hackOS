@@ -76,7 +76,7 @@ describe("DecisionMenu confirmations", () => {
   ] as const)("keeps focus on the in-place confirmation for %s → %s", async (status, item, request) => {
     const trigger = await choose(status, item);
 
-    expect(document.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe(request);
+    expect(document.querySelector("section[aria-label]")?.getAttribute("aria-label")).toBe(request);
     expect(document.activeElement).not.toBe(trigger);
     expect(document.activeElement?.textContent).toBe("cancel");
   });
