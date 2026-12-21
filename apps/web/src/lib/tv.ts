@@ -45,12 +45,14 @@ export interface TvVenueConfig {
 }
 
 // ── api ──────────────────────────────────────────────────────────────────
-export const getTvState = (signal?: AbortSignal) => api.get<TvState>("/api/tv/mode", { signal });
+// Every wall read omits session cookies: a signed-in organiser opening the wall sees what any visitor sees.
+export const getTvState = (signal?: AbortSignal) =>
+  api.get<TvState>("/api/tv/mode", { signal, credentials: "omit" });
 /** Public, unauthenticated, active-edition-only connections snapshot (#934, #935). */
 export const getTvConnections = (signal?: AbortSignal) =>
-  api.get<TvConnectionsResponse>("/api/tv/connections", { signal });
+  api.get<TvConnectionsResponse>("/api/tv/connections", { signal, credentials: "omit" });
 export const getTvVenueConfig = (signal?: AbortSignal) =>
-  api.get<TvVenueConfig>("/api/tv/config", { signal });
+  api.get<TvVenueConfig>("/api/tv/config", { signal, credentials: "omit" });
 
 /**
  * The operator surfaces (control page and its draft preview) are one document,

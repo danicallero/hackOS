@@ -39,7 +39,7 @@ export function useTvPulse(invalidation = 0): TvPulse | null {
     let cancelled = false;
     const load = () =>
       api
-        .get<TvPulse>("/api/tv/pulse")
+        .get<TvPulse>("/api/tv/pulse", { credentials: "omit" })
         .then((next) => !cancelled && setPulse(next))
         .catch(() => undefined);
     void load();
@@ -296,7 +296,7 @@ export function useTvGithub(invalidation = 0): GithubActivity | null {
     let cancelled = false;
     const load = () =>
       api
-        .get<GithubActivity>("/api/tv/github")
+        .get<GithubActivity>("/api/tv/github", { credentials: "omit" })
         .then((next) => !cancelled && setData(next))
         .catch(() => undefined);
     void load();
