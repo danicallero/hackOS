@@ -153,7 +153,7 @@ function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: T
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-[0.3em]">
       <Block
-        tone={paused ? "red" : "cream"}
+        tone={paused ? "ink" : "cream"}
         changeKey={`${paused}-${inside?.id ?? ""}`}
         className={cn(
           "flex shrink-0 gap-[0.8em] px-[1.1em]",

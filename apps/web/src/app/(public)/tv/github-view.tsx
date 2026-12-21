@@ -205,6 +205,15 @@ function streak(series: number[]) {
   return hours;
 }
 
+/** GitHub's own contribution greens, so the grid reads as a commit graph at a glance. */
+const HEAT_GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
+
+function heatColor(value: number, max: number) {
+  if (value <= 0) return HEAT_GREENS[0];
+  const level = Math.min(4, Math.max(1, Math.ceil((value / max) * 4)));
+  return HEAT_GREENS[level];
+}
+
 /**
  * Projects by hour, shade is commits: it survives ties and empty hours and shows
  * who is working right now, which a rank chart over so few commits does not.
@@ -229,7 +238,7 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
               key={project.name}
               style={enter.style}
               className={cn(
-                "grid grid-cols-[minmax(0,18em)_minmax(0,1fr)_5em] items-center gap-x-[1.5em] border-b border-(--brand-ink)/15 px-[1.5em]",
+                "grid grid-cols-[minmax(0,1fr)_auto_5em] items-center gap-x-[1.5em] border-b border-(--brand-ink)/15 px-[1.5em]",
                 enter.className,
               )}
             >
@@ -237,8 +246,8 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
                 <MarqueeText text={project.name} />
               </span>
               <span
-                className="grid h-[70%] gap-[0.25em]"
-                style={{ gridTemplateColumns: `repeat(${HOURS}, minmax(0, 1fr))` }}
+                className="grid gap-[0.3em]"
+                style={{ gridTemplateColumns: `repeat(${HOURS}, 1.9em)` }}
                 aria-hidden="true"
               >
                 {project.series.map((value, hour) => (
@@ -246,11 +255,11 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
                     // biome-ignore lint/suspicious/noArrayIndexKey: one cell per hour slot.
                     key={hour}
                     className={cn(
-                      "bg-(--brand-ink)",
+                      "aspect-square",
                       hour === HOURS - 1 &&
                         "ring-[0.15em] ring-(--brand-yellow) ring-offset-[0.1em] ring-offset-(--brand-ink)",
                     )}
-                    style={{ opacity: value === 0 ? 0.08 : 0.2 + (value / max) * 0.8 }}
+                    style={{ backgroundColor: heatColor(value, max) }}
                   />
                 ))}
               </span>

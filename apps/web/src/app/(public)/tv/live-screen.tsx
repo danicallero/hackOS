@@ -56,6 +56,7 @@ export function ScheduleBlock({
   visible,
   timezone,
   grow,
+  large = false,
   showHeading = true,
 }: {
   schedule: PublicScheduleItem[];
@@ -63,6 +64,8 @@ export function ScheduleBlock({
   timezone: string;
   /** Landscape gives the agenda the leftover height; portrait gives it to the sponsors. */
   grow: boolean;
+  /** The dedicated schedule screen is read from further away than the live column. */
+  large?: boolean;
   /** A dedicated schedule screen already names itself in the shared top bar. */
   showHeading?: boolean;
 }) {
@@ -135,7 +138,9 @@ export function ScheduleBlock({
                   <time
                     dateTime={item.startsAt}
                     className={cn(
-                      "shrink-0 whitespace-nowrap text-[1.25em] tabular-nums",
+                      large
+                        ? "min-w-[9em] shrink-0 whitespace-nowrap text-[1.9em] tabular-nums"
+                        : "shrink-0 whitespace-nowrap text-[1.25em] tabular-nums",
                       isNext ? "font-bold" : "opacity-70",
                     )}
                   >
@@ -143,14 +148,19 @@ export function ScheduleBlock({
                   </time>
                   <span
                     className={cn(
-                      "min-w-0 flex-1 text-[1.4em]",
+                      large ? "min-w-0 flex-1 text-[2.4em]" : "min-w-0 flex-1 text-[1.4em]",
                       isNext ? "font-semibold" : "font-medium",
                     )}
                   >
                     <MarqueeText text={item.title} />
                   </span>
                   {item.location && (
-                    <span className="max-w-[10em] shrink-0 text-[1.1em] opacity-70">
+                    <span
+                      className={cn(
+                        "shrink-0 opacity-70",
+                        large ? "max-w-[12em] text-[1.6em]" : "max-w-[10em] text-[1.1em]",
+                      )}
+                    >
                       <MarqueeText text={item.location} />
                     </span>
                   )}

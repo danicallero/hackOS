@@ -99,9 +99,10 @@ function ScheduleView({
         <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col border-0 p-[2em]">
           <ScheduleBlock
             schedule={schedule}
-            visible={8}
+            visible={6}
             timezone={event.timezone}
             grow
+            large
             showHeading={false}
           />
         </TvBlock>
@@ -140,13 +141,16 @@ function SponsorsView({
           // instead of small ones stranded in the middle of a 4K wall.
           <ul
             ref={ref}
-            className="grid min-h-0 flex-1 content-center gap-[1.25em]"
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+            className="grid min-h-0 flex-1 gap-[1.25em]"
+            style={{
+              gridTemplateColumns: `repeat(${Math.min(columns, sponsors.length)}, minmax(0, 1fr))`,
+              gridAutoRows: "minmax(0, 1fr)",
+            }}
           >
             {sponsors.map((sponsor) => (
               <li
                 key={sponsor.enterpriseId}
-                className="bg-(--brand-cream) border-(--brand-ink) flex aspect-3/2 items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
+                className="bg-(--brand-cream) border-(--brand-ink) flex items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
               >
                 <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
               </li>
@@ -203,37 +207,20 @@ function WifiView({
                   : "grid-cols-[minmax(0,1fr)_auto]",
               )}
             >
-              <div className="flex min-w-0 flex-col gap-[2.5em]">
-                <div>
-                  <p className="text-muted-foreground text-[1.25em] font-medium">
-                    {t("networkLabel")}
-                  </p>
-                  <p className="font-display mt-[0.15em] text-[4.5em] leading-[1.05] font-bold wrap-break-word">
-                    {ssid}
-                  </p>
-                </div>
+              <div className="flex min-w-0 flex-col gap-[1.5em]">
+                <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
+                  {ssid}
+                </p>
                 {password && (
-                  <div>
-                    <p className="text-muted-foreground text-[1.25em] font-medium">
-                      {t("password")}
-                    </p>
-                    <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) mt-[0.35em] inline-block border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[3.25em] leading-tight font-bold break-all">
-                      {password}
-                    </p>
-                  </div>
+                  <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
+                    {password}
+                  </p>
                 )}
               </div>
               {/* Only when the credentials came from venue config: a QR built
                   from a half-typed operator payload would fail to connect
                   anyone. */}
-              {venue?.wifi && (
-                <div className="flex flex-col items-center gap-[1.25em]">
-                  <WifiQr wifi={venue.wifi} size="17em" />
-                  <p className="text-muted-foreground text-[1.35em] font-medium">
-                    {t("wifiScanToJoin")}
-                  </p>
-                </div>
-              )}
+              {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
             </div>
             {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
           </TvBody>
@@ -404,48 +391,61 @@ function TvView({
   }
   const embeddedAnnouncement = activeAnnouncement(data.announcements, "embedded");
 
-  if (mode === "live")
-    return (
-      <PublishedWinners event={data.event}>
-        <LiveScreen
-          config={liveConfigFrom(payload)}
-          event={data.event}
+  // Each mode arrives with a short fade so a change of scene reads as a deliberate cut, not a flash.
+  const screen = (() => {
+    if (mode === "live")
+      return (
+        <PublishedWinners event={data.event}>
+          <LiveScreen
+            config={liveConfigFrom(payload)}
+            event={data.event}
+            schedule={data.schedule}
+            sponsors={data.sponsors}
+            venue={data.venue}
+            announcement={embeddedAnnouncement}
+            invalidation={invalidation}
+          />
+        </PublishedWinners>
+      );
+    if (mode === "schedule")
+      return (
+        <ScheduleView
           schedule={data.schedule}
-          sponsors={data.sponsors}
-          venue={data.venue}
+          event={data.event}
           announcement={embeddedAnnouncement}
-          invalidation={invalidation}
         />
-      </PublishedWinners>
-    );
-  if (mode === "schedule")
-    return (
-      <ScheduleView
-        schedule={data.schedule}
-        event={data.event}
-        announcement={embeddedAnnouncement}
-      />
-    );
-  if (mode === "sponsors")
-    return (
-      <SponsorsView
-        sponsors={data.sponsors}
-        event={data.event}
-        announcement={embeddedAnnouncement}
-      />
-    );
-  if (mode === "wifi")
-    return <WifiView venue={data.venue} event={data.event} announcement={embeddedAnnouncement} />;
-  if (mode === "github") return <GithubView event={data.event} invalidation={invalidation} />;
-  if (mode === TV_CONNECTIONS_MODE)
-    return (
-      <ConnectionsView
-        event={data.event}
-        invalidation={invalidation}
-        announcement={embeddedAnnouncement}
-      />
-    );
-  if (mode === "rooms")
-    return <RoomsView rooms={data.rooms} event={data.event} announcement={embeddedAnnouncement} />;
-  return null;
+      );
+    if (mode === "sponsors")
+      return (
+        <SponsorsView
+          sponsors={data.sponsors}
+          event={data.event}
+          announcement={embeddedAnnouncement}
+        />
+      );
+    if (mode === "wifi")
+      return <WifiView venue={data.venue} event={data.event} announcement={embeddedAnnouncement} />;
+    if (mode === "github") return <GithubView event={data.event} invalidation={invalidation} />;
+    if (mode === TV_CONNECTIONS_MODE)
+      return (
+        <ConnectionsView
+          event={data.event}
+          invalidation={invalidation}
+          announcement={embeddedAnnouncement}
+        />
+      );
+    if (mode === "rooms")
+      return (
+        <RoomsView rooms={data.rooms} event={data.event} announcement={embeddedAnnouncement} />
+      );
+    return null;
+  })();
+  return (
+    <div
+      key={mode}
+      className="h-dvh w-dvw motion-safe:animate-[tv-view-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]"
+    >
+      {screen}
+    </div>
+  );
 }
