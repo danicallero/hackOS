@@ -141,8 +141,8 @@ export function ScheduleBlock({
                   key={item.id}
                   style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
                   className={cn(
-                    "border-(--brand-ink)/15 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[1em] border-b border-l-[0.4em] pr-[0.4em] pl-[0.8em] transition-opacity duration-(--motion-base)",
-                    isNext ? "border-l-(--brand-red)" : "border-l-transparent",
+                    "border-(--brand-ink)/15 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[0.9em] border-b pr-[0.4em] pl-[0.9em] transition-opacity duration-(--motion-base)",
+                    isNext && "shadow-[inset_0.4em_0_0_var(--brand-red)]",
                     done && "opacity-30",
                   )}
                 >
@@ -150,14 +150,13 @@ export function ScheduleBlock({
                     dateTime={item.startsAt}
                     className={cn(
                       "flex flex-col items-start leading-none whitespace-nowrap tabular-nums",
-                      large ? "w-[4em]" : "w-[3.6em]",
+                      large ? "w-[5em]" : "w-[4.2em]",
                     )}
                   >
                     <span
                       className={cn(
                         "font-display font-bold",
-                        large ? "text-[2.6em]" : "text-[1.7em]",
-                        isNext && "text-(--brand-red)",
+                        large ? "text-[2.4em]" : "text-[1.5em]",
                       )}
                     >
                       {timeFormat.format(startsAt)}
