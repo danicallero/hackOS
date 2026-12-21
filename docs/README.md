@@ -38,6 +38,7 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 | [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |
 | [Design system, UI & UX](./DESIGN.md) | Tokens, colour, type, brand, accessibility and copy rules for every surface |
 | [Web UI standard](./ui-standard.md) | The web component contract: page types, sizes, components, action intention, motion, enforced bans |
+| [UI audit](./ui-audit.md) | Open deviations from the design rules, with their status |
 | [Navigation](./navigation.md) | Capability-to-workspace mapping on web and tabs on mobile |
 | [Test coverage and execution](./testing.md) | Suite inventory, coverage map and runtime policy |
 | [UI testing](./ui-testing.md) | Browser and native UI tests, selectors, and screenshots on UI PRs |
