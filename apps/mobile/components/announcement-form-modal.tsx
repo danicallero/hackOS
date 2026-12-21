@@ -69,11 +69,7 @@ function targetingLabel(mode: TargetingMode, t: ReturnType<typeof useLocale>["t"
 
 export { announcementToForm } from "@hackos/shared/announcement-form";
 
-/**
- * Admin create/edit form (H50, DELTA 0601) — same field set and validation
- * as the web app's AnnouncementFormModal, not a reduced mobile form (mirrors
- * ScheduleFormModal's own precedent for this app).
- */
+/** H50, DELTA 0601: same field set and validation as the web AnnouncementFormModal. */
 export function AnnouncementFormModal({
   visible,
   onClose,
@@ -86,7 +82,6 @@ export function AnnouncementFormModal({
   visible: boolean;
   onClose: () => void;
   placeholder?: ReactNode;
-  /** Present when editing; omit for create. */
   initial?: AnnouncementInput;
   initialRecipients?: AnnouncementRecipient[];
   announcementId?: number;
@@ -197,12 +192,7 @@ export function AnnouncementFormModal({
     };
   }, [targetingAttempt, visible]);
 
-  /**
-   * Staff can write the primary content in whichever of the three languages
-   * comes naturally — this picks the first non-empty language as the source
-   * and fills every still-empty one from it, never overwriting a field
-   * someone already typed into.
-   */
+  /** Never overwrites a field someone already typed into. */
   async function autoTranslate() {
     const content: Record<AnnouncementLanguage, { title: string; body: string }> = {
       es: { title: values.title, body: values.body },
@@ -741,7 +731,7 @@ export function AnnouncementFormModal({
   );
 }
 
-/** Specific-recipient picker — a recipient must be a real account, so there is no typed-name option. */
+/** A recipient must be a real account, so there is no typed-name option. */
 function RecipientsField({
   recipients,
   onChange,

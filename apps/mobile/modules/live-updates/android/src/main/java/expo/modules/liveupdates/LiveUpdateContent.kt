@@ -16,12 +16,9 @@ data class LiveUpdateContent(
   val url: String,
   val actionLabel: String? = null,
   val actionUrl: String? = null,
-  /** `accent` | `go` | `neutral` | `warning` | `alert`. */
   val tone: String = "accent",
-  /** Glyph name, see [LiveUpdateArt.glyphRes]. */
   val icon: String = "people",
   val alert: Boolean = false,
-  /** Device rank (0 = most important), the post's sort key. */
   val rank: Int? = null,
 )
 
@@ -43,7 +40,6 @@ data class LiveUpdateMetric(
   val timer: String? = null,
   val hero: Boolean = false,
   val quiet: Boolean = false,
-  /** Value color when it differs from the phase color (e.g. an amber status). */
   val tone: String? = null,
 )
 

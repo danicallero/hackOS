@@ -17,23 +17,15 @@ import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
 
 /**
- * H25/H26 staff activity Live Activity (#966). Upcoming: "how long until it
- * starts?" (countdown). Live (H24/H25): "how many have come through?" —
- * `scanned/accredited`, with the scanned share as a ring (minimal) or a bar;
- * without `accredited` (older server) the bare count and a bar of the elapsed
- * time. While live, the single Scan action opens the scanner bound to the
- * activity.
+ * H24/H25/H26, #966. Without `accredited` (older server) the bare count and a bar of the
+ * elapsed time show instead of `scanned/accredited`.
  *
- * Live begins at the start without a push: an upcoming state is stale from
- * `startsAt` (`liveActivityStaleDate`), and iOS re-renders it then with
- * `environment.isStale`, which this layout reads as live. Until the live
- * update brings the counts, the island shows "Live" where the ratio goes.
+ * Live begins at the start without a push: an upcoming state is stale from `startsAt`
+ * (`liveActivityStaleDate`), and iOS re-renders it then with `environment.isStale`, which this
+ * layout reads as live.
  *
- * See `queue-activity.tsx` for the `'widget'` runtime constraints: everything
- * the layout needs is declared inside the function or arrives in props.
- * Countdowns and time bars are SwiftUI timers, so they tick without updates.
- * Fields and labels added after v1 are optional: an absent one hides its
- * element, never falls back to hardcoded copy.
+ * See `queue-activity.tsx` for the `'widget'` runtime constraints. Fields and labels added
+ * after v1 are optional: an absent one hides its element, never falls back to hardcoded copy.
  */
 export const StaffActivityLayout = withLiveActivityKit(
   (props: ActivityLiveProps, environment: LiveActivityEnvironment, kit: LiveActivityKit) => {
@@ -112,7 +104,6 @@ export const StaffActivityLayout = withLiveActivityKit(
       />
     );
 
-    // Countdown to the end, for the live bar's trailing label.
     const endsIn = (size: number, width: number, stacked = true) => {
       if (!validEnd) return null;
       const label = labels.endsIn ? (
@@ -179,7 +170,6 @@ export const StaffActivityLayout = withLiveActivityKit(
       </VStack>
     );
 
-    // The scanned share; without a denominator, elapsed time from start to end.
     const bar = (color: string | null) =>
       share !== null ? (
         <ProgressView value={share} modifiers={[tint(color ?? neutral)]} />
@@ -210,7 +200,6 @@ export const StaffActivityLayout = withLiveActivityKit(
     const scanButton = (color: string | null) =>
       live ? kit.scanButton(props.scanUrl, labels.scan, color) : null;
 
-    // The running badge: a dot and "Live" in the accent, no container.
     const liveBadge = (size: number, color: string) =>
       liveLabel ? (
         <HStack spacing={Math.round(size / 3)} modifiers={[fixedSize({ horizontal: true })]}>
@@ -223,10 +212,8 @@ export const StaffActivityLayout = withLiveActivityKit(
         </HStack>
       ) : null;
 
-    // Compact: the symbol a little larger than the text so both sides weigh
-    // about the same; the countdown is as wide as its value, snug to the camera.
-    // Live shows `scanned/accredited`, the operational datum; until the counts
-    // arrive (an older server, or the start before its update), "Live".
+    // Live shows `scanned/accredited`; until the counts arrive (an older server, or the start
+    // before its update), "Live".
     const compactLeading = <Image systemName={symbol} color={islandAccent} size={15} />;
     const liveText = liveLabel ? (
       <Text

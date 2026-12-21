@@ -46,7 +46,6 @@ function useChallenge(id: number) {
       try {
         const next = await fetchChallengeDetail(language, id);
         setError(null);
-        // A quiet refresh keeps the rendered object when nothing changed.
         setChallenge((current) =>
           quiet && JSON.stringify(current) === JSON.stringify(next) ? current : next,
         );
@@ -64,10 +63,8 @@ function useChallenge(id: number) {
 }
 
 /**
- * H45: a challenge's public brief as open sections: what to build, how it is judged, prizes.
- * `showCompany` adds the company row for surfaces whose header does not carry it;
- * `onOpenProjects` adds the gallery row when the gallery is open for this challenge (it
- * answers 403 until then).
+ * H45. `onOpenProjects` only when the gallery is open for this challenge: it answers 403 until
+ * then.
  */
 export function ChallengeDetailBody({
   challenge,
@@ -160,7 +157,6 @@ export function ChallengeDetailBody({
 
 const LOGO = 96;
 
-/** Route `/projects/challenge?challengeId=...`, pushed from a project's challenge rows. */
 export function ChallengeDetailScreen() {
   const readable = useParticipantLayout("detail");
   const { challengeId } = useLocalSearchParams<{ challengeId: string }>();
@@ -191,7 +187,7 @@ export function ChallengeDetailScreen() {
     );
   }, [navigation, android]);
   const dark = useColorScheme() === "dark";
-  // H45: the company logo's colors wash the header, blue without a usable logo.
+  // H45.
   const logo = challenge ? (challenge.company?.logoUrl ?? null) : undefined;
   const titleColor = useImageHeroForeground(logo, dark, NO_PHOTO_TINT);
   const openProjects = useCallback(
@@ -346,7 +342,6 @@ export function ChallengeDetailScreen() {
   );
 }
 
-/** The same brief as a sheet over another sheet (a company's card in the diary). */
 export function ChallengeSheet({
   challengeId,
   onClose,

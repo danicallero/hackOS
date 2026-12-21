@@ -49,8 +49,8 @@ if (Platform.OS === "android" || Platform.OS === "ios") {
       try {
         if (Platform.OS === "android") await handleLiveUpdatePayload(data.data);
         else await handleBackgroundLiveActivityPush(data.data);
-      } catch {
-        // A failed render must not crash the headless task; the next push retries.
+      } catch (error) {
+        console.warn("Background Live Activity update failed", error);
       }
     },
   );

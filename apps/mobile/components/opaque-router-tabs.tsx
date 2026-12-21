@@ -69,7 +69,7 @@ interface TabDefinition {
   triggerName: string;
 }
 
-/** H55 app adapter: capability-aware destinations for the reusable tab shell. */
+/** H55 */
 export const TAB_DEFINITIONS: Record<TabKey, TabDefinition> = {
   schedule: {
     href: "/(tabs)/schedule",
@@ -127,7 +127,6 @@ export const TAB_DEFINITIONS: Record<TabKey, TabDefinition> = {
   },
 };
 
-/** The label of the tab that owns a `(tabs)` route segment, e.g. "diary". */
 export function tabLabelKeyForSegment(segment: string | undefined): TabLabelKey | null {
   const definition = Object.values(TAB_DEFINITIONS).find((tab) => tab.triggerName === segment);
   return definition?.labelKey ?? null;
@@ -157,11 +156,11 @@ function isAccountPath(pathname: string): boolean {
 export interface OpaqueRouterTabsProps {
   capabilities: string[];
   hasQueueItems: boolean;
-  /** The signed-in person; their account photo replaces the Account symbol (#934). */
+  /** #934 */
   account?: { userId?: number; name: string; image: string | null };
 }
 
-/** The system bar draws images, not views: the photo (session-authenticated) and its mascot. */
+/** The system tab bar draws images, not views. */
 function accountPicture(account: NonNullable<OpaqueRouterTabsProps["account"]>) {
   const source = account.image ? apiImageSource(account.image) : null;
   const fallback = Image.resolveAssetSource(mascotAvatar(account.userId, account.name));
@@ -172,12 +171,11 @@ function accountPicture(account: NonNullable<OpaqueRouterTabsProps["account"]>) 
   };
 }
 
-/** Matches the 22pt tab symbols; the ring adds a 1pt gap and a 2pt stroke. */
+/** Matches the 22pt tab symbols plus a 1pt gap and 2pt stroke. */
 const TAB_AVATAR_SIZE = 22;
 const TAB_AVATAR_FRAME = TAB_AVATAR_SIZE + 6;
 const OVERFLOW_AVATAR_INSET = 14;
 
-/** The account photo as a tab icon; the selected tab adds a ring in the tab tint. */
 function AccountTabAvatar({
   userId,
   name,
@@ -213,7 +211,6 @@ function AccountTabAvatar({
   );
 }
 
-/** The account photo inside the separated overflow circle, ringed in the tab tint. */
 function OverflowAccountAvatar({
   userId,
   name,
@@ -251,15 +248,8 @@ function OverflowAccountAvatar({
   );
 }
 
-/**
- * App-specific adapter for the reusable `RouterTabs` shell. The shell owns
- * the Liquid Glass/opaque geometry; this adapter owns hackOS capabilities,
- * copy, icons and the Others pseudo-tab menu.
- */
-/**
- * H61-H67: pressing the selected Help desk tab pops its stack to the root in
- * one step, so repeated taps settle there instead of stepping between pages.
- */
+/** `RouterTabs` owns the geometry; this adapter owns capabilities, copy, icons and the Others menu. */
+/** H61-H67: one step to the root, so repeated taps don't step between pages. */
 export function reselectHelpDesk(
   router: { canDismiss: () => boolean; dismissAll: () => void },
   wasSelected: boolean,
@@ -448,14 +438,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
   );
 }
 
-/**
- * The clear Liquid Glass material loses its perimeter against a light canvas,
- * making the tab bar read as an opaque white strip. Use the same regular,
- * interactive material as the app's other floating controls in light mode;
- * its native rim and refraction retain the liquid-glass affordance. Dark
- * surfaces keep the clearer treatment, where the surrounding contrast already
- * defines the bar cleanly.
- */
+/** Clear glass loses its perimeter on a light canvas, so light mode uses the regular material. */
 function OpaqueRouterTabsSurface({
   children,
   colorScheme,
@@ -479,21 +462,14 @@ function OpaqueRouterTabsSurface({
 
 interface OpaqueOverflowMenuProps {
   activeIconColor: string;
-  /** Matches the surrounding tab bar's own light/dark resolution (system
-   *  scheme everywhere, forced dark over the scanner's camera view) — only
-   *  consumed by the Android card menu; iOS's native `MenuView` already
-   *  adapts to the system appearance on its own. */
+  /** Only for the Android card menu; iOS's `MenuView` adapts to the system appearance itself. */
   colorScheme: "dark" | "light";
   iconColor: string;
   overflowIds: OverflowTabKey[];
   account?: OpaqueRouterTabsProps["account"];
 }
 
-/**
- * The Others circle shows the active overflow destination. On a compact
- * phone a participant's Account lives here, so its account photo replaces
- * the person symbol just as it does on a direct Account tab (#934).
- */
+/** #934: a participant's Account lives in Others on compact phones, hence the account photo. */
 function OverflowTriggerIcon({
   account,
   activeIconColor,
@@ -537,7 +513,6 @@ interface OpaqueOperationsMenuItem extends MenuAction {
   route: (typeof OVERFLOW_TAB_ROUTE)[OverflowTabKey];
 }
 
-/** The overflow destinations in menu order, the open one, and the navigation to one. */
 function useOverflowDestinations(overflowIds: OverflowTabKey[]) {
   const { t } = useLocale();
   const pathname = usePathname();
@@ -566,14 +541,8 @@ function useOverflowDestinations(overflowIds: OverflowTabKey[]) {
 }
 
 /**
- * Android's `MenuView` falls back to a Material `DropdownMenu` (see
- * `@expo/ui`'s Jetpack Compose implementation) — a small system-styled list
- * anchored flush to the trigger, visually inconsistent with every other
- * rounded/grouped surface this app uses and nothing like the card-style
- * context menu iOS renders natively for the same `MenuView`. Android gets a
- * hand-rolled menu that reproduces that iOS card look instead (same anchored
- * `Modal` + `GlassView` recipe as `ScheduleFilterPanel`), so the Others
- * control reads the same on both platforms.
+ * Android's `MenuView` falls back to a Material dropdown that matches nothing else here, so
+ * Android gets a hand-rolled iOS-style card menu.
  */
 function OpaqueOverflowMenu(props: OpaqueOverflowMenuProps) {
   return Platform.OS === "android" ? (
@@ -640,8 +609,6 @@ function NativeOverflowMenu({
 
 const ANDROID_OVERFLOW_MENU_WIDTH = 230;
 const ANDROID_OVERFLOW_MENU_Z_INDEX = 1000;
-// Clearance between the trigger circle and the card, matching the gap
-// `ScheduleFilterPanel` leaves under its own anchor.
 const ANDROID_OVERFLOW_MENU_GAP = 8;
 
 function AndroidOverflowMenu({

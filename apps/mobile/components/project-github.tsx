@@ -15,7 +15,7 @@ import { colors } from "@/theme";
 const openUrl = (url: string) => void WebBrowser.openBrowserAsync(url);
 const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-/** H18: the project's repository as a link, for viewers who cannot manage it. */
+/** H18 */
 export function ProjectRepoRow({ url }: { url: string }) {
   return (
     <OpenSection title="GitHub">
@@ -29,11 +29,7 @@ export function ProjectRepoRow({ url }: { url: string }) {
   );
 }
 
-/**
- * H18: links the project to one GitHub repository (private included) through
- * the GitHub App, or unlinks it. Choosing the repository happens in the
- * `/projects/github` sheet. Hidden when the App is not configured.
- */
+/** H18: hidden when the GitHub App is not configured. */
 export function ProjectGithubLink({
   projectId,
   repoUrl,

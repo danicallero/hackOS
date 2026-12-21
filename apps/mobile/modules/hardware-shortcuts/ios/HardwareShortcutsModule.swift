@@ -2,10 +2,8 @@ import ExpoModulesCore
 import ObjectiveC
 import UIKit
 
-/// Command-key shortcuts as `UIKeyCommand`s on the key window's root view controller. They
-/// reach it through the responder chain, so they fire while no text field holds the keys.
-/// Commands carry no discoverability title: the system's shortcut overlay stays empty and
-/// the app adds no visible copy. The shortcut set is owned by JavaScript (`setShortcuts`).
+/// The responder chain delivers these only while no text field holds the keys. No
+/// discoverability title, so the system's shortcut overlay adds no visible copy.
 public class HardwareShortcutsModule: Module {
   private static let selector = NSSelectorFromString("hackosShortcut:")
   private var installed: [UIKeyCommand] = []
@@ -16,7 +14,6 @@ public class HardwareShortcutsModule: Module {
 
     Events("onShortcut")
 
-    /// `items`: `{ id, input }`, each triggered by Command + `input`. Replaces the previous set.
     Function("setShortcuts") { (items: [[String: String]]) in
       let apply = { self.install(items) }
       if Thread.isMainThread { apply() } else { DispatchQueue.main.sync(execute: apply) }
@@ -34,7 +31,6 @@ public class HardwareShortcutsModule: Module {
       installed.forEach { host?.removeKeyCommand($0) }
       installed = []
       host = target
-      // Add the action to the root controller's class once; it forwards to JavaScript.
       let block: @convention(block) (AnyObject, UIKeyCommand) -> Void = { [weak self] _, command in
         guard let id = command.propertyList as? String else { return }
         self?.sendEvent("onShortcut", ["id": id])

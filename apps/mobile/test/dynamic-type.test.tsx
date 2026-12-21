@@ -68,7 +68,6 @@ describe("accessibility text sizes", () => {
   it("stacks an InfoRow value under its label instead of squeezing it", async () => {
     await setWindow({ fontScale: 1 });
     await render(<InfoRow label="Language" value="English" />);
-    // At standard sizes the value shares the line and only drops below when it does not fit.
     expect(StyleSheet.flatten(screen.getByText("English").props.style).flexShrink).toBe(1);
 
     await setWindow({ fontScale: 3.571 });

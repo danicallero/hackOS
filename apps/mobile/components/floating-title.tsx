@@ -44,24 +44,14 @@ const clamp01 = (value: number) => {
   "worklet";
   return Math.min(1, Math.max(0, value));
 };
-/**
- * Progress of the bar title for a large name whose vertical centre is `centreY` on screen and that
- * is `height` tall: 0 until the name's centre is half a name-height below the bar title's centre
- * (`barCentreY`, the back button's), 0.5 level with it, 1 once it is half a name-height above.
- * Only the name decides, never the kicker, headline or artwork around it.
- */
+/** Only the name's own position decides, never the kicker, headline or artwork around it. */
 export function nameReveal(centreY: number, height: number, barCentreY: number) {
   "worklet";
   if (height <= 0) return 0;
   return clamp01((barCentreY + height / 2 - centreY) / height);
 }
 
-/**
- * Drives the bar title from the big name's real position: put `ref` on the name and call `update`
- * from the scroll handler. It measures the name on screen, so no offset arithmetic over the
- * layout above it can drift. Pass `progress` to {@link ScrollBarTitle} and
- * {@link useLargeTitleFade}.
- */
+/** Measures the name on screen, so no offset arithmetic over the layout above it can drift. */
 export function useNameReveal(barCentreY: number) {
   const progress = useSharedValue(0);
   const ref = useRef<Text & View>(null);
@@ -76,18 +66,11 @@ export function useNameReveal(barCentreY: number) {
   return { progress, ref, update, shown };
 }
 
-/** Where the system bar's controls (and the bar title) are centred, under the status bar. */
 export function useBarCentreY() {
   return useSafeAreaInsets().top + 22;
 }
 
-/**
- * The compact title of a detail whose large title lives in the page. Everything follows `progress`
- * (0 to 1, tied to the scroll offset): the name rises into place and fades in exactly as the
- * large one leaves, and scrolling back reverses it. The edge is the plain material blur over the
- * page's own wash (no white layer) where there is no native scroll edge; Android, which has no blur, draws that wash itself, appearing
- * with the title. Reduced motion keeps the fade and drops the rise.
- */
+/** Android has no blur, so it draws the page's wash itself as the edge. */
 export function ScrollBarTitle({
   title,
   subtitle,
@@ -97,7 +80,6 @@ export function ScrollBarTitle({
   nativeEdge = hasNativeScrollEdge(),
   floatingBack = false,
 }: {
-  /** Absent where the page's own name docks in the bar (the profile's). */
   title?: string;
   subtitle?: string;
   end: number;
@@ -105,7 +87,6 @@ export function ScrollBarTitle({
   progress: SharedValue<number>;
   /** False for a screen without a native header region, which keeps the custom band. */
   nativeEdge?: boolean;
-  /** The screen draws its own back circle in the bar's leading corner. */
   floatingBack?: boolean;
 }) {
   const barTop = useBarTop();

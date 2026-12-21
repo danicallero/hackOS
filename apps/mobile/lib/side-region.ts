@@ -13,7 +13,6 @@ export const SIDE_REGION_MIN_SIZE = 56;
 export interface SideRegion {
   /** The edge the system reserves, or null when every bar stays horizontal. */
   edge: "left" | "right" | null;
-  /** Width of the reserved column (0 without one). */
   size: number;
 }
 
@@ -88,7 +87,6 @@ export function SideRegionProvider({
   return createElement(SideRegionContext.Provider, { value }, children);
 }
 
-/** The reserved side column the navigator was laid out beside, if any. */
 export function useSideRegion(): SideRegion {
   return useContext(SideRegionContext);
 }

@@ -47,9 +47,8 @@ export type RevealController = ReturnType<typeof useReveal>;
 export type AccountWalletController = RevealController;
 
 /**
- * H28: a surface opens out of the button that asked for it and folds back into it (the wallet,
- * My queue). Attach `anchor` to that button; a native toolbar item has no view to measure, so
- * its accessibility `label` finds it and its screen passes the overlay the rect instead.
+ * H28: a native toolbar item has no view to measure, so `label` finds it and its screen passes the
+ * rect instead.
  */
 export function useReveal(label: string) {
   const [open, setOpen] = useState(false);
@@ -85,9 +84,8 @@ export function useToolbarRevealButton() {
 }
 
 /**
- * A page over the whole display, tab and navigation bars included. A card grows from the button
- * into the page while it comes into focus; closing plays it back. The page keeps its final layout
- * and is told how far down it starts, clear of the floating close circle (H28).
+ * H28: the page keeps its final layout and is told how far down it starts, clear of the close
+ * circle.
  */
 export function RevealOverlay({
   reveal: wallet,
@@ -102,19 +100,13 @@ export function RevealOverlay({
   children,
 }: {
   reveal: RevealController;
-  /** Prefix of the test ids: `<testID>-reveal`, `<testID>-close-frame`, `<testID>-close`. */
   testID: string;
   closeLabel: string;
-  /** The page is painted dark in either appearance. */
   dark?: boolean;
   pullToClose?: boolean;
-  /** A fixed title on the circles' line, leading; the page scrolls under it. */
   title?: string;
-  /** Both circles trail: the accessory, then the close circle right-most. */
   trailingClose?: boolean;
-  /** The native toolbar item the opening button is, when it is one. */
   toolbar?: { edge: "left" | "right"; trailing?: number };
-  /** A control on the close circle's line, at the opposite edge. */
   accessory?: ReactNode;
   children: (contentTopInset: number) => ReactNode;
 }) {
@@ -335,7 +327,6 @@ export function RevealOverlay({
                     16 +
                     side.right +
                     (trailingClose && !closeInColumn ? ACCOUNT_WALLET_BUTTON_SIZE + space.sm : 0),
-                  // On one line with the close control, wherever the open button stood.
                   top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
                 },
                 chromeStyle,
@@ -364,7 +355,6 @@ export function WalletCircle({
   label: string;
   onPress: () => void;
   symbol: SymbolViewProps["name"];
-  /** A circled glyph draws well inside its point size: this lets it match the system bar's items. */
   symbolSize?: number;
   testID: string;
 }) {

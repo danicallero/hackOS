@@ -60,7 +60,6 @@ interface MeActionsContextValue {
 
 const MeActionsContext = createContext<MeActionsContextValue | null>(null);
 
-/** Wraps the authenticated part of the tree in a single shared /api/me fetch. */
 export function MeProvider({ children }: { children: ReactNode }) {
   const base = useMe();
   const epoch = useSyncExternalStore(subscribeEdition, getEditionEpoch, getEditionEpoch);

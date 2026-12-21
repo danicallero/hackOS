@@ -38,7 +38,6 @@ export const TABLET_LANDSCAPE_MIN_HEIGHT = 800;
 export const ANDROID_LIST_DETAIL_MIN_WIDTH = 640;
 export const ANDROID_LIST_DETAIL_MIN_HEIGHT = 600;
 
-/** List pane widths of the list/detail layout. */
 export const LIST_PANE_WIDTH = { tablet: 420, androidMedium: 340, default: 380 } as const;
 
 /**
@@ -55,7 +54,6 @@ export const MAX_CONTENT_WIDTH = 720;
  */
 export const EXPANDED_MAX_CONTENT_WIDTH = 960;
 
-/** The widest a screen's content grows in a window of this width. */
 export function maxContentWidth(windowWidth: number): number {
   return windowSizeClass(windowWidth) === "expanded"
     ? EXPANDED_MAX_CONTENT_WIDTH
@@ -75,12 +73,10 @@ export function windowSizeClass(width: number): WindowSizeClass {
   return "expanded";
 }
 
-/** The width screens lay out in, given the window width. */
 export function contentFrameWidth(windowWidth: number): number {
   return Math.min(windowWidth, maxContentWidth(windowWidth));
 }
 
-/** Re-renders when the window resizes: fold, unfold, rotate, split-screen. */
 export function useWindowSizeClass(): {
   width: number;
   height: number;

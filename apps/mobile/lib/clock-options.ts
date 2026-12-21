@@ -8,9 +8,8 @@ type LocalizationModule = { getCalendars: () => { uses24hourClock?: boolean | nu
 const localization = requireOptionalNativeModule<LocalizationModule>("ExpoLocalization");
 
 /**
- * H55: whether the phone shows a 24-hour clock, or undefined when it cannot be read, leaving the
- * app language's own convention. Without the native module, iOS still stores the "24-Hour Time"
- * switch as a forced override of what the region would show.
+ * H55. Without the native module, iOS still stores the "24-Hour Time" switch as a forced override
+ * of the region.
  */
 export function deviceUses24Hour(): boolean | undefined {
   const system = localization?.getCalendars()[0]?.uses24hourClock;
@@ -29,17 +28,13 @@ export function deviceUses24Hour(): boolean | undefined {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** "17:05" or "5:05 PM". */
 export function clockLabel(hour: number, minute: number, uses24: boolean, second?: number) {
   const tail = `${pad(minute)}${second === undefined ? "" : `:${pad(second)}`}`;
   if (uses24) return `${pad(hour)}:${tail}`;
   return `${hour % 12 || 12}:${tail} ${hour < 12 ? "AM" : "PM"}`;
 }
 
-/**
- * Every time the app shows. The clock part is written here from the instant's fields: Hermes does
- * not reliably honor `hourCycle`, so Intl only formats the date around it.
- */
+/** Hermes does not reliably honor `hourCycle`, so Intl only formats the date around the clock. */
 export function formatClock(
   value: string | number | Date,
   timeZone: string,
@@ -73,7 +68,6 @@ const DEVICE_DATE_TIME: Intl.DateTimeFormatOptions = {
   second: "2-digit",
 };
 
-/** `formatClock` on the phone's own zone, for records of what happened on this device. */
 export function formatDeviceClock(
   value: string | number | Date,
   locale: string | undefined,

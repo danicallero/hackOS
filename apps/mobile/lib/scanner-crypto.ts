@@ -40,7 +40,6 @@ export function getRosterKey(): Promise<AESEncryptionKey> {
   return rosterKey;
 }
 
-/** Drops the roster key alongside the roster data itself on logout. */
 export async function resetRosterKey(): Promise<void> {
   rosterKey = null;
   await SecureStore.deleteItemAsync(ROSTER_KEY_NAME, SECURE_STORE_OPTIONS);

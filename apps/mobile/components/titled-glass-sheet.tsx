@@ -11,10 +11,6 @@ import { zIndex } from "@/theme/tokens";
 
 const TITLE_BAND = space.xxxl * 2;
 
-/**
- * A two-stop glass sheet whose title stays over content blurring beneath it, with Close on the
- * leading edge (Apple HIG, Sheets).
- */
 export function TitledGlassSheet({
   title,
   onClose,

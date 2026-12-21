@@ -1,7 +1,6 @@
 import ExpoModulesCore
 import UIKit
 
-/// The system draws the glass, the pressed lens, the drag and the accessibility.
 /// JS owns routing: a press is reported and `selectedIndex` follows the route.
 final class SystemTabBarView: ExpoView, UITabBarDelegate {
   /// A tab bar draws its glass this far in from each side of its frame.
@@ -13,7 +12,6 @@ final class SystemTabBarView: ExpoView, UITabBarDelegate {
   var selectedIndex = -1
   var tint: UIColor = .tintColor
   var colorScheme = "auto"
-  /// A round control of the glass's height stands 8 pt to the right of the glass.
   var hasAccessory = false { didSet { setNeedsLayout() } }
 
   let onTabPress = EventDispatcher()
@@ -55,7 +53,6 @@ final class SystemTabBarView: ExpoView, UITabBarDelegate {
     ])
   }
 
-  /// The glass platter in the bar's coordinates: 62 pt tall on iPhone, 44 pt on iPad.
   private func glassFrame() -> CGRect {
     let platter = tabBar.subviews.first { String(describing: type(of: $0)).contains("Platter") }
     return platter?.frame

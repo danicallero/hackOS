@@ -14,21 +14,15 @@ export const SWIPE_ACTION_WIDTH = 88;
 export interface SwipeAction {
   icon: SymbolViewProps["name"];
   label: string;
-  /** What assistive tech sends back; defaults to the label. */
   name?: string;
   color: ColorValue;
   onPress: () => void;
-  /** Spring the row shut after the action instead of leaving it open. */
   closeOnPress?: boolean;
 }
 
-/** Only one row stays swiped open, as in UIKit's lists. */
 let openRow: SwipeableMethods | null = null;
 
-/**
- * The colour grows with the swipe, so it only ever fills what the row has uncovered: nothing is
- * drawn at rest, and a row without a fill never shows it through its text (R043).
- */
+/** R043: nothing is drawn at rest, so a row without a fill never shows it through its text. */
 function RevealAction({
   translation,
   side,
@@ -79,7 +73,6 @@ function RevealAction({
   );
 }
 
-/** VoiceOver and TalkBack reach each action by name; the label is what they announce. */
 export function swipeActions(actions: SwipeAction[]) {
   return actions.map((action) => ({ name: action.name ?? action.label, label: action.label }));
 }
@@ -92,10 +85,8 @@ export function runSwipeAction(actions: SwipeAction[]) {
 }
 
 /**
- * A row that slides to uncover an action on either edge, shared by every swipe list (R042):
- * the picker's chosen people and companies, the inbox. Row content paints its own opaque
- * background. With an `accessibilityLabel` the row is one accessible element exposing both actions; without,
- * the row content names them through `swipeActions`.
+ * R042: row content paints its own opaque background. With `accessibilityLabel` the row is one
+ * accessible element; without, its content names the actions through `swipeActions`.
  */
 export function SwipeActionRow({
   enabled = true,
@@ -109,9 +100,7 @@ export function SwipeActionRow({
   children,
 }: {
   enabled?: boolean;
-  /** Uncovered by dragging the row to the right. */
   leading?: SwipeAction;
-  /** Uncovered by dragging the row to the left. */
   trailing?: SwipeAction;
   /** The vertical list's gesture may run alongside the row's horizontal pan. */
   scrollGesture?: NativeGesture;

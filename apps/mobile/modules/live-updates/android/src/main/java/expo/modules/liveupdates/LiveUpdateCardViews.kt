@@ -13,18 +13,13 @@ import android.view.View
 import android.widget.RemoteViews
 
 /**
- * The custom card (#966): the non-promoted path, used below Android 16 and
- * whenever promotion is unavailable (revoked by the user, refused by the
- * system or an OEM). Promotion forbids custom views, which is why the
- * promoted path cannot look like this. Layouts mirror the iOS Live Activity
- * Lock Screen: header, large metrics (one in the phase color), stats, the
- * queue stage track or a bar, and the Scan button inside the card.
+ * #966: the non-promoted path. Promotion forbids custom views, so only this one
+ * can mirror the iOS Lock Screen layout.
  */
 object LiveUpdateCardViews {
   fun small(context: Context, content: LiveUpdateContent, card: LiveUpdateCard): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.hackos_live_update_card_small)
     views.setTextViewText(R.id.lu_header, card.header)
-    // Collapsed: the card's hero metric (a stat for meals) and the trailing one.
     val hero = card.stats.firstOrNull { it.hero } ?: card.lead
     metric(context, views, content, hero, R.id.lu_lead_caption, R.id.lu_lead_value, R.id.lu_lead_timer, hero.tone ?: content.tone, 17f)
     val trail = card.trail.takeIf { hero === card.lead }
@@ -43,7 +38,6 @@ object LiveUpdateCardViews {
       timer(views, R.id.lu_footer_timer, footerTo, countDown = true)
     }
 
-    // A stats row replaces the metrics row (meals: served · still to eat · inside).
     if (card.stats.isNotEmpty()) {
       views.setViewVisibility(R.id.lu_metrics, View.GONE)
       val ids = listOf(
@@ -75,7 +69,6 @@ object LiveUpdateCardViews {
     val width = LiveUpdateArt.cardWidth(context)
     val progress = content.progress
     val hasAction = actionIntent != null && content.actionLabel != null
-    // Full-width track (queue stages) or a track beside the Scan button.
     if (progress != null && !hasAction) {
       views.setImageViewBitmap(R.id.lu_track, LiveUpdateArt.track(context, width, progress, card.trackLabels, card.currentStop))
       card.currentStop?.let { stop -> card.trackLabels.getOrNull(stop)?.let { views.setContentDescription(R.id.lu_track, it) } }
@@ -120,7 +113,7 @@ object LiveUpdateCardViews {
       views.setViewVisibility(valueId, View.GONE)
       timer(views, timerId, target, countDown = metric?.timer == "countDown")
       tone?.let { textColor(context, views, timerId, LiveUpdateArt.toneRes(it)) }
-      // A secondary timer (the deadline's time left once submitted) stays small.
+      // The deadline's time left, once submitted, is secondary.
       if (metric?.quiet == true && quietSizeSp != null) {
         views.setTextViewTextSize(timerId, TypedValue.COMPLEX_UNIT_SP, quietSizeSp)
       }
@@ -128,17 +121,14 @@ object LiveUpdateCardViews {
       text(views, valueId, metric?.value)
       metric?.value?.takeIf { it.contains('/') }?.let { views.setTextViewText(valueId, ratio(context, it)) }
       tone?.let { textColor(context, views, valueId, LiveUpdateArt.toneRes(it)) }
-      // A placeholder is not a number: about 60% of the metric size, as on iOS.
+      // About 60% of the metric size, as on iOS.
       if (metric?.quiet == true && quietSizeSp != null) {
         views.setTextViewTextSize(valueId, TypedValue.COMPLEX_UNIT_SP, quietSizeSp)
       }
     }
   }
 
-  /**
-   * "412/600": the denominator smaller and secondary, as on iOS, so a ratio
-   * fits a third of the card at the stat size (H22).
-   */
+  /** Smaller denominator, as on iOS, so a ratio fits a third of the card (H22). */
   private fun ratio(context: Context, value: String): CharSequence {
     val slash = value.indexOf('/')
     if (slash <= 0) return value
@@ -153,7 +143,6 @@ object LiveUpdateCardViews {
     }
   }
 
-  /** The metric's own color, else the phase color for the hero. */
   private fun toneOf(content: LiveUpdateContent, metric: LiveUpdateMetric): String? =
     metric.tone ?: content.tone.takeIf { metric.hero }
 
@@ -174,7 +163,6 @@ object LiveUpdateCardViews {
     views.setChronometerCountDown(id, countDown)
   }
 
-  /** Night-aware where supported: resolved when SystemUI inflates the card. */
   private fun textColor(context: Context, views: RemoteViews, id: Int, colorRes: Int) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       views.setColor(id, "setTextColor", colorRes)

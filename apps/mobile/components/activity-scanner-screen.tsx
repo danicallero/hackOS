@@ -85,11 +85,7 @@ interface ActivityScanResult {
   wasRepeat?: boolean;
 }
 
-/**
- * One activity's scanner. As a route it owns the native header; `embedded` (the scanner pane of
- * the two-pane Activities window) takes the activity from `activityId`, draws its own title band
- * of height `topInset` and keeps the result overlay inside the pane, like the Schedule detail.
- */
+/** `embedded` is the scanner pane of the two-pane Activities window. */
 /** Window width kept free for Back, the queue button and the bar's gutters beside the title. */
 const TOOLBAR_TITLE_RESERVE = 180;
 
@@ -472,7 +468,6 @@ export function ActivityScannerScreen({
             onPress: () => setStatusOpen(true),
             showLabel: statusShowsLabel(paneWidth ?? 0, isAccessibilityTextSize(fontScale)),
           }),
-          // Busy while a sync runs.
           selected: syncState.syncing,
         },
       ],
@@ -645,7 +640,7 @@ export function ActivityScannerScreen({
       {glassAvailable || embedded ? null : (
         <View
           testID={UI_TEST_IDS.scanner.result}
-          // H55: the bold leading title every Android bar uses, beside the back circle.
+          // H55.
           style={{
             height: 44,
             justifyContent: "center",
@@ -857,7 +852,6 @@ function ActivityResultPanel({
   registering: boolean;
   result: ActivityScanResult;
   tabBarBottomInset: number;
-  /** Set when the result sits inside a pane below its title band instead of over the window. */
   pane: { height: number | null; band: number } | null;
   onCancel: () => void;
   onContinue: () => void;
@@ -870,7 +864,6 @@ function ActivityResultPanel({
   const repeatPending = result.state === "repeat_pending";
   const fullName =
     [result.person.name, result.person.surname].filter(Boolean).join(" ") || result.person.email;
-  // One tone per outcome, shared by the avatar badge and the status strip.
   const tone = repeatPending
     ? {
         symbol: "clock.badge.exclamationmark" as const,

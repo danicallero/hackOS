@@ -13,11 +13,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Colors, glyphs and bitmaps for Live Updates (#966). Promoted notifications
- * and RemoteViews take no vector paths or dynamic shapes, so the round
- * badges, the progress tracker and the card's stage track are drawn here.
- * Bitmaps use the light/dark mode at post time; the card's text colors are
- * resources that RemoteViews resolve in the system's configuration.
+ * #966: promoted notifications and RemoteViews take no vector paths or dynamic
+ * shapes, so badges, tracker and stage track are drawn into bitmaps.
  */
 object LiveUpdateArt {
   fun isNight(context: Context): Boolean =
@@ -64,7 +61,6 @@ object LiveUpdateArt {
     drawable.draw(canvas)
   }
 
-  /** A white glyph on a disc in the tone color (the large-icon badge). */
   fun badge(context: Context, glyph: String?, tone: String?, sizeDp: Float): Bitmap {
     val size = dp(context, sizeDp).roundToInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -76,7 +72,6 @@ object LiveUpdateArt {
     return bitmap
   }
 
-  /** The track's tracker: a glyph in the tone color on a white disc with a hairline. */
   fun tracker(context: Context, glyph: String?, tone: String?, sizeDp: Float): Bitmap {
     val size = dp(context, sizeDp).roundToInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -93,7 +88,6 @@ object LiveUpdateArt {
     drawGlyph(context, canvas, glyph, tone(context, tone), cx, cy, radius * 1.25f)
   }
 
-  /** A bare glyph in the secondary color (the track's start and end icons). */
   fun glyph(context: Context, glyph: String?, sizeDp: Float): Bitmap {
     val size = dp(context, sizeDp).roundToInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -101,23 +95,14 @@ object LiveUpdateArt {
     return bitmap
   }
 
-  /**
-   * Content width of a notification card, approximately: the bitmaps are
-   * drawn at this size and scaled to the actual width, so text and dots keep
-   * (nearly) their nominal size.
-   */
+  /** Approximate: bitmaps are scaled to the actual width, so this keeps text near nominal size. */
   fun cardWidth(context: Context): Int {
     val metrics = context.resources.displayMetrics
     val width = minOf(metrics.widthPixels, dp(context, 480f).roundToInt())
     return max(dp(context, 200f).roundToInt(), width - dp(context, 64f).roundToInt())
   }
 
-  /**
-   * The card's track (H38 queue stages, H24 served share), drawn like the
-   * promoted ProgressStyle: each stage filled in its color, the rest gray,
-   * gaps between segments, a round tracker at `value`,
-   * and labels under `stops` (first left, last right, others centered).
-   */
+  /** H38 queue stages, H24 served share; matches the promoted ProgressStyle. */
   fun track(context: Context, width: Int, progress: LiveUpdateProgress, labels: List<String>, currentStop: Int?): Bitmap {
     val total = progress.segments.sumOf { it.length }.coerceAtLeast(1).toFloat()
     val hasTracker = progress.tracker != null
@@ -132,7 +117,6 @@ object LiveUpdateArt {
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val cy = trackHeight / 2
-    // Room for the tracker at either end.
     val inset = if (hasTracker) trackerSize / 2 else 0f
     val left = inset
     val span = width - 2 * inset

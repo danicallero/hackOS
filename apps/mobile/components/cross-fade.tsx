@@ -9,10 +9,6 @@ import Animated, {
 
 const DURATION = 380;
 
-/**
- * Draws `render(value)` and, when the value changes, fades the new drawing in over the old one,
- * so a colour or symbol that follows a choice eases instead of jumping.
- */
 export function CrossFade({
   value,
   render,

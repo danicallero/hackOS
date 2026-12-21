@@ -36,8 +36,6 @@ class LiveUpdatesDebugReceiver : BroadcastReceiver() {
         shortCriticalText = intent.getStringExtra("chip"),
         countdownTo = if (countdownSeconds > 0) System.currentTimeMillis() + countdownSeconds * 1000L else null,
         countUpFrom = if (countUpSeconds > 0) System.currentTimeMillis() - countUpSeconds * 1000L else null,
-        // One-segment track; the real multi-segment tracks and the custom
-        // card come from the JS mapping (dev samples).
         progress = if (progressMax > 0) {
           LiveUpdateProgress(
             value = intent.getIntExtra("progress", 0),

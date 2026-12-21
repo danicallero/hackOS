@@ -80,11 +80,8 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
 
 /**
- * The people finder. As a route it owns its native header. `embedded` (inside
- * `PeopleFinderPane`, over a two-pane scanner) draws the same filter menu and search as the
- * legacy header in ONE row, led by a back item named `backLabel` that calls `onClose`, and a pick
- * goes to `onSelect` instead of navigating. `requireBadge` lists only people who hold a badge
- * (an activity scan can only use a badge).
+ * `embedded` draws the header itself and reports picks through `onSelect` instead of navigating.
+ * An activity scan sets `requireBadge`.
  */
 export function PeopleDirectoryScreen({
   backLabel,
@@ -97,9 +94,8 @@ export function PeopleDirectoryScreen({
 }: {
   backLabel?: string;
   embedded?: boolean;
-  /** Space above the embedded header row. */
   headerTopInset?: number;
-  /** Inside a native stack (`pane-people-stack.ios.tsx`): the stack's bar is the header. */
+  /** Inside a native stack the stack's bar is the header. */
   nativeHeader?: boolean;
   onClose?: () => void;
   onSelect?: (person: ScannerPerson) => void;
@@ -147,8 +143,8 @@ export function PeopleDirectoryScreen({
     scrollY.set(event.contentOffset.y);
   });
 
-  // SQLite is an offline backup. Once an online sync has a response, prefer
-  // that snapshot even if the local roster could not be opened or written.
+  // SQLite is an offline backup: an online snapshot wins even if the local roster could not be
+  // opened or written.
   const directory = sync.serverSnapshot?.people ?? people;
 
   const trueTop = useTrueTopScroll(listRef);
@@ -253,7 +249,6 @@ export function PeopleDirectoryScreen({
     [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
 
-  // The same filter as a real bar item, for the pane's native stack.
   const filterBarItem = useMemo(
     () =>
       filterMenuBarItem({
@@ -283,22 +278,16 @@ export function PeopleDirectoryScreen({
   useEffect(() => {
     if (sync.lastSync) void load();
   }, [load, sync.lastSync]);
-  // Badge assignments/removals happen on the person detail screen, a
-  // separate mounted instance with its own sync state — reload from SQLite
-  // whenever this list regains focus so a just-applied change isn't stuck
-  // showing stale data until this screen's own 15s sync tick catches up.
+  // Badge changes happen on a separately mounted screen; reload from SQLite on focus rather than
+  // waiting for this screen's sync tick.
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load]),
   );
 
-  // Deliberately not folding `sync.error` into this screen's own load error:
-  // that reflects the background scan-queue sync (retried every 15s / on
-  // app resume), whose transient failures shouldn't flash an error over an
-  // already-loaded list. It gets its own banner below, and only appears
-  // once auto-retry has actually given up (a single blip self-heals quietly
-  // on the next tick) — see useScannerSync's autoRetryPaused.
+  // `sync.error` is the background queue sync, whose transient failures must not flash over a
+  // loaded list; it gets its own banner once auto-retry gives up.
   const loadError = sync.serverSnapshot ? null : error;
   const syncError = sync.autoRetryPaused ? sync.error : null;
 
@@ -306,9 +295,8 @@ export function PeopleDirectoryScreen({
     setRefreshing(true);
     try {
       await sync.sync();
-      // The online snapshot is the source of truth and updates the list
-      // directly. Local reload is best-effort and is already attempted by the
-      // sync hook; do not keep pull-to-refresh spinning on a broken cache.
+      // No local reload here: the sync hook attempts it, and a broken cache must not keep the
+      // refresh spinning.
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error());
     } finally {
@@ -318,8 +306,6 @@ export function PeopleDirectoryScreen({
 
   useLayoutEffect(() => {
     if (nativeHeader) {
-      // The pane's own native stack: the standalone People configuration, with the filter as the
-      // trailing bar item and the back item named after the pane it covers.
       navigation.setOptions({
         headerBackTitle: backLabel,
         headerLargeTitle: true,
@@ -339,7 +325,6 @@ export function PeopleDirectoryScreen({
       });
       return;
     }
-    // Embedded, the host screen owns the header options.
     if (embedded) return;
     if (!glassAvailable) {
       navigation.setOptions({ headerShown: false });
@@ -366,9 +351,7 @@ export function PeopleDirectoryScreen({
   const filtered = useMemo(() => {
     const needle = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     return directory.filter((person) => {
-      // An activity scan can only ever be logged against a badge, so this
-      // list (unlike the plain scan directory, which lists everyone) only
-      // shows people who already have one.
+      // An activity scan can only be logged against a badge.
       if ((activityId || requireBadge) && !person.badgeId) return false;
       if (eventAccessOnly && !person.eventAccess) return false;
       if (
@@ -430,7 +413,6 @@ export function PeopleDirectoryScreen({
     (person: ScannerPerson) => {
       if (!embedded && !beginNavigation()) return;
       if (activityId) {
-        // Guaranteed by the `filtered` list above.
         emitManualActivityScan(Number(activityId), person.badgeId!);
         safeBack(router, {
           pathname: "/activities/[id]",
@@ -686,8 +668,7 @@ const PersonRow = memo(function PersonRow({
   const { t } = useLocale();
   const fullName = [person.name, person.surname].filter(Boolean).join(" ");
   const displayName = fullName || person.email;
-  // Only shown as its own line when it isn't already standing in for the
-  // name above (someone with no name on file at all).
+  // Skipped when the email already stands in for a missing name above.
   const showEmailLine = Boolean(fullName) && Boolean(person.email);
   const participantWarning = !person.eventAccess
     ? { label: t("scannerNoEventAccess"), tone: "destructive" as const }

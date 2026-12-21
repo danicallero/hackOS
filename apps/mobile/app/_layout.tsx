@@ -68,6 +68,7 @@ import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
+import { retryPendingRosterWipe } from "@/lib/storage-usage";
 import { canScanActivities, canUseHelpDesk, isOperator } from "@/lib/tabs";
 import { useUpgradeRequired } from "@/lib/upgrade-required";
 import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access";
@@ -76,14 +77,10 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { warmWalletCache } from "@/lib/wallet-cache";
 import { colors, navigationCanvas, radius, type } from "@/theme";
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from "expo-router";
+export { ErrorBoundary } from "expo-router";
 
 import { zIndex } from "@/theme/tokens";
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -99,6 +96,12 @@ export default function RootLayout() {
   useEffect(() => {
     setNfcShield(true);
     return () => setNfcShield(false);
+  }, []);
+
+  useEffect(() => {
+    void retryPendingRosterWipe().catch((cause) =>
+      console.warn("Could not retry the roster wipe", cause),
+    );
   }, []);
 
   useEffect(() => {
@@ -288,7 +291,7 @@ function PersonalEventStream({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Keeps the app's language in sync with the signed-in user's H7 preference. */
+/** H7 */
 function LanguageSync() {
   const { me } = useMeContext();
   const { setLanguage } = useLocale();
@@ -298,7 +301,7 @@ function LanguageSync() {
   return null;
 }
 
-/** Device-local activity reminders for an eligible signed-in user (H51, H59). */
+/** H51, H59 */
 function LocalReminders({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
   useLocalReminders({ userId: me?.id ?? null, enabled: authenticated && !!me?.hasEventAccess });
@@ -320,9 +323,9 @@ function PushRegistration({ authenticated }: { authenticated: boolean }) {
     if (!authenticated || !me?.hasEventAccess || !me.id || gate === "unknown") return;
     const userId = me.id;
     const register = (prompt: boolean) =>
-      registerForPushNotifications(userId, { prompt }).catch(() => {
-        // Permission denial and simulators without push must not block the app.
-      });
+      registerForPushNotifications(userId, { prompt }).catch((error) =>
+        console.warn("Push token registration failed", error),
+      );
     void register(false);
     if (gate !== "free") return;
     const timer = setTimeout(() => {
@@ -333,7 +336,7 @@ function PushRegistration({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** #966: Live Activities (iOS) / Live Updates (Android) for H38 and H25/H26. */
+/** #966, H38, H25/H26 */
 function LiveActivities({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
   const { language } = useLocale();
@@ -345,7 +348,7 @@ function LiveActivities({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Persist participant ticket details before a later connection outage (H28). */
+/** H28: ticket details must survive a later connection outage. */
 function WalletCacheWarmup({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
 
@@ -375,7 +378,6 @@ function ScheduleCacheWarmup({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Routes queue-notification taps after the native navigator is ready. */
 function NotificationListeners() {
   const router = useRouter();
   const { me } = useMeContext();
@@ -523,9 +525,7 @@ function OnboardingPrompts({
 }
 
 /**
- * #933: opens the pending-profile-tasks sheet once per session after a fresh
- * /api/me, deferring while a scanner is open so it never interrupts a scan.
- * The sheet itself records the presentation when it mounts.
+ * #933: once per session after a fresh /api/me, never over a scanner.
  */
 function ProfileTasksPrompt({
   authenticated,
@@ -564,10 +564,7 @@ function ProfileTasksPrompt({
   return null;
 }
 
-/**
- * H51: opens the first-run notification channel sheet once per session, after
- * the profile sheet and never over a scanner.
- */
+/** H51: once per session, after the profile sheet and never over a scanner. */
 function NotificationOnboardingPrompt({
   authenticated,
   sessionPending,
@@ -627,7 +624,6 @@ function PendingCompanyTagResume({ authenticated }: { authenticated: boolean }) 
   return null;
 }
 
-/** Signs ordinary applicants back out before they can enter event-day routes. */
 type HelperPreparationAccess = ReturnType<typeof useHelperPreparationAccess>;
 
 function MobileAccessGate({
@@ -714,7 +710,6 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
-  // An Account page drawn on its onboarding step's wash (`WashPage`): Back alone, light, in the bar.
   const washPageOptions = {
     ...transparentDetailHeaderOptions,
     contentStyle: noSidePadding,
@@ -823,7 +818,6 @@ function RootLayoutNav({
             // The page draws its own title on the onboarding's wash; the bar keeps only Back.
             options={washPageOptions}
           />
-          {/* As the RSVP page: their own title on the onboarding step's wash, Back alone in the bar. */}
           <Stack.Screen name="others/notification-settings/index" options={washPageOptions} />
           <Stack.Screen name="others/notification-settings/[category]" options={washPageOptions} />
           <Stack.Screen
@@ -891,7 +885,6 @@ function RootLayoutNav({
           <Stack.Screen
             name="companies/[id]"
             options={{
-              // Hero over a transparent native header; the name joins the bar on scroll.
               ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}

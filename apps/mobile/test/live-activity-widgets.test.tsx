@@ -138,7 +138,6 @@ function texts(node: unknown): string[] {
 
 type Node = { type?: unknown; props?: Record<string, unknown> };
 
-/** Every node of `type` in a rendered presentation, depth first. */
 function nodes(node: unknown, type: string): Node[] {
   if (node === null || node === undefined || typeof node !== "object") return [];
   if (Array.isArray(node)) return node.flatMap((child) => nodes(child, type));
@@ -147,14 +146,13 @@ function nodes(node: unknown, type: string): Node[] {
   return [...own, ...nodes(current.props?.children, type)];
 }
 
-/** The ISO bounds of a node's `timerInterval`; throws when the node has none. */
 function timerBounds(node: Node | undefined): { lower: string; upper: string } {
   const interval = node?.props?.timerInterval as { lower: Date; upper: Date } | undefined;
   if (!interval) throw new Error("node has no timerInterval");
   return { lower: interval.lower.toISOString(), upper: interval.upper.toISOString() };
 }
 
-/** Fill values of the stage track's three segment units (2:1 split, H38). */
+// H38: the stage track is three units, split 2:1.
 function trackFill(layout: Record<string, unknown>): number[] {
   return nodes(layout.banner, "ProgressView").map((bar) => bar.props?.value as number);
 }
@@ -191,7 +189,6 @@ describe("Live Activity layouts (#966)", () => {
       }),
       environment,
     );
-    // The count-up since the call stands in for the room.
     expect(timerBounds(nodes(layout.compactTrailing, "Text")[0]).lower).toBe(
       "2026-02-20T10:00:00.000Z",
     );
@@ -296,7 +293,6 @@ describe("Live Activity layouts (#966)", () => {
       activity({ phase: "live", scanned: 42, accredited: 180 }),
       environment,
     );
-    // Compact: a short "42/180" whose denominator is the secondary part.
     expect(texts(layout.compactTrailing)).toEqual(["42", "/180"]);
     expect(nodes(layout.minimal, "Gauge")[0]?.props?.value).toBeCloseTo(42 / 180, 5);
     expect(texts(layout.expandedTrailing)).toEqual(["Scanned", "42", "/180"]);
@@ -311,9 +307,7 @@ describe("Live Activity layouts (#966)", () => {
     );
     expect(nodes(over.minimal, "Gauge")[0]?.props?.value).toBe(1);
 
-    // Four-digit counts fit neither the compact slot nor the region beside
-    // the camera (#1171): the scanned count alone there, the full ratio on
-    // the Lock Screen.
+    // #1171: four digits fit neither the compact slot nor the region beside the camera.
     const large = StaffActivityLayout(
       activity({ phase: "live", scanned: 1142, accredited: 1380 }),
       environment,
@@ -337,7 +331,7 @@ describe("Live Activity layouts (#966)", () => {
       ]);
       expect(texts(layout.expandedTrailing)).toEqual(["Scanned", "37"]);
     }
-    // A server without the `live` label: the bare count, as before.
+    // Compatibility with a server that sends no `live` label.
     const { live: _live, ...older } = activityLiveLabels("en");
     const bare = StaffActivityLayout(
       activity({ phase: "live", scanned: 37, labels: older }),
@@ -354,15 +348,12 @@ describe("Live Activity layouts (#966)", () => {
     expect(nodes(layout.compactTrailing, "Text")[0]?.props?.timerInterval).toBeUndefined();
     expect(texts(layout.banner)).toEqual(expect.arrayContaining(["Live", "Ends in", "Scanned"]));
     expect(allTexts(layout)).not.toContain("Starts in");
-    // The Scan action is there from the start.
     expect(nodes(layout.banner, "Link")).toHaveLength(1);
-    // Ends in: a countdown to the end in units.
     const [ends] = nodes(layout.banner, "Text").filter((text) => text.props?.timerInterval);
     expect((ends?.props?.timerInterval as { upper: Date }).upper).toEqual(
       new Date("2026-02-20T13:30:00.000Z"),
     );
     expect(ends?.props?.compactCountdown).toBe("full");
-    // Once the live update brings the counts, the island shows the ratio.
     const counted = StaffActivityLayout(
       activity({ phase: "live", scanned: 42, accredited: 180 }),
       stale,
@@ -385,7 +376,6 @@ describe("Live Activity layouts (#966)", () => {
     const live = StaffActivityLayout(activity({ phase: "live", scanned: 3 }), environment);
     expect(nodes(live.banner, "Link")).toHaveLength(1);
     expect(nodes(live.bannerSmall, "Link")).toHaveLength(0);
-    // Without a denominator the bar tracks elapsed time instead of a share.
     expect(timerBounds(nodes(live.banner, "ProgressView")[0])).toEqual({
       lower: "2026-02-20T12:00:00.000Z",
       upper: "2026-02-20T13:30:00.000Z",
@@ -407,7 +397,7 @@ describe("Live Activity layouts (#966)", () => {
   });
 });
 
-// ── Attendee, deadline and accreditation kinds (H59, H19, H22) ──
+// ── H59, H19, H22 ──
 
 const NOW = Date.parse("2026-02-20T12:00:00.000Z");
 
@@ -467,7 +457,6 @@ function allTexts(layout: Record<string, unknown>): string[] {
   return SLOTS.flatMap((slot) => texts(layout[slot]));
 }
 
-/** Every `foregroundStyle` color applied within a presentation. */
 function colors(node: unknown): string[] {
   if (node === null || node === undefined || typeof node !== "object") return [];
   if (Array.isArray(node)) return node.flatMap(colors);
@@ -616,11 +605,9 @@ describe("New Live Activity kinds (#966)", () => {
       expect(texts(draft.banner)).toEqual(
         expect.arrayContaining(["Submissions close", "Closes in", "Not submitted"]),
       );
-      // The project name never appears on the deadline, in any presentation.
       for (const slot of ["banner", "expandedBottom", "bannerSmall"]) {
         expect(texts(draft[slot])).not.toContain("Tidewatch");
       }
-      // The window's elapsed share is a real timer bar.
       expect(timerBounds(nodes(draft.banner, "ProgressView")[0])).toEqual({
         lower: "2026-02-19T00:00:00.000Z",
         upper: "2026-02-20T14:00:00.000Z",
@@ -645,7 +632,6 @@ describe("New Live Activity kinds (#966)", () => {
       expect(colors(submitted.compactTrailing)).toContain("#30D158");
       expect(texts(submitted.banner)).toEqual(expect.arrayContaining(["Submitted", "Closes in"]));
       expect(texts(submitted.bannerSmall)).toContain("Submitted");
-      // Submission keeps the elapsed window bar; the remaining time stays small.
       expect(nodes(submitted.banner, "ProgressView")).toHaveLength(1);
       expect(nodes(submitted.expandedBottom, "ProgressView")).toHaveLength(1);
     });
@@ -728,7 +714,6 @@ describe("New Live Activity kinds (#966)", () => {
       ],
     ];
 
-    /** Every counting-down timer text of a layout, by slot. */
     function countdowns(layout: Record<string, unknown>): [string, Node][] {
       return SLOTS.flatMap((slot) =>
         nodes(layout[slot], "Text")
@@ -744,9 +729,7 @@ describe("New Live Activity kinds (#966)", () => {
       const found = countdowns(layout);
       expect(found.length).toBeGreaterThan(0);
       for (const [slot, text] of found) {
-        // Legacy form names all follow the same native five-minute / Always-On
-        // precision policy; each surface still supplies its own font size.
-        // The attendee and deadline activities lead with their countdown.
+        // Every form name follows the same native precision policy.
         const compact =
           name.startsWith("attendee") || name.startsWith("deadline")
             ? "compactLeading"
@@ -1091,7 +1074,6 @@ describe("Dynamic Island safe areas (#1171)", () => {
 
   type Modifier = { modifier: string; args: unknown[] };
   const modifiersOf = (node: Node) => (node.props?.modifiers as Modifier[] | undefined) ?? [];
-  /** Every node below `root` (excluding it) carrying `name`. */
   function withModifier(root: unknown, name: string): Node[] {
     const below = (node: unknown): Node[] => {
       if (node === null || node === undefined || typeof node !== "object") return [];
@@ -1230,7 +1212,6 @@ describe("Dynamic Island safe areas (#1171)", () => {
     );
     expect(texts(layout.banner)).not.toContain("Floor 1");
     expect(texts(layout.banner)).toContain("Room B");
-    // Header, hero, track.
     const children = (layout.banner as Node).props?.children as unknown[];
     expect(children.filter(Boolean)).toHaveLength(3);
   });
@@ -1243,7 +1224,6 @@ describe("Dynamic Island safe areas (#1171)", () => {
     const [hero, ...rest] = ((layout.banner as Node).props?.children as unknown[]).filter(Boolean);
     expect(texts(hero)).toEqual(expect.arrayContaining(["Submitted", "Closes in"]));
     expect(nodes(hero, "Text").some((text) => text.props?.compactCountdown === "full")).toBe(true);
-    // Hero, title, window bar (no project name).
     expect(rest).toHaveLength(2);
   });
 });

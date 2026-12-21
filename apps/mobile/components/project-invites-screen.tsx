@@ -12,7 +12,7 @@ import { type ProjectInvite, projectMutation } from "@/lib/projects";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/** H19: pending team invitations. A row leaves at once and returns if the server refuses. */
+/** H19 */
 export function ProjectInvitesScreen() {
   const { t } = useLocale();
   const readable = useParticipantLayout("list");

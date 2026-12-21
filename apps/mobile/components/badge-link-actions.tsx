@@ -22,7 +22,7 @@ const BADGE_LABELS: ScanActionLabels = {
   options: "personBadgeOptions",
 };
 
-/** What the same control says when an attendee scans for their contacts (#935). */
+/** #935. */
 export const CONTACT_SCAN_LABELS: ScanActionLabels = {
   nfc: "diaryScanNfc",
   qr: "personScanBadgeCode",
@@ -31,9 +31,8 @@ export const CONTACT_SCAN_LABELS: ScanActionLabels = {
 };
 
 /**
- * R008: NFC is the direct primary action where the hardware supports it; QR
- * and manual entry stay in a compact native menu. Without NFC, QR becomes the
- * primary action. Shared by badge linking (H22/H23) and the event diary (#935).
+ * R008: NFC is the direct primary action where supported; without it QR is. Shared by H22/H23 and
+ * #935.
  */
 export function BadgeLinkActions({
   onNfc,

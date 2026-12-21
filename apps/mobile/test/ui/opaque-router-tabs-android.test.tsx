@@ -1,13 +1,8 @@
-/**
- * Android tab-bar behavior: scanner system bars and the account photo
- * (H55, #934). The unread indicator moved from a tab to the Schedule bell
- * (H51), so there is no notifications tab here anymore.
- */
+/** H55, #934. The unread indicator is on the Schedule bell (H51), not a tab. */
 
 import type React from "react";
 import { Platform } from "react-native";
 
-// Mocks for expo-router tab primitives used by router-tabs.tsx.
 const mockUsePathname = jest.fn(() => "/(tabs)/schedule");
 const mockUseRouter = jest.fn(() => ({ replace: jest.fn(), navigate: jest.fn() }));
 jest.mock("expo-router", () => ({
@@ -122,7 +117,6 @@ jest.mock("react-native-gesture-handler", () => {
   };
 });
 
-/** Drives the bar's touch-owning gesture: down at `path[0]`, moves through the rest, then lifts. */
 function touchPath(path: number[], { cancel = false } = {}) {
   let outcome: boolean | null = null;
   const manager: MockManager = {
@@ -430,7 +424,6 @@ describe("OpaqueRouterTabs — Account is the bottom-most Others entry (H55)", (
     mockOverflowTabs.mockReturnValue(overflow);
     await renderTabs();
     expect(mockMenuActions.current[0]).toBe("account");
-    // The first overflow destination takes the fourth direct cell.
     expect([...mockMenuActions.current].reverse()).toEqual(overflow.slice(1));
   });
 });

@@ -48,19 +48,17 @@ function without(set: Set<number>, id: number | undefined) {
   return next;
 }
 
-/** H29, H30, H31, H38: every queue the participant's projects are in, position first. */
+/** H29, H30, H31, H38 */
 export default function QueueScreen({
   contentTopInset,
   helpRequest = 0,
   onAtTop,
   onHelpConsumed,
 }: {
-  /** How far down the page starts, clear of the overlay's floating close circle. */
   contentTopInset: number;
-  /** A counter the overlay's help circle bumps to reopen the tutorial. */
   helpRequest?: number;
   onHelpConsumed?: () => void;
-  /** Whether the list rests at its top, where a pull down closes the overlay instead of scrolling. */
+  /** At the top, a pull down closes the overlay instead of scrolling. */
   onAtTop?: (atTop: boolean) => void;
 }) {
   const readable = useParticipantLayout("detail");
@@ -209,7 +207,7 @@ export default function QueueScreen({
   );
 }
 
-/** H38: My queue opens out of its button like the wallet, over the whole display. */
+/** H38 */
 export function QueueReveal({
   reveal,
   toolbar,

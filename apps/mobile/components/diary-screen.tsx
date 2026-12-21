@@ -100,20 +100,8 @@ const JSON_HEADERS = () => ({
 });
 
 /**
- * Event diary (#935), in two segments:
- * - People: those this attendee scanned, searched locally (cards never carry
- *   an email). There is no directory to browse: a person gets in only by a
- *   badge scan. The star only marks a saved person; only "Remove from diary"
- *   removes one.
- * - Companies: a sticker album of the sponsor stands to collect.
- * The screen uses the platform header, laid out like Activities: on iOS 26
- * the native bar with the title as a leading item, the native search and the
- * favorites filter as a native toolbar button; elsewhere
- * `LegacyScreenHeader`. Search and
- * the filter apply to People only. Scanning is the shared `BadgeLinkActions`
- * pill in the content (R008: NFC direct where supported, QR and manual code
- * in its menu). Cards come live from the API and are never cached on the
- * device, so a profile hidden later disappears here.
+ * #935, R008. A person gets in only by a badge scan. Cards are never cached on the device, so a
+ * profile hidden later disappears here.
  */
 export function DiaryScreen() {
   const colorScheme = useColorScheme();
@@ -122,8 +110,6 @@ export function DiaryScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  // iOS 26 gets the native large-title header with its own search bar;
-  // Android and earlier iOS keep the shared hand-rolled header.
   const glassAvailable = isRealLiquidGlassAvailable();
   const androidTopInset = useAndroidTopInset();
   const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
@@ -161,7 +147,6 @@ export function DiaryScreen() {
   const [scanning, setScanning] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
   const [celebration, setCelebration] = useState<ConnectionCelebrationTarget | null>(null);
-  // The person met, held back from the list until the celebration ends.
   const metEntry = useRef<DiaryEntry | null>(null);
   const celebrations = useRef(0);
   const [companyCelebration, setCompanyCelebration] = useState<CompanyCelebrationTarget | null>(
@@ -482,8 +467,6 @@ export function DiaryScreen() {
     ready: !engagedThisVisit,
     interrupted: !focused || engaged,
   });
-  // Search and the favorites filter apply to People only, once there is
-  // anyone to search; Companies shows the header without them.
   const searchable = section === "people" && (entries?.length ?? 0) > 0;
   const activeQuery = searchable ? query : "";
   const activeFavourites = searchable && favouritesOnly;
@@ -547,7 +530,6 @@ export function DiaryScreen() {
 
   function selectSection(next: DiarySection) {
     setSection(next);
-    // The query belongs to People; leaving it closes the field.
     if (next !== "people") {
       setSearchOpen(false);
       setQuery("");
@@ -869,7 +851,7 @@ export function DiaryScreen() {
   );
 }
 
-/** The favorites filter (#935) in `LegacyScreenHeader`, on People only. */
+/** #935. */
 function FavouritesToggle({
   visible,
   on,
@@ -896,7 +878,6 @@ function FavouritesToggle({
   );
 }
 
-/** The wallet (badge QR) button in `LegacyScreenHeader`, beside the favorites star. */
 function WalletToggle({ onToggle }: { onToggle: () => void }) {
   const { t } = useLocale();
   return (

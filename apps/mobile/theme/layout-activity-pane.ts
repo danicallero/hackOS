@@ -12,29 +12,22 @@ import { SCREEN_TITLE, SCREEN_TITLE_CENTER, twoPaneBandHeight } from "@/theme/sc
 /** Room the native/legacy bar's trailing buttons (filter, search) take over the scanner band. */
 export const PANE_TOOLBAR_RESERVE = 136;
 
-/** Leading inset of the scanner pane's title band. */
 export const PANE_BAND_INSET = 20;
 
-/** Height of the queue status pill that shares the scanner band. */
 export const PANE_CONTROL_HEIGHT = 44;
 
-/** Distance from the top of the pane that centers a control of `PANE_CONTROL_HEIGHT` on the title line. */
 export const PANE_CONTROL_TOP = SCREEN_TITLE_CENTER - PANE_CONTROL_HEIGHT / 2;
 
-/** Top padding that centers a title line on `SCREEN_TITLE_CENTER`. */
 export const PANE_TITLE_TOP = SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2;
 
 export interface ActivityPaneLayout {
-  /** The scanner sits beside the list. */
   twoPane: boolean;
   listWidth: number;
   /** Crease the scanner pane keeps clear of on a book-pose foldable. */
   gutter: number;
-  /** Height of the scanner pane's title band at the current text size. */
   band: number;
 }
 
-/** Re-renders on resize, fold, rotation and Dynamic Type; Schedule uses the same helpers. */
 export function useActivityPaneLayout(): ActivityPaneLayout {
   const { width, height, fontScale } = useWindowDimensions();
   const crease = useBookCrease();

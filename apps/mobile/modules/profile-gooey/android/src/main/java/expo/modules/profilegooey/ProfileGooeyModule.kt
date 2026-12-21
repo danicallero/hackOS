@@ -7,9 +7,7 @@ class ProfileGooeyModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ProfileGooey")
 
-    // All values are dp in the view's own coordinates. The hole is static;
-    // the avatar frame is animated from a Reanimated worklet
-    // (`profileGooeyFrame` in lib/profile-avatar-collapse.ts).
+    // dp in the view's own coordinates (`profileGooeyFrame`).
     View(ProfileGooeyView::class) {
       Prop("holeX") { view: ProfileGooeyView, value: Float -> view.holeX = value; view.invalidate() }
       Prop("holeY") { view: ProfileGooeyView, value: Float -> view.holeY = value; view.invalidate() }

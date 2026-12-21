@@ -41,7 +41,7 @@ const ANDROID_DRAG_OFFSET_FROM_RIGHT = -48;
 
 const CIRCLE = MIN_TARGET;
 const SLOT = CIRCLE + space.md;
-/** A circle and its caption; a shorter row would clip them. */
+/** A shorter row would clip the circle and caption. */
 export const SWIPE_ROW_MIN_HEIGHT = CIRCLE + space.xl;
 // Drag past the open actions that arms the primary one, as in Mail.
 const FULL_SWIPE = 72;
@@ -202,9 +202,7 @@ function RevealAction({
   translation: SharedValue<number>;
   /** Set on a secondary action: it makes way for the stretching primary, then fades under it. */
   full?: SharedValue<number>;
-  /** Width of the opened actions. */
   rest: number;
-  /** Slot counted from the trailing edge. */
   position: number;
   stretch?: AnimatedStyle<ViewStyle>;
   icon: "pencil" | "trash.fill";

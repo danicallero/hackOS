@@ -48,7 +48,6 @@ import { useOperatorListColumn } from "@/theme/layout-screens";
 
 type QueueFilter = "all" | "errors" | "waiting" | "confirmed";
 
-/** Full local reconciliation and replay-error history for scanner staff. */
 export default function SyncQueueScreen() {
   const listColumn = useOperatorListColumn();
   const { t } = useLocale();
@@ -103,9 +102,7 @@ export default function SyncQueueScreen() {
   }, [filters, sync.queue]);
   const onlyErrors = filters.length === 1 && filters[0] === "errors";
 
-  // O(1) lookups shared by every row instead of each one scanning the full
-  // roster/activity list/queue on its own — this screen can show hundreds of
-  // queued scans after a device was offline for a while.
+  // Shared by every row: the queue can hold hundreds of scans.
   const peopleIndex = useMemo(() => buildPeopleIndex(people), [people]);
   const activitiesById = useMemo(
     () => new Map(activities.map((activity) => [activity.id, activity])),
@@ -386,10 +383,8 @@ const QueueRow = memo(function QueueRow({
   onDiscard,
 }: {
   scan: PendingScan;
-  /** Raw roster, only needed for `ManualLogDetails`'s own (rarer) lookups. */
   people: ScannerPerson[];
   peopleIndex: PeopleLookup;
-  /** Raw activities, only needed for `ManualLogDetails`'s own (rarer) lookups. */
   activities: ScannerActivity[];
   activitiesById: Map<number, ScannerActivity>;
   canManage: boolean;

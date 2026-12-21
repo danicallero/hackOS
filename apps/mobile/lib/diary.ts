@@ -52,7 +52,7 @@ export function timestampOf(value: string | Date): number {
   return new Date(value).getTime();
 }
 
-/** The API order: favorites first, then most recently saved. */
+/** Mirrors the API order. */
 export function sortDiaryEntries(entries: DiaryEntry[]): DiaryEntry[] {
   return [...entries].sort(
     (a, b) =>
@@ -62,12 +62,10 @@ export function sortDiaryEntries(entries: DiaryEntry[]): DiaryEntry[] {
   );
 }
 
-/** Replace or add one entry returned by a mutation, keeping the API order. */
 export function upsertDiaryEntry(entries: DiaryEntry[], entry: DiaryEntry): DiaryEntry[] {
   return sortDiaryEntries([...entries.filter((current) => current.id !== entry.id), entry]);
 }
 
-/** Up to two initials for a person without a shared photo. */
 export function diaryInitials(name: string): string {
   return name
     .split(/\s+/)
@@ -85,10 +83,7 @@ const SCAN_ERROR_KEYS: Record<string, MessageKey> = {
   diary_self: "diaryScanSelf",
 };
 
-/**
- * Localized feedback for a failed scan. None of these messages carries a name:
- * the API never reveals who a hidden profile belongs to.
- */
+/** No message carries a name: the API never reveals who a hidden profile belongs to. */
 export function diaryScanErrorKey(error: unknown): MessageKey {
   if (!(error instanceof ApiError)) return "diaryScanError";
   const known = error.code ? SCAN_ERROR_KEYS[error.code] : undefined;

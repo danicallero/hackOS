@@ -14,10 +14,7 @@ import { space, type } from "@/theme";
 const NAME_MAX = 80;
 const AMBIENT_KIND = "talk";
 
-/**
- * H19: the project creator, in the format of the activity creator: a whole-screen card over a
- * colour wash with inset-grouped glass rows and Cancel / Create floating at its corners.
- */
+/** H19 */
 export function NewProjectModal({
   visible,
   onClose,

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #966: expanded custom card (non-promoted path), laid out like the iOS
-     Lock Screen Live Activity: header, large metrics, stats, the stage track
-     or a bar, and the Scan button. Unused rows are hidden from Kotlin. -->
+<!-- #966: non-promoted path. Unused rows are hidden from Kotlin. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"

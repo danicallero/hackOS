@@ -22,11 +22,9 @@ export interface LiveActivityState {
   unreportedDismissals: Record<string, string>;
   /** Android rendering the signatures were posted with (`promoted` / `card`). */
   renderMode: string | null;
-  /** Key → props signature last rendered. */
   signatures: Record<string, string>;
   /** Key → phase last rendered (Android alerts only on becoming called). */
   phases: Record<string, string>;
-  /** Keys that had a surface after the last reconcile. */
   running: string[];
   /** iOS ActivityKit id → staff subject (push-started ones cannot be read back). */
   iosStaffSubjects: Record<string, string>;
@@ -77,8 +75,8 @@ export function updateLiveActivityState(
     if (Platform.OS !== "web") {
       try {
         await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(updated), OPTIONS);
-      } catch {
-        // The in-memory copy still drives this session.
+      } catch (error) {
+        console.warn("Could not persist Live Activity state", error);
       }
     }
     return updated;
@@ -87,7 +85,6 @@ export function updateLiveActivityState(
   return next;
 }
 
-/** The install id, created on first use. */
 export async function liveActivityDeviceId(): Promise<string> {
   const state = await readLiveActivityState();
   if (state.deviceId) return state.deviceId;

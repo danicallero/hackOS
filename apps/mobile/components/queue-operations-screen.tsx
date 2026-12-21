@@ -45,7 +45,7 @@ function actionErrorMessage(cause: unknown, t: ReturnType<typeof useLocale>["t"]
   return t("requestError");
 }
 
-/** H29-H35 mobile operator view: room state, door queue, queue head, and re-notification. */
+/** H29-H35 */
 export function QueueOperationsScreen() {
   useColorScheme();
   const { t } = useLocale();
@@ -157,8 +157,7 @@ export function QueueOperationsScreen() {
     }, [load, realtimeConnected]),
   );
 
-  // H29/H31: mark a just-called entry so it stands out on the board without
-  // waiting for the next poll.
+  // H29/H31: don't wait for the next poll to mark a just-called entry.
   useFocusEffect(
     useCallback(() => {
       if (!canOperate) return;
@@ -419,7 +418,6 @@ function statusTone(status: string): "neutral" | "accent" | "success" | "warning
   return "warning";
 }
 
-/** Result count under the search bar, so the operator knows the scope of what they are seeing. */
 function SearchResultCount({ count }: { count: number }) {
   const { t } = useLocale();
   return (
@@ -435,7 +433,6 @@ function SearchResultCount({ count }: { count: number }) {
   );
 }
 
-/** Same card the participant sees on their own My Queue screen, plus the rooms and a tap-through to more detail. */
 const TeamQueueCard = memo(function TeamQueueCard({
   result,
   highlighted,
@@ -590,7 +587,6 @@ function QueueMetric({
   );
 }
 
-/** Mirrors the participant My Queue room chip (app/(tabs)/queue.tsx). */
 function RoomChip({ room }: { room: QueueRoom }) {
   return (
     <View

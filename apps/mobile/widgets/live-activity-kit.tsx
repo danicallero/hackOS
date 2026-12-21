@@ -35,14 +35,9 @@ export const liveActivityKit = () => {
   const secondary = foregroundStyle({ type: "hierarchical", style: "secondary" });
   const colorMods = (color: string | null) => (color ? [foregroundStyle(color)] : []);
 
-  // Hard caps for the Dynamic Island (HIG: compact regions hug their content,
-  // snug against the camera): whatever the value, locale or text size, the
-  // island never grows past them. The frame only caps (`maxWidth`): it carries
-  // no ideal width, so a slot is exactly as wide as its content (a 24 pt
-  // figure no longer sits in a 56 pt box with empty space beside it, #1171)
-  // and text scales down rather than truncating at the cap. `fixedSize` is
-  // not used here: it asked for an open width and the content spilled past the
-  // island's edge.
+  // HIG: compact regions hug their content. The frame only caps (`maxWidth`, no ideal width),
+  // so a slot is as wide as its content and text scales down (#1171). Not `fixedSize`: it asked
+  // for an open width and the content spilled past the island's edge.
   const islandSlot = (
     view: Parameters<typeof HStack>[0]["children"],
     { width, alignment }: Slot,
@@ -125,7 +120,6 @@ export const liveActivityKit = () => {
     </Text>
   );
 
-  // A hero count with its denominator, smaller and secondary (`42/180`).
   const ratioView = (
     parts: { count: string; total: string | null },
     o: {
@@ -177,7 +171,7 @@ export const liveActivityKit = () => {
       </Text>
     ) : null;
 
-  // #966: one 44 pt circular action, named for VoiceOver, separate from progress.
+  // #966
   const scanButton = (destination: string, label: string | undefined, color: string | null) =>
     label ? (
       <Link destination={destination} modifiers={[accessibilityLabel(label)]}>
@@ -192,21 +186,16 @@ export const liveActivityKit = () => {
       </Link>
     ) : null;
 
-  // Presentation pieces every kind repeats. Callers keep their own JSX tree and
-  // pass only their content.
   const islandAccent = "#0A84FF";
   const neutral = "#8E8E93";
-  // Lock Screen accent: dynamic light/dark, dropped in Always-On.
   const bannerAccent = (reduced?: boolean) =>
     reduced ? null : ({ dynamic: { light: "#007AFF", dark: "#0A84FF" } } as unknown as string);
 
-  // Lock Screen banner: one 14 pt margin on every edge.
   const bannerMods = [frame({ maxWidth: 10000, alignment: "leading" }), padding({ all: 14 })];
   const bottomMods = (bottom: number) => [
     frame({ maxWidth: 10000, alignment: "leading" }),
     padding({ horizontal: 8, bottom }),
   ];
-  // watchOS Smart Stack / CarPlay (`.small`).
   const watchMods = [
     frame({ maxWidth: 10000, alignment: "leading" }),
     padding({ horizontal: 10, vertical: 8 }),
@@ -221,8 +210,7 @@ export const liveActivityKit = () => {
     </HStack>
   );
 
-  // A newer, incompatible props shape (`v` bumped) degrades to the name and a
-  // symbol; the caller wraps the result in its `capped(...)`.
+  // A newer, incompatible props shape (`v` bumped) lands here.
   const fallback = (name: unknown, symbolName: SFSymbol) => {
     const title = (
       <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>

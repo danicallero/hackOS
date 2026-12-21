@@ -50,8 +50,8 @@ export default function SignInScreen() {
   const { refetch } = useMeActions();
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
-  // The native fields own their text (Password AutoFill fills them without a JS event), so no
-  // `value` is passed and a re-render can never write over them. These mirror what they report.
+  // Password AutoFill fills the native fields without a JS event, so no `value` is passed: a
+  // re-render must never write over them.
   const emailText = useRef(getSignInEmailDraft());
   const passwordText = useRef("");
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -99,9 +99,7 @@ export default function SignInScreen() {
       .then((value) => {
         if (active) setEvent(value);
       })
-      .catch(() => {
-        // Event branding is helpful context, but must never block sign-in.
-      });
+      .catch((error) => console.warn("Sign-in event branding failed to load", error));
     return () => {
       active = false;
     };
@@ -167,8 +165,6 @@ export default function SignInScreen() {
     } catch {
       endSignInReveal();
       setError({ message: t("couldNotSignIn") });
-      // Keep the form visible for a sign-in transport failure; /api/me remains
-      // the single authoritative session/access/profile read for the app.
     } finally {
       setSubmitting(false);
     }

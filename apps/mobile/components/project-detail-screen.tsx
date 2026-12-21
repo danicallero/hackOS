@@ -81,10 +81,7 @@ import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
-/**
- * One project. As a route it owns its native header; `embedded` (the detail pane of a
- * two-pane Gallery) takes the project from props and leaves the host's header alone.
- */
+/** `embedded` (two-pane Gallery) takes the project from props and leaves the header alone. */
 export function ProjectDetailScreen({
   id: idProp,
   gallery: galleryProp,
@@ -102,7 +99,6 @@ export function ProjectDetailScreen({
   const [epoch, setEpoch] = useState(0);
   const navigation = useNavigation();
   const router = useRouter();
-  // Android draws its own header (same as the activity detail) around the screen body.
   const androidHeader = process.env.EXPO_OS === "android" && !embedded;
   useLayoutEffect(() => {
     if (androidHeader) navigation.setOptions({ headerShown: false });
@@ -112,7 +108,6 @@ export function ProjectDetailScreen({
   useLayoutEffect(() => {
     if (!embedded && !androidHeader)
       navigation.setOptions({
-        // The name is the first row of the page and floats into the bar on scroll.
         title: "",
         headerLargeTitle: false,
         // The image wash starts at the top of the scroll content: an opaque bar would cut it off under the title.
@@ -196,7 +191,6 @@ export function ProjectDetailScreen({
   );
 }
 
-/** Android's page has no system bar: the wash runs under the status bar and this clears the floating back button. */
 function useAndroidBarClearance(): number {
   const insets = useSafeAreaInsets();
   return process.env.EXPO_OS === "android" ? insets.top + 44 : 0;
@@ -204,7 +198,7 @@ function useAndroidBarClearance(): number {
 
 /**
  * The scroll-edge marker belongs to iOS's native header; on Android it throws while mounting
- * ("[RNScreens] Failed to insert view"), which surfaced as "problem loading the project".
+ * ("[RNScreens] Failed to insert view").
  */
 function ScrollEdgeMarker({
   hideEdges,
@@ -217,7 +211,6 @@ function ScrollEdgeMarker({
   return (
     <ScrollViewMarker
       style={{ flex: 1 }}
-      // The soft top edge diffuses what passes under the bar, a hero image included.
       scrollEdgeEffects={
         hideEdges
           ? { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }
@@ -229,7 +222,7 @@ function ScrollEdgeMarker({
   );
 }
 
-/** The first image of a project, whose colors wash its page hero (H18, H48). */
+/** H18, H48 */
 function useProjectHero(files: ProjectFile[] | undefined) {
   const dark = useColorScheme() === "dark";
   const first = files?.find((file) => file.mimeType.startsWith("image/"));
@@ -254,7 +247,6 @@ export function ProjectReadView({
 }: {
   project: NativeProject;
   onRefresh?: () => Promise<void>;
-  /** The project's name as the first row of the scroll content (the detail pane of a two-pane Gallery). */
   titleHeader?: boolean;
 }) {
   const { t } = useLocale();
@@ -408,11 +400,7 @@ export function ProjectReadView({
   );
 }
 
-/**
- * Each challenge the project competes in is its own row with its own state: still a draft,
- * or where it stands in that challenge's queue. Presentations match by the challenge's title.
- */
-/** The symbol of a challenge's state, the same family the queue uses. */
+/** Presentations match a challenge by title. */
 function challengeSymbol(status: string | undefined, submitted: boolean, won: boolean) {
   if (won) return "trophy.fill";
   switch (status) {
@@ -437,7 +425,6 @@ function ChallengeStates({
 }: {
   project: NativeProject;
   chosen: NativeProject["challenges"];
-  /** The team's own editor shows a draft/submitted state on a challenge with no queue entry. */
   draftState?: boolean;
 }) {
   const { t } = useLocale();
@@ -551,7 +538,7 @@ function ChallengeStates({
   );
 }
 
-/** The people in the reader's contacts whose profile can be opened (#935). */
+/** #935 */
 function useContactIds(): { ids: ReadonlySet<number>; error: Error | null; reload: () => void } {
   const [ids, setIds] = useState<ReadonlySet<number>>(new Set());
   const [error, setError] = useState<Error | null>(null);
@@ -630,7 +617,7 @@ function ProjectMembers({ project }: { project: NativeProject }) {
 
 const PHOTO_EDGE = 2048;
 
-/** H16: system photo picker; every photo leaves the device as a JPEG within the cap. */
+/** H16: every photo leaves the device as a JPEG within the cap. */
 async function pickPhotos(limit: number, maxBytes: number) {
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
@@ -718,7 +705,6 @@ export function ProjectEditor({
   const canEdit = project.canEdit === true;
   const blocked = busy || !canEdit || draft.state === "conflict";
   const submitted = project.submissionStatus === "submitted";
-  // A project that cannot be (re)submitted shows no action instead of a dead one.
   const showSubmit = Boolean(project.canWithdraw) || (canEdit && project.canSubmit !== false);
   // The challenge and invite sheets change the project: refresh when returning.
   const refreshTeam = useCallback(() => {

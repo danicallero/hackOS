@@ -5,7 +5,6 @@ import FoldRegion, { type DivisionRegion, type FoldRegionPose } from "@/modules/
 
 export type BarEdge = "left" | "right" | null;
 
-/** What the system reports about the foldable's layout: the fold and the edge of its vertical bar. */
 export interface Pose {
   region: DivisionRegion | null;
   barEdge: BarEdge;
@@ -87,17 +86,14 @@ function snapshot(): Pose {
   return pose;
 }
 
-/** The shared pose, refreshed asynchronously on mount, window resize and native pose events. */
 export function usePose(): Pose {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** The fold, as the pose reports it. */
 export function useDivisionRegion(): DivisionRegion | null {
   return usePose().region;
 }
 
-/** The edge the system puts its vertical bar on, re-read when the pose or window changes. */
 export function useVerticalBarEdge(): BarEdge {
   return usePose().barEdge;
 }
@@ -113,7 +109,6 @@ export function bookCrease(region: DivisionRegion | null): { x: number; width: n
   return { x: region.x, width: region.width };
 }
 
-/** The book-pose crease, for screens that put a list and its detail on either page. */
 export function useBookCrease(): { x: number; width: number } | null {
   const region = useDivisionRegion();
   return useMemo(() => bookCrease(region), [region]);

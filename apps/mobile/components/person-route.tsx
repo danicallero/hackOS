@@ -6,11 +6,7 @@ import { PersonProfileShell } from "@/components/person-profile-shell";
 import { PresenceScreen } from "@/components/presence-screen";
 import { transparentDetailHeaderOptions } from "@/lib/navigation";
 
-/**
- * H22, H55: a person route's first render is only the shell, so the push transition starts on
- * the tap. The full screen (scanner hooks, presence, badge input) mounts on the next frame,
- * while the transition runs.
- */
+/** H22, H55: the full screen mounts a frame later, so the push transition starts on the tap. */
 export function PersonRouteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [Screen, setScreen] = useState<ComponentType | null>(null);
@@ -35,7 +31,7 @@ function withDetailHeader(Screen: ComponentType): ComponentType {
   };
 }
 
-/** H22, H55: one definition for every stack that mounts the person profile, so headers cannot drift. */
+/** H22, H55: shared by every stack, so headers cannot drift. */
 export function makePersonRoute(): ComponentType {
   return withDetailHeader(PersonRouteScreen);
 }

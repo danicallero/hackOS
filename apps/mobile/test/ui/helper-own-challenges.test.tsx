@@ -116,7 +116,7 @@ beforeEach(() => {
   mockApiFetch.mockReset().mockResolvedValue(profile);
 });
 
-// H66: one select over the stored pair (own company only, or a challenge list; none is every request).
+// H66: one stored pair; none of the two is every request.
 it("shows the stored choice as the select's value", async () => {
   await renderMobile(<HelperProfileSection />);
   expect(await screen.findByLabelText(`${SCOPE}, helpAlertSome`)).toBeTruthy();
@@ -132,7 +132,6 @@ it("limits alerts to the company without touching the stored challenges", async 
     { published: true, topicIds: [4], ownChallengesOnly: true },
     "PUT",
   );
-  // The row names only the company; the menu item keeps the full label.
   expect(screen.getByLabelText(`${SCOPE}, ${OWN}`).props.accessibilityValue.text).toBe("Acme");
   expect(screen.queryByLabelText("helpChallengeAlerts")).toBeNull();
 });

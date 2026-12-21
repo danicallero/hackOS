@@ -4,7 +4,7 @@ import type { AdminScheduleItem } from "@/lib/schedule";
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
 
-// #966: the schedule editor carries the attendee Live Activity opt-in.
+// #966
 
 describe("scheduleItemToForm liveActivityAudience", () => {
   const base = {

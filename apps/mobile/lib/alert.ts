@@ -1,10 +1,8 @@
 import { ActionSheetIOS, Alert, type AlertButton, type AlertOptions, Platform } from "react-native";
 
 /**
- * The app's one alert. iOS keeps UIKit's `UIAlertController`; Android shows the
- * same dialog drawn by `AlertHost` (components/alert-host.tsx), because the
- * system Alert there is a Material dialog and the app's look is Apple's on
- * both platforms (docs/design-mobile.md). Same signature as `Alert.alert`.
+ * Android draws the dialog itself (`AlertHost`): the system Alert there is Material and the app's
+ * look is Apple's (docs/design-mobile.md).
  */
 export interface AlertRequest {
   id: number;
@@ -12,7 +10,6 @@ export interface AlertRequest {
   message?: string;
   buttons: AlertButton[];
   options?: AlertOptions;
-  /** A one-line text field above the buttons; its text reaches the pressed button. */
   input?: { placeholder?: string };
 }
 
@@ -37,7 +34,6 @@ export function alert(...args: Parameters<typeof Alert.alert>): void {
   emit();
 }
 
-/** UIKit's plain-text `Alert.prompt` on iOS; the same dialog with a field drawn by `AlertHost` on Android. */
 export function promptAlert(
   title: string,
   buttons: { text: string; style?: "cancel"; onPress?: (value: string) => void }[],
@@ -73,7 +69,6 @@ export function promptAlert(
   emit();
 }
 
-/** The alert on screen: the oldest one not yet answered. */
 export function currentAlert(): AlertRequest | undefined {
   return queue[0];
 }
@@ -90,11 +85,7 @@ export function subscribeAlerts(listener: () => void): () => void {
   };
 }
 
-/**
- * Confirms a destructive action as Apple's action sheet: the destructive
- * choice on top, Cancel at the bottom (HIG Action sheets). Android shows the
- * same choice through `alert`.
- */
+/** HIG Action sheets. */
 export function confirmDestructive({
   title,
   confirm,
