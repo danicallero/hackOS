@@ -117,7 +117,13 @@ export default function EnterpriseDetailPage({
       <PageState
         title={notFound ? t("enterpriseNotFoundTitle") : t("couldNotLoadEnterprise")}
         description={errorMsg || t("enterpriseNotLoadedDesc")}
-        back={backHref ? { href: backHref, label: t("companies") } : undefined}
+        back={
+          backHref
+            ? { href: backHref, label: t("companies") }
+            : canManage
+              ? { href: "/enterprises", label: t("enterprises") }
+              : undefined
+        }
         onRetry={transient ? () => refetch() : undefined}
       />
     );
