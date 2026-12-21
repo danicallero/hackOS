@@ -90,3 +90,37 @@ export class HeldList<T extends object> {
     return next.length;
   }
 }
+
+/** The one React hook the binding needs, passed in so this package never loads its own React. */
+type UseState = <S>(initial: S | (() => S)) => [S, (next: S | ((current: S) => S)) => void];
+
+/**
+ * `useHeldList` for an app's React: the rows of a filtered list, keeping the
+ * ones the person is reading or has acted on (H50, H55).
+ */
+export function createUseHeldList(useState: UseState) {
+  return function useHeldList<T extends object>(
+    items: readonly T[],
+    keyOf: (item: T) => string | number,
+    view: HeldView<T>,
+  ) {
+    // `HeldList` is mutable: a memoized call would miss `hold` and `release`.
+    "use no memo";
+    const [list] = useState(() => new HeldList<T>((item) => String(keyOf(item))));
+    const [, setVersion] = useState(0);
+    const [controls] = useState(() => {
+      const refresh = () => setVersion((version) => version + 1);
+      return {
+        hold: (item: T) => {
+          list.hold(item);
+          refresh();
+        },
+        release: (key: string | number) => {
+          list.release(String(key));
+          refresh();
+        },
+      };
+    });
+    return { items: list.view(items, view) as T[], ...controls };
+  };
+}

@@ -136,6 +136,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
       : { href: "/people", label: t("diary") };
     return (
       <PageState
+        art={missing ? "lost" : "warning"}
         title={missing ? t("personNotFound") : t("couldNotLoadPerson")}
         description={missing ? undefined : apiErrorText(error, t, t("couldNotLoadPerson"))}
         back={origin}

@@ -70,6 +70,7 @@ export function CompanyProfile({ id }: { id: number }) {
   if (missing)
     return (
       <PageState
+        art="lost"
         title={t("companyNotFound")}
         description={t("companyNotFoundDesc")}
         back={{ href: "/event", label: t("eventInformation") }}

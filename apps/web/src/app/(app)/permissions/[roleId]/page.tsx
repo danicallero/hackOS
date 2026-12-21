@@ -37,7 +37,7 @@ function RoleRecord() {
         onRetry={() => void data.load()}
       />
     );
-  if (!role) return <PageState title={t("roleNotFound")} />;
+  if (!role) return <PageState art="lost" title={t("roleNotFound")} />;
 
   return (
     <RoleEditor

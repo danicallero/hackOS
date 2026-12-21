@@ -215,9 +215,17 @@ function pageStates(file) {
   const source = readFileSync(file, "utf8");
   if (
     /art="warning"/.test(source) ||
-    /return\s*\(?\s*<(?:ContextualError|HelpdeskError)\b/.test(source)
+    /return[\s(]*<(?:ContextualError|HelpdeskError)\b/.test(source)
   )
     violations.push(`${file}: whole-page error state outside PageState`);
+}
+
+// docs/ui-standard.md §3: "not found" wears the lost art, never a warning or a magnifier.
+function lostArt(file) {
+  const source = readFileSync(file, "utf8");
+  for (const [element] of source.matchAll(/<PageState\b.*?\/>/gs))
+    if (/title=\{[^}]*(?:NotFound|FormGone)/.test(element) && !element.includes('"lost"'))
+      violations.push(`${file}: a "not found" PageState without art="lost"`);
 }
 
 function walk(dir) {
@@ -234,6 +242,7 @@ function walk(dir) {
       splitViewKeepsSelection(path);
       listWidth(path);
       pageStates(path);
+      lostArt(path);
     }
   }
 }

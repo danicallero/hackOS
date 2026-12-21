@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { isNotFoundError } from "@/lib/api";
 import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -86,7 +87,7 @@ export default function QueueDetailPage() {
   const [dragOver, setDragOver] = useState<{ entryId: number; side: "before" | "after" } | null>(
     null,
   );
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [name, setName] = useState("");
   const [doorBuffer, setDoorBuffer] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,14 +113,14 @@ export default function QueueDetailPage() {
         setRoomIds(found.rooms.map((room) => room.id));
       }
       setStatus("ready");
-    } catch {
-      setStatus("error");
+    } catch (err) {
+      setStatus(isNotFoundError(err) ? "missing" : "error");
     }
   }, [queueGroupId]);
 
   useEffect(() => {
     if (!Number.isFinite(queueGroupId)) {
-      setStatus("error");
+      setStatus("missing");
       return;
     }
     void load();
@@ -145,11 +146,14 @@ export default function QueueDetailPage() {
     return <SkeletonRecord aside={false} />;
   }
 
-  if (status === "error" || !queue) {
+  if (status !== "ready" || !queue) {
+    const failed = status === "error";
     return (
       <PageState
-        title={t("queueNotFound")}
+        art={failed ? "warning" : "lost"}
+        title={t(failed ? "couldNotLoadQueueSetup" : "queueNotFound")}
         back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
+        onRetry={failed ? () => void load() : undefined}
       />
     );
   }

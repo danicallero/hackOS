@@ -350,7 +350,7 @@ export function PersonProfileScreen({
         />
       ) : null}
       {state.status === "missing" ? (
-        <ScreenState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
+        <ScreenState notFound icon="person.crop.circle" title={t("directoryPersonNotFound")} />
       ) : !shown ? (
         state.status === "error" ? (
           <RequestFeedback

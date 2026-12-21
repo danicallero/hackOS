@@ -1,3 +1,9 @@
+"use client";
+
+import { createArtRotation } from "@hackos/shared/art-rotation";
+import { type ArtShape, type ArtVariants, GENERIC_LOST_ART } from "@hackos/shared/lost-art";
+import { useLayoutEffect, useState } from "react";
+import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
 export type EmptyArtKind =
@@ -27,7 +33,8 @@ export type EmptyArtKind =
   | "warning"
   | "star"
   | "history"
-  | "filters";
+  | "filters"
+  | "lost";
 
 /**
  * Loose, hand-drawn line doodles for empty states (docs/design-web.md § Empty, error and status): wobbly
@@ -78,7 +85,52 @@ const HAND_ON_PHONE = (
   </>
 );
 
-const ART: Record<EmptyArtKind, React.ReactNode> = {
+const rotation = createArtRotation(
+  (key) => window.localStorage.getItem(`hackos:art:${key}`),
+  (key, value) => window.localStorage.setItem(`hackos:art:${key}`, value),
+);
+
+/** A drawing kept as data, shared with mobile. */
+function drawing(shapes: readonly ArtShape[]) {
+  return shapes.map((shape) => (
+    <path
+      key={`${shape.d}${shape.shift ?? 0}`}
+      d={shape.d}
+      transform={shape.shift ? `translate(${shape.shift} ${shape.shift})` : undefined}
+      fill={
+        shape.fill === "ink"
+          ? "currentColor"
+          : shape.fill === "accent"
+            ? "var(--secondary)"
+            : "none"
+      }
+      stroke={shape.width === 0 ? "none" : undefined}
+      strokeWidth={shape.width || undefined}
+      strokeDasharray={shape.dash}
+    />
+  ));
+}
+
+/** The kinds the mascot draws when the deployment has one; their variants take turns. */
+const MASCOT: Partial<Record<EmptyArtKind, ArtVariants>> = BRAND_ARTWORK
+  ? { lost: BRAND_ARTWORK.lost, search: BRAND_ARTWORK.search }
+  : { lost: GENERIC_LOST_ART };
+
+/**
+ * The variant for this appearance. It is chosen after mount, so the server's
+ * markup matches and no other variant is painted first.
+ */
+function useVariant(kind: EmptyArtKind, count: number, fixed?: number) {
+  const [variant, setVariant] = useState<number | null>(fixed ?? null);
+  useLayoutEffect(() => {
+    if (fixed !== undefined || count < 2) return setVariant(fixed ?? 0);
+    setVariant(rotation.acquire(kind, count));
+    return () => rotation.release(kind);
+  }, [kind, count, fixed]);
+  return variant;
+}
+
+const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   inbox: (
     <>
       <path
@@ -387,9 +439,23 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   ),
 };
 
-export const EMPTY_ART_KINDS = Object.keys(ART) as EmptyArtKind[];
+export const EMPTY_ART_KINDS = [...Object.keys(ART), "lost"] as EmptyArtKind[];
 
-export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: string }) {
+/** How many drawings a kind takes turns with. */
+export const emptyArtVariants = (kind: EmptyArtKind) => MASCOT[kind]?.length ?? 1;
+
+export function EmptyArt({
+  kind,
+  className,
+  variant: fixed,
+}: {
+  kind: EmptyArtKind;
+  className?: string;
+  /** Pins one drawing, for the design system; screens take turns. */
+  variant?: number;
+}) {
+  const mascot = MASCOT[kind];
+  const variant = useVariant(kind, mascot?.length ?? 1, fixed);
   return (
     <svg
       viewBox="0 0 120 90"
@@ -430,7 +496,11 @@ export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: 
       </filter>
       {GRIT}
       <g filter="url(#empty-art-rough)">
-        <g filter="url(#empty-art-grit)">{ART[kind]}</g>
+        <g filter="url(#empty-art-grit)">
+          {mascot
+            ? variant !== null && drawing(mascot[variant] ?? [])
+            : ART[kind as Exclude<EmptyArtKind, "lost">]}
+        </g>
       </g>
     </svg>
   );

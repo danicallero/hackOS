@@ -205,6 +205,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
     const failed = Boolean(validId && error && !isNotFoundError(error));
     return (
       <PageState
+        art={failed ? "warning" : "lost"}
         title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
         description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
         onRetry={failed ? () => void refetch() : undefined}
@@ -412,6 +413,7 @@ function DeskRecord({
   if (desk.error && isNotFoundError(desk.error))
     return (
       <PageState
+        art="lost"
         title={t("userNotFoundTitle")}
         description={t("profileNotLoaded")}
         back={{ href: "/users", label: t("peopleTab") }}

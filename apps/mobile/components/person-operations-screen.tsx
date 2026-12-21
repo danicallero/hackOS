@@ -679,6 +679,7 @@ export function PersonOperationsScreen({
         }}
       >
         <ScreenState
+          notFound
           icon="person.2"
           title={t("screenNotFoundTitle")}
           description={t("requestUnavailable")}

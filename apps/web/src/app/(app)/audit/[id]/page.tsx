@@ -17,6 +17,7 @@ import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { auditChangedFields, auditLastEditedAt, diffAuditSnapshot } from "@/lib/audit-diff";
 import {
@@ -60,7 +61,8 @@ export default function AuditEntryPage() {
   if (!row) {
     return (
       <PageState
-        title={t("auditEntryNotFound")}
+        art={error && !isNotFoundError(error) ? "warning" : "lost"}
+        title={t(error && !isNotFoundError(error) ? "couldNotLoadAuditLog" : "auditEntryNotFound")}
         description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
       />
     );

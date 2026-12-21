@@ -26,7 +26,7 @@ export function FullPageError({
       <PublicTopBar />
       <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <StateColumn
-          art={isNotFound ? "search" : "warning"}
+          art={isNotFound ? "lost" : "warning"}
           title={t(isNotFound ? "pageNotFound" : "pageCouldNotLoad")}
           description={t(isNotFound ? "pageNotFoundDescription" : "pageCouldNotLoadDescription")}
         >

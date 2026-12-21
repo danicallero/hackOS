@@ -344,7 +344,7 @@ export function CompanyProfileScreen() {
         >
           {header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
           {state.status === "missing" ? (
-            <ScreenState icon="building.2" title={t("companyNotFound")} />
+            <ScreenState notFound icon="building.2" title={t("companyNotFound")} />
           ) : !header ? (
             state.status === "error" ? (
               <RequestFeedback

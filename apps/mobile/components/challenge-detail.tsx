@@ -215,7 +215,7 @@ export function ChallengeDetailScreen() {
     ) : challenge === undefined ? (
       <RequestFeedback loading />
     ) : challenge === null ? (
-      <ScreenState icon="trophy" title={t("challengeNotFound")} />
+      <ScreenState notFound icon="trophy" title={t("challengeNotFound")} />
     ) : (
       <>
         <SideBleed reach="window">
@@ -368,7 +368,7 @@ export function ChallengeSheet({
         ) : challenge === undefined ? (
           <RequestFeedback loading />
         ) : challenge === null ? (
-          <ScreenState icon="trophy" title={t("challengeNotFound")} />
+          <ScreenState notFound icon="trophy" title={t("challengeNotFound")} />
         ) : (
           <ScrollView
             alwaysBounceVertical

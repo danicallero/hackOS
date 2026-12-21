@@ -234,7 +234,9 @@ requires it beside every `SplitView`.
   else. Inside the shell it is `PageState`, which derives "Back to <place>" from
   the closest destination the person can open (else home); pass `back` only when
   the record was opened from somewhere else, `onRetry` only when retrying can
-  help. Outside the shell it is `FullPageError`, under the public top bar.
+  help. Outside the shell it is `FullPageError`, under the public top bar. A missing page or
+  record draws `art="lost"` (mobile `ScreenState notFound`); `search` belongs to
+  a search with no results, `warning` to failures.
   `check:patterns` rejects other whole-page error states. A failed region inside
   a page that has content stays a `ContextualError`.
   The illustrated full-page error is only for unknown URLs outside the shell.

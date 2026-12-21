@@ -243,7 +243,8 @@ export default function ApplicationDetailPage() {
   if (!Number.isFinite(id) || (formError && !form)) {
     return (
       <PageState
-        title={t("formNotFound")}
+        art={formError && canRetry(formError) ? "warning" : "lost"}
+        title={t(formError && canRetry(formError) ? "couldNotLoadForm" : "formNotFound")}
         description={
           formError ? apiErrorText(formError, t, t("couldNotLoadForm")) : t("formCouldNotBeLoaded")
         }

@@ -16,6 +16,7 @@ event's deployment must replace them with its own before going live.
 | Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
 | Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
+| "Not found" and "no results" mascot drawings (web and mobile) | `packages/shared/src/lost-art.ts` (`EMILIA_LOST_ART`, `EMILIA_SEARCH_ART`, each a list of variants), chosen in each app's `brand-artwork.ts` |
 | Event lockup in the onboarding header | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand/hackudc-lockup.svg` |
 | Event lockup in the mobile onboarding journey | `BRAND_EVENT_LOCKUP` in `apps/mobile/lib/brand-artwork.ts`, `apps/mobile/assets/brand/hackudc-lockup.svg` |
 | Link preview card | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/icons/brand-mark.svg`, `apps/web/public/brand/hackudc-lockup.svg` |
@@ -26,6 +27,6 @@ event's deployment must replace them with its own before going live.
 | Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
 Not every entry above is configurable yet: the auth and error artwork is
-(`brand-artwork.ts`); the rest are fixed files to be replaced in place until
+(`brand-artwork.ts`, where `null` draws generic art); the rest are fixed files to be replaced in place until
 they move behind the same kind of registry. See
 [docs/design-web.md § Branding a deployment](docs/design-web.md#branding-a-deployment).

@@ -115,6 +115,7 @@ export default function EnterpriseDetailPage({
       (!(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500);
     return (
       <PageState
+        art={notFound ? "lost" : "warning"}
         title={notFound ? t("enterpriseNotFoundTitle") : t("couldNotLoadEnterprise")}
         description={errorMsg || t("enterpriseNotLoadedDesc")}
         back={

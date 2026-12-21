@@ -1,7 +1,10 @@
+import { GENERIC_LOST_ART } from "@hackos/shared/lost-art";
 import { useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useWindowDimensions, View } from "react-native";
+import { ArtDrawing } from "@/components/art-drawing";
 import { ActionButton, EmptyState } from "@/components/native-ui";
+import { BRAND_LOST_ART } from "@/lib/brand-artwork";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -13,12 +16,15 @@ export function ScreenState({
   title,
   description,
   onRetry,
+  notFound = false,
 }: {
   icon: SymbolViewProps["name"];
   title: string;
   description?: string;
   /** Only when trying again can change the outcome. */
   onRetry?: () => void;
+  /** A missing page or record, which draws the lost art. */
+  notFound?: boolean;
 }) {
   const { t } = useLocale();
   // Inside a ScrollView `flex` has nothing to fill, so the height comes from the window.
@@ -29,6 +35,11 @@ export function ScreenState({
     <View style={{ flexGrow: 1, justifyContent: "center", minHeight: height * 0.7 }}>
       <EmptyState
         icon={icon}
+        art={
+          notFound ? (
+            <ArtDrawing kind="lost" variants={BRAND_LOST_ART ?? GENERIC_LOST_ART} />
+          ) : undefined
+        }
         title={title}
         description={description}
         action={

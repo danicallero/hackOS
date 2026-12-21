@@ -80,6 +80,7 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
   if (judgingForm === null)
     return (
       <PageState
+        art="lost"
         title={t("judgingDemoFormGone")}
         description={t("judgingDemoFormGoneDesc")}
         action={

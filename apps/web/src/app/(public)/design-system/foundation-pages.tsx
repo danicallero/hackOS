@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
-import { EMPTY_ART_KINDS, EmptyArt } from "@/components/common/empty-art";
+import { EMPTY_ART_KINDS, EmptyArt, emptyArtVariants } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -573,12 +573,15 @@ export function EmptyArtPage() {
   return (
     <DocSection id="empty-art" title="designSystemArtTitle">
       <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
-        {EMPTY_ART_KINDS.map((kind) => (
-          <li key={kind} className="flex flex-col items-center gap-1 text-xs">
-            <EmptyArt kind={kind} className="h-20 w-28" />
-            <Code>{kind}</Code>
-          </li>
-        ))}
+        {EMPTY_ART_KINDS.flatMap((kind) =>
+          Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
+            <li key={`${kind}-${variant}`} className="flex flex-col items-center gap-1 text-xs">
+              <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
+              <Code>{kind}</Code>
+            </li>
+          )),
+        )}
       </ul>
       <div className="grid gap-6 md:grid-cols-2">
         <EmptyState art="list" inline title={t("designSystemSampleEmpty")} />

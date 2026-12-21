@@ -69,6 +69,7 @@ export default function PublicChallengePage() {
   if (challenge === null && !challengeError)
     return (
       <PageState
+        art="lost"
         title={t("challengeNotFoundTitle")}
         description={t("challengeUnpublishedDesc")}
         back={back}

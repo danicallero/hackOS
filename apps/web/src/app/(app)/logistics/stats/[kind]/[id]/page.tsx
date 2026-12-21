@@ -63,13 +63,23 @@ export default function ActivityStatisticsPage() {
   if (!canStats) return <AccessDenied ask={t("logisticsStatsDeniedDesc")} />;
   if (!valid)
     return (
-      <PageState title={t("pageNotFound")} description={t("pageNotFoundDescription")} back={back} />
+      <PageState
+        art="lost"
+        title={t("pageNotFound")}
+        description={t("pageNotFoundDescription")}
+        back={back}
+      />
     );
 
   const found = stats.data ? findActivityStatistics(stats.data, kind, id) : null;
   if (found && !found.meal && !found.activity)
     return (
-      <PageState title={t("pageNotFound")} description={t("pageNotFoundDescription")} back={back} />
+      <PageState
+        art="lost"
+        title={t("pageNotFound")}
+        description={t("pageNotFoundDescription")}
+        back={back}
+      />
     );
 
   if (!stats.data && !stats.error)
