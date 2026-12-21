@@ -249,7 +249,15 @@ describe("PersonDetail (#934, #935)", () => {
     });
     await render();
     expect(container.querySelectorAll("a[href^='/timetable?activity=']")).toHaveLength(3);
-    expect(container.textContent).toContain("listSeeAll");
+    const toggle = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "listSeeAll",
+    );
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => toggle?.click());
+    expect(container.querySelectorAll("a[href^='/timetable?activity=']")).toHaveLength(4);
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle?.textContent).toBe("showLess");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(container.querySelector("a[href='/gallery/3']")?.parentElement?.textContent).toContain(
       "Mejor hack",
     );

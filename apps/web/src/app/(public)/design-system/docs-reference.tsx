@@ -676,7 +676,7 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
         entries={HISTORY}
         loading={false}
         onRestore={async () => {}}
-        description="Earlier versions of this record."
+        description="The record goes back to this version."
         recordName="Sample"
         trigger={<Button variant="outline">{"History"}</Button>}
       />

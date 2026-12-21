@@ -169,11 +169,14 @@ export function InlineSelectCell({
   errorMessage,
   errorTitle,
   wrap = false,
+  framed = false,
   className,
   onSave,
 }: CellProps & {
   /** Shows the whole value on as many lines as it needs. */
   wrap?: boolean;
+  /** Keeps the field's own frame, for a form-like panel rather than a table cell. */
+  framed?: boolean;
   className?: string;
   value: string | null | undefined;
   options: string[];
@@ -221,7 +224,8 @@ export function InlineSelectCell({
         // Not activated on arrival: an open menu swallows Tab, which would end the navigation here.
         {...{ [`data-${grid}-focusable`]: "true" }}
         className={cn(
-          "w-full border-0 bg-transparent px-1 shadow-none",
+          "w-full",
+          !framed && "border-0 bg-transparent px-1 shadow-none",
           wrap && "min-h-control py-1 text-left",
           className,
         )}

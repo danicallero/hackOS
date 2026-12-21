@@ -3,7 +3,7 @@
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { Children, type ReactNode, useId, useState } from "react";
-import { Modal } from "@/components/common/modal";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -151,23 +151,36 @@ export function PageRow({
 
 const SHOWN = 3;
 
-/** A section showing three rows; the rest open together in a dialog. */
+/** A section showing three rows; the rest unfold in place. */
 export function LimitedSection({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
   const rows = Children.toArray(children);
+
+  // R004: folding a long list keeps its toggle where the reader pressed it.
+  function toggle(event: React.MouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    const top = button.getBoundingClientRect().top;
+    flushSync(() => setExpanded((value) => !value));
+    if (button.isConnected) window.scrollBy({ top: button.getBoundingClientRect().top - top });
+  }
+
   return (
     <PageSection title={title}>
-      <RowList>{rows.slice(0, SHOWN)}</RowList>
+      <div id={listId}>
+        <RowList>{expanded ? rows : rows.slice(0, SHOWN)}</RowList>
+      </div>
       {rows.length > SHOWN && (
-        <>
-          <Button type="button" variant="link" onClick={() => setOpen(true)}>
-            {t("listSeeAll")}
-          </Button>
-          <Modal open={open} onOpenChange={setOpen} title={title} size="sm">
-            <RowList>{rows}</RowList>
-          </Modal>
-        </>
+        <Button
+          type="button"
+          variant="link"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={toggle}
+        >
+          {t(expanded ? "showLess" : "listSeeAll")}
+        </Button>
       )}
     </PageSection>
   );
