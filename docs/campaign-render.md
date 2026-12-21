@@ -47,6 +47,7 @@ git named by `HACKOS_BRAND_DIR`:
 |---|---|---|
 | `logos/` | `hackudc-2027-{horizontal,compact,vertical}-{navy,cream,blue,red,black}.svg`, unchanged | The official pack, https://hackudc.com/brand/hackudc-2027-logos.zip |
 | `characters/` | `emilia.png`, `emilia-kick.png`, `emilia-wave.png`, `crab.png`, `crab-laptop.png`, `shrimp.png`, `scallop.png`, `octopus.png`, each trimmed to the drawing | The organization's design pack; `octopus.png` is Manuel from hackudc.com |
+| `characters/` | `emilia-beacon-1.png` … `emilia-beacon-9.png`: Emilia with the lit V16 beacon, one turn of the light from its darkest drawing, 560 × 760 each and not trimmed | Frames 10, 11 and 3 to 9 of the "few places left" notice of hackudc.com |
 | `illustrations/` | `lighthouse.svg`, `streetlight.svg`, `seagull-wings-up.svg`, `seagull-wings-down.svg`, `compass-rose.png`, `gallery-1.svg` … `gallery-5.svg` | The organization's design pack |
 | `partners/` | `gpul.svg`, `mlh-trust-badge-2027.svg` | hackudc.com (`src/assets/stickers/gpul.svg`, `src/assets/brand/mlh-trust-badge-2027-white.svg`) |
 | `partners/` | `udc.svg`, `amtega.svg` | Cut from the published 2027 registration poster, on its white card |
@@ -121,10 +122,12 @@ with the same error correction (Q), so a worn print or a sticker over a corner s
 ### Text fit (`src/blocks/text-fit.ts`)
 
 A template returns its HTML without a browser, so it measures text with the advances of the
-brand fonts (Arvo bold; Inter 400, 600 and 700), kept as a table in the file. `fitSize` gives
+brand fonts (Arvo bold; Inter 400, 600, 700, 800 and 900), kept as a table in the file. `fitSize` gives
 the size at which a text fits one line, `fitLines` at which it fits several without cutting a
-word, and `wrappedLines` how many it takes. Accents add no width, kerning is ignored and an
-unknown character counts as a full em, so a measure is never short. Any text with a maximum
+word, and `wrappedLines` how many it takes. Accents add no width and an unknown character
+counts as a full em. Kerning is ignored: Arvo's only narrows, but Inter's widens some pairs by
+up to 0.024 of the size, so an Inter text that must end where measured is drawn with
+`font-kerning: none`. Any text with a maximum
 length needs one of them, or room for its widest letters.
 
 ## Running it

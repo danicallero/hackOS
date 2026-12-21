@@ -31,13 +31,13 @@ function assetsOf(library: BrandLibrary): BrandAsset[] {
     library.mark,
     ...Object.values(library.characters),
     ...Object.values(library.illustrations),
+    ...Object.values(library.sequences).flat(),
     ...Object.values(library.partners),
   ];
 }
 
 function fontSources(library: BrandLibrary): AssetSource[] {
-  const { display, text } = library.fonts;
-  return [...display.files, ...text.files].map(({ source }) => source);
+  return Object.values(library.fonts).flatMap(({ files }) => files.map(({ source }) => source));
 }
 
 /**

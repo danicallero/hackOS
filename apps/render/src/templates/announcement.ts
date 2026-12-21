@@ -1,7 +1,7 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
+import { at, type Box, img, need, px } from "../blocks/box.js";
 import { qrSvg, qrTarget } from "../blocks/qr.js";
 import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
-import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
 const DURATION = 8;
@@ -70,13 +70,6 @@ export const POSTER = {
   skyTop: "#d9edfb",
   red: "#bf2100",
 } as const;
-
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 /**
  * Where every block goes, in design units: the poster is drawn on a `canvas` wide canvas
@@ -445,21 +438,6 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
     safe: safeBox,
     ...stackBlocks(fields, safeBox, canvas.height, width / height > 0.9),
   };
-}
-
-const px = (value: number) => `${Math.round(value)}px`;
-const at = (box: Box) =>
-  `left:${px(box.left)};top:${px(box.top)};width:${px(box.width)};height:${px(box.height)}`;
-
-function img(brand: BrandStage, asset: BrandAsset, box: Box, id: string) {
-  const placed = brand.use(asset);
-  return `<img id="${id}" class="art" src="${placed.src}" style="${at(box)}" alt="" />`;
-}
-
-function need(assets: Readonly<Record<string, BrandAsset>>, name: string, library: BrandLibrary) {
-  const asset = assets[name];
-  if (!asset) throw new Error(`${library.id} has no ${name}`);
-  return asset;
 }
 
 /** Lucide icons, as the poster uses: map, users, calendar with days and clock. */

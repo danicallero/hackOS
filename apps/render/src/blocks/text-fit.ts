@@ -2,7 +2,9 @@
  * #1420: how wide a text is before Chrome draws it, so a template can shrink the ones that
  * would leave their block. The widths are the fonts' own advances for the characters from
  * space to tilde, in thousandths of the font size, read from the files the brand library
- * loads (`arvo-bold.woff2` and `@fontsource/inter`). Kerning is left out: it only narrows.
+ * loads (`arvo-bold.woff2` and `@fontsource/inter`). Kerning is left out:
+ * Arvo's only narrows, but Inter's widens some pairs (WW, tt) by up to 0.024 of the size, so
+ * an Inter text that must end where measured is drawn with `font-kerning: none`.
  */
 const ADVANCES = {
   arvoBold:
@@ -29,6 +31,18 @@ const ADVANCES = {
     "584 719 565 932 762 771 648 777 657 655 667 732 747 1038 738 731 664 377 388 377 487 " +
     "476 365 581 630 588 630 596 398 632 623 271 271 580 271 913 623 613 630 630 407 560 " +
     "366 623 600 850 580 602 573 469 372 469 679",
+  interExtrabold:
+    "219 358 586 655 660 1029 683 354 382 382 583 686 353 471 353 400 692 441 638 657 688 634 " +
+    "662 588 664 662 353 360 686 686 686 579 1036 770 665 744 723 610 585 752 749 286 590 738 " +
+    "565 943 766 773 652 782 662 660 677 727 770 1059 761 752 679 382 400 382 493 484 382 588 " +
+    "638 595 638 601 410 639 635 283 283 593 283 927 635 619 638 638 420 573 382 635 615 863 " +
+    "594 618 581 486 388 486 686",
+  interBlack:
+    "199 381 625 662 666 1044 695 372 388 388 608 693 373 475 373 412 711 452 646 669 702 646 " +
+    "675 595 679 675 373 378 693 693 693 601 1059 795 668 748 723 613 584 754 750 291 596 759 " +
+    "565 956 770 775 656 787 668 666 687 722 795 1082 786 775 694 388 412 388 500 493 401 597 " +
+    "646 603 646 606 422 647 649 296 296 606 296 943 649 625 646 646 434 588 399 649 632 877 " +
+    "609 636 590 505 405 505 693",
 } as const;
 
 export type MeasuredFont = keyof typeof ADVANCES;
@@ -40,9 +54,10 @@ const widths = Object.fromEntries(
 const FIRST = 32;
 
 function charWidth(font: MeasuredFont, char: string): number {
-  const mirrored = { "¡": "!", "¿": "o" }[char] ?? char;
+  // Marks outside the table, as a character in it that no brand font draws narrower.
+  const listed = { "¡": "!", "¿": "o", "·": "(", "–": "0" }[char] ?? char;
   // An unknown character counts as a full em, wider than nearly every letter.
-  return (widths[font][(mirrored.codePointAt(0) ?? 0) - FIRST] ?? 1000) / 1000;
+  return (widths[font][(listed.codePointAt(0) ?? 0) - FIRST] ?? 1000) / 1000;
 }
 
 /** The text's width as a multiple of the font size. Accents add nothing to their letter. */
@@ -68,13 +83,13 @@ export function fitSize(
 export function wrappedLines(
   font: MeasuredFont,
   text: string,
-  { size, room }: { size: number; room: number },
+  { size, room, letterSpacing = 0 }: { size: number; room: number; letterSpacing?: number },
 ): number {
-  const space = textWidth(font, " ") * size;
+  const space = textWidth(font, " ", letterSpacing) * size;
   let lines = 1;
   let used = 0;
   for (const word of text.split(/\s+/).filter(Boolean)) {
-    const width = textWidth(font, word) * size;
+    const width = textWidth(font, word, letterSpacing) * size;
     if (used > 0 && used + space + width > room) {
       lines += 1;
       used = width;
@@ -89,10 +104,18 @@ export function wrappedLines(
 export function fitLines(
   font: MeasuredFont,
   text: string,
-  { max, room, lines }: { max: number; room: number; lines: number },
+  {
+    max,
+    room,
+    lines,
+    letterSpacing = 0,
+  }: { max: number; room: number; lines: number; letterSpacing?: number },
 ): number {
   const words = text.split(/\s+/).filter(Boolean);
-  let size = Math.min(max, ...words.map((word) => fitSize(font, word, { max, room })));
-  while (size > 1 && wrappedLines(font, text, { size, room }) > lines) size -= 1;
+  let size = Math.min(
+    max,
+    ...words.map((word) => fitSize(font, word, { max, room, letterSpacing })),
+  );
+  while (size > 1 && wrappedLines(font, text, { size, room, letterSpacing }) > lines) size -= 1;
   return size;
 }

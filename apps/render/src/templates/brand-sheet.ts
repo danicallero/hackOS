@@ -6,11 +6,11 @@ const DURATION = 2;
 
 /**
  * #1420: every file of the brand library on one page, at its own proportions, to review
- * the library before templates use it. Static, so it renders as a still.
+ * the library before templates use it; a sequence shows its first drawing. Static, so it renders as a still.
  */
 export const brandSheetTemplate: CampaignTemplate = {
   id: "brand-sheet",
-  version: 1,
+  version: 2,
   durationSeconds: DURATION,
   stillAtSeconds: 1,
   requiredFields: [],
@@ -28,7 +28,7 @@ const LOGO_GROUND: Record<LogoColor, string> = {
 
 function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
   const { width, height, safe } = format;
-  const { palette, logos, characters, illustrations } = brand.library;
+  const { palette, logos, characters, illustrations, sequences } = brand.library;
   // Portrait formats wrap the same rows into more lines, so they get a smaller unit.
   const unit = Math.round(Math.min(width, height) / (width < height ? 75 : 60));
   const image = (asset: BrandAsset, boxHeight: number) => {
@@ -51,8 +51,9 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
         ).join("")}</div>`,
     )
     .join("");
-  const figures = (assets: Record<string, BrandAsset>, ground: string) =>
-    `<div class="row tile" style="background:${ground}">${Object.values(assets)
+  const firstDrawings = Object.values(sequences).flatMap((drawings) => drawings.slice(0, 1));
+  const figures = (assets: readonly BrandAsset[], ground: string) =>
+    `<div class="row tile" style="background:${ground}">${assets
       .map((asset) => image(asset, unit * 7))
       .join("")}</div>`;
 
@@ -90,9 +91,9 @@ function composeBrandSheet({ format, locale, brand }: TemplateInput): string {
         <div class="row">${swatches}</div>
         <div class="row"><div class="tile" style="background:${palette.navy}">${image(brand.library.mark, unit * 4)}</div></div>
         ${logoRows}
-        ${figures(characters, palette.cream ?? "")}
+        ${figures([...Object.values(characters), ...firstDrawings], palette.cream ?? "")}
         <!-- The line art and the cloud are white: they are drawn for dark grounds. -->
-        ${figures(illustrations, palette.navy ?? "")}
+        ${figures(Object.values(illustrations), palette.navy ?? "")}
       </div>
     </div>
   </body>
