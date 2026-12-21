@@ -95,14 +95,25 @@ function Chip({ delta, className }: { delta: number; className?: string }) {
 }
 
 /** Quiet header strip: the view title over a progress line that runs for the view's 14 s. */
-function BoardHeader({ title, labels }: { title: string; labels?: string[] }) {
+/** The commit mark stands in for the word wherever a column or a change counts commits. */
+function CommitMark({ label }: { label: string }) {
+  return (
+    <>
+      <GitCommitIcon className="size-[2.2em]" weight="bold" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
+function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNode[] }) {
   return (
     <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
       <div className={cn(BOARD_ROW, "py-[0.7em]")}>
         <h2 className="font-display col-span-2 text-[2em] font-bold">{title}</h2>
         {labels?.map((label, index) => (
           <p
-            key={label}
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed column positions.
+            key={index}
             className={cn(LABEL, index === 0 ? "justify-self-center" : "justify-self-end")}
           >
             {label}
@@ -129,7 +140,10 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   const leader = shown[1]?.rank === 1 ? -1 : 0;
   return (
     <>
-      <BoardHeader title={title} labels={["12 h", t("githubCommits"), "PRs", "vs 1 h"]} />
+      <BoardHeader
+        title={title}
+        labels={["12 h", <CommitMark key="c" label={t("githubCommits")} />, "PRs", "vs 1 h"]}
+      />
       <ol
         ref={listRef}
         className="grid min-h-0 flex-1 content-start"
@@ -347,8 +361,13 @@ function PeopleBoard({ rows }: { rows: GithubRow[] }) {
       <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
         <div className={cn("grid items-center gap-x-[1.2em] px-[1.5em] py-[0.7em]", columns)}>
           <h2 className="font-display col-span-2 text-[2em] font-bold">{t("githubPeople")}</h2>
-          {[t("githubCommits"), "PRs", t("tvMergedPullRequests")].map((label) => (
-            <p key={label} className={cn(LABEL, "justify-self-end")}>
+          {[
+            <CommitMark key="c" label={t("githubCommits")} />,
+            "PRs",
+            t("tvMergedPullRequests"),
+          ].map((label, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed column positions.
+            <p key={index} className={cn(LABEL, "justify-self-end")}>
               {label}
             </p>
           ))}
@@ -480,9 +499,9 @@ function MoversBlock({
             : "bg-(--brand-ink) text-(--brand-cream)",
         )}
       >
-        {title}
-        <span className="block text-[0.85em] font-normal tracking-normal normal-case opacity-80">
-          {t("tvMoversHint")}
+        <span className="flex items-center justify-between gap-[1em]">
+          {title}
+          <CommitMark label={t("githubCommits")} />
         </span>
       </h2>
       <ol className="px-[1.5em] py-[0.4em]">
