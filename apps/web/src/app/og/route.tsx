@@ -23,7 +23,7 @@ const WATERMARK_LEFT = Math.round(WIDTH - WATERMARK_WIDTH * brandMark.towerAxis)
 /** Statically rooted in public/, so the build does not trace the whole project. */
 const publicFile = (file: string) => readFile(path.join(process.cwd(), "public", file));
 
-/** The edition palette, from the one file a deployment restyles (docs/DESIGN.md § Branding). */
+/** The edition palette, from the one file a deployment restyles (docs/design-web.md § Branding). */
 async function palette() {
   const css = await readFile(path.join(process.cwd(), "src/styles/theme.css"), "utf8");
   const token = (name: string) => {

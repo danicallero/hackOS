@@ -1,0 +1,219 @@
+# Mobile projects, gallery and My queue (H16-H21, H38, H60)
+
+Shared project rules: [`projects.md`](../projects.md). The queue screen also serves H29-H33 participant states.
+
+## My Projects (H16-H20, H38, H60; #1011)
+
+The existing personal `queue` tab and overflow route now open **My Projects**,
+a native stack (`app/(tabs)/queue/`): the list with a native large title, **New
+project** (`NewProjectModal`, the rising creator card of the activity creator:
+colour wash, a glass row for the name (focused when tapped, not on open), Cancel / Create floating
+at its corners, Create disabled until the name is valid; the card is offered
+only when the server's `canCreate` is true, and a successful creation replaces
+it with the project editor, avoiding a native dismissal/push race) and the **Invitations** inbox (`/queue/invites`: inviter
+and project per row, Decline / Accept glass buttons, the row leaves at once and
+returns with the server's reason on failure).
+
+### Project list
+
+The list shows every project as an
+open row (hairlines, no card) with its first photo, a state marker (draft,
+submitted or winner) and one status line per challenge in the queue (position
+and wait, called, presenting) from `/api/queue/me`; an Invitations row appears
+above it only while invitations are pending, and the Gallery link sits below. The live queue
+view opens from the queue button over My Projects (`QueueReveal`), with its tutorial, pre-call
+notifications, SSE updates and polling.
+
+### Submission screen
+
+`/projects/:id` is the submission
+screen: a state marker and the save state above the name field (the deadline row
+follows it when the server provides `submissionsCloseAt`), grouped form
+sections, a Judging section with each presentation's queue status, challenge
+rows, team with an Invite row, and a floating Submit / Resubmit glass button. A frozen submitted project (`canWithdraw`, inside the submission window) shows a **Withdraw submission** glass button instead, with a confirmation, which calls `POST /api/me/projects/:id/withdraw-submission`; the project becomes a draft again and leaves the gallery and queue until it is submitted again (H20, H21). Staff return and manual repositories stay web-only.
+A **GitHub** section links the project to a repository through the GitHub App (the system browser returns via `hackos://github-callback`, see [github-activity](../github-activity.md)), unlinks it, and the read view shows the repository link; commit and pull-request counts stay web-only (H18).
+Queue context lives on My Projects and the queue screen, not in the editor. Leaving a team uses the authenticated
+`DELETE /api/me/projects/:id/leave` route after confirmation. No planning-record conversion or
+external submission path remains in the native client.
+
+It says that projects are created, submitted and viewed here or
+on the web, and when creating is not
+offered, why: `projectCreationHold` (`@hackos/shared/event-dates`) reads the public
+event dates and answers the opening date, the passed deadline or, when the dates do
+not prove a reason (no event access, dates unset, unreadable, or a past edition),
+only that projects cannot be created right now. The web page uses the same helper.
+
+Several projects list as one grouped row section (name, draft/submitted,
+chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
+Add challenge row that opens a picker sheet (`/projects/challenges?id=`,
+presented modally like Invite teammate, with a confirm circle): mandatory
+challenges pinned and locked under "Required", every other challenge below with
+checkmarks and native search, so any number of challenges stays usable; changes
+apply at once and revert with the server's reason, and everything is read-only
+when the server closes editing. A 403 from the project or gallery reads shows
+the permission message without a retry action (retrying cannot change the
+audience), 404/403 on gallery detail likewise. A failed invitation read does not
+hide the participant's projects, and a failed accept/decline refreshes the
+invitation list. The Invite teammate sheet suggests the participant's diary
+contacts (people whose badge they scanned, minus current members), filtered
+by what is typed; a contact is invited by account (`{ userId }`, accepted by
+the API only for the inviter's own diary contacts), anyone else by email. Uploads surface server rejections (413 uses the too-large copy).
+
+Project detail validates required project collections before mounting the editor (H20). A malformed response uses the existing retryable RequestFeedback state. Gallery offers Clear filters when a challenge filter returns no results, distinguishes filtered emptiness with a search symbol, removes the unused detail column when there are no results, centers its empty detail placeholder, and avoids inheriting the large-title offset for its embedded project header. The New project sheet uses matching header/body backgrounds with native X/check toolbar actions.
+
+Project creator does not autofocus the name on entry; empty text answers show an input placeholder, and newly uploaded images use a local preview while their answer saves. The project challenge picker uses the shared glass sheet, and teammate invitations put diary contacts first with the shared entity choices.
+
+## Forms and drafts
+
+The reusable `DynamicForm` consumes `TemplateField` and `FormSection` from
+`@hackos/shared/forms`, the application/project schema. File fields use the
+system document picker; a file answer is one attachment row (thumbnail or
+document icon, name, type and size, with a spinner while it downloads) that opens the in-app viewer
+(`components/file-viewer.tsx`: photos with pinch zoom, PDFs in Quick Look on
+iOS and as rendered pages on Android, Share in the header). Photo fields (`images`, project form
+only, up to `MAX_IMAGES_PER_FIELD`) open the system photo picker with
+multi-select; each photo is re-encoded on device as a JPEG of at most 2048 px
+(HEIC never reaches the API) and uploaded one by one with its own
+Idempotency-Key. The answer is a horizontal carousel of 4:3 tiles with a corner
+remove button and an Add photos tile; a tap opens `components/photo-carousel.tsx`
+(full screen, swipe between photos, pinch zoom, "2 / 5"). Uploads use
+project-scoped multipart requests with Expo `File` parts (Expo fetch does not
+serialize legacy React Native URI-only parts). Required answers are validated
+by the server on submission, without blocking drafts.
+`ProjectDraftWriter` serializes autosaves with optimistic revisions; newer
+edits survive an older save completing. A failed save retains answers for retry,
+and a conflict requires explicitly reloading the project. Writers live per
+project for the app session (`projectDraftWriter` in `lib/projects.ts`), not
+per screen: leaving the editor (back button or swipe) never blocks, saves and
+running uploads finish in the background (`trackProjectTask`), an upload that
+completes after the editor closed still saves its answer, and reopening the
+project or My Projects waits for them (`settleProjectDrafts`); answers that
+could not be saved are resumed by the next editor instead of dropped.
+
+Dynamic forms render `library` fields with a searchable native checklist and an
+inline proposal action. Selections and new proposals have no count limit. The
+catalog belongs to its question; curation remains in the web form editor.
+Read-only projects display the saved names, including historical answers after
+catalog deletion. See [question-owned libraries](../form-libraries.md).
+
+## Project rows, coach mark and detail title
+
+A project row is a 72pt thumb (photo,
+else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
+with a state capsule straddling its bottom edge (`Sent`, `Draft`, `Won`; a
+sibling of the clipped picture, with a 3pt page-colour ring), then the name,
+every challenge comma-separated and one symbol-led entry per queue (`Door: 2.4`,
+`Position 1: ~10 min`), each line ending in an ellipsis. The detail screen's
+challenge rows spell the state out and join `/api/queue/me` by challenge id.
+The first time a device has an open queue entry, `components/coach-mark.tsx`
+dims the tab (a darker `coachScrim` with a circular spotlight) and points at
+the My queue button (measured with `measureInWindow` or
+`FoldRegion.barItemFrame` for the native toolbar item). Tapping the scrim hides
+it for that visit only; it returns each time the tab is shown until My queue is
+opened by any path, which stores the seen flag in SecureStore
+(`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next
+sign-in sees it once more. The scrim, arrow and callout fade in staggered after
+a short delay and the ring pulses; reduced motion shows them static.
+
+The project viewer and editor drive the compact bar
+title from the scroll offset (`useNameReveal` and `ScrollBarTitle` in
+`components/floating-title.tsx`, shared with the help request detail): it rises
+and fades in 1:1 with the finger as the large name leaves, and reverses on the
+way back. Android draws the page's own wash instead of a blur; reduced motion
+keeps the fade and drops the rise.
+
+## Gallery and challenge brief
+
+Gallery list/detail (`/projects/gallery`, `/projects/:id?gallery=1`) use the
+server's phase/audience projection, never a persisted mobile gallery cache. The last result per account and
+filter is kept in memory only: returning from a project shows it untouched and
+refetches quietly only after 30 s, and the list never blanks while refreshing.
+Before the gallery opens (`project_gallery_opens_at`, unset = closed) the API
+answers 403 with `details.reason` `gallery_closed` (and `opensAt`) or
+`gallery_audience`; the gallery shows "The gallery opens …" / "The gallery
+isn't open yet" instead of a permission error. Project staff (PROJECTS_READ)
+browse it at any time. Search and challenge filters are paginated (the challenge filter is Schedule's native `FilterMenu`, a constant toolbar item that never waits on the catalogue to appear); outdated responses cannot replace
+a newer filter result. The gallery listens to the `domain:projects`, `domain:directory` and
+`public-content` streams: any signal schedules one quiet refresh after a random
+0–3 s delay (re-reading the pages already shown), and a 60 s poll runs only while one of
+those streams is disconnected (`useStreamRefresh`, also used by the schedule, reminders
+and challenge brief screens). A refresh merges by project id, so unchanged rows are not repainted. Only returned member photos and published winner fields
+are rendered. The gallery photo follows the networking-profile photo toggle,
+which is the only photo control; My Projects has none. Members appear by name
+per H18.
+
+Challenge rows on the project page and editor open the challenge brief
+(`/projects/challenge?challengeId=`, `components/challenge-detail.tsx`): the
+company (logo, name, website), description, public evaluation criteria and
+prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
+gallery only once the gallery answers with projects for it (it is 403 before
+publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
+the server decides who may read it.
+
+On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The gallery challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
+
+## My queue (H38)
+
+`components/my-queue-screen.tsx` refetches immediately on a "queue" push and also polls `GET /api/queue/me` every 15s while focused as a
+fallback. Participant ranks exclude waiting sibling entries of teams already
+called, in a room, presenting or completed in the same shared queue. My queue
+refreshes when the tab regains focus and keeps its last response on the device
+(`cacheFirst`), shown under the quiet "Offline mode" line when the server does
+not answer; My Projects shares that cache entry.
+
+My queue is not a route: it opens out of its
+button in My Projects' bar over the whole display, exactly like the wallet (`RevealOverlay` in
+`components/reveal-overlay.tsx`, shared by `WalletReveal` and `QueueReveal`): a card grows from the
+button, and the page closes with the close circle, the system back on Android, or a pull down or
+sideways while the list rests at its top (the list does not bounce nor pull to refresh, since
+the queue is live over SSE). Closing lands on My Projects, which never left. There is no native
+bar: "My queue" is a fixed title on the circles' line at the left, the help and close circles
+trail (help, then close right-most), and the list scrolls under a soft `TopEdgeBlur` that has
+nothing under it at rest. Opening a project from a row closes the overlay first.
+
+#### Rows and states
+
+`components/my-queue-screen.tsx` draws one `QueueRow` (`components/queue-row.tsx`)
+per project and challenge, sorted by the ladder below, then by position. A step at the room
+(Your turn, Go to the door, Presenting) is one card on the neutral page, first in the list: the
+room in `type.title` with its floor under it, the state capsule at the top right, one short
+instruction line with a symbol ("Wait outside. Do not enter yet.", "Enter now"), then the
+challenge (`headline`, who is calling) and the project (`caption`), each clamped to two lines.
+Only the capsule's symbol breathes on the two door steps (static under Reduce Motion). The rest are hairline rows
+(`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
+figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
+caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
+secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
+Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
+"Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
+rows with the row's geometry; a successful empty read shows the empty state.
+
+#### Queue ladder
+
+The ladder lives in `lib/queue-ladder.ts` (`queueStepOf`) and maps every `queue_status`
+to exactly one step, with the same name, symbol and colour in the list, the accessibility label
+and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
+`user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
+the room, do not enter), Your turn (`called` after the `user.notification` push of type
+`notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Done (`completed`,
+`no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
+The
+pre-call and enter signals are session pushes: the read model carries neither, so a row
+reopened after the app was closed shows the door step until the status changes.
+
+#### Queue tutorial
+
+The help circle opens a tutorial in the onboarding's format (Back/Next,
+Skip, `StepNavigationRow`), with a drifting symbol for each step that slides out as the next enters, plus directional step entrances (opacity only with Reduce Motion); the main instruction precedes its example, with extra door guidance below: Present your project (the project screen's real `ActionTile`s, Submit and
+Challenges: the team joins the queue of every challenge set on the project), Waiting (nothing to
+do; a push says when the team is close; the real row with its position, estimated wait and
+possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
+until the team must go up to the door, not until it presents, since the door can add 5 to 10
+minutes; an average that changes with each room's pace; one room means that room, several mean
+any of them), Get ready (soon, not necessarily next: prepare the demo and services), Go to the
+door (the real card; wait outside, possibly 5 to 10 minutes; do not knock or enter, keep quiet;
+several teams can wait at one door, and a team waiting at one is not called into another
+challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
+push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
+data from `sampleQueueEntry`; a test asserts it renders each ladder step. The tutorial does not
+change the queue state machine.

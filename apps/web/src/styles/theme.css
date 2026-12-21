@@ -2,7 +2,7 @@
  * Active edition: HackUDC 2027.
  * Source: gpul-org/hackudc-2027, BRAND_GUIDELINES.md and src/styles/global.css
  * at 9d51fe26600238fceeebab43e1ca6f902e181bce, with Arvo for the current
- * edition typography. See docs/DESIGN.md §2.
+ * edition typography. See docs/design-web.md § Edition standard.
  * Change this file to restyle every shadcn primitive and shared web widget.
  */
 @font-face {
@@ -82,7 +82,7 @@
   --z-toast: 100;
   /* Hero wash of a record with no colour of its own. */
   --hero-default: #007aff;
-  /* Elevation ladder (H72, H55; docs/DESIGN.md §2): light layers step darker
+  /* Elevation ladder (H72, H55; docs/design-web.md § Elevation ladder): light layers step darker
      and carry a shadow; the contact shadow keeps the edge crisp on any tint. */
   --hackos-shadow-floating:
     0 1px 2px color-mix(in srgb, var(--brand-ink) 10%, transparent),

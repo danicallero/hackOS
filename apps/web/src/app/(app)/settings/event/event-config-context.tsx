@@ -84,7 +84,7 @@ export function EventConfigLoadState() {
 
   if (status === "ready") return null;
 
-  // No title: the page heading already names the open section (DESIGN.md).
+  // No title: the page heading already names the open section (docs/design-web.md).
   return status === "error" ? (
     <ContextualError message={error ?? t("couldNotLoadEventSettings")} onRetry={retry} />
   ) : (

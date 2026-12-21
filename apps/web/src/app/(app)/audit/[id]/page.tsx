@@ -1,6 +1,6 @@
 "use client";
 
-// H53 audit log detail — a record's own page (docs/DESIGN.md dialog-vs-route
+// H53 audit log detail — a record's own page (docs/design-web.md dialog-vs-route
 // rule), replacing the old full-record Modal so an entry can be linked,
 // shared, and opened from the row itself instead of trapped behind a click.
 

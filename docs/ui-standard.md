@@ -1,9 +1,10 @@
 # hackOS UI standard (web)
 
 One generation per element. This file is the contract: every web screen is
-built from the components named here, with no local variants. `docs/DESIGN.md`
-keeps foundations (tokens, colour, brand, accessibility, copy); where the two
-disagree about a component, this file wins. `pnpm check:patterns` enforces the
+built from the components named here, with no local variants. Other web rules
+(tokens, brand, layout, overlays) are in [`design-web.md`](./design-web.md) and
+cross-surface ones (accessibility, copy) in [`DESIGN.md`](./DESIGN.md); where
+they disagree about a component, this file wins. `pnpm check:patterns` enforces the
 bans in the last section.
 
 Sources behind the numbers: WCAG 2.2 (2.5.8 target size), GitHub Primer
@@ -34,7 +35,7 @@ Common to all:
   0.04em tracking; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are
   remembered per account.
-- Layers follow the elevation ladder (`docs/DESIGN.md` §2): canvas, then
+- Layers follow the elevation ladder ([`design-web.md`](./design-web.md#elevation-ladder-h72-h55)): canvas, then
   `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
   or modal shadow). Higher is lighter in dark and
   darker or shadowed in light; fields sit on the canvas rung, chips and hover
@@ -104,10 +105,10 @@ buttons are outline, never primary.
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
 `DataTableRow`.
 - The whole row opens the record; the first cell is a real link. No chevron.
-- Nothing is editable inside a row: no selects, inputs or switches in cells.
-  Change a field in the record (`PropertyList`) or a `SidePanelEditor`.
-  Editable tables (schedule, RSVP matrix, merchandising, catalogues) are the
-  exception.
+  (Editable sheets have no row click.)
+- Cells are read-only by default: change a field in the record (`PropertyList`)
+  or a `SidePanelEditor`. The tables that edit in place on purpose are listed
+  under [In-place editing](#in-place-editing).
 - Text is one line with ellipsis, and a tooltip only when truncated. Numbers
   are right-aligned and tabular. Empty cells are blank, never "—" or
   "No X".
@@ -132,8 +133,34 @@ buttons are outline, never primary.
 - Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
 - Loading shows 8 skeleton rows.
 
-**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px; rows 32) is the
-only place a single field is edited in place: click a text value to edit in its row, then save with the disk button or Enter for a single line; Escape cancels. Multiline text keeps Enter for a newline. Selects save on selection, with a toast and Undo. Main column sections are `PageSection`s.
+#### In-place editing
+
+In-place editing is intentional where the work is filling or correcting single
+values across many records, or one property of a record being read. Keep it
+there. Anything with several dependent fields, or that needs a Save for the whole
+set, goes to a `SidePanelEditor`.
+
+| Where | Edited in place | Use it because |
+| --- | --- | --- |
+| Programme sheet (`schedule/`, `schedule-cells.tsx`) | Status, times, type, audience, scanning, publish date, texts, owners | Organisers work the run-of-show as a spreadsheet |
+| Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
+| `SponsorSheet` detail panel (merchandising, challenges sheet) | The record's fields and its company | The panel is the record; the challenges rows themselves only read |
+| Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
+| Record properties (`PropertyList`: person, role) | One property at a time | The reader changes what they are looking at |
+| Single settings | Switches, applied at once | No form to submit |
+
+Text cells commit with Enter or blur and revert with Escape
+(`InlineTextCell`); selects save on selection (`InlineSelectCell`). Only the
+caller's writable rows show editors. In `PropertyList`, click a text value to
+edit in its row, save with the disk button or Enter (multiline keeps Enter for a
+newline) and cancel with Escape; selects save on selection, with a toast and
+Undo.
+
+Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
+the rest open the record or its panel. The RSVP matrix is a read-only grid.
+
+**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
+rows 32); main column sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
 `MultiSelectProperty`.
@@ -259,9 +286,9 @@ In `apps/web/src/app` and domain components:
   text (`FieldError`).
 - Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
   controls, and `duration-*` / `ease-*` utilities.
-- `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in
-  `DataTable` cells (except `TimeGrid` and the RSVP matrix); "Select a …"
-  placeholders in split views.
+- `CaretRight` chevrons in `DataTable` columns; form controls in a column's
+  `cell` (except `schedule/`, the RSVP matrix and the Libraries table); "Select a
+  …" placeholders in split views.
 - Any view switcher but `UnderlineNav`: `SectionNavigation`,
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.

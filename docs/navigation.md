@@ -337,7 +337,7 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
   independent filter by activity kind (`components/public/schedule-kind-filter.tsx`)
   is grouped in the same FilterMenu whenever the feed spans more than one `ACTIVITY_KINDS`
   value, mirroring the mobile app's kind filter (open to everyone there too —
-  `docs/mobile.md`'s Schedule/Horario section). The Manage Schedule table
+  `docs/mobile/schedule.md`). The Manage Schedule table
   (`app/(app)/schedule/schedule-dialogs.tsx`'s `useScheduleFilters`) offers the
   same filter over the full, unfiltered `ACTIVITY_KINDS` list rather than what
   happens to be present, since a staff editor also needs to find kinds with
@@ -388,7 +388,7 @@ hidden destinations stay routable:
   Statistics destination is the staff operations hub for the person finder,
   scan history, and sync reconciliation. Holders of `sponsors:manage` (with or
   without a scanner capability) also get Account → Staff → Company tags, to
-  link NFC tags and wristbands to companies (#935, `mobile.md`); it is not a
+  link NFC tags and wristbands to companies (#935, `mobile/diary.md`); it is not a
   tab. Company-tag links `/s/<code>` (`app/s/[code].tsx`) open outside the
   session guard and resume after sign-in.
 - **Queue-only operator** (`queue:operate`, `queue:admin`, or `*`, without a

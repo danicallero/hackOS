@@ -10,7 +10,7 @@ import { Switch } from "./switch";
 
 // jsdom does not run Tailwind or media queries, so size/a11y guarantees are
 // asserted on the design tokens the components reference and on the CSS that
-// defines them (docs/DESIGN.md accessibility rules).
+// defines them (docs/design-web.md § Web tokens, targets).
 const readStyle = (path: string) => readFileSync(resolve(process.cwd(), "src", path), "utf8");
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

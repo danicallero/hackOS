@@ -15,7 +15,7 @@ import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// Loading placeholders (docs/DESIGN.md §4b "Stable page height"). Every box takes its height from
+// Loading placeholders (docs/design-web.md § "Stable page height"). Every box takes its height from
 // the constant the real component uses, so a placeholder cannot drift from the layout it stands
 // for; the bar inside a box is decorative.
 

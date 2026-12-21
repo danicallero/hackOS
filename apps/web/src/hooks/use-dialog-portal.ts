@@ -79,7 +79,7 @@ export function assignRef<T>(ref: ForwardedRef<T>, value: T | null) {
  * list. The panel's portal layer is inside the lock and outside that scroller.
  * The panel only decides focus and scroll scope, never the list's size: using
  * it as a collision boundary squeezes the list into a short dialog
- * (docs/DESIGN.md § Lists that open).
+ * (docs/design-web.md § Lists that open).
  *
  * Attach `ref` to any element inside the overlay and spread `portalProps` onto
  * the `Popover.Portal`. Outside an overlay the container is

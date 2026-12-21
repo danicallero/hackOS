@@ -68,7 +68,7 @@ Nested cards surrounded every member and challenge, while badges decorated
 static metadata. The single-project participant had to navigate a catalog.
 
 ### Lesson
-Apply `docs/DESIGN.md` §3 deliberately: start with spacing, aligned headings
+Apply `docs/ui-standard.md` §3 (containers) deliberately: start with spacing, aligned headings
 and columns. Containers need a bounded purpose; badges need actual state.
 Optimize the primary layout for the common case without removing exceptions.
 
@@ -127,7 +127,7 @@ Promoted-To: `docs/DESIGN.md` §10 Copy and localization (rule 7)
 
 Status: promoted
 Date: 2026-10-03
-Promoted-To: `docs/DESIGN.md` §4b (label/control track alignment)
+Promoted-To: `docs/design-web.md` § Page layout (label/control track alignment)
 
 ## [R011] Keep event settings within their save scope
 
@@ -331,7 +331,7 @@ Promoted-To: `docs/projects.md` (form definition owns questions and exports)
 
 Status: promoted
 Date: 2026-11-02
-Promoted-To: `docs/DESIGN.md` (status badges vs state-specific actions)
+Promoted-To: `docs/design-web.md` § Status and toasts
 
 ## [R033] Keep private content out of change logs
 
@@ -484,16 +484,16 @@ Promoted-To: `.claude/reflections/lessons-mobile.md` R042
 
 Status: promoted
 Date: 2026-12-14
-Promoted-To: `docs/DESIGN.md` § Lists that open (select, menu, combobox)
+Promoted-To: `docs/design-web.md` § Lists that open (select, menu, combobox)
 
 ## [R57] Side-by-side columns stay aligned in every state
 
 Status: promoted
 Date: 2026-12-20
-Promoted-To: `docs/DESIGN.md` § Side-by-side columns share one baseline (hard rule)
+Promoted-To: `docs/design-web.md` § Side-by-side columns share one baseline (hard rule)
 
 ## [R58] The page never resizes by itself, and a boundary is drawn once
 
 Status: promoted
 Date: 2026-12-20
-Promoted-To: `docs/DESIGN.md` § Stable page height and single frames (hard rule)
+Promoted-To: `docs/design-web.md` § Stable page height and single frames (hard rule)

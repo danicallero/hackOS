@@ -1,6 +1,6 @@
 /**
  * Non-color design tokens (H55, H59). Colors live in `theme/colors.ts`,
- * Dynamic Type caps in `theme/dynamic-type.ts`. `docs/DESIGN.md` §12 explains
+ * Dynamic Type caps in `theme/dynamic-type.ts`. `docs/design-mobile.md` explains
  * how the three fit together; screens import from `@/theme`.
  */
 import type { TextStyle } from "react-native";

@@ -29,7 +29,7 @@ export interface StandSummary {
   tags: StandTag[];
 }
 
-/** Same encoding as badges (docs/mobile.md): 7-byte UID, uppercase hex. */
+/** Same encoding as badges (docs/mobile/nfc.md): 7-byte UID, uppercase hex. */
 export function normalizeUid(value: string): string {
   return value.replace(/[:\s-]/g, "").toUpperCase();
 }

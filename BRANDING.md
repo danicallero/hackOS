@@ -28,4 +28,4 @@ event's deployment must replace them with its own before going live.
 Not every entry above is configurable yet: the auth and error artwork is
 (`brand-artwork.ts`); the rest are fixed files to be replaced in place until
 they move behind the same kind of registry. See
-[docs/DESIGN.md § Branding a deployment](docs/DESIGN.md#branding-a-deployment).
+[docs/design-web.md § Branding a deployment](docs/design-web.md#branding-a-deployment).

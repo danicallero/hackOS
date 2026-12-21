@@ -12,7 +12,7 @@ import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 type Tone = "neutral" | "green" | "purple" | "blue" | "gold" | "orange";
 
-/** Category identity is stable across surfaces (`docs/DESIGN.md`, schedule categories). */
+/** Category identity is stable across surfaces (`docs/DESIGN.md` §2, schedule categories). */
 const KIND_TONES: Record<ActivityKind, Tone> = {
   activity: "neutral",
   meal: "green",

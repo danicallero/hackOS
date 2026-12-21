@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Confirms an irreversible action from inside a dialog or side panel, where a
- * second dialog would stack on the first (docs/DESIGN.md § Is it a dialog at
+ * second dialog would stack on the first (docs/design-web.md § Is it a dialog at
  * all?). `box` floats over the body it interrupts; `bar` takes the place of a
  * footer's actions without a frame of its own.
  */

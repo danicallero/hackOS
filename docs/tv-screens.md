@@ -343,7 +343,7 @@ fewer than two (`bestSponsorColumns`).
 
 - Events: `TV_MODE_CHANGED` and `TV_CONFIG_CHANGED` in
   `packages/shared/src/events.ts`, both on the `tv` SSE topic.
-- [Design rulebook](./DESIGN.md) — TV surface rules.
+- [TV design rules](./design-tv.md) — TV surface rules.
 - [Event config & Wallet pass](./event-config-wallet.md) — the `event_config`
   singleton the Wi-Fi fields join.
 

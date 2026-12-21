@@ -2,7 +2,7 @@
  * Illustration for the auth footer and the error pages. A deployment rebrands
  * them by pointing these entries at its own files under `public/`, or sets
  * `BRAND_ARTWORK` to `null` for none; the palette itself lives in
- * `styles/theme.css`. See docs/DESIGN.md § Branding a deployment.
+ * `styles/theme.css`. See docs/design-web.md § Branding a deployment.
  */
 interface Art {
   src: string;

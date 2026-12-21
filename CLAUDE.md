@@ -10,7 +10,8 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 ## Layout
 
 - `apps/api` — Fastify 5 + BullMQ + Postgres + Valkey.
-- `apps/web` — Next.js 16; conventions in `apps/web/README.md`.
+- `apps/web` — Next.js 16; conventions in `apps/web/README.md`
+  (index of `docs/web/`).
 - `apps/mobile` — Expo Router; `docs/mobile.md`, `docs/mobile-release.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
   event names live in `capabilities.ts` / `events.ts`: add new names THERE, never inline.
@@ -57,9 +58,13 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     shortcut, known bug, race, swallowed error, skipped test or missing
     validation ("too complex", "best effort", "not worth it", "for now") is a
     defect: fix the problem, never document it.
+    Agents never justify a workaround or error, in code or in a reply. "It can't
+    be fixed" or "can't be done" is a claim: try the fix first, and if it still
+    fails, show the command or error that proves it and leave the decision to
+    the user.
 11. **Lists that open are sized by the window, never by their container.** Use
     the shared `Select`/`DropdownMenu`/`Popover`/pickers, never a hand-positioned
-    list, and follow `docs/DESIGN.md` § Lists that open. Any change to an overlay
+    list, and follow `docs/design-web.md` § Lists that open. Any change to an overlay
     primitive runs `e2e/browser/overlay-lists.spec.ts`.
 
 ## Brand assets are not open-licensed
@@ -186,14 +191,14 @@ Concrete triggers — if your change does X, update Y:
 | You changed | Update |
 |---|---|
 | A route's request/response shape or behavior | Its Zod schema's `summary`/`description` (this **is** the API doc — `/documentation` is generated from it, nothing to hand-sync) |
-| A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api-reference.md` or `docs/projects.md`) and its entry in `docs/api-reference.md` § Modules |
+| A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api/` or `docs/projects.md`) and its entry in `docs/api-reference.md` § Modules |
 | A new `docs/*.md` file | Its link in `docs/README.md`'s index |
 | `packages/shared/src/capabilities.ts` or `events.ts` | Any doc that enumerates capabilities/events by name (grep before assuming there are none) |
 | A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/env-vars.md`, `deploy/README.md`'s configuration/service-only tables, and `deploy/.env.example` when it is non-secret |
 | Root-level dev workflow (`pnpm` scripts, ports, infra services) | `README.md` |
-| `apps/web` conventions or component library | `apps/web/README.md` |
-| Design tokens, container/action hierarchy, accessibility or copy rules (any UI surface) | `docs/DESIGN.md` — the consolidated design/UX rulebook |
-| `apps/mobile` screens, scanners, or story coverage | `docs/mobile.md` (build/signing/store steps: `docs/mobile-release.md`) |
+| `apps/web` conventions or component library | The topic file in `docs/web/`; a shared component also its `/design-system` page |
+| Design tokens, accessibility or copy rules | `docs/DESIGN.md` (all surfaces), `docs/design-web.md`, `docs/design-mobile.md` or `docs/design-tv.md`; web components: `docs/ui-standard.md` |
+| `apps/mobile` screens, scanners, or story coverage | The area file in `docs/mobile/` (build/signing/store steps: `docs/mobile-release.md`) |
 | Navigation (`apps/web/src/lib/nav.ts` workspaces, `apps/mobile/lib/tabs.ts` tabs) | `docs/navigation.md`'s workspace/tab mapping |
 | Worker registration or tick cadence (`registerWorker`) | `docs/background-workers.md`'s queue table |
 | A conflict between `plan/` and any other doc | Nothing in `plan/` — it's read-only and wins by definition. Fix the other doc, or flag the conflict to a human if `plan/` itself looks wrong. |
