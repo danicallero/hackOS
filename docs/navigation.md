@@ -77,8 +77,9 @@ states. Record titles and route-specific controls sit below those tracks.
 
 A **pure applicant** has no role-derived event access, operational capability,
 or room-judge/sponsor-rep association (`isPureApplicant` in `session.tsx`).
-Contacts and the profile's Wallet section hide; Home omits Inbox and Projects opens the gallery instead of
-requesting a private team list. Projects itself hides while the gallery has no
+Contacts and the profile's Wallet section hide; Home omits Inbox and the personal Projects entry links
+straight to `/gallery` (`personalProjectsNavItem`, applied by the sidebar and quick search), so no
+client redirect flashes `/my-project` first; a direct visit to `/my-project` still lands on the gallery. Projects itself hides while the gallery has no
 public opening (`hideWithoutGallery`), since it would lead nowhere; `/gallery`
 then says that a project needs a confirmed place and links to My applications.
 API audience and capability checks still govern every destination.
@@ -106,7 +107,7 @@ applicant, Certificates and Public profile with current event access, Roles
 with at least one role; a section left empty is dropped. One section is
 mounted at a time: editable ones save from the `ContextualSaveBar`, and
 leaving one with unsaved edits asks first.
-`/wallet` redirects to `?tab=wallet`, keeping the email's `add=apple|google`.
+`/wallet` redirects to `?tab=wallet`, keeping the email's `add=` (Next forwards the query).
 
 `/event` is the default landing destination after sign-in and verification.
 It answers "what now?" in this order, and each part disappears when it has
@@ -153,7 +154,7 @@ never over-grants access.
 | Workspace | Items | Visible when |
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
+| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
@@ -179,6 +180,10 @@ with no view at all the page denies access.
 | | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | Reached from the Company portal |
+
+Moved addresses that need no logic are listed in `apps/web/src/lib/redirects.ts` and served by `next.config.ts` `redirects()`
+(query strings are forwarded); a `page.tsx` stub remains only where a redirect rewrites a query value, reads a path
+parameter or the session (`/logistics/presence`, `/logistics/rsvps`, `/sponsor-merch`, `/logistics`).
 
 Old addresses redirect to their view: `/logistics/presence?tab=` overview to
 `presence`, hours to `hours`, people to All, certificates to `certificates`;

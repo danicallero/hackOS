@@ -10,6 +10,7 @@ import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-n
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -185,37 +186,27 @@ export function ActivityExportPanel({
         </p>
       </div>
 
-      <fieldset className="space-y-2">
-        <legend className="type-meta font-medium text-foreground">{t("activityExportRows")}</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(
-            [
-              ["people", "activityExportPeople", "activityExportPeopleDesc"],
-              ["scans", "activityExportScans", "activityExportScansDesc"],
-            ] as const
-          ).map(([value, labelKey, descriptionKey]) => (
-            <label
-              key={value}
-              className="flex items-start gap-3 rounded-control border border-border px-3 py-2.5 hover:bg-muted/50"
-            >
-              <input
-                type="radio"
-                name="activity-export-mode"
-                value={value}
-                checked={mode === value}
-                onChange={() => setMode(value)}
-                className="mt-1 size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              <span className="min-w-0">
-                <span className="block font-medium">{t(labelKey)}</span>
-                <span className="text-muted-foreground block text-sm text-pretty">
-                  {t(descriptionKey)}
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <RadioGroup
+        label={t("activityExportRows")}
+        showLabel
+        labelClassName="type-meta text-foreground"
+        name="activity-export-mode"
+        variant="card"
+        layout="grid"
+        value={mode}
+        onValueChange={setMode}
+      >
+        <RadioOption
+          value="people"
+          label={t("activityExportPeople")}
+          description={t("activityExportPeopleDesc")}
+        />
+        <RadioOption
+          value="scans"
+          label={t("activityExportScans")}
+          description={t("activityExportScansDesc")}
+        />
+      </RadioGroup>
     </SidePanelEditor>
   );
 }

@@ -69,6 +69,13 @@ const nativeAllowed = new Set([
   "apps/web/src/components/common/plain-button.tsx",
 ]);
 // Input types without a shared text control: choices, files and the hidden carrier.
+// A single-answer choice is a RadioGroup, a ChoiceRow or a SegmentedControl, never a hand-styled
+// radio: only these three draw the native input (docs/DESIGN.md §2 Segmented control).
+const radioOwners = [
+  "apps/web/src/components/ui/radio-group.tsx",
+  "apps/web/src/components/common/form-rows.tsx",
+  "apps/web/src/components/common/segmented-control.tsx",
+];
 const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 // docs/DESIGN.md §4b: a placeholder takes its height from the real component's constant, in
 // components/common/skeletons.tsx, never from a number chosen at the call site.
@@ -131,6 +138,19 @@ function scan(file) {
       const attrs = node.attributes.properties;
       const has = (name) =>
         attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+      if (
+        tag === "input" &&
+        !radioOwners.includes(file) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "type" &&
+            a.initializer &&
+            ts.isStringLiteral(a.initializer) &&
+            a.initializer.text === "radio",
+        )
+      )
+        report(node, "raw radio input (RadioGroup, ChoiceRow, SegmentedControl)");
       if (!tokenExempt.some((path) => file.startsWith(path)) && !nativeAllowed.has(file)) {
         const attr = (name) =>
           attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);

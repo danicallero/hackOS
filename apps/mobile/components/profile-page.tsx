@@ -82,7 +82,7 @@ import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
-import { motion, space } from "@/theme/tokens";
+import { motion, space, zIndex } from "@/theme/tokens";
 
 /** A second drawing of a text already read once (on the photo, docked in the bar): screen readers skip it. */
 const DRAWN_COPY = {
@@ -654,7 +654,7 @@ export function ProfilePage({
           </View>
         )}
         {/* Above the band, whose own zIndex reaches past its wrapper on Android. */}
-        <View style={[StyleSheet.absoluteFill, { zIndex: 6 }]}>
+        <View style={[StyleSheet.absoluteFill, { zIndex: zIndex.bandContent }]}>
           <ProfileTitles
             controller={controller}
             pose={pose}
@@ -879,7 +879,7 @@ function ProfileHeader({
   }));
 
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 20 }]}>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: zIndex.overlay }]}>
       {open && overPhoto ? (
         <StatusBar style="light" hidden={Platform.OS === "android"} animated />
       ) : null}

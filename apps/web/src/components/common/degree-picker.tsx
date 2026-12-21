@@ -1,30 +1,18 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
 // Curated degree autocomplete. It mirrors the university directory's proposal
 // limits on the API and stores only the stable catalog id in a response.
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { Popover as PopoverPrimitive } from "radix-ui";
-import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { useEffect, useState } from "react";
+import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
+import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
-import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { readServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 
 interface Degree {
   id: number;
@@ -35,6 +23,8 @@ type Props = {
   onChange: (value: string) => void;
   onBlur?: () => void;
   disabled?: boolean;
+  className?: string;
+  placeholder?: string;
   id?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -42,11 +32,18 @@ type Props = {
   "aria-required"?: React.AriaAttributes["aria-required"];
 };
 
-export function DegreePicker({ value, onChange, onBlur, disabled, id, ...aria }: Props) {
+export function DegreePicker({
+  value,
+  onChange,
+  onBlur,
+  disabled,
+  className,
+  placeholder,
+  id,
+  ...aria
+}: Props) {
   const { t } = useLocale();
   const { status } = useSessionContext();
-  const listboxId = useId();
-  const { ref, portalProps } = useDialogPortal();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [resolvedLabel, setResolvedLabel] = useState<{ id: string; name: string } | null>(null);
@@ -107,97 +104,42 @@ export function DegreePicker({ value, onChange, onBlur, disabled, id, ...aria }:
     !loading &&
     !options.some((item) => normalizeSearchText(item.name) === normalizeSearchText(query));
   return (
-    <PopoverPrimitive.Root
+    <ComboboxShell
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) onBlur?.();
-      }}
+      onOpenChange={setOpen}
+      onBlur={onBlur}
+      label={currentLabel}
+      placeholder={placeholder ?? t("selectDegreePlaceholder")}
+      searchPlaceholder={t("searchDegreesPlaceholder")}
+      query={query}
+      onQueryChange={setQuery}
+      loading={loading}
+      loadingText={t("loading")}
+      error={searchError ? t("couldNotLoadDegrees") : null}
+      empty={t("typeToSearchDegrees")}
+      disabled={disabled}
+      className={className}
+      id={id}
+      {...aria}
     >
-      <PopoverPrimitive.Trigger asChild>
-        <Button
-          ref={ref}
-          id={id}
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onBlur={() => {
-            if (!open) onBlur?.();
-          }}
-          role="combobox"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              event.preventDefault();
-              setOpen(true);
-            }
-          }}
-          aria-controls={listboxId}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          {...aria}
-          className="w-full min-w-0 max-w-full justify-between rounded-control font-normal"
-        >
-          <span className="min-w-0 flex-1 truncate text-left">
-            {currentLabel ?? t("selectDegreePlaceholder")}
-          </span>
-          <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
-        </Button>
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal {...portalProps}>
-        <PopoverPrimitive.Content
-          id={listboxId}
-          align="start"
-          sideOffset={4}
-          className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating"
-        >
-          <Command
-            shouldFilter={false}
-            className="min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0"
+      <CommandGroup>
+        {options.map((degree) => (
+          <ComboboxItem
+            key={degree.id}
+            selected={String(degree.id) === value}
+            value={String(degree.id)}
+            onSelect={() => select(degree)}
           >
-            <CommandInput
-              placeholder={t("searchDegreesPlaceholder")}
-              value={query}
-              onValueChange={setQuery}
-            />
-            <CommandList className="max-h-64 min-h-0 flex-1">
-              <CommandEmpty>
-                {loading
-                  ? t("loading")
-                  : searchError
-                    ? t("couldNotLoadDegrees")
-                    : t("typeToSearchDegrees")}
-              </CommandEmpty>
-              <CommandGroup>
-                {options.map((degree) => (
-                  <CommandItem
-                    key={degree.id}
-                    value={String(degree.id)}
-                    onPointerDown={(event) => {
-                      if (portalProps.container) event.preventDefault();
-                    }}
-                    onSelect={() => select(degree)}
-                  >
-                    <CheckIcon
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4",
-                        String(degree.id) === value ? "opacity-100" : "opacity-0",
-                      )}
-                    />
-                    <span className="min-w-0 whitespace-normal wrap-anywhere">{degree.name}</span>
-                  </CommandItem>
-                ))}
-                {canPropose && (
-                  <CommandItem value={`propose-${query}`} onSelect={() => void propose()}>
-                    <PlusIcon aria-hidden="true" className="size-4" />
-                    {t("addQuotedInline", { query: query.trim() })}
-                  </CommandItem>
-                )}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+            <span className="min-w-0 whitespace-normal wrap-anywhere">{degree.name}</span>
+          </ComboboxItem>
+        ))}
+        {canPropose && (
+          <CommandItem value={`propose-${query}`} onSelect={() => void propose()}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("addQuotedInline", { query: query.trim() })}
+          </CommandItem>
+        )}
+      </CommandGroup>
+    </ComboboxShell>
   );
 }

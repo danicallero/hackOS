@@ -16,6 +16,7 @@ import {
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { colors, radius, space } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 type SheetModalProps = Omit<ComponentProps<typeof Modal>, "presentationStyle" | "transparent">;
 
@@ -262,7 +263,7 @@ function PullDownSheet({
             position: "absolute",
             right: 0,
             top: 0,
-            zIndex: 20,
+            zIndex: zIndex.overlay,
           }}
         />
       </Animated.View>

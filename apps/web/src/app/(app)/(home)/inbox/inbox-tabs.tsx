@@ -33,6 +33,7 @@ import { PageSection } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Spinner } from "@/components/common/spinner";
+import { Dot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -278,12 +279,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                         )}
                       >
                         {subject}
-                        {unread && (
-                          <span
-                            aria-hidden
-                            className="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
-                          />
-                        )}
+                        {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
                       </h2>
                       <time
                         dateTime={item.created_at}

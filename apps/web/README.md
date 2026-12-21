@@ -519,6 +519,8 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
 never a hand-written string. Rules: `docs/DESIGN.md` §9.
 `PageToolbar` is a labeled region for specialized search/filter/view controls.
+`RadioGroup`/`RadioOption` (ui/radio-group) is the single-answer choice: plain, inline or card options; no raw radios.
+
 `SegmentedControl` switches the representation of the same data (2–4 options,
 never navigation): `width="full"` stretches it and `width="content"` fits it
 beside other controls. Preserve the specialized fixed judging

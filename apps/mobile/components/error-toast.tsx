@@ -16,6 +16,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 const VISIBLE_MS = 5000;
 // Long enough to read the failure and reach the action.
@@ -103,7 +104,7 @@ export function ErrorToast({
             position: "absolute",
             right: space.lg,
             top,
-            zIndex: 20,
+            zIndex: zIndex.overlay,
           },
           motionStyle,
         ]}

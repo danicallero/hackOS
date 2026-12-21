@@ -12,9 +12,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { FieldError } from "@/components/common/form-rows";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -139,10 +141,8 @@ function DuplicateInner() {
   const error = loadError ?? (mounted && !token ? t("apiError_duplicate_merge_invalid") : null);
   if (error) {
     return (
-      <AuthCard
-        title={t("duplicateLinkProblemTitle")}
-        description={<span role="alert">{error}</span>}
-      >
+      <AuthCard title={t("duplicateLinkProblemTitle")}>
+        <ContextualError message={error} />
         <Button asChild variant="outline" className="w-full">
           <Link href="/login">{t("backToSignIn")}</Link>
         </Button>
@@ -297,32 +297,26 @@ function AccountChoice({
 }) {
   const { t } = useLocale();
   return (
-    <fieldset className={cn("space-y-2", className)}>
-      <legend className="float-left mb-2 w-full type-label">
-        {t("duplicateKeepAccountLabel")}
-      </legend>
-      <div className="clear-both grid gap-2">
+    <div className={cn("space-y-2", className)}>
+      <RadioGroup
+        label={t("duplicateKeepAccountLabel")}
+        showLabel
+        labelClassName="type-label"
+        name="keep"
+        variant="card"
+        value={keep}
+        onValueChange={onKeep}
+      >
         {accounts.map((account) => (
-          <label
+          <RadioOption
             key={account.side}
-            className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-control border p-3 text-sm",
-              keep === account.side ? "border-primary bg-primary/5" : "border-border",
-            )}
-          >
-            <input
-              type="radio"
-              name="keep"
-              className="accent-primary shrink-0"
-              checked={keep === account.side}
-              onChange={() => onKeep(account.side)}
-            />
-            <span className="min-w-0 break-all">{account.email}</span>
-          </label>
+            value={account.side}
+            label={<span className="break-all">{account.email}</span>}
+          />
         ))}
-      </div>
+      </RadioGroup>
       <p className="text-muted-foreground text-sm">{t("duplicateOtherDeleted")}</p>
-    </fieldset>
+    </div>
   );
 }
 

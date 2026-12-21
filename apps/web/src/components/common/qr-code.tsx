@@ -53,8 +53,8 @@ export function QrCode({
           title={`${label} QR`}
           level="Q"
           marginSize={2}
-          bgColor="#ffffff"
-          fgColor="#000000"
+          bgColor="var(--print)"
+          fgColor="var(--print-ink)"
           size={QR_SIZE}
           className="h-auto max-w-full rounded-control border bg-print p-2"
         />

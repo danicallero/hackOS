@@ -24,6 +24,7 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -564,51 +565,51 @@ function ChoiceRow({
   if (!a || !b) return null;
   const same = a.text === b.text;
   return (
-    <fieldset className="border-border space-y-2 border-t pt-4">
-      <legend className="text-muted-foreground float-left mb-2 w-full text-xs font-medium">
-        {label}
-      </legend>
+    <div className="border-border space-y-2 border-t pt-4">
       {same ? (
-        <p className="whitespace-pre-wrap break-words text-sm">{a.text}</p>
-      ) : (
-        <div className="grid clear-both gap-2 sm:grid-cols-2">
-          {options.map((option) => {
-            const checked = selected === option.id;
-            const value = (
-              <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
-            );
-            const className = cn(
-              "flex min-w-0 items-start gap-2 rounded-control border p-2.5 text-sm",
-              checked ? "border-primary bg-primary/5" : "border-border",
-              option.disabled && "text-muted-foreground",
-            );
-            // Without edit access the comparison is read-only: no choice to make.
-            if (readOnly) {
-              return (
-                <div key={option.id} className={className}>
-                  {value}
-                </div>
-              );
-            }
-            return (
-              <label
+        <>
+          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{a.text}</p>
+        </>
+      ) : readOnly ? (
+        <>
+          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {options.map((option) => (
+              <div
                 key={option.id}
-                className={cn(className, option.disabled ? "cursor-default" : "cursor-pointer")}
+                className={cn(
+                  "min-w-0 whitespace-pre-wrap break-words rounded-control border p-2.5 text-sm",
+                  selected === option.id ? "border-primary bg-primary/5" : "border-border",
+                  option.disabled && "text-muted-foreground",
+                )}
               >
-                <input
-                  type="radio"
-                  name={name}
-                  className="accent-primary mt-0.5 shrink-0"
-                  checked={checked}
-                  disabled={option.disabled}
-                  onChange={() => onSelect(option.id)}
-                />
-                {value}
-              </label>
-            );
-          })}
-        </div>
+                {option.text}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <RadioGroup
+          label={label}
+          showLabel
+          labelClassName="text-muted-foreground text-xs"
+          name={name}
+          variant="card"
+          layout="grid"
+          value={selected}
+          onValueChange={onSelect}
+        >
+          {options.map((option) => (
+            <RadioOption
+              key={option.id}
+              value={option.id}
+              label={<span className="whitespace-pre-wrap break-words">{option.text}</span>}
+              disabled={option.disabled}
+            />
+          ))}
+        </RadioGroup>
       )}
-    </fieldset>
+    </div>
   );
 }

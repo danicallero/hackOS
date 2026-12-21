@@ -67,6 +67,7 @@ import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
 import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
+import { zIndex } from "@/theme/tokens";
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -360,7 +361,7 @@ export function GeneralScannerScreen() {
             alignItems: "center",
             flexDirection: "row",
             justifyContent: "space-between",
-            zIndex: 30,
+            zIndex: zIndex.scannerControl,
           }}
         >
           {finderCovering ? <View /> : title}

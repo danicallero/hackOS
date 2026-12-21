@@ -174,6 +174,7 @@ jest.mock("react-native-reanimated", () => ({
 }));
 jest.mock("@/theme/colors", () => ({
   colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
+  fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/router-tabs-inset", () => ({

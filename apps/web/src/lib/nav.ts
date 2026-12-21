@@ -201,6 +201,16 @@ export function projectsNavItem(item: NavItem, manages: boolean): NavItem {
   return item.href === "/projects" ? { ...item, title: projectsTitle(manages) } : item;
 }
 
+/**
+ * H17/H19: a pure applicant has no project of their own, so the personal Projects
+ * entry opens the gallery directly instead of /my-project bouncing them there.
+ */
+export function personalProjectsNavItem(item: NavItem, isPureApplicant: boolean): NavItem {
+  return isPureApplicant && item.href === "/my-project"
+    ? { ...item, href: "/gallery", activePaths: ["/my-project"] }
+    : item;
+}
+
 /** The portal entry moved to the representative's personal area. */
 export function isOwnCompanyMoved(item: NavItem, own: OwnCompanies): boolean {
   return own !== null && item.href === "/sponsor-logistics";
@@ -280,9 +290,6 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
       CAPABILITIES.QUEUE_ADMIN,
     ],
   }),
-  sub("projectParticipationTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
-    anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.PROJECTS_EDIT],
-  }),
   sub("invitesSectionTitle", "/settings/event?tab=invites", EnvelopeSimpleIcon, {
     capability: CAPABILITIES.INVITES_MANAGE,
   }),
@@ -331,16 +338,35 @@ const eventPart =
     anyCapability: undefined,
   });
 const eventDate = (capability: Capability) => eventPart("dates", capability);
-const projectRule = eventPart("projects", CAPABILITIES.EVENT_MANAGE);
 
 /** Views inside a section that are also search destinations of their own. */
 const EVENT_SETTINGS_VIEWS: NavItem[] = [
-  sub("projectFormTitle", "/settings/event?tab=projects&view=form", FileTextIcon, {
-    capability: CAPABILITIES.PROJECTS_EDIT,
-  }),
   sub("presencePolicyTitle", "/settings/event?tab=certificates&view=presence", UserCheckIcon, {
     capability: CAPABILITIES.PRESENCE_MANAGE,
   }),
+];
+
+/** The project rules and submission form, reached from the Projects gear (H19), nowhere else. */
+const PROJECT_RULES_VIEW = sub(
+  "projectParticipationTitle",
+  "/projects/settings?tab=rules",
+  FolderSimpleIcon,
+  { anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.PROJECTS_EDIT] },
+);
+const projectRule = (title: NavItem["title"]): NavItem => ({
+  ...deep(PROJECT_RULES_VIEW, title),
+  capability: CAPABILITIES.EVENT_MANAGE,
+  anyCapability: undefined,
+});
+const PROJECT_SETTINGS_SUBITEMS: NavItem[] = [
+  PROJECT_RULES_VIEW,
+  sub("projectFormTitle", "/projects/settings?tab=form", FileTextIcon, {
+    capability: CAPABILITIES.PROJECTS_EDIT,
+  }),
+  projectRule("projectDraftVisibilityLabel"),
+  projectRule("projectGalleryAudienceLabel"),
+  projectRule("projectGithubRequired"),
+  projectRule("projectMaxTeamSize"),
 ];
 
 const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
@@ -371,11 +397,7 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   deep(inEventTab("venue"), "venueLongitudeLabel"),
   deep(inEventTab("venue"), "venueWifiSectionTitle"),
   deep(inEventTab("venue"), "networkNameLabel"),
-  projectRule("projectDraftVisibilityLabel"),
-  projectRule("projectGalleryAudienceLabel"),
-  projectRule("projectGithubRequired"),
-  projectRule("projectMaxTeamSize"),
-  deep(EVENT_SETTINGS_VIEWS[1], "certaintyWindow"),
+  deep(EVENT_SETTINGS_VIEWS[0], "certaintyWindow"),
   deep(inEventTab("invites"), "invitesSponsorsGroup"),
   deep(inEventTab("invites"), "requireSponsorDietaryLabel"),
   deep(inEventTab("invites"), "requireStaffDietaryLabel"),
@@ -525,6 +547,8 @@ export const WORKSPACES: Workspace[] = [
         anyCapability: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT],
         sponsorVisible: true,
         judgeVisible: true,
+        activePaths: ["/projects/settings"],
+        subItems: PROJECT_SETTINGS_SUBITEMS,
       },
     ],
   },

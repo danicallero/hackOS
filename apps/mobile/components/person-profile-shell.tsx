@@ -15,6 +15,7 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, type } from "@/theme";
 import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
+import { zIndex } from "@/theme/tokens";
 
 export const PROFILE_CONTENT_PADDING = 16;
 const ANDROID_HEADER_CLEARANCE = 68;
@@ -110,7 +111,7 @@ export function PersonProfileShell({
             profileWidths.header = event.nativeEvent.layout.width;
             setHeaderWidth(profileWidths.header);
           }}
-          style={{ gap: 2, zIndex: 1 }}
+          style={{ gap: 2, zIndex: zIndex.raised }}
         >
           {!embedded ? (
             <View

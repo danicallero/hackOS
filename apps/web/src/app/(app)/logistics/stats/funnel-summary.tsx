@@ -122,14 +122,14 @@ export function FunnelSummary({
     <div className={cn("space-y-5", className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <div>
-          <div className="text-3xl font-semibold tabular-nums">{f.total}</div>
+          <div className="text-2xl font-semibold tabular-nums">{f.total}</div>
           <div className="text-muted-foreground text-sm">
             {t("submittedApplications")}
             {f.drafts > 0 && ` · ${t("nonDraftHint", { n: f.drafts })}`}
           </div>
         </div>
         <div className="sm:text-right">
-          <div className="text-3xl font-semibold tabular-nums">
+          <div className="text-2xl font-semibold tabular-nums">
             {f.placesTaken}
             {f.capacity !== null && (
               <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
@@ -168,6 +168,7 @@ export function FunnelSummary({
           />
         )}
       </div>
+      {/* A cursor-following readout over unfocusable bar segments: ui/tooltip anchors to a trigger element, so it cannot follow the pointer. */}
       {hover && hovered && (
         <div
           role="tooltip"

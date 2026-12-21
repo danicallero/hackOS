@@ -15,6 +15,7 @@ import { useMeContext } from "@/lib/me-context";
 import { iconForRole } from "@/lib/role-filters";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { ACCOUNT_WALLET_BUTTON_INSET, accountWalletChrome } from "@/lib/wallet-reveal";
+import { zIndex } from "@/theme/tokens";
 
 export type AccountWalletController = RevealController;
 
@@ -49,7 +50,7 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
         right: ACCOUNT_WALLET_BUTTON_INSET,
         position: "absolute",
         top: chrome.buttonTop,
-        zIndex: 31,
+        zIndex: zIndex.control,
       }}
     >
       <RolePill

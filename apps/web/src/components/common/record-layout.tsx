@@ -83,7 +83,10 @@ export function RecordLayout({
           <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
         )}
         <div
-          className={cn("min-w-0 space-y-(--page-section-gap)", !aside && !wide && "max-w-[760px]")}
+          className={cn(
+            "min-w-0 space-y-(--page-section-gap)",
+            !aside && !wide && "max-w-(--page-width-record)",
+          )}
         >
           {children}
         </div>

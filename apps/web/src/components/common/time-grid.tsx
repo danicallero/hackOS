@@ -4,6 +4,7 @@
 // calendar (H47, H70), sponsor talks (H68) and help desk hours (H62).
 
 import { useCallback, useEffect, useRef } from "react";
+import { Dot } from "@/components/common/status-dot";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -327,7 +328,7 @@ export function TimeGrid({
                   style={{ top: axis.offset(now.minute) }}
                 >
                   {resource.key === now.resource && (
-                    <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-destructive" />
+                    <Dot tone="danger" className="absolute -top-1.5 -left-1 size-2.5" />
                   )}
                 </div>
               )}
@@ -457,9 +458,7 @@ export function DayHeading({ label, isToday }: { label: string; isToday: boolean
   return (
     <div className="flex h-11 items-center justify-center gap-2 type-label capitalize">
       <span>{label}</span>
-      {isToday && (
-        <span className="size-2 rounded-full bg-primary" role="img" aria-label={t("today")} />
-      )}
+      {isToday && <Dot className="size-2" role="img" aria-label={t("today")} />}
     </div>
   );
 }

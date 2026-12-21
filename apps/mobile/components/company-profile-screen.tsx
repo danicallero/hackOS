@@ -55,6 +55,7 @@ import { showFailure } from "@/lib/show-failure";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 const LOGO = 96;
 
@@ -95,7 +96,7 @@ function BarStar({
       pointerEvents={shown ? "box-none" : "none"}
       style={[
         // H55: clear of a side column, where the camera and the system's items stand.
-        { position: "absolute", right: space.lg + side.right, top: barTop, zIndex: 10 },
+        { position: "absolute", right: space.lg + side.right, top: barTop, zIndex: zIndex.control },
         glass ? null : fade,
       ]}
     >

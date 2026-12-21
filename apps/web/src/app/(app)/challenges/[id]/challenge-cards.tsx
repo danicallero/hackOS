@@ -720,7 +720,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
               challengeId={challengeId}
               excludeIds={winners.map((winner) => winner.repoId)}
               disabled={busy}
-              onSelect={(repoId) => void addWinner(repoId)}
+              onChange={(repoId) => void addWinner(repoId)}
             />
           </div>
         </div>

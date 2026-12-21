@@ -17,6 +17,7 @@ import { useOwnCompanies } from "@/hooks/use-own-company-id";
 import { useLocale } from "@/lib/i18n";
 import {
   isOwnCompanyMoved,
+  personalProjectsNavItem,
   projectsNavItem,
   visibleNavGroups,
   visibleSubDestinations,
@@ -63,7 +64,7 @@ export function CommandPalette() {
   const pathname = usePathname();
   const isVisible = useNavVisibility();
   const ownCompanies = useOwnCompanies();
-  const { canAny } = useSessionContext();
+  const { canAny, isPureApplicant } = useSessionContext();
   const managesProjects = canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT);
 
   useEffect(() => {
@@ -109,7 +110,10 @@ export function CommandPalette() {
           visibleNavGroups(isVisible).map((group) => (
             <CommandGroup key={group.id} heading={t(group.label)}>
               {(group.id === "personal"
-                ? withOwnCompany(group.items, ownCompanies)
+                ? withOwnCompany(
+                    group.items.map((entry) => personalProjectsNavItem(entry, isPureApplicant)),
+                    ownCompanies,
+                  )
                 : group.items
                     .filter((entry) => !isOwnCompanyMoved(entry, ownCompanies))
                     .map((entry) => projectsNavItem(entry, managesProjects))

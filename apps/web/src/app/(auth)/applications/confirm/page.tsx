@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
 import { ShareCardPreview } from "@/components/onboarding/share-card-preview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
-import { ApiError, api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { api } from "@/lib/api";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { forPerson, hasPendingOnboarding, ONBOARDING_PATH, readOnboarding } from "@/lib/onboarding";
@@ -59,6 +60,7 @@ function ConfirmInner() {
     result,
     errorMsg,
     linkInvalid,
+    retryable,
     retry: submit,
   } = useTokenAction<ConfirmResult>({
     token,
@@ -193,26 +195,18 @@ function ConfirmInner() {
 
   if (checkError) {
     return (
-      <AuthCard
-        title={t("confirmationFailed")}
-        description={
-          <span role="alert">{apiErrorText(checkError, t, t("confirmationFailed"))}</span>
-        }
-        contentClassName="flex gap-2"
-      >
-        {(!(checkError instanceof ApiError) ||
-          checkError.status === 429 ||
-          checkError.status >= 500) && (
-          <Button
-            type="button"
-            onClick={() => {
-              if (token) sessionStorage.setItem(TOKEN_KEY, token);
-              window.location.reload();
-            }}
-          >
-            {t("retry")}
-          </Button>
-        )}
+      <AuthCard title={t("confirmationFailed")} contentClassName="flex flex-col gap-3">
+        <ContextualError
+          message={apiErrorText(checkError, t, t("confirmationFailed"))}
+          onRetry={
+            canRetry(checkError)
+              ? () => {
+                  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+                  window.location.reload();
+                }
+              : undefined
+          }
+        />
         <Button asChild>
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
@@ -226,12 +220,13 @@ function ConfirmInner() {
         title={t(
           unavailable === "declined" ? "confirmationDeclinedTitle" : "confirmationExpiredTitle",
         )}
-        description={
-          <span role="alert">
-            {t(unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc")}
-          </span>
-        }
-      />
+      >
+        <ContextualError
+          message={t(
+            unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc",
+          )}
+        />
+      </AuthCard>
     );
   }
 
@@ -247,7 +242,7 @@ function ConfirmInner() {
             {t("confirmPlace")}
           </Button>
         )}
-        {!token && <p role="alert">{t("confirmationLinkInvalidDesc")}</p>}
+        {!token && <ContextualError message={t("confirmationLinkInvalidDesc")} />}
       </AuthCard>
     );
   }
@@ -257,16 +252,8 @@ function ConfirmInner() {
 
   if (state === "expired") {
     return (
-      <AuthCard
-        title={t("confirmationExpiredTitle")}
-        description={<span role="alert">{t("confirmationExpiredDesc")}</span>}
-        contentClassName="flex flex-col gap-2"
-      >
-        {!linkInvalid && (
-          <Button type="button" variant="outline" className="w-full" onClick={() => void submit()}>
-            {t("retry")}
-          </Button>
-        )}
+      <AuthCard title={t("confirmationExpiredTitle")} contentClassName="flex flex-col gap-3">
+        <ContextualError message={t("confirmationExpiredDesc")} />
         <Button asChild className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
@@ -278,9 +265,9 @@ function ConfirmInner() {
     return (
       <AuthCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("confirmationFailed")}
-        description={<span role="alert">{errorMsg}</span>}
-        contentClassName="flex flex-col gap-2"
+        contentClassName="flex flex-col gap-3"
       >
+        <ContextualError message={errorMsg} onRetry={retryable ? () => void submit() : undefined} />
         <Button asChild className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
@@ -315,11 +302,7 @@ function ConfirmInner() {
           </AlertDescription>
         </Alert>
       )}
-      {sessionError && (
-        <Alert variant="destructive">
-          <AlertDescription role="alert">{t("confirmSignOutFailed")}</AlertDescription>
-        </Alert>
-      )}
+      {sessionError && <ContextualError message={t("confirmSignOutFailed")} />}
       {result?.ticket_token && (
         <div className="grid items-center gap-8 sm:grid-cols-[minmax(0,1fr)_240px]">
           <section className="space-y-4">

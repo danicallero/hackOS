@@ -13,6 +13,7 @@ import Animated, {
 import { useInk } from "@/components/form-ink";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { zIndex } from "@/theme/tokens";
 
 type Slots = Record<string, number>;
 
@@ -197,7 +198,7 @@ function SortableRow({
     const lifted = active.value === id;
     return {
       transform: [{ translateY: top.value }],
-      zIndex: lifted ? 1 : 0,
+      zIndex: lifted ? zIndex.raised : 0,
     };
   });
   // The shadow is a layer whose opacity animates: an animated `boxShadow` never settled back.

@@ -11,6 +11,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -229,31 +230,22 @@ export default function TvControlPage() {
         <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Lane>
             <LaneSection title={t("displayMode")}>
-              <fieldset>
-                <legend className="sr-only">{t("displayMode")}</legend>
-                <ul className="divide-y divide-border/60">
-                  {MODES.map((item) => (
-                    <li key={item.value}>
-                      <label className="flex min-h-14 cursor-pointer items-start gap-3 py-2.5">
-                        <input
-                          className="accent-primary mt-1 size-4 shrink-0"
-                          type="radio"
-                          name="tv-mode"
-                          value={item.value}
-                          checked={current !== null && mode === item.value}
-                          onChange={() => setMode(item.value)}
-                        />
-                        <span className="min-w-0">
-                          <span className="block text-sm leading-5 font-medium">{item.label}</span>
-                          <span className="text-muted-foreground block text-meta leading-[1.125rem] text-pretty">
-                            {item.detail}
-                          </span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+              <RadioGroup
+                label={t("displayMode")}
+                name="tv-mode"
+                value={current === null ? null : mode}
+                onValueChange={setMode}
+                variant="list"
+              >
+                {MODES.map((item) => (
+                  <RadioOption
+                    key={item.value}
+                    value={item.value}
+                    label={item.label}
+                    description={item.detail}
+                  />
+                ))}
+              </RadioGroup>
             </LaneSection>
             <LaneSection title={t("tvDisplayLanguage")}>
               <div className="grid gap-2 pt-3">

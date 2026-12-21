@@ -7,6 +7,7 @@ import {
   type NavVisibilityContext,
   ownCompanyPortalNavItem,
   PERSONAL_NAV,
+  personalProjectsNavItem,
   projectsNavItem,
   readCollapsedGroups,
   visibleNavGroups,
@@ -606,6 +607,21 @@ describe("the projects workspace named for its reader (H55)", () => {
   it("leaves other items alone", () => {
     const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
     expect(projectsNavItem(profile, false)).toBe(profile);
+  });
+});
+
+describe("the personal Projects entry for a pure applicant (H17, H19)", () => {
+  const mine = PERSONAL_NAV.find((i) => i.href === "/my-project")!;
+  it("opens the gallery directly, staying active on both routes", () => {
+    const item = personalProjectsNavItem(mine, true);
+    expect(item.href).toBe("/gallery");
+    expect(item.activePaths).toContain("/my-project");
+  });
+
+  it("leaves it alone for everyone else", () => {
+    expect(personalProjectsNavItem(mine, false)).toBe(mine);
+    const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
+    expect(personalProjectsNavItem(profile, true)).toBe(profile);
   });
 });
 
