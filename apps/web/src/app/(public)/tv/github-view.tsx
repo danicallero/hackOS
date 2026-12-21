@@ -69,7 +69,7 @@ function Chip({ delta, className }: { delta: number; className?: string }) {
       <span
         className={cn("font-display justify-self-end font-bold text-(--brand-ink)/60", className)}
       >
-        =
+        0
       </span>
     );
   const up = delta > 0;
@@ -287,7 +287,9 @@ function PositionsBoard({ projects }: { projects: GithubProject[] }) {
               <span className="min-w-0 flex-1">
                 <MarqueeText text={line.project.name} />
               </span>
-              <Chip delta={gained(line.ranks)} className="text-[0.9em]" />
+              {gained(line.ranks) !== 0 && (
+                <Chip delta={gained(line.ranks)} className="text-[0.9em]" />
+              )}
             </li>
           ))}
         </ol>
@@ -479,12 +481,25 @@ function MoversBlock({
   rows: GithubProject[];
   tone: "yellow" | "red";
 }) {
+  const { t } = useLocale();
   return (
-    <TvBlock tone={tone} className={cn("shrink-0 border-b-[0.14em]", RULE)}>
-      <h2 className={cn(LABEL, "px-[1.5em] pt-[0.8em] pb-[0.2em]")}>{title}</h2>
-      <ol className="px-[1.5em] pb-[0.6em]">
+    <TvBlock tone="cream" className={cn("shrink-0 border-b-[0.14em]", RULE)}>
+      <h2
+        className={cn(
+          LABEL,
+          "px-[1.5em] py-[0.5em]",
+          tone === "yellow"
+            ? "bg-(--brand-yellow) text-(--brand-ink)"
+            : "bg-(--brand-red) text-(--brand-cream)",
+        )}
+      >
+        {title}
+      </h2>
+      <ol className="px-[1.5em] py-[0.4em]">
         {rows.length === 0 && (
-          <li className="font-display py-[0.4em] text-[1.9em] font-bold opacity-70">=</li>
+          <li className="font-display py-[0.4em] text-[1.9em] font-bold text-(--brand-ink)/60">
+            {t("tvNoMovers")}
+          </li>
         )}
         {rows.map((row) => (
           <li
@@ -494,10 +509,7 @@ function MoversBlock({
             <span className="font-display min-w-0 text-[1.9em] font-bold">
               <MarqueeText text={row.name} />
             </span>
-            <FixedDigits
-              text={`${row.delta > 0 ? "+" : "-"}${Math.abs(row.delta)}`}
-              className="font-display text-[2.2em] font-bold"
-            />
+            <Chip delta={row.delta} className="text-[1.6em]" />
           </li>
         ))}
       </ol>
