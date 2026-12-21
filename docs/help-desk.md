@@ -171,7 +171,10 @@ simultaneous claim and edit serialize: an edit after a claim answers 409
 `help_request_already_claimed`, a claim after an edit takes the edited request.
 Editing sets `queued_at = now()` (end of the queue; `created_at` is unchanged),
 re-runs routing and notifies only helpers who were not already recipients.
-It is broadcast once; the requester's own edit is not an audit event.
+It is broadcast once; the requester's own edit is not an audit event. On the
+web, requesting and editing share one side panel; editing states that consequence
+beside Save instead of asking for a second confirmation, and closing a changed
+draft goes through the shared discard guard.
 
 **Lifecycle.**
 

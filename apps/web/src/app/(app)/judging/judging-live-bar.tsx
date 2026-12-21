@@ -10,8 +10,6 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -126,7 +124,6 @@ export function JudgingHeaderActions({
   const { t } = useLocale();
   const router = useRouter();
   const { demo } = useJudgingSource();
-  const [confirmPause, setConfirmPause] = useState(false);
   const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
   return (
     <>
@@ -152,7 +149,7 @@ export function JudgingHeaderActions({
           variant="outline"
           disabled={pauseDisabled}
           loading={busy === "pause"}
-          onClick={() => setConfirmPause(true)}
+          onClick={onPause}
         >
           {t("pause")}
         </Button>
@@ -203,16 +200,6 @@ export function JudgingHeaderActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertModal
-        open={confirmPause}
-        onOpenChange={setConfirmPause}
-        title={t("pauseRoomTitle")}
-        description={t("pauseRoomDescription")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("pause")}
-        autoClose
-        onConfirm={onPause}
-      />
       {isPaused && hasRoom && canPause && (
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
