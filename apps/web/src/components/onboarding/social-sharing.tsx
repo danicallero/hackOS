@@ -97,7 +97,7 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
 /** Output is drawn at 2× (e.g. 2400×1260 and 2160×3840). */
 export const SHARE_SCALE = 2;
 
-/** The Wallet pass palette: brand blue body, ink type, red labels, ink canvas (docs/DESIGN.md §2). */
+/** The Wallet pass palette: brand blue body, ink type, red labels, ink canvas (docs/design-web.md § Edition standard). */
 const COLORS = {
   ink: "#030846",
   inkSoft: "rgba(3, 8, 70, 0.72)",

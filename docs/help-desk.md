@@ -204,7 +204,7 @@ request in the current edition), only while the requester
 shares their public profile; the requester's photo and CV routes open for the
 same viewers. A resolved request is a presence checkpoint at `resolved_at`
 for the claimer and the requester (see the logistics section of
-`docs/api-reference.md`): it never creates presence by itself.
+`docs/api/logistics.md`): it never creates presence by itself.
 
 Every transition a helper makes (claim, release, resolve) is audited
 (`help_request` entity) in the same transaction; the requesting side opening,

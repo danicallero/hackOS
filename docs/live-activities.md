@@ -27,7 +27,7 @@ Apple Watch Smart Stack, CarPlay), rendered by `expo-widgets`. On Android they
 are promoted ongoing notifications (Live Updates on Android 16, plain ongoing
 notifications before that), rendered by the local `modules/live-updates`
 module. Home-screen widgets are out of scope. This page covers the API side;
-the client side is in [mobile.md](./mobile.md).
+the client side is in [mobile/live-activities.md](./mobile/live-activities.md).
 
 ## Architecture
 
@@ -349,7 +349,7 @@ device keeps at most `maxConcurrent` of them:
   the oldest activity led the island whatever the Settings order; the
   server's hash was already current and never re-sent it. The app now passes
   `relevanceForRank(rank)` on each local start and update (a pnpm patch of
-  `expo-widgets` adds the argument; see [mobile.md](./mobile.md)).
+  `expo-widgets` adds the argument; see [mobile/live-activities.md](./mobile/live-activities.md)).
 - **Platform limits.** The order applies among this app's activities. Which
   app's activity the Dynamic Island shows when several apps have one is the
   system's choice. On Android the sort key orders the app's own
@@ -627,7 +627,7 @@ newer one); and identical props cause no update.
 ## Design rationale (Apple HIG)
 
 Followed: <https://developer.apple.com/design/human-interface-guidelines/live-activities>.
-The visual contract is in [`DESIGN.md`](./DESIGN.md#live-activities-on-ios-966):
+The visual contract is in [`design-mobile.md`](./design-mobile.md#live-activities-on-ios-966):
 identity, secondary context + trailing primary metric, then progress/action.
 Lock Screen and expanded layouts preserve the compact presentation's relative
 placement, use one metric scale and show secondary numbers with less emphasis.
@@ -655,7 +655,7 @@ because they have no progress/action footer.
   zero (`1h 5m`, `9m`, `9s`); only colon notation is zero-padded.
   Always-On shows minutes only (`4m`) and `<1m` below a minute
   without a placeholder (rendering
-  in [mobile.md](./mobile.md#live-activities-and-live-updates-966)).
+  in [mobile.md](./mobile/live-activities.md)).
   The widget picks the form and the field widths when it renders, so the
   staff activity, attendee activity and deadline props carry the flags
   `countdownUnderHour`, `countdownShortMinutes`, `countdownUnderTenMinutes`,
@@ -749,7 +749,7 @@ pushes, or the count, room or "Submitted"), at most one status line. Color is
 sparing: the phase accent tints the glyph only, Always-On drops it, and red is
 used once, for a known draft's "Not submitted" line in the last 15 minutes.
 Text is single-line with scaling, and Dynamic Type is capped at `xLarge`. The
-props contract is unchanged. Details: [mobile.md](./mobile.md#live-activities-and-live-updates-966).
+props contract is unchanged. Details: [mobile.md](./mobile/live-activities.md).
 
 ## Operational setup
 
@@ -804,7 +804,7 @@ and `deploy/README.md`.
   (`expo-widgets` shares layouts and props through it). Register the group in
   the developer portal and enable it on both App IDs before building.
 - The client side (registration calls, token observers, Android module) is
-  documented in [mobile.md](./mobile.md).
+  documented in [mobile/live-activities.md](./mobile/live-activities.md).
 
 ## Tests
 

@@ -2,7 +2,7 @@
  * Layout decisions for the operator surfaces (scanners and their stat blocks, H22-H26, H55, H59).
  * Pure functions keyed on the window the app actually has (a Stage Manager window, a Split View
  * half, a resized Mac window, a fold, a landscape phone) and on the width of the column the
- * content really got, never on a device model. `docs/DESIGN.md` §12 covers the shared tokens.
+ * content really got, never on a device model. `docs/design-mobile.md` covers the shared tokens.
  */
 import { useWindowDimensions } from "react-native";
 import { windowSizeClass } from "@/lib/window-size";

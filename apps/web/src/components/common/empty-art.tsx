@@ -30,7 +30,7 @@ export type EmptyArtKind =
   | "filters";
 
 /**
- * Loose, hand-drawn line doodles for empty states (docs/DESIGN.md §6): wobbly
+ * Loose, hand-drawn line doodles for empty states (docs/design-web.md § Empty, error and status): wobbly
  * strokes in the text color over one soft accent blob. They carry no meaning
  * of their own, so they are hidden from assistive technology.
  */

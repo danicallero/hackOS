@@ -76,7 +76,7 @@ export function RecordLayout({
             (wide ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,760px)_360px]"),
         )}
       >
-        {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/DESIGN.md, side-by-side columns). */}
+        {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/design-web.md, side-by-side columns). */}
         {aside && (
           <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
         )}

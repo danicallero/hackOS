@@ -19,7 +19,7 @@ export function ProminentSectionsProvider({ children }: { children: ReactNode })
   return <ProminentSections.Provider value>{children}</ProminentSections.Provider>;
 }
 
-/** The section heading of activity, person and company pages (`docs/DESIGN.md` §12). */
+/** The section heading of activity, person and company pages (`docs/design-mobile.md`). */
 export function SectionTitle({
   children,
   color = colors.secondaryLabel,

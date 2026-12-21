@@ -14,8 +14,8 @@ export const ROW_CLASS = { regular: "min-h-12 py-2.5", compact: "min-h-10 py-1" 
 export const SECTION_TITLE_ROW = "flex min-h-control items-center";
 
 /**
- * The building blocks of person, company and activity pages (`docs/DESIGN.md`
- * §12): one grey heading, one hairline list and one row, never a card.
+ * The building blocks of person, company and activity pages (`docs/design-mobile.md`,
+ * content pages): one grey heading, one hairline list and one row, never a card.
  */
 export function PageSection({
   title,

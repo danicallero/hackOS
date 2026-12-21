@@ -31,7 +31,7 @@ share/save fallback. Confirm multiple installed importers appear, including
 an importer supporting only a legacy MIME alias.
 
 Enable NFC Tag Reading on the Apple App ID and regenerate signing profiles
-before a device/EAS build. See [NFC accreditations](./mobile.md#nfc-accreditations-h22h26).
+before a device/EAS build. See [NFC accreditations](./mobile/nfc.md#nfc-accreditations-h22h26).
 
 ## 1. Required accounts and local tools
 

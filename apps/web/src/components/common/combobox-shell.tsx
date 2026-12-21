@@ -104,7 +104,7 @@ export interface ComboboxShellProps {
 
 /**
  * The popover, trigger, search box and loading/error/empty rows shared by
- * every picker. Pickers are thin data adapters over it (docs/DESIGN.md §
+ * every picker. Pickers are thin data adapters over it (docs/design-web.md §
  * Lists that open).
  */
 export function ComboboxShell({

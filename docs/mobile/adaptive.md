@@ -1,0 +1,217 @@
+# Foldables and large screens
+
+One app that resizes, not a layout per device: nothing branches on a device model
+or a fold posture, only on the window the app has right now (`lib/window-size.ts`).
+
+### Size classes
+
+ `windowSizeClass(width)`: compact < 600 dp (phones, a folded
+cover display), medium < 840 dp (a Galaxy Z Fold inner display in portrait),
+expanded from 840 dp (Pixel Fold inner, tablets). `useWindowSizeClass()`
+re-renders on every resize and keeps nothing between renders.
+
+### Other breakpoints
+
+ All live in `lib/window-size.ts`, named, each with the verified
+layout that keeps it off 600/840: `TABLET_TAB_BAR_MIN_WIDTH` (700, so the portrait Fold
+inner display at ~673 dp keeps the phone tab bar), `TABLET_LANDSCAPE_MIN_*` (1100 × 800,
+the navigator takes the whole window; a Duo book at 951 dp does not) and
+`ANDROID_LIST_DETAIL_MIN_*` (640 × 600, two panes on the Fold inner display in portrait).
+Android has no reserved-region API, so it reserves `ANDROID_RAIL_COLUMN_SIZE` (76 dp,
+the whole symbol bar plus a gap) in route content.
+
+### Hardware keyboard
+
+ `modules/hardware-shortcuts` (iOS: iPad keyboard, Mac Designed for
+iPad) registers Command+1...9 for the destinations in visible order (direct cells, then
+overflow) and Command+, for Account, from `components/opaque-router-tabs.tsx`. React Native
+0.86 has no iOS key-event API, so this is a local Expo module (`UIKeyCommand` on the root
+view controller): it needs a native rebuild and is a no-op in older development clients.
+
+### Orientation
+
+ `app.json` no longer locks portrait: the lock made Android
+12L+ letterbox the app on an unfolded display and Android 16 ignores it there.
+`lib/screen-orientation.ts` (`expo-screen-orientation`) locks portrait while the
+*physical display's* smallest side is under 600 dp and its long side is at least 1.6
+times the short one (an iPhone Duo panel is squarish), and unlocks it otherwise, and
+re-evaluates when the display changes (fold, unfold). It is decided on the
+display, not the window, so split-screen cannot flip it. iPhone keeps its portrait-only
+`Info.plist`; iPad lists all four orientations (`ios.infoPlist`). The module is a
+native dependency: a development client built without it applies no lock until it
+is rebuilt (the lookup fails soft).
+
+### Readable column and panes
+
+ `components/adaptive-frame.tsx` wraps the navigator in
+`app/_layout.tsx` and every `Modal` sheet (and, as `SheetFrame`, every native
+modal route). Compact/medium content is capped at 720 dp, expanded content at
+960 dp. Large landscape windows (at least 1100 × 800 dp) and Mac windows give the root
+navigator the whole window instead: navigation belongs at the display edge,
+not inside a centered reading column. Schedule uses a proportional list beside
+a detail column capped at 760 dp and aligned to the divider. The Scanner
+profile uses the same alignment and its color wash covers the full pane.
+Company profiles, Help requests, the project editor and My queue center their
+reading columns within the full window. Company and project editor hero
+backgrounds still span the viewport. On wide windows the project editor uses
+a centered inline title in a transparent bar so the wash reaches the top.
+
+#### Scanner list/detail
+
+The Scanner uses the same list/detail rule (`lib/scan-pane.ts`): where
+`listDetailLayout().enabled`, the reader stays on the left and a scanned badge or QR opens that
+person's profile (`PersonOperationsScreen` with `embedded`) on the right instead of pushing
+`scan/person/[id]`; a new scan replaces the person, Android back clears the pane, and the person
+route hands a deep link or a people-list/history tap to the scanner as `personId` params. Compact
+windows still push the route.
+"View people" opens the people finder over the scanner pane only. Rows show
+every person's account photo, whether or not their public profile shares it; the person
+screen uses the person profile's header (blurred photo hero bleeding to the viewport edges, centered
+avatar, name and email). The embedded person's name stays centered below the avatar, not in the pane
+bar; its cards use the full available embedded detail-pane width, including in non-compact windows,
+while its saturated activity wash and symbol-free mesh sit under the photo hero. `SideBleed` plus the
+scroll-edge blur continue under the system column while foreground content stays within the host's
+side inset. Folded standalone person routes use the same saturated activity wash and
+symbol-free mesh under the photo hero; asymmetric side-column insets keep the hero centered
+on the display. Standalone person routes
+keep the hidden native title as the back-chevron label.
+The meal/activity scan result shows the same photo. On iOS the pane is its own
+native stack (`components/pane-people-stack.ios.tsx`, an independent react-navigation tree):
+its root bar carries the title, role filter and sync status, `People` is pushed with the native
+large title, back item, integrated search and filter, and the route's header is hidden
+(`headerShown: false`) because a native bar over the pane swallows touches on RN chrome drawn
+under it. Android and web use `PeopleFinderPane`, an RN panel with the same header.
+`lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
+An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
+ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
+The scanner surface (`NfcScannerSurface`) never scrolls: it measures its own height and
+`surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and a row of
+icon-over-label actions, then shrink and hide the reader symbol, instead. On
+tablet-width windows without NFC, the availability message and alternative
+actions stay together below the stats. The embedded Activities scanner aligns
+that column with the leading edge of its pane, with regular-width actions
+grouped below the statistics.
+Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
+remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
+
+### Asymmetric safe areas
+
+ On a foldable iPhone the system status indicators and
+the Dynamic Island run down one side and the horizontal insets differ by pose, and
+a plain `ScrollView` never insets for them. Foreground content is padded per edge:
+root screens through `contentStyle` in `app/_layout.tsx`, each tab's Stack through
+`useTabStackScreenOptions` (`lib/navigation.ts`; the foldable `TabSlot` stays
+unpadded so the system can move its native bars into the column; Android pads
+`TabSlot` itself), sheets through `SheetFrame` (which measures the
+sheet's own safe area). Backgrounds still fill the display. The DEV badge clears the
+same side.
+
+### Auth and status screens
+
+ `AuthScreen` (`components/auth-ui.tsx`) centers its form with
+`authFrameExtra` (`lib/auth-frame.ts`): on the window beside the system's column, or on the
+first page of a book pose (the crease is in window points; a left column is subtracted because
+the screen's content starts after it). Rule: that extra and the 24 pt gutters pad a full-width
+frame *outside* the form's 440 pt cap, never the capped View itself. Padding the capped View instead collapses the form to nothing in the iPhone Duo book pose. The extra also assumes the
+side column is already padded, as the root Stack's `contentStyle` does for sign-in; screens drawn
+instead of the Stack (session restore/offline, pending removal, maintenance, upgrade) get the
+same padding through `StacklessScreen` in `app/_layout.tsx`, or their form straddled the crease.
+`test/ui/auth-frame-layout.test.tsx` lays out both variants for book, flat, iPad and phone windows.
+
+### Vertical tab bar
+
+ Apple moves bars to the side wherever it reserves a column
+(outer display, inner display in landscape, the outer edge of a Split View half) and
+keeps horizontal bars on the inner display in portrait. On a foldable iPhone with
+Liquid Glass, `modules/system-tab-bar`'s `SystemSideBar` hosts a `UITabBarController`
+over the whole window, so UIKit places the column around the camera: the direct tabs
+are `UITab`s, and the overflow is a separate prominent tab (iOS 27) whose `UIMenu`
+opens from it. It takes touches only on its tabs. The overflow's menu button must
+already stand over that tab before the touch: a button moved there on press opens its
+menu in the window's top corner. It is used only while the system reports a vertical
+bar edge. Android, older systems and binaries without the module use the JS
+`VerticalTabBar` (symbol only, overflow circle underneath); the number of direct tabs
+follows the height left below the indicators (`routerTabBarVerticalBudget`).
+iPad and the iPad app on Mac keep bottom tabs as the window changes size. The
+Mac path ignores UIKit’s vertical-bar trait because it can promote the side-bar
+controller to a top tab bar that overlaps the screen header.
+Other iOS landscape windows at least 600 pt tall without a system column keep a 64 pt
+leading column. Native navigation bars in foldable tab screens span the full window,
+so the system moves their icon items (back, bell, add, edit) into the same column,
+above the tab bar; custom views in a toolbar (the filter) stay horizontal.
+
+### People finder hides the tab bar
+
+ The people finder (`scan/people`,
+`activities/people`, `others/people`) hides the bar; Back restores it. The embedded
+finder pane beside the scanner keeps it.
+
+### Closing a search
+
+ The iOS 26 close button dismisses the search controller and
+empties the field without a cancel or text-change event, so lists stayed filtered.
+`patches/react-native-screens@4.31.0.patch` reports the empty text when editing ends;
+keep it when upgrading until upstream does.
+
+### System behavior kept
+
+ `MainActivity` already declares
+`configChanges="...|screenSize|screenLayout|smallestScreenSize|orientation"`, so
+resizing never recreates the activity, and `windowSoftInputMode="adjustResize"`.
+Insets come from `react-native-safe-area-context`, per edge.
+
+### Bar color
+
+ The navigation theme paints the same page background behind
+floating bars and sidebars, avoiding a visible seam with the navigation library's
+default canvas on iPad and Duo. Help desk, Activities, Contacts, My projects and Schedule reuse `fixedScrollHeaderOptions`
+(`lib/screen-header-options.ts`) with a fixed `SCREEN_TITLE` leading title and native soft
+scroll-edge blur: clear at rest, blurred under scrolling content, without a permanent material
+background. Their list stays first in the native descendant chain. The hidden native navigation title uses a measurement-only font size so it does not
+compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
+and My projects use automatic list insets, with their scroll view before toolbar
+portals in a full-height page container. The
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`, as
+Activities does) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
+and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
+items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
+visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
+position depends on a header height. Android, web and iPad on Mac keep per-column title bands, with
+`components/system-blur.tsx` (`expo-blur`, a native dependency) behind the detail title.
+
+### Fold and island (iOS 27.1)
+
+ `modules/fold-region` reads `UIView.reservedRegions(kind:)`
+for the key window: `getPose()` asynchronously returns the fold, Dynamic Island and vertical-bar
+edge in window points; regions are `null` before iOS 27.1 or when none is active. The module emits
+pose changes and polls natively every 400 ms because moving the hinge changes neither window size
+nor traits. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
+so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
+left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
+(`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
+collapse uses the island region as its morph target; when that sits in the side column, off the
+page's axis, it drains into the top edge instead (see [the profile page](./profiles.md#the-profile-page-h7-h55-935)). Schedule mounts its
+`ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
+view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+
+### Full-bleed backdrops and sheets
+
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
+fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
+show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
+rebuilt development client, and without it every call reports "no region".
+
+### Other foldables
+
+Other foldables (Android, Samsung, Pixel, Xiaomi, Honor): the size classes, the 720 dp
+readable column, the orientation policy (no portrait lock on a 600 dp+ or squarish display),
+per-edge content padding and the side-region tab bar are driven by window size and safe-area
+insets, not by a device model, so they apply wherever the platform reports those values.
+The iOS 26 toolbar items (`EntryBackToolbar`, symbol buttons) are iOS-only; Android keeps its
+own headers. Untested on a device or emulator so far (no Android foldable run yet).
+
+Not built: a Jetpack WindowManager fold feature for Android (React Native exposes none; it would need a
+native module over Jetpack WindowManager `FoldingFeature`), two-pane list/detail
+layouts for expanded windows, and dual-screen devices that span a hinge (Surface Duo).
+The iPhone Duo guidance in the third-party skills is iOS 27.1-specific and was used
+only for its framework-neutral principles.

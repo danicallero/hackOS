@@ -4,7 +4,7 @@ import { ActionSheetIOS, Alert, type AlertButton, type AlertOptions, Platform } 
  * The app's one alert. iOS keeps UIKit's `UIAlertController`; Android shows the
  * same dialog drawn by `AlertHost` (components/alert-host.tsx), because the
  * system Alert there is a Material dialog and the app's look is Apple's on
- * both platforms (docs/DESIGN.md §12). Same signature as `Alert.alert`.
+ * both platforms (docs/design-mobile.md). Same signature as `Alert.alert`.
  */
 export interface AlertRequest {
   id: number;

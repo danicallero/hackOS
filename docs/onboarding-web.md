@@ -190,7 +190,7 @@ re-opens skipped steps for people who already answered.
 
 The journey fills the window: `JourneyStage` paints the event lockup
 (`EventLockup`, from `BRAND_EVENT_LOCKUP` in `lib/brand-artwork.ts`), then the step's tint, symbol, title, progress and dock, and each step renders its content and a `JourneyDock` with its
-own actions (see [`DESIGN.md`](./DESIGN.md), onboarding). The route marks itself
+own actions (see [`design-web.md`](./design-web.md#web-onboarding), onboarding). The route marks itself
 with `data-immersive-page`, which hides the sidebar and the page padding; the
 verification and other shell notices stay above it. Changing step moves focus to the
 new title, slides the content in the direction of travel and blends the tint, or

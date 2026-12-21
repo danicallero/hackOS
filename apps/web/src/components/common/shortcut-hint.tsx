@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * The one visual form of a keyboard shortcut (#1182, docs/DESIGN.md §9): a
+ * The one visual form of a keyboard shortcut (#1182, docs/design-web.md § Keyboard shortcuts): a
  * `<kbd>` chip rendered from the registry, ⌘ on Apple platforms and Ctrl
  * elsewhere. Inverts itself inside a tooltip.
  */

@@ -70,7 +70,7 @@ export function StatusPill({
  * between shown and hidden without opening the editor. Deliberately a bare
  * badge rather than a bordered `<Select>` — a pill nested inside a second box
  * with its own chevron reads as two controls, and this column is scanned far
- * more often than it's edited (docs/DESIGN.md § container hierarchy).
+ * more often than it's edited (docs/ui-standard.md §3, in-place editing).
  */
 export function EditableStatusCell({
   item,

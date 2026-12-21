@@ -83,7 +83,7 @@ the entry `Status: promoted` with `Promoted-To: <path>`:
 
 ```text
 operational convention  → CLAUDE.md
-architecture decision   → docs/DESIGN.md or docs/architecture.md (or a new ADR if it needs history)
+architecture decision   → docs/DESIGN.md (or design-web/mobile/tv.md), docs/architecture.md (or a new ADR if it needs history)
 specialized workflow    → .claude/skills/<name>/SKILL.md
 reusable policy         → .claude/rules/
 ```

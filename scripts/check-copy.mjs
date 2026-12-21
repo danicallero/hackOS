@@ -32,6 +32,10 @@ const LOCALES_DIR = "packages/shared/locales";
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
 const CAP_KEY_RE = /\b[a-z][a-z_]{2,}:[a-z][a-z_]{2,}\b/;
 
+// UI text never joins parts with a middot. The count of existing strings only goes down.
+const MIDDOT_BASELINE = 42;
+let middotStrings = 0;
+
 // Focused guards for the audited UI surfaces (H55). This is intentionally
 // small and evidence-based: broad JSX-literal matching would flag technical
 // values, test fixtures, and product names as copy. New user-facing variants
@@ -108,6 +112,7 @@ for (const ns of NAMESPACES) {
 
     const values = Object.fromEntries(LANGS.map((lang) => [lang, flattened[lang][key]]));
     for (const [locale, text] of Object.entries(values)) {
+      if (text.includes("·")) middotStrings++;
       if (STORY_ID_RE.test(text)) {
         failures.push(`${ns}/${key}.${locale} leaks a story identifier: ${JSON.stringify(text)}`);
       }
@@ -127,6 +132,12 @@ for (const ns of NAMESPACES) {
       );
     }
   }
+}
+
+if (middotStrings > MIDDOT_BASELINE) {
+  failures.push(
+    `${middotStrings} strings join text with "·" (baseline ${MIDDOT_BASELINE}); use commas or layout`,
+  );
 }
 
 // Cross-check t("...") call sites against the resolved namespace-fallback

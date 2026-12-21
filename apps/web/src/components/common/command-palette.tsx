@@ -54,7 +54,7 @@ export function rankDestination(_value: string, search: string, keywords: string
 }
 
 /**
- * Global keyboard shortcuts (#1182, docs/DESIGN.md §9) and the quick-search
+ * Global keyboard shortcuts (#1182, docs/design-web.md § Keyboard shortcuts) and the quick-search
  * palette over the caller's sidebar destinations. Mounted once by AppShell.
  */
 export function CommandPalette() {

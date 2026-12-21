@@ -6,8 +6,8 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Debug-only (#966): posts sample Live Updates from adb; see docs/mobile.md
- * "Android Live Updates". Example:
+ * Debug-only (#966): posts sample Live Updates from adb; see
+ * docs/mobile/live-updates-android.md. Example:
  *
  *   adb shell am broadcast -a expo.modules.liveupdates.DEBUG_SHOW -p com.hackudc.os \
  *     --es id queue:judging --es title "Judging queue" --es chip "#4" --es icon queue

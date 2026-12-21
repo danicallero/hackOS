@@ -2,7 +2,7 @@
 
 // One judging queue, as a page (H46). This is a record's own detail — the
 // queue itself, its teams in call order, the rooms working it — so it is a
-// route, not a dialog (DESIGN.md §5 "Is it a dialog at all?"): a live,
+// route, not a dialog (design-web.md "Is it a dialog at all?"): a live,
 // scannable list that operators link to, keep open beside the judging panel,
 // and come back to.
 

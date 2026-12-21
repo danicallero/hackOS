@@ -39,13 +39,14 @@ source of truth and wins over every other doc; read the stories for your area
 | Help desk | H61-H67 | `docs/help-desk.md`, `docs/help-desk-contract.md` |
 | Audit and data export | H53, H54 | `docs/audit-trail.md` |
 
-Add for the surface you touch:
+Add for the surface you touch. Open index docs first, then only the area file
+your change needs:
 
 | Surface | Read |
 |---|---|
-| `apps/api` | `docs/api-reference.md` (module and convention map) |
-| `apps/web` | `.claude/reflections/lessons-web.md`, `apps/web/README.md`, `docs/ui-standard.md`, `docs/DESIGN.md` |
-| `apps/mobile` | `.claude/reflections/lessons-mobile.md`, `docs/mobile.md`, `docs/DESIGN.md` §12 |
+| `apps/api` | `apps/api/CLAUDE.md` |
+| `apps/web` | `apps/web/CLAUDE.md` |
+| `apps/mobile` | `apps/mobile/CLAUDE.md` |
 | Navigation | `docs/navigation.md` |
 | Deployment or env vars | `deploy/README.md`, `docs/env-vars.md` |
 | Capabilities or events | `packages/shared/src/capabilities.ts`, `events.ts` |

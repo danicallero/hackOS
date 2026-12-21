@@ -5,7 +5,7 @@ import type { MessageKey } from "./i18n";
 import type { SaveState } from "./save-state";
 
 /**
- * The web app's whole keyboard shortcut set (#1182, docs/DESIGN.md §9). Kept
+ * The web app's whole keyboard shortcut set (#1182, docs/design-web.md § Keyboard shortcuts). Kept
  * deliberately small: chorded keys use ⌘ on Apple platforms and Ctrl
  * elsewhere, and none replaces a browser or screen-reader command (⌘F stays
  * the browser's find; list search uses `/` instead).

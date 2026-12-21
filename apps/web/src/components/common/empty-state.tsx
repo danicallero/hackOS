@@ -4,7 +4,7 @@ import { EmptyArt, type EmptyArtKind } from "./empty-art";
 /**
  * Quiet empty/zero state: a title, an optional line saying why, and at most one
  * action. Type and spacing carry the hierarchy; there is no icon or tinted
- * container (docs/DESIGN.md §6). Left-aligned with the page, one row below what
+ * container (docs/design-web.md § Empty, error and status). Left-aligned with the page, one row below what
  * precedes it (docs/ui-standard.md §3); centred only on a page with nothing else.
  */
 export function EmptyState({

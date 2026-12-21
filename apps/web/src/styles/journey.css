@@ -1,5 +1,5 @@
 /*
- * The onboarding stage (docs/DESIGN.md, onboarding): the web's own canvas and
+ * The onboarding stage (docs/design-web.md § Web onboarding): the web's own canvas and
  * controls, tinted flat with the step's schedule category and its large symbol.
  * A registered custom property lets the tint crossfade between steps.
  */

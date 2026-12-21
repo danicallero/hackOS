@@ -716,7 +716,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: none;
   }
 
-  /* Tab panel crossfade (docs/DESIGN.md §2). */
+  /* Tab panel crossfade (docs/design-web.md, motion). */
   [data-slot="tabs-content"] {
     animation: none;
   }

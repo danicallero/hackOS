@@ -1,7 +1,7 @@
 # Sponsors
 
 Sponsor routes and request/response contracts are listed in the
-[`API reference`](./api-reference.md#sponsors-h43h45-h58-h71-h72-h74). Sponsor
+[`API reference`](./api/sponsors.md#sponsors-h43h45-h58-h72-h74). Sponsor
 representatives are identified by their `sponsors` membership rows. The
 `sponsors:manage` capability grants organization-wide management. Staff can
 open only the Company portal views granted by their capabilities; a sponsor

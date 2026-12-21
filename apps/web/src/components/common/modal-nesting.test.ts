@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// docs/DESIGN.md §5 "One overlay at a time": a dialog never opens inside another
+// docs/design-web.md § "One overlay at a time": a dialog never opens inside another
 // overlay's JSX, including JSX passed through its props (footer, headerActions).
 const SRC = resolve(process.cwd(), "src");
 const DIALOGS = new Set(["Modal", "AlertModal"]);

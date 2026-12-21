@@ -50,7 +50,7 @@ header remains optional; web and mobile clients send intent-stable keys automati
   mobile scanner reuses its scan id as key after an offline shift and stops
   replaying a queued scan after `SCANNER_REPLAY_MAX_AGE_DAYS` (6 days; the
   extra day absorbs device-clock drift); an older scan is failed locally
-  instead of re-executing (`docs/mobile.md` § Backend changes);
+  instead of re-executing (`docs/mobile/api.md`);
 - rows with no response (abandoned in-flight attempts and the H54
   pending-removal marker) older than **1 day**, well past the 30 s reclaim
   threshold.

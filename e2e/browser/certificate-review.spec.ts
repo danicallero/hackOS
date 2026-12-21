@@ -143,7 +143,7 @@ test("reviews the full timeline and awards certified hours without changing meas
   const hours = page.getByRole("spinbutton", { name: webEn.columnHours });
   const reason = page.getByRole("textbox", { name: webEn.certificateOverrideReason });
   await expect(hours).toHaveValue("36.5");
-  // docs/DESIGN.md §4b: the paired fields share one baseline, label and control.
+  // docs/design-web.md § Page layout: the paired fields share one baseline, label and control.
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     const [hoursBox, reasonBox] = await Promise.all([hours.boundingBox(), reason.boundingBox()]);
     expect(hoursBox?.y).toBe(reasonBox?.y);

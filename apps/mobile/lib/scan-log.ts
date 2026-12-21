@@ -23,7 +23,7 @@ export interface ScanLogPage {
   total: number;
 }
 
-/** Team-wide scan-log feed for the caller's own scans (Part 2, `docs/mobile.md`). */
+/** Team-wide scan-log feed for the caller's own scans (Part 2, `docs/mobile/api.md`). */
 export function fetchScanLog(limit: number, offset: number): Promise<ScanLogPage> {
   return apiFetch<ScanLogPage>(`/api/logistics/scan-log?limit=${limit}&offset=${offset}`);
 }

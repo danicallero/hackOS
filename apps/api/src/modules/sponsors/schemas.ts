@@ -146,7 +146,7 @@ export const sponsorFaqBody = z
 export type FaqItem = z.infer<typeof faqItem>;
 
 /**
- * #935 sponsor stand tags. NFC UIDs use the badge encoding (docs/mobile.md):
+ * #935 sponsor stand tags. NFC UIDs use the badge encoding (docs/mobile/nfc.md):
  * separators are dropped and hex is uppercased before the 7-byte check. A QR
  * tag carries no input; the server generates its printable token.
  */
