@@ -118,16 +118,6 @@ export function TvHeader({
         <TvMark />
         <span className="sr-only">{eventName}</span>
       </div>
-      {children && (
-        <div
-          className={cn(
-            TV_TONE.yellow,
-            "flex shrink-0 items-stretch border-l-[0.14em] border-(--brand-ink)",
-          )}
-        >
-          {children}
-        </div>
-      )}
       {title && (
         <div
           className={cn(
@@ -138,6 +128,16 @@ export function TvHeader({
         >
           {Icon && <Icon className="size-[1.6em] shrink-0" aria-hidden="true" />}
           <h1 className="font-display text-[1.6em] font-bold text-balance">{title}</h1>
+        </div>
+      )}
+      {children && (
+        <div
+          className={cn(
+            TV_TONE.yellow,
+            "flex shrink-0 items-stretch border-l-[0.14em] border-(--brand-ink)",
+          )}
+        >
+          {children}
         </div>
       )}
       <div
