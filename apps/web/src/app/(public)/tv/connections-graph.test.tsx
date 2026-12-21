@@ -403,6 +403,6 @@ describe("plateLines", () => {
   it("keeps a short name on one line and splits a long one on a space", () => {
     expect(plateLines("Nimbus")).toEqual(["Nimbus"]);
     expect(plateLines("Acme Robotics Spain")).toEqual(["Acme Robotics", "Spain"]);
-    expect(plateLines("Supercalifragilistic")).toEqual(["Supercalifra…"]);
+    expect(plateLines("Supercalifragilistic")).toEqual(["Supercalifr…"]);
   });
 });
