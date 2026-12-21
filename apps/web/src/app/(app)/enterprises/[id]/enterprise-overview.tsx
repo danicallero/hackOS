@@ -2,6 +2,9 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
+import Link from "next/link";
+import { IconButton } from "@/components/common/icon-button";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SectionRecords } from "@/components/common/section-records";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -99,6 +102,25 @@ export function EnterpriseOverview({
             </RowList>
           </PageSection>
         )}
+        {faq.error || questions.length > 0 || canManage ? (
+          <PageSection
+            prominent
+            title={t("sponsorFaq")}
+            action={
+              canManage ? (
+                <IconButton asChild variant="ghost" label={t("editFaq")}>
+                  <Link href="/sponsor-faq">
+                    <PencilSimpleIcon aria-hidden="true" />
+                  </Link>
+                </IconButton>
+              ) : undefined
+            }
+          >
+            <SectionRecords query={faq} failure={t("couldNotLoadSponsorFaq")} empty={null}>
+              {() => <FaqItemsDisplay items={questions} />}
+            </SectionRecords>
+          </PageSection>
+        ) : null}
         {(missingDescription || !enterprise.website || advice.length > 0) && (
           <PageSection prominent title={t("companySuggestions")}>
             <div className="space-y-3">
@@ -121,13 +143,6 @@ export function EnterpriseOverview({
       <div className="min-w-0 space-y-10">
         {members}
         {tags}
-        {faq.error || questions.length > 0 ? (
-          <PageSection prominent title={t("sponsorFaq")}>
-            <SectionRecords query={faq} failure={t("couldNotLoadSponsorFaq")} empty={null}>
-              {() => <FaqItemsDisplay items={questions} />}
-            </SectionRecords>
-          </PageSection>
-        ) : null}
       </div>
     </div>
   );

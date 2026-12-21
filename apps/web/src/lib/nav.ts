@@ -161,8 +161,20 @@ export type OwnCompanies = number | "several" | null;
 export function ownCompanyPortalNavItem(item: NavItem, own: OwnCompanies): NavItem {
   if (item.href !== "/sponsor-logistics" || own === null) return item;
   if (own === "several")
-    return { ...item, title: "myEnterprises", href: "/sponsor-logistics?tab=company" };
-  return { ...item, title: "myEnterprise", href: "/sponsor-logistics?tab=company" };
+    return {
+      ...item,
+      title: "myEnterprises",
+      navTitle: undefined,
+      href: "/sponsor-logistics?tab=company",
+      activePaths: ["/sponsor-logistics"],
+    };
+  return {
+    ...item,
+    title: "myEnterprise",
+    navTitle: undefined,
+    href: "/sponsor-logistics?tab=company",
+    activePaths: ["/sponsor-logistics"],
+  };
 }
 
 /**
