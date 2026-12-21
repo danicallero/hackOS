@@ -185,7 +185,7 @@ export function ConnectionsView({
                 <UsersThreeIcon
                   aria-hidden="true"
                   weight="duotone"
-                  className="size-[8em] text-(--brand-sky)"
+                  className="size-[8em] text-(--brand-blue)"
                 />
                 <p className="font-display text-[3.4em] leading-[1.1] font-bold">
                   {t("connectionsEmpty")}
