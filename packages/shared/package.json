@@ -43,6 +43,7 @@
     "./event-time-store": "./src/event-time-store.ts",
     "./forms": "./src/forms.ts",
     "./help-desk": "./src/help-desk.ts",
+    "./held-list": "./src/held-list.ts",
     "./places": "./src/places.ts",
     "./phone": "./src/phone.ts",
     "./idempotency": "./src/idempotency.ts",
