@@ -141,7 +141,7 @@ test("a duplicate proposal is compared in a side panel and confirmed in place", 
   await expect(panel).toBeVisible();
   await shot(page, "duplicates-panel");
 
-  const footer = panel.getByRole("button", { name: "Not the same person" }).locator("../..");
+  const footer = panel.locator('[data-slot="inline-confirm"]').locator("..");
   const footerBox = await footer.boundingBox();
   await panel.getByRole("button", { name: "Propose merge" }).click();
   const confirmation = panel.getByRole("region", { name: "Send the merge proposal?" });
