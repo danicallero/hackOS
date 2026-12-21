@@ -38,6 +38,7 @@ function compose(formatId: CampaignFormatId, input: Record<string, string> = fie
     format: CAMPAIGN_FORMATS[formatId],
     locale: "gl",
     fields: input,
+    images: {},
     brand,
   });
   return { html, brand };

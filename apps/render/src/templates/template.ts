@@ -1,12 +1,14 @@
 import type { CampaignFormat, CampaignFormatId } from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
-import type { BrandStage } from "../brand/library.js";
+import type { BrandAsset, BrandStage } from "../brand/library.js";
 
 export interface TemplateInput {
   formatId: CampaignFormatId;
   format: CampaignFormat;
   locale: Language;
   fields: Record<string, string>;
+  /** The request's images by name; draw them through `brand.use`, like brand art. */
+  images: Readonly<Record<string, BrandAsset>>;
   /** Brand files go through it, so the composition only links copies inside its folder. */
   brand: BrandStage;
 }
@@ -25,6 +27,9 @@ export interface CampaignTemplate {
   stillAtSeconds: number;
   requiredFields: readonly string[];
   optionalFields: readonly string[];
+  /** Images the request must or can bring (`--image name=path`); none when left out. */
+  requiredImages?: readonly string[];
+  optionalImages?: readonly string[];
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
   compose(input: TemplateInput): string;

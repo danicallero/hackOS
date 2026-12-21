@@ -7,8 +7,14 @@ import {
   type CampaignRenderResult,
   campaignRenderRequestSchema,
 } from "@hackos/shared/campaign-render";
-import { type BrandLibrary, type BrandRoots, BrandStage } from "./brand/library.js";
+import {
+  type BrandAsset,
+  type BrandLibrary,
+  type BrandRoots,
+  BrandStage,
+} from "./brand/library.js";
 import type { RenderEngine } from "./engine.js";
+import { inputImage } from "./input-image.js";
 import { TEMPLATES } from "./templates/index.js";
 import type { CampaignTemplate } from "./templates/template.js";
 
@@ -19,13 +25,15 @@ export interface RenderOptions {
   engine: RenderEngine;
   brand: BrandLibrary;
   brandRoots: BrandRoots;
+  /** Absolute paths of the images the template takes, by name. */
+  images?: Readonly<Record<string, string>>;
   outPath: string;
   timeoutMs: number;
 }
 
 export async function renderCampaign(
   input: unknown,
-  { engine, brand, brandRoots, outPath, timeoutMs }: RenderOptions,
+  { engine, brand, brandRoots, images: imagePaths, outPath, timeoutMs }: RenderOptions,
 ): Promise<CampaignRenderResult> {
   const parsed = campaignRenderRequestSchema.safeParse(input);
   if (!parsed.success) throw new RenderRequestError(parsed.error.message);
@@ -38,6 +46,8 @@ export async function renderCampaign(
     throw new RenderRequestError(`The output path must end in .${request.output}`);
   }
 
+  const images = await readImages(template, imagePaths ?? {});
+
   const format = CAMPAIGN_FORMATS[request.format];
   const stage = new BrandStage(brand, brandRoots);
   const html = template.compose({
@@ -45,6 +55,7 @@ export async function renderCampaign(
     format,
     locale: request.locale,
     fields: request.fields,
+    images,
     brand: stage,
   });
   await mkdir(dirname(target), { recursive: true });
@@ -94,6 +105,30 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
     throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
   }
   checkLengths(template, fields);
+}
+
+async function readImages(
+  template: CampaignTemplate,
+  paths: Readonly<Record<string, string>>,
+): Promise<Record<string, BrandAsset>> {
+  const required = template.requiredImages ?? [];
+  const known = new Set([...required, ...(template.optionalImages ?? [])]);
+  const unknown = Object.keys(paths).filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" has no image ${unknown.join(", ")}`);
+  }
+  const missing = required.filter((name) => !paths[name]);
+  if (missing.length > 0) {
+    throw new RenderRequestError(`Template "${template.id}" needs image ${missing.join(", ")}`);
+  }
+  try {
+    const entries = Object.entries(paths).map(
+      async ([name, path]) => [name, await inputImage(name, path)] as const,
+    );
+    return Object.fromEntries(await Promise.all(entries));
+  } catch (error) {
+    throw new RenderRequestError(error instanceof Error ? error.message : String(error));
+  }
 }
 
 function checkLengths(template: CampaignTemplate, fields: Record<string, string>) {

@@ -13,6 +13,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, and `text-fit.ts`, which measures text and shrinks it to its block |
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
 A request names a template, a format, a language (`es`, `gl`, `en`), an output (`png` or
@@ -151,6 +152,11 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
+
+A template that takes images lists them in `requiredImages` or `optionalImages`, and the
+command gives each with `--image name=path`: a PNG, JPEG or WebP file, checked by its bytes.
+The composition gets a copy, and the result records it as `input:<name>` with its SHA-256,
+never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template

@@ -125,6 +125,7 @@ describe("brandSheetTemplate", () => {
       format: CAMPAIGN_FORMATS.screen,
       locale: "en",
       fields: {},
+      images: {},
       brand: stage,
     });
     const images = html.match(/<img src="assets\/[^"]+"/g) ?? [];
