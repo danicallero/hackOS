@@ -56,9 +56,18 @@ function Arrow({ delta, className }: { delta: number; className?: string }) {
 }
 
 /** The price change of the board: commits this hour against the hour before. */
-function Change({ delta, className }: { delta: number; className?: string }) {
-  const tone =
-    delta > 0 ? "text-(--brand-yellow)" : delta < 0 ? "text-[#ff7a59]" : "text-(--brand-cream)/50";
+function Change({ delta, className, dark }: { delta: number; className?: string; dark?: boolean }) {
+  const tone = dark
+    ? delta > 0
+      ? "text-(--brand-yellow)"
+      : delta < 0
+        ? "text-[#ff7a59]"
+        : "text-(--brand-cream)/50"
+    : delta > 0
+      ? "text-(--brand-ink)"
+      : delta < 0
+        ? "text-(--brand-red)"
+        : "text-(--brand-ink)/50";
   return (
     <span
       className={cn(
@@ -92,7 +101,7 @@ function ViewMarks({ views, current }: { views: ViewId[]; current: ViewId }) {
           key={view}
           className={cn(
             "inline-block size-[0.45em] transition-colors duration-(--tv-motion-update)",
-            view === current ? "bg-(--brand-red)" : "bg-(--brand-cream)/30",
+            view === current ? "bg-(--brand-red)" : "bg-(--brand-ink)/25",
           )}
         />
       ))}
@@ -133,12 +142,10 @@ function TickerBoard({
   // A tie at the top has no single leader to highlight.
   const leader = shown[1]?.rank === 1 ? -1 : 0;
   const label =
-    "text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-60";
+    "text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-80";
   return (
     <>
-      <div
-        className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]")}
-      >
+      <div className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-ink) py-[0.7em]")}>
         <BoardTitle title={title} views={views} current={current} />
         <p className={cn(label, "justify-self-center")}>12 h</p>
         <p className={cn(label, "justify-self-end")}>{t("githubCommits")}</p>
@@ -155,7 +162,8 @@ function TickerBoard({
             key={row.key}
             className={cn(
               BOARD_ROW,
-              "border-b border-(--brand-cream)/15 last:border-b-0",
+              "border-b border-(--brand-ink)/25 last:border-b-0",
+              index % 2 === 1 && "bg-(--brand-cream)/40",
               leader === index && "bg-(--brand-yellow) text-(--brand-ink)",
             )}
           >
@@ -164,20 +172,15 @@ function TickerBoard({
               <MarqueeText text={row.name} />
             </span>
             <MiniLine
+              strong
               series={row.series}
-              className={cn(
-                "h-[2.4em] w-full",
-                leader === index ? "text-(--brand-ink)" : "text-(--brand-blue)",
-              )}
+              className={cn("h-[2.4em] w-full", "text-(--brand-ink)")}
             />
             <FixedDigits
               text={String(row.commits)}
               className="font-display justify-self-end text-[2.3em] font-bold"
             />
-            <Change
-              delta={row.delta}
-              className={cn("text-[1.8em]", leader === index && "text-(--brand-ink)")}
-            />
+            <Change delta={row.delta} className="text-[1.8em]" />
           </li>
         ))}
       </ol>
@@ -230,11 +233,9 @@ function PositionsBoard({
   const ordered = [...lines].sort((a, b) => (a.ranks[HOURS - 1] ?? 0) - (b.ranks[HOURS - 1] ?? 0));
   return (
     <>
-      <div
-        className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]")}
-      >
+      <div className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-ink) py-[0.7em]")}>
         <BoardTitle title={t("tvViewPositions")} views={views} current={current} />
-        <p className="col-span-3 justify-self-end text-[1.1em] font-semibold tracking-[0.06em] uppercase opacity-60">
+        <p className="col-span-3 justify-self-end text-[1.1em] font-semibold tracking-[0.06em] uppercase opacity-80">
           12 h
         </p>
       </div>
@@ -256,14 +257,8 @@ function PositionsBoard({
                   key={line.project.name}
                   points={points.join(" ")}
                   fill="none"
-                  stroke={
-                    first
-                      ? "var(--brand-red)"
-                      : index % 2
-                        ? "var(--brand-blue)"
-                        : "var(--brand-cream)"
-                  }
-                  strokeOpacity={first ? 1 : 0.7}
+                  stroke={first ? "var(--brand-red)" : "var(--brand-ink)"}
+                  strokeOpacity={first ? 1 : index % 2 ? 0.35 : 0.65}
                   strokeWidth={first ? 6 : 3.5}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -282,7 +277,7 @@ function PositionsBoard({
               key={line.project.name}
               className="font-display flex min-w-0 items-center gap-[0.6em] text-[1.6em] font-bold"
             >
-              <span className="opacity-60">{line.ranks[HOURS - 1]}</span>
+              <span className="opacity-80">{line.ranks[HOURS - 1]}</span>
               <span className="min-w-0 flex-1">
                 <MarqueeText text={line.project.name} />
               </span>
@@ -321,15 +316,13 @@ function IndexBoard({
   ];
   return (
     <>
-      <div
-        className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]")}
-      >
+      <div className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-ink) py-[0.7em]")}>
         <BoardTitle title={t("tvViewIndex")} views={views} current={current} />
       </div>
       <div className="grid shrink-0 grid-cols-4 gap-x-[1em] px-[1.5em] pt-[1.2em]">
         {figures.map(([label, value]) => (
           <div key={label}>
-            <p className="text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-60">
+            <p className="text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-80">
               {label}
             </p>
             <FixedDigits
@@ -342,7 +335,7 @@ function IndexBoard({
       <div className="relative min-h-0 flex-1">
         <MiniLine
           series={running.length > 1 ? running : [0, 0]}
-          className="absolute inset-0 size-full text-(--brand-blue)"
+          className="absolute inset-0 size-full text-(--brand-ink)"
         />
       </div>
     </>
@@ -361,13 +354,13 @@ function PeopleBoard({
   const { t } = useLocale();
   const shown = ranked(rows.slice(0, BOARD_ROWS));
   const label =
-    "justify-self-end text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-60";
+    "justify-self-end text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-80";
   const columns = "grid-cols-[2em_minmax(0,1fr)_6em_6em_8em]";
   return (
     <>
       <div
         className={cn(
-          "grid items-center gap-x-[1.2em] px-[1.5em] shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]",
+          "grid items-center gap-x-[1.2em] px-[1.5em] shrink-0 border-b-[0.14em] border-(--brand-ink) py-[0.7em]",
           columns,
         )}
       >
@@ -382,11 +375,12 @@ function PeopleBoard({
           gridTemplateRows: `repeat(${Math.max(BOARD_MIN_ROWS, shown.length)}, minmax(0, 1fr))`,
         }}
       >
-        {shown.map(({ row, rank }) => (
+        {shown.map(({ row, rank }, index) => (
           <li
             key={row.name}
             className={cn(
-              "grid items-center gap-x-[1.2em] px-[1.5em] border-b border-(--brand-cream)/15 last:border-b-0",
+              "grid items-center gap-x-[1.2em] px-[1.5em] border-b border-(--brand-ink)/25 last:border-b-0",
+              index % 2 === 1 && "bg-(--brand-cream)/40",
               columns,
             )}
           >
@@ -454,7 +448,7 @@ function RotatingBoard({
   // Wall-clock driven, so every screen in the venue shows the same view at the same moment.
   const current = views[Math.floor(now / (VIEW_SECONDS * 1000)) % views.length] ?? "index";
   return (
-    <TvBlock tone="ink" className="flex min-h-0 min-w-0 flex-[2.2] flex-col">
+    <TvBlock tone="blue" className="flex min-h-0 min-w-0 flex-[2.2] flex-col">
       <div
         key={current}
         className="flex min-h-0 flex-1 flex-col motion-safe:animate-[tv-view-in_var(--tv-motion-scene)_var(--tv-ease-in-out)]"
@@ -551,14 +545,14 @@ function Tape({ rows }: { rows: GithubProject[] }) {
       >
         <span className="font-display">{row.name}</span>
         <span className="font-display opacity-70">{row.commits}</span>
-        <Change delta={row.delta} className="text-[1em]" />
+        <Change delta={row.delta} className="text-[1em]" dark />
       </li>
     ));
   return (
     <div
       className={cn(
         TV_TONE.ink,
-        "relative flex shrink-0 items-center overflow-hidden border-t-[0.14em] border-(--brand-cream)/30 py-[0.8em]",
+        "relative flex shrink-0 items-center overflow-hidden border-t-[0.14em] border-(--brand-ink)/25 py-[0.8em]",
       )}
     >
       <ul

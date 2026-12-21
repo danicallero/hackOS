@@ -99,7 +99,15 @@ type PulseKey = "commits" | "pullRequests" | "merged" | "projects";
  * Decorative line of one real per-slot series, in the tile's own text colour so
  * it reads on every tone while staying behind the figure.
  */
-export function MiniLine({ series, className }: { series: number[]; className?: string }) {
+export function MiniLine({
+  series,
+  className,
+  strong,
+}: {
+  series: number[];
+  className?: string;
+  strong?: boolean;
+}) {
   const max = Math.max(1, ...series);
   const step = 100 / Math.max(1, series.length - 1);
   const coords = series.map((value, index) => [index * step, 46 - (value / max) * 42] as const);
@@ -119,12 +127,12 @@ export function MiniLine({ series, className }: { series: number[]; className?: 
       className={cn("text-current", className)}
       aria-hidden="true"
     >
-      <path d={`${line} L100,50 L0,50 Z`} fill="currentColor" fillOpacity="0.14" />
+      <path d={`${line} L100,50 L0,50 Z`} fill="currentColor" fillOpacity={strong ? 0.28 : 0.14} />
       <path
         d={line}
         fill="none"
         stroke="currentColor"
-        strokeOpacity="0.5"
+        strokeOpacity={strong ? 1 : 0.5}
         strokeWidth="3.5"
         strokeLinejoin="round"
         strokeLinecap="round"
