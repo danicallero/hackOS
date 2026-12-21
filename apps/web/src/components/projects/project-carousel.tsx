@@ -97,7 +97,7 @@ export function ProjectCarousel({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center"
         >
-          <span className="flex gap-1.5 rounded-full bg-scrim px-2 py-1 backdrop-blur-sm">
+          <span className="flex gap-(--space-related) rounded-full bg-scrim px-2 py-1 backdrop-blur-sm">
             {images.map((file, i) => (
               <span
                 key={file.objectKey}

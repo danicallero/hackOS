@@ -157,13 +157,18 @@ export function EnterpriseDialog({
       }
     >
       <Form {...form}>
-        <form id="enterprise-dialog" onSubmit={submit} noValidate className="space-y-5 pb-1">
+        <form
+          id="enterprise-dialog"
+          onSubmit={submit}
+          noValidate
+          className="space-y-(--page-section-gap) pb-1"
+        >
           {kind === "details" && (
             <>
               <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
               {canManage && (
                 <>
-                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                  <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
                     <EnterpriseKindPriorityFields form={form} />
                     <EnterpriseRepresentativeLimitField form={form} />
                   </div>

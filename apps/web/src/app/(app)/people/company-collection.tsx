@@ -149,7 +149,7 @@ export function CompanyCollection() {
     return (
       <SkeletonRegion>
         <SkeletonIdentity avatar={RING_SIZE} lines={2} />
-        <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => `skeleton-${index}`).map((key) => (
             <SkeletonTile key={key} avatar={RING_SIZE} />
           ))}
@@ -167,7 +167,7 @@ export function CompanyCollection() {
     : collection.items;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <div className="flex items-center gap-4">
         <ProgressRing collected={collection.collected} total={collection.total} />
         <div className="min-w-0 flex-1 space-y-0.5">

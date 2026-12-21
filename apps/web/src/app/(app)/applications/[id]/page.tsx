@@ -12,7 +12,6 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -23,7 +22,6 @@ import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormRowsVariant } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
@@ -33,12 +31,6 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
@@ -249,7 +241,7 @@ export default function ApplicationDetailPage() {
 
   if (!Number.isFinite(id) || (formError && !form)) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         <EmptyState
           art="warning"
           title={t("formNotFound")}
@@ -306,19 +298,10 @@ export default function ApplicationDetailPage() {
           }
           secondaryActions={
             canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label={t("moreActions")} variant="outline">
-                    <DotsThreeIcon aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
-                    <PlusIcon aria-hidden="true" />
-                    {t("newDecisionWave")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button variant="outline" onClick={() => void newDecisionWave(sendTarget.wave)}>
+                <PlusIcon aria-hidden="true" />
+                {t("newDecisionWave")}
+              </Button>
             ) : undefined
           }
           primaryAction={
@@ -392,7 +375,7 @@ export default function ApplicationDetailPage() {
             )}
             {(canManage || canDecide) && (
               <TabsContent value="settings" className="pt-2">
-                <div className="grid min-w-0 gap-8 lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+                <div className="grid min-w-0 gap-(--page-section-gap) lg:grid-cols-[13.75rem_minmax(0,1fr)]">
                   <SettingsNav
                     label={t("formSettingsView")}
                     current={selectedSettings ?? null}
@@ -534,13 +517,13 @@ function StatsStrip({ stats }: { stats: ApplicationStats }) {
 // Same frame as the funnel summary so the tabs below do not move when statistics arrive (H72).
 function StatsStripSkeleton() {
   return (
-    <div aria-hidden="true" className="space-y-5 rounded-surface border p-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+    <div aria-hidden="true" className="space-y-(--page-section-gap) rounded-surface border p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-(--page-section-gap) gap-y-2">
         <SkeletonInline className="block h-14 w-40" />
         <SkeletonInline className="block h-14 w-32" />
       </div>
       <SkeletonInline className="block h-3 w-full rounded-full" />
-      <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-3 lg:grid-cols-6">
         {["review", "waitlist", "accepted", "confirmed", "rejected", "dropped"].map((key) => (
           <SkeletonInline key={key} className="block h-14 w-full" />
         ))}

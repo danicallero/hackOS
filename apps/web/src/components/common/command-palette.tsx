@@ -163,7 +163,7 @@ export function CommandPalette() {
         className="flex flex-wrap gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground"
       >
         {HINTED_SHORTCUTS.map((id) => (
-          <li key={id} className="flex items-center gap-1.5">
+          <li key={id} className="flex items-center gap-(--space-related)">
             <ShortcutKbd shortcut={id} />
             {t(SHORTCUTS[id].label)}
           </li>

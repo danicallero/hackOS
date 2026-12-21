@@ -19,6 +19,7 @@ vi.mock("@/hooks/use-event-source", () => ({
     return { connected: true };
   },
 }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({ useCan: () => true }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/i18n", () => {

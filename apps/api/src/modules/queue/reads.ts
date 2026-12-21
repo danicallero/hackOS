@@ -7,7 +7,7 @@ import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 
 const QUEUE_ENTRY_SELECT = `qe.*, r.name AS repo_name, r.description AS repo_description,
  r.github_url AS repo_github_url,r.demo_url AS repo_demo_url,
- COALESCE((SELECT jsonb_agg(jsonb_build_object('userId',u.id,'email',u.email,'name',u.name,'surname',u.surname,'source','native','matchType','manual') ORDER BY u.name,u.id)
+ COALESCE((SELECT jsonb_agg(jsonb_build_object('userId',u.id,'email',u.email,'name',u.name,'surname',u.surname,'image',CASE WHEN u.photo_key IS NOT NULL THEN '/api/users/'||u.id||'/photo?v='||left(regexp_replace(u.photo_key,'^.*/',''),12) END,'source','native','matchType','manual') ORDER BY u.name,u.id)
  FROM submissions s JOIN users u ON u.id=s.user_id
  WHERE s.repo_id=qe.repo_id AND s.status='active' AND u.account_state='active' AND u.anonymized_at IS NULL AND u.is_test_account=r.is_test_account),'[]'::jsonb) AS repo_members`;
 

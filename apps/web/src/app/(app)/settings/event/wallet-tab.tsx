@@ -105,7 +105,7 @@ function PassFrontFieldsEditor({
             </div>
             {shown && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
+                <div className="space-y-(--space-related)">
                   <Label
                     htmlFor={`pass-label-${key}`}
                     className="text-muted-foreground text-xs font-normal"
@@ -120,7 +120,7 @@ function PassFrontFieldsEditor({
                 </div>
                 {key === "passType" && (
                   <>
-                    <div className="space-y-1.5">
+                    <div className="space-y-(--space-related)">
                       <Label
                         htmlFor="pass-label-ticketValue"
                         className="text-muted-foreground text-xs font-normal"
@@ -133,7 +133,7 @@ function PassFrontFieldsEditor({
                         onChange={(event) => setLabel("ticketValue", event.target.value)}
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-(--space-related)">
                       <Label
                         htmlFor="pass-label-badgeValue"
                         className="text-muted-foreground text-xs font-normal"
@@ -174,7 +174,7 @@ function BuiltinBackFieldRow({
   const id = useId();
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <Label htmlFor={id}>{title}</Label>
         <Input id={id} value={caption} onChange={(event) => onCaptionChange(event.target.value)} />
       </div>
@@ -216,7 +216,7 @@ function CustomFieldBuilder({
           key={index}
           className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
         >
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`${id}-label-${index}`}>{t("backFieldLabelPlaceholder")}</Label>
             <Input
               id={`${id}-label-${index}`}
@@ -225,7 +225,7 @@ function CustomFieldBuilder({
               onChange={(event) => update(index, { label: event.target.value })}
             />
           </div>
-          <div className="col-start-1 space-y-1.5 sm:col-start-auto">
+          <div className="col-start-1 space-y-(--space-related) sm:col-start-auto">
             <Label htmlFor={`${id}-value-${index}`}>{t("backFieldValuePlaceholder")}</Label>
             <Input
               id={`${id}-value-${index}`}
@@ -313,7 +313,7 @@ function PassPreview({
           <p className="text-muted-foreground mb-2 text-xs font-medium">
             {t("passFrontFieldsLabel")}
           </p>
-          <dl className="space-y-1.5">
+          <dl className="space-y-(--space-related)">
             {visibleFronts.map(({ key, titleKey }) => (
               <div
                 key={key}
@@ -332,7 +332,7 @@ function PassPreview({
           <p className="text-muted-foreground mb-2 text-xs font-medium">
             {t("passBackBuiltinLabel")}
           </p>
-          <dl className="space-y-1.5">
+          <dl className="space-y-(--space-related)">
             {builtinBack.map((f) => (
               <div
                 key={f.caption}

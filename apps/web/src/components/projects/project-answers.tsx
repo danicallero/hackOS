@@ -42,7 +42,7 @@ export function ProjectAnswers({
   });
   if (!visible.length && (description || !project.description)) return null;
   return (
-    <div className="min-w-0 space-y-8">
+    <div className="min-w-0 space-y-(--page-section-gap)">
       {!description && project.description && (
         <div className="min-w-0 space-y-2">
           {descriptionLabel && (
@@ -57,7 +57,9 @@ export function ProjectAnswers({
         <section
           key={group.section?.key ?? index}
           className={
-            index > 0 ? "min-w-0 space-y-5 border-t border-border/60 pt-6" : "min-w-0 space-y-5"
+            index > 0
+              ? "min-w-0 space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap)"
+              : "min-w-0 space-y-(--page-section-gap)"
           }
         >
           {group.section && (
@@ -71,7 +73,7 @@ export function ProjectAnswers({
               className="mb-4 block text-sm text-muted-foreground"
             />
           )}
-          <dl className="space-y-6">
+          <dl className="space-y-(--page-section-gap)">
             {group.fields.map((field) => {
               const value = project.responses[field.key];
               const label = field.label[language] || field.label.en;

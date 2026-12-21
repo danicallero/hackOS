@@ -146,7 +146,7 @@ export default function QueueDetailPage() {
 
   if (status === "error" || !queue) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         <BackLink href="/queue?tab=queues" label={t("judgingQueues")} />
         <EmptyState art="warning" title={t("queueNotFound")} />
       </div>
@@ -305,7 +305,7 @@ export default function QueueDetailPage() {
         meta={queue.group.enterprise_name}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
         <PageSection prominent title={t("queueTeams")}>
           {queue.entries.length > 0 && (
             <SearchField
@@ -470,7 +470,7 @@ export default function QueueDetailPage() {
           )}
         </PageSection>
 
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <PageSection prominent title={t("queueName")}>
             <div className="space-y-2">
               <Label htmlFor="queue-name" className="sr-only">

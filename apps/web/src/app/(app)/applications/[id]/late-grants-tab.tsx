@@ -216,7 +216,7 @@ export function LateGrantsTab({ id }: { id: number }) {
         rowName={(row) => [row.name, row.surname].filter(Boolean).join(" ") || row.email}
         rowActions={rowActions}
         renderMobileRow={(row) => (
-          <div className="flex items-start justify-between gap-2.5 px-2 py-3">
+          <div className="flex items-start justify-between gap-3 px-2 py-3">
             <div className="min-w-0 space-y-1">
               {columns.map((column) => (
                 <div key={column.id} className="wrap-anywhere text-sm">

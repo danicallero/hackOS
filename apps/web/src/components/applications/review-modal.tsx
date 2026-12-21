@@ -54,6 +54,8 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
@@ -785,6 +787,24 @@ export function ReviewModal({
                   <LinkIcon aria-hidden="true" />
                   {t("copyResponseLink")}
                 </DropdownMenuItem>
+                {showEditAction && !editing && (
+                  <DropdownMenuItem onSelect={startEdit}>
+                    <PencilIcon aria-hidden="true" />
+                    {t("editAnswers")}
+                  </DropdownMenuItem>
+                )}
+                {showExportAction && (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void exportAnswers(response, answerFields, answerValues, lang, t)
+                    }
+                  >
+                    <DownloadSimpleIcon aria-hidden="true" />
+                    {t("exportAnswers")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("viewMenuLabel")}</DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={viewAll || editing}
                   disabled={editing}
@@ -802,25 +822,9 @@ export function ReviewModal({
                   onSaveStandard={canManage ? saveStandardView : undefined}
                   savingStandard={savingStandardView}
                 />
-                {showEditAction && !editing && (
-                  <DropdownMenuItem onSelect={startEdit}>
-                    <PencilIcon aria-hidden="true" />
-                    {t("editAnswers")}
-                  </DropdownMenuItem>
-                )}
-                {showExportAction && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void exportAnswers(response, answerFields, answerValues, lang, t)
-                    }
-                  >
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("exportAnswers")}
-                  </DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:hidden">
+            <div className="ms-auto flex shrink-0 items-center gap-(--space-related) sm:hidden">
               <ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />
             </div>
           </div>
@@ -872,7 +876,7 @@ export function ReviewModal({
               <PreviousRejections rejections={response.previous_rejections ?? []} />
 
               {files.length > 0 && (
-                <div className="grid gap-6 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                <div className="grid gap-(--page-section-gap) 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                   <section
                     className={cn(
                       "hidden min-w-0 space-y-4 lg:block lg:max-h-[68vh] lg:overflow-y-auto lg:pr-1",

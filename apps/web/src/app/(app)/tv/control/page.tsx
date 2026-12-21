@@ -2,9 +2,11 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
+import { IconButton } from "@/components/common/icon-button";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -20,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useEventSource } from "@/hooks/use-event-source";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { isLanguage, languageName, useLocale } from "@/lib/i18n";
@@ -112,6 +115,7 @@ export default function TvControlPage() {
 
   // Authenticated TV stream keeps every operator's control page in sync. The
   // public wall gets the same invalidation through its payload-free mirror.
+  const isMobile = useIsMobile();
   const { connected, hasConnected } = useEventSource(domainScope(SSE_TOPICS.TV), {
     events: [EVENTS.TV_MODE_CHANGED, EVENTS.TV_CONFIG_CHANGED],
     onEvent: () => {
@@ -180,35 +184,31 @@ export default function TvControlPage() {
 
   const broadcastLabel = current && MODES.find((item) => item.value === current.mode)?.label;
 
+  const showOnTvs = (
+    <SubmitButton pending={busy} onClick={requestBroadcast}>
+      {t("showOnTvs")}
+    </SubmitButton>
+  );
+
   return (
     <PageLayout width="workspace">
       <PageHeader
         title={t("tvControl")}
-        primaryAction={
-          <SubmitButton pending={busy} onClick={requestBroadcast}>
-            {t("showOnTvs")}
-          </SubmitButton>
-        }
+        primaryAction={!isMobile && showOnTvs}
+        mobileAction={isMobile && showOnTvs}
         secondaryActions={
-          <>
-            <Button variant="outline" asChild>
-              <a href="/tv" target="_blank" rel="noreferrer">
-                {t("openTvDisplay")}
-              </a>
+          isManuallySelected && (
+            <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
+              {t("resetTvDisplay")}
             </Button>
-            {isManuallySelected && (
-              <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
-                {t("resetTvDisplay")}
-              </Button>
-            )}
-          </>
+          )
         }
       />
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-(--page-section-gap)">
         <LiveBar className="flex-wrap" connected={connected} hasConnected={hasConnected}>
           {current && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
               <span className="text-muted-foreground">
                 {t(isManuallySelected ? "sourceManual" : "sourceDefault")}
@@ -227,7 +227,7 @@ export default function TvControlPage() {
           )}
         </LiveBar>
 
-        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[320px_minmax(0,1fr)]">
           <Lane>
             <LaneSection title={t("displayMode")}>
               <RadioGroup
@@ -278,7 +278,16 @@ export default function TvControlPage() {
           </Lane>
 
           <Lane className="max-lg:order-first">
-            <LaneSection title={t("currentBroadcast")}>
+            <LaneSection
+              title={t("currentBroadcast")}
+              action={
+                <IconButton asChild variant="ghost" size="icon-xs" label={t("openTvDisplay")}>
+                  <a href="/tv" target="_blank" rel="noreferrer">
+                    <EyeIcon aria-hidden="true" />
+                  </a>
+                </IconButton>
+              }
+            >
               <div className="pt-3">
                 {loadError && !current ? (
                   <ContextualError message={loadError} onRetry={() => void load()} />
@@ -298,7 +307,7 @@ export default function TvControlPage() {
             {/* "live" is only a placeholder until the stored mode arrives, so its settings wait for it (H72). */}
             {current !== null && mode === "live" && (
               <LaneSection title={t("modeLive")}>
-                <div className="grid gap-6 pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid gap-(--page-section-gap) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <LiveSettings value={liveConfig} onChange={setLiveConfig} />
                   <div className="xl:pt-3">
                     <LiveModePreview config={liveConfig} />

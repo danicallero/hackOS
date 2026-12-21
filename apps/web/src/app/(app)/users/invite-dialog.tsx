@@ -274,7 +274,7 @@ export function InviteUserDialog({
           )}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           {!sponsorOnly && (
             <fieldset className="grid min-w-0 grid-cols-2 gap-2" aria-label={t("inviteUser")}>
               <Button

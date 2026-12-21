@@ -28,7 +28,7 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
   const { t } = useLocale();
   if (links.length === 0) return null;
   return (
-    <ul aria-label={t("publicProfileLinks")} className={cn("space-y-1.5", className)}>
+    <ul aria-label={t("publicProfileLinks")} className={cn("space-y-(--space-related)", className)}>
       {links.map((link) => {
         const Icon = SOCIAL_ICON[link.kind];
         return (

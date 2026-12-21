@@ -34,6 +34,7 @@ const INTERNAL: Record<string, string> = {
   HomeSectionHeader: "session-bound section header; documented as UnderlineNav",
   ProjectsSectionHeader: "session-bound section header; documented as UnderlineNav",
   HelpDeskSectionHeader: "session-bound section header; documented as UnderlineNav",
+  SortMenu: "narrow-list sort control of DataTable; shown through DataTable",
   ComboboxShell: "popover frame of the pickers; shown through TimezonePicker and MultiSelect",
   ComboboxTrigger: "trigger slot of ComboboxShell; shown through TimezonePicker",
   ComboboxAnchor: "anchor slot of ComboboxShell; shown through MultiSelect",

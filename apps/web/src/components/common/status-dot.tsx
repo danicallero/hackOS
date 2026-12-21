@@ -39,7 +39,7 @@ export function StatusDot({
     <span
       data-tone={tone}
       className={cn(
-        "inline-flex items-center gap-1.5 text-sm whitespace-nowrap",
+        "inline-flex items-center gap-(--space-related) text-sm whitespace-nowrap",
         quiet ? "text-muted-foreground" : "text-foreground",
         className,
       )}

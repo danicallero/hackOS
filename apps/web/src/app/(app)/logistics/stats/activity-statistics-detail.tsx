@@ -79,9 +79,9 @@ export function ActivityStatisticsDetail({
         </StatusBadge>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         <p className="text-sm text-muted-foreground">{t("presentNowEstimatedWarning")}</p>
-        <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+        <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-2">
           <StatsSection title={t("currentPresenceCoverage")} data={coverage} rows={coverage} />
           <StatsSection
             title={t(meal ? "mealServingBreakdown" : "activityScanBreakdown")}

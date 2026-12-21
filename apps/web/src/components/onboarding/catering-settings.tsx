@@ -101,7 +101,7 @@ function SettingsForm({
   const patch = (next: Partial<RsvpSettingsDraft>) => setDraft((d) => ({ ...d, ...next }));
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-(--page-section-gap)">
       <RowGroup>
         <SwitchRow
           id={`${baseId}-enabled`}
@@ -130,7 +130,7 @@ function SettingsForm({
               {t("rsvpCustomize")}
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-5 pt-3">
+          <CollapsibleContent className="space-y-(--page-section-gap) pt-3">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
@@ -215,7 +215,7 @@ function LocalizedFields({
 export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   const { t } = useLocale();
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-1 text-sm sm:grid-cols-4">
       <Count label={t("rsvpYes")} value={counts.attending} />
       <Count label={t("rsvpNo")} value={counts.notAttending} />
       <Count label={t("rsvpUnsure")} value={counts.unsure} />

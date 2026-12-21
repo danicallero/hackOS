@@ -104,7 +104,7 @@ export function DietTiles({
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2 @lg:flex-col @lg:justify-start">
-                  <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                  <span className="flex min-w-0 items-center gap-(--space-related) text-sm">
                     <span className="min-w-0 wrap-anywhere">{label}</span>
                     {pressed && (
                       <CheckIcon aria-hidden="true" weight="bold" className="size-4 shrink-0" />

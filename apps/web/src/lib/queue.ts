@@ -48,6 +48,8 @@ export interface QueueEntry {
     email: string;
     name: string | null;
     surname: string | null;
+    /** Authenticated photo route; null without a photo (H29). */
+    image?: string | null;
   }>;
 }
 

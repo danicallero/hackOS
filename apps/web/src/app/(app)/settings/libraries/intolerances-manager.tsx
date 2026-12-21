@@ -310,7 +310,11 @@ export function IntolerancesManager() {
         }
       >
         <Form {...form}>
-          <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            id={FORM_ID}
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--page-section-gap)"
+          >
             {(["label", "description"] as const).map((field) => (
               <div key={field} className="space-y-3">
                 <p className="type-label">

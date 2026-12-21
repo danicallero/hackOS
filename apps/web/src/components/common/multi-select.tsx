@@ -125,12 +125,12 @@ export function MultiSelect({
               eat half the control and push the trigger (and its placeholder) into
               the middle of the box instead of leaving it left-aligned. */}
             {value.length > 0 && (
-              <span className="pointer-events-none relative z-raised flex min-w-0 flex-wrap gap-1 pr-9">
+              <span className="relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain pr-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {visibleValues.map((v) => (
                   <span
                     key={v}
                     data-slot="multi-select-value"
-                    className="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                    className="bg-secondary text-secondary-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
                   >
                     {labelOf(v)}
                     <IconButton
@@ -145,7 +145,9 @@ export function MultiSelect({
                     </IconButton>
                   </span>
                 ))}
-                {hiddenValueCount > 0 && <CountChip>+{hiddenValueCount}</CountChip>}
+                {hiddenValueCount > 0 && (
+                  <CountChip className="shrink-0">+{hiddenValueCount}</CountChip>
+                )}
               </span>
             )}
             <ComboboxTrigger asChild>

@@ -3,7 +3,7 @@
 // The planner grid (T7, H55): resources against time, shared by the schedule
 // calendar (H47, H70), sponsor talks (H68) and help desk hours (H62).
 
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Dot } from "@/components/common/status-dot";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -168,7 +168,7 @@ export function TimeGrid({
 }: Shared & {
   renderHeader?: (resource: TimeGridResource, index: number) => React.ReactNode;
   scrollerRef?: React.RefObject<HTMLDivElement | null>;
-  /** The minute the viewport opens at, applied again whenever `scrollKey` changes. */
+  /** The minute the viewport opens at, applied once per `scrollKey` and never again while it holds. */
   scrollTo?: number;
   scrollKey?: string;
   /** Rendered inside the viewport, above the grid. */
@@ -188,15 +188,14 @@ export function TimeGrid({
     Array.from({ length: (window.to - window.from) / 30 }, (_, i) => window.from + i * 30),
   );
 
-  const open = useCallback(
-    (minute: number) => {
-      if (scroller.current) scroller.current.scrollTop = axis.offset(minute);
-    },
-    [scroller, axis],
-  );
+  // Read through a ref: an axis is rebuilt on every render, and a refetch must not move a viewport the person has scrolled.
+  const latest = useRef({ axis, scrollTo });
+  latest.current = { axis, scrollTo };
   useEffect(() => {
-    if (scrollKey !== undefined && scrollTo !== undefined) open(scrollTo);
-  }, [scrollKey, scrollTo, open]);
+    const { axis: current, scrollTo: minute } = latest.current;
+    if (scrollKey !== undefined && minute !== undefined && scroller.current)
+      scroller.current.scrollTop = current.offset(minute);
+  }, [scrollKey, scroller]);
 
   useEffect(() => {
     const element = scroller.current;
@@ -369,7 +368,7 @@ export function TimeGridRows({
         return (
           <section
             key={resource.key}
-            className="grid min-w-0 items-center gap-x-6 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+            className="grid min-w-0 items-center gap-x-(--page-section-gap) gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
           >
             <div className="flex items-center justify-between gap-2">{resource.label}</div>
             <div className="min-w-0 space-y-1">

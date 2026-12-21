@@ -224,7 +224,7 @@ export function DuplicatesTab({
     : null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       <section className="space-y-3">
         <h2 className="type-subheading">{t("duplicateCandidatesHeading")}</h2>
         <DataTable
@@ -470,10 +470,10 @@ function CompareModal({
         </div>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-(--page-section-gap)">
         <div className="grid gap-3 sm:grid-cols-2">
           {pair.map((response) => (
-            <div key={response.id} className="min-w-0 space-y-1.5">
+            <div key={response.id} className="min-w-0 space-y-(--space-related)">
               <Person response={response} t={t} />
               <StatusBadge tone={applicationStatusTone(response.status)}>
                 {applicationStatusLabel(response.status, t)}

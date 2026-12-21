@@ -15,6 +15,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Lane, LaneSection } from "@/components/common/live-bar";
 import { Modal } from "@/components/common/modal";
@@ -499,7 +500,7 @@ function QueueList({
     <LaneSection {...anchor} title={title} count={count} action={action}>
       {above}
       {entries.length === 0 ? (
-        <p className="text-muted-foreground py-3 text-sm">{t("judgingNoTeams")}</p>
+        <EmptyState inline art={numbered ? "list" : "hand"} title={t("judgingNoTeams")} />
       ) : (
         <ul className="divide-y divide-border/60">
           {entries.map((entry, index) => {

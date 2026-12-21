@@ -51,7 +51,7 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
             key={step.label}
             aria-current={current ? "step" : undefined}
             className={cn(
-              "relative flex min-w-0 flex-col items-center gap-1.5 text-center text-xs sm:text-sm",
+              "relative flex min-w-0 flex-col items-center gap-(--space-related) text-center text-xs sm:text-sm",
               index > 0 &&
                 "before:absolute before:top-3 before:right-1/2 before:h-px before:w-full before:bg-border",
               index > 0 && index <= currentStep && "before:bg-primary",
@@ -133,7 +133,7 @@ export function ApplicationAnswers({
     .filter((group) => group.fields.length > 0);
   if (groups.length === 0) return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {groups.map((group, i) => (
         <div key={group.section?.key ?? `ungrouped-${i}`} className="min-w-0 space-y-1">
           {group.section && (
@@ -141,7 +141,7 @@ export function ApplicationAnswers({
               {pickText(group.section.title, language)}
             </h3>
           )}
-          <dl className="grid gap-x-10 lg:grid-cols-2">
+          <dl className="grid gap-x-(--page-section-gap) lg:grid-cols-2">
             {group.fields.map((field) => (
               <div key={field.key} className="border-border/60 min-w-0 space-y-0.5 border-b py-2.5">
                 <dt className="text-meta leading-5 text-muted-foreground text-pretty">

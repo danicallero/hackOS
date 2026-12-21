@@ -290,7 +290,7 @@ export function AppSidebar() {
                 asChild
                 size="lg"
                 tooltip="hackOS"
-                className="flex-1 gap-2.5 px-1 hover:bg-transparent"
+                className="flex-1 gap-3 px-1 hover:bg-transparent"
               >
                 <Link
                   href="/event"

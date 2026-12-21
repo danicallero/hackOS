@@ -233,6 +233,7 @@ export function RequestTable({
   // H65: the inbox lists open requests in queue order, oldest first.
   return (
     <SplitView
+      ruled={false}
       label={t("helpDeskAllRequests")}
       storageKey={`help-desk-${audience}`}
       items={rows}
@@ -383,7 +384,7 @@ export function RequestDetail({
     },
   ];
   return (
-    <article className="space-y-6">
+    <article className="space-y-(--page-section-gap)">
       <div className="space-y-3">
         <RequestStatus request={request} />
         <p className="whitespace-pre-line wrap-anywhere text-pretty">{request.description}</p>

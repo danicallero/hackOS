@@ -36,7 +36,7 @@ export function LiveBar({
       {...props}
       data-slot="live-bar"
       className={cn(
-        "bg-shell sticky top-0 z-sticky flex min-h-14 items-center sm:flex-wrap gap-x-5 gap-y-2 border-b py-2",
+        "bg-shell sticky top-0 z-sticky flex min-h-14 items-center sm:flex-wrap gap-x-(--page-section-gap) gap-y-2 border-b py-2",
         className,
       )}
     >
@@ -63,7 +63,7 @@ export function ConnectionIndicator({
       role="status"
       title={t(connected ? "live" : "liveReconnecting")}
       data-connected={connected}
-      className="text-muted-foreground inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap"
+      className="text-muted-foreground inline-flex shrink-0 items-center gap-(--space-related) text-sm whitespace-nowrap"
     >
       <span
         aria-hidden="true"
@@ -80,7 +80,11 @@ export function ConnectionIndicator({
  */
 export function Lane({ children, className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div {...props} data-slot="lane" className={cn("flex min-h-0 flex-col gap-6", className)}>
+    <div
+      {...props}
+      data-slot="lane"
+      className={cn("flex min-h-0 flex-col gap-(--page-section-gap)", className)}
+    >
       {children}
     </div>
   );

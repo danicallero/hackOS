@@ -114,7 +114,7 @@ function IssueForm({
       </div>
     );
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-5">
+    <form onSubmit={(event) => void submit(event)} className="space-y-(--page-section-gap)">
       {error && <ContextualError message={error} />}{" "}
       {Boolean(types.error) && (
         <ContextualError
@@ -122,7 +122,7 @@ function IssueForm({
           onRetry={types.reload}
         />
       )}
-      <fieldset disabled={pending} className="space-y-5">
+      <fieldset disabled={pending} className="space-y-(--page-section-gap)">
         <div className="space-y-2">
           <Label htmlFor="issue-certificate-type">{t("certificateType")}</Label>
           <EntityCombobox

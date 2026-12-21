@@ -516,9 +516,9 @@ export function ResponsesTab({
                   type="button"
                   aria-label={t("decisionWaves")}
                   disabled={waveBusy}
-                  className="inline-flex h-control items-center gap-1.5 rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                  className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 >
-                  <span className="inline-flex h-full items-center gap-1.5 rounded-control bg-background px-2 text-foreground shadow-floating">
+                  <span className="inline-flex h-full items-center gap-(--space-related) rounded-control bg-background px-2 text-foreground shadow-floating">
                     {/* Every wave's label stacked invisibly keeps the width fixed. */}
                     <span className="inline-grid">
                       {waves.map((number) => (
@@ -1135,7 +1135,7 @@ export function ResponsesTab({
       )}
       <DataTable
         renderMobileRow={(row) => (
-          <div className="flex min-w-0 items-start gap-2.5 px-2 py-3">
+          <div className="flex min-w-0 items-start gap-3 px-2 py-3">
             {canDecide && (
               <Checkbox
                 className="mt-1"
@@ -1151,7 +1151,7 @@ export function ResponsesTab({
                 }
               />
             )}
-            <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-(--space-related)">
               <PlainButton
                 type="button"
                 onClick={() => setSelectedId(row.id)}

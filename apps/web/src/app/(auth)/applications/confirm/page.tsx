@@ -291,7 +291,7 @@ function ConfirmInner() {
           </div>
         )
       }
-      contentClassName="space-y-6"
+      contentClassName="space-y-(--page-section-gap)"
     >
       {sessionNotice === "other_account" && (
         <Alert>
@@ -304,7 +304,7 @@ function ConfirmInner() {
       )}
       {sessionError && <ContextualError message={t("confirmSignOutFailed")} />}
       {result?.ticket_token && (
-        <div className="grid items-center gap-8 sm:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="grid items-center gap-(--page-section-gap) sm:grid-cols-[minmax(0,1fr)_240px]">
           <section className="space-y-4">
             <div className="space-y-2">
               <h2 className="type-section-title text-balance">{t("walletAddTicket")}</h2>
@@ -331,7 +331,7 @@ function ConfirmInner() {
         </div>
       )}
       {/* H15: confirming is the moment to start onboarding; a sample of the card they'd share is the hook. */}
-      <section className="grid items-center gap-6 border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <section className="grid items-center gap-(--page-section-gap) border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-3">
           <h2 className="type-section-title text-balance">{t("confirmOnboardingTitle")}</h2>
           <Button

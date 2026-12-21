@@ -34,7 +34,7 @@ export function TopicSections({
 }) {
   const { t } = useLocale();
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {PHASE_TOPICS[phase].map((topic) => (
         <PageSection key={topic.value} anchor={topic.value} title={t(topic.label)}>
           {topics[topic.value]}

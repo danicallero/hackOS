@@ -9,6 +9,7 @@ import { SponsorProgramme } from "./sponsor-programme";
 const slotsApi = vi.hoisted(() => ({ assignAsStaff: vi.fn(), assignmentOptions: vi.fn() }));
 const session = vi.hoisted(() => ({ held: ["schedule:manage"] }));
 
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({
   useMe: () => null,
   useSessionContext: () => ({

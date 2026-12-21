@@ -328,7 +328,7 @@ export function BeforePanels({
   };
 
   return (
-    <div className="@container space-y-5">
+    <div className="@container space-y-(--page-section-gap)">
       <FunnelKpis stats={stats} loading={loading} error={error} onRetry={onRetry} />
       {editMode && (
         <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-surface border p-3">

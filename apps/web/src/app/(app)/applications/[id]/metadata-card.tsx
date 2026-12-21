@@ -324,7 +324,7 @@ export function MetadataCard({
             </div>
 
             <div hidden={section !== "logistics"}>
-              <div className="space-y-6">
+              <div className="space-y-(--page-section-gap)">
                 <div className="space-y-3">
                   <FormField
                     control={rhf.control}

@@ -164,7 +164,7 @@ export default function ApplicationsPage() {
             return (
               <Link
                 href={`/applications/${form.id}`}
-                className="button-interaction block min-w-0 space-y-1.5 rounded-control px-2 py-3"
+                className="button-interaction block min-w-0 space-y-(--space-related) rounded-control px-2 py-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="font-semibold wrap-anywhere">{form.name}</span>

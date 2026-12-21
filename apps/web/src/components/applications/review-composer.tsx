@@ -60,7 +60,7 @@ function ReviewComposerFields({
   const notesId = useId();
   return (
     <>
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <Label className="text-muted-foreground text-xs">{t("scoreRangeLabel")}</Label>
         <ScaleButtons
           value={myScore}
@@ -71,7 +71,7 @@ function ReviewComposerFields({
           className="flex-wrap gap-1 overflow-visible"
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={notesId} className="text-muted-foreground text-xs">
             {t("notesLabel")}

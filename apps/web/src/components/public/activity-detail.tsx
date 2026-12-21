@@ -74,7 +74,7 @@ export function ActivityDetail({
     .filter(Boolean)
     .join(", ");
   return (
-    <div className="space-y-5 text-sm">
+    <div className="space-y-(--page-section-gap) text-sm">
       <div className="space-y-2">
         <ActivityStatus item={item} />
         {item.type && (

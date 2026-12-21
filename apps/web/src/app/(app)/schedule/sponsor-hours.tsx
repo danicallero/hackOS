@@ -49,11 +49,14 @@ export function SponsorHours({
   references,
   busy,
   look,
+  companyKey,
 }: {
   slots: SponsorSlot[];
   references: SponsorReference[];
   busy: boolean;
   look: (slot: SponsorSlot) => HourLook;
+  /** Opens the grid at this company's hour once per company, not on every refetch; without it the grid opens at the top. */
+  companyKey?: string;
 }) {
   const zone = useEventTimeZone();
   const days = calendarDays(slots, [], "", zone);
@@ -66,8 +69,12 @@ export function SponsorHours({
   // T7: one grid for every day of talks; hours with no talk on any day fold away.
   const axis = timeAxis(timeWindows(rows.flat(), { pad: 0, minGap: 120 }), HOUR_PX);
 
+  const opensAt = openingMinute(rows, look);
+
   return (
     <TimeGrid
+      scrollKey={companyKey}
+      scrollTo={companyKey === undefined ? undefined : opensAt}
       resources={days.map((day) => ({
         key: day,
         label: scheduleDayLabel(dayInstant(day, zone), language, zone),
@@ -98,6 +105,24 @@ export function SponsorHours({
       }}
     />
   );
+}
+
+/**
+ * Where the grid opens: the company's first booked hour, else the first it could book,
+ * with the hour before it in view for context. Undefined leaves the grid at the top.
+ */
+export function openingMinute(
+  rows: { item: Entry; start: number }[][],
+  look: (slot: SponsorSlot) => HourLook,
+): number | undefined {
+  const starts = (state: HourLook["state"]) =>
+    rows.flatMap((row) =>
+      row
+        .filter(({ item }) => isSlot(item) && look(item).state === state)
+        .map(({ start }) => start),
+    );
+  const [first] = [...starts("filled"), ...starts("free")];
+  return first === undefined ? undefined : Math.max(0, first - 60);
 }
 
 /** Lines of text a block of that many minutes holds at the calendar's scale. */

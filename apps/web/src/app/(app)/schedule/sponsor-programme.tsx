@@ -14,6 +14,7 @@ import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/comm
 import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -67,21 +68,22 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { open: assignOpen, value: assigned, key: assignKey } = useOverlayPresence(assigning);
   const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
   const instructions = useScheduleInstructions(canInstruct);
+  const isMobile = useIsMobile();
 
+  const settings = instructions.settings && (
+    <SponsorPageSettings
+      page="schedule"
+      settings={instructions.settings}
+      canManage={canInstruct}
+      onChange={instructions.refetch}
+    />
+  );
   const header = (
     <PageHeader
       title={t("workspaceProgramme")}
       nav={nav}
-      secondaryActions={
-        instructions.settings && (
-          <SponsorPageSettings
-            page="schedule"
-            settings={instructions.settings}
-            canManage={canInstruct}
-            onChange={instructions.refetch}
-          />
-        )
-      }
+      secondaryActions={!isMobile && settings}
+      mobileAction={isMobile && settings}
     />
   );
 
@@ -130,7 +132,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   return (
     <>
       {header}
-      <div className="min-w-0 space-y-10">
+      <div className="min-w-0 space-y-(--page-section-gap)">
         {instructions.notice}
         {data.slots.length === 0 ? (
           <EmptyState art="clock" title={t("sponsorNoHours")} />

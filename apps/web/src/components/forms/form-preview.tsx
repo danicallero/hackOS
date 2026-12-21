@@ -77,7 +77,7 @@ function FormPreviewPanel({
   const { t } = useLocale();
   const groups = groupApplicationFields(fields, sections);
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {groups.map((group, i) => (
         <div key={group.section?.key ?? `ungrouped-${i}`} className="space-y-3">
           {group.section && (
@@ -134,7 +134,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   }
   if (f.kind === "select" || f.kind === "multiselect") {
     return (
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-(--space-related)">
         {opts.length === 0 ? (
           <EmptyState art="list" inline title={t("noOptionsDefined")} />
         ) : (
@@ -191,7 +191,7 @@ export function FieldPreviewRow({ field: f, locale }: { field: TemplateField; lo
   const fieldId = `preview-${f.key}`;
   const isChoice = f.kind === "select" || f.kind === "multiselect";
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-(--space-related)">
       {isChoice ? (
         <p className="type-label">
           {label}

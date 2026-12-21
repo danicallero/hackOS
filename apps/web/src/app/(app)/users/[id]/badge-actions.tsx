@@ -1,6 +1,8 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Modal } from "@/components/common/modal";
@@ -116,9 +118,13 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
     primary: accredited ? null : <Button onClick={() => open("save")}>{saveLabel}</Button>,
     menuItems: accredited ? (
       <>
-        <DropdownMenuItem onSelect={() => open("save")}>{saveLabel}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => open("save")}>
+          <IdentificationBadgeIcon aria-hidden="true" />
+          {saveLabel}
+        </DropdownMenuItem>
         {person.currentBadge && (
           <DropdownMenuItem variant="destructive" onSelect={() => open("remove")}>
+            <ProhibitIcon aria-hidden="true" />
             {t("removeBadge")}
           </DropdownMenuItem>
         )}

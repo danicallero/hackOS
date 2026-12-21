@@ -189,7 +189,7 @@ export function SponsorScheduleTab({
   const booked = shownTalk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
-    <div ref={top} className="space-y-8">
+    <div ref={top} className="space-y-(--page-section-gap)">
       {instructions.notice}
       {talks.length > 0 && (
         <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
@@ -243,7 +243,13 @@ export function SponsorScheduleTab({
             </span>
           }
         >
-          <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
+          <SponsorHours
+            companyKey={String(enterpriseId)}
+            slots={slots}
+            references={data.references}
+            busy={busy}
+            look={hourLook}
+          />
         </PageSection>
       )}
 

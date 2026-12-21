@@ -97,7 +97,7 @@ export function ClaimLimitDialog({ open, onClose }: { open: boolean; onClose: ()
         {companies.length > 0 && (
           <div className="space-y-2">
             <p className="type-label">{t("slotClaimLimitByCompany")}</p>
-            <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+            <ul className="max-h-64 space-y-(--space-related) overflow-y-auto">
               {companies.map((company) => (
                 <li key={company.id} className="flex items-center justify-between gap-3">
                   <Label

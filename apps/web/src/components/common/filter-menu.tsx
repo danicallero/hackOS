@@ -9,6 +9,7 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
+import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -114,7 +115,15 @@ export function FilterMenu({
   }
 
   return (
-    <div className={cn("flex min-w-0 items-center gap-2", !scrollChips && "flex-wrap", className)}>
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-2",
+        !scrollChips && "flex-wrap",
+        // On a phone the trigger sits beside the search and the chips take their own row below.
+        isMobile && "contents",
+        className,
+      )}
+    >
       <DropdownMenu
         open={open}
         onOpenChange={(next) => {
@@ -123,11 +132,30 @@ export function FilterMenu({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">
-            <FunnelIcon aria-hidden="true" />
-            {t("filtersLabel")}
-            {activeCount > 0 && <CountChip>{activeCount}</CountChip>}
-          </Button>
+          {isMobile ? (
+            <IconButton
+              ref={triggerRef}
+              label={activeCount > 0 ? `${t("filtersLabel")}: ${activeCount}` : t("filtersLabel")}
+              variant="outline"
+              className="relative shrink-0"
+            >
+              <FunnelIcon aria-hidden="true" />
+              {activeCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums"
+                >
+                  {activeCount}
+                </span>
+              )}
+            </IconButton>
+          ) : (
+            <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">
+              <FunnelIcon aria-hidden="true" />
+              {t("filtersLabel")}
+              {activeCount > 0 && <CountChip>{activeCount}</CountChip>}
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
@@ -218,7 +246,9 @@ export function FilterMenu({
           className={
             scrollChips
               ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
-              : "contents"
+              : isMobile
+                ? "order-last flex basis-full flex-wrap items-center gap-2"
+                : "contents"
           }
         >
           {active.flatMap((filter) =>

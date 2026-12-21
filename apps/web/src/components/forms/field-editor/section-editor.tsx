@@ -114,7 +114,7 @@ export function SectionEditor({
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`section-${uid}-${loc}`}>
                   {t("sectionTitleLabel")} ({loc.toUpperCase()})
                 </Label>
@@ -128,7 +128,7 @@ export function SectionEditor({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`section-desc-${uid}-${loc}`}>
                   {t("sectionDescriptionLabel")} ({loc.toUpperCase()})
                 </Label>
@@ -140,7 +140,7 @@ export function SectionEditor({
               </div>
             ))}
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`section-key-${uid}`}>{t("fieldKeyLabel")}</Label>
             <Input
               id={`section-key-${uid}`}

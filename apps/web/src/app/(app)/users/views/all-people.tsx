@@ -24,7 +24,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -298,10 +297,10 @@ function UserMobileRow({
   return (
     <Link
       href={`/users/${user.id}`}
-      className="focus-visible:ring-ring flex min-w-0 items-start gap-2.5 px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className="focus-visible:ring-ring flex min-w-0 items-start gap-3 px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <UserPhotoSlot user={user} className="mt-0.5 size-9" />
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-(--space-related)">
         <div className="flex min-w-0 flex-wrap items-start gap-2">
           <span className="min-w-0 flex-1 wrap-anywhere font-semibold">{name}</span>
           {user.isTestAccount && (
@@ -589,7 +588,6 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>{t("visibleFields")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
                   {availableColumnOptions.map((id) => (
                     <DropdownMenuCheckboxItem
                       key={id}

@@ -259,7 +259,7 @@ export function ColumnConfigPopover({
               return (
                 <SortableItem key={id} id={id}>
                   {(drag) => (
-                    <div className="flex items-center gap-1.5 rounded-control px-1 py-1">
+                    <div className="flex items-center gap-(--space-related) rounded-control px-1 py-1">
                       <DragHandle
                         attributes={drag.attributes}
                         listeners={drag.listeners}

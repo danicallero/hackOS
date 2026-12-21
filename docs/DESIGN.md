@@ -82,7 +82,7 @@ Each row: value → intent → boundary.
 
 | Token group | Value | Intent & boundary |
 | --- | --- | --- |
-| Spacing scale | 4, 8, 12, 16, 24, 32, 48 px | 8px between tightly related controls, 16px within a section, 24px between sections. Never off-grid values. |
+| Spacing scale | 4, 8, 12, 16, 24, 32, 48 px | Layout gaps are tokens: `--space-related` (8px) between tightly related controls, `--space-within-section` (16px) inside a section, `--page-section-gap` (16px, `surfaces.css`) between sections and blocks. `PageLayout`, `RecordLayout` and `SectionNavigation` own the stack, so pages add no `space-y-*` of their own. Raw `space-y-`/`gap-` 5, 6, 8, 10, 12, 1.5, 2.5 and arbitrary values are rejected by `pnpm check:patterns`; component-internal rhythm (icon and label, a title and its meta line) may use `gap-1/2/3/4`, `space-y-1/2/3/4`. Never off-grid values. |
 | Accent | one interactive accent | CTAs and active states only. Never decorative, never a background wash. One per view. |
 | Error recovery | Brand blue, ink and red | The full-page error uses brand red for the status code on brand blue in both themes. Do not reuse it for regular warnings or inline errors. |
 | Status colors | via `tones.ts` | Reserved for actual state (queue, decision, sync). Never used to make neutral UI "more colorful". |
@@ -724,8 +724,11 @@ checked for text contrast in both themes by
 entry there in the same change.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
-clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between
-closely related values/controls use 8 px; independent form groups may use 32 px.
+clearance. Page blocks share the `--page-section-gap` rhythm (16 px, per
+`docs/ui-standard.md` §1): rows and headings carry their own padding, so
+sections are not spaced further apart. Within a block use `--space-within-section`
+(16 px), between closely related values/controls `--space-related` (8 px). Use the
+tokens, never `space-y-6`/`gap-8`-style utilities.
 Align labels/control tracks, not the bottom of helper text: multi-column field
 grids use start alignment (`grid items-start`) so one field's help or error
 never shifts its neighbours' label or input. A single-line control is never

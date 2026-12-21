@@ -221,7 +221,6 @@ export function AttendanceCertificatesTab() {
                       </DropdownMenuItem>
                     </>
                   )}
-                  {canExport && canExportActivities && <DropdownMenuSeparator />}
                   {canExportActivities && (
                     <DropdownMenuItem onSelect={() => setActivityExportOpen(true)}>
                       {t("activityAttendanceExport")}
@@ -289,7 +288,7 @@ export function AttendanceCertificatesTab() {
         {person && (
           // On wide screens each column scrolls on its own, so the documents
           // never wait for the evidence list to reach its end.
-          <div className="grid gap-6 lg:h-[min(70dvh,52rem)] lg:grid-cols-[minmax(0,1fr)_26rem]">
+          <div className="grid gap-(--page-section-gap) lg:h-[min(70dvh,52rem)] lg:grid-cols-[minmax(0,1fr)_26rem]">
             <div className="min-h-0 lg:overflow-y-auto lg:overscroll-contain">
               <CertificateEvidence key={person.userId} userId={person.userId} />
             </div>

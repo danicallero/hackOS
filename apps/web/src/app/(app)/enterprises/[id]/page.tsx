@@ -127,7 +127,7 @@ export default function EnterpriseDetailPage({
       );
     }
     return (
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         {(!embedded || backHref) && (
           <BackLink
             href={backHref ?? "/enterprises"}

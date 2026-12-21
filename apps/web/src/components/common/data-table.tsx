@@ -49,6 +49,65 @@ export interface SortKey {
   dir: "asc" | "desc";
 }
 
+/** Narrow lists have no column headers to click: a square field picker with a direction toggle, for a toolbar (H55). */
+export function SortMenu<T>({
+  columns,
+  sort,
+  onSortChange,
+}: {
+  columns: readonly Column<T>[];
+  sort: readonly SortKey[];
+  onSortChange: (sort: SortKey[]) => void;
+}) {
+  const { t } = useLocale();
+  const current = sort[0] ?? null;
+  const sortable = columns.filter((col) => col.sortValue || col.sortable);
+  if (sortable.length === 0) return null;
+  return (
+    <>
+      <Select
+        value={current?.id ?? DEFAULT_SORT}
+        onValueChange={(id) =>
+          onSortChange(id === DEFAULT_SORT ? [] : [{ id, dir: current?.dir ?? "asc" }])
+        }
+      >
+        <SelectTrigger
+          aria-label={t("sortOrder")}
+          className="size-control shrink-0 justify-center p-0 [&>svg:last-child]:hidden"
+        >
+          <ArrowsDownUpIcon aria-hidden="true" className="text-foreground" />
+        </SelectTrigger>
+        <SelectContent align="end">
+          <SelectItem value={DEFAULT_SORT}>{t("defaultOrder")}</SelectItem>
+          {sortable.map((col) => (
+            <SelectItem key={col.id} value={col.id}>
+              {col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {current && (
+        <IconButton
+          variant="outline"
+          label={t(current.dir === "asc" ? "sortAscending" : "sortDescending")}
+          onClick={() =>
+            onSortChange([
+              { id: current.id, dir: current.dir === "asc" ? "desc" : "asc" },
+              ...sort.slice(1),
+            ])
+          }
+        >
+          {current.dir === "asc" ? (
+            <ArrowUpIcon aria-hidden="true" />
+          ) : (
+            <ArrowDownIcon aria-hidden="true" />
+          )}
+        </IconButton>
+      )}
+    </>
+  );
+}
+
 /**
  * Next sort after activating a column header. A plain click sorts by that
  * column alone (asc → desc → off); Shift+click adds it as a further key, or
@@ -225,6 +284,8 @@ export interface DataTableProps<T> {
   onSelectionChange?: (ids: Set<string>) => void;
   /** Extra ways to select, beside the header checkbox (for example, by score). */
   selectionMenu?: React.ReactNode;
+  /** The page shows `SortMenu` in its own toolbar, so the narrow layout omits its sort row. */
+  externalMobileSort?: boolean;
   /**
    * Opt in to this table's search/sort/page and window scroll position
    * surviving a trip to a detail page and back in browser history.
@@ -505,6 +566,7 @@ export function DataTable<T>({
   selectedIds,
   onSelectionChange,
   selectionMenu,
+  externalMobileSort = false,
   stateKey,
   sort: controlledSort,
   onSortChange,
@@ -958,7 +1020,7 @@ export function DataTable<T>({
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <>
-                {sortableColumns.length > 0 && (
+                {sortableColumns.length > 0 && !externalMobileSort && (
                   // Narrow lists have no column headers to click, so the same
                   // persisted sort is exposed as a field picker + direction.
                   <div className="flex flex-wrap items-center gap-2 border-b pb-2">

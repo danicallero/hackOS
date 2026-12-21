@@ -421,7 +421,11 @@ export function ApplicationExportPanel({
         </>
       }
     >
-      <form id="application-export-form" onSubmit={handleExport} className="space-y-6">
+      <form
+        id="application-export-form"
+        onSubmit={handleExport}
+        className="space-y-(--page-section-gap)"
+      >
         {catalogLoading && <p className="text-muted-foreground text-sm">{t("loading")}</p>}
 
         {catalogError && (
@@ -607,7 +611,7 @@ export function ApplicationExportPanel({
                   </Button>
                 </div>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <Label htmlFor="application-export-field-search">
                   {t("applicationExportFieldSearch")}
                 </Label>
