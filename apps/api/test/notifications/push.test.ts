@@ -13,7 +13,7 @@ import { notify } from "../../src/modules/notifications/service.js";
 import { createUser } from "../helpers.js";
 import { enqueueOutbox, getOutboxRow, resetNotificationsState } from "./notif-helpers.js";
 
-/** Expo Push channel (H51, H55) — always via stubbed fetch, never live. */
+/** H51, H55: always stubbed fetch. */
 
 beforeEach(async () => {
   await resetNotificationsState();
@@ -33,7 +33,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** The delayed receipt jobs the drain scheduled. */
 async function receiptJobs() {
   const { getQueue } = await import("../../src/lib/queues.js");
   return getQueue(PUSH_RECEIPTS_QUEUE).getJobs(["delayed"]);
@@ -330,7 +329,7 @@ describe("push channel", () => {
     // may contain token/request data.
     expect(row.last_error).toContain("MessageRateExceeded");
     expect(row.last_error).not.toContain("rate limited");
-    // token kept — only DeviceNotRegistered removes it
+    // Only DeviceNotRegistered removes a token.
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM push_tokens`);
     expect(rows[0].n).toBe(1);
   });

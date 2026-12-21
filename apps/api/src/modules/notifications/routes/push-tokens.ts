@@ -13,14 +13,8 @@ function pushTokenHint(token: string): string {
 }
 
 /**
- * H4/H51/H55: mobile app registers its Expo push token here so operational
- * queue-call notices (non-optional per H51) and other push notifications can
- * reach the device. `token` is globally unique (push_tokens.token) — the same
- * physical device re-registering under a different signed-in account (shared
- * device, account switch) reassigns the row to the new owner rather than
- * erroring, matching the natural single-owner-per-device reality of a phone.
- * Uninstalled tokens are removed on DeviceNotRegistered, from the send ticket
- * (notifications/channels/push.ts) or the delayed receipt (push-receipts.ts).
+ * H4/H51/H55: `token` is unique, so a device re-registering under another account moves to it.
+ * Uninstalled tokens are removed on DeviceNotRegistered, from the ticket or the receipt.
  */
 export function registerPushTokenRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();

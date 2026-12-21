@@ -17,7 +17,7 @@ import {
   timeLog,
 } from "./fixtures.js";
 
-/** H54: operational CSV exports, gated by exports:run. */
+/** H54 */
 
 let app: App;
 

@@ -5,9 +5,8 @@ import { UpgradeRequiredError } from "../lib/errors.js";
 import { observeMobileClient } from "../lib/metrics.js";
 import { isProbePath, pathOf } from "../lib/request-path.js";
 
-/** Sent by the mobile app on every request: the native build number (#999). */
 export const BUILD_HEADER = "x-hackos-build";
-/** Which store that build number belongs to: iOS and Android number builds independently (#999). */
+/** iOS and Android number builds independently (#999). */
 export const PLATFORM_HEADER = "x-hackos-platform";
 
 export type MobilePlatform = "ios" | "android";
@@ -49,7 +48,6 @@ export function mobilePlatformOf(req: FastifyRequest): MobilePlatform | null {
   return null;
 }
 
-/** The platform's own minimum when set, otherwise the shared `MOBILE_MIN_BUILD`. */
 export function minBuildFor(platform: MobilePlatform | null): number {
   const own =
     platform === "ios"
@@ -60,11 +58,7 @@ export function minBuildFor(platform: MobilePlatform | null): number {
   return own ?? config.MOBILE_MIN_BUILD;
 }
 
-/**
- * Reject mobile builds below the minimum for their platform with
- * `426 upgrade_required` so the app can show its blocking update screen
- * (#999). Runs before any route work; probes and metrics stay reachable.
- */
+/** Probes and metrics stay reachable so an old build floor never takes them down (#999). */
 export const clientFloorPlugin = fp(async (app: FastifyInstance) => {
   app.addHook("onRequest", async (req) => {
     const build = mobileBuildOf(req);

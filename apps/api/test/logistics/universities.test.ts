@@ -9,7 +9,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** University directory: public search/propose + admin create/rename/delete (H12). */
+/** H12 */
 
 const getApp = useTestApp();
 
@@ -175,7 +175,6 @@ describe("university directory", () => {
     expect(renamed.statusCode).toBe(200);
     expect(renamed.json().name).toBe("Universidade de Santiago de Compostela");
 
-    // Public search reflects the new name.
     const list = await a.inject({ method: "GET", url: "/api/public/universities?q=Compostela" });
     expect(list.statusCode).toBe(200);
     expect(list.json().universities).toHaveLength(1);

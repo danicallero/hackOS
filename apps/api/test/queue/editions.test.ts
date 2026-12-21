@@ -11,11 +11,7 @@ import {
   getEntry,
 } from "./fixtures.js";
 
-/**
- * Multi-edition queue (H29, H38, H40, H41): lists, boards, exports and the
- * participant status are scoped to the viewed edition; by-id endpoints answer
- * 404 for another edition's rows; a closed edition rejects queue mutations.
- */
+/** H29, H38, H40, H41: multi-edition queue scoping. */
 
 const getApp = useTestApp();
 
@@ -31,7 +27,6 @@ async function createEdition(key: string, status: "draft" | "active" | "closed" 
   );
 }
 
-/** A staff user holding `capabilities` in the current edition and in `editions`. */
 async function staffIn(capabilities: string[], editions: string[]): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities);
@@ -47,7 +42,6 @@ async function staffIn(capabilities: string[], editions: string[]): Promise<numb
   return userId;
 }
 
-/** Challenge (+ its queue group) authored by an enterprise of `eventKey`. */
 async function challengeIn(eventKey: string): Promise<number> {
   const pool = await db();
   const ownerId = await createUser();

@@ -2,7 +2,6 @@ import { pool } from "../../src/db/pool.js";
 import type { TemplateField } from "../../src/modules/applications/schemas.js";
 import { createRole, ensureApplicationFormVersion } from "../helpers.js";
 
-/** A minimal 2-field template: a required text field and an optional select. */
 export function sampleTemplate(): TemplateField[] {
   return [
     {
@@ -42,8 +41,7 @@ export async function createApplication(
     ...field,
     retention_mode: field.retention_mode ?? "none",
   }));
-  // Mirrors the old hardcoded SHIRT_TYPES default, now admin-configurable —
-  // keeps every existing test's implicit "participant/mentor asks" assumption.
+  // Tests assume participant and mentor forms ask for a shirt size.
   const asksByDefault = type === "participant" || type === "mentor";
   const { rows } = await pool.query(
     `INSERT INTO applications
@@ -80,7 +78,7 @@ export async function createApplication(
   return rows[0].id;
 }
 
-/** Insert a response row directly at a given status, bound to its H54 snapshot. */
+/** Bound to its H54 snapshot. */
 export async function createResponse(
   userId: number,
   applicationId: number,
@@ -150,7 +148,6 @@ export async function getUserSensitive(userId: number): Promise<{
   return rows[0];
 }
 
-/** The active spot_confirmation token for a user (as an email link would carry). */
 export async function latestConfirmationToken(userId: number): Promise<string> {
   const { rows } = await pool.query(
     `SELECT token FROM email_verification_tokens
@@ -161,7 +158,7 @@ export async function latestConfirmationToken(userId: number): Promise<string> {
   return rows[0].token;
 }
 
-/** Mark a user as invited-participant (used account_claim, kind=participant) — H10 bypass. */
+/** H10 */
 export async function markInvitedParticipant(userId: number, email: string): Promise<void> {
   await pool.query(
     `INSERT INTO email_verification_tokens (token, type, email, user_id, kind, expires_at, used_at)
@@ -170,7 +167,6 @@ export async function markInvitedParticipant(userId: number, email: string): Pro
   );
 }
 
-/** Force the confirmation window to have elapsed by back-dating the token + decision. */
 export async function expireConfirmationWindow(responseId: number): Promise<void> {
   await pool.query(
     `UPDATE application_responses SET decision_sent_at = now() - interval '1000 hours' WHERE id = $1`,

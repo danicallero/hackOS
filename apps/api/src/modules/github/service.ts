@@ -23,9 +23,8 @@ export async function assertActiveMember(userId: number, repoId: number): Promis
 }
 
 /**
- * Hacking window when set, else the event window; either end may be open.
- * Event settings describe the current edition; another viewed edition uses
- * its own dates from `editions`.
+ * Either end may be open. Event settings describe the current edition only; other editions use
+ * their dates from `editions`.
  */
 export async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
   const { rows } = await pool.query(
@@ -51,10 +50,7 @@ export async function linkStatus(repoId: number) {
   return rows[0] ?? null;
 }
 
-/**
- * Binds a GitHub account to `userId`, taking it from whoever held it. Only
- * taking it from someone else is audited (H53): linking one's own account is not.
- */
+/** H53: only taking an account from someone else is audited. */
 async function linkAccountInTransaction(
   client: PoolClient,
   userId: number,
@@ -107,7 +103,7 @@ export async function saveAccount(
   await withTransaction((client) => linkAccountInTransaction(client, userId, account));
 }
 
-/** Installations GitHub says the member can reach, so repos can be chosen without another redirect. */
+/** Lets members choose repositories without another redirect. */
 export async function saveInstallations(userId: number, installationIds: number[]): Promise<void> {
   if (installationIds.length === 0) return;
   await pool.query(
@@ -144,7 +140,7 @@ export async function installationsOf(userId: number): Promise<number[]> {
   return rows.map((row) => Number(row.installation_id));
 }
 
-/** Repositories of every installation that answered; `failure` is set when one did not. */
+/** `failure` is set when an installation did not answer. */
 async function installationRepos(userId: number) {
   const repos: { installationId: number; id: number; fullName: string; isPrivate: boolean }[] = [];
   let failure: unknown = null;
@@ -172,7 +168,7 @@ export async function selectableRepos(userId: number) {
   return { repos, partial: failure !== null };
 }
 
-/** H20/H21: a submitted project is frozen, so its repository changes only after withdrawal or staff return. */
+/** H20/H21: a submitted project is frozen until withdrawal or staff return. */
 async function assertNotFrozen(client: PoolClient, repoId: number): Promise<void> {
   const { rows } = await client.query(
     `SELECT submission_status FROM repos WHERE id = $1 FOR UPDATE`,
@@ -217,8 +213,7 @@ export async function linkRepo(userId: number, repoId: number, githubRepoId: num
     // Tracked activity belongs to one repository.
     if (previous[0] && Number(previous[0].github_repo_id) !== githubRepoId)
       await deleteActivity(client, repoId);
-    // The project's URL follows its link: filled when empty, and replaced when it was
-    // the previous link's address. A URL a person typed for another place is kept.
+    // A URL a person typed for another place is kept.
     await client.query(
       `UPDATE repos SET github_url = $2
         WHERE id = $1
@@ -246,10 +241,7 @@ async function deleteActivity(client: PoolClient, repoId: number): Promise<void>
   await client.query(`DELETE FROM github_pull_requests WHERE repo_id = $1`, [repoId]);
 }
 
-/**
- * Removes a project's link, audited (H53). A closed edition keeps its project
- * and activity as they were; a submitted project keeps its URL (H20).
- */
+/** H53, H20: a closed edition keeps its project and activity; a submitted project keeps its URL. */
 async function removeLinkInTransaction(
   client: PoolClient,
   repoId: number,
@@ -341,7 +333,7 @@ export async function recordPull(db: Pick<PoolClient, "query">, repoId: number, 
   await recordPulls(db, repoId, [pull]);
 }
 
-/** Seeds history from before the link; the webhook keeps it current afterwards. */
+/** The webhook only covers activity after the link. */
 export async function backfill(repoId: number): Promise<void> {
   const { rows } = await pool.query(
     `SELECT l.installation_id, l.github_repo_id, l.full_name, r.event_key
@@ -351,7 +343,7 @@ export async function backfill(repoId: number): Promise<void> {
   );
   const link = rows[0];
   if (!link) return;
-  // The project's own edition decides the window (this runs outside a request).
+  // This runs outside a request, so the project's own edition decides the window.
   const { from } = await runWithRequestContext({ edition: link.event_key }, activityWindow);
   const installationId = Number(link.installation_id);
   const [commits, pulls] = await Promise.all([
@@ -379,7 +371,6 @@ export async function repoForGithubId(githubRepoId: number): Promise<number | nu
   return rows[0] ? Number(rows[0].repo_id) : null;
 }
 
-/** The App was uninstalled: its links and the installation go in one transaction. */
 export async function removeInstallation(installationId: number): Promise<void> {
   await withTransaction(async (client) => {
     const { rows } = await client.query<{ repo_id: number; submitted: boolean; closed: boolean }>(
@@ -449,9 +440,8 @@ export interface LeaderboardRow {
 }
 
 export interface ProjectLeaderboardRow extends LeaderboardRow {
-  /** Commits per hour for the last TREND_HOURS hours, oldest first. */
   series: number[];
-  /** Commits in the last hour minus the hour before: the "price change" on the TV board. */
+  /** The TV board's "price change". */
   delta: number;
 }
 
@@ -470,11 +460,7 @@ const TOP_CHALLENGES = 8;
 
 const hourlyChange = (line: number[]) => (line.at(-1) ?? 0) - (line.at(-2) ?? 0);
 
-/**
- * Projects and people ranked by commits inside the activity window, each row
- * carrying its pull requests and merged pull requests too, so one row tells
- * the whole story of that project or person.
- */
+/** H18 */
 export async function leaderboard() {
   const { from, to } = await activityWindow();
   const window = [from, to];
@@ -602,7 +588,7 @@ export interface PersonActivity {
 export const windowFilter = (column: string, from: number, to: number) =>
   `($${from}::timestamptz IS NULL OR ${column} >= $${from}) AND ($${to}::timestamptz IS NULL OR ${column} <= $${to})`;
 
-/** Commit and pull-request totals per linked project of the viewed edition inside its activity window (H18). */
+/** H18 */
 export async function teamActivity(
   page: OptionalPage,
   repoIds?: number[],
@@ -634,7 +620,7 @@ export async function teamActivity(
   return { teams: rows, total: counted[0].total as number };
 }
 
-/** Commit and pull-request totals per GitHub author of one project; linked accounts show their member name. */
+/** H18 */
 export async function personActivity(repoId: number): Promise<PersonActivity[]> {
   const { from, to } = await activityWindow();
   const { rows } = await pool.query(
@@ -668,7 +654,7 @@ export interface ProjectActivityTotals {
   merged: number;
 }
 
-/** One project's commit and pull-request totals inside the activity window (H18). */
+/** H18 */
 export async function projectActivityTotals(repoId: number): Promise<ProjectActivityTotals> {
   const { from, to } = await activityWindow();
   const { rows } = await pool.query(
@@ -686,11 +672,10 @@ export async function projectActivityTotals(repoId: number): Promise<ProjectActi
 const PULSE_BUCKETS = 24;
 const HOUR_MS = 3_600_000;
 
-/** Same visibility rules as the ranking: real teams of the current edition, named authors, inside the window. */
 const PULSE_INWINDOW = (column: string) =>
   `($1::timestamptz IS NULL OR ${column} >= $1) AND ($2::timestamptz IS NULL OR ${column} <= $2)`;
 
-/** Activity pulse for the TV: totals and a 24-bucket timeline (H18). */
+/** H18 */
 export async function tvPulse(): Promise<TvPulse> {
   const window = await activityWindow();
   const { from, to } = window;

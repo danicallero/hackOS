@@ -14,35 +14,24 @@ import { notifyTeamMessage } from "./notify.js";
 import type { ReviewSortKey } from "./schemas.js";
 
 /**
- * H46 + confidentiality requirement: the reviews overview is NOT "anyone with
- * an export capability sees everything". Two strictly separate audiences:
- *  - admin (QUEUE_ADMIN): sees every review in the caller's fixture boundary;
- *    real admins see the real event graph and synthetic operators see only
- *    the marked review graph.
- *  - sponsor rep: sees ONLY their own enterprise's challenges — even with no
- *    challengeId filter, the query is always scoped to their own challenges,
- *    and an explicit filter for a challenge they don't own 403s. There is no
- *    "sees everything but can't export" middle tier.
- * Anyone else (judges, participants) is forbidden — this page is a
- * staff/sponsor tool, not part of the judging UI itself.
+ * H46 confidentiality, two strictly separate audiences:
+ * - QUEUE_ADMIN sees every review in the caller's fixture boundary.
+ * - A sponsor rep sees ONLY their own enterprise's challenges, filtered or not, and an
+ *   explicit filter for another one is a 403.
+ * Everyone else, judges included, is forbidden.
  */
 export interface ReviewScope {
   actorId: number;
   isAdmin: boolean;
-  /** Sponsor's own challenge ids. Irrelevant when isAdmin. */
+  /** Irrelevant when isAdmin. */
   ownChallengeIds: number[];
-  /** Synthetic callers may only see and mutate the marked review graph. */
   fixtureMarker: boolean;
 }
 
 const reviewScopeByContext = new WeakMap<AuthorizationContext, Promise<ReviewScope>>();
 const verifiedEntriesByScope = new WeakMap<ReviewScope, Set<number>>();
 
-/**
- * Resolved once per request authorization context: guards and handler on the
- * same request share one scope instead of re-reading capabilities, the actor
- * marker and the sponsor's challenges (request-scoped, never cross-request).
- */
+/** Request-scoped cache, so guards and handler share one read; never across requests. */
 export function resolveReviewScope(context: AuthorizationContext): Promise<ReviewScope> {
   let scope = reviewScopeByContext.get(context);
   if (!scope) {
@@ -52,10 +41,7 @@ export function resolveReviewScope(context: AuthorizationContext): Promise<Revie
   return scope;
 }
 
-/**
- * Challenges authored by any sponsor of the same enterprise as `userId`
- * (a sponsor's "own" challenges). Shared with the help desk (H65).
- */
+/** H65 shares this with the help desk. */
 export async function sponsorChallengeIds(
   db: Queryable,
   userId: number,
@@ -72,7 +58,6 @@ export async function sponsorChallengeIds(
   return rows.map((r) => Number(r.id));
 }
 
-/** User ids of every sponsor entitled to `challengeId` (same enterprise as its author). */
 export async function challengeSponsorUserIds(
   db: Queryable,
   challengeId: number,
@@ -112,10 +97,7 @@ async function loadReviewScope(context: AuthorizationContext): Promise<ReviewSco
   };
 }
 
-/**
- * Record that this request already ran the entry's fixture-graph assertion for
- * this scope (the route guard), so `assertEntryInScope` does not repeat it.
- */
+/** Lets `assertEntryInScope` skip the fixture-graph assert the route guard already ran. */
 export function markEntryScopeVerified(scope: ReviewScope, entryId: number): void {
   let verified = verifiedEntriesByScope.get(scope);
   if (!verified) {
@@ -132,11 +114,10 @@ export interface ReviewFilters {
   judgeId?: number;
   status?: "draft" | "submitted" | "none";
   q?: string;
-  /** `key:asc|desc` terms joined by commas, validated by the route schema. */
   sort?: string;
 }
 
-/** null = no challenge restriction (admin, unfiltered). Never null for a sponsor. */
+/** null means no challenge restriction, which only an admin can get. */
 function resolveChallengeFilter(
   scope: ReviewScope,
   requestedChallengeId?: number,
@@ -156,7 +137,6 @@ function resolveChallengeFilter(
 export interface ReviewRow {
   entryId: number;
   challengeId: number;
-  /** The queue group's display name, not an individual challenge title. */
   challengeTitle: string;
   appliedChallenges: Array<{ id: number; title: string }>;
   repoId: number;
@@ -169,7 +149,6 @@ export interface ReviewRow {
   updatedAt: string | null;
 }
 
-/** All non-canceled challenge applications in this project's queue group. */
 function appliedChallengesSql(fixtureMarkerParam: number): string {
   return `COALESCE(
     (SELECT jsonb_agg(
@@ -191,7 +170,7 @@ function appliedChallengesSql(fixtureMarkerParam: number): string {
     ), '[]'::jsonb)`;
 }
 
-/** Lowercased text sorts like the screen's previous in-browser comparison; nulls rank lowest. */
+/** Nulls rank lowest. */
 const REVIEW_SORT_SQL: Record<ReviewSortKey, string> = {
   challenge: "lower(filtered.challenge_title)",
   room: "lower(filtered.room_name)",
@@ -200,7 +179,7 @@ const REVIEW_SORT_SQL: Record<ReviewSortKey, string> = {
   nota: "filtered.nota_value",
 };
 
-/** `nota:desc,room:asc` → ORDER BY terms; the default order stays as the final tiebreaker. */
+/** The default order stays as the final tiebreaker. */
 function reviewOrderBy(sort: string | undefined): string {
   const terms = (sort ?? "").split(",").flatMap((part) => {
     const [key, dir] = part.split(":") as [ReviewSortKey, "asc" | "desc"];
@@ -213,7 +192,7 @@ function reviewOrderBy(sort: string | undefined): string {
   );
 }
 
-/** The first numeric question of the resolved panel decides the nota (shared/questions). */
+/** The first numeric question of the panel decides the nota (shared/questions). */
 export const NOTA_SQL = `(
   SELECT CASE WHEN jsonb_typeof(listed.scores -> (q.elem ->> 'key')) = 'number'
               THEN (listed.scores ->> (q.elem ->> 'key'))::numeric END
@@ -227,14 +206,12 @@ export const NOTA_SQL = `(
 )`;
 
 /**
- * One row per project and queue group, already inside the caller's scope.
- * `challengeId` and `roomId` narrow the entries before the best review is
- * picked; everything else filters the row the screen actually shows.
+ * `challengeId` and `roomId` narrow entries before the best review is picked; other
+ * filters apply to the resulting row.
  */
 function reviewListedCte(
   scope: ReviewScope,
   filters: Pick<ReviewFilters, "challengeId" | "roomId" | "queueGroupId"> & {
-    /** Narrows the entries to these projects (the projects table's current page). */
     repoIds?: number[];
   },
   params: unknown[],
@@ -307,7 +284,7 @@ function reviewListedCte(
      )`;
 }
 
-/** The caller's review scope, or null when they may not see reviews at all (H46). */
+/** H46 */
 export async function optionalReviewScope(
   context: AuthorizationContext,
 ): Promise<ReviewScope | null> {
@@ -319,23 +296,21 @@ export async function optionalReviewScope(
   }
 }
 
-/** Per-project evaluation shown in the projects table (H46, H55). */
+/** H46, H55 */
 export interface RepoEvaluation {
   reviews: number;
   submitted: number;
   draft: number;
-  /** Best nota among submitted reviews; null while none is submitted or the panel has no numeric question. */
+  /** null while none is submitted or the panel has no numeric question. */
   nota: number | null;
   judges: string[];
-  /** Best review (submitted with the highest nota, else the latest draft) for the detail view. */
+  /** The submitted review with the highest nota, else the latest draft. */
   entryId: number | null;
 }
 
 /**
- * `listed` + `repo_eval` CTEs: one aggregate row per project over its
- * per-queue-group best reviews, so a project in two groups counts both.
- * `params[0]` must be the fixture marker, as in every reviews query. `repoIds`
- * null aggregates every project in scope (needed to filter or sort the table).
+ * A project in two queue groups counts both. `params[0]` must be the fixture marker.
+ * `repoIds` null aggregates every project in scope, to filter or sort the table.
  */
 export function repoEvaluationCte(
   scope: ReviewScope,
@@ -378,7 +353,7 @@ export const EMPTY_EVALUATION: RepoEvaluation = {
   entryId: null,
 };
 
-/** Evaluations of exactly these projects, one query; projects without entries get the empty evaluation. */
+/** Projects without entries get the empty evaluation. */
 export async function loadRepoEvaluations(
   scope: ReviewScope,
   repoIds: number[],
@@ -416,11 +391,7 @@ export interface ReviewStatusCounts {
   none: number;
 }
 
-/**
- * One page of the overview; `total` counts every row the filters match and
- * `counts` splits the rows matching every filter except `status` by status,
- * so a status filter can show what each choice would return.
- */
+/** `counts` ignores the `status` filter, so each choice shows what it would return. */
 export async function listReviewsPage(
   scope: ReviewScope,
   filters: ReviewFilters,
@@ -525,7 +496,7 @@ export interface ReviewFacets {
   judges: Array<{ id: number; name: string }>;
 }
 
-/** Filter choices over every review the caller's scope reaches, independent of the active filters. */
+/** Independent of the active filters. */
 export async function listReviewFacets(scope: ReviewScope): Promise<ReviewFacets> {
   const params: unknown[] = [scope.fixtureMarker];
   const listed = reviewListedCte(scope, {}, params);
@@ -556,20 +527,12 @@ export async function listReviewFacets(scope: ReviewScope): Promise<ReviewFacets
   return rows[0];
 }
 
-/**
- * Same scoping as listReviews, but for a single entry: an admin reaches any
- * entry in the caller's fixture boundary, a sponsor rep only entries of their
- * own enterprise's challenges.
- * Returns the row's context so callers don't re-query it.
- */
+/** Returns the row's context so callers don't re-query it. */
 export async function assertEntryInScope(
   scope: ReviewScope,
   entryId: number,
 ): Promise<{ challengeId: number; repoId: number }> {
-  // Review routes are also queue-resource routes: validate the complete
-  // challenge/repository/group graph before loading any review projection.
-  // This prevents a synthetic QUEUE_ADMIN from using a real entry id to
-  // bypass the marker boundary (H54).
+  // H54: without the graph assert a synthetic QUEUE_ADMIN could reach a real entry id.
   if (!verifiedEntriesByScope.get(scope)?.has(entryId)) {
     await assertQueueEntryScope(pool, scope.actorId, entryId, scope.fixtureMarker);
     markEntryScopeVerified(scope, entryId);
@@ -645,7 +608,6 @@ function reviewVersionView(v: {
   };
 }
 
-/** Full ficha behind a reviews-overview row: project, panel questions, answers, history. */
 export async function getReviewDetail(scope: ReviewScope, entryId: number): Promise<ReviewDetail> {
   await assertEntryInScope(scope, entryId);
 
@@ -668,8 +630,7 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
   );
   const row = rows[0];
 
-  // Same union as notify.repoMemberIds, plus invited members who have not yet
-  // accepted — the panel still wants to show who is on the team.
+  // Active members only.
   const { rows: memberRows } = await pool.query(
     `SELECT u.id, trim(concat(u.name, ' ', u.surname)) AS name, u.email
        FROM submissions s JOIN users u ON u.id = s.user_id
@@ -728,12 +689,7 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
   };
 }
 
-/**
- * Message the team behind an evaluation (H46 + H29 channel): reaches every
- * member through the mandatory `queue` notification category, exactly like a
- * call does, and is audited (H53) because it is staff-authored content sent
- * to participants in the event's name.
- */
+/** H29, H46, H53: audited because it is staff-authored content sent to participants. */
 export async function sendReviewMessage(
   scope: ReviewScope,
   entryId: number,

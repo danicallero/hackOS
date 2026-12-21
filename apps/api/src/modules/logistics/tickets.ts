@@ -7,14 +7,10 @@ import { hasEventAccess } from "../identity/role.js";
 import { lockRoleGraph } from "../identity/role-authority.js";
 import { PASS_TYPE_IDENTIFIER, voidTicketPasses, voidTicketPassesMany } from "./wallet-passes.js";
 
-/**
- * Creates the permanent entrance credential for any attendee category. The
- * unique user key makes repeated role transitions safe (plan/07 invariant 7).
- */
+/** plan/07 invariant 7: the unique user key makes repeated role transitions safe. */
 export async function issueTicket(client: Queryable, userId: number): Promise<string> {
-  // H54: ticket issuance is an identity-bearing credential mutation. The
-  // caller may have resolved eligibility earlier, so re-check while sharing
-  // the user row lock with account removal immediately before minting.
+  // H54: eligibility may have been resolved earlier; re-check under the lock account removal
+  // takes.
   const active = await client.query(
     `SELECT 1 FROM users
       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -47,19 +43,14 @@ export interface TicketAccessReconciliation {
 }
 
 /**
- * Reconciles the identity-bearing ticket and its wallet representation with
- * the current role-derived entitlement. Call this after every role assignment
- * or removal that can change a user's access, inside the same transaction.
- * The historical `tickets` row is retained, but live ticket exposure,
- * check-in and wallet passes all follow the returned eventAccess value.
+ * Call inside the same transaction as any role change. The `tickets` row is retained; exposure
+ * and check-in follow the returned access.
  */
 export async function reconcileTicketAccess(
   client: pg.PoolClient,
   userId: number,
 ): Promise<TicketAccessReconciliation> {
-  // Keep this invariant local to the shared reconciliation helper as well as
-  // its current call sites: role changes and ticket issuance must serialize
-  // before the user row is locked.
+  // Role changes and ticket issuance take the role graph lock before the user row.
   await lockRoleGraph(client);
   const active = await client.query(
     `SELECT 1 FROM users
@@ -85,7 +76,6 @@ export async function reconcileTicketAccess(
   };
 }
 
-/** Reconcile a role's holders while holding the same graph and user locks as individual reconciliation. */
 export async function reconcileTicketAccessMany(
   client: pg.PoolClient,
   userIds: number[],
@@ -169,15 +159,13 @@ export async function ticketQrPayload(userId: number, actorId?: number) {
   if (!row) throw new NotFoundError("User not found");
   return {
     userId: row.id as number,
-    // A `tickets` row is permanent once issued (plan/07 invariant 7), but it
-    // only gets served here while the person currently holds event access —
-    // otherwise a declined/revoked spot would keep showing a live QR/ticket.
+    // The ticket row is permanent (plan/07 invariant 7) but only served while the holder has
+    // event access.
     ticketToken: eventAccess ? (row.token ?? null) : null,
     badgeId: eventAccess ? (row.badge_id ?? null) : null,
     applePassTypeIdentifier: PASS_TYPE_IDENTIFIER,
-    // H28: the pass type identifier is shared by every attendee. The serial
-    // number is the account-specific identity Wallet needs when more than one
-    // hackOS pass is installed on the device.
+    // H28: all attendees share the pass type, so the serial is what identifies the account on a
+    // multi-pass device.
     applePassSerialNumbers: {
       ticket: eventAccess ? passSerial(applePassRows, "ticket") : null,
       badge: eventAccess ? passSerial(applePassRows, "badge") : null,

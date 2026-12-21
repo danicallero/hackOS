@@ -14,14 +14,8 @@ import {
 } from "./fixtures.js";
 
 /**
- * The position invariant (plan/07 §4): `queue_entries.position` is a dense
- * rank, 1..N over a queue_group's active entries — no gaps, no zero, no
- * negatives — after ANY sequence of moves, not just after an explicit
- * compaction. What is stored is what every surface displays.
- *
- * Before this, "move to top" wrote `min - 1` and "move to bottom" wrote
- * `max + 1`, so a few moves left the queue at `-3, -2, 1, 4, 9`: a correct
- * ordering that read as nonsense wherever a position was shown.
+ * plan/07 §4: `queue_entries.position` stays a dense 1..N rank over a queue_group's
+ * active entries after ANY sequence of moves.
  */
 
 let app: App;
@@ -40,7 +34,6 @@ afterAll(async () => {
   await app?.close();
 });
 
-/** Every active position in the challenge's group, in queue order. */
 async function positions(challengeId: number): Promise<number[]> {
   const { pool } = await import("../../src/db/pool.js");
   const { rows } = await pool.query(
@@ -77,7 +70,6 @@ describe("dense 1..N positions", () => {
     }
     expectDense(await positions(challengeId));
 
-    // The move that used to produce position 0, then -1, then -2...
     await moveToTop(entries[4]!, actorId);
     expectDense(await positions(challengeId));
     await moveToTop(entries[5]!, actorId);
@@ -87,7 +79,6 @@ describe("dense 1..N positions", () => {
     expectDense(afterTops);
     expect(Math.min(...afterTops)).toBe(1);
 
-    // ...and the one that used to leave a widening gap at the back.
     await skipToEnd(entries[0]!, actorId);
     expectDense(await positions(challengeId));
 
@@ -117,14 +108,12 @@ describe("dense 1..N positions", () => {
       made.push(await enqueueRepo(challengeId, repoId, 1));
     }
 
-    // Seeded with colliding positions on purpose — every challenge numbered
-    // its own queue from 1 before the merge.
+    // Colliding positions on purpose: each challenge numbers its own queue from 1.
     await moveToTop(made[4]!, actorId);
     expectDense(await positions(first));
     await skipToEnd(made[0]!, actorId);
     const after = await positions(second);
     expectDense(after);
-    // One ordering across all five teams, not three overlapping ones.
     expect(after).toHaveLength(5);
   });
 
@@ -155,8 +144,6 @@ describe("dense 1..N positions", () => {
       entries.push(await enqueueRepo(challengeId, repoId, i + 1));
     }
 
-    // Four moves racing on one queue. Whatever order they land in, the
-    // ordering they leave behind has to be a clean 1..6.
     await Promise.all([
       moveToTop(entries[5]!, actorId),
       moveToTop(entries[4]!, actorId),

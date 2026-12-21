@@ -4,12 +4,6 @@ import { describe, expect, it } from "vitest";
 import { createApplication } from "../applications/fixtures.js";
 import { createUser, ensureApplicationFormVersion, useTestApp } from "../helpers.js";
 
-/**
- * Escalating reminders for unverified accounts and forgotten draft
- * applications (H1, H12, H52), and the "I didn't create this account" link
- * every verification reminder carries (H1, H54).
- */
-
 const getApp = useTestApp();
 const PASSWORD = "forgotten-signup-password";
 
@@ -81,7 +75,6 @@ async function emails(userId: number) {
   }[];
 }
 
-/** Pretends the last reminder went out five days ago. */
 async function ageReminders(): Promise<void> {
   const pool = await db();
   await pool.query(`UPDATE users SET verification_reminded_at = now() - interval '5 days'
@@ -100,7 +93,6 @@ describe("unverified-account reminders", () => {
       expect(sent).toHaveLength(level);
       expect(sent[level - 1]?.payload.template).toBe(`auth.verifyReminder${level}`);
       expect(sent[level - 1]?.category).toBe("auth");
-      // An immediate second tick is a no-op: the next one is five days away.
       await runReminders();
       expect(await emails(userId)).toHaveLength(level);
       await ageReminders();
@@ -237,7 +229,6 @@ describe("rendered reminder emails", () => {
         expect(verify.html).toContain(vars.verifyUrl);
         expect(verify.html).toContain(vars.deleteUrl);
         expect(verify.text).not.toContain("{{");
-        // Links only become buttons on a line of their own; inline they stay raw markdown.
         expect(verify.html).not.toContain("](");
       }
     }

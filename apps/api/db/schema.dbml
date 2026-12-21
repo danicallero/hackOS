@@ -246,6 +246,7 @@ Table application_duplicate_cases {
   application_id integer [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
+  discarded_user_id integer
   expires_at "timestamp with time zone"
   first_response_id integer
   first_token_hash text [unique]
@@ -1986,6 +1987,7 @@ Ref: applicant_reviews.author_id > users.id
 Ref: applicant_reviews.response_id > application_responses.id
 Ref: application_duplicate_cases.application_id > applications.id
 Ref: application_duplicate_cases.created_by > users.id
+Ref: application_duplicate_cases.discarded_user_id > users.id
 Ref: application_duplicate_cases.first_response_id > application_responses.id
 Ref: application_duplicate_cases.kept_response_id > application_responses.id
 Ref: application_duplicate_cases.resolved_by > users.id

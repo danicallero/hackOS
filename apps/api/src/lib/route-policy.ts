@@ -238,7 +238,6 @@ function validatePolicy(policy: RouteAccessPolicy, route: RouteOptions): void {
   validate(policy, route);
 }
 
-/** Adds the route-policy ledger and mandatory enforcement hook. */
 export function registerRoutePolicyInfrastructure(app: FastifyInstance): void {
   const ledger: RoutePolicyLedgerRow[] = [];
   const exemptions: RoutePolicyExemption[] = [];
@@ -247,10 +246,6 @@ export function registerRoutePolicyInfrastructure(app: FastifyInstance): void {
   app.addHook("preHandler", async (request) => {
     const policy = request.routeOptions.config?.routeAccessPolicy;
     if (!policy) return;
-    // The single closed-edition write guard: one place for every mutation.
-    // This hook runs before the route's own requireAuth/requireCapability, so an
-    // anonymous caller is left to those (401, not a misleading 409); the
-    // database guard (HKE01) still backs any anonymous write that gets through.
     if (
       request.userId != null &&
       MUTATION_METHODS.has(request.method.toUpperCase()) &&
@@ -336,7 +331,6 @@ const KIND_DESCRIBERS: { [K in RouteAccessPolicy["kind"]]: (policy: PolicyOfKind
   contextual: describeContextualPolicy,
 };
 
-/** Stable, human-readable representation shared by the audit script and tests. */
 export function describeRoutePolicy(policy: RouteAccessPolicy, method?: string): string {
   const describe = KIND_DESCRIBERS[policy.kind] as (p: RouteAccessPolicy) => string;
   const description = describe(policy);
@@ -351,29 +345,19 @@ export function describeRoutePolicy(policy: RouteAccessPolicy, method?: string):
     : withVerification;
 }
 
-/** OpenAPI's session/bearer marker derives exclusively from route policy. */
+/** OpenAPI security derives only from route policy, so the two cannot disagree. */
 export function openApiSecurityForPolicy(policy: RouteAccessPolicy): Array<Record<string, []>> {
   return policy.kind === "public" || policy.kind === "token"
     ? []
     : [{ sessionToken: [] }, { bearerToken: [] }];
 }
 
-/**
- * Wraps a policy into the shape route registration's `config` field expects:
- * `config: routeAccessConfig(policy)`. Every domain module was hand-rolling
- * this same one-line closure; centralized here so the wrapping stays
- * consistent as `RouteAccessPolicy` evolves.
- */
 export function routeAccessConfig(routeAccessPolicy: RouteAccessPolicy): {
   routeAccessPolicy: RouteAccessPolicy;
 } {
   return { routeAccessPolicy };
 }
 
-/**
- * Wraps a policy into a route-options fragment meant to be spread directly
- * into the object passed to `r.get`/`r.post`/etc: `...routeAccessOption(policy)`.
- */
 export function routeAccessOption(routeAccessPolicy: RouteAccessPolicy): {
   config: { routeAccessPolicy: RouteAccessPolicy };
 } {

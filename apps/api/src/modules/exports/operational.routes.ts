@@ -13,7 +13,7 @@ import {
 import { exportProjectsCsv } from "./projects.js";
 import { applicationsCsvQuery } from "./schemas.js";
 
-/** H54: operational CSV exports, gated by exports:run (previously declared but unused). */
+/** H54 */
 export function registerOperationalRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 

@@ -5,11 +5,7 @@ import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
 
-/**
- * H48/H59, #966: the roster toggles `liveActivityAudience` through the same
- * PATCH as every other inline schedule edit - audited, manage-only, and it
- * schedules an early Live Activity worker tick.
- */
+/** H48, H59, #966 */
 
 let app: App;
 

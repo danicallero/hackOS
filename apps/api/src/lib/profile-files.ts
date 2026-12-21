@@ -7,17 +7,14 @@ import { BadRequestError, FileTooLargeError, NotFoundError } from "./errors.js";
 import { deleteObject, getObjectIfPresent } from "./storage.js";
 
 /**
- * Private profile objects (#934, #935): the account photo and the directory
- * CV live under `profiles/<user id>/`, which the bucket never exposes
- * anonymously (only `enterprises/` is public). Reads are proxied by the API
- * after an access check on every request; H54 removal deletes the whole
- * per-user prefix.
+ * `profiles/<user id>/` is never exposed anonymously by the bucket (only
+ * `enterprises/` is public): reads are proxied after an access check, and H54
+ * removal deletes the whole prefix (#934, #935).
  */
 export function profilePrefix(userId: number): string {
   return `profiles/${userId}/`;
 }
 
-/** The most any upload route accepts; a route or form field may set less. */
 export const UPLOAD_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024;
 
 export function fieldUploadMaxBytes(field: { max_file_size_mb?: number | null }): number {
@@ -33,7 +30,7 @@ const PHOTO_TYPES = {
 } as const;
 type PhotoExtension = keyof typeof PHOTO_TYPES;
 
-/** Identify the image from its bytes; the client's declared type is ignored. */
+/** The client's declared type is not trusted. */
 export function sniffPhoto(bytes: Buffer): { ext: PhotoExtension; contentType: string } | null {
   const startsWith = (signature: number[], offset = 0) =>
     bytes.length >= offset + signature.length &&
@@ -47,7 +44,6 @@ export function sniffPhoto(bytes: Buffer): { ext: PhotoExtension; contentType: s
   return ext ? { ext, contentType: PHOTO_TYPES[ext] } : null;
 }
 
-/** The stored type of a photo object, from the extension its upload sniffed. */
 export function photoContentType(key: string): string {
   const ext = key.split(".").pop() ?? "";
   return ext in PHOTO_TYPES ? PHOTO_TYPES[ext as PhotoExtension] : "application/octet-stream";
@@ -86,7 +82,6 @@ export async function receiveUpload(
   return { file, bytes, truncated: file.file.truncated };
 }
 
-/** Read one non-empty multipart file, refusing it with its limit when it is over `maxBytes`. */
 export async function readUpload(
   req: FastifyRequest,
   maxBytes: number,
@@ -111,7 +106,6 @@ export async function deleteReplacedObject(req: FastifyRequest, key: string | nu
   }
 }
 
-/** The authenticated photo route, versioned by object so caches follow replacements. */
 export function photoUrl(userId: number, photoKey: string | null): string | null {
   if (!photoKey) return null;
   const version = photoKey.split("/").pop()?.slice(0, 12) ?? "";

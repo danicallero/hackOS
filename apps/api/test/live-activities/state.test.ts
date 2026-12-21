@@ -18,7 +18,7 @@ import {
   resetJudgingWindow,
 } from "./fixtures.js";
 
-/** #966 state builders: H38 queue selection, H25/H26 activity windows. */
+/** #966 */
 
 beforeEach(async () => {
   await truncateAll();
@@ -35,7 +35,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** The read model with the permissive test configuration (fixtures.ts). */
 async function mine(userId: number, language: "es" | "gl" | "en") {
   await allowLiveActivities();
   const { myLiveActivities } = await import("../../src/modules/live-activities/candidates.js");
@@ -134,7 +133,7 @@ describe("selectQueueLiveProps (H38)", () => {
 
   it("orders simultaneous calls by instant, as pg returns them (Date), not by weekday name", async () => {
     const { selectQueueLiveProps } = await import("../../src/modules/live-activities/state.js");
-    // String(Date) starts with the weekday: "Sun Oct 11" sorts after "Mon Oct 12".
+    // String(Date) starts with the weekday.
     const props = selectQueueLiveProps(
       [
         status({
@@ -204,7 +203,6 @@ describe("myLiveActivities", () => {
     });
     expect(waiting.queue?.etaMinutes).toBeGreaterThan(0);
     expect(waiting.queue?.calledAt).toBeNull();
-    // Three teams in the queue: the progress track is partly full at first sight.
     expect(waiting.queue).toMatchObject({ queueTotal: 3, calledAhead: null });
 
     await callEntry(entryId, roomId);
@@ -230,7 +228,6 @@ describe("myLiveActivities", () => {
       queueTotal: 4,
     });
 
-    // Two teams ahead are judged: the position drops, the total stays.
     await pool.query(
       `UPDATE queue_entries SET status = 'completed'
         WHERE id IN (SELECT id FROM queue_entries
@@ -242,7 +239,7 @@ describe("myLiveActivities", () => {
       queueTotal: 4,
     });
 
-    // A canceled team and a synthetic (H54) team are not part of the queue.
+    // H54
     const { rows } = await pool.query<{ id: number; repo_id: number }>(
       `SELECT id, repo_id FROM queue_entries
         WHERE challenge_id = $1 AND status = 'completed' ORDER BY id`,
@@ -267,7 +264,6 @@ describe("myLiveActivities", () => {
       { id: number; repo_id: number },
       { id: number; repo_id: number },
     ];
-    // Two called earlier and still outside, one already in the room.
     await pool.query(
       `UPDATE queue_entries
           SET status = (CASE WHEN id = $3 THEN 'in_room' ELSE 'called' END)::queue_status,
@@ -282,11 +278,10 @@ describe("myLiveActivities", () => {
       calledAhead: 2,
     });
 
-    // A synthetic (H54) team never counts for a real one.
+    // H54
     await pool.query(`UPDATE repos SET is_test_account = true WHERE id = $1`, [first.repo_id]);
     expect((await myLiveActivities(userId, "en")).queue).toMatchObject({ calledAhead: 1 });
 
-    // The room frees up and the last team ahead enters it.
     await pool.query(`UPDATE queue_entries SET status = 'completed' WHERE id = $1`, [third.id]);
     await pool.query(`UPDATE queue_entries SET status = 'in_room' WHERE id = $1`, [second.id]);
     expect((await myLiveActivities(userId, "en")).queue).toMatchObject({ calledAhead: 0 });
@@ -326,14 +321,11 @@ describe("myLiveActivities", () => {
 
     const result = await myLiveActivities(staffId, "en");
     const byId = new Map(result.activities.map((x) => [x.activityId, x]));
-    // Active real accounts with a badge: a, b, c (not the fixture, not pending removal).
     expect(byId.get(lunch)).toMatchObject({ scanned: 1, accredited: 3 });
     expect(byId.get(workshop)).toMatchObject({ scanned: 1, accredited: 3 });
-    // Upcoming keeps its countdown and carries no denominator.
     expect(byId.get(dinner)).toMatchObject({ phase: "upcoming", accredited: null });
 
-    // A synthetic operator counts what its people finder lists: the synthetic
-    // participant fixtures only, not other synthetic accounts (H54).
+    // H54
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [staffId]);
     const synthetic = await myLiveActivities(staffId, "en");
     expect(synthetic.activities.find((x) => x.activityId === lunch)).toMatchObject({
@@ -395,7 +387,7 @@ describe("myLiveActivities", () => {
       labels: { startsIn: "Empieza en", scanned: "Escaneados", scan: "Escanear" },
     });
 
-    // A synthetic (review fixture) operator only counts synthetic subjects.
+    // H54
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [staffId]);
     const synthetic = await myLiveActivities(staffId, "es");
     expect(synthetic.activities[0]?.scanned).toBe(1);

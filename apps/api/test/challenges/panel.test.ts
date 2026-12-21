@@ -4,13 +4,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H44: judging panel builder — edit / preview / lock / versioning + access. */
+/** H44 */
 
 const getApp = useTestApp();
 
 beforeEach(async () => {
-  // queue_settings is a persistent singleton (not truncated); reset the
-  // judging window so an earlier test's lock doesn't leak into this one.
+  // queue_settings is not truncated, so an earlier test's judging window would leak into this one.
   await pool.query(
     `UPDATE queue_settings SET schedule_start_at = NULL, schedule_end_at = NULL WHERE id = 1`,
   );
@@ -22,7 +21,6 @@ const samplePanel = () => [
   { key: "works", kind: "boolean", label: i18n("Works?"), required: false },
 ];
 
-/** Seed an enterprise + its sponsor rep + a challenge they own. */
 async function seedChallenge(ownerUserId: number): Promise<number> {
   const ent = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
@@ -68,7 +66,6 @@ describe("judging panel builder (H44)", () => {
     expect(preview.json().locked).toBe(false);
     expect(preview.json().questions).toHaveLength(2);
 
-    // Second edit → a second version snapshot.
     await a.inject({
       method: "PATCH",
       url: `/api/challenges/${challengeId}`,
@@ -102,7 +99,6 @@ describe("judging panel builder (H44)", () => {
     const owner = await createUser();
     const challengeId = await seedChallenge(owner);
     const stranger = await createUser();
-    // stranger is a sponsor, but of a different enterprise
     const otherEnt = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
       `other-${crypto.randomUUID()}`,
     ]);
@@ -136,10 +132,8 @@ describe("judging panel builder (H44)", () => {
   });
 
   /**
-   * The panel freezes on the first *evaluation*, not on the judging
-   * schedule and not on a queue existing: organizers fix questions in the
-   * last minutes before the first team walks in, and nothing is at risk
-   * until an answer has been given.
+   * H44: organizers fix questions right before judging, so only a submitted evaluation freezes the
+   * panel, not the schedule or queue.
    */
   it("stays editable after judging opens, while nobody has been evaluated", async () => {
     const a = await getApp();
@@ -171,7 +165,6 @@ describe("judging panel builder (H44)", () => {
     const owner = await createUser();
     const challengeId = await seedChallenge(owner);
 
-    // One team through to the end: that is what freezes the questions.
     const repo = await pool.query(`INSERT INTO repos (name) VALUES ('Judged team') RETURNING id`);
     await pool.query(
       `INSERT INTO queue_entries (challenge_id, repo_id, status, completed_at)
@@ -216,8 +209,7 @@ describe("judging panel builder (H44)", () => {
       [challengeId, repo.rows[0].id],
     );
 
-    // The evaluation submission takes the group lock, then the entry lock, and is still
-    // uncommitted when the organizer's save arrives.
+    // Same lock order as submission: group, then entry.
     const evaluator = await pool.connect();
     try {
       await evaluator.query("BEGIN");

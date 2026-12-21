@@ -13,7 +13,7 @@ import {
 } from "../helpers.js";
 import { admitParticipant } from "../projects/fixtures.js";
 
-/** #1083: opt-in pagination of the review roster and the issued register. */
+/** #1083 */
 let app: App;
 let staff: number;
 

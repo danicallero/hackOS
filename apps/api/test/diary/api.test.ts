@@ -11,7 +11,7 @@ import {
 } from "../helpers.js";
 import { admitParticipant } from "../projects/fixtures.js";
 
-/** #935: the private event diary of saved people and sponsor stands. */
+/** #935 */
 
 let app: App;
 let owner: number;
@@ -25,7 +25,6 @@ beforeEach(async () => {
 
 const PERSONAL_KEYS = ["email", "badgeId", "dni", "foodIntolerances", "surname", "notes"];
 
-/** An admitted attendee with a badge, a ticket and (optionally) a visible profile. */
 async function person(name: string, options: { visible?: boolean } = {}) {
   const badge = `04${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
   const { rows } = await pool.query(
@@ -244,7 +243,6 @@ describe("scanning people", () => {
     expect(bens).toHaveLength(1);
     expect(bens[0].person.userId).toBe(ana.id);
     expect((await list(ana.id)).json().items[0].person.userId).toBe(ben.id);
-    // Re-scanning from either side is idempotent.
     expect((await scan(ben.badge, ana.id)).statusCode).toBe(200);
     expect((await scan(ana.badge, ben.id)).statusCode).toBe(200);
     expect(await rowCount()).toBe(2);
@@ -333,7 +331,6 @@ describe("scanning people", () => {
   });
 
   it("lets any attendee save people, including a sponsor", async () => {
-    // A seeded-style Sponsor role: event access and no capabilities.
     const sponsorRole = await createRole([], { name: "Sponsor" });
     const rep = await createUser();
     await pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
@@ -371,17 +368,14 @@ describe("scanning people", () => {
       app.inject({ method: "GET", url: `/api/users/${id}/photo`, headers: asUser(rep) });
     const cv = (id: number) =>
       app.inject({ method: "GET", url: `/api/directory/${id}/cv`, headers: asUser(rep) });
-    // Not saved yet: indistinguishable from a hidden or missing person.
     expect((await read(ana.id)).statusCode).toBe(404);
     expect((await scan(ana.badge, rep)).statusCode).toBe(201);
     const opened = await read(ana.id);
     expect(opened.statusCode).toBe(200);
     expect(opened.json()).toMatchObject({ userId: ana.id, displayName: "Ana S." });
     expect((await read(bea.id)).statusCode).toBe(404);
-    // No photo or CV stored: the same 404 as for someone not saved.
     expect((await photo(ana.id)).statusCode).toBe(404);
     expect((await cv(bea.id)).statusCode).toBe(404);
-    // Hiding the profile closes it again, even for those who saved it.
     await pool.query(
       `UPDATE user_public_profiles SET directory_visible = false WHERE user_id = $1`,
       [ana.id],
@@ -489,7 +483,6 @@ describe("scanning sponsor stands", () => {
 
     const notScannable = await scan(`${web}/s/04ACAC00000005`);
     expect(notScannable.json().error.code).toBe("stand_unavailable");
-    // Another host's link is not a company tag.
     const foreign = await scan("https://evil.example/s/04ACAC00000001");
     expect(foreign.statusCode).toBe(404);
     expect(foreign.json().error.code).toBe("diary_code_unknown");
@@ -635,8 +628,6 @@ describe("the sponsor stand collection", () => {
     await scan("04ACAC00000001");
     expect((await collection()).json()).toMatchObject({ total: 2, collected: 1 });
 
-    // Turning scanning off keeps the collected stand (in both counts) and
-    // removes the uncollected one.
     await pool.query(`UPDATE enterprises SET stand_scannable = false WHERE id = ANY($1)`, [
       [acme, beta],
     ]);
@@ -645,11 +636,9 @@ describe("the sponsor stand collection", () => {
     expect(body.items.map((item: { name: string }) => item.name)).toEqual(["Acme"]);
     expect(body.items[0].entry).not.toBeNull();
 
-    // The collected entry stays visible in the owner's diary with its card.
     const diary = (await list()).json();
     expect(diary.items[0].sponsor).toMatchObject({ enterpriseId: acme, name: "Acme" });
 
-    // Another attendee who never collected it sees nothing.
     const other = await createUserWithCapabilities([]);
     await admitParticipant(other);
     expect((await collection(other)).json()).toMatchObject({ total: 0, collected: 0 });

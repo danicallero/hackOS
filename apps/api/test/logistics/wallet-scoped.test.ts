@@ -6,12 +6,7 @@ import type { App } from "../../src/app.js";
 import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
 import { assignBadge, issueTicket } from "./fixtures.js";
 
-/**
- * Scoped wallet tokens (issue #369). The credential handed out by the
- * acceptance-email confirm can fetch exactly one thing — the pass it was
- * minted for, for the user it names — and is not a session: it reads nothing
- * else, and a signed-in browser gets the TOKEN's pass, never its own.
- */
+/** #369 */
 
 let app: App;
 
@@ -109,7 +104,6 @@ describe("scoped wallet access (issue #369)", () => {
     });
     expect(unknown.statusCode).toBe(401);
 
-    // A ticket-scoped token cannot reach into the badge pass.
     const wrongPurpose = await app.inject({
       method: "GET",
       url: `/api/wallet/scoped/google/badge?token=${ticketToken}`,
@@ -136,7 +130,6 @@ describe("scoped wallet access (issue #369)", () => {
     const ticket = await app.inject({ method: "GET", url: `/api/me/ticket?token=${token}` });
     expect(ticket.statusCode).toBe(401);
 
-    // …and it cannot stand in for a session on the authenticated wallet route.
     const authed = await app.inject({
       method: "GET",
       url: `/api/me/wallet/google/ticket?token=${token}`,

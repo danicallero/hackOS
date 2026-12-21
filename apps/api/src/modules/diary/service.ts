@@ -20,13 +20,8 @@ import {
 import type { UpdateEntryInput } from "./schemas.js";
 
 /**
- * Event diary (#935): an attendee's private list of the people and sponsor
- * stands they met. Entries are added only by scanning a badge, ticket or stand
- * tag; there is no browsable directory. Only the owner's own choices
- * (favorite, note) are stored;
- * cards are projected live from the #934 public profile and the public sponsor
- * profile, so a person who hides their profile — or a sponsor that is hidden
- * again — shows as unavailable instead of as a stale copy.
+ * #935: there is no browsable directory. Cards are projected live from the public profiles (#934),
+ * so a hidden person or sponsor shows as unavailable instead of as a stale copy.
  */
 export interface DiaryEntry {
   id: number;
@@ -35,9 +30,9 @@ export interface DiaryEntry {
   note: string | null;
   createdAt: string;
   updatedAt: string;
-  /** The person's current public profile card; null while their profile is not visible. */
+  /** Null while their profile is not visible. */
   person: DirectoryEntry | null;
-  /** The sponsor's current public card; null while the sponsor is not revealed. */
+  /** Null while the sponsor is not revealed. */
   sponsor: SponsorCard | null;
 }
 
@@ -54,8 +49,7 @@ interface EntryRow {
 const ENTRY_COLUMNS = `id, target_user_id, enterprise_id, starred, note, created_at, updated_at`;
 
 async function present(db: Queryable, rows: EntryRow[]) {
-  // Every attendee may keep the people they met (#935), but only cards that
-  // are publicly shared right now are ever shown.
+  // #935: only publicly shared cards are ever shown.
   const people = await visibleDirectoryEntries(
     db,
     rows.flatMap((row) => (row.target_user_id ? [Number(row.target_user_id)] : [])),
@@ -85,8 +79,7 @@ async function assertAttendee(db: Queryable, userId: number): Promise<void> {
 }
 
 /**
- * Serializes the owner's diary writes and refuses accounts being removed
- * (H54) explicitly instead of letting the trigger answer with a 500.
+ * H54: refuses accounts being removed explicitly, instead of letting the trigger answer with a 500.
  */
 async function lockOwner(db: pg.PoolClient, userId: number): Promise<void> {
   const { rows } = await db.query<{ account_state: string }>(
@@ -100,7 +93,6 @@ async function lockOwner(db: pg.PoolClient, userId: number): Promise<void> {
   await assertAttendee(db, userId);
 }
 
-/** Starred first, then most recently saved. */
 export async function listDiary(owner: number): Promise<{ items: DiaryEntry[] }> {
   await assertAttendee(pool, owner);
   const { rows } = await pool.query<EntryRow>(
@@ -112,21 +104,16 @@ export async function listDiary(owner: number): Promise<{ items: DiaryEntry[] }>
   return { items: await present(pool, rows) };
 }
 
-/** One company in the attendee's stand collection (#935). */
 export interface SponsorCollectionItem extends SponsorCard {
-  /** The caller's diary entry once they scanned the stand; null while still to collect. */
+  /** Null while still to collect. */
   entry: { id: number; starred: boolean; note: string | null; createdAt: string } | null;
 }
 
 const NAME_ORDER = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
 /**
- * The sponsor stands an attendee can collect (#935): every revealed sponsor
- * whose stand staff made scannable and that has a stand tag, plus revealed
- * sponsors the caller already collected even if their tags were removed or
- * scanning was turned off since (they count in both `collected` and `total`,
- * so progress never goes backwards). Hidden sponsors never count. Ordered by
- * enterprise priority (1 = primary, unset last), then name, collected or not. Tag codes never leave the API.
+ * #935: sponsors already collected still count after their tags are removed or scanning is turned
+ * off, so progress never goes backwards. Tag codes never leave the API.
  */
 export async function listSponsorCollection(owner: number): Promise<{
   total: number;
@@ -139,8 +126,8 @@ export async function listSponsorCollection(owner: number): Promise<{
       WHERE owner_id = $1 AND enterprise_id IS NOT NULL AND event_key = current_edition()`,
     [owner],
   );
-  // Scannable companies are listed (locked) even before staff generate their
-  // tags: marking a stand scannable comes first in the staff workflow.
+  // Scannable companies are listed before staff generate their tags: marking a stand scannable
+  // comes first in the staff workflow.
   const { rows: tagged } = await pool.query<{ enterprise_id: number }>(
     `SELECT id AS enterprise_id FROM enterprises
       WHERE stand_scannable AND event_key = current_edition()`,
@@ -183,10 +170,7 @@ export async function listSponsorCollection(owner: number): Promise<{
   };
 }
 
-/**
- * Insert-or-return: the partial unique indexes make a concurrent double save
- * converge on one row, and a re-scan returns the existing entry untouched.
- */
+/** The partial unique indexes make a concurrent double save converge on one row. */
 async function insertEntry(
   db: pg.PoolClient,
   owner: number,
@@ -224,10 +208,8 @@ async function save(
 }
 
 /**
- * Locks the scanner and the scanned person in ascending id order, so two
- * people scanning each other at once cannot deadlock. Returns whether the
- * scanned person can receive a diary entry right now: an active account with
- * event access (an account being removed is skipped, not refused).
+ * Ascending id lock order, so two people scanning each other cannot deadlock. An account being
+ * removed is skipped, not refused.
  */
 async function lockPair(db: pg.PoolClient, owner: number, target: number): Promise<boolean> {
   let targetUsable = false;
@@ -245,7 +227,6 @@ async function lockPair(db: pg.PoolClient, owner: number, target: number): Promi
   return targetUsable;
 }
 
-/** A badge (current NFC UID or badge QR) or a ticket QR, to its holder. */
 async function personForCode(db: Queryable, code: string): Promise<number> {
   try {
     return await resolveByBadge(db, code);
@@ -262,11 +243,7 @@ async function personForCode(db: Queryable, code: string): Promise<number> {
   throw new AppError(404, "diary_code_unknown", "Code not recognized");
 }
 
-/**
- * A company tag link `https://<web host>/s/<code>` (QR content, NDEF URI
- * record, #935) carries the tag's own code. Links on another host are left
- * as they are and answer `diary_code_unknown`.
- */
+/** #935: links on another host are left as they are and answer `diary_code_unknown`. */
 export function codeFromScan(raw: string): string {
   let url: URL;
   try {
@@ -299,7 +276,7 @@ async function resolvePersonForScan(db: Queryable, code: string) {
   }
 }
 
-/** A combined tag keeps the person as the primary entry for older clients. */
+/** Older clients only read the primary entry, which stays the person. */
 export interface DiaryScanResult extends DiaryEntry {
   relatedEntries?: DiaryEntry[];
 }
@@ -308,9 +285,7 @@ async function resolveStandTarget(db: PoolClient, code: string) {
   const stand = await standEnterpriseForCode(db, code);
   if (!stand) return { found: false, enterpriseId: null, closedEdition: null };
   const inScope = stand.eventKey === stand.scopedKey;
-  // Plan §9: a tag whose company belongs to a closed edition answers
-  // "edition closed" and never writes; it stays unusable until staff
-  // reassign it. A tag of another, still open edition is just unavailable.
+  // Plan §9: a closed edition's tag answers "edition closed" and never writes.
   const closedEdition = !inScope && stand.editionStatus === "closed" ? stand.eventKey : null;
   const cards =
     stand.scannable && inScope
@@ -331,9 +306,8 @@ async function lockPersonTarget(db: PoolClient, owner: number, code: string) {
   // Resolve before locking so mutual scans always lock accounts in id order.
   const usable = userId !== null ? await lockPair(db, owner, userId) : false;
   if (userId === null) await lockOwner(db, owner);
-  // #935: the first read may have preceded a concurrent reassignment. Once
-  // both accounts are locked, validate again; retry from scratch to acquire
-  // the latest pair in id order rather than storing the old badge holder.
+  // #935: the first read may have preceded a concurrent reassignment, so validate again under the
+  // locks and retry rather than store the old badge holder.
   const current = await resolvePersonForScan(db, code);
   if (current.userId !== resolved.userId || current.error?.code !== resolved.error?.code) {
     throw new BadgeAssignmentChangedError();
@@ -396,11 +370,8 @@ async function saveScannedTargets(db: PoolClient, owner: number, code: string) {
 }
 
 /**
- * #935: a UID may identify both a person and an explicitly linked company.
- * Save each currently public destination in the same transaction. A hidden,
- * revoked or self person must not prevent collecting an available stand, nor
- * may an unavailable stand prevent saving a shared person. Only person scans
- * are reciprocal; a combined result presents the person first.
+ * #935: a UID may identify both a person and a linked company; an unavailable one must not prevent
+ * saving the other. Only person scans are reciprocal.
  */
 export async function saveScanned(
   owner: number,

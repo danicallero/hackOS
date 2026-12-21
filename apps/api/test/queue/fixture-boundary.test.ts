@@ -20,11 +20,7 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * H18/H54: the synthetic review operator and ordinary operators never reach each
- * other's queue, project or challenge data. Every route that takes an id is
- * called with both kinds of id, by both kinds of operator.
- */
+/** H18, H54 */
 
 let app: App;
 
@@ -59,7 +55,6 @@ type Ids = {
   repoId: number;
 };
 
-/** One id of every kind from the synthetic graph, and from an ordinary one. */
 async function graphs(): Promise<{ fixture: Ids; real: Ids }> {
   const { rows: rooms } = await pool.query(`SELECT id FROM rooms ORDER BY id LIMIT 1`);
   const { rows: entries } = await pool.query(
@@ -164,12 +159,10 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
       const onFixture = fill(route.url, fixture);
       const onReal = fill(route.url, real);
       if (!onFixture || !onReal) continue;
-      // The synthetic operator may never act on ordinary data...
       const crossed = await call(syntheticOperator, route.method, onReal);
       if (![403, 404, 409].includes(crossed.statusCode)) {
         leaks.push(`synthetic ${route.method} ${route.url} -> ${crossed.statusCode}`);
       }
-      // ...and ordinary operators, wildcard included, never on synthetic data.
       for (const user of ordinary) {
         const reached = await call(user, route.method, onFixture);
         if (![403, 404, 409].includes(reached.statusCode)) {
@@ -179,7 +172,7 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
     }
     expect(leaks).toEqual([]);
 
-    // A request that names ids from both sides is refused whichever side the caller is on.
+    // Mixed ids are refused whichever side the caller is on.
     const mixed = await call(syntheticOperator, "POST", `/api/repos/${fixture.repoId}/challenges`);
     expect(mixed.statusCode).toBe(400);
     const crossBody = await app.inject({
@@ -190,7 +183,7 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
     });
     expect(crossBody.statusCode).toBe(403);
 
-    // Positive control: the synthetic operator reaches its own data.
+    // Positive control.
     for (const url of [
       `/api/queue/rooms/${fixture.roomId}/view`,
       `/api/queue/entries/${fixture.entryId}/history`,
@@ -285,14 +278,12 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
         payload,
       });
 
-    // Room B: the presenting team is scored.
     const ember = await status("Ember Engine");
     expect(ember.status).toBe("presenting");
     const completed = await post(`/api/queue/entries/${ember.id}/complete`);
     expect(completed.statusCode).toBe(200);
     expect((await status("Ember Engine")).status).toBe("completed");
 
-    // Room A: the team inside is scored, then the called team is brought in.
     const tidal = await status("Tidal Lab");
     expect(tidal.status).toBe("in_room");
     expect((await post(`/api/queue/entries/${tidal.id}/start`)).statusCode).toBe(200);

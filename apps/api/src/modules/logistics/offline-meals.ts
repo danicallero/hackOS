@@ -32,9 +32,8 @@ async function shareLockUsers(client: Queryable, userIds: number[]) {
   return new Map<number, LockedBadge>(rows.map((row) => [row.id, row]));
 }
 
-// H54: validate and share-lock every badge before persisting the offline
-// inbox row. Removal takes the same user row lock, so a stale device
-// cannot create a new identifying batch item after closure begins.
+// H54: badges are share-locked before the inbox row is written, so a stale device cannot create
+// identifying batch items after account closure begins.
 async function lockBadgeOwners(client: Queryable, actorId: number, scans: { badgeId: string }[]) {
   const badgeIds = [...new Set(scans.map((scan) => scan.badgeId))].sort((a, b) =>
     a.localeCompare(b),
@@ -44,8 +43,7 @@ async function lockBadgeOwners(client: Queryable, actorId: number, scans: { badg
   const locked = await shareLockUsers(client, userIds);
   const scopeErrors = await fixtureSubjectScopeErrors(client, actorId, userIds);
 
-  // Per badge, in sorted order: resolution, then lock/revocation, then
-  // fixture scope; the first failure wins.
+  // Precedence per badge: resolution, revocation, fixture scope.
   const owners = new Map<string, { userId: number; badgeAssignedAt: Date | null }>();
   for (const badgeId of badgeIds) {
     const userId = resolved.get(badgeId) as number | AppError;
@@ -282,9 +280,7 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
   );
   if (!batch.rows[0]) throw new NotFoundError("Meal scan batch not found");
 
-  // Batch notifications are identity-bearing through their batch id even
-  // though the payload contains only counters. The marker is captured at
-  // enqueue so scrubbing submitted_by cannot reclassify the batch as real.
+  // Captured at enqueue so scrubbing submitted_by cannot reclassify a synthetic batch as real.
   const fixtureMarker = batch.rows[0].is_test_account === true;
 
   const rows = await claimBatchItems(batchId);

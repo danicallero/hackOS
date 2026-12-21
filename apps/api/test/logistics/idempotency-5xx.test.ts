@@ -11,12 +11,7 @@ import {
 } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 
-/**
- * A first idempotent execution that fails with a 5xx must not have that
- * failure replayed as the permanent result — mobile's offline scan queue
- * reuses the scan id as the Idempotency-Key, so a persisted 500 would jam
- * that scan forever (H22, H25, H26; issue #534).
- */
+/** H22, H25, H26, #534: a replayed 500 would jam the offline scan forever. */
 
 let app: App;
 let staff: number;
@@ -43,7 +38,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** Makes the ticket-lookup query inside checkIn() throw exactly once. */
 async function failNextTicketLookup() {
   const { pool } = await import("../../src/db/pool.js");
   const original = pool.query.bind(pool);
@@ -134,8 +128,7 @@ describe("idempotencyGuard 5xx handling", () => {
       app.inject({ method: "POST", url: "/api/accreditation/check-in", headers, payload }),
     ]);
     const codes = [a.statusCode, b.statusCode].sort();
-    // Exactly one executes (200); the other either replays it (200) or sees
-    // the still-in-flight window (409) — never a stuck-forever failure.
+    // The loser replays (200) or sees the in-flight window (409).
     expect(codes[0]).toBe(200);
     expect([200, 409]).toContain(codes[1]);
 
@@ -172,9 +165,7 @@ describe("idempotencyGuard 5xx handling", () => {
     const { idempotencyOnSend } = await import("../../src/lib/idempotency.js");
     const { pool } = await import("../../src/db/pool.js");
     const key = "self-removal-storage-failure";
-    // Self-service routes insert directly into this identity-free scope before
-    // they can revoke the session. A 503 therefore leaves a retryable NULL
-    // response here rather than an orphaned user-scoped marker.
+    // A 503 leaves a retryable row in the identity-free scope, not a user-scoped marker.
     const scope = "POST /api/me/anonymize removal-complete";
     await pool.query(
       `INSERT INTO idempotency_keys (key, scope, request_hash)

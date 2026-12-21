@@ -14,13 +14,7 @@ import { registerTestEmailRoutes } from "./routes/test-email.js";
 import { scheduleRsvpReminders } from "./rsvp-reminders.js";
 import { scheduleActivityReminders } from "./schedule-reminders.js";
 
-/**
- * WS-F: notifications, announcements, audit surface (H50-H53). See
- * dispatcher.ts, announcements-publisher.ts and schedule-reminders.ts (H51,
- * issue #80) for the background jobs; service.ts's `notify()` is the
- * contract other modules import to enqueue notifications (raw INSERT into
- * notification_outbox also works, siblings already do that in a few places).
- */
+/** Notifications, announcements, audit (H50-H53). */
 export async function registerNotificationsModule(app: FastifyInstance): Promise<void> {
   registerPreferenceRoutes(app);
   registerPushTokenRoutes(app);

@@ -25,11 +25,9 @@ export async function lockResponse(
   responseId: number,
   actorId?: number,
 ): Promise<ResponseRow> {
-  // A response of another edition than the viewed one is "not found" (H28,
-  // docs/multi-edition-plan.md); token flows do not come through here.
-  // Resolve the owner without locking the response first. Account removal
-  // locks users before their application rows; every staff transition must do
-  // the same or it can race the lifecycle gate (and deadlock with the scrub).
+  // H28: another edition's response is "not found"; token flows do not come through here.
+  // The owner is resolved without locking the response: account removal locks users before their
+  // application rows, and staff transitions must follow that order or race the scrub.
   const { rows: targetRows } = await client.query(
     `SELECT r.user_id FROM application_responses r
        JOIN applications a ON a.id = r.application_id
@@ -57,10 +55,8 @@ export async function lockResponse(
 }
 
 /**
- * H1/H15: resolve the target without locking it, lock the target user's
- * verification state first, then lock the response. This matches submit's
- * user→response order and avoids a deadlock when a submit races a token
- * confirmation or decline.
+ * H1/H15: user before response, the same order as submit, so a submit racing a token confirmation
+ * cannot deadlock.
  */
 export async function lockVerifiedResponseByToken(
   client: pg.PoolClient,
@@ -119,7 +115,6 @@ export async function lockVerifiedResponseByToken(
   return rows[0];
 }
 
-/** Invalidates a pending confirmation token, if one exists. */
 export async function invalidateConfirmationToken(
   client: pg.PoolClient,
   tokenId: number,
@@ -131,11 +126,8 @@ export async function invalidateConfirmationToken(
 }
 
 /**
- * Throws ConflictError when `capacity` is already reached. Takes the
- * already-loaded capacity rather than loading it itself, since callers load
- * the application row under different locking strategies (e.g. `decide`'s
- * `FOR UPDATE` serializes concurrent accepts — this helper must not weaken
- * that by re-reading it unlocked).
+ * Takes the loaded capacity because callers lock the application row differently; re-reading it
+ * unlocked here would weaken decide's FOR UPDATE.
  */
 export async function assertCapacityAvailable(
   client: pg.PoolClient,
@@ -165,12 +157,8 @@ export async function assertCapacityAvailable(
 }
 
 /**
- * Undo the role grant from doConfirm's `application_confirmed` roles when a
- * spot is lost (H15 decline, M2 admin revoke) — mirrors the manual
- * role-removal path (identity/routes/roles.ts) including its revoke-rule
- * cascade. Only rows this application granted and that are still tagged
- * `source = 'application_confirmed'` are touched, so a role an admin later
- * assigned manually for an unrelated reason is left alone.
+ * H15: only rows still tagged `source = 'application_confirmed'` are removed, so a role an admin
+ * later assigned by hand stays. Revoke-rule cascade included.
  */
 export async function revokeApplicationGrantedRoles(
   client: pg.PoolClient,
@@ -182,10 +170,8 @@ export async function revokeApplicationGrantedRoles(
 }
 
 /**
- * Batched form of revokeApplicationGrantedRoles for lifecycle sweeps. Callers
- * hold the role-graph lock and the owners' user locks, so one DELETE replaces
- * a statement per response; the revoke-rule cascade then runs only for the
- * roles that have an enabled revoke rule, in the order they were revoked.
+ * Callers hold the role-graph lock and the owners' user locks, so one DELETE replaces a statement
+ * per response.
  */
 export async function revokeApplicationGrantedRolesMany(
   client: pg.PoolClient,
@@ -256,11 +242,7 @@ export async function pushTicketVoid(userId: number, voidedPassIds: number[]): P
   await enqueueWalletSync(voidedPassIds);
 }
 
-/**
- * H13/H14: keep a rejection a response went through before it returns to its
- * owner as a draft, so the re-review shows it was rejected before and why.
- * Call before the UPDATE that turns the response into a draft.
- */
+/** H13/H14: call before the UPDATE that turns the response into a draft. */
 export async function recordRejection(
   client: pg.PoolClient,
   response: Pick<ResponseRow, "id" | "status" | "rejection_reason" | "decision_sent_at">,

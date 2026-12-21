@@ -102,7 +102,7 @@ function toMilliseconds(stored: StoredDates): EventDates {
   ) as EventDates;
 }
 
-/** An order the stored dates already broke must not block someone who cannot edit it (H8). */
+/** An already broken order must not block someone who cannot edit it (H8). */
 function assertDateOrder(before: EventDates, patch: EventDatesBody): void {
   const after = { ...before };
   for (const field of EVENT_DATE_FIELDS) {
@@ -131,14 +131,14 @@ async function saveEventDates(client: PoolClient, actorId: number, body: EventDa
       scheduleEndAt: judgingEndsAt,
     });
   }
-  // A fixed lock order keeps two simultaneous saves from deadlocking.
+  // A fixed lock order avoids deadlocks between simultaneous saves.
   for (const form of [...(applications ?? [])].sort((a, b) => a.id - b.id)) {
     await saveApplicationWindow(client, actorId, form);
   }
   return { saved, judgingChanged };
 }
 
-/** Every event date read and saved as one resource (H11, H17, H24, H39, H47, H52). */
+/** H11, H17, H24, H39, H47, H52 */
 export function registerEventDatesRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const access = { kind: "capability", anyOf: DATES_CAPABILITIES } as const;

@@ -36,7 +36,7 @@ function isValidUploadKey(key: string): boolean {
   return key.startsWith("uploads/") && !key.includes("..");
 }
 
-/** H12: an upload is readable only by its owner or an application reviewer. */
+/** H12 */
 const requireApplicationUploadAccess: preHandlerHookHandler = async (req) => {
   if (req.userId == null) throw new UnauthorizedError();
   const key = (req.query as { key?: string }).key;
@@ -47,10 +47,8 @@ const requireApplicationUploadAccess: preHandlerHookHandler = async (req) => {
   if (!Number.isInteger(ownerId)) throw new BadRequestError("Malformed file key");
 
   const userId = req.userId as number;
-  // H54: a stale or guessed upload key must not let ordinary reviewers read
-  // synthetic fixture files, and synthetic operators must not cross into real
-  // participant data. This check also fails closed if the encoded owner no
-  // longer exists.
+  // H54: a stale or guessed key must not let reviewers cross between synthetic fixtures and real
+  // participants. Fails closed if the encoded owner no longer exists.
   await assertFixtureSubjectScope(pool, userId, ownerId);
   if (
     userId === ownerId ||
@@ -61,8 +59,7 @@ const requireApplicationUploadAccess: preHandlerHookHandler = async (req) => {
   throw new ForbiddenError("You don't have access to this file");
 };
 
-/** Keep the applicant's original filename but strip anything path-unsafe, so the
- *  stored key's last segment is a clean, human name (not timestamped gibberish). */
+/** Keeps the applicant's filename, path-safe, as the key's last segment. */
 function safeFilename(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? name;
   return base
@@ -71,12 +68,7 @@ function safeFilename(name: string): string {
     .slice(0, 120);
 }
 
-/**
- * File upload endpoint for application form file fields (kind: "file"). The
- * client reads allowed_file_types and max_file_size_mb from the field
- * definition in the template, then POSTs here. The server validates against
- * those restrictions and stores the file in MinIO.
- */
+/** H12 */
 export function registerUploadRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -105,20 +97,16 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       const name = file.filename ?? "upload";
       const ext = `.${(name.split(".").pop() ?? "").toLowerCase()}`;
 
-      // A retry must address the same object, including after a connection
-      // drops after MinIO accepted the bytes but before the HTTP response is
-      // persisted. The required request key is secret enough to derive an
-      // opaque stable segment; the filename remains the final display segment.
+      // A retry must address the same object, including when the connection drops after MinIO accepted the
+      // bytes but before the response is persisted.
       const operation = createHash("sha256")
         .update(req.idempotency?.key ?? `${Date.now()}-${Math.random()}`)
         .digest("hex")
         .slice(0, 32);
       const key = await withUploadTransaction("application_field", async (client, phase) => {
-        // H54: lock the active user while validating and storing the object.
-        // Removal takes the same user's row lock, so it cannot delete the
-        // account between this check and putObject. The field definition must
-        // come from the response's pinned form version. Staff correction uses
-        // the current template, matching PUT /api/responses/:id.
+        // H54: removal takes the same user row lock, so it cannot delete the account between this check and
+        // putObject. The field definition comes from the response's pinned form version, except for staff
+        // correction, which uses the current template like PUT /api/responses/:id.
         const responseId = req.query.responseId;
         if (
           responseId !== undefined &&
@@ -181,8 +169,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
           if (truncated || bytes.length > maxBytes) throw new FileTooLargeError(maxBytes);
         });
 
-        // The bucket's uploads/ prefix is private (H12): store the KEY in the
-        // response, not a URL. Reads are proxied by the owner-or-staff route below.
+        // H12: uploads/ is private, so the response stores the key, not a URL.
         const storageKey = `uploads/${applicationId}/${ownerId}/${fieldKey}/${operation}/${safeFilename(name)}`;
         await phase("put", () => putObject(storageKey, bytes, file.mimetype));
         return storageKey;
@@ -192,10 +179,8 @@ export function registerUploadRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Download a private application upload (H12). The bytes are PROXIED (not
-  // presigned), so the owner-or-staff check runs on THIS request's session:
-  // copying the link gives nothing to anyone who isn't the owner (userId encoded
-  // in the key path uploads/<appId>/<userId>/…) or staff who can review.
+  // H12: proxied, not presigned, so the owner-or-reviewer check runs on every request and a copied link
+  // gives nothing to anyone else.
   r.get(
     "/api/files/download",
     {
@@ -224,7 +209,7 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       reply.header("content-type", obj.ContentType ?? "application/octet-stream");
       if (obj.ContentLength != null) reply.header("content-length", String(obj.ContentLength));
       reply.header("content-disposition", `inline; filename="${filename}"`);
-      // Never let a shared proxy/CDN cache a private file.
+      // H12
       reply.header("cache-control", "private, no-store");
       return reply.send(obj.Body as Readable);
     },

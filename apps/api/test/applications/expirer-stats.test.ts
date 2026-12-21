@@ -18,7 +18,7 @@ import {
   sampleTemplate,
 } from "./fixtures.js";
 
-/** Expirer worker (plan/07 §5.2) + H27 pre-event stats. */
+/** plan/07 §5.2, H27 */
 
 const getApp = useTestApp();
 
@@ -29,7 +29,6 @@ describe("confirmation expirer (plan/07 §5.2)", () => {
     const userId = await createUser({ emailVerified: true });
     await pool.query(`UPDATE users SET food_intolerances = '{7}' WHERE id = $1`, [userId]);
 
-    // accepted + sent, but decision was sent long ago (window elapsed)
     const responseId = await createResponse(userId, appId, {
       status: "accepted",
       decision_sent_at: new Date(Date.now() - 100 * 3600_000).toISOString(),
@@ -42,7 +41,6 @@ describe("confirmation expirer (plan/07 §5.2)", () => {
     const sensitive = await getUserSensitive(userId);
     expect(sensitive.food_intolerances).toEqual([7]);
 
-    // second pass finds nothing (idempotent)
     const second = await expireDueConfirmations();
     expect(second.expired).toBe(0);
 
@@ -123,7 +121,6 @@ describe("pre-event stats (H27)", () => {
     const nutFree = await createFoodIntolerance("nut-free", statsUser);
     const glutenFree = await createFoodIntolerance("gluten-free", statsUser);
 
-    // confirmed user with intolerance + shirt size — counts
     const u1 = await createUser({ emailVerified: true });
     await pool.query(`UPDATE users SET food_intolerances = $2, shirt_size = 'L' WHERE id = $1`, [
       u1,
@@ -139,7 +136,6 @@ describe("pre-event stats (H27)", () => {
       [u1, appId],
     );
 
-    // another confirmed user
     const u2 = await createUser({ emailVerified: true });
     await pool.query(`UPDATE users SET food_intolerances = $2, shirt_size = 'M' WHERE id = $1`, [
       u2,
@@ -147,11 +143,10 @@ describe("pre-event stats (H27)", () => {
     ]);
     await createResponse(u2, appId, { status: "confirmed", responses: { credits: "no" } });
 
-    // declined user (no dietary data set) — must NOT count in intolerances
+    // Declined: must not count in intolerances.
     const u3 = await createUser({ emailVerified: true });
     await createResponse(u3, appId, { status: "declined", responses: { credits: "yes" } });
 
-    // still in review (in funnel-ish), not confirmed
     const u4 = await createUser({ emailVerified: true });
     await createResponse(u4, appId, { status: "review", responses: { credits: "yes" } });
 
@@ -187,7 +182,7 @@ describe("pre-event stats (H27)", () => {
       still_able_to_confirm: 0,
     });
 
-    // The two submissions with dietary data are confirmed: nut-free x2, gluten-free x1.
+    // Only confirmed submissions count.
     const intoleranceMap = Object.fromEntries(
       body.food_intolerances_confirmed.map((r: { intolerance_id: number; n: number }) => [
         r.intolerance_id,
@@ -197,21 +192,19 @@ describe("pre-event stats (H27)", () => {
     expect(intoleranceMap[nutFree]).toBe(2);
     expect(intoleranceMap[glutenFree]).toBe(1);
 
-    // Both users with shirt sizes are confirmed.
     const shirtMap = Object.fromEntries(
       body.shirt_sizes_confirmed.map((r: { value: string; n: number }) => [r.value, r.n]),
     );
     expect(shirtMap.L).toBe(1);
     expect(shirtMap.M).toBe(1);
 
-    // Field histogram across non-draft submissions (credits: yes x3, no x1).
+    // Histograms cover all non-draft submissions.
     const histMap = Object.fromEntries(
       body.field_distributions[0].buckets.map((r: { value: string; n: number }) => [r.value, r.n]),
     );
     expect(histMap.yes).toBe(3);
     expect(histMap.no).toBe(1);
 
-    // time-to-confirm computed for u1 (~5h)
     expect(body.time_to_confirm_hours.avg).toBeGreaterThan(4);
     expect(body.time_to_confirm_hours.median).toBeGreaterThan(4);
 
@@ -357,9 +350,7 @@ describe("pre-event stats (H27)", () => {
       `UPDATE application_responses SET confirmed_at = now() WHERE user_id = $1 AND application_id = $2`,
       [anonymized, appId],
     );
-    // The anonymous-retention boundary is operational history, not merely an
-    // application row. Give this fixture an accreditation record so the
-    // endpoint exercises the real anonymization path.
+    // Only an account with operational history is anonymized rather than deleted.
     await pool.query(`UPDATE users SET badge_id = 'B-STATS-ANON' WHERE id = $1`, [anonymized]);
     await pool.query(
       `INSERT INTO check_in_logs (user_id, badge_id, staff_id)
@@ -435,8 +426,7 @@ describe("confirmation reminders (H15)", () => {
       status: "accepted",
       decision_sent_at: hoursAgo(80),
     });
-    // Moves the clock for the same decision: SET reads the old values, so the
-    // basis follows decision_sent_at only once a reminder recorded it.
+    // SET reads the old values, so the reminder basis follows decision_sent_at only once one was recorded.
     const elapsed = (h: number) =>
       pool.query(
         `UPDATE application_responses

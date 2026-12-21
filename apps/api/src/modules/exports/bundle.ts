@@ -4,14 +4,8 @@ import { NotFoundError } from "../../lib/errors.js";
 import { photoContentType } from "../../lib/profile-files.js";
 
 /**
- * H54 personal-data export bundle. Every query is explicitly scoped to
- * `subjectUserId` — never a bulk table dump — and deliberately excludes rows
- * reachable only because the subject acted AS STAFF on someone else's data
- * (queue_history.actor_id, applicant_reviews.author_id on other users'
- * responses, judging_session.judge_id, attempt_review_versions.author_id,
- * check_in_logs.staff_id / time_logs.scanned_by / activity_logs.logged_by
- * when the subject is the scanner, not the scanned). Read-only point-in-time
- * snapshot. Callers that need a race-free snapshot pass a transaction client.
+ * H54: rows the subject touched only AS STAFF on someone else's data are deliberately excluded.
+ * Callers needing a race-free snapshot pass a transaction client.
  */
 export async function buildExportBundle(
   subjectUserId: number,
@@ -27,9 +21,8 @@ export async function buildExportBundle(
   const user = userRows[0];
   if (!user) throw new NotFoundError("User not found", { userId: subjectUserId });
 
-  // Keep these reads sequential. The worker passes a single PoolClient while
-  // holding the user share lock; Promise.all on that client can interleave
-  // protocol operations and defeats the transaction's simple lock model.
+  // The worker passes one PoolClient, and pg deprecates concurrent queries on a single client, so
+  // reads are sequential.
   const roles = (
     await db.query(
       `SELECT r.id, r.name FROM user_roles ur
@@ -124,8 +117,7 @@ export async function buildExportBundle(
       [subjectUserId],
     )
   ).rows;
-  // H61-H64: the help desk card (categories and stated schedule) and the help
-  // requests the subject opened, without other people's identities.
+  // H61-H64: without other people's identities.
   const helperProfile =
     (
       await db.query(
@@ -152,7 +144,7 @@ export async function buildExportBundle(
       [subjectUserId],
     )
   ).rows;
-  // #934: the opt-in directory profile, including its consent timestamp.
+  // #934
   const publicProfile =
     (
       await db.query(
@@ -163,9 +155,8 @@ export async function buildExportBundle(
         [subjectUserId],
       )
     ).rows[0] ?? null;
-  // #935: the subject's own event diary. Saved people appear by user id only;
-  // their cards belong to them. Entries other attendees hold about the
-  // subject are those attendees' private data and are not listed.
+  // #935: saved people appear by user id only, and other attendees' entries about the subject are
+  // their private data.
   const diary = (
     await db.query(
       `SELECT d.id, d.target_user_id, d.enterprise_id, e.name AS enterprise_name, d.starred,
@@ -182,15 +173,14 @@ export async function buildExportBundle(
       [subjectUserId],
     )
   ).rows;
-  // Device push token VALUE is deliberately omitted (device-routing secret,
-  // not needed for data-subject transparency) — only metadata is exported.
+  // The push token is a device-routing secret, so only metadata is exported.
   const pushTokens = (
     await db.query(
       `SELECT platform, created_at FROM push_tokens WHERE user_id = $1 ORDER BY created_at`,
       [subjectUserId],
     )
   ).rows;
-  // #966: Live Activity devices, metadata only for the same reason.
+  // #966: metadata only, like push tokens.
   const liveActivityDevices = (
     await db.query(
       `SELECT platform, language, enabled, created_at FROM live_activity_devices
@@ -198,7 +188,7 @@ export async function buildExportBundle(
       [subjectUserId],
     )
   ).rows;
-  // #966: the Live Activity kinds the user turned off for their account.
+  // #966
   const liveActivityKindOptOuts = (
     await db.query(
       `SELECT kind, created_at FROM live_activity_kind_opt_outs
@@ -206,7 +196,7 @@ export async function buildExportBundle(
       [subjectUserId],
     )
   ).rows;
-  // #966: the user's own Live Activity kind order, when they set one.
+  // #966
   const liveActivityKindOrder =
     (
       await db.query(`SELECT kinds, updated_at FROM live_activity_kind_orders WHERE user_id = $1`, [
@@ -229,7 +219,6 @@ export async function buildExportBundle(
       [String(subjectUserId)],
     )
   ).rows;
-  // Released badge codes of every edition (table badge_id_history).
   const badgeHistory = (
     await db.query<{ badge_id: string }>(
       `SELECT badge_id FROM badge_id_history WHERE user_id = $1 ORDER BY released_at, badge_id`,
@@ -247,8 +236,8 @@ export async function buildExportBundle(
       surname: user.surname,
       dni: user.dni,
       image: user.image,
-      // #934: the private account photo; its bytes stay downloadable from
-      // GET /api/users/:id/photo, so the bundle records that one exists.
+      // #934: photo bytes stay downloadable from GET /api/users/:id/photo, so only their existence
+      // is recorded.
       photo: user.photo_key
         ? { contentType: photoContentType(user.photo_key), uploadedAt: user.photo_updated_at }
         : null,

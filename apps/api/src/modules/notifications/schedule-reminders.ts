@@ -22,7 +22,7 @@ import { normalizeLanguage } from "./templates.js";
 
 const QUEUE_NAME = "schedule-reminders";
 
-/** A device report older than this is ignored, so a stale device falls back to the server push. */
+/** A stale device report is ignored, so it falls back to the server push. */
 const LOCAL_REMINDER_FRESH_HOURS = 48;
 
 interface DueScheduleRow {
@@ -85,7 +85,7 @@ async function dueAudiences(
 
 export async function runScheduleRemindersOnce(): Promise<{ reminded: number; notified: number }> {
   return withTransaction(async (client) => {
-    // Event setting (H45, H51): the organizer switch and the lead time.
+    // H45, H51
     const automation = await readNotificationAutomationSettings(client);
     if (!automation.scheduleRemindersEnabled) return { reminded: 0, notified: 0 };
     // Workers ignore a closed edition (multi-edition plan).

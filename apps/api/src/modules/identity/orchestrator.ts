@@ -24,11 +24,6 @@ import type {
   RunAccountRemovalOptions,
 } from "./types.js";
 
-/**
- * Re-check the live door state after private-object cleanup. A participant
- * can exit while storage work is in progress; finalization must not return a
- * false pending state or delete an identity still needed by the exit scanner.
- */
 async function removalLiveState(
   targetId: number,
 ): Promise<{ gone: boolean; requiresExit: boolean }> {
@@ -59,11 +54,7 @@ async function removalLiveState(
   });
 }
 
-/**
- * Two-phase H54 removal. Database state changes are serialized first, private
- * objects are deleted with retryable failure semantics, and the final
- * row migration/deletion is one transaction. No identity mapping is persisted.
- */
+/** H54 */
 export async function runAccountRemoval(
   options: RunAccountRemovalOptions,
 ): Promise<AccountRemovalResult> {
@@ -80,10 +71,7 @@ export async function runAccountRemoval(
   if (exitPending) return exitPending;
   const liveState = await removalLiveState(preparation.targetId);
   if (liveState.gone) {
-    // A concurrent exit completion may have finalized the same removal after
-    // this request released its preparation lock. The other transaction has
-    // already produced the only valid identity-free result; do not turn that
-    // successful race into a spurious 404/5xx for this retry.
+    // A concurrent exit completion may have finalized this removal; that race is a success.
     return completedResult(preparation.action);
   }
   if (liveState.requiresExit) {
@@ -136,15 +124,11 @@ async function finalizeRemovalTransaction(
     return result;
   } catch (error) {
     if (error instanceof NotFoundError) {
-      // The same pending removal may have won the finalization race after the
-      // live-state check above. The users row is intentionally gone, so the
-      // only safe response is the already-completed identity-free outcome.
+      // A concurrent finalization won and the users row is gone.
       return completedResult(preparation.action);
     }
-    // Storage cleanup succeeded, but a transient DB/worker failure can still
-    // roll back the final transaction. Keep the account inaccessible and make
-    // completion retriable; a known business conflict is returned to the
-    // caller for reconciliation instead of creating an unbounded retry loop.
+    // Access stays revoked and completion is retried; business conflicts go back to the caller to
+    // avoid an unbounded retry loop.
     if (options.scheduleRetry !== false && isRetriableFinalizeFailure(error, options)) {
       await enqueueRemovalRetry(options, preparation.action, preparation.walletPassIds);
     }

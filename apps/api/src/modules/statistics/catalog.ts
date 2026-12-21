@@ -1,8 +1,4 @@
-/**
- * H27 statistics catalog.  A panel definition is deliberately independent of
- * a particular application form: the dashboard can use the same panel for an
- * application scope, a role scope, or an aggregate of compatible scopes.
- */
+/** H27: panels are independent of any application form, so scopes can share them. */
 
 export type StatisticsScopeKind = "application" | "role";
 
@@ -78,9 +74,10 @@ export const STATISTICS_PANEL_CATALOG: readonly StatisticsPanelDefinition[] = [
   },
 ];
 
-/** Role scopes intentionally start with only datasets that are meaningful for
- * every user record. Form-question panels stay attached to their form scope,
- * where their configured options and transformations are available. */
+/**
+ * Form-question panels need the form's options, so role scopes only get datasets meaningful for
+ * every user.
+ */
 export const ROLE_SCOPE_PANEL_KEYS = ["shirt-sizes", "food-intolerances"] as const;
 
 export function panelDefinition(key: string): StatisticsPanelDefinition | undefined {

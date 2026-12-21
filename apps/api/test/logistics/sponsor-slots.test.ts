@@ -11,7 +11,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** H68/H69: claimable slots and the company activities that go into them. */
+/** H68, H69 */
 
 const getApp = useTestApp();
 
@@ -85,7 +85,6 @@ async function stored(activityId: number) {
 const claim = (c: { rep: number; base: string }, slotId: number, activityId?: number) =>
   call(c.rep, "POST", `${c.base}/slots/${slotId}/claim`, activityId ? { activityId } : undefined);
 
-/** A provider that does `meanwhile` before answering its first request. */
 function slowTranslator(meanwhile: () => Promise<unknown>) {
   config.GOOGLE_TRANSLATE_API_KEY = "test-key";
   let pending: Promise<unknown> | undefined;

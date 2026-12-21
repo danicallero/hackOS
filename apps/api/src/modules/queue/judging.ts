@@ -22,28 +22,18 @@ import {
 import type { QueueEntryRow } from "./types.js";
 
 /**
- * Judging (H36-H37, H40). attempt_review is 1:1 with queue_entries — the
- * unique (challenge_id, repo_id) index on queue_entries already makes a
- * second evaluation of the same repo/challenge structurally impossible, so
- * H37's "never create a second evaluation" falls out for free: searching
- * just needs to find the existing row.
+ * H36-H37, H40. H37's "never a second evaluation" holds structurally: attempt_review is
+ * 1:1 with queue_entries, unique on (challenge_id, repo_id).
  */
 
-/**
- * Load a challenge's judging panel. Returns typed questions when the panel was
- * built with the question catalog (H44); otherwise falls back to the legacy
- * key set (["innovation", ...] or [{ key }, ...]) so pre-builder challenges
- * still validate leniently.
- */
+/** Panels built before the H44 question catalog are bare keys and validate leniently. */
 async function loadCriteria(
   client: Queryable,
   challengeId: number,
 ): Promise<{ typed: Question[] | null; keys: Set<string> | null }> {
-  // H46: a merged queue group has ONE judging form for all its challenges, so
-  // the entry is validated against the group's panel when there is one. Every
-  // 1:1 group falls back to the challenge's own — unchanged behavior.
+  // H46: a merged queue group has one judging form.
   const criteria = await resolveChallengePanel(client, challengeId);
-  if (criteria.length === 0) return { typed: null, keys: null }; // no panel yet — lenient
+  if (criteria.length === 0) return { typed: null, keys: null }; // H44: without a panel there is nothing to validate against.
   const isTyped =
     criteria.length > 0 &&
     criteria.every(
@@ -95,7 +85,6 @@ function assertScoresAllowed(
   scores: Record<string, unknown>,
 ): void {
   if (typed) {
-    // Type/range-check the provided answers (unknown keys, wrong types).
     const errors = validateAnswers(typed, scores, { requireAll: false });
     if (errors.length)
       throw new BadRequestError(
@@ -111,9 +100,8 @@ function assertScoresAllowed(
 }
 
 /**
- * On submit, every required question must be answered (H44). Validate the
- * MERGED answers, not just this patch, so a submit that carries no new
- * scores still checks what was saved across earlier partial saves.
+ * H44: checks the merged answers, so a submit with no new scores still validates earlier
+ * partial saves.
  */
 function assertSubmittable(typed: Question[], scores: Record<string, unknown>): void {
   const errors = validateAnswers(typed, scores, { requireAll: true });
@@ -124,7 +112,6 @@ function assertSubmittable(typed: Question[], scores: Record<string, unknown>): 
     );
 }
 
-/** What a patch changes against the stored review, with the before/after of each field. */
 function diffReview(
   current: { scores: Record<string, unknown> | null; notes: string | null; status: string },
   patch: AttemptReviewPatch,
@@ -137,7 +124,7 @@ function diffReview(
   let newScores = currentScores;
   if (patch.scores) {
     for (const [k, v] of Object.entries(patch.scores)) {
-      // JSON-compare so identical multi_choice arrays don't spawn versions.
+      // JSON compare so identical multi_choice arrays don't spawn versions.
       if (JSON.stringify(currentScores[k]) !== JSON.stringify(v)) {
         changedFields.push(`scores.${k}`);
         previous[`scores.${k}`] = currentScores[k] ?? null;
@@ -166,11 +153,7 @@ function diffReview(
   return { changedFields, previous, next, newScores, newNotes, newStatus, justSubmitted };
 }
 
-/**
- * H37: submitting the final review closes the presentation. Only a team
- * actually in the room / presenting is completed — submitting a review for
- * a team still in the queue (e.g. a late correction) leaves its status be.
- */
+/** H37: only a team in the room is completed; a late correction leaves the status be. */
 async function completeOnSubmit(
   client: Queryable,
   entryId: number,
@@ -198,8 +181,7 @@ async function completeOnSubmit(
   return done.rows[0];
 }
 
-// Lock the entry row: a submit may complete the presentation, so its status
-// must be stable for the duration of the transaction.
+// A submit may complete the presentation, so the status must not change underneath.
 async function lockReviewableEntry(client: Queryable, entryId: number) {
   const { rows } = await client.query(
     `SELECT qe.id, qe.challenge_id, qe.status
@@ -269,18 +251,14 @@ export async function upsertAttemptReview(
   actorId: number,
   patch: AttemptReviewPatch,
   /**
-   * Out-of-band corrections (the reviews overview, H46) are a sensitive
-   * mutation and get an audit_log row in the same transaction (H53). The
-   * judging panel itself doesn't: it autosaves every 800ms while a judge
-   * types, and attempt_review_versions is already its operational trail.
+   * H46, H53: out-of-band corrections are audited. The judging panel autosaves while a
+   * judge types and attempt_review_versions is its trail.
    */
   opts: { audit?: boolean; enforceFieldLeases?: boolean } = {},
 ) {
   const { review, completedEntry, changed } = await withTransaction(async (client) => {
-    // A submitted review is the first-evaluation boundary for queue-group
-    // structure and criteria. Take the group lock before the entry lock, the
-    // same order used by merge/split/update, so neither side can pass its
-    // evaluation check while the other commits (H46, plan/07 §2).
+    // H46, plan/07 §2: group lock before entry lock, the order merge/split/update use, so
+    // neither side passes its evaluation check while the other commits.
     if (patch.submit) await lockQueueGroupForEntry(client, entryId);
 
     const { status: entryStatus, challengeId } = await lockReviewableEntry(client, entryId);
@@ -293,7 +271,7 @@ export async function upsertAttemptReview(
     if (patch.submit && typed) assertSubmittable(typed, newScores);
 
     if (changedFields.length === 0)
-      return { review: current, completedEntry: null, changed: false }; // no-op save
+      return { review: current, completedEntry: null, changed: false };
 
     if (opts.enforceFieldLeases) {
       await enforceTextLeases(client, entryId, actorId, {
@@ -317,9 +295,6 @@ export async function upsertAttemptReview(
       await auditReviewCorrection(client, actorId, entryId, patch, { previous, next });
     }
 
-    // H37: submitting the final review closes the presentation. Only a team
-    // actually in the room / presenting is completed — submitting a review for
-    // a team still in the queue (e.g. a late correction) leaves its status be.
     const completedEntry = justSubmitted
       ? await completeOnSubmit(client, entryId, actorId, entryStatus)
       : null;
@@ -327,19 +302,15 @@ export async function upsertAttemptReview(
     return { review: updatedRows[0], completedEntry, changed: true };
   });
 
-  // Post-commit realtime echoes run off the response path (autosave and
-  // submit must not wait on Valkey/BullMQ round trips).
+  // Autosave and submit must not wait on Valkey/BullMQ round trips.
   if (changed) {
     await afterCommit(`review ${entryId} broadcast`, () => broadcastReviewChanged(entryId));
   }
-  // One queue transition -> one broadcast (plan/07 invariant 5). The judging
-  // panel's live query drops the completed team from the room on this event.
+  // plan/07 invariant 5: one broadcast per transition.
   if (completedEntry) {
     await afterCommit(`review ${entryId} completion broadcast`, () =>
       Promise.all([
-        // The transaction only ever touches real (non-fixture) entries: its
-        // entry lookup is filtered on is_test_account = false, so the marker
-        // is known without a post-commit graph lookup.
+        // lockReviewableEntry only matches non-fixture entries, so the marker is known.
         broadcastQueueEventWithMarker(false, EVENTS.QUEUE_ENTRY_CHANGED, completedEntry),
         notifyChallengeQueueChanged(pool, completedEntry.challenge_id),
       ]),
@@ -364,7 +335,7 @@ export async function listAttemptReviewVersions(entryId: number) {
   return rows;
 }
 
-// ── judging_session presence (H36) ──────────────────────────────────────────
+// H36
 
 export async function joinJudgingSession(entryId: number, judgeId: number, roomId?: number) {
   if (roomId !== undefined) {
@@ -420,15 +391,12 @@ export async function listActiveJudgingSessions(entryId: number) {
   return rows;
 }
 
-// ── H37: manual search ───────────────────────────────────────────────────────
+// H37
 
 export async function searchChallengeQueue(challengeId: number, q: string, fixtureMarker: boolean) {
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
   const like = likeContains(q);
-  // H46: a merged queue group holds several challenges under one queue —
-  // search every sibling challenge, not just the one the caller passed in,
-  // or teams enqueued under another challenge in the same group go missing.
-  // LIMIT comfortably clears a merged group's combined team ceiling.
+  // H46: search every challenge of the shared queue.
   const { rows } = await pool.query(
     `SELECT qe.*, r.name AS repo_name,
             (ar.attempt_id IS NOT NULL) AS has_review, ar.status AS review_status,

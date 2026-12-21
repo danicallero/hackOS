@@ -24,13 +24,9 @@ import type { AvailabilityInput, HelperProfileInput } from "./schemas.js";
 import { assertTopicsExist } from "./topics.js";
 
 /**
- * H61-H63 helper profiles. A helper card projects the person's existing
- * identity (users) and public profile (user_public_profiles: headline, bio,
- * surname and photo switches) — nothing is copied, so the bio is the same on
- * both profiles. Publishing also turns public-profile sharing (#934) on (H61);
- * it makes the card browsable and is the consent that shows the
- * person's public profile (`HelperDetail.profile`, the directory's own entry)
- * to help desk readers.
+ * H61-H63: a helper card projects the person's identity and public profile, copying nothing.
+ * Publishing also shares the public profile (#934): it is the consent for help desk readers to see
+ * it.
  */
 
 export type { AvailabilityInterval, HelperCard, HelpTopic } from "@hackos/shared/help-desk";
@@ -38,7 +34,7 @@ export type HelperKind = HelperCard["kind"];
 export type HelperDetail = SharedHelperDetail<DirectoryEntry>;
 export type MyHelperProfile = SharedMyHelperProfile<DirectoryEntry>;
 
-/** Capabilities that may browse published helpers (H63). */
+/** H63 */
 export const HELPDESK_BROWSE = [
   CAPABILITIES.HELPDESK_REQUEST,
   CAPABILITIES.HELPDESK_OFFER,
@@ -56,11 +52,8 @@ export async function mayBrowseHelpers(req: FastifyRequest): Promise<boolean> {
 const OFFER_CAPABILITIES = `ARRAY['${CAPABILITIES.HELPDESK_OFFER}', '${CAPABILITIES.ADMIN_ALL}']`;
 
 /**
- * H61 eligibility for `userRef` (an SQL expression yielding a user id): the
- * person holds `helpdesk:offer` now, or an accepted/confirmed application
- * response to a form whose granted role carries it. Accepted mentors receive
- * the Mentor role only on confirmation (applications/service.ts), and H61 lets
- * them prepare their profile right after acceptance.
+ * H61: accepted mentors get the Mentor role only on confirmation, but may prepare their profile
+ * right after acceptance.
  */
 export function eligibleSql(userRef: string): string {
   return `(
@@ -77,7 +70,7 @@ export function eligibleSql(userRef: string): string {
   )`;
 }
 
-/** H24 presence: the person's latest door scan (not in the future) is an entry. */
+/** H24 */
 export function presentSql(userRef: string): string {
   return `COALESCE((
     SELECT tl.kind = 'in' FROM time_logs tl
@@ -85,31 +78,28 @@ export function presentSql(userRef: string): string {
      ORDER BY tl.scanned_at DESC, tl.id DESC LIMIT 1), false)`;
 }
 
-/** H62: inside one of the person's stated intervals right now. */
+/** H62 */
 export function scheduledNowSql(userRef: string): string {
   return `EXISTS (SELECT 1 FROM helper_availability ha
                    WHERE ha.user_id = ${userRef} AND ha.event_key = current_edition()
                      AND ha.starts_at <= now() AND ha.ends_at > now())`;
 }
 
-/**
- * Helpers browsers can see: published, eligible, active and real (review
- * fixtures stay out of every listing, like public profiles).
- */
+/** Review fixtures stay out of every listing. */
 export const LISTED_HELPER_WHERE = `
   hp.published
   AND u.account_state = 'active' AND u.anonymized_at IS NULL
   AND u.is_test_account = false
   AND ${eligibleSql("u.id")}`;
 
-/** H63: a company's people stay out of the directory until the company is published. Binds `u`. */
+/** H63: a company's people stay hidden until the company is published. */
 const PUBLISHED_AFFILIATION = `(
   NOT EXISTS (SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
                WHERE s.user_id = u.id AND e.event_key = current_edition())
   OR EXISTS (SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
               WHERE s.user_id = u.id AND e.event_key = current_edition() AND e.visibility = 'visible'))`;
 
-/** Display category: sponsor > mentor > staff; binds `u`. */
+/** Precedence: sponsor > mentor > staff. */
 export const KIND_SQL = `
   CASE
     WHEN EXISTS (SELECT 1 FROM sponsors s JOIN enterprises se ON se.id = s.enterprise_id
@@ -126,7 +116,7 @@ export const KIND_SQL = `
     ELSE 'staff'
   END`;
 
-/** Display name with the public profile's surname switch (#934 rule). */
+/** #934 */
 export const DISPLAY_NAME_SQL = `btrim(
   u.name || CASE
     WHEN NULLIF(btrim(u.surname), '') IS NULL THEN ''
@@ -134,7 +124,6 @@ export const DISPLAY_NAME_SQL = `btrim(
     ELSE ' ' || left(btrim(u.surname), 1) || '.'
   END)`;
 
-/** Columns of one card; binds `u` (users), `pp` (public profile, may be NULL). */
 export const CARD_COLUMNS = `
   u.id AS user_id,
   ${DISPLAY_NAME_SQL} AS display_name,
@@ -250,8 +239,7 @@ export async function getMyHelperProfile(
       representedCompany(db, userId),
     ]);
   const row = profile.rows[0];
-  // H63: exactly what others get from GET /api/helpdesk/helpers/:id, even
-  // unpublished; only the CV route is the owner's own.
+  // H63: the preview matches what others get, even unpublished.
   const preview = {
     ...toCard(card),
     challenges,
@@ -265,7 +253,6 @@ export async function getMyHelperProfile(
     topics: preview.topics,
     availability: preview.availability,
     suggestedInterval,
-    // Ids ascending (as stored); `challenges` follows the title order.
     challengeIds: challenges.map((c) => c.id).sort((x, y) => x - y),
     challenges,
     challengeOptions: eligible ? challengeOptions : [],
@@ -275,10 +262,7 @@ export async function getMyHelperProfile(
   };
 }
 
-/**
- * H62: the interval clients prefill for a new availability entry: the hacking
- * window, else the event window, else null.
- */
+/** H62 */
 export async function suggestedAvailability(db: Queryable): Promise<AvailabilityInterval | null> {
   const { rows } = await db.query<{ starts_at: Date | null; ends_at: Date | null }>(
     `SELECT CASE WHEN hacking_starts_at IS NOT NULL AND hacking_ends_at IS NOT NULL
@@ -292,7 +276,7 @@ export async function suggestedAvailability(db: Queryable): Promise<Availability
   return { startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString() };
 }
 
-/** H65: the challenges a helper chose to be alerted about, named, by name. */
+/** H65 */
 async function namedHelperChallenges(
   db: Queryable,
   userId: number,
@@ -307,15 +291,13 @@ async function namedHelperChallenges(
   return rows.map((r) => ({ id: Number(r.id), name: r.title }));
 }
 
-/** Binds the profile as `hp`; the choice lapses with the sponsorship, so nobody is left with no requests. */
+/** The choice lapses with the sponsorship, so nobody is left with no requests. */
 export const OWN_CHALLENGES_ONLY = `(hp.own_challenges_only
   AND EXISTS (SELECT 1 FROM sponsors rep WHERE rep.user_id = hp.user_id))`;
 
 /**
- * H65: a helper may choose the visible, non-test challenges a help request may
- * be about, plus the hidden ones of their own company when they are a sponsor
- * representative, so they can prepare before everything is public. Binds the
- * caller as `$1`.
+ * H65: sponsor representatives may also choose their own company's hidden challenges, to prepare
+ * before they are public. `$1` is the caller.
  */
 const CHOOSABLE_CHALLENGE = `c.is_test_account = false AND c.event_key = current_edition()
   AND (c.visibility = 'visible'
@@ -324,9 +306,7 @@ const CHOOSABLE_CHALLENGE = `c.is_test_account = false AND c.event_key = current
         JOIN sponsors author ON author.enterprise_id = own.enterprise_id
        WHERE own.user_id = $1 AND author.id = c.author))`;
 
-/**
- * H65: the challenges a helper may choose from (see {@link CHOOSABLE_CHALLENGE}).
- */
+/** H65 */
 async function eventChallengeOptions(
   db: Queryable,
   userId: number,
@@ -340,7 +320,6 @@ async function eventChallengeOptions(
   return rows.map((r) => ({ id: Number(r.id), name: r.title }));
 }
 
-/** The company a sponsor representative belongs to, or null. */
 async function representedCompany(db: Queryable, userId: number): Promise<string | null> {
   const { rows } = await db.query<{ name: string }>(
     `SELECT e.name FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
@@ -358,11 +337,7 @@ async function chosenChallengeIds(db: Queryable, userId: number): Promise<number
   return rows.map((r) => Number(r.challenge_id));
 }
 
-/**
- * H65: challenge ids a helper limited their alerts and inbox to, or null when
- * they see every request. Empty is a limit too: a representative whose company
- * has no challenges yet, and wants only those, sees none.
- */
+/** H65: null means no limit. An empty list is a limit too: such a helper sees no requests. */
 export async function challengeLimit(db: Queryable, userId: number): Promise<number[] | null> {
   const { rows } = await db.query(
     `SELECT 1 FROM helper_profiles hp
@@ -374,7 +349,7 @@ export async function challengeLimit(db: Queryable, userId: number): Promise<num
   return chosen.length > 0 ? chosen : null;
 }
 
-/** Lock the caller's users row: H54 removal takes the same lock. */
+/** H54 removal takes the same lock. */
 async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query(
     `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -403,8 +378,7 @@ async function ensureProfileRow(db: Queryable, userId: number): Promise<StoredPr
   return rows[0] as StoredProfile;
 }
 
-// Publishing is the person's own consent (it shares their public profile with
-// help desk readers): user management can edit and unpublish, never publish.
+// Publishing is the person's own consent: user management can unpublish, never publish.
 function assertPublishAllowed(
   actor: HelperActor,
   input: HelperProfileInput,
@@ -508,11 +482,7 @@ async function replaceAssociation(
   ]);
 }
 
-/**
- * H61: publish/unpublish and choose topics. The bio is edited only in the
- * public profile editor.
- */
-/** Who writes a helper profile: the person, or user management editing it for them. */
+/** H61: the bio is edited only in the public profile editor. */
 export interface HelperActor {
   actorId: number;
   source: "web" | "admin";
@@ -541,8 +511,7 @@ export async function updateMyHelperProfile(
       current.own_challenges_only,
     );
 
-    // H61: turning the helper publication on also shares the public profile
-    // (never undone by unpublishing).
+    // H61: unpublishing never unshares the public profile.
     const shares = input.published && !current.published;
     const changedFields = changedProfileFields({
       current,
@@ -576,8 +545,8 @@ export async function updateMyHelperProfile(
         challengeIds,
       );
     }
-    // H53: field names, topic ids and challenge ids only. The helper's own
-    // edit is audited only when it publishes or withdraws them (consent).
+    // H53: names and ids only; a self-edit is audited only when it publishes or withdraws
+    // (consent).
     if (actor.actorId !== userId || changedFields.includes("published")) {
       await audit(client, {
         actorId: actor.actorId,
@@ -607,7 +576,7 @@ export async function updateMyHelperProfile(
 
 const MAX_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** H62: replace the stated schedule. Intervals must not overlap. */
+/** H62 */
 export async function replaceMyAvailability(
   userId: number,
   input: AvailabilityInput,
@@ -637,8 +606,7 @@ export async function replaceMyAvailability(
   const changed = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
     await assertEligible(client, userId);
-    // H62: nobody can state availability before the window clients prefill
-    // (the hacking time, else the event); no window, no restriction.
+    // H62: without a window there is no restriction.
     const window = await suggestedAvailability(client);
     const first = intervals[0];
     if (window && first && first.startsAt < new Date(window.startsAt)) {
@@ -703,7 +671,7 @@ export interface HelperFilter {
   availableNow?: boolean;
 }
 
-/** H63: published helpers, available now first, then by name. */
+/** H63 */
 export async function listHelpers(filter: HelperFilter): Promise<HelperCard[]> {
   const params: unknown[] = [];
   const where = [LISTED_HELPER_WHERE, PUBLISHED_AFFILIATION];
@@ -752,16 +720,14 @@ const LISTED_HELPER_SQL = `
   LEFT JOIN user_public_profiles pp ON pp.user_id = u.id
  WHERE hp.event_key = current_edition() AND ${LISTED_HELPER_WHERE} AND ${PUBLISHED_AFFILIATION}`;
 
-/** Whether `userId` is a helper browsers can see (published, eligible, active). */
 export async function isListedHelper(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(`SELECT 1 ${LISTED_HELPER_SQL} AND u.id = $1`, [userId]);
   return rows.length > 0;
 }
 
 /**
- * H64, H66: the requester of a request a helper
- * claimed (or resolved) may open that helper's profile even if the helper was
- * unpublished since. Knowing an id grants nothing: it needs the claim.
+ * H64, H66: knowing an id grants nothing; an unpublished helper's profile needs a claim on the
+ * viewer's request.
  */
 export async function claimedForViewer(
   db: Queryable,
@@ -779,10 +745,6 @@ export async function claimedForViewer(
   return rows.length > 0;
 }
 
-/**
- * Whether the caller may open `helperId`'s profile, photo and CV: a browser
- * of a listed helper, or a viewer of a request that helper claimed.
- */
 export async function mayOpenHelper(
   req: FastifyRequest,
   db: Queryable,
@@ -792,13 +754,7 @@ export async function mayOpenHelper(
   return claimedForViewer(db, req.userId as number, helperId);
 }
 
-/**
- * Whether `viewerId` may open `requesterId`'s photo and CV through a help
- * request: a notified recipient or the claimer of one of their requests
- * (a helper limited to some challenges only through those, or ones they
- * claimed), or `helpdesk:manage` for anyone with a request this edition.
- * The profile's own sharing switches are applied by the caller.
- */
+/** H64-H66: the profile's sharing switches are applied by the caller. */
 export async function mayOpenRequester(
   req: FastifyRequest,
   db: Queryable,
@@ -826,10 +782,7 @@ export async function mayOpenRequester(
   return rows.length > 0;
 }
 
-/**
- * H63: the card plus the person's public profile, from the directory's own
- * entry. The caller has already checked `mayOpenHelper`.
- */
+/** H63: the caller has already checked `mayOpenHelper`. */
 export async function getHelper(userId: number): Promise<HelperDetail> {
   const { rows } = await pool.query<CardRow>(
     `SELECT ${CARD_COLUMNS}
@@ -845,7 +798,7 @@ export async function getHelper(userId: number): Promise<HelperDetail> {
   };
 }
 
-/** Photo route: whether the person's photo switch is on (access is `mayOpenHelper`). */
+/** Access is `mayOpenHelper`; this is only the person's photo switch. */
 export async function helperPhotoShown(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
     "SELECT 1 FROM user_public_profiles WHERE user_id = $1 AND show_photo",

@@ -45,13 +45,7 @@ import type {
   UserRemovalRow,
 } from "./types.js";
 
-/**
- * Remove one synthetic reviewer account before replacing a fixture generation.
- * This deliberately reuses the same relationship scrub as self-service
- * removal, including credential tombstones and private-object cleanup. It is
- * admin-only at the route boundary and refuses a real account even if a caller
- * supplies its numeric id. No anonymous id is read or written here.
- */
+/** Admin-only at the route boundary; refuses real accounts. */
 export async function purgeReviewFixtureAccount(
   client: pg.PoolClient,
   userId: number,
@@ -89,12 +83,6 @@ export async function purgeReviewFixtureAccount(
   if (wasWildcardHolder) await assertActiveWildcardHolder(client);
 }
 
-/**
- * Reset one synthetic reviewer in place while retaining its login identity.
- * The relationship scrub still removes every generated session, credential,
- * ticket, badge and operational row; the caller then restores only the
- * default Better Auth credential and fixture profile fields.
- */
 export async function resetReviewFixtureAccount(
   client: pg.PoolClient,
   userId: number,
@@ -206,16 +194,8 @@ async function retainAnonymousParticipant(
   const anonymousId = randomUUID();
   const retainedApplicationFields = await extractAnonymousAuditFields(client, user);
   const guaranteedMinutes = await guaranteedMinutesAtRemoval(client, user.id);
-  // H8/H53: the departing identity's own role assignments collapse to
-  // visible-only before the users row (and therefore every user_roles row,
-  // via ON DELETE CASCADE) is gone below. The org's stated intent is
-  // coarse — "I care they were staff", not the granular internal role name
-  // a hidden role like "Door Operator" would otherwise carry — so the
-  // hidden-role rows are dropped explicitly here and only the visible
-  // role names are copied into the permanent anonymous_participant audit
-  // trail (below), the one place that outlives this transaction's final
-  // DELETE FROM users. This never touches roles this person assigned to
-  // OTHERS (assigned_by is nulled separately in scrubRelationships).
+  // H8, H53: only visible role names survive in the anonymous audit trail; hidden operational
+  // roles must not. Roles this person assigned to others are untouched.
   const assignedRoles = await getAssignedRoles(client, user.id);
   const retainedRoleNames = assignedRoles.filter((role) => role.isVisible).map((role) => role.name);
   await client.query(
@@ -230,7 +210,6 @@ async function retainAnonymousParticipant(
      VALUES ($1, $2, $3)`,
     [anonymousId, guaranteedMinutes, user.is_test_account],
   );
-  // Per-edition participation, still without any mapping to a person.
   const perEdition = await guaranteedMinutesPerEdition(client, user.id);
   if (perEdition.length > 0) {
     await client.query(
@@ -274,26 +253,17 @@ async function auditAnonymization(
   retained: RetainedAnonymity,
 ): Promise<void> {
   await audit(client, {
-    // Self-service removal cannot leave an audit_log.actor_id FK pointing
-    // at the row that is deleted immediately below. A null system actor is
-    // intentional here; the anonymous row contains no identity bridge.
+    // The row referenced by actor_id is deleted below.
     actorId: options.actorId === user.id ? null : options.actorId,
     entityType: "anonymous_participant",
     entityId: retained.anonymousId,
     action: "anonymized",
     source: options.source,
-    // A request-supplied reason may contain the participant's name, email,
-    // or another identifier. Do not create a new identity bridge while
-    // recording the identity-free completion event; omit it entirely.
-    // H54: this event must not become a new IP/user-agent bridge to the
-    // anonymous participant.  The audit helper treats explicit null as a
-    // deliberate suppression of request context.
+    // H54: the completion event must not become an identity bridge, so no reason, IP or user
+    // agent. `audit` treats explicit null as suppression.
     ip: null,
     userAgent: null,
     after: {
-      // H8: the coarse visible-role names this identity held (e.g.
-      // "Staff"), never a hidden role's name — those user_roles rows were
-      // dropped above rather than copied here.
       retainedRoles: retained.roleNames,
       retainedFields: [
         ...new Set([
@@ -317,9 +287,7 @@ export async function finalizeAccountRemoval(
   const user = await loadUserForRemoval(client, options.targetId);
   await assertFinalizable(client, user, options.action);
 
-  // Synthetic queue/project data is a reviewer fixture, never anonymous audit
-  // data. Remove it before the identity scrub so no generated challenge or
-  // project can outlive the fixture account.
+  // Fixture queues and projects must not outlive the account.
   await purgeReviewFixtureQueuesForUser(client, user.id);
 
   const wasWildcardHolder = await userHasWildcardRegardlessOfState(client, user.id);
@@ -332,10 +300,8 @@ export async function finalizeAccountRemoval(
     ? { status: "completed" as const, anonymized: true as const }
     : { status: "completed" as const, deleted: true as const };
   if (options.preserveIdempotency) {
-    // A storage/DB failure can return after preparation has revoked access and
-    // the original HTTP response is lost. Complete the preserved self-service
-    // marker here so the next unauthenticated retry can replay only this
-    // boolean result, never the deleted identity (H54).
+    // H54: the response can be lost after access is revoked, so the marker lets an unauthenticated
+    // retry replay only a boolean.
     await client.query(
       `UPDATE idempotency_keys
           SET response_status = 200, response_body = $3::jsonb, completed_at = clock_timestamp()
@@ -347,7 +313,7 @@ export async function finalizeAccountRemoval(
       ],
     );
   }
-  // H54: an unavailable fixture must not retain a stale address-use signal.
+  // H54
   await clearReviewFixtureAuthentication(client, user.id);
   if (user.removal_idempotency_key) {
     const completionScope =

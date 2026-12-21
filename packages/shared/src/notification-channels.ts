@@ -23,12 +23,10 @@ export interface ChannelPreferenceState {
   overrides: { category: string; channel: NotificationChannel; enabled: boolean }[];
 }
 
-/** Email as sent when the person has not chosen: on only without a mobile device. */
 export function emailDefault(state: Pick<ChannelPreferenceState, "hasPushDevice">): boolean {
   return !state.hasPushDevice;
 }
 
-/** Whether `channel` currently delivers `category` for this person. */
 export function channelEnabled(
   state: ChannelPreferenceState,
   category: string,

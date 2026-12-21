@@ -24,7 +24,7 @@ import {
 } from "../helpers.js";
 import { admitParticipant, createChallenge } from "../projects/fixtures.js";
 
-/** #1083: attendance certificates issued by the organization, verified by code. */
+/** #1083 */
 
 let app: App;
 let staff: number;
@@ -66,7 +66,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** A closed in/out pair `hours` long, ending an hour ago. */
 async function presence(userId: number, hours: number) {
   await pool.query(
     `INSERT INTO time_logs (user_id, kind, scanned_at) VALUES
@@ -76,7 +75,6 @@ async function presence(userId: number, hours: number) {
   );
 }
 
-/** One scanned, non-meal activity: what the Activities certificate lists. */
 async function scanned(userId: number, name = "Intro to Rust") {
   const activity = await pool.query(
     `INSERT INTO activities (name, category) VALUES ($1, 'workshop') RETURNING id`,
@@ -88,7 +86,7 @@ async function scanned(userId: number, name = "Intro to Rust") {
   ]);
 }
 
-/** The words drawn on the PDF's pages (standard fonts store them as hex strings). */
+/** The standard PDF fonts store text as hex strings. */
 function decodeCmap(cmap: string): Map<string, string> {
   const unicode = new Map<string, string>();
   const text = (hex: string) => Buffer.from(hex, "hex").swap16().toString("utf16le");
@@ -948,7 +946,6 @@ describe("per-type requirements", () => {
     );
     expect((await issue(person)).statusCode).toBe(409);
     expect((await issue(organiser)).statusCode).toBe(200);
-    // Hours stated need a number: none measured, none awarded.
     expect((await issue(organiser, { variant: "hours" })).json().error.details.code).toBe(
       "certificate_hours_not_met",
     );
@@ -1059,7 +1056,6 @@ describe("accepted spot follows event access", () => {
     expect(await status(cert.code)).toBe("valid");
     await pool.query(`UPDATE roles SET event_access=false WHERE id=$1`, [other]);
     expect(await status(cert.code)).toBe("revoked");
-    // Access back: a fresh certificate can be requested, the old one stays revoked.
     await pool.query(`UPDATE roles SET event_access=true WHERE id=$1`, [other]);
     const again = await request(person);
     expect(again.id).not.toBe(cert.id);
@@ -1109,7 +1105,6 @@ describe("single stored copy", () => {
     expect((await byHash("0".repeat(64))).statusCode).toBe(404);
     expect((await byHash("xyz")).statusCode).toBe(400);
     expect(verified.generatedAt).toEqual(expect.any(String));
-    // Later changes to the account do not alter the issued copy.
     await pool.query(`UPDATE users SET dni='99999999R' WHERE id=$1`, [person]);
     const later = await get(`/api/me/certificates/${cert.id}/pdf`, person);
     expect(later.rawPayload.equals(mine.rawPayload)).toBe(true);
@@ -1240,7 +1235,7 @@ describe("public verification rate limit", () => {
   it("answers 429 to a client iterating over codes", async () => {
     const codes = Array.from({ length: 70 }, (_, i) => String(i).padStart(24, "x"));
     const statuses: number[] = [];
-    // The counter lives in Valkey for a minute: a fresh address per run.
+    // The limiter counter outlives the test in Valkey, so each run needs a fresh address.
     const address = `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
     for (const code of codes) {
       const res = await app.inject({

@@ -4,12 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { createUser, truncateAll } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 
-/**
- * H28. Save URL latency: the shared EventTicketClass is PATCHed only when its
- * body changed (or the last acknowledged write expired), concurrent identical
- * syncs share one request, and OAuth exchanges are singleflight. Only Google's
- * HTTP is stubbed; the database and JWT signing are real.
- */
+/** H28 */
 
 const CLASS_URL = "/eventTicketClass/";
 const OBJECT_URL = "/eventTicketObject/";
@@ -17,7 +12,7 @@ const OBJECT_URL = "/eventTicketObject/";
 let classStatus = 200;
 let tokenStatus = 200;
 let calls: { url: string; method?: string; body?: string }[] = [];
-// When set, class PATCH responses wait for release() so tests control ordering.
+// Lets tests control response ordering.
 let holdClass = false;
 let held: (() => void)[] = [];
 
@@ -76,8 +71,8 @@ async function ticketClassSync() {
     serial_number: "test-ticket",
   } as const;
 
-  // Hold distinct event snapshots so the race tests control class write order
-  // independently of when a Save URL request finishes reading the database.
+  // Distinct snapshots let tests control class write order independently of database read
+  // timing.
   return (name: string) =>
     refreshGooglePassObject(pass, {
       fullName: "Ticket Holder",
@@ -125,9 +120,9 @@ afterAll(async () => {
 });
 
 describe("H28 Google Wallet class sync", () => {
-  // Runs first: the OAuth cache is empty and module state is shared per file.
+  // Must run first: the OAuth cache is module state shared per file.
   it("shares one OAuth exchange between concurrent callers and does not cache a failure", async () => {
-    // expireGoogleObject needs a token but takes no class-sync turn, so these overlap.
+    // expireGoogleObject takes no class-sync turn, so these overlap.
     const { expireGoogleObject } = await import("../../src/modules/logistics/google-wallet.js");
     const exchange = (status: number) => {
       tokenStatus = status;
@@ -141,7 +136,6 @@ describe("H28 Google Wallet class sync", () => {
         expireGoogleObject("x.second"),
         expireGoogleObject("x.third"),
       ]);
-      // All three calls have started before the HTTP response can land.
       release();
       return callers;
     };
@@ -238,11 +232,10 @@ describe("H28 Google Wallet class sync", () => {
     await Promise.all([first, second, third]);
     expect(patchedNames()).toEqual(["Order A", "Order B", "Order A"]);
 
-    // The last body to land was A, so an A save is a legitimate memo hit...
+    // A was the last body to land, so an A save hits the memo.
     holdClass = false;
     await sync("Order A");
     expect(classPatches()).toHaveLength(3);
-    // ...and a B save writes again.
     await sync("Order B");
     expect(patchedNames().at(-1)).toBe("Order B");
   });
@@ -294,7 +287,7 @@ describe("H28 Google Wallet class sync", () => {
     classStatus = 500;
     await expect(buildGoogleSaveUrl(uid, "ticket")).rejects.toThrow(/class update failed/);
     classStatus = 200;
-    // B failed, so Google may hold A or B: even an A save must write.
+    // B failed, so Google may hold either body.
     await setEventName("Fail A");
     await buildGoogleSaveUrl(uid, "ticket");
     expect(patchedNames()).toEqual(["Fail A", "Fail B", "Fail A"]);

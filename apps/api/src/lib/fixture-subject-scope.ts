@@ -104,7 +104,6 @@ export async function fixtureSubjectScopeErrors(
   return out;
 }
 
-/** Return a safe SQL fragment for a global operational read. */
 export async function fixtureReadFilter(
   db: Queryable,
   actorId: number | undefined,

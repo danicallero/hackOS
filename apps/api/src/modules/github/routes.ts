@@ -50,7 +50,7 @@ const member = {
   ...routeAccessOption({ kind: "authenticated" }),
   preHandler: [requireAuth, idempotencyGuard],
 };
-/** The GitHub account link (/api/me/github*) is global data, writable in any edition. */
+/** The GitHub account link is global data, writable in any edition. */
 const memberGlobal = {
   ...routeAccessOption({ kind: "authenticated", edition: "global" }),
   preHandler: [requireAuth, idempotencyGuard],
@@ -119,7 +119,6 @@ export function registerGithubRoutes(app: FastifyInstance) {
     },
   );
 
-  /** Finishes a link from the OAuth result, for the browser callback and the mobile app alike. */
   async function completeLink(
     userId: number,
     query: { code: string; state: string; installation_id?: number },
@@ -139,7 +138,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
     }
     await assertActiveMember(userId, state.repoId);
     if (query.installation_id == null) {
-      // Authorization-only return: reuse installations the App already has, else install it.
+      // Reuse installations the App already has, else install it.
       if (account.installationIds.length === 0)
         return { kind: "install", url: installUrl(signState(userId, state.repoId, state.app)) };
       await saveAccount(userId, account);
@@ -154,11 +153,11 @@ export function registerGithubRoutes(app: FastifyInstance) {
     "/api/github/callback",
     {
       ...routeAccessOption({ kind: "authenticated" }),
-      // Expired session: bounce through login and resume this exact callback (H18).
+      // H18: an expired session logs in again and resumes this exact callback.
       preHandler: [
         async (req, reply) => {
-          // A flow started in the mobile app has no browser session: hand the result back
-          // to the app, which finishes it under its own session (POST /api/me/github/complete).
+          // A flow started in the mobile app has no browser session: the app finishes it under its
+          // own.
           try {
             const { state } = req.query as { state?: string };
             if (state && verifyState(state).app) {
@@ -166,7 +165,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
               return reply.redirect(`${APP_CALLBACK_URL}?${search}`);
             }
           } catch {
-            // Invalid or expired state: the regular flow below reports it.
+            // The signed-in flow below reports an invalid or expired state.
           }
           if (req.userId == null) {
             return reply.redirect(
@@ -414,7 +413,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
   );
 }
 
-/** Null when an account-only link failed with a business error; the caller reports it on the page. */
+/** Null when an account-only link failed with a business error. */
 async function businessFailureAsNull<T>(
   log: { warn: (obj: unknown, msg: string) => void },
   state: { repoId?: number | null },
@@ -429,7 +428,7 @@ async function businessFailureAsNull<T>(
   }
 }
 
-/** Webhook lives in a scope that keeps the raw body for signature verification. */
+/** This scope keeps the raw body for signature verification. */
 export async function registerGithubWebhook(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addContentTypeParser("application/json", { parseAs: "buffer" }, (_req, body, done) =>

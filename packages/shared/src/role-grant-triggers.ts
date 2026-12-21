@@ -11,13 +11,10 @@
  * import it from here, same discipline as CAPABILITIES/EVENTS.
  */
 export const TRIGGER_EVENTS = {
-  /** A user gains their first (or another) enterprise affiliation (H43-H46). */
+  /** H43-H46 */
   SPONSOR_ENTERPRISE_LINKED: "sponsor.enterprise_linked",
-  /** A user loses their last enterprise affiliation (H43-H46). */
   SPONSOR_ENTERPRISE_UNLINKED: "sponsor.enterprise_unlinked",
-  /** A user is added to an enterprise's judge roster (H43-H46). */
   JUDGE_ENTERPRISE_ASSIGNED: "judge.enterprise_assigned",
-  /** A user is removed from an enterprise's judge roster (H43-H46). */
   JUDGE_ENTERPRISE_REMOVED: "judge.enterprise_removed",
 } as const;
 

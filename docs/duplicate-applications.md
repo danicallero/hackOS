@@ -108,7 +108,9 @@ A **merge** keeping account K:
    reviews included); marks the case merged.
 3. Deletes the other account with `runAccountRemoval` (`source:
    "duplicate_merge"`, `requestedAction: "delete"`), which retries its own
-   external cleanup on failure.
+   external cleanup on failure. If the removal cannot start, the answer still
+   succeeds and the `applications-expirer` sweep starts it again from the case's
+   `discarded_user_id`.
 
 K keeps its own profile (name, shirt size, dietary data) and its reviews.
 

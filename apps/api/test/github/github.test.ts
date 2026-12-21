@@ -5,8 +5,6 @@ import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** GitHub App repo linking and the activity ranking. */
-
 const getApp = useTestApp();
 
 async function project(name: string, memberId?: number): Promise<number> {

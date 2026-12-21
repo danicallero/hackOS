@@ -3,7 +3,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/** #966 APNs HTTP/2 transport: session reuse, response parsing and failure paths (no network). */
+/** #966 */
 
 class FakeRequest extends EventEmitter {
   headers: Record<string, unknown>;

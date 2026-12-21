@@ -23,13 +23,11 @@ import type {
   UserRemovalRow,
 } from "./types.js";
 
-/** The only non-form value that is always retained: system-generated time. */
 export const VERIFIED_PRESENCE_AUDIT_FIELD = "guaranteed venue-presence time";
 
 /**
- * `check_in_logs` is the canonical accreditation boundary.  Door/activity/
- * badge rows are integrity signals only: they can require reconciliation, but
- * cannot silently turn a non-accredited account into a permanent audit case.
+ * Only `check_in_logs` proves accreditation. Door, activity and badge rows must not turn a
+ * non-accredited account into a permanent audit case.
  */
 async function readOperationalSignals(
   client: Queryable,
@@ -56,12 +54,8 @@ async function readOperationalSignals(
 }
 
 /**
- * Resolve the removal-specific venue state from both accrued door and activity
- * logs. H24 deliberately keeps a raw `in` session open for staff
- * reconciliation, but an old session whose latest certainty window expired no
- * longer proves current presence and is a valid removal exit condition. Ordinary logistics still needs the raw in/out invariant, while account removal may safely complete
- * once the accrued presence calculation has invalidated the last provisional
- * window.
+ * H24 keeps a raw `in` session open for staff reconciliation, but once its certainty window
+ * expires it no longer proves presence, so removal may complete.
  */
 export async function removalVenueStates(
   client: Queryable,
@@ -141,19 +135,15 @@ async function eventIsActive(client: Queryable): Promise<boolean> {
        FROM event_config WHERE id = 1`,
   );
   const config = rows[0];
-  // A missing or incomplete event window is not evidence that a live event is
-  // running. The irreversible action is still guarded by the authoritative
-  // operational-history boundary; this flag only controls the extra warning.
+  // A missing event window is not evidence of a live event; this only drives an extra warning.
   if (!config || config.event_starts_at == null || config.event_ends_at == null) return false;
   const now = config.current_time.getTime();
   return now >= config.event_starts_at.getTime() && now <= config.event_ends_at.getTime();
 }
 
 /**
- * The retention boundary is a domain fact, not a foreign-key side effect.
- * Accreditation writes check_in_logs first. Old/manual data that has only a
- * badge, door signal, or activity is reported as an integrity inconsistency,
- * but does not become a permanent audit case by accident.
+ * Accreditation writes check_in_logs first; a badge, door signal or activity without it is an
+ * inconsistency, not operational history.
  */
 export async function getAccountRemovalEligibility(
   client: Queryable,
@@ -218,11 +208,8 @@ export async function loadUserForRemoval(
 }
 
 /**
- * An unverified real account cannot receive the destructive-action email PIN.
- * Require its current Better Auth credential instead. The hash is read and
- * verified only while the removal transaction owns the user row lock; neither
- * the password nor the hash is copied into an idempotency row, retry job, audit
- * event, or API response.
+ * An unverified account cannot receive the email PIN. Neither password nor hash may reach
+ * idempotency rows, retry jobs, audit or responses. H54.
  */
 export async function verifyUnverifiedSelfServicePassword(
   client: pg.PoolClient,
@@ -254,10 +241,8 @@ export async function verifyUnverifiedSelfServicePassword(
 }
 
 /**
- * A pending-exit request is cancellable only until the initiating recovery
- * window ends. Capture the session expiry once; later sign-ins must not
- * extend it. The fallback is only for admin/legacy calls that have no session
- * token to identify and is deliberately bounded.
+ * The deadline is captured once so later sign-ins cannot extend it. The bounded fallback covers
+ * admin and legacy calls without a session token.
  */
 export async function pendingRecoveryExpiry(
   client: pg.PoolClient,
@@ -309,7 +294,6 @@ async function isAwaitingVenueExit(
   return venue.requiresExit && !(await removalDeadlineExpired(client, expiresAt));
 }
 
-/** Read the minimal recovery state available to a signed-in pending account. */
 export async function getPendingAccountRemovalStatus(
   client: Queryable,
   userId: number,
@@ -375,11 +359,6 @@ async function cancellationRaceLost(
   });
 }
 
-/**
- * Restore a pending in-venue anonymization request before the exit or its
- * fixed recovery deadline wins. The same user-row lock used by scans and
- * finalization makes cancellation/exit races deterministic.
- */
 export async function cancelPendingAccountRemoval(
   client: pg.PoolClient,
   userId: number,
@@ -387,10 +366,8 @@ export async function cancelPendingAccountRemoval(
 ): Promise<{ status: "cancelled" }> {
   const user = await loadUserForRemoval(client, userId);
   assertCancellableRemoval(user);
-  // Admin-originated pending requests have no self-service idempotency marker.
-  // There is intentionally no target-facing admin-cancel endpoint, so do not
-  // let the target turn an administrator's irreversible request into a
-  // reversible one through this self-service route.
+  // Admin-originated requests carry no idempotency marker, and the target must not be able to
+  // reverse them.
   if (!user.removal_idempotency_key) {
     throw new ConflictError("This account-removal request was initiated by an administrator.", {
       code: "removal_not_cancellable",
@@ -408,10 +385,7 @@ export async function cancelPendingAccountRemoval(
     });
   }
 
-  // The early deadline check above makes the common failure cheap, but is not
-  // authoritative: the deadline can pass while venue state is being read.
-  // Recheck it in the state transition itself so an expiry and cancellation
-  // cannot both commit successfully.
+  // The deadline can pass while venue state is read, so the UPDATE rechecks it.
   const restored = await client.query(
     `UPDATE users
         SET account_state = 'active',

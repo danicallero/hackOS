@@ -1,7 +1,6 @@
 /**
- * Error capture without a vendor (#539): structured logs carry the release and
- * environment, personal data and tokens are stripped before they are written,
- * and every captured error is counted so Prometheus can alert on it.
+ * Error capture without a vendor (#539): personal data and tokens are stripped
+ * before logs are written.
  */
 import client from "@prometheus-io/client";
 import type { FastifyRequest } from "fastify";
@@ -83,7 +82,6 @@ export function loggerOptions(service: "api" | "worker") {
 
 let processLogger: ReturnType<typeof pino> | undefined;
 
-/** For errors with no request: workers and process-level failures. */
 export function captureError(
   source: "worker" | "process",
   error: unknown,
@@ -95,7 +93,6 @@ export function captureError(
   processLogger.error({ ...context, err: error, source }, "unexpected error");
 }
 
-/** Records a crash before Node's default handling; behavior is unchanged. */
 export function captureProcessCrashes(): void {
   process.on("uncaughtExceptionMonitor", (error, origin) => {
     captureError("process", error, { origin });

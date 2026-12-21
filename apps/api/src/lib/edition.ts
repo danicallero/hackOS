@@ -17,13 +17,11 @@ import { getRequestContext } from "./request-context.js";
  * (every client that never sends the header) pay nothing extra.
  */
 
-/** Settings `db/pool.ts` applies to a connection before a request's statements. */
 export interface EditionSessionSettings {
   edition: string | null;
   writeOverride: boolean;
 }
 
-/** The connection settings this async context needs, or null for the defaults. */
 export function editionSessionSettings(): EditionSessionSettings | null {
   const ctx = getRequestContext();
   if (!ctx) return null;
@@ -33,7 +31,6 @@ export function editionSessionSettings(): EditionSessionSettings | null {
   return { edition, writeOverride };
 }
 
-/** The explicit non-current edition of this request, if any (cache keys, logs). */
 export function requestEditionOverride(): string | null {
   return getRequestContext()?.edition ?? null;
 }
@@ -67,7 +64,6 @@ export interface EditionState {
   isCurrent: boolean;
 }
 
-/** Edition the given connection is scoped to (`current_edition()`). */
 export async function readScopedEdition(db: Queryable): Promise<EditionState | null> {
   const { rows } = await db.query<{
     event_key: string;
@@ -96,7 +92,6 @@ export async function isScopedEditionClosed(db: Queryable): Promise<boolean> {
   return rows[0]?.closed === true;
 }
 
-/** True when the user holds a protected global role (system:superadmin). */
 export const GLOBAL_ADMIN_SQL = `EXISTS (
   SELECT 1 FROM user_roles gr JOIN roles grr ON grr.id = gr.role_id
    WHERE gr.user_id = $1 AND gr.event_key IS NULL AND grr.is_protected AND grr.deleted_at IS NULL)`;

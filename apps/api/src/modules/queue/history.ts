@@ -2,10 +2,8 @@ import type { Queryable } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 
 /**
- * Every queue action writes exactly ONE queue_history row (plan/07
- * invariant 5), including no-transition actions like notify_enter (where
- * previous_status === new_status). Call this once per action, inside the
- * same transaction as the domain write.
+ * plan/07 invariant 5: exactly one queue_history row per action, including no-transition
+ * ones, in the same transaction as the domain write.
  */
 export async function writeQueueHistory(
   client: Queryable,
@@ -48,7 +46,6 @@ export async function writeQueueHistory(
   }
 }
 
-/** Write one history and audit record per transition in a bounded pair of inserts. */
 export async function writeQueueHistories(
   client: Queryable,
   entries: readonly {

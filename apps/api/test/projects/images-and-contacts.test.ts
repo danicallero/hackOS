@@ -7,7 +7,7 @@ import { deleteObject } from "../../src/lib/storage.js";
 import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "./fixtures.js";
 
-/** H16 photo-list fields and H19 invites addressed to diary contacts. */
+/** H16, H19 */
 
 let app: App;
 let owner: number;
