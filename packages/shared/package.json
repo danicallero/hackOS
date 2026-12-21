@@ -16,6 +16,7 @@
     "./events": "./src/events.ts",
     "./onboarding": "./src/onboarding.ts",
     "./tv-connections": "./src/tv-connections.ts",
+    "./tv-pulse": "./src/tv-pulse.ts",
     "./live-activities": "./src/live-activities.ts",
     "./maintenance": "./src/maintenance.ts",
     "./locale": "./src/locale.ts",

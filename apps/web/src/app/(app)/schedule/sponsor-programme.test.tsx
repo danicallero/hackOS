@@ -9,6 +9,7 @@ import { SponsorProgramme } from "./sponsor-programme";
 const slotsApi = vi.hoisted(() => ({ assignAsStaff: vi.fn(), assignmentOptions: vi.fn() }));
 const session = vi.hoisted(() => ({ held: ["schedule:manage"] }));
 
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({
   useMe: () => null,
   useSessionContext: () => ({
@@ -154,7 +155,7 @@ describe("SponsorProgramme (H68, H69)", () => {
     expect(talks[2]).toMatch(/Soldering.*Initech.*Sin hora/);
   });
 
-  it("asks before taking an hour from its company, then frees it", async () => {
+  it("names the consequence before taking an hour from its company, then frees it", async () => {
     await render();
     await act(async () => hours()[0]?.click());
     const company = document.querySelector<HTMLButtonElement>("#schedule-slot-company");
@@ -170,8 +171,8 @@ describe("SponsorProgramme (H68, H69)", () => {
       free?.focus();
       free?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
-    await click("Guardar");
-    expect(slotsApi.assignAsStaff).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Otra empresa podrá reservarlo");
+    expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(0);
     await click("Liberar");
     expect(slotsApi.assignAsStaff).toHaveBeenCalledWith(10, {
       enterpriseId: null,

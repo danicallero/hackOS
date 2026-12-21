@@ -113,7 +113,7 @@ export function SkeletonRows({
               className={cn("shrink-0", leading === "avatar" ? "size-8 rounded-full" : "size-5")}
             />
           )}
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-(--space-related)">
             <Skeleton className="h-4 w-1/2" />
             {meta && <Skeleton className="h-3 w-3/4" />}
           </div>
@@ -147,7 +147,7 @@ export function SkeletonForm({ fields = 3 }: { fields?: number }) {
   return (
     <div className="space-y-4">
       {keys("field", fields).map((key) => (
-        <div key={key} className="space-y-1.5">
+        <div key={key} className="space-y-(--space-related)">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-control w-full" />
         </div>

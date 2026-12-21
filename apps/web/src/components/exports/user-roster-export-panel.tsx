@@ -103,7 +103,7 @@ export function UserRosterExportPanel({
       <div className="space-y-2">
         <fieldset className="space-y-2">
           <legend className="type-label">{t("userRosterFields")}</legend>
-          <div className="grid gap-1.5">
+          <div className="grid gap-(--space-related)">
             {[
               ["name", t("name")],
               ["email", t("email")],

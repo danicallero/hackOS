@@ -69,6 +69,19 @@
   /* Plates that stay white in both themes so QR codes and logos scan and read. */
   --print: #fff;
   --print-dark: #171717;
+  --print-ink: #000;
+  /* Stacking ladder behind the z-* utilities in globals.css; toasts sit above every layer. */
+  --z-raised: 10;
+  --z-sticky: 20;
+  --z-pinned: 30;
+  --z-nav: 40;
+  --z-overlay: 50;
+  --z-docked: 60;
+  --z-composer: 70;
+  --z-drag: 80;
+  --z-toast: 100;
+  /* Hero wash of a record with no colour of its own. */
+  --hero-default: #007aff;
   /* Elevation ladder (H72, H55; docs/DESIGN.md §2): light layers step darker
      and carry a shadow; the contact shadow keeps the edge crisp on any tint. */
   --hackos-shadow-floating:
@@ -142,6 +155,14 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-move: cubic-bezier(0.2, 0, 0, 1);
+  /* Venue screens: nobody is at the glass, so app-feedback timings (100-250 ms) read as a pop. */
+  --tv-motion-update: 600ms;
+  --tv-motion-move: 900ms;
+  --tv-motion-scene: 1200ms;
+  --tv-motion-attention: 2400ms;
+  --tv-motion-enter: 600ms;
+  --tv-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --tv-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --button-feedback-duration: var(--motion-fast);
   --info: color-mix(in srgb, var(--brand-ink) 65%, var(--brand-blue));
   --success: #1d6845;

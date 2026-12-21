@@ -1220,15 +1220,18 @@ export function SocialSharing({
 
   if (guided)
     return (
-      <section aria-labelledby={`${ids}-title`} className={cn("w-full space-y-6", className)}>
+      <section
+        aria-labelledby={`${ids}-title`}
+        className={cn("w-full space-y-(--page-section-gap)", className)}
+      >
         {heading}
-        <div className="grid items-start gap-6">
+        <div className="grid items-start gap-(--page-section-gap)">
           <div className="space-y-2">
             {figureEl}
             {photoNote}
           </div>
           <div className="space-y-4">
-            <ol className="space-y-5">
+            <ol className="space-y-(--page-section-gap)">
               <GuidedStep n={1} label={copy.format}>
                 {formatPicker}
               </GuidedStep>

@@ -34,10 +34,10 @@ export function DietaryStep(props: StepProps) {
           onCancel={answered ? () => setEditing(false) : undefined}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <DietarySummary />
           {me.dietaryLocked && (
-            <p className="text-muted-foreground flex items-start gap-1.5 text-sm text-pretty">
+            <p className="text-muted-foreground flex items-start gap-(--space-related) text-sm text-pretty">
               <LockSimpleIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               {t("onboardingDietaryLocked")}
             </p>

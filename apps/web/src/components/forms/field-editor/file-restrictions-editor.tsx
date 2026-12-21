@@ -36,7 +36,7 @@ export function FileRestrictionsEditor({
         </Label>
       </div>
       {restrictTypes && (
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor="allowed-file-types" className="text-muted-foreground text-xs">
             {t("allowedFileTypesLabel")}
           </Label>
@@ -56,7 +56,7 @@ export function FileRestrictionsEditor({
           <p className="text-muted-foreground text-xs">{t("allowedFileTypesDesc")}</p>
         </div>
       )}
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <Label htmlFor="max-file-size-mb" className="text-muted-foreground text-xs">
           {t("maxSizeMbLabel")}
         </Label>

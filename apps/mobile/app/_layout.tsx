@@ -81,6 +81,8 @@ export {
   ErrorBoundary,
 } from "expo-router";
 
+import { zIndex } from "@/theme/tokens";
+
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
@@ -969,7 +971,7 @@ function DevelopmentIndicator() {
       accessibilityLabel="Development server active"
       style={{
         alignItems: "center",
-        backgroundColor: "#d70015",
+        backgroundColor: colors.destructiveFill,
         borderCurve: "continuous",
         borderRadius: radius.full,
         paddingHorizontal: 9,
@@ -983,12 +985,12 @@ function DevelopmentIndicator() {
               right: besideCamera ? 4 : sideInsets.right + 12,
               ...(besideCamera ? { bottom: 8 } : { top: insets.top - indicatorHeight - 4 }),
             }),
-        zIndex: 10,
+        zIndex: zIndex.control,
       }}
     >
       <Text
         style={{
-          color: "#ffffff",
+          color: colors.onBadge,
           fontSize: type.caption.fontSize,
           fontWeight: "700",
           letterSpacing: 0.5,

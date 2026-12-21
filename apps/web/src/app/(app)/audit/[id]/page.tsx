@@ -58,7 +58,7 @@ export default function AuditEntryPage() {
 
   if (!row) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         <EmptyState
           art="warning"
           title={t("auditEntryNotFound")}

@@ -752,7 +752,7 @@ function AndroidOverflowMenu({
                   elevation: 12,
                   overflow: "hidden",
                   // Native drop shadows stay black in both appearances.
-                  shadowColor: "#000",
+                  shadowColor: colors.shadow,
                   shadowOffset: { height: 6, width: 0 },
                   shadowOpacity: colorScheme === "dark" ? 0.4 : 0.15,
                   shadowRadius: 16,

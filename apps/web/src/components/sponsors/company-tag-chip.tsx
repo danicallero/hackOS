@@ -21,7 +21,7 @@ export function CompanyTagChip({ tag, className }: { tag: StandTag; className?: 
   return (
     <span
       className={cn(
-        "bg-muted/60 inline-flex max-w-full items-center gap-1.5 rounded-control border py-0.5 pr-0.5 pl-2 text-xs",
+        "bg-muted/60 inline-flex max-w-full items-center gap-(--space-related) rounded-control border py-0.5 pr-0.5 pl-2 text-xs",
         className,
       )}
       title={tag.code}

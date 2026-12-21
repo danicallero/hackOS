@@ -14,6 +14,8 @@ import { type I18nText, useLocale } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
 import type { SponsorPageKey } from "./sponsor-page-settings";
 
+const LONG_INSTRUCTIONS = 280;
+
 /**
  * H71: the organisation's instructions for a planning page and its deadline
  * (H73); nothing when neither is set. One collapsible line that remembers each
@@ -30,10 +32,14 @@ export function PageInstructions({
 }) {
   const { t, language } = useLocale();
   const me = useMe();
-  const [open, setOpen] = usePersistedState(`sponsor-instructions:${me?.id ?? 0}:${page}`, true, {
-    storage: "local",
-  });
   const content = textForDisplay(body, language);
+  // Long instructions would push the page's work area below the fold, so they
+  // start folded until the account chooses otherwise.
+  const [open, setOpen] = usePersistedState(
+    `sponsor-instructions:${me?.id ?? 0}:${page}`,
+    content.length <= LONG_INSTRUCTIONS,
+    { storage: "local" },
+  );
   const deadline = deadlineText(dueDate, t, language);
   if (!content) return deadline ? <p className="type-label py-1">{deadline}</p> : null;
   return (
@@ -49,7 +55,7 @@ export function PageInstructions({
           {deadline && <span className="font-normal text-muted-foreground">{deadline}</span>}
         </AccordionTrigger>
         <AccordionContent className="space-y-2 pt-1 pb-0">
-          <Markdown className="max-w-prose">{content}</Markdown>
+          <Markdown className="max-h-[40vh] max-w-prose overflow-y-auto">{content}</Markdown>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

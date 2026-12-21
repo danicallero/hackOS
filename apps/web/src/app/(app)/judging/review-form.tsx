@@ -7,11 +7,11 @@
 import { EVENTS } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -41,7 +41,6 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
-import { JudgingEmptyState } from "./judging-empty-state";
 import { type JudgingApi, useJudgingSource } from "./judging-source";
 
 /** Quiet period after the last edit before a draft is saved (H36). */
@@ -457,7 +456,7 @@ export function ReviewForm({
         </h2>
         {/* H36: who else is scoring this card right now. */}
         {sessions.length > 0 && (
-          <ul aria-label={t("activeJudges")} className="flex -space-x-1.5">
+          <ul aria-label={t("activeJudges")} className="flex -space-x-(--space-related)">
             {sessions.map((session) => {
               const name = `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim();
               return (
@@ -496,13 +495,9 @@ export function ReviewForm({
             <SkeletonForm fields={3} />
           </SkeletonRegion>
         ) : panel.length === 0 ? (
-          <JudgingEmptyState
-            className="flex-1"
-            icon={ListChecksIcon}
-            title={t("noJudgingCriteria")}
-          />
+          <EmptyState inline className="flex-1" title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-(--page-section-gap)">
             <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
               {panel.map((question) => (
                 <QuestionField
@@ -633,7 +628,7 @@ export function ReviewForm({
         <span
           role="status"
           aria-live="polite"
-          className="text-muted-foreground mr-auto inline-flex items-center gap-1.5 text-sm"
+          className="text-muted-foreground mr-auto inline-flex items-center gap-(--space-related) text-sm"
         >
           {syncState === "offline" && <WifiSlashIcon aria-hidden="true" className="size-4" />}
           {(syncState !== "saved" || saveMade) && syncLabel}

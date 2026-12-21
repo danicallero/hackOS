@@ -232,7 +232,7 @@ export default function ReviewDetailPage() {
         {panel.length === 0 ? (
           <EmptyState art="list" inline title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-(--page-section-gap)">
             {requiredUnansweredCount > 0 && (
               <p className="text-muted-foreground text-sm">
                 {requiredUnansweredCount === 1

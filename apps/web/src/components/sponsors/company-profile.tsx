@@ -210,11 +210,11 @@ export function CompanyView({ company, context }: { company: Company; context: R
         className={cn(
           "relative z-raised min-w-0",
           showTwoColumns
-            ? "grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
-            : "space-y-10",
+            ? "grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+            : "space-y-(--page-section-gap)",
         )}
       >
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <AlertModal
             open={removing}
             onOpenChange={setRemoving}
@@ -258,7 +258,9 @@ export function CompanyView({ company, context }: { company: Company; context: R
           />
           {!showTwoColumns && representativesSection}
         </div>
-        {showTwoColumns && <div className="min-w-0 space-y-10">{representativesSection}</div>}
+        {showTwoColumns && (
+          <div className="min-w-0 space-y-(--page-section-gap)">{representativesSection}</div>
+        )}
       </div>
     </PageLayout>
   );

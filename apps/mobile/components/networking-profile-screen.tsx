@@ -47,6 +47,7 @@ import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 const AVATAR_SIZE = 112;
 /** Height the floating share panel takes above the bottom inset. */
@@ -497,7 +498,7 @@ export default function NetworkingProfileScreen() {
                     paddingRight: 16 + side.right,
                     position: "absolute",
                     right: 0,
-                    zIndex: 7,
+                    zIndex: zIndex.bandControl,
                   }}
                 >
                   <GlassView

@@ -117,7 +117,7 @@ export function PendingRemovalScreen({
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
       <section
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-6 rounded-surface border bg-background p-6 shadow-floating"
+        className="w-full max-w-lg space-y-(--page-section-gap) rounded-surface border bg-background p-6 shadow-floating"
       >
         <div className="space-y-2">
           <p className="text-primary text-sm font-semibold">hackOS</p>

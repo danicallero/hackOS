@@ -54,7 +54,7 @@ export function EmptyState({
         centered
           ? cn(
               "items-center justify-center px-6 py-10 text-center",
-              art && "min-h-[min(28rem,55vh)]",
+              art && "min-h-[min(28rem,55vh)] max-md:min-h-[min(16rem,40vh)] max-md:py-6",
             )
           : "max-w-116 items-start pt-10",
         className,

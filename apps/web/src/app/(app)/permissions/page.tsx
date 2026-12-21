@@ -251,7 +251,11 @@ function PermissionsPageContent() {
         }
       >
         <Form {...form}>
-          <form id="create-role-form" onSubmit={form.handleSubmit(onCreate)} className="space-y-5">
+          <form
+            id="create-role-form"
+            onSubmit={form.handleSubmit(onCreate)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="name"

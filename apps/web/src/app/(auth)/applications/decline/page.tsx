@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Button } from "@/components/ui/button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { useLocale } from "@/lib/i18n";
@@ -26,6 +27,7 @@ function DeclineInner() {
     result,
     errorMsg,
     linkInvalid,
+    retryable,
     retry: submit,
   } = useTokenAction<DeclineResult>({
     token,
@@ -57,7 +59,7 @@ function DeclineInner() {
             </Button>
           </div>
         )}
-        {!token && <p role="alert">{t("confirmationLinkInvalidDesc")}</p>}
+        {!token && <ContextualError message={t("confirmationLinkInvalidDesc")} />}
       </AuthCard>
     );
   }
@@ -68,11 +70,8 @@ function DeclineInner() {
 
   if (state === "expired") {
     return (
-      <AuthCard
-        title={t("confirmationExpiredTitle")}
-        description={<span role="alert">{t("confirmationExpiredDesc")}</span>}
-        contentClassName="flex flex-col gap-2"
-      >
+      <AuthCard title={t("confirmationExpiredTitle")} contentClassName="flex flex-col gap-3">
+        <ContextualError message={t("confirmationExpiredDesc")} />
         <Button asChild className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
@@ -84,14 +83,9 @@ function DeclineInner() {
     return (
       <AuthCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("declineFailed")}
-        description={<span role="alert">{errorMsg}</span>}
-        contentClassName="flex flex-col gap-2"
+        contentClassName="flex flex-col gap-3"
       >
-        {!linkInvalid && (
-          <Button type="button" variant="outline" className="w-full" onClick={() => void submit()}>
-            {t("retry")}
-          </Button>
-        )}
+        <ContextualError message={errorMsg} onRetry={retryable ? () => void submit() : undefined} />
         <Button asChild variant="outline" className="w-full">
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>

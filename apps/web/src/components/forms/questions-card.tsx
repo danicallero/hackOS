@@ -773,7 +773,8 @@ export function QuestionsCard({
                               aria-label={section.title[language] || section.key}
                               className={cn(
                                 "space-y-4",
-                                sectionIdx > 0 && "border-t border-border/60 pt-6",
+                                sectionIdx > 0 &&
+                                  "border-t border-border/60 pt-(--page-section-gap)",
                               )}
                             >
                               <SectionEditor

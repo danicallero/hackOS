@@ -87,7 +87,7 @@ export function challengeColumns({
                     href={prize.link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="row-link inline-flex items-center gap-1.5"
+                    className="row-link inline-flex items-center gap-(--space-related)"
                   >
                     {prize.name}
                     <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />

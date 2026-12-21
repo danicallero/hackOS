@@ -120,6 +120,7 @@ import {
   TWO_PANE_BAND,
   twoPaneBandHeight,
 } from "@/theme/screen-title";
+import { zIndex } from "@/theme/tokens";
 
 type NowMarker = { kind: "now"; id: string };
 type ItemRow = ScheduleItem & { kind: "item"; active: boolean };
@@ -768,7 +769,7 @@ export default function ScheduleScreen() {
             position: "absolute",
             right: FAB_MARGIN,
             width: FAB_SIZE,
-            zIndex: 10,
+            zIndex: zIndex.control,
           }}
         >
           <Pressable

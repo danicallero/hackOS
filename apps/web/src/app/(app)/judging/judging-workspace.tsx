@@ -410,12 +410,12 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const queueCount = view?.next.length ?? 0;
   const stage = !view ? null : active ? (
     focusing && formEntry ? (
-      <div className="grid min-h-0 gap-6 xl:h-full xl:grid-cols-2">
+      <div className="grid min-h-0 gap-(--page-section-gap) xl:h-full xl:grid-cols-2">
         <div className="min-h-0 xl:overflow-y-auto">{projectPanel}</div>
         <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
       </div>
     ) : (
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         {projectPanel}
         {showForm && formEntry && <div className="min-h-96">{renderForm(formEntry)}</div>}
       </div>
@@ -483,7 +483,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         title={t(demo ? "judgingDemoTitle" : "judging")}
         // Desktop keeps the room in the title row so no extra fixed row eats the stage;
         // phones keep it under the title with the state and menu, a long name on its own line.
-        aside={isMobile ? undefined : roomSelect}
+        titleState={isMobile ? undefined : roomSelect}
         nav={
           isMobile ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -540,7 +540,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           <div
             role="tablist"
             aria-label={t("judging")}
-            className="flex h-10 gap-6 border-b lg:hidden"
+            className="flex h-10 gap-(--page-section-gap) border-b lg:hidden"
           >
             {(["queue", "stage"] as const).map((tab) => (
               <PlainButton
@@ -563,7 +563,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           </div>
           <div
             className={cn(
-              "grid min-h-0 gap-8 xl:h-0 xl:flex-1",
+              "grid min-h-0 gap-(--page-section-gap) xl:h-0 xl:flex-1",
               focusing ? "lg:grid-cols-1" : "lg:grid-cols-[22.5rem_minmax(0,1fr)]",
             )}
           >

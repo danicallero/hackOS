@@ -71,6 +71,7 @@ import {
   MULTI_SELECT_DOC,
   PASSWORD_INPUT_DOC,
   PHONE_INPUT_DOC,
+  RADIO_GROUP_DOC,
   SEARCH_FIELD_DOC,
   TIMEZONE_PICKER_DOC,
 } from "./docs-inputs";
@@ -172,6 +173,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "language-select": LANGUAGE_SELECT_DOC,
   "timezone-picker": TIMEZONE_PICKER_DOC,
   "choice-card": CHOICE_CARD_DOC,
+  "radio-group": RADIO_GROUP_DOC,
   "markdown-field": MARKDOWN_FIELD_DOC,
   "form-rows": FORM_ROWS_DOC,
   form: FORM_DOC,

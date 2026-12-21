@@ -429,7 +429,7 @@ function Overview({
   const { me } = useSessionContext();
   return (
     <JourneyCard>
-      <ul className="space-y-5">
+      <ul className="space-y-(--page-section-gap)">
         {steps.map((item) => {
           const { icon: StepIcon } = STEP_LOOK[item.step];
           const description = STEP_DESCRIPTIONS[item.step];

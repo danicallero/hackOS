@@ -11,8 +11,8 @@ import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -318,24 +318,34 @@ export function GrantRulesPanel({
         )}
       </div>
 
-      <Modal
+      <SidePanelEditor
         open={modalOpen}
-        onOpenChange={setModalOpen}
+        onOpenChange={(open) => {
+          if (!form.formState.isSubmitting) setModalOpen(open);
+        }}
         icon={LightningIcon}
         title={editing ? t("grantRulesTitle") : t("newGrantRule")}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={form.formState.isSubmitting}
+              onClick={() => setModalOpen(false)}
+            >
               {t("cancel")}
             </Button>
             <SubmitButton form="grant-rule-form" pending={form.formState.isSubmitting}>
-              {t("createGrantRule")}
+              {editing ? t("save") : t("createGrantRule")}
             </SubmitButton>
           </>
         }
       >
         <Form {...form}>
-          <form id="grant-rule-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            id="grant-rule-form"
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="triggerMode"
@@ -496,7 +506,7 @@ export function GrantRulesPanel({
             />
           </form>
         </Form>
-      </Modal>
+      </SidePanelEditor>
 
       <AlertModal
         open={deleteTarget !== null}

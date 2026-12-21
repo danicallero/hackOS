@@ -117,10 +117,10 @@ export function CreateEnterpriseModal({
         <form
           id="create-enterprise-form"
           onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-5"
+          className="space-y-(--page-section-gap)"
         >
           <EnterpriseProfileFields form={form} />
-          <div className="grid items-start gap-5 border-t pt-5 sm:grid-cols-2">
+          <div className="grid items-start gap-(--page-section-gap) border-t pt-5 sm:grid-cols-2">
             <LogoSlot
               form={form}
               variant="default"
@@ -140,7 +140,7 @@ export function CreateEnterpriseModal({
               onRemove={() => setDarkLogo(null)}
             />
           </div>
-          <div className="space-y-5 border-t pt-5">
+          <div className="space-y-(--page-section-gap) border-t pt-5">
             <EnterpriseKindPriorityFields form={form} />
             <PublicationFormFields
               id="enterprise-publication"

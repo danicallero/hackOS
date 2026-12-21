@@ -83,7 +83,7 @@ export function Modal({
         <DialogHeader className="shrink-0 text-left">
           <div
             className={cn(
-              "min-w-0 space-y-1.5 pr-10",
+              "min-w-0 space-y-(--space-related) pr-10",
               headerActions && "sm:pr-64",
               headerNavigation && "max-sm:pr-0 max-[360px]:pt-10",
             )}

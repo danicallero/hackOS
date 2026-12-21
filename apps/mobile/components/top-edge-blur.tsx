@@ -5,6 +5,7 @@ import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reani
 import { SystemBlur } from "@/components/system-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme/colors";
+import { zIndex } from "@/theme/tokens";
 
 const BLUR_MASK =
   "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 50%, rgba(0,0,0,0) 100%)";
@@ -77,7 +78,7 @@ export function TopEdgeBlur({
           position: "absolute",
           right: 0,
           ...(edge === "top" ? { top: 0 } : { bottom: 0 }),
-          zIndex: 5,
+          zIndex: zIndex.band,
           // H55: expo-blur only tints on Android, so a near-solid fade keeps scrolled text from
           // reading through the band without drawing a hard edge.
           experimental_backgroundImage:

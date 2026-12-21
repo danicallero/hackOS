@@ -82,7 +82,7 @@ Each row: value → intent → boundary.
 
 | Token group | Value | Intent & boundary |
 | --- | --- | --- |
-| Spacing scale | 4, 8, 12, 16, 24, 32, 48 px | 8px between tightly related controls, 16px within a section, 24px between sections. Never off-grid values. |
+| Spacing scale | 4, 8, 12, 16, 24, 32, 48 px | Layout gaps are tokens: `--space-related` (8px) between tightly related controls, `--space-within-section` (16px) inside a section, `--page-section-gap` (16px, `surfaces.css`) between sections and blocks. `PageLayout`, `RecordLayout` and `SectionNavigation` own the stack, so pages add no `space-y-*` of their own. Raw `space-y-`/`gap-` 5, 6, 8, 10, 12, 1.5, 2.5 and arbitrary values are rejected by `pnpm check:patterns`; component-internal rhythm (icon and label, a title and its meta line) may use `gap-1/2/3/4`, `space-y-1/2/3/4`. Never off-grid values. |
 | Accent | one interactive accent | CTAs and active states only. Never decorative, never a background wash. One per view. |
 | Error recovery | Brand blue, ink and red | The full-page error uses brand red for the status code on brand blue in both themes. Do not reuse it for regular warnings or inline errors. |
 | Status colors | via `tones.ts` | Reserved for actual state (queue, decision, sync). Never used to make neutral UI "more colorful". |
@@ -129,12 +129,13 @@ leaves the rungs alone. `styles/surface-ladder.test.ts` fails when a rung stops
 stepping in its theme's direction, when `--foreground` or `--muted-foreground`
 drops under 4.5:1 on any surface, or when `--input` drops under 3:1.
 
-- **Radius roles.** Only named radii exist: `rounded-control` (6 px) for inputs, selects, search, filter, toolbar buttons and menu items; `rounded-surface` (8 px) for content surfaces, row washes and bubbles; `rounded-overlay` (8 px) for popovers, menus and dialogs; `rounded-frame` (12 px) for framed media; `rounded-mark` (3 px) for tiny marks such as chart bars and checkbox corners; `rounded-full` for chips, avatars, dots and pill buttons. The t-shirt scale (`rounded-md`, `-lg`, bare `rounded`) is removed from the theme.
+- **Radius roles.** Only named radii exist: `rounded-control` (6 px) for inputs, selects, search, filter, toolbar buttons and menu items; `rounded-surface` (8 px) for content surfaces, row washes and bubbles; `rounded-overlay` (8 px) for popovers, menus and dialogs; `rounded-frame` (12 px) for framed media; `rounded-mark` (3 px) for tiny marks such as chart bars and checkbox corners; `rounded-full` for chips, avatars, dots and pill buttons; `rounded-button` (999 px, `--hackos-radius-button`) is the `Button` primitive's own pill and appears only in `components/ui/button.tsx`. The t-shirt scale (`rounded-md`, `-lg`, bare `rounded`) is removed from the theme.
 - **Scroll regions.** Chrome (top bar, sidebar, toolbars) never scrolls with the page. On screens that are a workspace, with a sidebar, a list or a long content pane, the shell is `h-dvh` with `overflow-hidden` and only the pane that has content scrolls (`min-h-0 overflow-y-auto`), each pane on its own. The design-system docs follow this at `lg` and up; below it the page scrolls normally.
-- **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the design-system docs: z-index numbers above 2 (use `z-raised/sticky/pinned/nav/overlay/docked`; `z-composer`, `z-drag` for the review windows), arbitrary `text-[Npx]`, generic `shadow-sm/md/lg` (use `shadow-floating` for anything that rests above the page, `shadow-overlay` for dialogs), palette colours and `bg-white/black` (use `bg-scrim`/`text-on-scrim` for photo overlays, `bg-print` for QR and logo plates), opacity steps outside 5, 10, 20…90, and `h-[var(--control-height-*)]` (use `h-control-xs/control/control-lg`). Text under 12 px does not exist; `text-meta` is 13 px.
+- **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the design-system docs: z-index numbers above 2 (use `z-raised/sticky/pinned/nav/overlay/docked`; `z-composer`, `z-drag` for the review windows), arbitrary `text-[Npx]`, generic `shadow-sm/md/lg` (use `shadow-floating` for anything that rests above the page, `shadow-overlay` for dialogs), palette colours and `bg-white/black` (use `bg-scrim`/`text-on-scrim` for photo overlays, `bg-print` for QR and logo plates), opacity steps outside 5, 10, 20…90, and `h-[var(--control-height-*)]` (use `h-control-xs/control/control-lg`). Text under 12 px does not exist; `text-meta` is 13 px. `text-xs` is Tailwind's unmodified 12 px / 16 px and is the sanctioned compact size for table cells, chips and dense metadata; `type-*` and `text-meta` cover the named roles above it. z-index values come from `--z-*` custom properties in `theme.css`, so CSS files use `var(--z-raised)` and never a number; `z-1` and `z-2` are the only numeric layers, for local stacking inside one component. Fixed palettes drawn outside CSS (the share-card canvas, which reproduces the Wallet pass in every theme) and the always-dark TV connections graph keep their literals in one named constant; everything else reads tokens, including `--print`, `--print-ink` and `--hero-default`.
 - **Pill digits centre on the title's lowercase band.** In a title pair (`heading-pair`: title, then `CountChip`) the digits' vertical centre meets the centre of the title's x-height band, computed from the fonts (Arvo x-height 0.506 em, Inter digits 0.3635 of the chip's 12 px) and expressed in `globals.css` against `--font-size-page-title`. The pill stays symmetric around its digits and hangs below the baseline. Pills beside body-sized text (tabs, nav, filter counts) are centred in their row, which lands their digits within 1 px of the label's baseline; they do not take the title shift. Specimen: Typography, "Pills on the baseline".
 - **Buttons.** Anything that looks like a button is a `Button`/`IconButton`. A row, cell or card that is also an action uses `PlainButton` (never a bare `<button>`). `link` buttons carry no horizontal padding, so call sites never override it.
 - **Segmented control.** A native radio group (`fieldset` + radios), not tabs: it owns no panels.
+- **Single-answer choices.** `RadioGroup` + `RadioOption` (`components/ui/radio-group.tsx`): native radios in a named fieldset, as plain rows, inline, or `card` tiles when each answer carries a consequence; `ChoiceRow` inside grouped form rows; `SegmentedControl` for 2–4 short options that switch a view. `pnpm check:patterns` rejects any other `<input type="radio">`.
 - **Big numbers.** Dashboard metrics are a `KpiStrip` (one band of 3–5 figures, no boxes). Where a numeral sits inside a section or other composition (a `dl`, a progress sentence), it uses `text-2xl font-semibold tabular-nums`. `text-3xl` numerals are not used on web outside TV.
 - **Selected editor.** The question or field currently being edited is marked by `border-primary/60` plus `ring-1 ring-primary/30`, never a colored left stripe (`border-l-*`). Loading placeholders use `Skeleton`, never hand-rolled `animate-pulse` blocks.
 
@@ -160,7 +161,7 @@ Motion, contrast and transparency follow the system preferences, in
 - `prefers-contrast: more` darkens `--border` and `--muted-foreground` and
   makes `--ring` the full foreground color, in both themes.
 - `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
-  (public top bar, notification trigger, sheet) opaque. The dimming scrim
+  (public top bar, notification trigger) opaque. The dimming scrim
   behind modals is not a surface and stays.
 - **Route transitions.** Navigating between top-level routes crossfades the
   content region only: `(app)/template.tsx` wraps the page in React's
@@ -723,8 +724,11 @@ checked for text contrast in both themes by
 entry there in the same change.
 
 The shell supplies horizontal margins (16 px mobile, 24 px from `sm`) and top
-clearance. Page blocks share a 24 px rhythm. Within a block use 16 px, between
-closely related values/controls use 8 px; independent form groups may use 32 px.
+clearance. Page blocks share the `--page-section-gap` rhythm (16 px, per
+`docs/ui-standard.md` §1): rows and headings carry their own padding, so
+sections are not spaced further apart. Within a block use `--space-within-section`
+(16 px), between closely related values/controls `--space-related` (8 px). Use the
+tokens, never `space-y-6`/`gap-8`-style utilities.
 Align labels/control tracks, not the bottom of helper text: multi-column field
 grids use start alignment (`grid items-start`) so one field's help or error
 never shifts its neighbours' label or input. A single-line control is never
@@ -837,10 +841,10 @@ without context are not an adequate mobile adaptation.
 
 ### Overlay geometry and content ownership
 
-- The live statistics activity chart can expand to the viewport minus 32 px,
-  using the shared modal focus and close controls. This is a focused read-only
-  chart view, not a record editor.
-- The CV viewer is the other read-only document view: up to 1152 px wide and
+- A meal's or activity's live statistics are a route
+  (`/logistics/stats/{meals,activities}/:id`), not a dialog: several sections
+  of its own data that operators link to and keep open.
+- The CV viewer is the read-only document view: up to 1152 px wide and
   the viewport height minus 32 px on desktop, the whole screen below `sm`,
   with the PDF as its only content.
 - Modal `lg` (672 px) and `xl` (896 px) exist only for the specialized review
@@ -935,7 +939,9 @@ explain the available retry/reload path, never silently overwrite another edit.
   with an action opens expanded and stays long enough to discover/use it;
   a long/essential explanation opens expanded too. Touch must not need hover.
   Use an action only for a real Undo, Retry or relevant destination. No pretend
-  Undo for an irreversible operation. Critical failure, conflict and partial
+  Undo for an irreversible operation. An Undo for a change made in a workspace or side
+  panel (calendar retime, panel visibility) sits at `bottom-center`, so it never
+  covers the header actions or the panel's close control it follows. Critical failure, conflict and partial
   batch results remain inline/durable; a toast is never their only channel.
 - Toast headings identify the action, bodies explain the outcome. Reuse the
   shared adapter's queue limits, reduced motion, focus behavior and localized
@@ -964,8 +970,9 @@ contract), which wins over this table; inventory in `apps/web/README.md`; live
 examples in `/design-system`.**
 
 Shared dialogs and sheets (H55) use the shadcn New York/Radix backdrop:
-`bg-black/50`, without backdrop blur. Dialog and side-panel content use the
-opaque `bg-popover` surface so underlying page text cannot show through. Both backdrop and content use
+`bg-black/50`, without backdrop blur. Dialog and sheet content, including
+side panels, use the opaque `bg-popover` surface so underlying page text cannot
+show through. Both backdrop and content use
 `z-index: 50`; the portal renders the content after the backdrop.
 
 ### Is it a dialog at all?
@@ -999,7 +1006,9 @@ Its title/description header and action footer stay fixed; only the form body
 scrolls. The trigger belongs at the trailing edge of its action group so the
 direction of travel (page → panel) is visually predictable. On narrow screens,
 the same primitive may use the platform's full-height sheet behavior rather
-than squeezing a desktop panel into the viewport.
+than squeezing a desktop panel into the viewport. A short editor (a few fields or rows) sets
+`fitContent`: on desktop the panel ends with its footer instead of running to
+the bottom of the viewport, and still scrolls its body once it reaches it.
 
 **Never put a table, a live-updating list, or a record's primary content in a
 dialog.** A queue, a roster, a set of results are things people scan, sort and
@@ -1010,7 +1019,7 @@ anything else.
 
 | Job | Use | Not |
 | --- | --- | --- |
-| Confirm an irreversible/destructive action | `AlertModal` | `Modal` with a red button, `window.confirm` |
+| Confirm an irreversible/destructive action | `AlertModal` (Cancel then the confirm action, in that order at every width; stacked on phones) | `Modal` with a red button, `window.confirm` |
 | A short, self-contained dialog that passed the test above | `Modal` (controlled or `trigger`) | Hand-rolled Radix Dialog; anything the table above sends to a route |
 | A single-record editor opened from a list or workspace | `SidePanelEditor` | Recreating a right sheet's focus, close, header and footer behavior in a route component |
 | Report a failed load/submit in place | `ContextualError` (+ retry) | A toast alone |
@@ -1505,6 +1514,14 @@ Venue screens (`apps/web/src/app/(public)/tv/`) are read-only, unattended, and
 viewed from across a room. Full behavior in [`tv-screens.md`](./tv-screens.md);
 the rules that bind UI work:
 
+- **Brand blocks.** Flat blocks in the HackUDC palette, one boundary drawn once.
+  Yellow means "now" (countdown, current agenda item, who is at the door), red is
+  the single live accent, blue names a queue, cream carries the section name.
+  No rounding, no shadows (the TV mark and charts excepted).
+- **Fixed digits.** Arvo has no tabular figures: numbers that change use
+  `FixedDigits`. The TV clock is 24 h.
+- **Marquee, never ellipsis.** Overflowing names use `MarqueeText`: rest, one
+  eased lap, rest, each text on its own phase. Static labels stay outside it.
 - **Never scroll the page.** `TvScreen` is `h-dvh` with `overflow-hidden`.
   Content that doesn't fit must shrink, window, or marquee — never rely on a
   scrollbar nobody can reach.
@@ -1532,14 +1549,15 @@ the rules that bind UI work:
   external QR service, which both breaks on a venue with no uplink and hands the
   venue Wi-Fi password to a third party.
 - **Data visualizations are silent and guided.** The connections graph
-  (`(public)/tv/connections-view.tsx`) has no legend or stats row. A camera
-  tours the network on a timer — overview, then one community at a time with
-  its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
+  (`(public)/tv/connections-view.tsx`) is a full-screen graph on an ink block with a
+  legend of its marks and counts. A camera tours the network on the
+  wall clock (12 s per step, one progress strip) — overview, then one community
+  at a time with its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
   node positions stay stable between refreshes, the tour pauses while the page
   is hidden, and `prefers-reduced-motion` steps without animating. All
   people share one color and are sized strongly by degree; companies are their
-  logo (negative variant on dark, neutral initial disc as fallback). Dark is the
-  hero look, with a tuned light variant.
+  logo (negative variant on dark, a cream plate with the name as fallback). The
+  canvas is always the brand ink.
 - Semantic tokens and both color schemes apply as everywhere else — venues run
   screens in both.
 

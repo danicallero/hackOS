@@ -65,6 +65,7 @@ export function MyProjectsView() {
   const [busy, setBusy] = useState(false);
   const error =
     actionError ?? (loadError ? apiErrorText(loadError, t, t("couldNotLoadProject")) : null);
+  // Direct visits only: the navigation already opens the gallery for pure applicants.
   useEffect(() => {
     if (isPureApplicant) router.replace("/gallery");
   }, [isPureApplicant, router]);

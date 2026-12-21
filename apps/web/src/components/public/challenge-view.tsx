@@ -125,7 +125,7 @@ export function PrizeList({
               href={prize.link}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere hover:underline"
+              className="inline-flex min-w-0 items-center gap-(--space-related) wrap-anywhere hover:underline"
             >
               {prize.name}
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -149,7 +149,10 @@ function Lines({ text }: { text: string }) {
         const key = lines.join("|");
         const bullets = lines.every((line) => /^\s*[-•]\s+/.test(line));
         return bullets ? (
-          <ul key={key} className={`list-disc space-y-1.5 pl-5 text-pretty ${textClass}`}>
+          <ul
+            key={key}
+            className={`list-disc space-y-(--space-related) pl-5 text-pretty ${textClass}`}
+          >
             {lines.map((line) => (
               <li key={line}>{line.replace(/^\s*[-•]\s+/, "")}</li>
             ))}

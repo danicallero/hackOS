@@ -63,6 +63,7 @@ interface ChartPalette {
   muted: string;
   border: string;
   surface: string;
+  decal: string;
   fontFamily: string;
 }
 
@@ -95,6 +96,7 @@ export function StatsChart({
   title,
   height,
   note,
+  legend = true,
   onLegendChange,
 }: {
   data: StatsChartDatum[];
@@ -103,6 +105,8 @@ export function StatsChart({
   height?: number | string;
   /** A line between the chart and its data, e.g. what the chart leaves out. */
   note?: React.ReactNode;
+  /** Off when the figures beside the chart already name each colour. */
+  legend?: boolean;
   /** Receives the series the reader can show or hide, so a menu can offer them by keyboard. */
   onLegendChange?: (legend: ChartLegend) => void;
 }) {
@@ -151,7 +155,14 @@ export function StatsChart({
         legendNames.map((name) => [name, selectedRef.current[name] ?? true]),
       );
       chart.setOption(
-        createStatsChartOption(data, type, title, readChartPalette(element), selectedRef.current),
+        createStatsChartOption(
+          data,
+          type,
+          title,
+          readChartPalette(element),
+          selectedRef.current,
+          legend,
+        ),
         { notMerge: true, lazyUpdate: true },
       );
     };
@@ -197,7 +208,7 @@ export function StatsChart({
       chart.off("mouseout", clearLegend);
       chart.off("globalout", clearLegend);
     };
-  }, [data, legendNames, title, type]);
+  }, [data, legend, legendNames, title, type]);
 
   useEffect(() => {
     onLegendChange?.({
@@ -252,6 +263,7 @@ function createStatsChartOption(
   title: string,
   palette: ChartPalette,
   selected: Record<string, boolean>,
+  showLegend = true,
 ): StatsChartOption {
   const cumulative = data.some((row) => row.daily !== undefined);
   const legendCounts = new Map<string, number>();
@@ -279,11 +291,12 @@ function createStatsChartOption(
           dashArrayX: [1, 0],
           dashArrayY: [4, 5],
           rotation: -Math.PI / 4,
-          color: "rgba(0, 0, 0, 0.22)",
+          color: palette.decal,
         },
       },
     },
     legend: {
+      show: showLegend,
       type: "scroll",
       selected,
       data: [...legendCounts].map(([name, count]) => ({
@@ -326,7 +339,7 @@ function createStatsChartOption(
       borderRadius: 7,
       padding: [8, 10],
       textStyle: { color: palette.foreground, fontFamily: palette.fontFamily, fontSize: 13 },
-      extraCssText: "box-shadow: 0 4px 14px rgb(15 23 42 / 18%);",
+      extraCssText: "box-shadow: var(--hackos-shadow-floating);",
       ...(cumulative && type === "line"
         ? {
             formatter: (params: unknown) => {
@@ -387,7 +400,7 @@ function createStatsChartOption(
       title: {
         text: String(total),
         left: "center",
-        top: "39%",
+        top: showLegend ? "39%" : "middle",
         textStyle: {
           color: palette.foreground,
           fontFamily: palette.fontFamily,
@@ -399,8 +412,8 @@ function createStatsChartOption(
         {
           name: "",
           type: "pie",
-          radius: ["46%", "66%"],
-          center: ["50%", "44%"],
+          radius: showLegend ? ["46%", "66%"] : ["68%", "92%"],
+          center: ["50%", showLegend ? "44%" : "50%"],
           avoidLabelOverlap: true,
           label: { show: false },
           labelLine: { show: false },
@@ -600,6 +613,7 @@ function readChartPalette(element: HTMLDivElement): ChartPalette {
     muted: resolveThemeColor(element, "--muted-foreground", context),
     border: resolveThemeColor(element, "--border", context),
     surface: resolveThemeColor(element, "--popover", context),
+    decal: resolveThemeColor(element, "--foreground", context, 22),
     fontFamily: computed.fontFamily,
   };
 }
@@ -608,10 +622,14 @@ export function resolveThemeColor(
   element: HTMLDivElement,
   token: string,
   context: CanvasRenderingContext2D,
+  opacityPercent?: number,
 ): string {
   const probe = element.ownerDocument.createElement("span");
   probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
-  probe.style.color = `var(${token})`;
+  probe.style.color =
+    opacityPercent === undefined
+      ? `var(${token})`
+      : `color-mix(in srgb, var(${token}) ${opacityPercent}%, transparent)`;
   element.append(probe);
   const color = element.ownerDocument.defaultView?.getComputedStyle(probe).color;
   probe.remove();

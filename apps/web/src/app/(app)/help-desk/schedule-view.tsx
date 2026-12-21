@@ -72,7 +72,7 @@ export function ScheduleDays({
         <section
           key={day}
           aria-label={dayLabel(day)}
-          className="grid min-w-0 gap-x-6 gap-y-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+          className="grid min-w-0 gap-x-(--page-section-gap) gap-y-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
         >
           <h4 className="type-subheading tabular-nums">{dayLabel(day)}</h4>
           <div className="min-w-0 space-y-2">

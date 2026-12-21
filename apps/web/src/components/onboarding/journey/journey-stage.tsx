@@ -105,7 +105,7 @@ export function JourneyStage<Id extends string>({
         <StepSymbol key={wash} weight="fill" className="journey-symbol" />
       </div>
       <div className="journey-body">
-        <header className="journey-header space-y-5">
+        <header className="journey-header space-y-(--page-section-gap)">
           <EventLockup className="h-6 lg:mb-8 lg:h-7" />
           <h1
             ref={heading}
@@ -160,7 +160,7 @@ function JourneyProgress<Id extends string>({
   const position = segments.findIndex((item) => item.id === current);
   return (
     <nav aria-label={t("onboardingProgress")}>
-      <ol className="flex gap-1.5">
+      <ol className="flex gap-(--space-related)">
         {segments.map((item, index) => (
           <li key={item.id} className="min-w-0 flex-1">
             <PlainButton
@@ -223,7 +223,7 @@ export function JourneyPoints({
 }) {
   return (
     <JourneyCard>
-      <ul className="space-y-5">
+      <ul className="space-y-(--page-section-gap)">
         {points.map(({ id, icon: PointIcon, title, body }) => (
           <li key={id} className="flex gap-4">
             <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />

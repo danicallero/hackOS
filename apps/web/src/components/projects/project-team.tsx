@@ -23,7 +23,7 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
   const forbidden = diary.error instanceof ApiError && diary.error.status === 403;
   return (
     <>
-      <ul className="min-w-0 flex-1 space-y-1.5">
+      <ul className="min-w-0 flex-1 space-y-(--space-related)">
         {members.map((member) => {
           const name = `${member.name ?? ""} ${member.surname ?? ""}`.trim();
           const href = contacts.has(member.userId) ? `/people/${member.userId}` : null;

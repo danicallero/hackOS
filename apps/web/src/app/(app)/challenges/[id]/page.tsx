@@ -73,7 +73,7 @@ export default function ChallengeDetailPage() {
       );
     }
     return (
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         <BackLink href={backHref} label={t("challenges")} />
         <EmptyState
           art="warning"

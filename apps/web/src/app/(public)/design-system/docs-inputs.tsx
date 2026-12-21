@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLocale } from "@/lib/i18n";
 import { type ComponentDoc, Preview } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
@@ -316,6 +317,52 @@ export const CHOICE_CARD_DOC: ComponentDoc = {
     { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
   ],
   related: ["select", "segmented-control"],
+};
+
+function RadioGroupDemo() {
+  const { t } = useLocale();
+  const [value, setValue] = useState<"now" | "later">("now");
+  return (
+    <RadioGroup
+      label={t("designSystemSampleChoice")}
+      showLabel
+      value={value}
+      onValueChange={setValue}
+      className="w-full max-w-md"
+    >
+      <RadioOption value="now" label={t("designSystemSampleChoiceNow")} />
+      <RadioOption value="later" label={t("designSystemSampleChoiceLater")} />
+    </RadioGroup>
+  );
+}
+
+export const RADIO_GROUP_DOC: ComponentDoc = {
+  purpose: "dsDocRadioGroupPurpose",
+  usage: "dsDocRadioGroupUsage",
+  accessibility: "dsDocRadioGroupA11y",
+  preview: (
+    <Preview>
+      <RadioGroupDemo />
+    </Preview>
+  ),
+  props: [
+    { name: "label", type: "ReactNode", description: "dsPropRadioGroupLabel", required: true },
+    { name: "value", type: "string | number | null", description: "dsPropRadioGroupValue" },
+    {
+      name: "onValueChange",
+      type: "(value) => void",
+      description: "dsPropRadioGroupChange",
+      required: true,
+    },
+    {
+      name: "variant",
+      type: '"list" | "card"',
+      default: '"list"',
+      description: "dsPropRadioGroupVariant",
+    },
+    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+  ],
+  related: ["choice-card", "segmented-control"],
 };
 
 function MarkdownDemo() {

@@ -431,7 +431,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         >
           <div className="space-y-4">
             {add.companies.length > 1 && (
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <label htmlFor={`${id}-draft-company`} className="type-label">
                   {table.companyLabel}
                 </label>
@@ -455,7 +455,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
             {columns
               .filter((column) => column.draft)
               .map((column) => (
-                <div key={column.id} className="space-y-1.5">
+                <div key={column.id} className="space-y-(--space-related)">
                   <span className="type-label block">{column.label}</span>
                   {column.draft?.({
                     draft,

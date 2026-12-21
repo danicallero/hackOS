@@ -39,6 +39,8 @@ const cellControl =
 // The TV wall display scales in em on its own canvas and the design-system docs
 // demonstrate raw values on purpose, so both are exempt.
 const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
+// The wordmark scales in em with its font size, so its letter gap cannot be a rem token.
+const spacingAllowlist = ["apps/web/src/components/common/brand.tsx"];
 const tokenRules = [
   [
     /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
@@ -51,6 +53,11 @@ const tokenRules = [
   ],
   [/^rounded(?:-[a-z]{1,2})?-\[.+\]$/, "arbitrary radius"],
   [/^shadow(?:-(?:xs|sm|md|lg|xl|2xl))?$/, "generic shadow (shadow-floating/overlay)"],
+  // docs/DESIGN.md §2 Spacing: layout gaps come from the tokens, so one change retunes every page.
+  [
+    /^(?:space-[xy]|gap(?:-[xy])?)-(?:5|6|8|10|12|1\.5|2\.5|\[.+\])$/,
+    "section-sized or off-grid spacing (space-y-/gap-: use --page-section-gap between sections, --space-within-section inside one, --space-related between related controls, or gap-1/2/3/4)",
+  ],
   [/^h-\[var\(--control-height-.+\)\]$/, "control height (h-control/-xs/-lg)"],
   [
     /^(?:bg|text|border|ring|fill|stroke)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?:\/\d+)?$/,
@@ -69,6 +76,13 @@ const nativeAllowed = new Set([
   "apps/web/src/components/common/plain-button.tsx",
 ]);
 // Input types without a shared text control: choices, files and the hidden carrier.
+// A single-answer choice is a RadioGroup, a ChoiceRow or a SegmentedControl, never a hand-styled
+// radio: only these three draw the native input (docs/DESIGN.md §2 Segmented control).
+const radioOwners = [
+  "apps/web/src/components/ui/radio-group.tsx",
+  "apps/web/src/components/common/form-rows.tsx",
+  "apps/web/src/components/common/segmented-control.tsx",
+];
 const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 // docs/DESIGN.md §4b: a placeholder takes its height from the real component's constant, in
 // components/common/skeletons.tsx, never from a number chosen at the call site.
@@ -131,6 +145,19 @@ function scan(file) {
       const attrs = node.attributes.properties;
       const has = (name) =>
         attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+      if (
+        tag === "input" &&
+        !radioOwners.includes(file) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "type" &&
+            a.initializer &&
+            ts.isStringLiteral(a.initializer) &&
+            a.initializer.text === "radio",
+        )
+      )
+        report(node, "raw radio input (RadioGroup, ChoiceRow, SegmentedControl)");
       if (!tokenExempt.some((path) => file.startsWith(path)) && !nativeAllowed.has(file)) {
         const attr = (name) =>
           attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
@@ -277,7 +304,8 @@ function scan(file) {
           .replace(/^(?:[\w-]+|\[[^\]]+\]):+/, "")
           .replace(/^(?:[\w@[\]&>*().:=-]+:)+/, "");
         const rule = tokenRules.find(([pattern]) => pattern.test(utility));
-        if (rule) report(node, rule[1]);
+        if (rule && !(rule[1].startsWith("section-sized") && spacingAllowlist.includes(file)))
+          report(node, rule[1]);
       }
     }
     ts.forEachChild(node, visit);

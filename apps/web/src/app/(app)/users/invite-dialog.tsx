@@ -6,6 +6,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimpl
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import { useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { FieldError } from "@/components/common/form-rows";
@@ -16,11 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { PERMISSIONS_RESOURCES } from "@/lib/permissions-resources";
@@ -38,15 +40,12 @@ function OptionLoadError({
 }: {
   id: string;
   message: string;
-  onRetry: () => void;
+  /** Omitted for a failure retrying cannot fix (R038). */
+  onRetry?: () => void;
 }) {
-  const { t } = useLocale();
   return (
-    <div id={id} className="flex items-center justify-between gap-3" role="alert">
-      <p className="text-destructive text-sm">{message}</p>
-      <Button type="button" variant="outline" onClick={onRetry}>
-        {t("retry")}
-      </Button>
+    <div id={id}>
+      <ContextualError message={message} onRetry={onRetry} />
     </div>
   );
 }
@@ -275,7 +274,7 @@ export function InviteUserDialog({
           )}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           {!sponsorOnly && (
             <fieldset className="grid min-w-0 grid-cols-2 gap-2" aria-label={t("inviteUser")}>
               <Button
@@ -328,7 +327,7 @@ export function InviteUserDialog({
                   <OptionLoadError
                     id="invite-roles-error"
                     message={rolesError}
-                    onRetry={() => void loadRoles()}
+                    onRetry={canRetry(roleError) ? () => void loadRoles() : undefined}
                   />
                 )}
               </div>
@@ -353,7 +352,7 @@ export function InviteUserDialog({
                 <OptionLoadError
                   id="invite-enterprises-error"
                   message={enterprisesError}
-                  onRetry={() => void loadEnterprises()}
+                  onRetry={canRetry(enterpriseError) ? () => void loadEnterprises() : undefined}
                 />
               )}
             </div>
@@ -389,7 +388,7 @@ export function InviteUserDialog({
                   <OptionLoadError
                     id="invite-forms-error"
                     message={formsError}
-                    onRetry={() => void loadForms()}
+                    onRetry={canRetry(formError) ? () => void loadForms() : undefined}
                   />
                 )}
               </div>
@@ -398,70 +397,40 @@ export function InviteUserDialog({
           {method === "link" && (
             <section className="space-y-4">
               <h2 className="type-section-title">{t("linkSettings")}</h2>
+              <RadioGroup
+                label={t("uses")}
+                showLabel
+                name="invite-uses"
+                layout="inline"
+                value={uses}
+                onValueChange={setUses}
+              >
+                <RadioOption value="unlimited" label={t("unlimitedRedeems")} />
+                <RadioOption value="limited" label={t("limitTo")} />
+                {uses === "limited" && (
+                  <Input
+                    className="w-20"
+                    type="number"
+                    min="1"
+                    aria-label={t("uses")}
+                    value={maxUses}
+                    onChange={(event) => setMaxUses(event.target.value)}
+                  />
+                )}
+              </RadioGroup>
               <div className="space-y-2">
-                <Label>{t("uses")}</Label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="invite-uses"
-                      checked={uses === "unlimited"}
-                      onChange={() => setUses("unlimited")}
-                    />{" "}
-                    {t("unlimitedRedeems")}
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="invite-uses"
-                      checked={uses === "limited"}
-                      onChange={() => setUses("limited")}
-                    />{" "}
-                    {t("limitTo")}
-                  </label>
-                  {uses === "limited" && (
-                    <Input
-                      className="w-20"
-                      type="number"
-                      min="1"
-                      aria-label={t("uses")}
-                      value={maxUses}
-                      onChange={(event) => setMaxUses(event.target.value)}
-                    />
-                  )}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>{t("expiration")}</Label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="invite-expiration"
-                      checked={expiration === "week"}
-                      onChange={() => setExpiration("week")}
-                    />{" "}
-                    {t("sevenDays")}
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="invite-expiration"
-                      checked={expiration === "custom"}
-                      onChange={() => setExpiration("custom")}
-                    />{" "}
-                    {t("custom")}
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="invite-expiration"
-                      checked={expiration === "never"}
-                      onChange={() => setExpiration("never")}
-                    />{" "}
-                    {t("never")}
-                  </label>
-                </div>
+                <RadioGroup
+                  label={t("expiration")}
+                  showLabel
+                  name="invite-expiration"
+                  layout="inline"
+                  value={expiration}
+                  onValueChange={setExpiration}
+                >
+                  <RadioOption value="week" label={t("sevenDays")} />
+                  <RadioOption value="custom" label={t("custom")} />
+                  <RadioOption value="never" label={t("never")} />
+                </RadioGroup>
                 {expiration === "custom" && (
                   <DateTimeInput
                     aria-label={t("expiration")}

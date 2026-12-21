@@ -136,14 +136,14 @@ export function QueueOperatorConsole({
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-(--page-section-gap)">
       <LiveBar
         className="flex-wrap"
         connected={connected}
         hasConnected={hasConnected}
         action={toolbar}
       >
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
           {figures.map((figure) =>
             figure.value === undefined ? (
               <span key={figure.id} data-figure={figure.id} className="font-semibold tabular-nums">
@@ -153,7 +153,7 @@ export function QueueOperatorConsole({
               <span
                 key={figure.id}
                 data-figure={figure.id}
-                className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+                className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
               >
                 <span className="text-muted-foreground">{figure.label}</span>
                 <span className="font-semibold tabular-nums">{figure.value}</span>
@@ -165,7 +165,7 @@ export function QueueOperatorConsole({
       {above}
       {activeRooms.length > 0 && (
         <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {activeRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -191,7 +191,7 @@ export function QueueOperatorConsole({
             </Button>
           }
         >
-          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {pausedRooms.map((room) => (
               <RoomLane
                 key={room.room.id}

@@ -34,6 +34,7 @@ export function SidePanelEditor({
   footer,
   className,
   size = "default",
+  fitContent = false,
   children,
 }: {
   open?: boolean;
@@ -56,6 +57,11 @@ export function SidePanelEditor({
   className?: string;
   /** Compact record / paired fields / editor with a live preview. */
   size?: "default" | "wide" | "expanded";
+  /**
+   * On desktop the panel ends with its content instead of the viewport, for a
+   * short editor whose full-height panel would be mostly empty.
+   */
+  fitContent?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -73,6 +79,7 @@ export function SidePanelEditor({
           "gap-0 p-0",
           size === "wide" && "sm:w-[min(var(--editor-width-wide),calc(100vw-1.5rem))]",
           size === "expanded" && "sm:w-[min(var(--editor-width-expanded),calc(100vw-1.5rem))]",
+          fitContent && "sm:bottom-auto sm:h-auto sm:max-h-[calc(100dvh-1.5rem)]",
           className,
         )}
       >
@@ -94,7 +101,11 @@ export function SidePanelEditor({
               ))}
             <span className="heading-label min-w-0 break-words">{title}</span>
           </SheetTitle>
-          {description && <SheetDescription>{description}</SheetDescription>}
+          {description && (
+            <SheetDescription className="max-h-[4.5rem] overflow-y-auto wrap-anywhere">
+              {description}
+            </SheetDescription>
+          )}
         </SheetHeader>
         <div ref={bodyRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5">
           {children}

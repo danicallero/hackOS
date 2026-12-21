@@ -48,6 +48,8 @@ export interface QueueEntry {
     email: string;
     name: string | null;
     surname: string | null;
+    /** Authenticated photo route; null without a photo (H29). */
+    image?: string | null;
   }>;
 }
 
@@ -348,7 +350,7 @@ export const moveQueueEntry = (entryId: number, position: number) =>
 // ── reads ────────────────────────────────────────────────────────────────
 export const getRoomView = (roomId: number, signal?: AbortSignal) =>
   api.get<RoomView>(`/api/queue/rooms/${roomId}/view`, { signal });
-export const getAllRoomViews = () => api.get<RoomView[]>("/api/tv/rooms");
+export const getAllRoomViews = () => api.get<RoomView[]>("/api/tv/rooms", { credentials: "omit" });
 // TV display state and the live-screen config live in lib/tv.ts.
 export const getChallengeProgress = (challengeId: number, signal?: AbortSignal) =>
   api.get<ChallengeProgress>(`/api/queue/challenges/${challengeId}/progress`, { signal });

@@ -31,7 +31,7 @@ export function HomeOverview({
   const { t } = useLocale();
   const phase = useEventPhase(event);
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {phase.kind !== "none" && (
         <section className="flex items-start gap-4 py-2" aria-label={phase.label}>
           <ClockCountdownIcon

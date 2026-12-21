@@ -33,6 +33,7 @@ defines. Code: `apps/api/src/modules/logistics/sponsor-*.ts`, web
 - Each company may claim `sponsor_slot_settings.claim_limit` slots per edition
   (default 1), unless staff gave it its own cap in `enterprises.slot_claim_limit`,
   which replaces the edition limit for that company; null goes back to it. Lowering it keeps existing claims.
+  Staff edit both in one side panel from the programme's ⋯ menu, saved together.
 - Staff can assign or reassign a slot without consuming or respecting the company cap, optionally placing an existing activity belonging to the selected company. Reassignment releases the previous activity to its owner.
 - `sponsor_activity_versions` stores a snapshot after every change (H74).
 
@@ -82,7 +83,8 @@ For the organisation the same view is `SponsorProgramme`
 (`sponsor-programme.tsx`), with every company: the same hours and talks, each
 naming its company, including hours without a talk and talks without an hour.
 With `schedule:manage`, pressing an hour opens the item editor's own assignment
-fields, with the same confirmation before taking it from a company;
+fields. Taking the hour from a company names the consequence inline and the save
+button becomes **Release** or **Reassign**, in that dialog and in the item editor;
 `sponsors:manage` alone reads. Everything else about an item is edited in
 `/schedule`, linked from the header.
 

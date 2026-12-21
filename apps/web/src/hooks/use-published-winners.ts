@@ -29,7 +29,8 @@ export function usePublishedWinners(path: string): {
     (signal) =>
       api.get<{ winners?: PublishedWinner[] }>(path, {
         cache: "no-store",
-        credentials: "include",
+        // The wall shows what everyone may see, never what the signed-in viewer could.
+        credentials: path.startsWith("/api/tv/") ? "omit" : "include",
         signal,
       }),
     REALTIME_SCOPES.PUBLIC_TV,

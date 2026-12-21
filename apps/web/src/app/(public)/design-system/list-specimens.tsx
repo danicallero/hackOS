@@ -231,7 +231,7 @@ export function InboxSpecimen() {
         renderItem={(request) => (
           <span className="flex min-w-0 flex-col gap-1">
             <span className="truncate text-sm font-medium">{request.title}</span>
-            <span className="text-muted-foreground flex flex-wrap gap-x-3 text-[13px]">
+            <span className="text-muted-foreground flex flex-wrap gap-x-3 text-meta">
               <span>{request.author}</span>
               <span className="tabular-nums">{ago.format(-request.minutesAgo, "minute")}</span>
             </span>

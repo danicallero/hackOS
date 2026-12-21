@@ -82,6 +82,7 @@
   --color-surface-inset: var(--surface-inset);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
+  --color-print-ink: var(--print-ink);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
 
@@ -157,30 +158,30 @@
 
 /* One stacking scale; a component asks for a layer, never a number. */
 @utility z-raised {
-  z-index: 10;
+  z-index: var(--z-raised);
 }
 @utility z-sticky {
-  z-index: 20;
+  z-index: var(--z-sticky);
 }
 @utility z-pinned {
-  z-index: 30;
+  z-index: var(--z-pinned);
 }
 @utility z-nav {
-  z-index: 40;
+  z-index: var(--z-nav);
 }
 @utility z-overlay {
-  z-index: 50;
+  z-index: var(--z-overlay);
 }
 @utility z-docked {
-  z-index: 60;
+  z-index: var(--z-docked);
 }
 
 /* Meta size without meta colour, for text that keeps its own colour. */
 @utility z-composer {
-  z-index: 70;
+  z-index: var(--z-composer);
 }
 @utility z-drag {
-  z-index: 80;
+  z-index: var(--z-drag);
 }
 @utility z-1 {
   z-index: 1;
@@ -489,7 +490,7 @@ html[data-locale-ready="false"] body {
 [data-sileo-viewport][data-position] {
   --sileo-width: min(350px, calc(100vw - 2rem));
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  z-index: 100;
+  z-index: var(--z-toast);
 }
 
 [data-hackos-toast-close][data-theme="dark"] {
@@ -510,7 +511,7 @@ html[data-locale-ready="false"] body {
   /* Match Sileo's 0.5rem header padding on the opposite side. The 32px
    * hit area stays comfortably inside the pill instead of touching its edge. */
   inset-inline-end: 0.5rem;
-  z-index: 30;
+  z-index: var(--z-pinned);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -805,10 +806,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     backdrop-filter: none;
     background-color: var(--background);
   }
-
-  [data-slot="sheet-content"] {
-    background-color: var(--popover);
-  }
 }
 
 /* H49/H55: anchors clear public sticky chrome and expose programmatic heading focus. */
@@ -841,5 +838,119 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 @media (prefers-reduced-motion: reduce) {
   .onboarding-confetti-piece {
     animation: none;
+  }
+}
+
+/* TV sponsor strip: the list is rendered twice, so sliding by half its width loops seamlessly. */
+@keyframes tv-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* TV: the progress line of the board's current view and its rows arriving like a split-flap update. */
+@keyframes tv-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* TV: the clock's colon is on for the first half of every second. */
+@keyframes tv-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes tv-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tv-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* TV: a view leaves to the left and the next one slides in from the right; rows rise in turn. */
+@keyframes tv-view-out {
+  to {
+    opacity: 0;
+    transform: translateX(-8%) scale(0.98);
+    filter: blur(6px);
+  }
+}
+@keyframes tv-view-slide {
+  from {
+    opacity: 0;
+    transform: translateX(8%) scale(1.02);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+.tv-stagger [data-stagger] {
+  animation: tv-row-in var(--tv-motion-enter) var(--tv-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 250ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-stagger [data-stagger] {
+    animation: none;
+  }
+}
+
+/* TV: the board's next view arrives with a short fade and a slight rise. */
+@keyframes tv-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(2%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* TV: a block that just changed is washed in cream and fades back, so a glance catches what moved. */
+@keyframes tv-wash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tv-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.4em);
+  }
+  100% {
+    transform: translateY(0);
   }
 }

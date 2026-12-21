@@ -7,7 +7,6 @@ import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
-import { ActivityStatisticsDetail } from "./activity-statistics-detail";
 import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
 import { ChartCard, hasData, NoDataYet } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
@@ -36,9 +35,6 @@ export function DuringPanel({
   const planByMeal = new Map(mealPlans.map((plan) => [plan.activityId, plan]));
   const charts = useEventChartRows(data);
   const [hourlyChart, setHourlyChart] = useState<StatsChartType>("line");
-  const [selectedActivity, setSelectedActivity] = useState<{ id: number; meal: boolean } | null>(
-    null,
-  );
   const freshness: FreshnessKind = stats.error
     ? "incomplete"
     : stats.connected
@@ -167,7 +163,7 @@ export function DuringPanel({
   const served = data?.meals.reduce((sum, meal) => sum + meal.served, 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       <KpiStrip
         label={t("phaseDuring")}
         items={[
@@ -246,15 +242,12 @@ export function DuringPanel({
               columns={mealColumns}
               data={data?.meals ?? []}
               getRowId={(row) => String(row.activityId)}
-              onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: true })}
+              getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
               empty={{ title: t("noMealScansYet"), art: "chart" }}
               renderMobileRow={(row) => (
-                <MobileLinkRow
-                  title={row.name}
-                  onOpen={() => setSelectedActivity({ id: row.activityId, meal: true })}
-                >
+                <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
                     {t("columnAte")}: {row.distinctPeople}
                   </span>
@@ -275,11 +268,11 @@ export function DuringPanel({
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}
                 error={error}
-                onRowClick={(row) => setSelectedActivity({ id: row.activityId, meal: false })}
+                getRowHref={(row) => `/logistics/stats/activities/${row.activityId}`}
                 renderMobileRow={(row) => (
                   <MobileLinkRow
                     title={row.name}
-                    onOpen={() => setSelectedActivity({ id: row.activityId, meal: false })}
+                    href={`/logistics/stats/activities/${row.activityId}`}
                   >
                     <span>
                       {t("columnPeople")}: {row.attendees}
@@ -304,14 +297,6 @@ export function DuringPanel({
               <NoDataYet titles={[t("projectsByChallenge")]} />
             ),
         }}
-      />
-      <ActivityStatisticsDetail
-        selected={selectedActivity}
-        stats={data}
-        mealPlan={selectedActivity?.meal ? planByMeal.get(selectedActivity.id) : undefined}
-        connected={stats.connected}
-        error={stats.error}
-        onClose={() => setSelectedActivity(null)}
       />
     </div>
   );

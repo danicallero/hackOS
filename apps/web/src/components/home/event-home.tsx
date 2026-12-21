@@ -15,7 +15,7 @@ export function EventHome() {
   const schedule = useViewerSchedule();
   const settling = next.loading || (schedule.loading && !schedule.data && !schedule.error);
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {settling ? (
         <SkeletonRegion>
           <SkeletonSection>

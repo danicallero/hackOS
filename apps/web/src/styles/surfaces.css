@@ -2,6 +2,7 @@
 :root {
   --page-width-content: 80rem;
   --page-width-reading: 56rem;
+  --page-width-record: 47.5rem;
   --page-section-gap: 1rem;
   --editor-width: 32rem;
   --editor-width-wide: 42rem;
@@ -15,7 +16,7 @@
 .form-action-footer {
   position: sticky;
   bottom: var(--cookie-notice-inset, 0px);
-  z-index: 10;
+  z-index: var(--z-raised);
   min-height: 3.5rem;
   /* Pages sit on the shell; a form inside a card sets --form-footer-bg to the card. */
   background: var(--form-footer-bg, var(--hackos-shell));

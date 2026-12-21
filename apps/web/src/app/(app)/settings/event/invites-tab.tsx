@@ -68,7 +68,7 @@ export function InvitesTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {GROUPS.map(({ titleKey, fields }) => (
         <AnnotatedSection key={titleKey} title={t(titleKey)}>
           <RowGroup>
