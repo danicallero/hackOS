@@ -2,6 +2,7 @@
 
 import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
+import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { useRef } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
 import type { PublicEvent } from "@/components/public/public-types";
@@ -105,6 +106,15 @@ function CommitMark({ label }: { label: string }) {
   );
 }
 
+function PullRequestMark({ label }: { label: string }) {
+  return (
+    <>
+      <GitPullRequestIcon className="size-[2.2em]" weight="bold" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
 function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNode[] }) {
   return (
     <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
@@ -142,7 +152,12 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
     <>
       <BoardHeader
         title={title}
-        labels={["12 h", <CommitMark key="c" label={t("githubCommits")} />, "PRs", "vs 1 h"]}
+        labels={[
+          "12 h",
+          <CommitMark key="c" label={t("githubCommits")} />,
+          <PullRequestMark key="p" label="PRs" />,
+          "vs 1 h",
+        ]}
       />
       <ol
         ref={listRef}
@@ -363,7 +378,7 @@ function PeopleBoard({ rows }: { rows: GithubRow[] }) {
           <h2 className="font-display col-span-2 text-[2em] font-bold">{t("githubPeople")}</h2>
           {[
             <CommitMark key="c" label={t("githubCommits")} />,
-            "PRs",
+            <PullRequestMark key="p" label="PRs" />,
             t("tvMergedPullRequests"),
           ].map((label, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed column positions.
