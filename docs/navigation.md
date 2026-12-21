@@ -252,9 +252,10 @@ gets the same place in the navigation: **My companies**, right after Home,
 opening the Company tab's list (`useOwnCompanies` gives `"several"`); see
 [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
 A representative does not see the personal **Projects** entry unless they are
-also building a project, nor **My applications** unless they have an
-application (`hideForSponsorRepWithout`): their company's projects and the
-gallery live in the Projects workspace, and they attend through their company.
+also building a project (`hideForSponsorRepWithout`): their company's projects
+and the gallery live in the Projects workspace. **My applications** stays for
+everyone, so a representative can always reach or start an application.
+Page instructions longer than 280 characters start folded (`PageInstructions`).
 For the same reason the public page shows its apply button and open
 applications only to visitors who are signed out or may still need a place. Everyone else's navigation is unchanged.
 
