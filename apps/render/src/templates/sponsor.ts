@@ -188,15 +188,15 @@ function folderIn(box: Box, fields: Record<string, string>, aside: number): Fold
   const bottom = box.top + box.height;
   const left = box.left + LEAN;
   const width = box.width - 2 * LEAN;
-  const coverHeight = clamp(box.height * 0.3, 150, 230);
+  const coverHeight = clamp(box.height * 0.27, 150, 230);
   const open = bottom - coverHeight;
-  const back = { left, top: box.top + Math.max(60, box.height * 0.13), width, height: 0 };
+  const back = { left, top: box.top + clamp(box.height * 0.13, 60, 110), width, height: 0 };
   back.height = bottom - back.top;
   const sheet = {
     left: left + 40,
     top: box.top,
     width: width - 80,
-    height: open - box.top + 40,
+    height: open - box.top + 24,
   };
   const tag = `<${packageName(fields.package ?? "")}>`;
   const size = fitSize("interBold", tag, {
@@ -427,17 +427,20 @@ const arrangementOf = (ratio: number): SponsorLayout["arrangement"] => {
   return ratio > 0.9 ? "side" : "stack";
 };
 
-/** The scale at which the blocks, at the poster's sizes, fill the format's safe zone. */
-function scaleOf(format: CampaignFormat, arrangement: SponsorLayout["arrangement"]): number {
-  const { width, height, safe } = format;
-  if (arrangement === "wide") {
-    return Math.min(
-      (width - safe.left - safe.right) / 1796,
-      (height - safe.top - safe.bottom) / 978,
-    );
-  }
+/**
+ * The scale at which the blocks fit the safe zone. Stacked, they need 1600 units of height
+ * for the logo to be the largest thing in the piece.
+ */
+function scaleOf(
+  { width, height, safe }: CampaignFormat,
+  arrangement: SponsorLayout["arrangement"],
+) {
   if (arrangement === "side") return width / 1400;
-  return width / (width / height > 0.7 ? 1320 : 1200);
+  const [across, down] = arrangement === "wide" ? [1796, 978] : [1080, 1600];
+  return Math.min(
+    (width - safe.left - safe.right) / across,
+    (height - safe.top - safe.bottom) / down,
+  );
 }
 
 export function sponsorLayout(

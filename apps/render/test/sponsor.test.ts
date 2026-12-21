@@ -231,11 +231,11 @@ describe("sponsor template", () => {
   });
 
   it("hides the sheet in the closed folder", () => {
-    for (const [, format] of FORMATS) {
-      const { sheet, cover, back } = sponsorLayout(format, fields).folder;
+    for (const { format, input } of CASES) {
+      const { sheet, cover, back } = sponsorLayout(format, input).folder;
       const down = cover.closed - sheet.top + 12;
       expect(sheet.top + down).toBeGreaterThan(cover.closed);
-      expect(sheet.top + sheet.height + down).toBeLessThan(back.top + back.height);
+      expect(sheet.top + sheet.height + down).toBeLessThan(back.top + back.height - 12);
     }
   });
 
