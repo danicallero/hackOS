@@ -84,8 +84,9 @@ company, on the hour it takes, and nothing more; they cannot edit them.
 
 Challenges and merchandising are two instances of one sheet,
 `apps/web/src/components/common/sponsor-sheet/`: one row per record, grouped by
-company, with inline editors for short values, a labelled detail view per row and
-quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
+company, with inline editors for short values, a labelled detail side panel per row and
+quick row creation (on phones, or without inline editing, the new row is a side
+panel too). `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
 organisation or `{ companies }`, the companies the person represents, which
 makes only those companies' rows editable. A host passes `header` to put the instructions, history and settings gear

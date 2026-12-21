@@ -60,7 +60,7 @@ import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
 import { useWaitlistWithdraw } from "./use-waitlist-withdraw";
 import {
-  SubmissionNoticeModal,
+  SubmissionNotice,
   WaitlistAck,
   WaitlistFormNotice,
   WithdrawWaitlistModal,
@@ -84,7 +84,7 @@ export default function MyApplicationDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [acting, setActing] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
-  const [submissionNoticeOpen, setSubmissionNoticeOpen] = useState(false);
+  const [submissionNotice, setSubmissionNotice] = useState(false);
   const [waitlistAck, setWaitlistAck] = useState(false);
   const [joinedWaitlist, setJoinedWaitlist] = useState(false);
   const [decisionSender, setDecisionSender] = useState("");
@@ -334,14 +334,7 @@ export default function MyApplicationDetailPage() {
       setActionError(null);
       setDecisionSender(res.decision_sender);
       setJoinedWaitlist(res.response.status === "waitlist");
-      setSubmissionNoticeOpen(true);
-      toast.success(
-        res.response.status === "waitlist" ? t("waitlistJoinedToast") : t("applicationSubmitted"),
-        {
-          compactTitle:
-            res.response.status === "waitlist" ? t("joinWaitlist") : t("submitApplication"),
-        },
-      );
+      setSubmissionNotice(true);
     } catch (err) {
       setSaveState("error");
       // The form turned into a waitlist while it was being filled in: show the
@@ -547,6 +540,10 @@ export default function MyApplicationDetailPage() {
         onRetry={retryAction}
       />
 
+      {submissionNotice && (joinedWaitlist ? status === "waitlist" : status !== "draft") && (
+        <SubmissionNotice waitlist={joinedWaitlist} sender={decisionSender} />
+      )}
+
       <PageSection
         prominent
         title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
@@ -650,13 +647,6 @@ export default function MyApplicationDetailPage() {
         pending={withdrawing}
         onOpenChange={setWithdrawOpen}
         onConfirm={withdraw}
-      />
-
-      <SubmissionNoticeModal
-        open={submissionNoticeOpen}
-        waitlist={joinedWaitlist}
-        sender={decisionSender}
-        onOpenChange={setSubmissionNoticeOpen}
       />
     </PageLayout>
   );

@@ -62,8 +62,9 @@ test("reviews the full timeline and awards certified hours without changing meas
           issuerName: "GPUL",
         },
       };
-    if (path === "/api/users/7/certificate-evidence")
+    if (path === "/api/users/7/certificate-evidence" || path === "/api/presence/timeline/7")
       body = {
+        person: { name: "Ada", surname: "Lovelace" },
         certaintyWindowMinutes: 720,
         activities: [],
         conflicts: [],
@@ -126,8 +127,9 @@ test("reviews the full timeline and awards certified hours without changing meas
   await page.getByRole("button", { name: webEn.filtersLabel }).click();
   await page.getByRole("menuitem", { name: webEn.certificateUniversity }).click();
   await page.getByRole("menuitemradio", { name: "Universidade da Coruña" }).click();
-  await expect(page.getByRole("button", { name: /^Grace Hopper/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Ada Lovelace/ }).click();
+  await expect(page.getByRole("link", { name: /^Grace Hopper/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Ada Lovelace/ }).click();
+  await expect(page).toHaveURL(/\/users\/7\?tab=attendance$/);
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
   await expect(page.getByText("Midnight workshop", { exact: true })).toBeVisible();
   await page.screenshot({
@@ -138,13 +140,17 @@ test("reviews the full timeline and awards certified hours without changing meas
   await expect(
     page.getByRole("button", { name: webEn.certificatePersonEvidenceCsv }),
   ).toBeVisible();
-  await expect(page.getByRole("spinbutton", { name: webEn.certificateCertifiedHours })).toHaveValue(
-    "36.5",
-  );
-  await page.getByRole("spinbutton", { name: webEn.certificateCertifiedHours }).fill("27.5");
-  await page
-    .getByRole("textbox", { name: webEn.certificateOverrideReason })
-    .fill("Reviewed dinner and midnight workshop");
+  const hours = page.getByRole("spinbutton", { name: webEn.columnHours });
+  const reason = page.getByRole("textbox", { name: webEn.certificateOverrideReason });
+  await expect(hours).toHaveValue("36.5");
+  // docs/DESIGN.md §4b: the paired fields share one baseline, label and control.
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const [hoursBox, reasonBox] = await Promise.all([hours.boundingBox(), reason.boundingBox()]);
+    expect(hoursBox?.y).toBe(reasonBox?.y);
+    expect(hoursBox?.height).toBe(reasonBox?.height);
+  }
+  await hours.fill("27.5");
+  await reason.fill("Reviewed dinner and midnight workshop");
   await page.getByRole("button", { name: webEn.certificateApproveHours }).click();
   await expect
     .poll(() => award)
@@ -157,7 +163,8 @@ test("reviews the full timeline and awards certified hours without changing meas
     fullPage: true,
     animations: "disabled",
   });
-  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /^Grace Hopper/ })).toHaveCount(0);
   const request = page.waitForRequest((r) =>
     r.url().includes("/api/certificates/participants/export.csv"),
   );

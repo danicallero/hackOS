@@ -86,7 +86,7 @@ export function ChallengeAlertDialog({
           </SubmitButton>
         }
       >
-        <form id="challenge-alert-form" onSubmit={send} className="space-y-6">
+        <form id="challenge-alert-form" onSubmit={send} className="space-y-(--page-section-gap)">
           {canTargetParticipants && (
             <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">
               <Checkbox

@@ -229,17 +229,21 @@ test("submitted participants are frozen until they withdraw, then edit and submi
     animations: "disabled",
   });
   await page.getByRole("button", { name: "Withdraw submission to edit", exact: true }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Withdraw submission to edit", exact: true })
-    .click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "What did you build?" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => submissions).toBe(1);
+  await expect(
+    page.getByRole("button", { name: "Withdraw submission to edit", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Withdraw submission to edit", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "What did you build?" })).toBeVisible();
   await page
     .getByRole("textbox", { name: "What did you build?" })
     .fill("Changes after withdrawing.");
   await expect.poll(() => responses.name).toBe("Changes after withdrawing.");
   await page.getByRole("button", { name: "Submit project", exact: true }).click();
-  await expect.poll(() => submissions).toBe(1);
+  await expect.poll(() => submissions).toBe(2);
   await expect(
     page.getByRole("button", { name: "Withdraw submission to edit", exact: true }),
   ).toBeVisible();

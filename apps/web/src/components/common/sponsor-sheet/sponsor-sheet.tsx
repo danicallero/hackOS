@@ -9,8 +9,8 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { Modal } from "@/components/common/modal";
 import type { RowAction } from "@/components/common/row-actions";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,6 +80,9 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   recordHref?: (row: R, writable: boolean) => string | null;
   children?: React.ReactNode;
 }
+
+const DETAIL_ROW =
+  "grid gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline";
 
 /**
  * A planning sheet where each company keeps its rows and, once shared, reads the
@@ -176,7 +179,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     attribute: column.attribute,
     cell: (row) =>
       inlineEditing && column.detail
-        ? column.detail(row, { writable: table.writable(row), grid: id })
+        ? column.detail(row, { writable: table.writable(row), grid: id, inPanel: false })
         : column.cell(row),
   });
   const named = columns.find((column) => column.name) ?? columns[0];
@@ -352,24 +355,23 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         </div>
       )}
       {detailRow && (
-        <Modal
+        <SidePanelEditor
           key={detailKey}
           open={detailOpen}
           onOpenChange={(open) => !open && setOpenId(null)}
           title={table.rowName(detailRow)}
-          size="lg"
+          size="wide"
         >
           <dl className="divide-y divide-border/60">
-            <div className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <dt className="text-muted-foreground type-meta py-1">{table.companyLabel}</dt>
+            <div className={DETAIL_ROW}>
+              <dt className="text-muted-foreground type-meta">{table.companyLabel}</dt>
               <dd className="relative min-w-0 wrap-anywhere">
                 {table.onMove && table.writable(detailRow) && add && add.companies.length > 1 ? (
                   <InlineSelectCell
                     grid={`${id}-detail`}
                     errorMessage={table.moveErrorMessage ?? ""}
                     errorTitle={table.rowName(detailRow)}
-                    wrap
-                    className="-mx-1 w-fit"
+                    framed
                     fieldLabel={table.companyLabel}
                     value={String(detailRow.enterpriseId)}
                     options={add.companies.map((company) => String(company.id))}
@@ -387,11 +389,8 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
               </dd>
             </div>
             {columns.map((column) => (
-              <div
-                key={column.id}
-                className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]"
-              >
-                <dt className="text-muted-foreground type-meta py-1">{column.label}</dt>
+              <div key={column.id} className={DETAIL_ROW}>
+                <dt className="text-muted-foreground type-meta">{column.label}</dt>
                 <dd
                   className="relative min-w-0 wrap-anywhere"
                   {...{
@@ -404,20 +403,20 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     ? column.detail(detailRow, {
                         writable: table.writable(detailRow),
                         grid: `${id}-detail`,
+                        inPanel: true,
                       })
                     : column.cell(detailRow)}
                 </dd>
               </div>
             ))}
           </dl>
-        </Modal>
+        </SidePanelEditor>
       )}
       {draft && add && (!inlineEditing || isMobile) && (
-        <Modal
+        <SidePanelEditor
           open
           onOpenChange={(open) => !open && !saving && setDraft(null)}
           title={add.label}
-          size="lg"
           footer={
             <>
               <Button variant="outline" disabled={saving} onClick={() => setDraft(null)}>
@@ -470,7 +469,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                 </div>
               ))}
           </div>
-        </Modal>
+        </SidePanelEditor>
       )}
       {children}
     </div>

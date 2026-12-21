@@ -8,7 +8,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 
 import { useState } from "react";
 import { LinkifiedText } from "@/components/common/linkified-text";
-import { Modal } from "@/components/common/modal";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -25,8 +25,8 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
-/** Read-only preview of the form as an applicant sees it (H11). */
-export function FormPreviewModal({
+/** Read-only preview of the form as an applicant sees it, beside the builder (H11). */
+export function FormPreviewSheet({
   open,
   onOpenChange,
   name,
@@ -42,12 +42,17 @@ export function FormPreviewModal({
   const { t, language } = useLocale();
   const [locale, setLocale] = useState<Language>(language);
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={t("previewTitle", { name })} size="lg">
+    <SidePanelEditor
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("previewTitle", { name })}
+      size="wide"
+    >
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="modal-preview-locale">{t("previewLocale")}</Label>
+          <Label htmlFor="form-preview-locale">{t("previewLocale")}</Label>
           <Select value={locale} onValueChange={(value) => setLocale(value as Language)}>
-            <SelectTrigger id="modal-preview-locale" className="w-36">
+            <SelectTrigger id="form-preview-locale" className="w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -61,7 +66,7 @@ export function FormPreviewModal({
         </div>
         <FormPreviewPanel fields={fields} sections={sections} locale={locale} />
       </div>
-    </Modal>
+    </SidePanelEditor>
   );
 }
 
@@ -181,7 +186,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
 /**
  * Read-only rendering of one field exactly as an applicant would see it:
  * label + a disabled answer control matching its kind + help text. Shared by
- * the builder's preview modal and, unfocused, by the question card itself —
+ * the builder's preview panel and, unfocused, by the question card itself —
  * a question shows its live preview until you click into it to edit (see
  * `FieldEditor` in forms/field-editor).
  */

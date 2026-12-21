@@ -7,7 +7,6 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimpl
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import {
   type Column,
   DataTable,
@@ -19,6 +18,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { RangePager } from "@/components/common/range-pager";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -44,6 +44,7 @@ import {
   listInvitations,
 } from "@/lib/invitations";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { InviteUserDialog } from "./invite-dialog";
 
 type Record = InvitationEntry;
@@ -67,6 +68,12 @@ const STATUS_LABEL_KEY = {
 } as const;
 
 const labelOf = (row: Record) => row.email ?? row.url ?? "";
+const rowKey = (row: Record) => `${row.source}:${row.id}`;
+
+/** The panel's title, its button and its confirmation name the same action. */
+function withdrawLabel(row: Record, t: Translate): string {
+  return row.source === "email" ? t("withdrawInvitation") : t("withdrawLink");
+}
 
 function statusLabel(status: InvitationStatus, t: Translate): string {
   return t(STATUS_LABEL_KEY[status]);
@@ -90,6 +97,8 @@ export function InvitationsScreen({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Record | null>(null);
   const [expiring, setExpiring] = useState(false);
+  // Withdrawing cannot be undone, so it asks first, inside the panel rather than over it.
+  const [confirmingExpire, setConfirmingExpire] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
 
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
@@ -219,6 +228,7 @@ export function InvitationsScreen({
         await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
       setSelected(null);
+      setConfirmingExpire(null);
       reload();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotWithdrawLink")), t("toastWithdrawInvite"));
@@ -355,7 +365,7 @@ export function InvitationsScreen({
         sort={sort}
         onSortChange={changeSort}
         externalMobileSort
-        getRowId={(row) => `${row.source}:${row.id}`}
+        getRowId={rowKey}
         onRowClick={setSelected}
         skeletonMeta
         loading={loading && shown === null}
@@ -370,12 +380,44 @@ export function InvitationsScreen({
       />
       <SidePanelEditor
         open={selected !== null}
-        onOpenChange={(open) => !open && setSelected(null)}
+        onOpenChange={(open) => {
+          if (open || expiring) return;
+          setSelected(null);
+          setConfirmingExpire(null);
+        }}
         icon={selected?.source === "email" ? EnvelopeSimpleIcon : LinkIcon}
         title={selected?.source === "email" ? labelOf(selected) : t("inviteLink")}
         className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
         footer={
-          selected ? (
+          selected && confirmingExpire === rowKey(selected) ? (
+            <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              <div className="min-w-0 flex-1 basis-60 text-sm" role="alert">
+                <p className="font-medium">
+                  {selected.source === "email"
+                    ? t("withdrawInvitationTitle")
+                    : t("withdrawLinkTitle")}
+                </p>
+                <p className="text-muted-foreground text-pretty">
+                  {selected.source === "email"
+                    ? t("withdrawInvitationDesc")
+                    : t("withdrawLinkDesc")}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  autoFocus
+                  disabled={expiring}
+                  onClick={() => setConfirmingExpire(null)}
+                >
+                  {t("cancel")}
+                </Button>
+                <Button variant="destructive" loading={expiring} onClick={() => void expire()}>
+                  {withdrawLabel(selected, t)}
+                </Button>
+              </div>
+            </div>
+          ) : selected ? (
             <div className="flex flex-wrap gap-2">
               {selected.source === "email" && selected.status === "active" && selected.token && (
                 <Button
@@ -398,20 +440,10 @@ export function InvitationsScreen({
                 </Button>
               )}
               {selected.status === "active" && (
-                <AlertModal
-                  trigger={
-                    <Button variant="destructive">
-                      <ProhibitIcon className="size-4" aria-hidden="true" /> {t("expire")}
-                    </Button>
-                  }
-                  title={t("withdrawLinkTitle")}
-                  description={t("withdrawLinkDesc")}
-                  cancelLabel={t("cancel")}
-                  confirmLabel={t("expire")}
-                  destructive
-                  pending={expiring}
-                  onConfirm={() => void expire()}
-                />
+                <Button variant="destructive" onClick={() => setConfirmingExpire(rowKey(selected))}>
+                  <ProhibitIcon className="size-4" aria-hidden="true" />{" "}
+                  {withdrawLabel(selected, t)}
+                </Button>
               )}
             </div>
           ) : undefined
@@ -419,42 +451,37 @@ export function InvitationsScreen({
       >
         {selected && (
           <div className="space-y-(--page-section-gap)">
-            <dl className="grid gap-3 text-sm">
-              <div>
-                <dt className="text-muted-foreground">{t("colType")}</dt>
-                <dd>{selected.source === "email" ? t("email") : t("link")}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("inviteStatus")}</dt>
-                <dd className="mt-1">
-                  <StatusBadge tone={STATUS_TONE[selected.status]}>
-                    {statusLabel(selected.status, t)}
-                  </StatusBadge>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("rolesTitle")}</dt>
-                <dd className="mt-1">
-                  {selected.roleIds.length ? (
-                    <span className="wrap-anywhere">{roleNamesOf(selected)}</span>
-                  ) : (
-                    "—"
-                  )}
-                </dd>
-              </div>
-              {selected.enterpriseName && (
-                <div>
-                  <dt className="text-muted-foreground">{t("enterpriseLabel")}</dt>
-                  <dd>{selected.enterpriseName}</dd>
-                  <p className="mt-1 text-muted-foreground text-xs">{t("sponsorRoleAutomatic")}</p>
-                </div>
+            <PropertyList
+              title={selected.source === "email" ? labelOf(selected) : t("inviteLink")}
+              fold={false}
+            >
+              <Property label={t("colType")}>
+                {selected.source === "email" ? t("email") : t("link")}
+              </Property>
+              <Property label={t("inviteStatus")}>
+                <StatusBadge tone={STATUS_TONE[selected.status]}>
+                  {statusLabel(selected.status, t)}
+                </StatusBadge>
+              </Property>
+              {selected.roleIds.length > 0 && (
+                <Property label={t("rolesTitle")}>{roleNamesOf(selected)}</Property>
               )}
-            </dl>
+              {selected.enterpriseName && (
+                <Property label={t("enterpriseLabel")}>
+                  <span className="space-y-1">
+                    <span className="block">{selected.enterpriseName}</span>
+                    <span className="block text-muted-foreground text-xs">
+                      {t("sponsorRoleAutomatic")}
+                    </span>
+                  </span>
+                </Property>
+              )}
+            </PropertyList>
             <section className="space-y-4">
-              <h2 className="type-section-title">{t("created")}</h2>
-              <ol className="space-y-0 text-sm">
+              <h2 className="type-section-title">{t("historyTabLabel")}</h2>
+              <ol className="text-sm">
                 {selected.expiresAt && (
-                  <li className="relative border-l pb-5 pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-muted-foreground">
+                  <TimelineEntry>
                     <p className="font-medium">
                       {new Date(selected.expiresAt) <= new Date()
                         ? t("linkStatusExpired")
@@ -463,10 +490,10 @@ export function InvitationsScreen({
                     <time className="text-muted-foreground text-xs">
                       {formatEventDate(selected.expiresAt, language, "dateTime")}
                     </time>
-                  </li>
+                  </TimelineEntry>
                 )}
                 {selected.usedAt && (
-                  <li className="relative border-l pb-5 pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-muted-foreground">
+                  <TimelineEntry>
                     <p className="font-medium">
                       {selected.usedByName ?? selected.usedByEmail ?? t("inviteStatusUsed")}
                     </p>
@@ -476,15 +503,12 @@ export function InvitationsScreen({
                     <time className="text-muted-foreground text-xs">
                       {formatEventDate(selected.usedAt, language, "dateTime")}
                     </time>
-                  </li>
+                  </TimelineEntry>
                 )}
                 {[...selected.redemptions]
                   .sort((a, b) => b.redeemedAt.localeCompare(a.redeemedAt))
                   .map((redemption) => (
-                    <li
-                      key={`${redemption.email}:${redemption.redeemedAt}`}
-                      className="relative border-l pb-5 pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-muted-foreground"
-                    >
+                    <TimelineEntry key={`${redemption.email}:${redemption.redeemedAt}`}>
                       <p className="font-medium">{redemption.name ?? redemption.email}</p>
                       <p className="text-muted-foreground text-xs">{redemption.email}</p>
                       <time className="text-muted-foreground text-xs">
@@ -492,9 +516,9 @@ export function InvitationsScreen({
                         {redemption.redeemedIp ? `, ${redemption.redeemedIp}` : ""}
                         {redemption.redeemedUserAgent ? `, ${redemption.redeemedUserAgent}` : ""}
                       </time>
-                    </li>
+                    </TimelineEntry>
                   ))}
-                <li className="relative pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-foreground">
+                <TimelineEntry last>
                   <p className="font-medium">
                     {selected.createdByName
                       ? `${selected.createdByName}, ${selected.source === "email" ? t("invitationSent") : t("inviteLinkCreated")}`
@@ -505,12 +529,28 @@ export function InvitationsScreen({
                   <time className="text-muted-foreground text-xs">
                     {formatEventDate(selected.createdAt, language, "dateTime")}
                   </time>
-                </li>
+                </TimelineEntry>
               </ol>
             </section>
           </div>
         )}
       </SidePanelEditor>
     </div>
+  );
+}
+
+/** One dated step: every dot sits on the same rail, centred on the line that joins them. */
+function TimelineEntry({ last = false, children }: { last?: boolean; children: React.ReactNode }) {
+  return (
+    <li
+      className={cn(
+        "relative space-y-0.5 pl-5 before:absolute before:top-1.5 before:left-0 before:size-2 before:rounded-full",
+        last
+          ? "before:bg-foreground"
+          : "pb-5 before:bg-muted-foreground after:absolute after:top-4 after:-bottom-1 after:left-1 after:w-px after:-translate-x-1/2 after:bg-border",
+      )}
+    >
+      {children}
+    </li>
   );
 }

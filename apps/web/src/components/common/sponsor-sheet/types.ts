@@ -20,6 +20,8 @@ export interface SheetCellContext {
   writable: boolean;
   /** Keyboard-navigation prefix for the inline editors. */
   grid: string;
+  /** The record's side panel, where a choice keeps its field frame; a table cell does not. */
+  inPanel: boolean;
 }
 
 export interface SheetDraftContext<D> {

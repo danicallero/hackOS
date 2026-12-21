@@ -87,7 +87,6 @@ for (const width of [1440, 393]) {
     const section = page.getByRole("region", { name: "About you", exact: true });
     await expect(section.getByText("Alpha field", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Save questions", exact: true }).click();
-    await page.getByRole("button", { name: "Save anyway", exact: true }).click();
     await expect.poll(() => persistedTemplate?.[0]?.after_section_key).toBe("about");
     expect(persistedTemplate?.[0]?.section_key).toBeUndefined();
     await page.reload();

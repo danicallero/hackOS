@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { FormActions } from "@/components/common/form-actions";
+import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
 import { SaveStatus } from "@/components/common/save-status";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -57,6 +58,32 @@ export function ConfirmationModal() {
       confirmLabel={t("surfaceConfirmDecision")}
       autoClose
       onConfirm={() => toast.info(t("surfaceDecisionHelp"))}
+    />
+  );
+}
+
+export function InlineConfirmationDemo() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {t("surfaceOpenInlineConfirmation")}
+      </Button>
+    );
+  }
+  return (
+    <InlineConfirm
+      className="max-w-md"
+      title={t("surfaceDecision")}
+      description={t("surfaceDecisionHelp")}
+      cancelLabel={t("cancel")}
+      confirmLabel={t("surfaceConfirmDecision")}
+      onCancel={() => setOpen(false)}
+      onConfirm={() => {
+        setOpen(false);
+        toast.info(t("surfaceDecisionHelp"));
+      }}
     />
   );
 }

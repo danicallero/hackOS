@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { buttonVariants } from "@/components/ui/button";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { selectChevron } from "@/components/ui/field-styles";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
@@ -173,10 +174,7 @@ export function MultiSelect({
                     ? t("selectedCount", { count: value.length })
                     : (placeholder ?? t("selectPlaceholder"))}
                 </span>
-                <CaretUpDownIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground size-4 shrink-0"
-                />
+                <CaretDownIcon aria-hidden="true" className={selectChevron} />
               </PlainButton>
             </ComboboxTrigger>
           </div>
