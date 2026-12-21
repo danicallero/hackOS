@@ -217,15 +217,6 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   );
 }
 
-/** Consecutive active hours up to now: how long a project has been working without a break. */
-function streak(series: number[]) {
-  // The hour in progress may not have a commit yet; it must not break a run that is still alive.
-  let hour = series.length - ((series.at(-1) ?? 0) > 0 ? 1 : 2);
-  let hours = (series.at(-1) ?? 0) > 0 ? 1 : 0;
-  for (; hour >= 0 && (series[hour] ?? 0) > 0; hour -= 1) hours += 1;
-  return hours;
-}
-
 /** GitHub's own contribution greens, so the grid reads as a commit graph at a glance. */
 const HEAT_GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
 
@@ -245,7 +236,14 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
   const max = Math.max(1, ...rows.flatMap((project) => project.series));
   return (
     <>
-      <BoardHeader title={t("tvViewHeat")} labels={[]} />
+      <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
+        <div className="grid grid-cols-[minmax(0,1fr)_5em] items-center gap-x-[1.5em] px-[1.5em] py-[0.7em]">
+          <h2 className="font-display text-[2em] font-bold">{t("tvViewHeat")}</h2>
+          <p className={cn(LABEL, "justify-self-end")}>
+            <CommitMark label={t("githubCommits")} />
+          </p>
+        </div>
+      </div>
       <ol
         className="grid min-h-0 flex-1 content-start"
         style={{
@@ -285,7 +283,7 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
                 ))}
               </span>
               <FixedDigits
-                text={`${streak(project.series)} h`}
+                text={String(project.series.reduce((sum, hour) => sum + hour, 0))}
                 className="font-display justify-self-end text-[2em] font-bold"
               />
             </li>
