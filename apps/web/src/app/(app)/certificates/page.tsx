@@ -20,7 +20,7 @@ export default function IssuedCertificatesPage() {
   const allowed = useCan(CAPABILITIES.PRESENCE_MANAGE);
   if (!allowed) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("certificateIssuedRegister")}
         context={<BackLink href="/users?view=certificates" label={t("certificates")} />}

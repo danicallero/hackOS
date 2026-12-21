@@ -21,6 +21,7 @@ import {
   Separator,
 } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import {
   StandLinkResult,
   StandLogo,
@@ -129,7 +130,7 @@ export function StandsScreen() {
   }, [barTitle, glassAvailable, navigation, t]);
 
   if (!allowed) {
-    return <EmptyState icon="lock.fill" title={t("requestUnavailable")} />;
+    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
   }
 
   const visible = stands ? filterStands(stands, query) : [];

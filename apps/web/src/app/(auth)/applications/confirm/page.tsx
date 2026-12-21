@@ -226,6 +226,9 @@ function ConfirmInner() {
             unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc",
           )}
         />
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/my-applications">{t("goToApplications")}</Link>
+        </Button>
       </AuthCard>
     );
   }
@@ -242,7 +245,14 @@ function ConfirmInner() {
             {t("confirmPlace")}
           </Button>
         )}
-        {!token && <ContextualError message={t("confirmationLinkInvalidDesc")} />}
+        {!token && (
+          <>
+            <ContextualError message={t("confirmationLinkInvalidDesc")} />
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/my-applications">{t("goToApplications")}</Link>
+            </Button>
+          </>
+        )}
       </AuthCard>
     );
   }

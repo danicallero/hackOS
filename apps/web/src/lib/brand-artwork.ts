@@ -11,14 +11,11 @@ interface Art {
 }
 
 export interface BrandArtwork {
-  /** Soft shape behind the mascot on the error pages. */
-  cloud: Art;
   /** Standing figure with a transparent background and its feet on the bottom edge: rests on the auth footer's line and fills the error pages. */
   mascot: Art;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
-  cloud: { src: "/errors/nube.png", width: 900, height: 457 },
   mascot: { src: "/errors/emilia-404.png", width: 310, height: 720 },
 };
 

@@ -1,0 +1,52 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PageState } from "./page-state";
+
+const mocks = vi.hoisted(() => ({ pathname: "/queue/queues/9", visible: true }));
+vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname }));
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => mocks.visible }));
+vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ status: "authenticated" }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string, values?: { name: string }) => (values ? `${key} ${values.name}` : key),
+  }),
+}));
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  Object.assign(mocks, { pathname: "/queue/queues/9", visible: true });
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+const render = (node: React.ReactNode) => act(() => root.render(node));
+const link = () => container.querySelector("a");
+
+describe("PageState way back (H55)", () => {
+  it("goes to the destination above the route without being told", () => {
+    render(<PageState title="gone" />);
+    expect(link()?.getAttribute("href")).toBe("/queue");
+    expect(container.querySelector("h1")?.textContent).toBe("gone");
+  });
+
+  it("goes home when the person cannot open anything above", () => {
+    mocks.visible = false;
+    render(<PageState title="gone" />);
+    expect(link()?.getAttribute("href")).toBe("/event");
+    expect(link()?.textContent).toBe("backToHome");
+  });
+
+  it("offers Retry only when given one", () => {
+    const retry = vi.fn();
+    render(<PageState title="failed" />);
+    expect(container.querySelector("button")).toBeNull();
+    render(<PageState title="failed" onRetry={retry} />);
+    act(() => container.querySelector("button")?.click());
+    expect(retry).toHaveBeenCalledOnce();
+  });
+});

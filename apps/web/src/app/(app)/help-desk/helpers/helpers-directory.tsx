@@ -182,7 +182,7 @@ export function HelpersDirectory({
   ];
   const filtered = Boolean(query.trim()) || roles.length > 0 || topics.length > 0 || now !== "all";
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {header}
       <div className="space-y-4">
         <ListToolbar

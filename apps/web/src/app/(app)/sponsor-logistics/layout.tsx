@@ -36,7 +36,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
       : current && t(current.title);
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <div className="relative z-raised" style={SECTION_HEADER_TRANSITION}>
         <PageHeader
           title={t("sponsorLogistics")}

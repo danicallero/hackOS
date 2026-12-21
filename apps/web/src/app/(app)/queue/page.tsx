@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
@@ -144,14 +145,11 @@ export default function QueueOperationsPage() {
 
   if (canViewRooms && roomViews.error) {
     return (
-      <PageLayout>
-        <PageHeader title={t("queueOperations")} />
-        <EmptyState
-          art="warning"
-          title={t("couldNotLoadQueueOps")}
-          description={errorText(roomViews.error, t, t("tryAgain"))}
-        />
-      </PageLayout>
+      <PageState
+        title={t("couldNotLoadQueueOps")}
+        description={errorText(roomViews.error, t, t("tryAgain"))}
+        onRetry={() => void roomViews.refetch()}
+      />
     );
   }
 

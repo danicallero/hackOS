@@ -1,46 +1,72 @@
 "use client";
 
-import { BackLink } from "@/components/common/back-link";
-import { EmptyState } from "@/components/common/empty-state";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { EmptyArtKind } from "@/components/common/empty-art";
+import { StateColumn } from "@/components/common/state-column";
+import { Button } from "@/components/ui/button";
+import { useNavVisibility } from "@/hooks/use-nav-visibility";
 import { useLocale } from "@/lib/i18n";
+import { visibleNavGroups } from "@/lib/nav";
+import { routeParent } from "@/lib/route-parent";
 import { useSessionContext } from "@/lib/session";
 
 /**
  * A route with nothing to show inside the app shell (not found, no access, failed
- * to load): the same title row as a record, left-aligned, with its way back
+ * to load, deleted record): one centred column whose last word is the way back
  * (docs/ui-standard.md §3 States). The illustrated `FullPageError` is only for
  * failures outside the shell.
  */
 export function PageState({
   title,
   description,
-  action,
   back,
+  onRetry,
+  action,
+  art = "warning",
 }: {
   title: string;
-  description: string;
-  action?: React.ReactNode;
-  /** The parent the page belongs to; home by default. */
+  description?: string;
+  /** Overrides the parent derived from the route, e.g. the tab a record was opened from. */
   back?: { href: string; label: string };
+  /** Only when trying again can change the outcome. */
+  onRetry?: () => void;
+  action?: React.ReactNode;
+  art?: EmptyArtKind;
 }) {
   const { t } = useLocale();
+  const pathname = usePathname();
+  const isVisible = useNavVisibility();
   const { status } = useSessionContext();
-  const signedIn = status === "authenticated";
+  const home = status === "authenticated" ? "/event" : "/";
+  const derived = routeParent(
+    pathname,
+    visibleNavGroups(isVisible).flatMap((group) => group.items),
+  );
+  const parent =
+    back ??
+    (derived
+      ? { href: derived.href, label: t(derived.title) }
+      : pathname === home
+        ? null
+        : { href: home, label: null });
   return (
-    <PageLayout width="reading">
-      <PageHeader
-        context={
-          <BackLink
-            href={back?.href ?? (signedIn ? "/event" : "/")}
-            label={back?.label ?? t("home")}
-          />
-        }
-        title={title}
-        reserveNavigation={signedIn}
-      />
-      <EmptyState inline title={description} action={action} />
-    </PageLayout>
+    <StateColumn art={art} title={title} description={description}>
+      {onRetry && (
+        <Button type="button" onClick={onRetry}>
+          {t("retry")}
+        </Button>
+      )}
+      {parent && (
+        <Button asChild variant={onRetry || action ? "outline" : "default"}>
+          <Link href={parent.href} data-back-link="">
+            <ArrowLeftIcon aria-hidden="true" />
+            {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}
+          </Link>
+        </Button>
+      )}
+      {action}
+    </StateColumn>
   );
 }

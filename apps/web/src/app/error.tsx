@@ -16,5 +16,5 @@ export default function GlobalError({
     console.error(error);
   }, [error]);
 
-  return <FullPageError kind="unexpected" onAction={reset} />;
+  return <FullPageError kind="unexpected" onRetry={reset} />;
 }

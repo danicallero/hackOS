@@ -250,7 +250,7 @@ export default function AuditPage() {
   ];
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader title={t("auditLog")} />
 
       {requestId ? (

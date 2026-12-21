@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FormRowsVariant } from "@/components/common/form-rows";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SaveStatus } from "@/components/common/save-status";
 import { SettingsNav } from "@/components/common/settings-layout";
 import { SkeletonInline, SkeletonRecord } from "@/components/common/skeletons";
@@ -38,7 +39,7 @@ import {
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { type ApplicationForm, type ApplicationStats, windowState } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -241,17 +242,13 @@ export default function ApplicationDetailPage() {
 
   if (!Number.isFinite(id) || (formError && !form)) {
     return (
-      <div className="space-y-(--page-section-gap)">
-        <EmptyState
-          art="warning"
-          title={t("formNotFound")}
-          description={
-            formError
-              ? apiErrorText(formError, t, t("couldNotLoadForm"))
-              : t("formCouldNotBeLoaded")
-          }
-        />
-      </div>
+      <PageState
+        title={t("formNotFound")}
+        description={
+          formError ? apiErrorText(formError, t, t("couldNotLoadForm")) : t("formCouldNotBeLoaded")
+        }
+        onRetry={formError && canRetry(formError) ? () => void loadForm() : undefined}
+      />
     );
   }
 

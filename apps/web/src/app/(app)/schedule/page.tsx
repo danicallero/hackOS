@@ -57,7 +57,6 @@ import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
   type DayGroup,
   draftWindowBetween,
-  filterScheduleItems,
   groupByDay,
   type ScheduleDraft,
   SPONSORSHIP_LABEL_KEYS,
@@ -65,7 +64,6 @@ import {
   type SponsorshipState,
   scheduleDayKey,
   scheduleDayLabel,
-  sponsorshipStates,
   withDate,
 } from "./schedule-model";
 import { DayGroupHeaderRow, DraftActivityRow, NewDayDropzoneRow } from "./schedule-rows";
@@ -79,6 +77,7 @@ import {
   sheetFrame,
   useScheduleTableConfig,
 } from "./schedule-table-config";
+import { useScheduleList } from "./use-schedule-list";
 import { useScheduleLoader } from "./use-schedule-loader";
 
 export default function SchedulePage() {
@@ -208,20 +207,16 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     if (targetDate) void moveItemToDate(item, targetDate);
   }
 
-  const filtered = useMemo(
-    () =>
-      items
-        ? filterScheduleItems(items, { query, audienceFilter, everyoneFilter, kindFilter }).filter(
-            (item) =>
-              sponsorFilter.size === 0 ||
-              sponsorshipStates(item).some((state) => sponsorFilter.has(state)),
-          )
-        : [],
-    [items, query, audienceFilter, everyoneFilter, kindFilter, sponsorFilter],
-  );
+  const listed = useScheduleList(items, {
+    query,
+    audienceFilter,
+    everyoneFilter,
+    kindFilter,
+    sponsorFilter,
+  });
   // Counted over the whole programme: a filtered-out item still runs at that time.
 
-  const groups = useMemo(() => groupByDay(filtered, language), [filtered, language]);
+  const groups = useMemo(() => groupByDay(listed, language), [listed, language]);
   const visibleColumns = tableConfig.order.filter(
     (id) => REQUIRED_COLUMNS.includes(id) || !tableConfig.hidden.includes(id),
   );
@@ -391,7 +386,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     setCreateOpen(true);
   }
 
-  const allSelected = filtered.length > 0 && filtered.every((item) => selectedIds.has(item.id));
+  const allSelected = listed.length > 0 && listed.every((item) => selectedIds.has(item.id));
 
   return (
     <PageLayout width="workspace">
@@ -442,7 +437,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
         <div className="space-y-4">
           {view === "calendar" && !error && items !== null && (
             <ScheduleCalendar
-              items={filtered}
+              items={listed}
               canEdit={canEdit}
               onCreate={(range) => {
                 setCalendarRange(range);
@@ -481,7 +476,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                           aria-label={t("selectAllAria")}
                           onCheckedChange={(checked) =>
                             setSelectedIds(
-                              checked === true ? new Set(filtered.map((i) => i.id)) : new Set(),
+                              checked === true ? new Set(listed.map((i) => i.id)) : new Set(),
                             )
                           }
                         />

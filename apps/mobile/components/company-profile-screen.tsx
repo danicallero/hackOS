@@ -25,12 +25,12 @@ import {
   useNameReveal,
 } from "@/components/floating-title";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EmptyState } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction, RoundAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import {
@@ -344,7 +344,7 @@ export function CompanyProfileScreen() {
         >
           {header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
           {state.status === "missing" ? (
-            <EmptyState icon="building.2" title={t("companyNotFound")} />
+            <ScreenState icon="building.2" title={t("companyNotFound")} />
           ) : !header ? (
             state.status === "error" ? (
               <RequestFeedback

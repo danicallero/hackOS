@@ -102,6 +102,12 @@ export function SplitView<T>({
 
   useEffect(() => setWidth(readWidth(storageKey)), [storageKey]);
 
+  // H55: the item shown on arrival is the one being read, so the caller has to
+  // know it: `useHeldList` keeps it, and a newer item cannot take its place.
+  useEffect(() => {
+    if (selected !== null && selected !== selectedKey) onSelectedKeyChange(selected);
+  }, [selected, selectedKey, onSelectedKeyChange]);
+
   const keysRef = useRef(keys);
   keysRef.current = keys;
   const selectedRef = useRef(selected);

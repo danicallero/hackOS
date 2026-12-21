@@ -16,10 +16,11 @@ import {
   useNameReveal,
 } from "@/components/floating-title";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import { EmptyState, FloatingGlassButton } from "@/components/native-ui";
+import { FloatingGlassButton } from "@/components/native-ui";
 import { PageRow, PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import { SymbolView } from "@/components/symbol";
@@ -214,7 +215,7 @@ export function ChallengeDetailScreen() {
     ) : challenge === undefined ? (
       <RequestFeedback loading />
     ) : challenge === null ? (
-      <EmptyState icon="trophy" title={t("challengeNotFound")} />
+      <ScreenState icon="trophy" title={t("challengeNotFound")} />
     ) : (
       <>
         <SideBleed reach="window">
@@ -367,7 +368,7 @@ export function ChallengeSheet({
         ) : challenge === undefined ? (
           <RequestFeedback loading />
         ) : challenge === null ? (
-          <EmptyState icon="trophy" title={t("challengeNotFound")} />
+          <ScreenState icon="trophy" title={t("challengeNotFound")} />
         ) : (
           <ScrollView
             alwaysBounceVertical

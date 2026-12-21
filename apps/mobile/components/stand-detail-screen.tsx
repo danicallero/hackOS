@@ -13,6 +13,7 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ActionButton, AppSwitch, EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import {
   StandLinkResult,
   StandLogo,
@@ -163,7 +164,7 @@ export function StandDetailScreen() {
   }
 
   if (!allowed) {
-    return <EmptyState icon="lock.fill" title={t("requestUnavailable")} />;
+    return <ScreenState icon="lock.fill" title={t("requestUnavailable")} />;
   }
 
   const nfcTags = stand?.tags.filter((tag) => tag.kind === "nfc") ?? [];
@@ -197,7 +198,7 @@ export function StandDetailScreen() {
       {error && !stand ? (
         <RequestFeedback error={error} onRetry={() => void load()} />
       ) : missing ? (
-        <EmptyState icon="building.2" title={t("requestUnavailable")} />
+        <ScreenState icon="building.2" title={t("requestUnavailable")} />
       ) : stand === null ? (
         <RequestFeedback loading />
       ) : (

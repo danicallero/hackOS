@@ -33,7 +33,7 @@ type Subset = "all" | "confirmed" | "waiting";
 const inSubset = (subset: Subset) => (person: SamplePerson) =>
   subset === "all" || person.confirmed === (subset === "confirmed");
 
-/** T1 Index: saved subsets are views, search and filters sit in the toolbar, rows open the record. */
+/** T1 Index: with no view row above, saved subsets are views; search and filters sit in the toolbar, rows open the record. */
 export function IndexSpecimen() {
   const { t, language } = useLocale();
   const [subset, setSubset] = useState<Subset>("all");

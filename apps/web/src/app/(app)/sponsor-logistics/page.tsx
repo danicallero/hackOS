@@ -2,10 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
 import {
@@ -69,13 +68,14 @@ function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) 
       );
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
+      <PageState
+        title={t("couldNotLoadYourEnterprise")}
+        description={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
         onRetry={transient ? () => void refetch() : undefined}
       />
     );
   }
-  if (data.length === 0) return <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
+  if (data.length === 0) return <PageState art="shop" title={t("noEnterpriseAssigned")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
   if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;

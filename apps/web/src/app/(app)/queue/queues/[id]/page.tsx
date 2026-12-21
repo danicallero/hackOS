@@ -20,6 +20,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
@@ -146,10 +147,10 @@ export default function QueueDetailPage() {
 
   if (status === "error" || !queue) {
     return (
-      <div className="space-y-(--page-section-gap)">
-        <BackLink href="/queue?tab=queues" label={t("judgingQueues")} />
-        <EmptyState art="warning" title={t("queueNotFound")} />
-      </div>
+      <PageState
+        title={t("queueNotFound")}
+        back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
+      />
     );
   }
 

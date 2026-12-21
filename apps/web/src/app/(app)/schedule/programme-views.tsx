@@ -27,7 +27,7 @@ export function ProgrammeView({
       return <RsvpView nav={nav} view={view} />;
     case "talks":
       return (
-        <PageLayout>
+        <PageLayout width="workspace">
           <SponsorProgramme nav={nav} />
         </PageLayout>
       );
@@ -41,7 +41,7 @@ function AttendanceView({ nav }: { nav: React.ReactNode }) {
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("workspaceProgramme")}
         nav={nav}
@@ -56,9 +56,9 @@ function AttendanceView({ nav }: { nav: React.ReactNode }) {
 function RsvpView({ nav, view }: { nav: React.ReactNode; view: "rsvp" | "diets" }) {
   const { t } = useLocale();
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader title={t("workspaceProgramme")} nav={nav} />
-      <AttendancePanel views={[view]} />
+      <AttendancePanel view={view} />
     </PageLayout>
   );
 }

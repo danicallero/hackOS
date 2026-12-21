@@ -105,7 +105,7 @@ export default function HelpdeskPage() {
     </div>
   );
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <HelpDeskSectionHeader actions={view === "help" ? <PublishProfileNotice compact /> : null} />
       {profile.error ? <HelpdeskError error={profile.error} retry={profile.reload} /> : null}
       {view ? content : profile.loading ? <RequestListLoading /> : null}

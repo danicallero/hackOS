@@ -294,3 +294,9 @@ contrasting sticky strip over the content.
 ### Validation
 Test the largest permitted action set at the smallest supported viewport with
 long names, then smaller permission sets and resizing. Export stays reachable.
+
+## [R063] One view row per screen, and lists use the whole width
+
+Status: promoted
+Date: 2026-12-21
+Promoted-To: `docs/ui-standard.md` §1 and §3

@@ -8,6 +8,11 @@ import { resetServerStateForTests } from "@/lib/server-state";
 
 const env = vi.hoisted(() => ({ eventSource: vi.fn() }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
+vi.mock("@/lib/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/session")>()),
+  useSessionContext: () => ({ status: "authenticated" }),
+}));
 vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {
@@ -21,7 +26,10 @@ vi.mock("@/lib/api", () => ({
   },
   isNotFoundError: (err: unknown) => (err as { status?: number } | null)?.status === 404,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/people/42",
+  useRouter: () => ({ back: vi.fn() }),
+}));
 vi.mock("@/hooks/use-event-source", () => ({
   useEventSource: (...args: unknown[]) => {
     env.eventSource(...args);
@@ -266,7 +274,7 @@ describe("PersonDetail (#934, #935)", () => {
   it("keeps a failed load in place with a retry", async () => {
     person = new ApiError(500, "internal", "Server down");
     await render();
-    expect(container.querySelector("[role=alert]")?.textContent).toContain("apiErrorServer");
+    expect(container.querySelector("[data-page-state]")?.textContent).toContain("apiErrorServer");
     person = entry({ displayName: "Back again" });
     const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "retry");
     await act(async () => retry?.click());

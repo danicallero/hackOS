@@ -15,7 +15,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
-import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
+import { InfoRow, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PersonProfileShell, profileWidths } from "@/components/person-profile-shell";
@@ -26,6 +26,7 @@ import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill } from "@/components/role-pill";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
+import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -677,7 +678,7 @@ export function PersonOperationsScreen({
           justifyContent: "center",
         }}
       >
-        <EmptyState
+        <ScreenState
           icon="person.2"
           title={t("screenNotFoundTitle")}
           description={t("requestUnavailable")}

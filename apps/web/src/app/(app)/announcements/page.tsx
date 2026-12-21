@@ -27,6 +27,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { UserOption } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -172,6 +173,13 @@ export default function AnnouncementsPage() {
     }
   }
 
+  // H55: an edit that stops matching the search keeps its row.
+  const held = useHeldList(
+    items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query)),
+    (a) => a.id,
+    { scope: search.query, source: items },
+  );
+
   if (!canManage) {
     return <AccessDenied ask={t("announcementsDeniedDesc")} />;
   }
@@ -236,10 +244,9 @@ export default function AnnouncementsPage() {
     },
   });
   const openCreate = () => setCreateOpen(true);
-  const visible = items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query));
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("announcements")}
@@ -270,7 +277,7 @@ export default function AnnouncementsPage() {
         <DataTable
           tableClassName="min-w-[40rem]"
           columns={columns}
-          data={visible}
+          data={held.items}
           getRowId={(a) => String(a.id)}
           skeletonMeta
           loading={loading}

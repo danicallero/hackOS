@@ -6,6 +6,7 @@ import ActivityStatisticsPage from "./page";
 // H27: a meal's or activity's live figures are a page of their own, linked from the During tables.
 
 const route = vi.hoisted(() => ({ params: { kind: "meals", id: "5" }, can: true }));
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
   useParams: () => route.params,
   usePathname: () => "/logistics/stats/meals/5",

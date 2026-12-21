@@ -8,10 +8,9 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -111,36 +110,16 @@ export default function EnterpriseDetailPage({
   }
 
   if (!validId || shownError || !enterprise) {
-    if (!notFound) {
-      const transient =
-        !(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500;
-      return (
-        <>
-          {embedded && backHref && (
-            <BackLink href={backHref} label={t("companies")} useOrigin={false} />
-          )}
-          <ContextualError
-            message={errorMsg || t("couldNotLoadEnterprise")}
-            onRetry={transient ? () => refetch() : undefined}
-          />
-        </>
-      );
-    }
+    const transient =
+      !notFound &&
+      (!(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500);
     return (
-      <div className="space-y-(--page-section-gap)">
-        {(!embedded || backHref) && (
-          <BackLink
-            href={backHref ?? "/enterprises"}
-            label={embedded ? t("companies") : t("enterprises")}
-            useOrigin={!embedded}
-          />
-        )}
-        <EmptyState
-          art="warning"
-          title={t("enterpriseNotFoundTitle")}
-          description={errorMsg || t("enterpriseNotLoadedDesc")}
-        />
-      </div>
+      <PageState
+        title={notFound ? t("enterpriseNotFoundTitle") : t("couldNotLoadEnterprise")}
+        description={errorMsg || t("enterpriseNotLoadedDesc")}
+        back={backHref ? { href: backHref, label: t("companies") } : undefined}
+        onRetry={transient ? () => refetch() : undefined}
+      />
     );
   }
 

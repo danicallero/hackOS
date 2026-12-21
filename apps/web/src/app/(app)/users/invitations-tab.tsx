@@ -25,6 +25,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useRoles } from "@/hooks/use-roles";
@@ -147,6 +148,11 @@ export function InvitationsScreen({
     setOffset(0);
   };
   const counts = shown?.counts;
+  // H5, H55: a withdrawn invitation stays where it was until the list is filtered or paged anew.
+  const held = useHeldList(shown?.items ?? [], rowKey, {
+    scope: JSON.stringify([statusFilter, q, sort, offset]),
+    reading: selected ? rowKey(selected) : null,
+  });
   const roleNamesOf = (row: Record) =>
     row.roleIds.map((roleId) => roleNames.get(roleId) ?? `#${roleId}`).join(", ");
   const grantsOf = (row: Record) => row.applicationName ?? row.enterpriseName ?? roleNamesOf(row);
@@ -227,6 +233,7 @@ export function InvitationsScreen({
       else if (selected.source === "user-link")
         await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
+      held.hold({ ...selected, status: selected.source === "email" ? "expired" : "withdrawn" });
       setSelected(null);
       setConfirmingExpire(null);
       reload();
@@ -361,7 +368,7 @@ export function InvitationsScreen({
               ]
             : []
         }
-        data={shown?.items ?? []}
+        data={held.items}
         sort={sort}
         onSortChange={changeSort}
         externalMobileSort

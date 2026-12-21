@@ -3,10 +3,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useParams, useRouter } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
-import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -33,14 +30,14 @@ function RoleRecord() {
 
   if (data.loading) return <SkeletonRecord />;
   if (data.loadError)
-    return <ContextualError message={data.loadError} onRetry={() => void data.load()} />;
-  if (!role)
     return (
-      <PageLayout>
-        <BackLink href="/permissions" label={t("rolesTitle")} />
-        <EmptyState art="warning" title={t("roleNotFound")} />
-      </PageLayout>
+      <PageState
+        title={t("rolesTitle")}
+        description={data.loadError}
+        onRetry={() => void data.load()}
+      />
     );
+  if (!role) return <PageState title={t("roleNotFound")} />;
 
   return (
     <RoleEditor

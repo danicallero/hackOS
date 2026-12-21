@@ -8,6 +8,7 @@ import UserProfilePage from "./page";
 
 const state = vi.hoisted(() => ({ capabilities: new Set<string>(), requests: [] as string[] }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "24" }),
   useSearchParams: () => new URLSearchParams(),

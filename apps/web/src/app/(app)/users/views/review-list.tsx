@@ -10,6 +10,7 @@ import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/comm
 import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -104,6 +105,11 @@ export function ReviewList({
   const visible = items.filter((row) =>
     matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),
   );
+  const held = useHeldList(visible, (row) => row.id, {
+    scope: search.query,
+    source: items,
+    reading: selectedKey,
+  });
 
   return (
     <section className="space-y-3">
@@ -116,13 +122,13 @@ export function ReviewList({
           <SkeletonToolbar filters={0} />
           <SkeletonRows rows={4} meta />
         </SkeletonRegion>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && held.items.length === 0 ? (
         failed.length === 0 && <EmptyState art="list" inline title={t("nothingToReview")} />
       ) : (
         <SplitView
           label={t("toReview")}
           storageKey="presence-review"
-          items={visible}
+          items={held.items}
           getKey={(row) => row.id}
           selectedKey={selectedKey}
           onSelectedKeyChange={setSelectedKey}
@@ -194,6 +200,8 @@ export function ReviewList({
           open={exitOpen}
           onClose={() => setRecordingExit(false)}
           onSaved={() => {
+            // Registering the exit resolves the problem: the person asked for it to leave the list.
+            if (selectedKey !== null) held.release(selectedKey);
             setRecordingExit(false);
             onExitRecorded();
           }}

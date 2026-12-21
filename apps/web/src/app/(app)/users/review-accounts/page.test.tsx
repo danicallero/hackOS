@@ -12,6 +12,7 @@ import ReviewAccountsPage from "./page";
 
 const session = vi.hoisted(() => ({ admin: true }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
   api: { get: vi.fn(), post: vi.fn() },

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import ts from "typescript";
 
 const roots = ["apps/web/src/app", "apps/web/src/components"];
 const primitives = new Set([
+  "state-column.tsx",
   "page-header.tsx",
   "list-toolbar.tsx",
   "data-table.tsx",
@@ -88,6 +89,137 @@ const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 // components/common/skeletons.tsx, never from a number chosen at the call site.
 const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
 const violations = [];
+// docs/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
+// included, so a subset tab row under a tabbed section fails here.
+const switcherTag =
+  /^(?:UnderlineNav|ObjectViewsNav|HomeSectionHeader|ProjectsSectionHeader|HelpDeskSectionHeader)$/;
+/** They define the switchers: the files that draw one are what counts. */
+const switcherDefinitions = new Set([
+  "apps/web/src/components/common/underline-nav.tsx",
+  "apps/web/src/components/common/object-views-nav.tsx",
+  "apps/web/src/components/common/section-navigation.tsx",
+]);
+const appRoot = "apps/web/src/app";
+const listTag = /^(?:DataTable|SplitView|ListToolbar)$/;
+const modules = new Map();
+function moduleOf(file) {
+  if (modules.has(file)) return modules.get(file);
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const found = { imports: [], switchers: 0, lists: false, named: new Map(), source };
+  modules.set(file, found);
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {
+      const name = node.moduleSpecifier.text;
+      const base = name.startsWith("@/")
+        ? `apps/web/src/${name.slice(2)}`
+        : name.startsWith(".")
+          ? join(dirname(file), name)
+          : null;
+      const target = base && [`${base}.tsx`, `${base}/index.tsx`].find(existsSync);
+      if (target) {
+        found.imports.push(target);
+        const clause = node.importClause;
+        if (clause?.name) found.named.set(clause.name.text, target);
+        for (const element of clause?.namedBindings?.elements ?? [])
+          found.named.set(element.name.text, target);
+      }
+    }
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      switcherTag.test(node.tagName.getText(source)) &&
+      !switcherDefinitions.has(file)
+    )
+      found.switchers += 1;
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      listTag.test(node.tagName.getText(source))
+    )
+      found.lists = true;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+// docs/ui-standard.md §1: tables, lists and inboxes take the whole width.
+const drawsList = (file, seen = new Set()) => {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const found = moduleOf(file);
+  return found.lists || found.imports.some((next) => drawsList(next, seen));
+};
+function listWidth(file) {
+  if (file.startsWith(docSite)) return;
+  const { source, named } = moduleOf(file);
+  const holdsList = (node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      if (listTag.test(tag) || (named.has(tag) && drawsList(named.get(tag)))) return true;
+    }
+    return ts.forEachChild(node, holdsList) ?? false;
+  };
+  const visit = (node) => {
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(source) === "PageLayout" &&
+      !node.openingElement.attributes.getText(source).includes("width=") &&
+      (holdsList(node) || drawsList(file))
+    ) {
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+      violations.push(`${file}:${line}: list or table capped at content width (width="workspace")`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
+function routes(dir, layouts) {
+  const layout = join(dir, "layout.tsx");
+  const chain = existsSync(layout) ? [...layouts, layout] : layouts;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) routes(join(dir, entry.name), chain);
+    else if (entry.name === "page.tsx") checkRoute(join(dir, entry.name), chain);
+  }
+}
+function checkRoute(page, layouts) {
+  if (page.startsWith(docSite)) return;
+  const seen = new Set();
+  const drawing = [];
+  const follow = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const found = moduleOf(file);
+    if (found.switchers) drawing.push(file);
+    found.imports.forEach(follow);
+  };
+  [...layouts, page].forEach(follow);
+  // The Home layout hides its views on these routes, and a challenge renders without them.
+  const hidden = /\/inbox\/preferences\/|\/\(home\)\/challenge\//.test(page);
+  const shown = hidden ? drawing.filter((file) => !file.endsWith("(home)/layout.tsx")) : drawing;
+  if (shown.length > 1)
+    violations.push(`${page}: stacked view switchers, drawn by ${shown.join(" and ")}`);
+}
+function splitViewKeepsSelection(file) {
+  const source = readFileSync(file, "utf8");
+  if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source) && !file.startsWith(docSite))
+    violations.push(`${file}: SplitView items without useHeldList (the item being read vanishes)`);
+}
+
+// docs/ui-standard.md §3: a route with nothing to show is a `PageState`, never a
+// region's error or a bare illustration that leaves no way back.
+function pageStates(file) {
+  if (!file.endsWith("/page.tsx") || !file.startsWith(`${appRoot}/(app)/`)) return;
+  const source = readFileSync(file, "utf8");
+  if (
+    /art="warning"/.test(source) ||
+    /return\s*\(?\s*<(?:ContextualError|HelpdeskError)\b/.test(source)
+  )
+    violations.push(`${file}: whole-page error state outside PageState`);
+}
+
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -97,8 +229,12 @@ function walk(dir) {
       /\.[jt]sx?$/.test(path) &&
       !/\.(?:test|spec)\.[jt]sx?$/.test(path) &&
       !(path.startsWith("apps/web/src/components/common/") && primitives.has(entry.name))
-    )
+    ) {
       scan(path);
+      splitViewKeepsSelection(path);
+      listWidth(path);
+      pageStates(path);
+    }
   }
 }
 function scan(file) {
@@ -313,6 +449,7 @@ function scan(file) {
   visit(source);
 }
 for (const root of roots) walk(root);
+routes(appRoot, []);
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);
 if (current.length) process.exitCode = 1;

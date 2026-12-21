@@ -8,7 +8,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useSearchParams } from "next/navigation";
 import { CertificateTypesManager } from "@/components/certificates/certificate-types-manager";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
+import { PageState } from "@/components/common/page-state";
 import { SettingsLayout } from "@/components/common/settings-layout";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
@@ -76,8 +76,10 @@ function CertificatePolicySection({ onDirtyChange }: { onDirtyChange: (dirty: bo
   );
   if (resource.error)
     return (
-      <ContextualError
-        message={apiErrorText(resource.error, t, t("couldNotLoadCertificates"))}
+      <PageState
+        title={t("couldNotLoadCertificates")}
+        description={apiErrorText(resource.error, t, t("couldNotLoadCertificates"))}
+        back={{ href: "/users?view=certificates", label: t("certificates") }}
         onRetry={resource.reload}
       />
     );

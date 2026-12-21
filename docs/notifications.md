@@ -348,8 +348,10 @@ through `resolveActivityText` (`lib/scanner-types.ts`, mirroring
 
 ## Web participant UI
 
-The inbox has two views, All (`/inbox`) and Unread (`/inbox?view=unread`), and
-renders messages as open rows separated by hairlines. Subjects lead each row,
+The inbox is one list with an "Unread only" toggle carrying the unread count
+(`/inbox?view=unread`). It sits under Home's views, so it is not a second tab
+row. A message opened or marked while the toggle is on stays until the toggle or
+page changes; delete removes it. It renders messages as open rows separated by hairlines. Subjects lead each row,
 timestamps sit beside them on desktop and below on narrow screens, and previews
 stay muted. A dot after the subject and its weight distinguish unread messages.
 Opening a row marks it read and reveals selectable body text, optional payload

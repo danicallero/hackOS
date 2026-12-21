@@ -38,6 +38,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -421,6 +422,11 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       return true;
     });
   }, [stands, q, scanFilter, visibilityFilter, codeFilter]);
+  // H55: a row action that stops matching the filters keeps its row.
+  const held = useHeldList(filtered, (stand) => stand.enterpriseId, {
+    scope: JSON.stringify([q, scanFilter, visibilityFilter, codeFilter]),
+    source: stands,
+  });
 
   const hasFilters =
     q.trim().length > 0 ||
@@ -485,7 +491,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       : t("standsGenerateMissingQr");
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("enterprises")}
         nav={nav}
@@ -591,7 +597,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         <DataTable
           tableClassName="min-w-[40rem]"
           columns={columns}
-          data={filtered}
+          data={held.items}
           getRowId={(s) => String(s.enterpriseId)}
           getRowHref={standHref}
           stateKey="stands-list"

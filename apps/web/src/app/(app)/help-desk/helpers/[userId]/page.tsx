@@ -1,8 +1,8 @@
 "use client";
 import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
-import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import {
   SkeletonIdentity,
   SkeletonProperties,
@@ -10,12 +10,13 @@ import {
 } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { isNotFoundError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
 import type { DirectoryEntry } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { PersonProfile } from "../../../people/[userId]/person-detail";
 import type { HelperDetail } from "../../model";
 import { requestListSource } from "../../navigation";
-import { HelpdeskError, useHelpdesk } from "../../shared";
+import { useHelpdesk } from "../../shared";
 
 /**
  * H63: a published helper is the same public profile people see after a
@@ -41,26 +42,27 @@ export default function HelperPage() {
     `/api/helpdesk/helpers/${encodeURIComponent(userId)}`,
   );
   const helper = resource.data;
-  const back = (
-    <BackLink
-      href={requestBack ?? `/help-desk/helpers${suffix}`}
-      label={t(requestBack ? "helpDeskViewRequest" : "helpDeskHelpers")}
-    />
-  );
+  const backHref = requestBack ?? `/help-desk/helpers${suffix}`;
+  const backLabel = t(requestBack ? "helpDeskViewRequest" : "helpDeskHelpers");
+  const back = <BackLink href={backHref} label={backLabel} />;
   if (!helper) {
+    if (resource.error) {
+      const gone = isNotFoundError(resource.error);
+      return (
+        <PageState
+          title={gone ? t("personNotFound") : t("helpDeskLoadError")}
+          description={gone ? undefined : apiErrorText(resource.error, t, t("helpDeskLoadError"))}
+          back={{ href: backHref, label: backLabel }}
+          onRetry={gone ? undefined : resource.refetch}
+        />
+      );
+    }
     return (
       <PageLayout width="reading">
-        {resource.loading ? (
-          <SkeletonRegion>
-            <SkeletonIdentity />
-            <SkeletonProperties rows={4} />
-          </SkeletonRegion>
-        ) : null}
-        {isNotFoundError(resource.error) ? (
-          <EmptyState art="warning" title={t("personNotFound")} />
-        ) : resource.error ? (
-          <HelpdeskError error={resource.error} retry={resource.refetch} />
-        ) : null}
+        <SkeletonRegion>
+          <SkeletonIdentity />
+          <SkeletonProperties rows={4} />
+        </SkeletonRegion>
       </PageLayout>
     );
   }

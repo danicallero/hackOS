@@ -31,7 +31,7 @@ export default function ChallengesPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <StaffChallengeList
         companyId={companyId}
         canCreate={canAny(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE)}

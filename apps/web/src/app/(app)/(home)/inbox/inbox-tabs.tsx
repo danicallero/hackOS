@@ -30,6 +30,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Spinner } from "@/components/common/spinner";
@@ -42,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
 import { notifyNotificationsRead } from "@/hooks/use-unread-count";
@@ -180,9 +182,16 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     { queryKey: [unreadOnly, offset], resourceKey: ["notifications", "inbox", unreadOnly, offset] },
   );
 
+  // H50: a message being read stays in the unread list until the filter or page changes.
+  const held = useHeldList(data?.items ?? [], (item) => item.id, {
+    scope: `${unreadOnly}:${offset}`,
+  });
+
   async function markRead(item: InboxItem) {
+    held.hold(item);
     try {
       await notificationsApi.markInboxRead(item.id);
+      held.hold({ ...item, read_at: new Date().toISOString() });
       notifyNotificationsRead();
       refetch();
     } catch (err) {
@@ -208,6 +217,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     try {
       await notificationsApi.deleteInbox(item.id);
       notifyNotificationsRead();
+      held.release(item.id);
       setDeleting(null);
       refetch();
     } catch (err) {
@@ -219,7 +229,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     }
   }
 
-  const items = data?.items ?? [];
+  const items = held.items;
   const total = data?.total ?? 0;
   const rangeEnd = Math.min(offset + LIMIT, total);
 
@@ -541,10 +551,10 @@ export function PreferencesTab() {
 
   if (!prefs) {
     return (
-      <EmptyState
-        art="warning"
+      <PageState
         title={t("couldNotLoadPreferencesTitle")}
         description={t("couldNotLoadPreferencesDesc")}
+        onRetry={() => void load()}
       />
     );
   }

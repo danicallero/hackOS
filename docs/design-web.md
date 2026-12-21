@@ -58,7 +58,7 @@ product palette. Don't regenerate the library to change an edition.
 | Red `#bf2100` | `--brand-red` | Errors and destructive actions; lighter derived destructive color on ink |
 | Yellow `#f5dc8f` | `--brand-yellow` | Warning marker/wash, paired with normal foreground text |
 | Inter | `--brand-sans` | Body, labels, navigation and dense data; loaded by `next/font` in the root layout |
-| Arvo | `--brand-display` | The `h1` (`type-page-title`), the full-page error code, the onboarding stage title, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
+| Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
 
 The edition follows the **system appearance** for new visitors; `next-themes`
 keeps an existing preference. Dark mode uses a near-black canvas and charcoal
@@ -926,8 +926,9 @@ Event metadata retains the category label; filter options repeat its color marke
 On the compact mobile schedule, each timeline dot uses the leading color of its
 activity detail gradient; the card stays neutral and names the category.
 
-Sibling routes (Home, Projects) use `UnderlineNav` under the title. On Inbox,
-the unread view and its settings control share Home's navigation row. Do not duplicate primary
+Sibling routes (Home, Projects) use `UnderlineNav` under the title. Inbox has no
+second view row: its "Unread only" toggle and settings control sit above the
+messages. Do not duplicate primary
 actions below this navigation: they belong beside the page title in PageHeader.
 
 The schedule current-time marker uses red as a temporal locator (time badge, dot
@@ -962,7 +963,7 @@ A deployment's look comes from these places; change nothing else:
 |---|---|
 | Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--secondary`, `--muted`, `--hackos-shell`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
-| Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
+| Illustration on the auth screens (flyer, landmark, mascot) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
 | Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
 | Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |

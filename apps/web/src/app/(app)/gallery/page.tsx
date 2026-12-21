@@ -80,7 +80,7 @@ export default async function GalleryPage({
     if (!(error instanceof ApiError)) throw error;
     const closed = galleryClosedNotice(error, copy, language);
     return (
-      <PageLayout>
+      <PageLayout width="workspace">
         <GalleryRefresh />
         <ProjectsSectionHeader />
         {closed ? (
