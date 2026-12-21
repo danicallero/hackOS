@@ -7,9 +7,10 @@ import { Spinner } from "@/components/common/spinner";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useLocale } from "@/lib/i18n";
-import { getTvConnections } from "@/lib/tv";
+import { DEFAULT_LIVE_CONFIG, getTvConnections } from "@/lib/tv";
 import { ConnectionsGraph } from "./connections-graph";
-import { EmbeddedAnnouncement } from "./live-screen";
+import { EmbeddedAnnouncement } from "./embedded-announcement";
+import { CountdownHeader } from "./live-screen";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
 /** Poll window; each cycle waits a random time inside it so screens drift apart. */
@@ -20,21 +21,12 @@ const INVALIDATION_JITTER_MS = 3_000;
 const MIN_REFETCH_MS = 5_000;
 
 /**
- * Full-screen attendee/company connections graph (#934, #935). Keeps the last
- * good snapshot when a poll fails, so an unattended wall never goes blank.
- * `invalidation` changes whenever the public TV stream signals a change.
+ * The graph snapshot, shared by the full-screen mode and the live screen's
+ * panel. Keeps the last good snapshot when a poll fails, so an unattended wall
+ * never goes blank; `invalidation` changes whenever the public TV stream
+ * signals a change.
  */
-export function ConnectionsView({
-  event,
-  invalidation = 0,
-  announcement,
-}: {
-  event: PublicEvent;
-  invalidation?: number;
-  /** Active integrated announcement, shown as a bottom-right popup over the graph. */
-  announcement?: PublicAnnouncement;
-}) {
-  const { t } = useLocale();
+export function useTvConnections(invalidation = 0) {
   const [data, setData] = useState<TvConnectionsResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const lastFetch = useRef(0);
@@ -78,6 +70,41 @@ export function ConnectionsView({
     if (invalidation !== firstInvalidation.current) refreshSoon();
   }, [invalidation, refreshSoon]);
 
+  return { data, failed };
+}
+
+/** The graph itself with its accessible label, for any block that has a box for it. */
+export function ConnectionsCanvas({ data }: { data: TvConnectionsResponse }) {
+  const { t } = useLocale();
+  return (
+    <ConnectionsGraph
+      nodes={data.nodes}
+      edges={data.edges}
+      label={t("connectionsGraphLabel", {
+        people: data.totals.people,
+        companies: data.totals.companies,
+        connections: data.totals.connections,
+      })}
+    />
+  );
+}
+
+/**
+ * Full-screen attendee/company connections graph (#934, #935).
+ */
+export function ConnectionsView({
+  event,
+  invalidation = 0,
+  announcement,
+}: {
+  event: PublicEvent;
+  invalidation?: number;
+  /** Active integrated announcement, shown as a bottom-right popup over the graph. */
+  announcement?: PublicAnnouncement;
+}) {
+  const { t } = useLocale();
+  const { data, failed } = useTvConnections(invalidation);
+
   const empty = data !== null && data.nodes.length === 0;
 
   return (
@@ -85,7 +112,9 @@ export function ConnectionsView({
     <TvScreen className="dark bg-background text-foreground">
       {() => (
         <>
-          <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name} />
+          <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name}>
+            <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+          </TvHeader>
           <TvBody className="relative gap-[1em] p-[1.5em]">
             {!data ? (
               failed ? (
@@ -101,15 +130,7 @@ export function ConnectionsView({
             ) : (
               <>
                 <div className="min-h-0 flex-1">
-                  <ConnectionsGraph
-                    nodes={data.nodes}
-                    edges={data.edges}
-                    label={t("connectionsGraphLabel", {
-                      people: data.totals.people,
-                      companies: data.totals.companies,
-                      connections: data.totals.connections,
-                    })}
-                  />
+                  <ConnectionsCanvas data={data} />
                 </div>
                 {(data.truncated || failed) && (
                   <p className="text-muted-foreground text-[1.1em]">

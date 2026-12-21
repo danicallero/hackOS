@@ -3,12 +3,9 @@
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
-import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/common/spinner";
-import { StatusBadge } from "@/components/common/status-badge";
 import type {
   PublicAnnouncement,
   PublicEvent,
@@ -17,16 +14,16 @@ import type {
 import { TV_REFRESH_JITTER_MS } from "@/hooks/refresh-jitter";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useEventSource } from "@/hooks/use-event-source";
-import { useFitToViewport } from "@/hooks/use-fit-to-viewport";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
-import { type Translate, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
 import { fetchPublicAnnouncements } from "@/lib/public-content";
-import { getAllRoomViews, type QueueEntry, type RoomView } from "@/lib/queue";
+import { getAllRoomViews, type RoomView } from "@/lib/queue";
 import {
   bestSponsorColumns,
+  DEFAULT_LIVE_CONFIG,
   DEFAULT_ROTATION_SECONDS,
   getTvState,
   getTvVenueConfig,
@@ -37,216 +34,18 @@ import {
 import { cn } from "@/lib/utils";
 import { announcementContent } from "./announcement-content";
 import { ConnectionsView } from "./connections-view";
+import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { GithubView } from "./github-view";
-import { EmbeddedAnnouncement, LiveScreen, ScheduleBlock } from "./live-screen";
-import { MarqueeText } from "./marquee-text";
+import { CountdownHeader, LiveScreen, ScheduleBlock } from "./live-screen";
 import { PublishedWinners } from "./published-winners";
+import { RoomsView } from "./rooms-view";
 import { SponsorMark } from "./sponsor-mark";
+import { TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 import { WifiQr } from "./wifi-qr";
 
-/** Room-card sizing used to derive the outer grid's column count from the
- * TV's actual measured width, so a portrait screen gets a portrait-shaped
- * grid (fewer, wider columns) instead of a shrunken slice of a landscape
- * layout (H41: adapts to any screen size/aspect ratio). */
-const MIN_CARD_WIDTH = 320;
-const GRID_GAP = 24;
-/** Joint queues keep at most four room tiles on one internal row. Extra outer
- * width still belongs to the group, but makes those tiles wider instead of
- * squeezing a fifth room into the same line on a distant TV. */
-const MAX_JOINT_ROOM_COLUMNS = 4;
-
 /** Matches the `gap-[1.25em]` on the sponsor wall at the 1x scale it is measured against. */
 const SPONSOR_WALL_GAP_PX = 20;
-
-/** How far the rooms grid may grow to fill a wall with few rooms. */
-const ROOMS_MAX_SCALE = 2;
-
-function columnsForWidth(width: number) {
-  if (!width) return 4;
-  return Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP)));
-}
-
-/**
- * Outer columns for the rooms that are actually on air: as many as the screen
- * holds, but never more than the groups can fill, so three rooms on a wide
- * screen get three equal columns instead of one card stretched over the spare
- * track (H41).
- */
-export function roomGridColumns(width: number, roomCounts: number[]) {
-  const wanted = roomCounts.reduce(
-    (sum, count) => sum + Math.min(Math.max(1, Math.floor(count)), MAX_JOINT_ROOM_COLUMNS),
-    0,
-  );
-  return Math.max(1, Math.min(columnsForWidth(width), wanted));
-}
-
-type PackedGroupSegment = {
-  span: number;
-  roomOffset: number;
-  roomCount: number;
-  showSummary: boolean;
-  inlineSummary: boolean;
-};
-
-/**
- * Packs queue groups into complete outer-grid rows (H41/H46), including real
- * L-shaped groups. When a large shared queue reaches a partly occupied row,
- * its summary and first room use the remaining tracks; its other rooms then
- * continue across the next row. With five columns, [Kelea×2, Merlin×1,
- * GPUL×5] therefore becomes [2 + 1 + (summary + room)] / [four rooms].
- */
-export function packedGroupLayout(
-  roomCounts: number[],
-  columnCount: number,
-): PackedGroupSegment[][] {
-  const columns = Math.max(1, Math.floor(columnCount));
-  const layout = roomCounts.map(() => [] as PackedGroupSegment[]);
-  let row: PackedGroupSegment[] = [];
-  let used = 0;
-
-  const closeRow = (stretch: boolean) => {
-    if (stretch && row.length) {
-      for (let index = 0; used < columns; index = (index + 1) % row.length) {
-        row[index].span += 1;
-        used += 1;
-      }
-    }
-    row = [];
-    used = 0;
-  };
-
-  for (const [groupIndex, rawCount] of roomCounts.entries()) {
-    const roomCount = Math.max(1, Math.floor(rawCount));
-    const preferred = Math.min(
-      columns,
-      roomCount > 1 ? Math.min(roomCount, MAX_JOINT_ROOM_COLUMNS) : 1,
-    );
-    let remaining = columns - used;
-
-    if (preferred > remaining) {
-      // A large queue may consume the row's final two-or-more tracks as its
-      // upper arm: one summary tile plus one or more room tiles. The rest of
-      // its rooms form the lower arm on the following row.
-      if (roomCount > MAX_JOINT_ROOM_COLUMNS && used > 0 && remaining >= 2) {
-        const upperRoomCount = Math.min(roomCount - 1, remaining - 1);
-        layout[groupIndex].push({
-          span: remaining,
-          roomOffset: 0,
-          roomCount: upperRoomCount,
-          showSummary: true,
-          inlineSummary: true,
-        });
-        closeRow(false);
-
-        const lowerRoomCount = roomCount - upperRoomCount;
-        layout[groupIndex].push({
-          span: columns,
-          roomOffset: upperRoomCount,
-          roomCount: lowerRoomCount,
-          showSummary: false,
-          inlineSummary: false,
-        });
-        closeRow(false);
-        continue;
-      }
-      closeRow(true);
-      remaining = columns;
-    }
-
-    const segment: PackedGroupSegment = {
-      span: Math.min(preferred, remaining),
-      roomOffset: 0,
-      roomCount,
-      showSummary: roomCount > 1,
-      inlineSummary: false,
-    };
-    layout[groupIndex].push(segment);
-    row.push(segment);
-    used += segment.span;
-    if (used === columns) {
-      closeRow(false);
-    }
-  }
-  closeRow(true);
-
-  return layout;
-}
-
-type JointGroupGrid = {
-  roomColumns: number;
-  metaSpan: number;
-};
-
-/**
- * Lets room tiles wrap around the shared queue summary. Six rooms use four
- * internal columns: the summary spans two cells beside two rooms on the first
- * row, then four rooms fill the second row. The queue therefore reads as one
- * compact L-shaped group rather than a heading row above a tall rectangle.
- */
-export function jointGroupGrid(roomCount: number, outerSpan: number): JointGroupGrid {
-  const rooms = Math.max(1, Math.floor(roomCount));
-  const roomColumns = Math.max(1, Math.min(rooms, Math.floor(outerSpan), MAX_JOINT_ROOM_COLUMNS));
-  if (rooms <= roomColumns) return { roomColumns, metaSpan: roomColumns };
-
-  const partialRoomCount = rooms % roomColumns;
-  return {
-    roomColumns,
-    metaSpan: partialRoomCount === 0 ? roomColumns : roomColumns - partialRoomCount,
-  };
-}
-
-type GroupSegmentRect = { x: number; y: number; width: number; height: number };
-
-/** Rounded outline of the union between an upper-right segment and its
- * full-width continuation below. The vertical bridge fills the grid row gap,
- * turning two independently laid-out segments into one responsive L-shaped
- * group body. Coordinates come from the rendered grid, not viewport guesses. */
-export function connectedGroupPath(rects: GroupSegmentRect[]): string {
-  if (rects.length < 2) return "";
-  const ordered = [...rects].sort((a, b) => a.y - b.y);
-  const top = ordered[0];
-  const bottom = ordered[ordered.length - 1];
-  const topStart = top.x;
-  const topY = top.y;
-  const bottomStart = bottom.x;
-  const bottomY = bottom.y;
-  const right = Math.max(top.x + top.width, bottom.x + bottom.width);
-  const bottomEdge = bottom.y + bottom.height;
-  const radius = Math.min(16, top.width / 4, bottom.height / 4);
-
-  return [
-    `M ${topStart + radius} ${topY}`,
-    `H ${right - radius}`,
-    `Q ${right} ${topY} ${right} ${topY + radius}`,
-    `V ${bottomEdge - radius}`,
-    `Q ${right} ${bottomEdge} ${right - radius} ${bottomEdge}`,
-    `H ${bottomStart + radius}`,
-    `Q ${bottomStart} ${bottomEdge} ${bottomStart} ${bottomEdge - radius}`,
-    `V ${bottomY + radius}`,
-    `Q ${bottomStart} ${bottomY} ${bottomStart + radius} ${bottomY}`,
-    `H ${topStart - radius}`,
-    `Q ${topStart} ${bottomY} ${topStart} ${bottomY - radius}`,
-    `V ${topY + radius}`,
-    `Q ${topStart} ${topY} ${topStart + radius} ${topY}`,
-    "Z",
-  ].join(" ");
-}
-
-/** The waiting room can legitimately hold more than the couple of teams a
- * card was originally sized for. Rather than cap the list (hiding real
- * teams) or let the card grow without bound (forcing the whole page's
- * fit-to-viewport scale down just because one room got busy), each row
- * shrinks a little per additional team so the card's own height stays
- * roughly bounded regardless of how many are actually waiting. */
-const WAITING_ROW_MAX_REM = 1.35;
-const WAITING_ROW_MIN_REM = 0.8;
-const WAITING_ROW_SHRINK_REM = 0.08;
-
-function waitingRoomRowSize(count: number): string {
-  const size = WAITING_ROW_MAX_REM - Math.max(0, count - 1) * WAITING_ROW_SHRINK_REM;
-  return `${Math.max(WAITING_ROW_MIN_REM, size)}rem`;
-}
 
 type TvData = {
   state: TvState;
@@ -280,466 +79,6 @@ export function activeAnnouncement(
   return candidates[index];
 }
 
-/** A room considered "ready" (not paused) vs. paused — mirrors the room's own
- * control-panel state (H35) rather than a TV-only concept. */
-function RoomStatus({ paused, t }: { paused: boolean; t: Translate }) {
-  return (
-    <StatusBadge tone={paused ? "danger" : "success"} className="shrink-0 text-sm">
-      {paused ? t("paused") : t("readyStatus")}
-    </StatusBadge>
-  );
-}
-
-/** Topmost text level on any card: the sponsoring enterprise in bold (the
- * strongest weight on the card), then the challenge it authored underneath —
- * present but not competing with it, never as thin as a muted label. A long
- * title wraps to two lines and then ends in an ellipsis: a scrolling title was
- * caught half-way through by anyone glancing at the wall. */
-function ChallengeHeading({
-  challenge,
-  aside,
-}: {
-  challenge: RoomView["challenge"];
-  aside?: React.ReactNode;
-}) {
-  if (!challenge) return null;
-  return (
-    <div className="min-w-0">
-      {/* The status sits beside the enterprise line so the title keeps the card's full width. */}
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-base font-bold">
-          <MarqueeText text={challenge.enterprise_name} />
-        </p>
-        {aside}
-      </div>
-      <h2 className="line-clamp-2 min-h-[2lh] text-2xl font-medium">{challenge.title}</h2>
-    </div>
-  );
-}
-
-/** Room name + location — identical treatment everywhere a room appears,
- * standalone or clustered in a joint group, name always bold. The
- * ready/paused status is NOT part of this block: it always belongs in the
- * top-right corner of whichever card this room heads, so callers place it
- * alongside this component rather than nesting it underneath. */
-function RoomHeader({ room }: { room: RoomView }) {
-  return (
-    <div className="min-w-0">
-      {room.room.location && (
-        <p className="text-muted-foreground truncate type-label">{room.room.location}</p>
-      )}
-      <h3 className="line-clamp-2 text-xl font-bold">{room.room.name}</h3>
-    </div>
-  );
-}
-
-/** "Current team inside" — in_room and presenting are both physically in the
- * room (H41), only the label differs. */
-function PresentingBlock({ active, t }: { active: QueueEntry | null; t: Translate }) {
-  const label =
-    active?.status === "presenting"
-      ? t("presentingNow")
-      : active
-        ? t("inTheRoom")
-        : t("roomEmptyLabel");
-  return (
-    <div className="bg-muted/60 mt-4 rounded-surface p-4">
-      <p className="text-muted-foreground text-xs font-medium">{label}</p>
-      <p className="mt-1 text-3xl font-semibold">
-        <MarqueeText text={active?.repo_name ?? "—"} />
-      </p>
-    </div>
-  );
-}
-
-/** "Waiting room teams" — every entry called specifically into this room
- * (status "called"). The room's `max_in_waiting_area` is an operational cap
- * the backend pump already enforces when calling teams in; it's not a
- * display limit, so the TV never hides a team that's actually there. One
- * card (mirroring the "presenting now" block) holds every entry, tinted
- * yellow to read as "waiting" at a glance, with each row sized down a touch
- * as more teams show up so the card doesn't grow unbounded. */
-function WaitingRoomList({ room, t }: { room: RoomView; t: Translate }) {
-  const entries = room.called;
-  const rowSize = waitingRoomRowSize(entries.length);
-  return (
-    <div className="bg-warning/20 mt-4 rounded-surface p-4">
-      <p className="text-muted-foreground text-xs font-medium">{t("waitingRoomButton")}</p>
-      <ol className="mt-1.5 space-y-1">
-        {entries.length ? (
-          entries.map((entry, index) => (
-            <li
-              key={entry.id}
-              className="flex min-w-0 items-center gap-2 font-semibold"
-              style={{ fontSize: rowSize }}
-            >
-              <span className="tabular-nums">{index + 1}.</span>
-              <span className="min-w-0 flex-1">
-                <MarqueeText text={entry.repo_name ?? t("teamFallback")} />
-              </span>
-            </li>
-          ))
-        ) : (
-          <li className="text-muted-foreground text-lg font-normal">{t("emptyLabel")}</li>
-        )}
-      </ol>
-    </div>
-  );
-}
-
-/** "Topmost queue entry" — shown once per card. For a joint card this is
- * deduped across every member room, since `next` is the same shared-challenge
- * queue for all of them (apps/api/src/modules/queue/reads.ts roomView). */
-function NextInQueueFooter({
-  entry,
-  waitingCount,
-  t,
-}: {
-  entry: QueueEntry | null;
-  waitingCount: number;
-  t: Translate;
-}) {
-  return (
-    <div className="mt-auto border-t pt-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-muted-foreground text-xs font-medium">{t("nextInQueue")}</p>
-        {waitingCount > 0 && (
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {t("waitingCountSuffix", { count: waitingCount })}
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-xl font-semibold">
-        <MarqueeText text={entry?.repo_name ?? "—"} />
-      </p>
-    </div>
-  );
-}
-
-/** A room whose challenge (if any) isn't shared with another room. The
- * ready/paused status always sits in the card's top-right corner — next to the
- * challenge heading when there is one, next to the room header otherwise —
- * matching where it sits on a joint card's per-room mini-cards. */
-function StandaloneRoomCard({ room, t }: { room: RoomView; t: Translate }) {
-  const pill = <RoomStatus paused={Boolean(room.state?.is_paused)} t={t} />;
-  return (
-    <article className="bg-card flex min-w-0 flex-col rounded-frame border p-5 shadow-floating">
-      {room.challenge ? (
-        <ChallengeHeading challenge={room.challenge} aside={pill} />
-      ) : (
-        <div className="flex items-start justify-between gap-3">
-          <RoomHeader room={room} />
-          {pill}
-        </div>
-      )}
-      {room.challenge && (
-        <div className="mt-3">
-          <RoomHeader room={room} />
-        </div>
-      )}
-      <PresentingBlock active={room.active} t={t} />
-      <WaitingRoomList room={room} t={t} />
-      <NextInQueueFooter entry={room.next[0] ?? null} waitingCount={room.next.length} t={t} />
-    </article>
-  );
-}
-
-/** Multiple rooms tied to the same joint challenge, clustered into one card:
- * the challenge name and the topmost queue entry each render exactly once,
- * per-room state (name, location, current team, waiting room) repeats. */
-function JointGroupSegments({
-  group,
-  segments,
-  t,
-}: {
-  group: RoomGroup;
-  segments: PackedGroupSegment[];
-  t: Translate;
-}) {
-  const shared = group.rooms[0]?.next ?? [];
-  const segmentRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const [shapePath, setShapePath] = useState("");
-  const isConnected = segments.length > 1;
-
-  useLayoutEffect(() => {
-    if (!isConnected) return;
-    const nodes = segmentRefs.current.filter((node): node is HTMLDivElement => Boolean(node));
-    const parent = nodes[0]?.offsetParent;
-    if (!parent || nodes.length !== segments.length) return;
-
-    let frame = 0;
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const upperNode = nodes[0];
-        const lowerNode = nodes[nodes.length - 1];
-        const upperEdge = upperNode.offsetTop + upperNode.offsetHeight;
-        const lowerPadding = Number.parseFloat(getComputedStyle(lowerNode).paddingTop) || 0;
-        // Keep the upper room aligned with its neighbors, then let the L's
-        // background continue through one padding gutter before it steps out.
-        // Reading the rendered padding keeps the SVG in sync with the wrapper.
-        const shoulderY = upperEdge + lowerPadding;
-        const lowerEdge = lowerNode.offsetTop + lowerNode.offsetHeight;
-        setShapePath(
-          connectedGroupPath(
-            nodes.map((node, index) => {
-              // The upper room still finishes on the shared edge with Merlin;
-              // the SVG turns after the group's padding gutter so the card
-              // does not visually touch the L's inner corner.
-              if (index === nodes.length - 1) {
-                return {
-                  x: node.offsetLeft,
-                  y: shoulderY,
-                  width: node.offsetWidth,
-                  height: lowerEdge - shoulderY,
-                };
-              }
-              return {
-                x: node.offsetLeft,
-                y: node.offsetTop,
-                width: node.offsetWidth,
-                height: node.offsetHeight,
-              };
-            }),
-          ),
-        );
-      });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(parent);
-    for (const node of nodes) observer.observe(node);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [isConnected, segments.length]);
-
-  return (
-    <section className="contents" aria-labelledby={`group-${group.id}-title`}>
-      {isConnected && shapePath && (
-        <svg
-          className="pointer-events-none absolute inset-0 z-0 size-full overflow-visible"
-          aria-hidden="true"
-        >
-          <path d={shapePath} className="fill-card opacity-60" />
-          <path
-            d={shapePath}
-            className="fill-none stroke-border"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-      )}
-      {segments.map((segment) => {
-        const rooms = group.rooms.slice(segment.roomOffset, segment.roomOffset + segment.roomCount);
-        const regularGrid = jointGroupGrid(rooms.length, segment.span);
-        // An interlocked upper arm keeps the same vertical hierarchy as every
-        // other shared queue: queue heading first, room immediately below.
-        const roomColumns = segment.inlineSummary
-          ? Math.max(1, rooms.length)
-          : regularGrid.roomColumns;
-        const metaSpan = segment.inlineSummary ? roomColumns : regularGrid.metaSpan;
-        return (
-          <div
-            key={`${group.id}-${segment.roomOffset}`}
-            ref={(node) => {
-              segmentRefs.current[segment.roomOffset] = node;
-            }}
-            className={cn(
-              "relative z-raised min-w-0 p-4",
-              segment.inlineSummary && "pb-0",
-              !isConnected && "bg-card/60 rounded-frame border shadow-floating",
-            )}
-            style={{ gridColumn: `span ${segment.span}` }}
-          >
-            <div
-              className="grid h-full gap-4"
-              style={{ gridTemplateColumns: `repeat(${roomColumns}, 1fr)` }}
-            >
-              {segment.showSummary && (
-                <div
-                  className="bg-card flex min-w-0 flex-col rounded-surface border p-4"
-                  style={{ gridColumn: `span ${metaSpan}` }}
-                >
-                  <div id={`group-${group.id}-title`} className="min-w-0">
-                    <ChallengeHeading
-                      challenge={group.challenge}
-                      aside={
-                        <span className="text-muted-foreground shrink-0 text-sm">
-                          {t("groupSharedQueue", { count: group.rooms.length })}
-                        </span>
-                      }
-                    />
-                  </div>
-                  <NextInQueueFooter entry={shared[0] ?? null} waitingCount={shared.length} t={t} />
-                </div>
-              )}
-              {rooms.map((room) => (
-                <div
-                  key={room.room.id}
-                  data-group-room
-                  className="bg-card flex min-w-0 flex-col rounded-surface border p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <RoomHeader room={room} />
-                    <RoomStatus paused={Boolean(room.state?.is_paused)} t={t} />
-                  </div>
-                  <PresentingBlock active={room.active} t={t} />
-                  <WaitingRoomList room={room} t={t} />
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
-type RoomGroup = {
-  id: string;
-  challenge: RoomView["challenge"];
-  rooms: RoomView[];
-};
-
-/** Rooms working the same queue collapse into one joint group; a room with no
- * queue (or the sole room on its queue) is its own single-room group. The key
- * is the queue group, not the challenge: rooms serving a shared queue are one
- * card even though several challenges feed it (H46). */
-function groupRoomsByChallenge(rooms: RoomView[]): RoomGroup[] {
-  const order: string[] = [];
-  const groups = new Map<string, RoomGroup>();
-  for (const room of rooms) {
-    const key = room.challenge ? `queue-${room.challenge.queue_group_id}` : `room-${room.room.id}`;
-    let group = groups.get(key);
-    if (!group) {
-      group = { id: key, challenge: room.challenge, rooms: [] };
-      groups.set(key, group);
-      order.push(key);
-    }
-    group.rooms.push(room);
-  }
-  return order.map((key) => groups.get(key) as RoomGroup);
-}
-
-/**
- * The rooms grid keeps its own fitting strategy rather than the font-scale
- * frame the other modes use: its cards are all single-line MarqueeText, which
- * is exactly the case `useFitToViewport` is safe for, and it additionally
- * needs the measured width to choose a column count.
- */
-function AnnouncementRoomCard({ announcement }: { announcement: PublicAnnouncement }) {
-  const { language, t } = useLocale();
-  const content = announcementContent(announcement, language);
-  return (
-    <article className="border-primary/30 bg-primary/5 flex min-w-0 flex-col rounded-frame border p-5 shadow-floating">
-      <div className="flex items-start gap-3">
-        <MegaphoneIcon className="text-primary mt-1 size-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-primary text-xs font-bold">{t("modeAnnouncement")}</p>
-          <h2 className="mt-1 text-2xl font-medium">
-            <MarqueeText text={content.title} />
-          </h2>
-        </div>
-      </div>
-      {content.body && (
-        <p className="text-muted-foreground mt-4 text-lg">
-          <MarqueeText text={content.body} />
-        </p>
-      )}
-    </article>
-  );
-}
-
-function RoomsView({
-  rooms,
-  event,
-  announcement,
-}: {
-  rooms: RoomView[];
-  event: PublicEvent;
-  announcement?: PublicAnnouncement;
-}) {
-  const { t } = useLocale();
-  const groups = useMemo(() => groupRoomsByChallenge(rooms), [rooms]);
-  // A wall with few rooms grows its cards until they fill the height; many rooms shrink to fit.
-  const { containerRef, contentRef, scale, containerWidth, contentWidthPercent } =
-    useFitToViewport(ROOMS_MAX_SCALE);
-  const columns = roomGridColumns(
-    containerWidth,
-    groups.map((group) => group.rooms.length),
-  );
-  const groupLayout = useMemo(
-    () =>
-      packedGroupLayout(
-        groups.map((group) => group.rooms.length),
-        columns,
-      ),
-    [groups, columns],
-  );
-  return (
-    <div ref={containerRef} className="bg-background text-foreground h-dvh w-dvw overflow-hidden">
-      <div
-        ref={contentRef}
-        style={{
-          // Pre-widened by 1/scale so the scale() below always lands back on
-          // exactly 100% of the container — height may shrink to fit, but
-          // width never does (H41: fill the screen edge-to-edge, always).
-          width: `${contentWidthPercent}%`,
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-        }}
-        className="flex flex-col"
-      >
-        <TvHeader compact title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name} />
-        <div className="p-8">
-          {groups.length ? (
-            <div
-              className="relative grid gap-6"
-              style={{
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                gridAutoRows: "1fr",
-                gridAutoFlow: "dense",
-              }}
-            >
-              {groups.map((group, index) =>
-                group.rooms.length > 1 ? (
-                  <JointGroupSegments
-                    key={group.id}
-                    group={group}
-                    segments={groupLayout[index]}
-                    t={t}
-                  />
-                ) : (
-                  <div
-                    key={group.id}
-                    style={{ gridColumn: `span ${groupLayout[index][0].span}` }}
-                    className="relative z-raised grid"
-                  >
-                    <StandaloneRoomCard room={group.rooms[0]} t={t} />
-                  </div>
-                ),
-              )}
-              {announcement && (
-                <div className="col-span-full grid">
-                  <AnnouncementRoomCard announcement={announcement} />
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid min-h-80 grid-cols-1 gap-6">
-              {announcement && <AnnouncementRoomCard announcement={announcement} />}
-              <div className="grid place-items-center rounded-frame border text-center text-2xl text-muted-foreground">
-                {t("judgingRoomsEmptyDesc")}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function ScheduleView({
   schedule,
   event,
@@ -752,16 +91,21 @@ function ScheduleView({
   const { t } = useLocale();
   return (
     <TvScreen>
-      <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name} />
-      <TvBody className="gap-[1em]">
+      <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
+      <TvBody className="gap-[1em] p-0">
         {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
-        <ScheduleBlock
-          schedule={schedule}
-          visible={8}
-          timezone={event.timezone}
-          grow
-          showHeading={false}
-        />
+        <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col border-0 p-[2em]">
+          <ScheduleBlock
+            schedule={schedule}
+            visible={6}
+            timezone={event.timezone}
+            grow
+            large
+            showHeading={false}
+          />
+        </TvBlock>
       </TvBody>
     </TvScreen>
   );
@@ -787,7 +131,9 @@ function SponsorsView({
   });
   return (
     <TvScreen>
-      <TvHeader eventName={event.name} />
+      <TvHeader eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
       <TvBody className="gap-[1em]">
         {sponsors.length ? (
           // The whole screen belongs to the logos here: tiles split it evenly
@@ -795,13 +141,16 @@ function SponsorsView({
           // instead of small ones stranded in the middle of a 4K wall.
           <ul
             ref={ref}
-            className="grid min-h-0 flex-1 content-center gap-[1.25em]"
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+            className="flex min-h-0 flex-1 flex-wrap content-center justify-center gap-[1.25em]"
           >
             {sponsors.map((sponsor) => (
               <li
                 key={sponsor.enterpriseId}
-                className="bg-card flex aspect-3/2 items-center justify-center overflow-hidden rounded-[0.75em] border p-[2em] shadow-floating"
+                style={{
+                  flexBasis: `calc((100% - ${(columns - 1) * 1.25}em) / ${columns})`,
+                  maxWidth: "34em",
+                }}
+                className="bg-(--brand-cream) border-(--brand-ink) flex aspect-3/2 items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
               >
                 <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
               </li>
@@ -842,7 +191,9 @@ function WifiView({
     <TvScreen>
       {({ portrait }) => (
         <>
-          <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name} />
+          <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name}>
+            <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+          </TvHeader>
           <TvBody className="items-center justify-center">
             {/* Two equal ways in — scan it, or read it — set side by side and
                 centered as one block, rather than a small card adrift in a
@@ -856,37 +207,20 @@ function WifiView({
                   : "grid-cols-[minmax(0,1fr)_auto]",
               )}
             >
-              <div className="flex min-w-0 flex-col gap-[2.5em]">
-                <div>
-                  <p className="text-muted-foreground text-[1.25em] font-medium">
-                    {t("networkLabel")}
-                  </p>
-                  <p className="mt-[0.15em] text-[4.5em] leading-[1.05] font-semibold wrap-break-word">
-                    {ssid}
-                  </p>
-                </div>
+              <div className="flex min-w-0 flex-col gap-[1.5em]">
+                <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
+                  {ssid}
+                </p>
                 {password && (
-                  <div>
-                    <p className="text-muted-foreground text-[1.25em] font-medium">
-                      {t("password")}
-                    </p>
-                    <p className="bg-muted mt-[0.35em] inline-block rounded-[0.4em] px-[0.5em] py-[0.2em] font-mono text-[3.25em] leading-tight font-semibold break-all">
-                      {password}
-                    </p>
-                  </div>
+                  <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
+                    {password}
+                  </p>
                 )}
               </div>
               {/* Only when the credentials came from venue config: a QR built
                   from a half-typed operator payload would fail to connect
                   anyone. */}
-              {venue?.wifi && (
-                <div className="flex flex-col items-center gap-[1.25em]">
-                  <WifiQr wifi={venue.wifi} size="17em" />
-                  <p className="text-muted-foreground text-[1.35em] font-medium">
-                    {t("wifiScanToJoin")}
-                  </p>
-                </div>
-              )}
+              {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
             </div>
             {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
           </TvBody>
@@ -907,10 +241,14 @@ function FullscreenAnnouncement({
   const content = announcementContent(announcement, language);
   return (
     <TvScreen>
-      <TvHeader eventName={event.name} />
+      <TvHeader eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
       <TvBody className="items-center justify-center">
         <article className="max-w-[55em] text-center">
-          <h1 className="text-[4em] leading-tight font-semibold text-balance">{content.title}</h1>
+          <h1 className="font-display text-[4em] leading-tight font-bold text-balance">
+            {content.title}
+          </h1>
           {content.body && (
             <p className="text-muted-foreground mt-[0.75em] text-[1.9em] whitespace-pre-wrap text-pretty">
               {content.body}
@@ -1053,47 +391,61 @@ function TvView({
   }
   const embeddedAnnouncement = activeAnnouncement(data.announcements, "embedded");
 
-  if (mode === "live")
-    return (
-      <PublishedWinners event={data.event}>
-        <LiveScreen
-          config={liveConfigFrom(payload)}
-          event={data.event}
+  // Each mode arrives with a short fade so a change of scene reads as a deliberate cut, not a flash.
+  const screen = (() => {
+    if (mode === "live")
+      return (
+        <PublishedWinners event={data.event}>
+          <LiveScreen
+            config={liveConfigFrom(payload)}
+            event={data.event}
+            schedule={data.schedule}
+            sponsors={data.sponsors}
+            venue={data.venue}
+            announcement={embeddedAnnouncement}
+            invalidation={invalidation}
+          />
+        </PublishedWinners>
+      );
+    if (mode === "schedule")
+      return (
+        <ScheduleView
           schedule={data.schedule}
-          sponsors={data.sponsors}
-          venue={data.venue}
+          event={data.event}
           announcement={embeddedAnnouncement}
         />
-      </PublishedWinners>
-    );
-  if (mode === "schedule")
-    return (
-      <ScheduleView
-        schedule={data.schedule}
-        event={data.event}
-        announcement={embeddedAnnouncement}
-      />
-    );
-  if (mode === "sponsors")
-    return (
-      <SponsorsView
-        sponsors={data.sponsors}
-        event={data.event}
-        announcement={embeddedAnnouncement}
-      />
-    );
-  if (mode === "wifi")
-    return <WifiView venue={data.venue} event={data.event} announcement={embeddedAnnouncement} />;
-  if (mode === "github") return <GithubView event={data.event} />;
-  if (mode === TV_CONNECTIONS_MODE)
-    return (
-      <ConnectionsView
-        event={data.event}
-        invalidation={invalidation}
-        announcement={embeddedAnnouncement}
-      />
-    );
-  if (mode === "rooms")
-    return <RoomsView rooms={data.rooms} event={data.event} announcement={embeddedAnnouncement} />;
-  return null;
+      );
+    if (mode === "sponsors")
+      return (
+        <SponsorsView
+          sponsors={data.sponsors}
+          event={data.event}
+          announcement={embeddedAnnouncement}
+        />
+      );
+    if (mode === "wifi")
+      return <WifiView venue={data.venue} event={data.event} announcement={embeddedAnnouncement} />;
+    if (mode === "github") return <GithubView event={data.event} invalidation={invalidation} />;
+    if (mode === TV_CONNECTIONS_MODE)
+      return (
+        <ConnectionsView
+          event={data.event}
+          invalidation={invalidation}
+          announcement={embeddedAnnouncement}
+        />
+      );
+    if (mode === "rooms")
+      return (
+        <RoomsView rooms={data.rooms} event={data.event} announcement={embeddedAnnouncement} />
+      );
+    return null;
+  })();
+  return (
+    <div
+      key={mode}
+      className="h-dvh w-dvw motion-safe:animate-[tv-view-in_var(--tv-motion-enter)_var(--tv-ease-out)_both]"
+    >
+      {screen}
+    </div>
+  );
 }

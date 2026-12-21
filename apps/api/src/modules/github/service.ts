@@ -1,4 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { TvPulse, TvPulseBucket } from "@hackos/shared/tv-pulse";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -442,59 +443,144 @@ const TOP = 10;
 
 export interface LeaderboardRow {
   name: string;
-  count: number;
-  merged?: number;
+  commits: number;
+  pullRequests: number;
+  merged: number;
 }
 
-/** Top committers and pull requests inside the activity window, per person and per team. */
+export interface ProjectLeaderboardRow extends LeaderboardRow {
+  /** Commits per hour for the last TREND_HOURS hours, oldest first. */
+  series: number[];
+  /** Commits in the last hour minus the hour before: the "price change" on the TV board. */
+  delta: number;
+}
+
+export interface ChallengeLeaderboardRow {
+  id: number;
+  title: string;
+  projects: number;
+  commits: number;
+  pullRequests: number;
+  series: number[];
+  delta: number;
+}
+
+const TREND_HOURS = 12;
+const TOP_CHALLENGES = 8;
+
+const hourlyChange = (line: number[]) => (line.at(-1) ?? 0) - (line.at(-2) ?? 0);
+
+/**
+ * Projects and people ranked by commits inside the activity window, each row
+ * carrying its pull requests and merged pull requests too, so one row tells
+ * the whole story of that project or person.
+ */
 export async function leaderboard() {
   const { from, to } = await activityWindow();
   const window = [from, to];
   const inWindow = (column: string) =>
     `($1::timestamptz IS NULL OR ${column} >= $1) AND ($2::timestamptz IS NULL OR ${column} <= $2)`;
-  const [commitPeople, commitTeams, prPeople, prTeams] = await Promise.all([
+  const scope = "r.is_test_account = false AND r.event_key = current_edition()";
+  const [projects, people] = await Promise.all([
     pool.query(
-      `SELECT COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), c.author_login) AS name, count(*)::int AS count
-         FROM github_commits c JOIN repos r ON r.id = c.repo_id
-         LEFT JOIN github_accounts ga ON lower(ga.login) = lower(c.author_login)
+      `WITH c AS (
+         SELECT r.id, r.name, count(*)::int AS commits
+           FROM github_commits c JOIN repos r ON r.id = c.repo_id
+          WHERE ${scope} AND ${inWindow("c.committed_at")} GROUP BY r.id, r.name
+       ), p AS (
+         SELECT r.id, r.name, count(*)::int AS prs, count(p.merged_at)::int AS merged
+           FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
+          WHERE ${scope} AND ${inWindow("p.opened_at")} GROUP BY r.id, r.name
+       )
+       SELECT COALESCE(c.name, p.name) AS name, COALESCE(c.commits, 0) AS commits,
+              COALESCE(p.prs, 0) AS "pullRequests", COALESCE(p.merged, 0) AS merged
+         FROM c FULL JOIN p ON p.id = c.id
+        ORDER BY commits DESC, "pullRequests" DESC, name LIMIT ${TOP}`,
+      window,
+    ),
+    pool.query(
+      `WITH c AS (
+         SELECT lower(c.author_login) AS k, max(c.author_login) AS login, count(*)::int AS commits
+           FROM github_commits c JOIN repos r ON r.id = c.repo_id
+          WHERE ${scope} AND c.author_login IS NOT NULL AND ${inWindow("c.committed_at")}
+          GROUP BY lower(c.author_login)
+       ), p AS (
+         SELECT lower(p.author_login) AS k, max(p.author_login) AS login, count(*)::int AS prs, count(p.merged_at)::int AS merged
+           FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
+          WHERE ${scope} AND p.author_login IS NOT NULL AND ${inWindow("p.opened_at")}
+          GROUP BY lower(p.author_login)
+       ), j AS (
+         SELECT COALESCE(c.k, p.k) AS k, COALESCE(c.login, p.login) AS login, COALESCE(c.commits, 0) AS commits,
+                COALESCE(p.prs, 0) AS prs, COALESCE(p.merged, 0) AS merged
+           FROM c FULL JOIN p ON p.k = c.k
+       )
+       SELECT COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), j.login) AS name,
+              j.commits, j.prs AS "pullRequests", j.merged
+         FROM j LEFT JOIN github_accounts ga ON lower(ga.login) = j.k
          LEFT JOIN users u ON u.id = ga.user_id
-        WHERE r.is_test_account = false AND r.event_key = current_edition() AND c.author_login IS NOT NULL AND ${inWindow("c.committed_at")}
-        GROUP BY c.author_login, u.name, u.surname ORDER BY count DESC, name LIMIT ${TOP}`,
-      window,
-    ),
-    pool.query(
-      `SELECT r.name, count(*)::int AS count
-         FROM github_commits c JOIN repos r ON r.id = c.repo_id
-        WHERE r.is_test_account = false AND r.event_key = current_edition() AND ${inWindow("c.committed_at")}
-        GROUP BY r.id, r.name ORDER BY count DESC, r.name LIMIT ${TOP}`,
-      window,
-    ),
-    pool.query(
-      `SELECT COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), p.author_login) AS name, count(*)::int AS count, count(p.merged_at)::int AS merged
-         FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
-         LEFT JOIN github_accounts ga ON lower(ga.login) = lower(p.author_login)
-         LEFT JOIN users u ON u.id = ga.user_id
-        WHERE r.is_test_account = false AND r.event_key = current_edition() AND p.author_login IS NOT NULL AND ${inWindow("p.opened_at")}
-        GROUP BY p.author_login, u.name, u.surname ORDER BY count DESC, merged DESC, name LIMIT ${TOP}`,
-      window,
-    ),
-    pool.query(
-      `SELECT r.name, count(*)::int AS count, count(p.merged_at)::int AS merged
-         FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
-        WHERE r.is_test_account = false AND r.event_key = current_edition() AND ${inWindow("p.opened_at")}
-        GROUP BY r.id, r.name ORDER BY count DESC, merged DESC, r.name LIMIT ${TOP}`,
+        ORDER BY j.commits DESC, j.prs DESC, name LIMIT ${TOP}`,
       window,
     ),
   ]);
+  const names = (projects.rows as LeaderboardRow[]).map((row) => row.name);
+  const trend = await pool.query(
+    `SELECT r.name, (${TREND_HOURS} - 1 - floor(extract(epoch FROM (now() - c.committed_at)) / 3600))::int AS slot,
+            count(*)::int AS commits
+       FROM github_commits c JOIN repos r ON r.id = c.repo_id
+      WHERE ${scope} AND r.name = ANY($1::text[])
+        AND c.committed_at > now() - interval '${TREND_HOURS} hours' AND c.committed_at <= now()
+      GROUP BY r.name, slot`,
+    [names],
+  );
+  const series = new Map<string, number[]>();
+  for (const row of trend.rows as { name: string; slot: number; commits: number }[]) {
+    const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
+    line[row.slot] = row.commits;
+    series.set(row.name, line);
+  }
+  const challengeScope =
+    "ch.mandatory = false AND ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
+  const challengeRows = await pool.query(
+    `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(DISTINCT (c.repo_id, c.sha)) FILTER (WHERE c.sha IS NOT NULL)::int AS commits,
+            count(DISTINCT (p.repo_id, p.number)) FILTER (WHERE p.number IS NOT NULL)::int AS "pullRequests"
+       FROM project_challenges pc
+       JOIN challenges ch ON ch.id = pc.challenge_id
+       JOIN repos r ON r.id = pc.repo_id
+       LEFT JOIN github_commits c ON c.repo_id = r.id AND ${inWindow("c.committed_at")}
+       LEFT JOIN github_pull_requests p ON p.repo_id = r.id AND ${inWindow("p.opened_at")}
+      WHERE ${challengeScope}
+      GROUP BY ch.id, ch.title ORDER BY commits DESC, ch.title LIMIT ${TOP_CHALLENGES}`,
+    window,
+  );
+  const challengeIds = (challengeRows.rows as { id: number }[]).map((row) => row.id);
+  const challengeTrend = await pool.query(
+    `SELECT pc.challenge_id AS id, (${TREND_HOURS} - 1 - floor(extract(epoch FROM (now() - c.committed_at)) / 3600))::int AS slot,
+            count(*)::int AS commits
+       FROM project_challenges pc JOIN repos r ON r.id = pc.repo_id
+       JOIN github_commits c ON c.repo_id = r.id
+      WHERE pc.challenge_id = ANY($1::int[]) AND r.is_test_account = false AND r.event_key = current_edition()
+        AND c.committed_at > now() - interval '${TREND_HOURS} hours' AND c.committed_at <= now()
+      GROUP BY pc.challenge_id, slot`,
+    [challengeIds],
+  );
+  const challengeSeries = new Map<number, number[]>();
+  for (const row of challengeTrend.rows as { id: number; slot: number; commits: number }[]) {
+    const line = challengeSeries.get(row.id) ?? new Array<number>(TREND_HOURS).fill(0);
+    line[row.slot] = row.commits;
+    challengeSeries.set(row.id, line);
+  }
   return {
-    commits: {
-      people: commitPeople.rows as LeaderboardRow[],
-      teams: commitTeams.rows as LeaderboardRow[],
-    },
-    pullRequests: {
-      people: prPeople.rows as LeaderboardRow[],
-      teams: prTeams.rows as LeaderboardRow[],
-    },
+    challenges: (challengeRows.rows as Omit<ChallengeLeaderboardRow, "series" | "delta">[]).map(
+      (row): ChallengeLeaderboardRow => {
+        const line = challengeSeries.get(row.id) ?? new Array<number>(TREND_HOURS).fill(0);
+        return { ...row, series: line, delta: hourlyChange(line) };
+      },
+    ),
+    projects: (projects.rows as LeaderboardRow[]).map((row): ProjectLeaderboardRow => {
+      const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
+      return { ...row, series: line, delta: hourlyChange(line) };
+    }),
+    people: people.rows as LeaderboardRow[],
   };
 }
 
@@ -595,4 +681,99 @@ export async function projectActivityTotals(repoId: number): Promise<ProjectActi
     [repoId, from, to],
   );
   return rows[0];
+}
+
+const PULSE_BUCKETS = 24;
+const HOUR_MS = 3_600_000;
+
+/** Same visibility rules as the ranking: real teams of the current edition, named authors, inside the window. */
+const PULSE_INWINDOW = (column: string) =>
+  `($1::timestamptz IS NULL OR ${column} >= $1) AND ($2::timestamptz IS NULL OR ${column} <= $2)`;
+
+/** Activity pulse for the TV: totals and a 24-bucket timeline (H18). */
+export async function tvPulse(): Promise<TvPulse> {
+  const window = await activityWindow();
+  const { from, to } = window;
+  const bounded = from != null && to != null && Date.parse(to) > Date.parse(from);
+  const end = bounded ? Date.parse(to) : Date.now();
+  const start = bounded ? Date.parse(from) : end - PULSE_BUCKETS * HOUR_MS;
+  const step = (end - start) / PULSE_BUCKETS;
+  const bucketIndex = (column: string) =>
+    `LEAST(GREATEST(floor((extract(epoch FROM ${column}) * 1000 - $3::float8) / $4::float8), 0), ${PULSE_BUCKETS - 1})::int`;
+  const params = [from, to, start, step];
+
+  const [commitBuckets, prBuckets, mergedBuckets, projectBuckets, totals] = await Promise.all([
+    pool.query<{ i: number; n: number }>(
+      `SELECT ${bucketIndex("c.committed_at")} AS i, count(*)::int AS n
+         FROM github_commits c JOIN repos r ON r.id = c.repo_id
+        WHERE r.is_test_account = false AND r.event_key = current_edition()
+          AND c.author_login IS NOT NULL AND ${PULSE_INWINDOW("c.committed_at")}
+        GROUP BY 1`,
+      params,
+    ),
+    pool.query<{ i: number; n: number }>(
+      `SELECT ${bucketIndex("p.opened_at")} AS i, count(*)::int AS n
+         FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
+        WHERE r.is_test_account = false AND r.event_key = current_edition()
+          AND p.author_login IS NOT NULL AND ${PULSE_INWINDOW("p.opened_at")}
+        GROUP BY 1`,
+      params,
+    ),
+    pool.query<{ i: number; n: number }>(
+      `SELECT ${bucketIndex("p.merged_at")} AS i, count(*)::int AS n
+         FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
+        WHERE r.is_test_account = false AND r.event_key = current_edition()
+          AND p.author_login IS NOT NULL AND p.merged_at IS NOT NULL AND ${PULSE_INWINDOW("p.merged_at")}
+        GROUP BY 1`,
+      params,
+    ),
+    pool.query<{ i: number; n: number }>(
+      `SELECT i, count(DISTINCT repo_id)::int AS n FROM (
+         SELECT ${bucketIndex("c.committed_at")} AS i, c.repo_id
+           FROM github_commits c JOIN repos r ON r.id = c.repo_id
+          WHERE r.is_test_account = false AND r.event_key = current_edition()
+            AND c.author_login IS NOT NULL AND ${PULSE_INWINDOW("c.committed_at")}
+         UNION ALL
+         SELECT ${bucketIndex("p.opened_at")}, p.repo_id
+           FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
+          WHERE r.is_test_account = false AND r.event_key = current_edition()
+            AND p.author_login IS NOT NULL AND ${PULSE_INWINDOW("p.opened_at")}
+       ) a GROUP BY i`,
+      params,
+    ),
+    pool.query(
+      `WITH c AS (
+         SELECT c.repo_id FROM github_commits c JOIN repos r ON r.id = c.repo_id
+          WHERE r.is_test_account = false AND r.event_key = current_edition()
+            AND c.author_login IS NOT NULL AND ${PULSE_INWINDOW("c.committed_at")}
+       ), p AS (
+         SELECT p.repo_id, p.merged_at FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
+          WHERE r.is_test_account = false AND r.event_key = current_edition()
+            AND p.author_login IS NOT NULL AND ${PULSE_INWINDOW("p.opened_at")}
+       )
+       SELECT (SELECT count(*) FROM c)::int AS commits,
+              (SELECT count(*) FROM p)::int AS "pullRequests",
+              (SELECT count(merged_at) FROM p)::int AS merged,
+              (SELECT count(DISTINCT repo_id) FROM (SELECT repo_id FROM c UNION ALL SELECT repo_id FROM p) a)::int AS "activeTeams"`,
+      [from, to],
+    ),
+  ]);
+
+  const buckets: TvPulseBucket[] = Array.from({ length: PULSE_BUCKETS }, (_, i) => ({
+    startsAt: new Date(start + i * step).toISOString(),
+    commits: 0,
+    pullRequests: 0,
+    merged: 0,
+    projects: 0,
+  }));
+  for (const row of commitBuckets.rows) (buckets[row.i] as TvPulseBucket).commits = row.n;
+  for (const row of prBuckets.rows) (buckets[row.i] as TvPulseBucket).pullRequests = row.n;
+  for (const row of mergedBuckets.rows) (buckets[row.i] as TvPulseBucket).merged = row.n;
+  for (const row of projectBuckets.rows) (buckets[row.i] as TvPulseBucket).projects = row.n;
+
+  return {
+    window,
+    totals: totals.rows[0],
+    buckets,
+  };
 }

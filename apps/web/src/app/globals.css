@@ -844,3 +844,87 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: none;
   }
 }
+
+/* TV sponsor strip: the list is rendered twice, so sliding by half its width loops seamlessly. */
+@keyframes tv-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* TV: the progress line of the board's current view and its rows arriving like a split-flap update. */
+@keyframes tv-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* TV: the clock's colon is on for the first half of every second. */
+@keyframes tv-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes tv-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tv-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* TV: the board's next view arrives with a short fade and a slight rise. */
+@keyframes tv-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(2%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* TV: a block that just changed is washed in cream and fades back, so a glance catches what moved. */
+@keyframes tv-wash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tv-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.4em);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
