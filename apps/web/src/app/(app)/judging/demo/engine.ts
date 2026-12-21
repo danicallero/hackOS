@@ -142,6 +142,7 @@ export class JudgingDemoEngine {
   private sessions = new Map<number, JudgingSession>();
   private leases = new Map<string, ReviewFieldLease>();
   private paused = false;
+  private waitingQuota = MAX_IN_WAITING_AREA;
   private targetSeconds = 6 * 60;
   private preparationSeconds = 2 * 60;
   private readonly startedAt: number;
@@ -209,7 +210,7 @@ export class JudgingDemoEngine {
       state: {
         room_id: DEMO_ROOM_ID,
         is_paused: this.paused,
-        max_in_waiting_area: MAX_IN_WAITING_AREA,
+        max_in_waiting_area: this.waitingQuota,
         started_at: this.iso(this.startedAt),
         updated_at: this.iso(),
       },
@@ -335,6 +336,11 @@ export class JudgingDemoEngine {
   }
 
   // ── room (H35) ───────────────────────────────────────────────────────────
+
+  setWaitingQuota(quota: number): void {
+    this.waitingQuota = quota;
+    this.topUp();
+  }
 
   setPaused(paused: boolean): void {
     if (this.paused === paused) return;
@@ -803,7 +809,7 @@ export class JudgingDemoEngine {
 
   /** H29/H30: fill the waiting room from the queue, skipping busy teams in place. */
   private topUp(): void {
-    while (!this.paused && this.withStatus("called").length < MAX_IN_WAITING_AREA) {
+    while (!this.paused && this.withStatus("called").length < this.waitingQuota) {
       const next = this.waiting()
         .sort((a, b) => b.priority - a.priority || a.call_count - b.call_count || byPosition(a, b))
         .find((entry) => !this.isBusy(entry));

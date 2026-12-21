@@ -491,8 +491,13 @@ export default function QueueDetailPage() {
           <PageSection prominent title={t("challengesInThisQueue")}>
             <ul className="divide-border divide-y">
               {queue.challenges.map((challenge) => (
-                <li key={challenge.id} className="truncate py-3 text-sm">
-                  {challenge.title}
+                <li key={challenge.id} className="py-3 text-sm">
+                  <Link
+                    href={`/challenges/${challenge.id}`}
+                    className="block truncate hover:text-foreground hover:underline"
+                  >
+                    {challenge.title}
+                  </Link>
                 </li>
               ))}
             </ul>
