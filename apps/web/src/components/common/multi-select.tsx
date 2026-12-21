@@ -125,7 +125,7 @@ export function MultiSelect({
               eat half the control and push the trigger (and its placeholder) into
               the middle of the box instead of leaving it left-aligned. */}
             {value.length > 0 && (
-              <span className="relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain pr-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span className="relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain mr-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {visibleValues.map((v) => (
                   <span
                     key={v}
