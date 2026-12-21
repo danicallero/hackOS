@@ -55,18 +55,7 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       props.phase === "live" || (props.phase === "upcoming" && environment.isStale === true);
     // "Live" (older servers: "Now"); absent, the badge is left out.
     const liveLabel = labels.live || labels.now;
-    const symbol =
-      props.category === "meal"
-        ? "fork.knife"
-        : props.category === "talk" || props.category === "workshop"
-          ? "mic.fill"
-          : props.category === "ceremony"
-            ? "party.popper.fill"
-            : props.category === "deadline"
-              ? "flag.fill"
-              : props.category === "activity"
-                ? "sparkles"
-                : "calendar";
+    const symbol = kit.kindSymbols[props.category] ?? "calendar";
 
     const startsAt = new Date(props.startsAt);
     const endsAt = new Date(props.endsAt);

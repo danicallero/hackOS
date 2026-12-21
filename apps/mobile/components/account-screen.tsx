@@ -724,9 +724,19 @@ function LanguageRow({
 
 function EditionRow() {
   const { t } = useLocale();
-  const { editions = [], me, viewedEdition = null, switchEdition } = useMeContext();
+  const {
+    editions = [],
+    editionsError,
+    me,
+    retryEditions,
+    viewedEdition = null,
+    switchEdition,
+  } = useMeContext();
   const [switching, setSwitching] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
+  if (editionsError && editions.length === 0) {
+    return <RequestFeedback error={editionsError} onRetry={retryEditions} />;
+  }
   if (!shouldShowEditionSelector(editions)) return null;
   const selected = viewedEditionSummary(editions, viewedEdition);
   const name = selected?.name ?? me?.edition?.name ?? "";

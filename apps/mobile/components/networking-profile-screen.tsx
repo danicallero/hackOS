@@ -44,6 +44,7 @@ import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
+import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -153,23 +154,12 @@ export default function NetworkingProfileScreen() {
   }, [load]);
 
   // The linked account is read on its own: the card omits it while hidden (#934).
-  const loadGithub = useCallback(async () => {
-    try {
-      setGithubAccount(await fetchGithubAccount());
-    } catch {
-      // Without it the row is just absent; the rest of the profile still edits.
-      setGithubAccount(null);
-    }
-  }, []);
-  useEffect(() => {
-    void loadGithub();
-  }, [loadGithub]);
-
+  const github = useRead(fetchGithubAccount, setGithubAccount);
   async function linkGithub(selectAccount: boolean) {
     setLinkingGithub(true);
     setFailure(null);
     try {
-      if (await linkGithubAccount(selectAccount)) await loadGithub();
+      if (await linkGithubAccount(selectAccount)) await github.retry();
     } catch (cause) {
       setFailure({ message: "networkingGithubLinkError", cause: asError(cause) });
     } finally {
@@ -405,22 +395,27 @@ export default function NetworkingProfileScreen() {
         }
         edit={{
           linksEditor: (
-            <SocialLinksEditor
-              links={form.socials}
-              github={
-                githubAccount
-                  ? {
-                      ...githubAccount,
-                      shown: form.showGithub,
-                      onShown: (showGithub) => update({ showGithub }),
-                      onLink: (selectAccount) => void linkGithub(selectAccount),
-                      linking: linkingGithub,
-                    }
-                  : undefined
-              }
-              disabled={saving}
-              onChange={(socials) => update({ socials })}
-            />
+            <View style={{ gap: 12 }}>
+              {github.error ? (
+                <RequestFeedback error={github.error} onRetry={github.retry} />
+              ) : null}
+              <SocialLinksEditor
+                links={form.socials}
+                github={
+                  githubAccount
+                    ? {
+                        ...githubAccount,
+                        shown: form.showGithub,
+                        onShown: (showGithub) => update({ showGithub }),
+                        onLink: (selectAccount) => void linkGithub(selectAccount),
+                        linking: linkingGithub,
+                      }
+                    : undefined
+                }
+                disabled={saving}
+                onChange={(socials) => update({ socials })}
+              />
+            </View>
           ),
           headline: form.headline,
           bio: form.bio,

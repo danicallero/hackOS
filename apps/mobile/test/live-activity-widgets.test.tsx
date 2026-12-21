@@ -6,6 +6,7 @@
 
 import * as SwiftUI from "@expo/ui/swift-ui";
 import * as SwiftUIModifiers from "@expo/ui/swift-ui/modifiers";
+import { ACTIVITY_KINDS, activityKind } from "@hackos/shared/activity-kinds";
 import {
   type AccreditationLiveProps,
   type ActivityLiveProps,
@@ -535,7 +536,7 @@ describe("New Live Activity kinds (#966)", () => {
       });
       expect(texts(live.compactLeading)).toEqual(["Live"]);
       expect(nodes(live.minimal, "Image").map((image) => image.props?.systemName)).toEqual([
-        "mic.fill",
+        "wrench.and.screwdriver",
         "circle.fill",
       ]);
     });
@@ -1225,5 +1226,16 @@ describe("Dynamic Island safe areas (#1171)", () => {
     expect(texts(hero)).toEqual(expect.arrayContaining(["Submitted", "Closes in"]));
     expect(nodes(hero, "Text").some((text) => text.props?.compactCountdown === "full")).toBe(true);
     expect(rest).toHaveLength(2);
+  });
+});
+
+describe("activity kind symbols (H26)", () => {
+  const symbols = (layout: Record<string, unknown>) =>
+    nodes(layout.minimal, "Image").map((image) => image.props?.systemName);
+
+  it.each(ACTIVITY_KINDS)("draws the shared symbol of %s on both widgets", (category) => {
+    const expected = [activityKind(category).symbol];
+    expect(symbols(AttendeeActivityLayout(attendee({ category }), environment))).toEqual(expected);
+    expect(symbols(StaffActivityLayout(activity({ category }), environment))).toEqual(expected);
   });
 });

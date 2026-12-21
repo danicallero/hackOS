@@ -108,7 +108,7 @@ describe("attendee activity (H59)", () => {
       subText: "Starts in",
       countdownTo: NOW + 12 * MIN,
       tone: "accent",
-      icon: "mic",
+      icon: "workshop",
       url: "hackos://schedule/21",
       alert: false,
       card: {
@@ -138,7 +138,7 @@ describe("attendee activity (H59)", () => {
           { length: 50, tone: "accent" },
           { length: 50, tone: "rest" },
         ],
-        tracker: "mic",
+        tracker: "workshop",
       },
       card: { header: "Live, Intro to Rust", lead: { caption: "Ends in", timer: "countDown" } },
     });

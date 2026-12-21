@@ -35,6 +35,7 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { nativeStackScreenOptions } from "@/lib/navigation";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -1025,6 +1026,7 @@ function SwipeableMemberRow({
   if (!enabled) return <>{children}</>;
   return (
     <Swipeable
+      {...swipeGestureProps()}
       enabled
       rightThreshold={40}
       renderRightActions={(progress) => (

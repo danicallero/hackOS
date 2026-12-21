@@ -25,6 +25,7 @@ import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
   ChoiceRow,
@@ -70,6 +71,7 @@ import {
   translateScheduleContent,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
+import { useRead } from "@/lib/use-read";
 import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
@@ -392,45 +394,18 @@ export function ScheduleFormModal({
     setError(null);
   }, [ready, accountLanguage]);
 
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    void fetchScheduleAudienceRoles()
-      .then((list) => {
-        if (!cancelled) setRoles(list);
-      })
-      .catch(() => {
-        if (!cancelled) setRoles([]);
-      });
-    if (scheduleId) {
-      void fetchScheduleRsvp(scheduleId)
-        .then((settings) => {
-          if (cancelled) return;
-          setRsvpStored(settings);
-          setRsvpEnabled(settings.enabled);
-          setRsvpRoleIds(settings.roleIds);
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, scheduleId]);
-
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void fetchScheduleTranslateAvailability()
-      .then((available) => {
-        if (!cancelled) setTranslateAvailable(available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible]);
+  const roleRead = useRead(ready ? fetchScheduleAudienceRoles : null, setRoles);
+  const readRsvp = useCallback(() => fetchScheduleRsvp(scheduleId as number), [scheduleId]);
+  const rsvpRead = useRead(ready && scheduleId ? readRsvp : null, (settings) => {
+    setRsvpStored(settings);
+    setRsvpEnabled(settings.enabled);
+    setRsvpRoleIds(settings.roleIds);
+  });
+  const translateRead = useRead(
+    visible ? fetchScheduleTranslateAvailability : null,
+    setTranslateAvailable,
+  );
+  const failedRead = [roleRead, rsvpRead, translateRead].find((read) => read.error);
 
   const targetLanguages = LANGUAGES.filter((language) => language !== accountLanguage);
   // Automatic translation only ever fills a blank locale — once one has
@@ -867,6 +842,9 @@ export function ScheduleFormModal({
         sheetTint={sheetTint}
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
+        {failedRead?.error ? (
+          <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
+        ) : null}
         <GlassSection>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
             <TextInput

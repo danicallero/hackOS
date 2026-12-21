@@ -77,6 +77,7 @@ import {
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
 import { useProjectDraft } from "@/lib/use-project-draft";
+import { useRead } from "@/lib/use-read";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
@@ -431,21 +432,16 @@ function ChallengeStates({
   const router = useRouter();
   // The same endpoint My queue reads: it knows the room a presentation was called to.
   const [entries, setEntries] = useState<ProjectQueueEntry[]>([]);
-  useEffect(() => {
-    if (!project.isMember) return;
-    void (async () => {
-      try {
-        const result = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
-        setEntries(Array.isArray(result) ? result : []);
-      } catch {
-        // The room is a refinement: the state still shows without it.
-        setEntries([]);
-      }
-    })();
-  }, [project.isMember]);
+  const readEntries = useCallback(() => apiFetch<ProjectQueueEntry[]>("/api/queue/me"), []);
+  const queueRead = useRead(project.isMember ? readEntries : null, (result) =>
+    setEntries(Array.isArray(result) ? result : []),
+  );
   if (!chosen.length) return null;
   return (
     <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
+      {queueRead.error ? (
+        <RequestFeedback error={queueRead.error} onRetry={queueRead.retry} />
+      ) : null}
       {chosen.map((challenge, index) => {
         const presentation = project.presentations.find((item) => item.title === challenge.title);
         const won = project.winners?.some((winner) => winner.challengeId === challenge.id);
@@ -707,13 +703,15 @@ export function ProjectEditor({
   const submitted = project.submissionStatus === "submitted";
   const showSubmit = Boolean(project.canWithdraw) || (canEdit && project.canSubmit !== false);
   // The challenge and invite sheets change the project: refresh when returning.
+  const [teamError, setTeamError] = useState<Error | null>(null);
   const refreshTeam = useCallback(() => {
+    setTeamError(null);
     void apiFetch<NativeProject>(`/api/me/projects/${project.id}`)
       .then((fresh) => {
         setChosen((current) => fresh.challenges ?? current);
         setMembers((current) => fresh.members ?? current);
       })
-      .catch(() => {});
+      .catch((cause) => setTeamError(cause as Error));
   }, [project.id]);
   useFocusEffect(refreshTeam);
   async function run(action: () => Promise<unknown>, refresh = true) {
@@ -965,6 +963,7 @@ export function ProjectEditor({
                 repoUrl={project.githubUrl}
                 locked={submitted || !canEdit}
               />
+              {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
               <ChallengeStates draftState project={project} chosen={chosen} />
               <OpenSection title={t("projectTeam")}>
                 <ProjectMembers project={{ ...project, members }} />

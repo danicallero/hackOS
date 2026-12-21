@@ -52,14 +52,7 @@ export const StaffActivityLayout = withLiveActivityKit(
     const live =
       props.phase === "live" || (props.phase === "upcoming" && environment.isStale === true);
     const liveLabel = labels.live;
-    const symbol =
-      props.category === "meal"
-        ? "fork.knife"
-        : props.category === "talk" || props.category === "workshop"
-          ? "mic.fill"
-          : props.category === "ceremony"
-            ? "party.popper.fill"
-            : "person.3.fill";
+    const symbol = kit.kindSymbols[props.category] ?? "person.3.fill";
     const startsAt = new Date(props.startsAt);
     const endsAt = new Date(props.endsAt);
     const validEnd = Number.isFinite(endsAt.getTime()) && endsAt.getTime() > startsAt.getTime();

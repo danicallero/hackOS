@@ -17,9 +17,12 @@ import kotlin.math.roundToInt
  * shapes, so badges, tracker and stage track are drawn into bitmaps.
  */
 object LiveUpdateArt {
-  fun isNight(context: Context): Boolean =
-    (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
+  fun themed(context: Context, night: Boolean): Context {
+    val configuration = Configuration(context.resources.configuration)
+    val mode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+    configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+    return context.createConfigurationContext(configuration)
+  }
 
   fun toneRes(tone: String?): Int = when (tone) {
     "go" -> R.color.hackos_lu_go
@@ -39,6 +42,8 @@ object LiveUpdateArt {
     "queue" -> R.drawable.hackos_live_update_queue
     "meal" -> R.drawable.hackos_live_update_meal
     "mic" -> R.drawable.hackos_live_update_mic
+    "games" -> R.drawable.hackos_live_update_games
+    "workshop" -> R.drawable.hackos_live_update_workshop
     "star" -> R.drawable.hackos_live_update_star
     "scan" -> R.drawable.hackos_live_update_scan
     "calendar" -> R.drawable.hackos_live_update_calendar

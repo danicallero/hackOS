@@ -52,6 +52,7 @@ import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
+import { useRead } from "@/lib/use-read";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -189,20 +190,14 @@ export function CompanyProfileScreen() {
   // A company in the reader's album with no scan yet: shown grayed out, with no diary controls.
   const [uncollected, setUncollected] = useState(false);
   const [entryBusy, setEntryBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    apiFetch<SponsorCollection>("/api/me/diary/sponsors")
-      .then((collection) => {
-        if (!live) return;
-        const item = collection.items.find((candidate) => candidate.enterpriseId === companyId);
-        setEntry(item?.entry ?? null);
-        setUncollected(item !== undefined && item.entry === null);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
+  const readCollection = useCallback(async () => {
+    const collection = await apiFetch<SponsorCollection>("/api/me/diary/sponsors");
+    return collection.items.find((candidate) => candidate.enterpriseId === companyId);
   }, [companyId]);
+  const collectionRead = useRead(readCollection, (item) => {
+    setEntry(item?.entry ?? null);
+    setUncollected(item !== undefined && item.entry === null);
+  });
 
   async function changeEntry(action: () => Promise<void>) {
     if (entryBusy) return;
@@ -331,6 +326,9 @@ export function CompanyProfileScreen() {
           }}
         >
           {header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
+          {collectionRead.error ? (
+            <RequestFeedback error={collectionRead.error} onRetry={collectionRead.retry} />
+          ) : null}
           {state.status === "missing" ? (
             <EmptyState icon="building.2" title={t("companyNotFound")} />
           ) : !header ? (

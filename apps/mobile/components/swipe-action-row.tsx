@@ -1,12 +1,10 @@
 import { type ReactNode, useRef } from "react";
 import { type ColorValue, Pressable, View, type ViewStyle } from "react-native";
 import type { NativeGesture } from "react-native-gesture-handler";
-import Swipeable, {
-  type SwipeableMethods,
-  type SwipeableProps,
-} from "react-native-gesture-handler/ReanimatedSwipeable";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { colors } from "@/theme";
 
 export const SWIPE_ACTION_WIDTH = 88;
@@ -123,7 +121,7 @@ export function SwipeActionRow({
       overshootRight={false}
       leftThreshold={SWIPE_ACTION_WIDTH / 2}
       rightThreshold={SWIPE_ACTION_WIDTH / 2}
-      simultaneousWith={scrollGesture as SwipeableProps["simultaneousWith"]}
+      {...swipeGestureProps(scrollGesture)}
       onSwipeableOpenStartDrag={() => {
         if (openRow !== swipeable.current) openRow?.close();
         openRow = swipeable.current;

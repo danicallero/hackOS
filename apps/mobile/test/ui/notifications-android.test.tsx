@@ -184,7 +184,7 @@ describe("Android notification pagination (H51)", () => {
     await renderMobile(<NotificationsScreen />);
 
     expect(mockSwipeable).toHaveBeenCalledWith(
-      expect.objectContaining({ simultaneousWith: expect.anything() }),
+      expect.objectContaining({ dragOffsetFromRight: -48 }),
     );
 
     const loadMore = await screen.findByRole("button", { name: "Load more messages" });

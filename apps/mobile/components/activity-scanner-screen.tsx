@@ -56,6 +56,7 @@ import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
+import { useRead } from "@/lib/use-read";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -188,12 +189,8 @@ export function ActivityScannerScreen({
     setNfcVisible(true);
   }, [focused, activity, nfcSupport]);
 
-  const loadPeople = useCallback(() => {
-    void listScannerPeople()
-      .then(setPeople)
-      .catch(() => {});
-  }, []);
-  useEffect(() => loadPeople(), [loadPeople]);
+  const peopleRead = useRead(listScannerPeople, setPeople);
+  const loadPeople = peopleRead.retry;
   useEffect(() => {
     if (lastSync) loadPeople();
   }, [lastSync, loadPeople]);
@@ -675,6 +672,9 @@ export function ActivityScannerScreen({
                   message={t("requestUnavailable")}
                   onRetry={() => void runSync()}
                 />
+              ) : null}
+              {peopleRead.error ? (
+                <RequestFeedback error={peopleRead.error} onRetry={peopleRead.retry} />
               ) : null}
               {/* Offline is not a failure: scans are queued, only the live figures are missing. */}
               {insideError || statsError ? (

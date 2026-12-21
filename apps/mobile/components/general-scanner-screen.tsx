@@ -158,9 +158,7 @@ export function GeneralScannerScreen() {
   );
 
   useEffect(() => {
-    void loadScannerRoleFilter()
-      .then(setGroups)
-      .catch(() => setGroups([]));
+    void loadScannerRoleFilter().then(setGroups);
   }, []);
 
   const loadPeople = useCallback(() => {

@@ -62,6 +62,7 @@ import {
   shouldPresentProfileTasks,
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
+import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
 import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
@@ -312,7 +313,7 @@ function LocalReminders({ authenticated }: { authenticated: boolean }) {
 const PERMISSION_PROMPT_DELAY_MS = 1800;
 
 /**
- * Best-effort Expo push token registration once an eligible user signs in. A device that
+ * Expo push token registration once an eligible user signs in. A device that
  * already allowed notifications registers at once; one that has not is asked only after the
  * opening animation, and never here while the onboarding journey will ask in its own step.
  */
@@ -323,15 +324,22 @@ function PushRegistration({ authenticated }: { authenticated: boolean }) {
     if (!authenticated || !me?.hasEventAccess || !me.id || gate === "unknown") return;
     const userId = me.id;
     const register = (prompt: boolean) =>
-      registerForPushNotifications(userId, { prompt }).catch((error) =>
-        console.warn("Push token registration failed", error),
+      retryOnForeground(
+        () => registerForPushNotifications(userId, { prompt }),
+        "Push token registration failed",
       );
-    void register(false);
-    if (gate !== "free") return;
+    let stop = register(false);
+    if (gate !== "free") return stop;
     const timer = setTimeout(() => {
-      InteractionManager.runAfterInteractions(() => void register(true));
+      InteractionManager.runAfterInteractions(() => {
+        stop();
+        stop = register(true);
+      });
     }, PERMISSION_PROMPT_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [authenticated, me?.hasEventAccess, me?.id, gate]);
   return null;
 }

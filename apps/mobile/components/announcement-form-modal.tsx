@@ -29,6 +29,7 @@ import {
   translateAnnouncement,
 } from "@/lib/announcements-admin";
 import { useLocale } from "@/lib/i18n";
+import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
 
 function channelLabel(channel: AnnouncementChannel, t: ReturnType<typeof useLocale>["t"]): string {
@@ -153,20 +154,7 @@ export function AnnouncementFormModal({
     setError(null);
   }, [ready]);
 
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void fetchTranslateAvailability()
-      .then((available) => {
-        if (!cancelled) setTranslateAvailable(available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible]);
+  const translateRead = useRead(visible ? fetchTranslateAvailability : null, setTranslateAvailable);
 
   useEffect(() => {
     void targetingAttempt;
@@ -305,6 +293,9 @@ export function AnnouncementFormModal({
       saveDisabled={Boolean(destinationProblem)}
       title={announcementId ? t("announcementEdit") : t("announcementAdd")}
     >
+      {translateRead.error ? (
+        <RequestFeedback error={translateRead.error} onRetry={translateRead.retry} />
+      ) : null}
       {targetingLoading ? <RequestFeedback loading compact /> : null}
       {targetingError ? (
         <RequestFeedback
